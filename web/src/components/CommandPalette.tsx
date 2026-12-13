@@ -3,6 +3,7 @@ import { plainPreview } from "../../../server/src/clientshared/plaintext";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { matchesNavigation, navigationIndex } from "../lib/navigationSearch";
+import { useAnnouncements } from "../lib/announcements";
 import { sortedBots, useStore } from "../store";
 import type { Bot, Routine, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
@@ -39,6 +40,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const searching = needle.length >= 2;
   const current = selectedId ? bots[selectedId] : undefined;
 
+  const announcer = useAnnouncements((a) => !!a.state?.canAuthor);
   const commands = useMemo<Command[]>(() => {
     const s = useStore.getState();
     const list: Command[] = [
@@ -56,6 +58,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       } },
       { id: "today", icon: "sun", label: t("palette.cmd.today"), keywords: "today aujourd'hui journée résumé digest", run: () => s.setView("today") },
       { id: "tasks", icon: "tasks", label: t("palette.cmd.tasks"), keywords: "tasks tâches", run: () => s.setView("tasks") },
+      // The screens that left the sidebar for the Pixel Close mockups (NativeDestinationNav.tsx) stay one search away.
+      { id: "inbox", icon: "bell", label: t("inbox.title"), keywords: "à valider approve approbations decisions décisions inbox", run: () => s.setView("inbox") },
+      { id: "workflow", icon: "hook", label: t("finStudio.auto"), keywords: "automatisations automations workflows routines", run: () => s.setView("workflow") },
+      { id: "social", icon: "send", label: "Social Studio", keywords: "social réseaux posts publications studio", run: () => s.setView("social") },
+      { id: "design", icon: "layers", label: t("design.home.title"), keywords: "design studio maquette graphisme", run: () => s.setView("design") },
+      { id: "developer", icon: "terminal", label: t("finStudio.dev"), keywords: "developer développeur code terminal studio", run: () => s.setView("developer") },
+      ...(s.sentinel ? [{ id: "surveillance", icon: "shield" as IconName, label: t("sidebar.surveillance"), keywords: "surveillance monitoring sentinelle incidents", run: () => s.setView("surveillance") }] : []),
+      ...(announcer ? [{ id: "announcements", icon: "send" as IconName, label: t("sidebar.announcements"), keywords: "annonces announcements", run: () => s.setView("announcements") }] : []),
       { id: "sidebar", icon: "sidebar", label: t("palette.cmd.sidebar"), hint: `${modKey}B`, keywords: "sidebar barre latérale", run: () => s.toggleSidebar() },
       { id: "apps", icon: "plug", label: t("palette.cmd.apps"), keywords: "apps connectors connecter applis", run: () => s.openModal({ kind: "connectors" }) },
     ];
@@ -74,7 +84,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       list.push({ id: "bot-settings", icon: "edit", label: t("palette.cmd.botSettings", { name: current.name }), keywords: "bot settings réglages du bot", run: () => s.openBotSettings(current.id) });
     }
     return list;
-  }, [t, theme, current, computer?.browser]);
+  }, [t, theme, current, computer?.browser, announcer]);
 
   const matched = useMemo(() => (lower ? commands.filter((c) => matchesNavigation(`${c.label} ${c.keywords}`, lower)) : commands), [commands, lower]);
   const botResults = useMemo(() => {
