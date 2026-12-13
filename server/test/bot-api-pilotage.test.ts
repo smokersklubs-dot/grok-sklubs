@@ -6,10 +6,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { after, test } from "node:test";
 
-// Pilotage v2 (botapi.ts / botmcp.ts / sklubot-cli.ts, 2026-12-13): from outside, a bot key can also list the
+// Pilotage v2 (botapi.ts / botmcp.ts, 2026-12-13): from outside, a bot key can also list the
 // bot's board tasks, add + launch one, list its missions, and pause/resume it — same scopes (read/write/tasks),
-// never approvals, deletion, settings or another bot. The CLI (sklubot-cli.ts) drives the same REST surface and
-// bridges MCP over stdio; here the CLI runs as a real subprocess against a real local HTTP server.
+// never approvals, deletion, settings or another bot. The headless CLI (scripts/sklubot.mjs) drives the same REST
+// surface and server/src/mcpbridge.ts bridges MCP over stdio; both run here as real subprocesses against a real
+// local HTTP server.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-pilotage-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
@@ -181,7 +182,7 @@ test("MCP: the new tools exist for a full key, list_* only for a read key, pause
   await ro.close();
 });
 
-test("CLI: real subprocess against a real local server — bots, send --wait, tasks, pause/resume; bad key fails", async () => {
+test("CLI + bridge: real subprocesses against a real local server — scripts/sklubot.mjs commands and the stdio MCP bridge; a bad key fails", async () => {
   resetLimits();
   const { serve } = await import("@hono/node-server");
   const { Hono } = await import("hono");
@@ -192,29 +193,62 @@ test("CLI: real subprocess against a real local server — bots, send --wait, ta
   const port = (srv.address() as { port: number }).port;
   const base = `http://127.0.0.1:${port}`;
   const exec = promisify(execFile);
+  const CLI = path.resolve(import.meta.dirname, "../../scripts/sklubot.mjs");
   const cli = (args: string[], secret: string) =>
-    exec(process.execPath, ["--import", "tsx", "src/sklubot-cli.ts", ...args], {
+    exec(process.execPath, [CLI, ...args], {
       cwd: process.cwd(),
-      env: { ...process.env, SKLUBOT_URL: base, SKLUBOT_API_KEY: secret },
+      env: { ...process.env, SKLUBOT_URL: base, SKLUBOT_KEY: secret },
       timeout: 120_000,
     });
   try {
-    const bots = JSON.parse((await cli(["bots"], fullSecret)).stdout);
-    assert.equal(bots.bot.id, botId);
-    const sent = JSON.parse((await cli(["send", "Bonjour depuis la CLI", "--wait", "15"], fullSecret)).stdout);
-    assert.equal(sent.reply.status, "done");
-    assert.match(sent.reply.reply, /Reply to: Bonjour depuis la CLI/);
-    const tasks = JSON.parse((await cli(["tasks"], fullSecret)).stdout);
-    assert.ok(tasks.tasks.length >= 2, "the REST and MCP board tasks are listed");
+    const who = JSON.parse((await cli(["whoami"], fullSecret)).stdout);
+    assert.equal(who.bot.id, botId);
+    const seq = Number((await cli(["send", "Bonjour depuis la CLI"], fullSecret)).stdout.trim());
+    assert.ok(Number.isInteger(seq) && seq > 0, "send prints the seq");
+    const waited = JSON.parse((await cli(["wait", String(seq), "--timeout", "15"], fullSecret)).stdout);
+    assert.equal(waited.status, "done");
+    assert.match(waited.reply, /Reply to: Bonjour depuis la CLI/);
+    const viaBoard = JSON.parse((await cli(["board", "Tâche CLI externe", "--priority", "2"], fullSecret)).stdout);
+    assert.equal(viaBoard.task.botId, botId);
+    assert.equal(viaBoard.launched, true);
+    const tasks = JSON.parse((await cli(["board-tasks"], fullSecret)).stdout);
+    assert.ok(tasks.tasks.length >= 3, "the REST, MCP and CLI board tasks are listed");
     const missions = JSON.parse((await cli(["missions"], fullSecret)).stdout);
     assert.ok(missions.missions.some((m: any) => m.id === "mis_pilot_1"));
     const pausedRes = JSON.parse((await cli(["pause"], fullSecret)).stdout);
     assert.equal(pausedRes.paused, true);
     const resumedRes = JSON.parse((await cli(["resume"], fullSecret)).stdout);
     assert.equal(resumedRes.paused, false);
-    await assert.rejects(() => cli(["bots"], "sk_bot_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), /error:/);
+    await assert.rejects(() => cli(["whoami"], "sk_bot_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
   } finally {
     srv.close();
+  }
+  // Reopen for the bridge (same server shape, fresh port).
+  const srv2 = serve({ fetch: app.fetch as any, port: 0, hostname: "127.0.0.1" });
+  await new Promise<void>((r) => srv2.once("listening", () => r()));
+  const base2 = `http://127.0.0.1:${(srv2.address() as { port: number }).port}`;
+  try {
+    const { StdioClientTransport } = await import("@modelcontextprotocol/sdk/client/stdio.js");
+    const bridgeClient = new Client({ name: "bridge-test", version: "1.0.0" });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ["--import", "tsx", "src/mcpbridge.ts"],
+      cwd: process.cwd(),
+      env: { ...process.env, SKLUBOT_URL: base2, SKLUBOT_API_KEY: fullSecret },
+    });
+    await bridgeClient.connect(transport);
+    try {
+      const names = (await bridgeClient.listTools()).tools.map((t) => t.name);
+      assert.ok(names.includes("pause_bot") && names.includes("create_board_task"), `bridge tools: ${names.join(",")}`);
+      const p = await bridgeClient.callTool({ name: "pause_bot", arguments: {} });
+      assert.equal(JSON.parse((p.content as any)[0].text).paused, true);
+      const r = await bridgeClient.callTool({ name: "resume_bot", arguments: {} });
+      assert.equal(JSON.parse((r.content as any)[0].text).paused, false);
+    } finally {
+      await bridgeClient.close();
+    }
+  } finally {
+    srv2.close();
   }
 });
 

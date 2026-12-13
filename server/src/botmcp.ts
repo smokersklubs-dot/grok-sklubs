@@ -11,8 +11,9 @@ import type { BotApiScope } from "./shared.js";
  * send_message, wait_reply, read_messages, create_task (goals), and since the 2026-12-13 pilotage v2:
  * list_board_tasks, create_board_task, list_missions, pause_bot, resume_bot — and nothing else: no approvals, no
  * deletion, no settings, no vault or connectors, no other bot. Each tool needs its scope (list_bots: any key); a key
- * only sees the tools it may use. The matching command line is server/src/sklubot-cli.ts (« sklubot mcp » bridges
- * this endpoint over stdio for clients that spawn a local server).
+ * only sees the tools it may use. For clients that spawn a local server, server/src/mcpbridge.ts
+ * (« npm run mcp:bridge -w server ») bridges this endpoint over stdio; the REST command line with the same
+ * tools is scripts/sklubot.mjs.
  *
  * This is NOT agent/mcp.ts (the per-turn tool endpoint a bot's own subscription engine calls on its computer): that one
  * is untouched and stays on the bots' private channel.

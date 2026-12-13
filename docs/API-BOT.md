@@ -254,41 +254,46 @@ L'onglet **Accès API** montre ces extraits prêts à copier, avec la clé juste
 
 ## Ligne de commande (« sklubot »)
 
-Depuis ton ordinateur (terminal, script, autre agent), le même périmètre que l'API REST, avec la clé du bot :
+Depuis ton ordinateur (terminal, script, cron, autre agent), la commande sans écran du dépôt couvre le même
+périmètre que l'API REST, avec la clé du bot (`SKLUBOT_KEY`) :
 
 ```sh
 export SKLUBOT_URL="https://ton-sklubot.exemple"   # la base, sans /api/v1
-export SKLUBOT_API_KEY="sk_bot_…"                  # la clé du bot (Réglages du bot → Accès API)
+export SKLUBOT_KEY="sk_bot_…"                      # la clé du bot (Réglages du bot → Accès API)
 
-npm exec -w server -- tsx src/sklubot-cli.ts bots
-npm exec -w server -- tsx src/sklubot-cli.ts send "Fais-moi le point sur les factures en retard." --wait 60
-npm exec -w server -- tsx src/sklubot-cli.ts read --after 40
-npm exec -w server -- tsx src/sklubot-cli.ts task "Classer les factures de mars"
-npm exec -w server -- tsx src/sklubot-cli.ts board "Relire le devis" --priority 2
-npm exec -w server -- tsx src/sklubot-cli.ts tasks
-npm exec -w server -- tsx src/sklubot-cli.ts missions
-npm exec -w server -- tsx src/sklubot-cli.ts pause
-npm exec -w server -- tsx src/sklubot-cli.ts resume
+node scripts/sklubot.mjs whoami
+node scripts/sklubot.mjs ask "Fais-moi le point sur les factures en retard." --timeout 60
+node scripts/sklubot.mjs send "…"
+node scripts/sklubot.mjs wait <seq> --timeout 30
+node scripts/sklubot.mjs messages --after 40
+node scripts/sklubot.mjs task "Classer les factures de mars"
+node scripts/sklubot.mjs board "Relire le devis" --priority 2
+node scripts/sklubot.mjs board-tasks
+node scripts/sklubot.mjs missions
+node scripts/sklubot.mjs pause
+node scripts/sklubot.mjs resume
 ```
 
-Sur un serveur construit, la même commande est `node server/dist/sklubot-cli.js …` (ou `npm run sklubot -w server -- …`).
-La sortie est du JSON sur stdout ; une erreur de l'API ressort en clair sur stderr, code de sortie 1 (2 si la configuration manque).
+Codes de sortie : 0 fait · 1 refus ou échec (la phrase du serveur sur stderr) · 2 mauvais usage · 3 la réponse
+attend encore (seq sur stdout pour `ask`/`wait`). La sortie est du texte ou du JSON selon la commande.
 
-La sous-commande `mcp` fait pont stdio : elle lance un serveur MCP local qui relaie `tools/list` et `tools/call` vers
-`/api/v1/mcp` (ou `/api/v1/team/mcp` si `SKLUBOT_TEAM_KEY` est défini — le jeton d'équipe multi-bots), pour les clients
-qui démarrent un serveur local plutôt qu'HTTP. Exemple pour Claude Code ou Codex (commande + environnement dans la config) :
+Pour les clients MCP qui démarrent un serveur local plutôt qu'HTTP, le pont stdio du serveur relaie
+`tools/list` et `tools/call` vers `/api/v1/mcp` (ou `/api/v1/team/mcp` si `SKLUBOT_TEAM_KEY` est défini — le
+jeton d'équipe multi-bots). Exemple pour Claude Code ou Codex (commande + environnement dans la config) :
 
 ```json
 {
   "mcpServers": {
     "sklubot": {
       "command": "npm",
-      "args": ["exec", "-w", "server", "--", "tsx", "src/sklubot-cli.ts", "mcp"],
+      "args": ["exec", "-w", "server", "--", "tsx", "src/mcpbridge.ts"],
       "env": { "SKLUBOT_URL": "https://ton-sklubot.exemple", "SKLUBOT_API_KEY": "sk_bot_…" }
     }
   }
 }
 ```
+
+Sur un serveur construit, le pont est `node server/dist/mcpbridge.js` (`npm run mcp:bridge -w server` en développement).
 
 ## Sécurité, en bref
 
