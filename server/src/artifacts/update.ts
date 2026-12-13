@@ -9,6 +9,7 @@ import { currentHtml } from "../pagestore.js";
 import { creditsNote, withCommonsCredits } from "../commonsphotos.js";
 import { pages } from "../store.js";
 import type { BuiltinTool } from "../agent/tools.js";
+import { linkTurnObject } from "../agent/missionlinks.js"; // §7 automatic links: an updated artifact joins the turn's mission
 import { invalidInput, validate } from "./schema.js";
 import { artifactUpdateSchema, toolSchema } from "./schemas.js";
 
@@ -89,6 +90,7 @@ export const artifactUpdateTool: BuiltinTool = {
     pageFiles.replace(c.bot.id, rel, next);
     pageVersions.record(c.user.id, c.bot.id, rel, html, `edited ${touched.join(", ")}`, "bot");
     emit(c.user.id, { type: "pages", token: page.token });
+    linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "page", page.token, page.title);
     const kept = html !== before ? checkNothingLost(c, { token: page.token, title: page.title, path: rel }, { html: before, files: beforeFiles }, html) : "";
     const untouched = [HTML, ...next.map((f) => f.file)].filter((f) => !touched.includes(f) && (f === HTML || files.has(f)));
     const now = pageVersions.list(c.bot.id, rel)[0];

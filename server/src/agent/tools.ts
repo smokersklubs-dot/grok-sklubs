@@ -1,4 +1,5 @@
 import { recordPage } from "./navigation.js";
+import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a saved file joins the turn's mission
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { creativeGameProductionTools } from "./creative-game-production-tools.js";
 import { creativeExplorationTools } from "./creative-exploration-tools.js";
@@ -300,6 +301,7 @@ const workTools: BuiltinTool[] = [
     activity: "saving", label: "Saving a file", audited: true, detail: (a) => String(a.filename ?? ""),
     run: async (a, c) => {
       const saved = saveFile(c.bot.id, String(a.filename), String(a.content));
+      linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "file", saved, saved);
       return { content: `Saved as ${saved}.`, summary: saved };
     },
   }),
