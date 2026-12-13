@@ -2,7 +2,7 @@ import { useEffect,useState } from "react";
 import { api,errText } from "../api";
 type Routine={id:string;name:string;trigger:string;enabled:boolean};
 type Binding={mode:string;target:string};
-type Run={id:string;status:string;note?:string;startedAt?:number};
+type Run={id:string;status:string;note?:string;at?:number};
 export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{accountId:string;agentIds:string[];reference:string;disabled:boolean}){
  const [agent,setAgent]=useState("");
  const [items,setItems]=useState<Routine[]>([]);
@@ -43,9 +43,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
   if(!window.confirm(enabled?"Activer cette routine et autoriser ses prochaines exécutions horaires ?":"Mettre cette routine en pause ?"))return;
   setBusy(true);setError("");setNotice("");
   try{
-   const fresh=await api<{automation:Binding}>("GET","/routines/"+encodeURIComponent(id)+"/automation",undefined,undefined,accountId);
-   if(fresh.automation.mode!=="workflow"||fresh.automation.target!==binding?.target)throw Error("Association modifiée. Recharge la routine.");
-   const r=await api<{routine:Routine}>("PATCH","/routines/"+encodeURIComponent(id),{enabled},undefined,accountId);
+   const r=await api<{routine:Routine}>("PATCH","/routines/"+encodeURIComponent(id)+"/automation/enabled",{enabled,expectedTarget:binding?.target},undefined,accountId);
    if(r.routine.id!==id||r.routine.enabled!==enabled)throw Error("État non confirmé.");
    setItems(prev=>prev.map(x=>x.id===id?{...x,enabled:r.routine.enabled}:x));
    setNotice(enabled?"Routine activée.":"Routine en pause. Une exécution déjà commencée peut continuer.");
@@ -66,7 +64,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
   {bound&&<p role="status">Version associée à la routine native.</p>}
   {bound&&routine&&<><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void toggle(!routine.enabled)}>{routine.enabled?"Mettre en pause":"Activer la routine"}</button><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void loadHistory()}>Historique des exécutions</button></>}
   {routine?.enabled&&!bound&&<p>Routine active non associée à cette version : utilise les automatisations natives.</p>}
-  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.startedAt==="number"?new Date(run.startedAt).toLocaleString():""} {run.note??""}</li>)}</ul>}</section>}
+  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.at==="number"?new Date(run.at).toLocaleString():""} {run.note??""} · {run.status==="done"&&binding&&run.note?.startsWith("Workflow JSON completed: ")&&run.note.endsWith("; revision "+binding.target)?"Version confirmée":"Version non attribuée"}</li>)}</ul>}</section>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  </div>;
 }
