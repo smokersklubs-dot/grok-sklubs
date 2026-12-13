@@ -544,7 +544,7 @@ export const mimeOf = (name: string) => MIME[name.split(".").pop()?.toLowerCase(
 /** Picture formats that are safe to show inline and that models can look at. */
 export const isInlineImage = (mime: string) => ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(mime);
 /** Video formats a browser can play in the chat's player. */
-export const isInlineVideo = (mime: string) => ["video/mp4", "video/webm"].includes(mime);
+export const isInlineVideo = (mime: string) => ["video/mp4", "video/webm", "video/quicktime"].includes(mime);
 /** L154: audio the chat's player plays (a bot's voice note); never a page, never a script. */
 export const isInlineAudio = (mime: string) => ["audio/wav", "audio/mpeg", "audio/ogg"].includes(mime);
 
