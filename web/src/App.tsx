@@ -41,6 +41,7 @@ import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from
 // The public landing page (OPEN_SIGNUP): its own chunk, loaded only for signed-out visitors of an open server.
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
+const DesignStudio = lazy(() => import("./components/DesignStudio"));
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
 type Entry = "landing" | "login" | "signup";
 /** Where a signed-out visitor starts: ?auth=login|signup, or a link that needs the form (invitation, plan, expired link). */
@@ -163,6 +164,7 @@ function Shell() {
       <ErrorBoundary area="main" resetKey={view}>{view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
+      {modal?.kind === "designStudio" && <Suspense fallback={null}><DesignStudio onClose={close}/></Suspense>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
       {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
@@ -249,6 +251,12 @@ function MainApp() {
     if (boot !== "ready" || unverified) return;
     const url = new URL(location.href);
     const s = useStore.getState();
+    if (url.searchParams.get("studio") === "design") {
+      s.openModal({kind:"designStudio"});
+      url.searchParams.delete("studio");
+      history.replaceState(history.state, "", url);
+      return;
+    }
     if (url.searchParams.get("studio") === "video") {
       s.openModal({kind:"videoStudio"});
       url.searchParams.delete("studio");

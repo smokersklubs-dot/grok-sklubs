@@ -1,0 +1,200 @@
+{
+ "date": "2026-12-13T20:50:03.201Z",
+ "results": [
+  {
+   "name": "desktop/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "desktop/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "undo removes last layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "redo restores it",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "layer visibility is independent",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mouse drag moves the layer by the dragged distance",
+   "ok": true,
+   "extra": "ellipse: 270,270 -> 404,360 (expected ~+134,+90)"
+  },
+  {
+   "name": "reload restores identical document",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "PNG export is a real PNG",
+   "ok": true,
+   "extra": "51180 bytes"
+  },
+  {
+   "name": "JSON export is valid versioned document",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "hostile JSON import refused with message",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "exported JSON reopens faithfully",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "desktop/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "mobile/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "mobile/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "tablet/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "tablet/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark no page errors",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}

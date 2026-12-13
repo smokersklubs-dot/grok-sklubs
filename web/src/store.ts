@@ -14,6 +14,7 @@ export type Theme = "system" | "light" | "dark";
 export type ModalState =
   | null
   | { kind: "videoStudio" }
+  | { kind: "designStudio" }
   | { kind: "createBot" }
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
