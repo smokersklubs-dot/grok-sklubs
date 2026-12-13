@@ -12,11 +12,12 @@ import { checkMailbox, imap, ImapSetupError } from "./imapwatch.js";
 import { matrix, MatrixError } from "./matrix.js";
 import { signal, SignalError } from "./signal.js";
 import { whatsapp, WhatsAppError } from "./whatsapp.js";
+import { imessage, ImessageError } from "./imessage.js";
 import { slack, SlackError } from "./slack.js";
 import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js"; import { registerRelayRoutes } from "./channelhandoff.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
-const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/, matrix: /^@[^\s:]{1,255}:[A-Za-z0-9.\-[\]:]{1,255}$/, signal: /^(\+[1-9]\d{6,14}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i, whatsapp: /^(\d{5,15}(@(s\.whatsapp\.net|lid))?|[\w.+-]+@lid)$/i };
+const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/, matrix: /^@[^\s:]{1,255}:[A-Za-z0-9.\-[\]:]{1,255}$/, signal: /^(\+[1-9]\d{6,14}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i, whatsapp: /^(\d{5,15}(@(s\.whatsapp\.net|lid))?|[\w.+-]+@lid)$/i , imessage: /^(\+[1-9]\d{6,14}|[^\s@:;]{1,64}@[^\s@:;]{1,64}\.[^\s@:;]{1,24})$/i };
 
 const FR: [RegExp, string][] = [
   [/^The bot token starts with xoxb-/, "Le jeton du bot commence par xoxb- (OAuth & Permissions → Bot User OAuth Token)."],
@@ -37,7 +38,7 @@ const FR: [RegExp, string][] = [
   [/^The server (.*) points to a private address: refused\.$/, "Le serveur $1 pointe vers une adresse privée : refusé."],
   [/^That is not an email address\.$/, "Ce n'est pas une adresse e-mail."],
   [/^No waiting request has this code/, "Aucune demande en attente n'a ce code (il a peut-être expiré : une demande dure 1 heure)."],
-  [/^Choose Telegram, Slack, Discord, Matrix, Signal or WhatsApp\.$/, "Choisis Telegram, Slack, Discord, Matrix, Signal ou WhatsApp."],
+  [/^Choose Telegram, Slack, Discord, Matrix, Signal, WhatsApp or iMessage\.$/, "Choisis Telegram, Slack, Discord, Matrix, Signal, WhatsApp ou iMessage."],
   [/^That id does not look right for this service\.$/, "Cet identifiant ne correspond pas à ce service."],
   [/^That person is not on the list\.$/, "Cette personne n'est pas dans la liste."],
   [/^That group is not on the list\.$/, "Ce groupe n'est pas dans la liste."],
@@ -50,11 +51,11 @@ const say = (loc: string | undefined, msg: string) => {
 
 export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => BotRecord) {
   const refuse = (c: Context, err: unknown, status: 400 | 404 = 400) => {
-    if (err instanceof MatrixError || err instanceof SignalError || err instanceof WhatsAppError) return c.json({ error: err.said((c.get("user") as UserRecord | undefined)?.locale) }, status);
+    if (err instanceof MatrixError || err instanceof SignalError || err instanceof WhatsAppError || err instanceof ImessageError) return c.json({ error: err.said((c.get("user") as UserRecord | undefined)?.locale) }, status);
     if (!(err instanceof SlackError || err instanceof DiscordError || err instanceof ImapSetupError || err instanceof ChannelInputError)) throw err;
     return c.json({ error: say((c.get("user") as UserRecord | undefined)?.locale, err.message) }, err instanceof ChannelInputError ? err.status : status);
   };
-  const all = (bot: BotRecord): BotChannels => ({ slack: slack.status(bot), discord: discord.status(bot), matrix: matrix.status(bot), signal: signal.status(bot), whatsapp: whatsapp.status(bot), imap: imap.status(bot), contacts: access.list(bot.id).map(publicContact), groups: groups.list(bot.id).map(publicGroup) });
+  const all = (bot: BotRecord): BotChannels => ({ slack: slack.status(bot), discord: discord.status(bot), matrix: matrix.status(bot), signal: signal.status(bot), whatsapp: whatsapp.status(bot), imessage: imessage.status(bot), imap: imap.status(bot), contacts: access.list(bot.id).map(publicContact), groups: groups.list(bot.id).map(publicGroup) });
 
   api.get("/bots/:id/channels", (c) => c.json(all(ownAgent(c))));
   registerChannelPlusRoutes(api, ownAgent); // « Tester la connexion » Slack, « Renvoyer »
@@ -69,6 +70,8 @@ export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => 
   api.delete("/bots/:id/channels/signal", (c) => { const bot = ownAgent(c); signal.disconnect(bot); return c.json(all(bot)); });
   api.put("/bots/:id/channels/whatsapp", async (c) => { const bot = ownAgent(c); try { await whatsapp.connect(bot); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/whatsapp", async (c) => { const bot = ownAgent(c); await whatsapp.disconnect(bot); return c.json(all(bot)); });
+  api.put("/bots/:id/channels/imessage", async (c) => { const bot = ownAgent(c); try { await imessage.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.delete("/bots/:id/channels/imessage", (c) => { const bot = ownAgent(c); imessage.disconnect(bot); return c.json(all(bot)); });
   api.put("/bots/:id/channels/imap", async (c) => { const bot = ownAgent(c); try { await imap.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/imap", (c) => { const bot = ownAgent(c); imap.disconnect(bot); return c.json(all(bot)); });
   api.post("/bots/:id/channels/imap/check", async (c) => { const bot = ownAgent(c); const taken = await checkMailbox(bot.id); return c.json({ taken, channels: all(bot) }); });
@@ -87,7 +90,7 @@ export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => 
     try {
       const b = await body(c);
       const channel = String(b.channel ?? "") as ContactChannel;
-      if (!(CONTACT_CHANNELS as readonly string[]).includes(channel)) throw new ChannelInputError("Choose Telegram, Slack, Discord, Matrix, Signal or WhatsApp.");
+      if (!(CONTACT_CHANNELS as readonly string[]).includes(channel)) throw new ChannelInputError("Choose Telegram, Slack, Discord, Matrix, Signal, WhatsApp or iMessage.");
       const externalId = String(b.externalId ?? "").trim();
       if (!ID_FORMAT[channel].test(externalId)) throw new ChannelInputError("That id does not look right for this service.");
       access.allow(bot, channel, externalId, String(b.name ?? ""));
@@ -105,6 +108,6 @@ class ChannelInputError extends Error { constructor(msg: string, readonly status
 
 /** Starts the channels' connections at boot (index.ts), and stops them on shutdown. */
 export const channels = {
-  start() { slack.start(); discord.start(); matrix.start(); signal.start(); whatsapp.start(); imap.start(); },
-  stopAll() { slack.stopAll(); discord.stopAll(); matrix.stopAll(); signal.stopAll(); whatsapp.stopAll(); imap.stopAll(); },
+  start() { slack.start(); discord.start(); matrix.start(); signal.start(); whatsapp.start(); imessage.start(); imap.start(); },
+  stopAll() { slack.stopAll(); discord.stopAll(); matrix.stopAll(); signal.stopAll(); whatsapp.stopAll(); imessage.stopAll(); imap.stopAll(); },
 };
