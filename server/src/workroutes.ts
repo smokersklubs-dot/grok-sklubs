@@ -34,7 +34,10 @@ import { memoryKeep } from "./agent/memorykeep.js";
 import { answerProposal, LessonError, weekReview, workLessons } from "./agent/worklessons.js";
 import { AutomationError, automationOf, setRoutineAutomation, triggers } from "./automations.js";
 import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js";
-import { routines } from "./routines.js";
+import { publicRoutine, routines } from "./routines.js";
+import { schedule } from "./scheduler.js";
+import { emit } from "./bus.js";
+import { pinDataRoutine } from "./workflow-routine-runtime.js";
 import { bots, rows, type UserRecord } from "./store.js";
 import { cleanScope, guests, teamMemoryBots, TeamMemoryError, teamNotes } from "./teammemory.js";
 import { registerBoardRoutes } from "./workboardroutes.js"; import { registerBoardPlanRoutes } from "./boardplan.js";
@@ -79,6 +82,27 @@ export function registerWorkRoutes(api: Hono<Env>) {
   // ── Automations ──
   api.get("/routines/:id/automation", (c) => guard(c, () => { const r = routines.owned(uid(c), c.req.param("id")); if (!r) throw new AutomationError(404, "That routine does not exist."); return c.json({ automation: automationOf(r.id) }); }));
   api.put("/routines/:id/automation", (c) => guard(c, async () => c.json({ automation: setRoutineAutomation(uid(c), c.req.param("id"), await body(c)) })));
+  // Compare the binding and change the native routine in the same synchronous server turn.
+  api.patch("/routines/:id/automation/enabled", (c) => guard(c, async () => {
+    const b = await body(c);
+    const r = routines.owned(uid(c), c.req.param("id"));
+    if (!r) throw new AutomationError(404, "That routine does not exist.");
+    const binding = automationOf(r.id);
+    if (typeof b.enabled !== "boolean" || typeof b.expectedTarget !== "string" ||
+        binding.mode !== "workflow" || binding.target !== b.expectedTarget)
+      throw new AutomationError(409, "Workflow association changed. Reload the routine.");
+    if (b.enabled) {
+      const bot = bots.owned(uid(c), r.botId);
+      if (!bot) throw new AutomationError(404, "That bot is not one of yours.");
+      if (r.trigger === "once" && r.lastRunAt) throw new AutomationError(409, "This one-time routine has already run.");
+      try { if (pinDataRoutine(r, bot, binding.target) !== binding.target) throw Error("Workflow revision changed."); }
+      catch (err) { throw new AutomationError(409, (err as Error).message); }
+    }
+    const updated = routines.update(r.id, { enabled: b.enabled })!;
+    schedule(r.id);
+    emit(uid(c), { type: "routines", botId: r.botId });
+    return c.json({ routine: publicRoutine(updated, c.get("user").locale) });
+  }));
   api.get("/triggers", (c) => guard(c, () => c.json({ triggers: triggers.list(uid(c)) })));
   api.post("/triggers", (c) => guard(c, async () => c.json({ trigger: triggers.create(uid(c), await body(c)) })));
   api.patch("/triggers/:id", (c) => guard(c, async () => { triggers.setEnabled(uid(c), c.req.param("id"), (await body(c)).enabled !== false); return c.json({ ok: true }); }));
