@@ -1,3 +1,4 @@
+import { canFollowThrough, finishWorkPrompt, unfinishedReply } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
 import { spawn } from "node:child_process";
@@ -483,6 +484,8 @@ const TOOL_NOISE: RegExp[] = [/skills? context budget/i, /^falling back from web
 /** Turns the tool's own events into chat rows: streamed replies, steps, the thinking caption and the step counter. */
 class Transcript {
   awaitingReport = false;
+  sessionSeen = "";
+  foreignTool = false;
   readonly stream: StreamingRow;
   readonly caption: Caption;
   readonly steps: EngineStep[] = [];
@@ -512,6 +515,7 @@ class Transcript {
     if (this.steps.some((x) => x.callId === id)) return;
     this.endMessage();
     const { name, server } = normalizeToolName(this.turn, raw);
+    if (server) this.foreignTool = true;
     this.awaitingReport = name !== "stay_quiet";
     const short: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(args ?? {})) short[k] = typeof v === "string" ? clip(v, 400) : v;
@@ -733,7 +737,7 @@ export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () =
   }
 }
 
-async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void): Promise<EngineOutcome> {
+async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void, follow = ""): Promise<EngineOutcome> {
   const { bot } = turn;
   // B-2: before the message goes to the engine, the screen must be ready (computer up, look applied, the bot's own
   // browser answering). Otherwise a tool that finds no browser may start one of its own, out of the user's sight.
@@ -754,8 +758,12 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   let threw = false;
   ready();
   try {
-    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch));
-    else await codexTurn(turn, t, prompt + files, system, token);
+    if (follow && (sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) !== follow || !canFollowThrough(turn, []))) {
+      noteMissingReport(turn);
+      return { failure: "", steps: [] };
+    }
+    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch), !!follow);
+    else await codexTurn(turn, t, prompt + files, system, token, !!follow);
   } catch (err) { threw = true; throw err; } finally {
     revokeEngineToken(bot.id);
     runningTurns.delete(bot.id);
@@ -769,8 +777,19 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
     else noteRuntime(bot.id, "ready");
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
-  if (!t.fatal && !t.switched && !turn.signal.aborted && t.awaitingReport && needsWorkReport(turn)) {
-    noteMissingReport(turn);
+  if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
+    const unfinished = t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
+      unfinishedReply(turn.lastText, !!t.steps.length);
+    if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
+        t.sessionSeen === sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) && canFollowThrough(turn, t.steps)) {
+      // The lock, cancellation signal, budget and original queue entry stay in force.
+      // A fresh transcript avoids collisions when a CLI reuses its item IDs.
+      turn.lastText = "";
+      turn.spoke = false;
+      const next = await engineTurnOn(turn, finishWorkPrompt, [], () => {}, t.sessionSeen);
+      return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
+    }
+    if (unfinished) noteMissingReport(turn);
   }
   return { failure: t.fatal ? t.lastFailure || "the tool failed" : "", steps: t.steps.map((s) => s.seq), ...(t.switched ? { switched: true } : {}), ...(t.limited ? { limited: t.limited } : {}), ...(t.fatal && t.failureClass ? { failureClass: t.failureClass } : {}) };
 }
@@ -852,7 +871,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
         t.stopRun?.();
         return;
       }
-      if (e.session_id) saveSession(bot.id, turn.generation, scope, e.session_id);
+      if (e.session_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.session_id);
     } else if (e.type === "stream_event") {
       const d = e.event?.delta;
       if (e.parent_tool_use_id) return; // a helper's own words stay inside its step
@@ -962,7 +981,7 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     if (typeof e.type === "string" && e.type.startsWith("item.")) watchOutput(bot.id);
     // Anything beyond the thread's start means the turn already did or said something: it is never run a second time.
     if (e.type !== "thread.started" && e.type !== "turn.started" && e.type !== "turn.failed" && e.type !== "error") produced = true;
-    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, e.thread_id);
+    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.thread_id);
     else if (e.type === "item.started" && it) {
       if (it.type === "command_execution") t.stepStart(it.id, "command_execution", { command: it.command });
       else if (it.type === "mcp_tool_call") t.stepStart(it.id, `mcp__${it.server}__${it.tool}`, it.arguments ?? {});

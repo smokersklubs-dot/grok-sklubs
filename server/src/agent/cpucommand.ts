@@ -10,8 +10,23 @@ import { screen } from "../pastedsecrets.js";
  * Never extract commands from the transcript or model output. The regular validator,
  * tool policy, approvals, audit log and account limits still apply. */
 export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
-  if (trigger.kind !== "user" || trigger.continuation || trigger.channel || trigger.api ||
+  if (trigger.kind !== "user" || trigger.channel || trigger.api ||
       trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
+  // Parse only the direct public request. Network policy and tool approvals still apply.
+  const text = trigger.text.trim();
+  const url = /^(ouvre|lis|résume|resume|analyse|open|read|summarize)(?: (?:cette page|ce lien|ce site|this page|this link))?\s*:?\s+(https:\/\/[^\s]{1,2048})$/iu.exec(text);
+  // Recovery may re-read one public URL only before any recorded action.
+  // Never replay browser interactions, searches, creation or quota continuations.
+  if (trigger.continuation && (trigger.continuation !== "restart" || !url || /^(?:ouvre|open)$/i.test(url[1]))) return;
+  if (url && pageAddress(url[2]) && !screen(url[2], "fr").secrets.length) {
+    const open = /^(?:ouvre|open)$/i.test(url[1]);
+    return { type: "tool_use", id: "page_" + randomUUID(), name: open ? "browser_open" : "web_fetch",
+      input: open ? { url: url[2], new_tab: true } : { url: url[2] } };
+  }
+  if (trigger.continuation) return;
+  const query = /^(?:(?:cherche|recherche|trouve) (?:sur (?:le web|internet)|en ligne)|search (?:the web|online)(?: for)?)\s*:?\s+(.{3,240})$/iu.exec(text)?.[1]?.trim();
+  if (query && query.length >= 3 && !/[@:/\\<>{}\[\]\x00-\x1f]|\b[\w.-]+\.[a-z]{2,}\b/iu.test(query) && !screen(query, "fr").secrets.length)
+    return { type: "tool_use", id: "search_" + randomUUID(), name: "search_web", input: { query, allow_paid: false } };
   const read = /^(?:lis (?:cette page|ces pages)|read (?:this page|these pages))[ \t]*:[ \t]*(.{1,4096})$/iu.exec(trigger.text.trim());
   if (read) {
     const [subject, ...urls] = read[1].split("|").map(part => part.trim());
