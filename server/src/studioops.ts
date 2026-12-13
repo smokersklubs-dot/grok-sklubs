@@ -15,7 +15,7 @@ import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLay
 import { effectDefaults, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { parseSubtitleText, type ParsedCue } from "./studiosubtitleparse.js";
-import { safeAreaOf } from "./studioplatforms.js";
+import { platformSpecs, safeAreaOf, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
 import { studioTransitions, studioLooks, studioCameras, studioTextStyles } from "./studiopresets.js";
 
 export type StudioOp = Record<string, any> & { op: string };
@@ -438,8 +438,17 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       }
       return `Changed the film: ${Object.keys(set).join(", ")}.`;
     }
+    case "platform": {
+      // The export preset of a platform; it also sets the picture format, like the editor's panel. null or "none" clears it.
+      if (o.platform === null || o.platform === "none") { delete s.platform; return "Removed the export preset (the picture format stays)."; }
+      if (typeof o.platform !== "string" || !(studioPlatforms as readonly string[]).includes(o.platform))
+        fail(`"platform" is one of ${studioPlatforms.join(", ")} (or null to clear it).`);
+      const spec = platformSpecs[o.platform as StudioPlatform];
+      s.platform = o.platform as StudioPlatform; s.aspect = spec.aspect;
+      return `Export preset ${o.platform}: ${spec.width}x${spec.height}, ${spec.fps} fps, ${spec.loudness} LUFS${spec.maxSeconds ? `, usual limit ${spec.maxSeconds} s` : ""}.`;
+    }
     default:
-      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, caption_set, caption_delete, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
+      return fail(`Unknown operation "${o.op}". Operations: platform, add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, caption_set, caption_delete, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
   }
 }
 

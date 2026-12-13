@@ -11,7 +11,7 @@ Sélectionner une piste visuelle dans **Calques et sons**, puis **Incrustation e
 - Régler la rotation fixe ou l’animer dans les étapes du calque. La réinitialisation de la composition conserve les étapes animées.
 - Sur une piste sonore indépendante, **Courbe de volume** ajoute un fondu ou jusqu’à 32 points. Le niveau relatif multiplie le volume de la piste. Un point à 50 % sur une piste à 80 % donne 40 % avant atténuation sous les voix et mixage général. Les points suivent la source même après une coupe ou un changement de vitesse.
 
-Pour retirer un plan et refermer le trou, `delete` accepte `"ripple":true` : calques, sous-titres, mots, repères et musique placés après lui reculent. Les sous-titres classiques se corrigent avec `caption_set` et `caption_delete`, ou se remplacent par un texte SRT/VTT avec `captions_import`. Audit des outils : [matrice](video-tools/MATRICE-OUTILS-VIDEO.md).
+Pour retirer un plan et refermer le trou, `delete` accepte `"ripple":true` : calques, sous-titres, mots, repères et musique placés après lui reculent. Les sous-titres classiques se corrigent avec `caption_set` et `caption_delete`, ou se remplacent par un texte SRT/VTT avec `captions_import`, `platform` (préréglage d'export et format d'image) et l'outil `video_studio_check` (contrôle de la timeline avant export). Audit des outils : [matrice](video-tools/MATRICE-OUTILS-VIDEO.md).
 
 Les bots trouvent les réglages dans `video_studio_catalog`. Pour `video_studio_edit`, utiliser `update` sur l’identifiant du clip et `keyframe` pour la rotation. Les temps des opérations sont en secondes du montage. Les valeurs `levels[].t` de la courbe sont en secondes du fichier d’origine. Exemple pour deux pistes déjà ajoutées au projet.
 

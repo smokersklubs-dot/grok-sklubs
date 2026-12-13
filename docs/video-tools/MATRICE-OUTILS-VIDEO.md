@@ -38,11 +38,11 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 24 | Montage par transcription | 0 | 0 | 1 | 0 | 0 | 1 |
 | 25 | Bibliothèque | 2 | 0 | 0 | 1 | 0 | 3 |
 | 26 | Identité de marque | 1 | 0 | 1 | 0 | 0 | 2 |
-| 27 | Assistant réalisateur | 1 | 1 | 0 | 1 | 0 | 3 |
+| 27 | Assistant réalisateur | 2 | 0 | 0 | 1 | 0 | 3 |
 | 28 | Gestion des projets | 2 | 1 | 0 | 1 | 0 | 4 |
 | 29 | Export professionnel | 2 | 1 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **57** | **35** | **6** | **57** | **9** | **164** |
+| | **Total** | **58** | **34** | **6** | **57** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -240,7 +240,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Formats 9:16, 16:9, 1:1 et plateformes (TikTok, Reels, Shorts, YouTube, carré) (`f14.platforms`) | existant qualifié | P0 | `video_studio_edit:film` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-reframe.test.ts`, `studio-features.test.ts` | — |
+| Formats 9:16, 16:9, 1:1 et plateformes (TikTok, Reels, Shorts, YouTube, carré) (`f14.platforms`) | existant qualifié | P0 | `video_studio_edit:platform` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-reframe.test.ts`, `studio-features.test.ts`, `studio-motion.test.ts` | — |
 | 4:5, 21:9 et dimensions libres (`f14.custom-size`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 
 ## 15. Arrière-plan
@@ -344,7 +344,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Assistant réalisateur (plan, révision, garde-fou de prix) (`f27.director`) | existant qualifié | P0 | `video_studio_plan`, `video_studio_plan_revise` | `studioplantools.ts`, `studiopaidguard.ts` | — | `studio-plan.test.ts`, `studio-paid-guard.test.ts` | — |
-| Contrôle avant export (noir, gel, trou, accroche, son) (`f27.quality-check`) | existant à raccorder | P0 | — | `studioQuality.ts` | `StudioQualityCheck.tsx` | — | à faire : bot, test |
+| Contrôle avant export (noir, gel, trou, accroche, son) (`f27.quality-check`) | existant qualifié | P0 | `video_studio_check` | `studioquality.ts` | `StudioQualityCheck.tsx` | `studio-motion.test.ts`, `studio-features.test.mjs` | Contrôle de la timeline (couverture, trous, accroche, diaporama, durée, préréglage) lisible par les bots ; noir et gel exigent des images échantillonnées, donc l'éditeur seul. |
 | Commandes vocales de montage (`f27.voice-commands`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 
 ## 28. Gestion des projets
@@ -361,7 +361,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Export MP4 H.264/AAC, file persistante (`f29.mp4-export`) | existant qualifié | P0 | `video_studio_render`, `video_studio_render_status` | `studiomp4.ts`, `studioqueue.ts` | `StudioMp4.tsx` | `studio-jobs.test.ts`, `studio-pipeline-e2e.test.ts` | Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil. |
-| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant qualifié | P0 | `video_studio_catalog` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts`, `studio-motion.test.ts` | — |
+| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant qualifié | P0 | `video_studio_catalog`, `video_studio_edit:platform` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts`, `studio-motion.test.ts` | — |
 | Export multi-formats (`f29.multi-export`) | existant à raccorder | P0 | — | `studiomultiexport.ts` | `StudioMultiExport.tsx` | `studio-jobs.test.ts` | à faire : export-réel, bot |
 | Résolution, FPS, débit, codec libres (`f29.custom-encode`) | manquant | P1 | — | — | — | — | Réglages fixes par plateforme. |
 

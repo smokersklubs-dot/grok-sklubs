@@ -5,6 +5,7 @@
  * (storyFor), never half-applied; a stale version is refused so that the bot reads again. The operations themselves
  * are in studioops.ts.
  */
+import { checkMontage, type QualityKind, type QualityFix } from "./studioquality.js";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { BuiltinTool, ToolContext } from "./agent/tools.js";
@@ -69,7 +70,7 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id, ripple?: true closes the gap after a shot and moves everything laid after it}, caption_set {index, text?, start?, end?}, caption_delete {index}, captions_import {text: SRT or VTT content, replaces the subtitles}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id, ripple?: true closes the gap after a shot and moves everything laid after it}, caption_set {index, text?, start?, end?}, caption_delete {index}, captions_import {text: SRT or VTT content, replaces the subtitles}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\", effect, amount?, color?, color2?, speed?}, effect_set {target, index, amount?...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}, platform {platform: tiktok|reels|shorts|youtube|square|null — sets the export preset and the picture format}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
@@ -205,5 +206,35 @@ export const studioLibraryTool: BuiltinTool = {
   },
 };
 
-export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool];
+const qualityText: Record<QualityKind, string> = {
+  black: "A black picture lasts half a second or more.", frozen: "A video freezes for a second or more.",
+  covered: "Captions or titles sit under the platform's buttons (see the safe zone in video_studio_catalog).",
+  gap: "More than 2 s of silence between two spoken passages.", hook: "Nothing happens in the first second (no speech, text or motion).",
+  slideshow: "The film reads as a slideshow (still pictures, no camera move).", length: "The film is longer than the platform usually allows.",
+  loudness: "No export preset is chosen, so the loudness target is not applied.",
+};
+const qualityFix: Partial<Record<QualityFix, string>> = {
+  platform: 'Apply an export preset: video_studio_edit {op:"platform", platform:"tiktok"|"reels"|"shorts"|"youtube"|"square"}.',
+  cameraMoves: 'Give still shots a camera move: video_studio_edit {op:"update", id:"shot-N", set:{camera:"ken-burns"|"push-in"}}.',
+  animatedCaptions: "Switch to animated word captions, which sit higher than classic subtitles.",
+};
+
+export const studioCheckTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_check",
+    description: "Quality check of a montage before export: covered captions, speech gaps, weak hook, slideshow risk, length, missing export preset. " +
+      "Reads the timeline only; black or frozen pictures need sampled frames and are checked in the editor. Nothing blocks the export: these are warnings.",
+    inputSchema: { type: "object", properties: { name: { type: "string", description: "The artifact-video-… project name." } }, required: ["name"] },
+  },
+  group: "pages", activity: "filming", label: "Contrôler le montage", parallel: true,
+  run: async (a, c) => {
+    const p = load(c, a.name);
+    if ("error" in p) return { isError: true, content: p.error };
+    const problems = checkMontage(p.story).map(x => ({ kind: x.kind, atSeconds: Math.round(x.time * 100) / 100, severity: x.severity, problem: qualityText[x.kind],
+      ...(x.score !== undefined ? { score: x.score } : {}), ...(x.fix && qualityFix[x.fix] ? { fix: qualityFix[x.fix] } : {}) }));
+    return { content: JSON.stringify({ version: p.head, ok: !problems.some(x => x.severity === "warning"), problems, notChecked: ["black pictures", "frozen video", "audio loudness of the real export"] }) };
+  },
+};
+
+export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool, studioCheckTool];
 export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];

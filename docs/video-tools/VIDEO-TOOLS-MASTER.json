@@ -2737,12 +2737,13 @@
     "web/src/components/StudioExportPreset.tsx"
    ],
    "bot": [
-    "video_studio_edit:film"
+    "video_studio_edit:platform"
    ],
    "params": [],
    "tests": [
     "server/test/studio-reframe.test.ts",
-    "server/test/studio-features.test.ts"
+    "server/test/studio-features.test.ts",
+    "server/test/studio-motion.test.ts"
    ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
@@ -3646,26 +3647,28 @@
    "id": "f27.quality-check",
    "family": 27,
    "name": "Contrôle avant export (noir, gel, trou, accroche, son)",
-   "state": "R",
+   "state": "Q",
    "engine": [
-    "web/src/lib/studioQuality.ts"
+    "server/src/studioquality.ts"
    ],
    "ui": [
     "web/src/components/StudioQualityCheck.tsx"
    ],
-   "bot": [],
+   "bot": [
+    "video_studio_check"
+   ],
    "params": [],
-   "tests": [],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-features.test.mjs"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "bot",
-    "test"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
-   "note": ""
+   "note": "Contrôle de la timeline (couverture, trous, accroche, diaporama, durée, préréglage) lisible par les bots ; noir et gel exigent des images échantillonnées, donc l'éditeur seul."
   },
   {
    "id": "f27.voice-commands",
@@ -3823,7 +3826,8 @@
     "web/src/components/StudioExportPreset.tsx"
    ],
    "bot": [
-    "video_studio_catalog"
+    "video_studio_catalog",
+    "video_studio_edit:platform"
    ],
    "params": [],
    "tests": [

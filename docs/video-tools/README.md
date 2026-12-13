@@ -5,7 +5,7 @@ Audit des 30 familles d'outils demandées, fait sur le code de la branche, sans 
 ## Constat
 
 - 164 outils et opérations relevés, sans gonfler le total. Les « environ 300 » du cahier des charges ne sont pas atteints : le surplus aurait été du remplissage.
-- 57 existants qualifiés (code, accès, test hors ligne), 35 à raccorder, 6 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
+- 58 existants qualifiés (code, accès, test hors ligne), 34 à raccorder, 6 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
 - Tests exécutés (13 décembre 2026) : les 19 fichiers `server/test/studio-*`, `ai-video-label` et `social-studio` donnent 101 réussites et 1 ignoré ; après installation du module Python `websocket`, l'export réel (`studio-pipeline-e2e`, FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s, −14 LUFS, couverture) passe sans test ignoré. Après les raccordements ci-dessous, `studio-motion` compte 6 tests réussis.
 - Non vérifié : l'export de HyperFrames et des techniques d'animation, la fluidité et zones de sécurité sur iOS/Android, modèles réels (génération, Wan2GP), isolation des comptes rejouée.
 
@@ -50,8 +50,8 @@ Vérifié par le test navigateur iPhone 13 émulé (`web/scripts/studio-phone.te
 ## Reste à faire
 
 1. ~~Voix off et import SRT~~ : exécutés dans Chromium (faux micro, vrais fichiers SRT) par `web/scripts/studio-voice-srt.test.mjs`, qualifiés. Le micro d'un appareil réel reste non vérifié.
-2. **Contrôle qualité pour les bots** : `studioQuality.ts` vit côté web et importe le serveur ; l'exposer aux bots demande de le déplacer côté serveur.
-3. **Préréglages d'export** : lus par le bot, pas encore appliqués par une opération dédiée (`film.platform`).
+2. ~~Contrôle qualité pour les bots~~ : `studioquality.ts` est côté serveur, outil `video_studio_check`. Le noir et le gel d'image restent propres à l'éditeur (ils exigent des images échantillonnées) ; l'outil le dit dans `notChecked`.
+3. ~~Préréglages d'export~~ : opération `platform` de `video_studio_edit` (règle `film.platform` et le format d'image, comme le panneau), testée dans `studio-motion`.
 4. **HyperFrames et techniques d'animation** : rejeu impossible ici, ils exigent l'image du bureau Linux du bot (`/opt/sklubot/video-tools`) et un démon Docker absent de cette session.
 5. **Appareil réel iOS/Android** : seul l'émulation Playwright (iPhone 13) existe dans la CI.
 6. **Interface mobile CapCut** : deux niveaux faits ; la piste fantôme « Ajouter un son / Ajouter du texte » est faite (test `studio-phone`, Chromium iPhone 13) ; restent les sous-menus à aperçu immédiat et un essai sur appareil réel.

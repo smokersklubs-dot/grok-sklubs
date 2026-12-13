@@ -19,7 +19,7 @@ const { validEffects, studioEffectIds, newEffect, stylizedTransitions } = await 
 const { motionPresets, presetCategories, buildPreset, presetValues } = await import("../src/studiomotionpresets.js");
 const { applyOps, OpError } = await import("../src/studioops.js");
 const { studioTransitions } = await import("../src/studiopresets.js");
-const { studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool } = await import("../src/studiobottools.js");
+const { studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool, studioCheckTool } = await import("../src/studiobottools.js");
 
 const owner = users.create("motion@example.test", "Owner", "unused", "fr");
 const bot = bots.create(owner.id, { name: "Monteur" });
@@ -254,4 +254,33 @@ test("extract sound: a video layer gets a sound track on the same passage and sp
   assert.ok(storyFor(bot.id, out.story as never), "the server accepts the result");
   assert.equal(extractSound(film as never, "p"), null);
   assert.equal(extractSound(film as never, "nobody"), null);
+});
+
+test("platform op: sets the export preset and the picture format, refuses an unknown one, null clears it", () => {
+  const film = { ...base, scenes: [{ text: "", seconds: 8, style: "capture", media: "" }] };
+  const wide = applyOps(film as never, [{ op: "platform", platform: "youtube" }], ids);
+  assert.equal(wide.story.platform, "youtube");
+  assert.equal(wide.story.aspect, "wide");
+  assert.ok(storyFor(bot.id, wide.story as never), "the server accepts the result");
+  const tall = applyOps(wide.story as never, [{ op: "platform", platform: "tiktok" }], ids);
+  assert.deepEqual([tall.story.platform, tall.story.aspect], ["tiktok", "vertical"]);
+  assert.throws(() => applyOps(film as never, [{ op: "platform", platform: "myspace" }], ids), OpError);
+  const none = applyOps(tall.story as never, [{ op: "platform", platform: null }], ids);
+  assert.equal(none.story.platform, undefined);
+  assert.equal(none.story.aspect, "vertical");
+});
+
+test("bot quality check: reads the timeline, names the fix, and the platform op clears the missing-preset note", async () => {
+  const created = await videoStudioTool.run({ title: "Contrôle", aspect: "vertical", scenes: [{ text: "", seconds: 5, style: "capture" }] }, context);
+  const name = String(created.content).match(/artifact-video-[a-f0-9-]{36}/)![0];
+  const first = JSON.parse(String((await studioCheckTool.run({ name }, context)).content));
+  const kinds = first.problems.map((p: { kind: string }) => p.kind);
+  assert.ok(kinds.includes("hook") && kinds.includes("loudness"), kinds.join());
+  assert.match(first.problems.find((p: { kind: string }) => p.kind === "loudness").fix, /"op":"platform"|op:"platform"/);
+  assert.ok(first.notChecked.includes("black pictures"), "what it cannot see is said");
+  const edit = await studioEditTool.run({ name, version: first.version, operations: [{ op: "platform", platform: "tiktok" }] }, context);
+  assert.ok(!edit.isError, String(edit.content));
+  const second = JSON.parse(String((await studioCheckTool.run({ name }, context)).content));
+  assert.ok(!second.problems.some((p: { kind: string }) => p.kind === "loudness"));
+  assert.ok((await studioCheckTool.run({ name: "artifact-video-none" }, context)).isError);
 });
