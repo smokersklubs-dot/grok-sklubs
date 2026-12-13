@@ -11,7 +11,23 @@ const exact=(value:Record<string,unknown>|undefined,key:string)=>!!value&&Object
  * model, network, shell, file access or external effects. Unsupported graph kinds fail closed.
  * One literal input, deterministic transformations, and one report sink.
  */
-export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:number;result:Json;sha256:string}{
+/** Thrown only while collecting reads: an active connector_read node needs its (single, pinned) native read. */
+export class NeedRead extends Error{constructor(readonly node:ConnectorReadNode){super("Connector read required.");}}
+export type ConnectorReadNode={nodeId:string;capabilityId:string;schemaHash:string;input:Record<string,unknown>};
+export type GraphOptions={reads?:Map<string,Json>;dry?:boolean};
+const READ_KEYS=["kind","capability_id","schema_hash","input"];
+function readSpec(nodeId:string,op:Record<string,unknown>):ConnectorReadNode{
+ const keys=Object.keys(op);
+ const input=op.input===undefined?{}:op.input;
+ if(!keys.every(k=>READ_KEYS.includes(k))||typeof op.capability_id!=="string"||typeof op.schema_hash!=="string"||!input||typeof input!=="object"||Array.isArray(input))return reject();
+ return {nodeId,capabilityId:op.capability_id,schemaHash:op.schema_hash,input:input as Record<string,unknown>};
+}
+/** The pinned native reads a graph declares (structure only; nothing is called). */
+export function connectorReadsOf(draft:WorkflowDraft):ConnectorReadNode[]{
+ return draft.nodes.filter(n=>n.kind==="action"&&(n.config?.operation as Record<string,unknown>|undefined)?.kind==="connector_read")
+  .map(n=>readSpec(n.id,(n.config!.operation as Record<string,unknown>)));
+}
+export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string,opts:GraphOptions={}):{steps:number;result:Json;sha256:string}{
  assertWorkflowOwner(draft,ownerId);
  const v=validateWorkflowDraft(draft);
  if(!v.ok||draft.nodes.length>25||draft.edges.length>60)return reject();
@@ -41,12 +57,14 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
   else if(n.kind==="action"){
    if(!exact(n.config,"operation"))return reject();
    const op=n.config!.operation;
-   if(!op||typeof op!=="object"||Array.isArray(op)||!["select","filter","map","merge","condition"].includes(String((op as Record<string,unknown>).kind)))return reject();
+   if(!op||typeof op!=="object"||Array.isArray(op)||!["select","filter","map","merge","condition","connector_read"].includes(String((op as Record<string,unknown>).kind)))return reject();
+   if((op as Record<string,unknown>).kind==="connector_read")readSpec(n.id,op as Record<string,unknown>);
   }else if(n.kind==="report"){if(n.config&&Object.keys(n.config).length)return reject();}
   else return reject();
  }
  const results=new Map<string,Json>();
  const choices=new Map<string,string>();
+ const opaque=new Set<string>(); // dry validation only: values that depend on a read nobody has made
  let total=0;
  for(const id of v.order){
   const node=byId.get(id)!;
@@ -55,6 +73,22 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
   if(incoming.length&&!active.length)continue;
   const inputs=active.map(p=>results.get(p)!);
   let value:Json;
+  const isRead=node.kind==="action"&&(node.config?.operation as Record<string,unknown>|undefined)?.kind==="connector_read";
+  if(isRead){
+   // Only an active node reaches this point: an inactive branch never makes a call.
+   if(opts.dry){opaque.add(id);results.set(id,null);continue;}
+   const spec=readSpec(id,node.config!.operation as Record<string,unknown>);
+   if(!opts.reads)return reject();
+   if(!opts.reads.has(id))throw new NeedRead(spec);
+   value=opts.reads.get(id)!;
+   total+=Buffer.byteLength(JSON.stringify(value));if(total>512000)return reject();
+   results.set(id,value);continue;
+  }
+  if(opts.dry&&active.some(p=>opaque.has(p))){
+   opaque.add(id);results.set(id,null);
+   if(node.kind==="condition"&&routes.has(id)){/* both branches stay possible */}
+   continue;
+  }
   if(node.kind==="trigger"){
    if(incoming.length||!exact(node.config,"input"))return reject();
    value=boundedJson(node.config!.input);
@@ -96,12 +130,33 @@ function load(ownerId:string,target:string,lookup:Lookup){
 /** Called by the owner-only routine configuration path; validates without external effects. */
 export function pinRoutineGraph(ownerId:string,target:string,lookup:Lookup):string{
  const p=load(ownerId,target,lookup);
- evaluateRoutineGraph(p.item.draft,ownerId);
+ evaluateRoutineGraph(p.item.draft,ownerId,{dry:true});
  return p.pinned;
+}
+/** The reads of an exactly pinned graph, for owner-side preflight at activation. */
+export function pinnedReads(ownerId:string,target:string,lookup:Lookup){
+ const p=load(ownerId,target,lookup);
+ return connectorReadsOf(p.item.draft);
 }
 /** Called by the existing routine runner; refuses edits/deletions and unpinned references. */
 export function runPinnedRoutineGraph(ownerId:string,target:string,lookup:Lookup){
  const p=load(ownerId,target,lookup);
  if(!p.hasHash)return reject();
  return evaluateRoutineGraph(p.item.draft,ownerId);
+}
+export const MAX_GRAPH_READS=5;
+/** Live run: loads the pinned revision once, then answers each active read in graph order. A read that fails,
+ * is refused or changed aborts the whole run: no partial success, no retry, no replay. */
+export async function runPinnedRoutineGraphLive(ownerId:string,target:string,lookup:Lookup,read:(n:ConnectorReadNode)=>Promise<Json>){
+ const p=load(ownerId,target,lookup);
+ if(!p.hasHash)return reject();
+ const reads=new Map<string,Json>();
+ for(;;){
+  try{return {...evaluateRoutineGraph(p.item.draft,ownerId,{reads}),reads:reads.size};}
+  catch(e){
+   if(!(e instanceof NeedRead))throw e;
+   if(reads.size>=MAX_GRAPH_READS)return reject();
+   reads.set(e.node.nodeId,boundedJson(await read(e.node)));
+  }
+ }
 }

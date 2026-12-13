@@ -1,5 +1,9 @@
 import { q } from "./db.js";
-import { pinRoutineGraph,runPinnedRoutineGraph,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
+import { pinRoutineGraph,pinnedReads,runPinnedRoutineGraph,runPinnedRoutineGraphLive,type ConnectorReadNode,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
+import { universalCapabilitySources } from "./universal-capability-source.js";
+import { preflightOperation } from "./universal-operation-contract.js";
+import { boundedJson,type Json } from "./workflow-data.js";
+import { users } from "./store.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 import type { RoutineRecord } from "./routines.js";
 import type { BotRecord } from "./store.js";
@@ -18,11 +22,38 @@ export function checkDataRoutine(r:RoutineRecord,bot:BotRecord){
 }
 export function pinDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  checkDataRoutine(r,bot);
- return pinRoutineGraph(bot.userId,target,lookup);
+ const pinned=pinRoutineGraph(bot.userId,target,lookup);
+ preflightReads(bot,target);
+ return pinned;
 }
-export function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
+/** Contract check only (no network, no grant): each declared read must exist today with the pinned schema hash. */
+function preflightReads(bot:BotRecord,target:string){
+ const reads=pinnedReads(bot.userId,target,lookup);
+ if(!reads.length)return;
+ const sources=universalCapabilitySources(bot.userId,bot.id);
+ for(const n of reads)preflightOperation(sources,n.capabilityId,n.schemaHash,n.input);
+}
+/** One real read, through the native chain only (authorize → bindCall → runReserved) on an authentic turn built
+ * by the engine for this bot. A refusal, approval request, timeout or any error is a failure, never a success. */
+export async function nativeConnectorRead(bot:BotRecord,routineName:string,n:ConnectorReadNode):Promise<Json>{
+ const user=users.byId(bot.userId);
+ if(!user)throw Error("Connector read unavailable.");
+ const ctl=new AbortController();
+ const timer=setTimeout(()=>ctl.abort(),20_000);
+ try{
+  const [{newTurn},{dispatchUniversalRead}]=await Promise.all([import("./agent/loop.js"),import("./agent/universal-read-dispatch.js")]);
+  const turn=await newTurn(bot,user,0,ctl.signal,false,{kind:"routine",name:routineName,text:"",tainted:true});
+  turn.tainted=true;turn.scheduledWork=true; // external data is untrusted from the first read
+  const {attempted,output}=await dispatchUniversalRead(turn,n.capabilityId,n.schemaHash,n.input);
+  if(!attempted||output.isError||ctl.signal.aborted)throw Error("Connector read "+n.nodeId+" was refused, unavailable or failed; nothing else was run.");
+  const value=output.structured?.value;
+  if(value===undefined)throw Error("Connector read "+n.nodeId+" returned no structured data.");
+  return boundedJson(value);
+ }finally{clearTimeout(timer);}
+}
+export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,read=(n:ConnectorReadNode)=>nativeConnectorRead(bot,r.name,n)){
  checkDataRoutine(r,bot);
- const out=runPinnedRoutineGraph(bot.userId,target,lookup);
+ const out=await runPinnedRoutineGraphLive(bot.userId,target,lookup,read);
  // Reuse the native routine log, not a second run ledger. No raw payload persistence by default.
  return workflowReceiptNote(out,target);
 }
