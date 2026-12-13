@@ -556,7 +556,12 @@ while time.monotonic() < end:
 sys.exit("desktop did not return an RFB greeting on display :1")
 `;
     execFileSync("docker", ["exec", name, "python3", "-c", ready], { timeout: 60000 });
-    const { ctx, page, cdp, errors } = await open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
+    // The relay sometimes never draws its first frame on a cold start (seen in CI at 15 s, 60 s and 120 s alike):
+    // reopening the view once — fresh page, same assertions — is the honest retry for that startup race.
+    const openReal = () => open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
+    let opened;
+    try { opened = await openReal(); } catch (e) { if (!/Timeout/.test(String(e?.message ?? e))) throw e; opened = await openReal(); }
+    const { ctx, page, cdp, errors } = opened;
     await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 120000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).
     try { execFileSync("docker", ["exec", "-d", name, "sh", "-c", "DISPLAY=:1 xterm -geometry 100x30+120+90 || DISPLAY=:1 xmessage -center 'Sklubot'"], { stdio: "ignore" }); } catch { /* none */ }
