@@ -95,7 +95,12 @@ test("the shell: Accueil first, the address in sync, a real navigation with aria
   assert.match(nav, /className="plus-sheet"/);
   assert.match(nav, /PHONE_MORE\.map/);
   assert.doesNotMatch(read("../src/components/Sidebar.tsx"), /setView\(view === "\w+" \? "chat"/, "a destination no longer flips back to the chat");
+  // The phone bar is rendered in every build, so its rules load in every build (main.tsx), not with the Pixel Close styles.
+  assert.match(read("../src/main.tsx"), /^import "\.\/styles\/phone-bar\.css";$/m);
+  const bar = read("../src/styles/phone-bar.css");
+  assert.match(bar, /^\.phone-bar \{ display: none; \}$/m, "outside a phone the bar takes no grid cell of .shell");
+  assert.match(bar, /@media \(max-width: 720px\)[\s\S]*\.phone-bar \{ position: fixed/);
+  assert.doesNotMatch(read("../src/styles/destinations.css"), /\.phone-bar/);
   const css = read("../src/styles/destinations.css");
-  assert.match(css, /@media \(max-width: 720px\)[\s\S]*\.phone-bar \{ position: fixed/);
   assert.match(css, /\.sidebar \.dest-nav \{ display: none; \}/, "the phone's drawer is the conversations' list");
 });
