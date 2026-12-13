@@ -1,5 +1,7 @@
 /* Design Studio (DS02) — Premium Light X-Field: rounded white cards on the pastel field, title + lavender pill, stat
    cards, pastel status pills, bleu nuit primary buttons. Colours come from web/src/styles/tokens.css only. */
+/* In the app it fills the main column (App.tsx « main dest-page ds-main »), which scrolls. */
+.main.ds-main { display: block; overflow-y: auto; overflow-x: hidden; }
 .ds-page { display: grid; gap: 20px; padding: 0 24px 48px; max-width: 1480px; margin: 0 auto; min-width: 0; }
 .ds-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ds-muted { color: var(--text-3); font-size: var(--fs-meta, 13px); }

@@ -21,6 +21,7 @@
    vertical anchors in px from the top (the title sits at a fixed height) — `margin-top` in % is a share of the width.
    1200 px picture under 900 px of screen, 2400 px above; the dark picture in the dark theme. */
 .premium-xfield.is-page {
+  --xf-head-y: 0px;
   height: 560px;
   overflow: hidden;
   background: none;
@@ -34,14 +35,14 @@
   content: ""; position: absolute; top: 0; aspect-ratio: 1200 / 671; height: auto;
   background: var(--xf-header-img) left top / 100% auto no-repeat;
 }
-/* Sky and X: the crossing (78 %, 39.5 % of the picture) at 65 % of the column, 103 px down. */
-.premium-xfield.is-page::before, .premium-xfield.is-page .premium-xfield-loop { width: 130%; inset-inline-start: -36%; margin-top: calc(103px - 28.7%); }
+/* Sky and X: the crossing (78 %, 39.5 % of the picture) at about 65 % of the column, 57 px below the title line. */
+.premium-xfield.is-page::before, .premium-xfield.is-page .premium-xfield-loop { width: 130%; inset-inline-start: -36%; margin-top: calc(var(--xf-head-y) + 57px - 28.7%); }
 /* The picture ends before the column's right edge: it fades into its own sky colour. */
 .premium-xfield.is-page::before { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 9%); mask-image: linear-gradient(to left, transparent 0, #000 9%); }
 .premium-xfield.is-page { background: linear-gradient(to right, transparent 80%, var(--xf-sky-soft) 100%); }
 /* The light X itself, crisp at any width (the picture's own beams soften when it is scaled up): two thin pearl beams in
    a rose and bleu ciel glow, crossing where the picture's X crosses. */
-.premium-xfield-beams { position: absolute; z-index: 1; inset-inline-start: 67%; top: 126px; width: 0; height: 0; }
+.premium-xfield-beams { position: absolute; z-index: 1; inset-inline-start: 67%; top: calc(var(--xf-head-y) + 80px); width: 0; height: 0; }
 .premium-xfield-beams::before, .premium-xfield-beams::after {
   content: ""; position: absolute; inset-inline-start: -270px; top: -6px; width: 540px; height: 12px; border-radius: 12px;
   background: linear-gradient(to right, transparent 2%, var(--xf-beam-rose) 24%, var(--xf-beam-core) 44%, var(--xf-beam-core) 56%, var(--xf-beam-sky) 76%, transparent 98%);
@@ -50,9 +51,9 @@
 }
 .premium-xfield-beams::before { transform: rotate(36deg); }
 .premium-xfield-beams::after { transform: rotate(-40deg); background: linear-gradient(to right, transparent 2%, var(--xf-beam-sky) 24%, var(--xf-beam-core) 44%, var(--xf-beam-core) 56%, var(--xf-beam-rose) 76%, transparent 98%); box-shadow: 0 0 18px 3px var(--xf-beam-rose); }
-/* Mountains: the highest ridge (88 %, 58 % of the picture) at 89 % of the column, 118 px down; the sky above masked off. */
+/* Mountains: the highest ridge (88 %, 58 % of the picture) at about 89 % of the column, just above the stat cards; the sky above masked off. */
 .premium-xfield.is-page::after {
-  width: 127%; inset-inline-start: -24%; margin-top: calc(100px - 41.2%);
+  width: 127%; inset-inline-start: -24%; margin-top: calc(var(--xf-head-y) + 54px - 41.2%);
   filter: saturate(1.35) contrast(1.08);
   -webkit-mask-image: linear-gradient(to bottom, transparent 52%, #000 61%);
   mask-image: linear-gradient(to bottom, transparent 52%, #000 61%);
@@ -65,6 +66,8 @@
 @media (min-width: 900px) {
   :root[data-theme="dark"] .premium-xfield.is-page { --xf-header-img: url("/xfield/xfield-dark-2400.webp"); }
 }
+/* Above a tab bar (Accueil) the title, and so the X and the mountains, sit lower. */
+.dest-col:has(> .dest-tabs) > .premium-xfield.is-page { --xf-head-y: 46px; }
 /* Phone and narrow columns: one layer, the picture as wide as the column, the X at the top right. */
 @media (max-width: 899px) {
   .premium-xfield.is-page { height: 440px; opacity: 0.9; }

@@ -78,9 +78,9 @@
 .xf-card.is-glow-sun { box-shadow: var(--xf-card-shadow), 0 0 0 2px color-mix(in oklab, var(--bot-jaune) 45%, transparent); }
 
 /* A section card. */
-.xf-section { display: flex; flex-direction: column; gap: 12px; padding: 18px 18px 16px; min-width: 0; }
+.xf-section { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; min-width: 0; }
 .xf-section-head { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
-.xf-section-head h2 { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; font-family: var(--font); font-size: 19px; line-height: 25px; font-weight: 750; letter-spacing: -0.02em; color: var(--text); }
+.xf-section-head h2 { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; font-family: var(--font); font-size: 18px; line-height: 24px; font-weight: 750; letter-spacing: -0.02em; color: var(--text); }
 .xf-section-icon { display: inline-grid; place-items: center; flex: none; color: var(--xf-violet-ink); }
 .xf-section-icon.is-rose, .xf-section-icon.is-danger { color: var(--xf-rose-ink); }
 .xf-section-icon.is-mint { color: var(--xf-mint-ink); }
@@ -89,7 +89,7 @@
 .xf-count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 9px; background: var(--xf-sun-soft); color: var(--xf-sun-ink); font-size: 14px; font-weight: 750; letter-spacing: 0; }
 .xf-section.is-danger .xf-count, .xf-section.is-glow-rose .xf-count { background: var(--xf-rose-soft); color: var(--xf-rose-ink); }
 .xf-section.is-quiet .xf-count { background: var(--surface-2); color: var(--text-2); }
-.xf-section-sub { margin-top: -8px; color: var(--text-2); font-size: 14px; line-height: 20px; }
+.xf-section-sub { margin-top: -6px; color: var(--text-2); font-size: 13px; line-height: 18px; }
 .xf-more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 10px; margin-inline-end: -8px; border-radius: 10px; color: var(--text-2); font-size: 14px; font-weight: 550; }
 .xf-more:hover { color: var(--text); background: var(--hover); }
 [dir="rtl"] .xf-more .icon { transform: scaleX(-1); }
@@ -215,9 +215,9 @@ button.xf-row:hover, a.xf-row:hover { transform: translateY(-1px); box-shadow: 0
   .xf-meter-fill, .xf-donut-part { forced-color-adjust: none; }
 }
 /* The compact stat (Missions, Agents): the number above its word, a smaller tile. */
-.xf-stat.is-compact { min-height: 76px; padding: 12px 18px; gap: 14px; }
-.xf-stat.is-compact .xf-stat-n { font-size: 30px; line-height: 34px; }
-.xf-stat.is-compact .xf-stat-label { font-size: 15px; }
+.xf-stat.is-compact { min-height: 70px; padding: 10px 16px; gap: 12px; }
+.xf-stat.is-compact .xf-stat-n { font-size: 28px; line-height: 32px; }
+.xf-stat.is-compact .xf-stat-label { font-size: 14px; }
 .xf-stat.is-compact .xf-spark { inset-block-end: 10px; }
 .xf-stat.is-compact .xf-stat-text.is-value-first .xf-stat-label { color: var(--text); }
 .xf-stat.is-compact .xf-stat-row .xf-pill { position: absolute; inset-block-start: 12px; inset-inline-end: 16px; }
