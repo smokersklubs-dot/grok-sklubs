@@ -3,6 +3,7 @@ import { api,errText } from "../api";
 type Routine={id:string;name:string;trigger:string;enabled:boolean};
 type Binding={mode:string;target:string};
 type Run={id:string;status:string;note?:string;at?:number};
+type Result={runId:string;target:string;reconstructed:boolean;steps:number;sha256:string;result:unknown};
 export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{accountId:string;agentIds:string[];reference:string;disabled:boolean}){
  const [agent,setAgent]=useState("");
  const [items,setItems]=useState<Routine[]>([]);
@@ -12,6 +13,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
  const [notice,setNotice]=useState("");
  const [binding,setBinding]=useState<Binding|null>(null);
  const [history,setHistory]=useState<Run[]|null>(null);
+ const [result,setResult]=useState<Result|null>(null);
  const [name,setName]=useState("Workflow JSON");
  const [cron,setCron]=useState("0 * * * *");
  const [timezone,setTimezone]=useState(Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");
@@ -23,7 +25,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
   return()=>controller.abort();
  },[agent,accountId,agentIds.join("|")]);
  useEffect(()=>{
-  setBinding(null);setHistory(null);
+  setBinding(null);setHistory(null);setResult(null);
   if(!id)return;
   const controller=new AbortController();
   api<{automation:Binding}>("GET","/routines/"+encodeURIComponent(id)+"/automation",undefined,controller.signal,accountId).then(r=>{if(!controller.signal.aborted)setBinding(r.automation);}).catch(e=>{if(!controller.signal.aborted)setError(errText(e));});
@@ -64,10 +66,20 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
  }
  async function loadHistory(){
   if(disabled||busy||!routine||!bound)return;
-  setBusy(true);setError("");
+  setBusy(true);setError("");setResult(null);
   try{
    const r=await api<{runs:Run[]}>("GET","/routines/"+encodeURIComponent(id)+"/runs",undefined,undefined,accountId);
    setHistory(r.runs);
+  }catch(e){setError(errText(e));}finally{setBusy(false);}
+ }
+ function exactReceipt(run:Run){return run.status==="done"&&!!binding&&!!run.note?.startsWith("Workflow JSON completed: ")&&run.note.endsWith("; revision "+binding.target);}
+ async function loadResult(run:Run){
+  if(disabled||busy||!bound||!exactReceipt(run))return;
+  setBusy(true);setError("");setResult(null);
+  try{
+   const r=await api<Result>("GET","/routines/"+encodeURIComponent(id)+"/automation/result/"+encodeURIComponent(run.id),undefined,undefined,accountId);
+   if(r.runId!==run.id||r.target!==binding?.target||r.reconstructed!==true)throw Error("Résultat non confirmé.");
+   setResult(r);
   }catch(e){setError(errText(e));}finally{setBusy(false);}
  }
  return <div className="wf-connection-controls">
@@ -87,7 +99,8 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
   {bound&&<p role="status">Version associée à la routine native.</p>}
   {bound&&routine&&<><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void toggle(!routine.enabled)}>{routine.enabled?"Mettre en pause":"Activer la routine"}</button><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void loadHistory()}>Historique des exécutions</button></>}
   {routine?.enabled&&!bound&&<p>Routine active non associée à cette version : utilise les automatisations natives.</p>}
-  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.at==="number"?new Date(run.at).toLocaleString():""} {run.note??""} · {run.status==="done"&&binding&&run.note?.startsWith("Workflow JSON completed: ")&&run.note.endsWith("; revision "+binding.target)?"Version confirmée":"Version non attribuée"}</li>)}</ul>}</section>}
+  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.at==="number"?new Date(run.at).toLocaleString():""} {run.note??""} · {exactReceipt(run)?"Version confirmée":"Version non attribuée"} {exactReceipt(run)&&<button type="button" className="btn btn-small" disabled={disabled||busy} onClick={()=>void loadResult(run)}>Afficher le résultat</button>}</li>)}</ul>}</section>}
+  {result&&<section aria-label="Résultat déterministe vérifié"><h4>Résultat reconstruit et vérifié</h4><p>Le calcul local a été reproduit à partir de la version originale et son empreinte correspond à celle du reçu. Aucun appel externe.</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:320,overflow:"auto"}}>{JSON.stringify(result.result,null,2)}</pre><small>SHA-256 : {result.sha256}</small></section>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  </div>;
 }
