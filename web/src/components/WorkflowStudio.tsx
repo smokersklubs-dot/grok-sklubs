@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
+import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
 import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
@@ -226,7 +227,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       <div>
         <p className="wf-kicker"><Icon name="bolt" size={16}/> PRODUCTION · WF01</p>
         <h1 id="wf-title">Automatisations</h1>
-        <p>Construis des workflows avec tes agents. Cette version enregistre et simule, elle ne publie rien.</p>
+        <p>Construis des workflows avec tes agents. Enregistre, simule et programme les traitements JSON locaux. Les actions externes ne sont pas exécutées depuis ce studio.</p>
       </div>
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
@@ -273,6 +274,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>Configurer dans les automatisations natives</button>
             {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
           </section>
+          <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy}/>
           <p>Préparer un chantier importe uniquement les graphes manuels de blocs agents attribués. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
             <h3>Suivi natif</h3>
@@ -324,6 +326,6 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
         </>}
       </div>
     </div>
-    <p className="wf-disclaimer"><Icon name="shield" size={16}/> Accès réservé à ton compte. La programmation et les actions externes seront activées uniquement après qualification et autorisations explicites.</p>
+    <p className="wf-disclaimer"><Icon name="shield" size={16}/> Accès réservé à ton compte. Les routines JSON exigent une activation explicite. Les actions externes restent soumises aux autorisations natives et ne sont pas exécutées depuis cet éditeur.</p>
   </section>;
 }
