@@ -69,6 +69,7 @@ function lanesOf(story: Story, bot: string): Lane[] {
   clips.filter(c => c.kind === "audio").forEach((c, i) => lanes.push({ key: c.id, label: nth(tr("studio.tl.sound"), i), tone: "audio", icon: "wave",
     toggle: { on: !c.off, kind: "sound", id: c.id },
     segments: [{ sel: { kind: "clip", id: c.id }, start: c.start, end: c.start + (c.outPoint - c.inPoint) / (c.speed ?? 1), text: c.name, drag: true, off: !!c.off,
+      keys: c.levels?.filter(k => k.t >= c.inPoint && k.t <= c.outPoint).map(k => c.start + (k.t - c.inPoint) / (c.speed ?? 1)),
       art: { kind: "wave", path: c.path, from: c.inPoint, to: c.outPoint } }] }));
   const total = duration(story);
   if (story.audio && story.offset < total) lanes.push({ key: "music", label: tr("studio.timelineMusic"), tone: "audio", icon: "music",
