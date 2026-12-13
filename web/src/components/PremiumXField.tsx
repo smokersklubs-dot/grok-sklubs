@@ -16,6 +16,7 @@ export function PremiumXField({ className = "", variant = "ambient" }: { classNa
   return (
     <div className={`premium-xfield is-${variant} ${className}`} aria-hidden="true">
       {variant === "page" && <XFieldLoop />}
+      {variant === "page" && <span className="premium-xfield-beams" />}
     </div>
   );
 }

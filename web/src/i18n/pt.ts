@@ -2,6 +2,12 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: PartialDict = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "Ações para «{title}»",
+  "xf.mcard.open": "Abrir a missão",
+  "xf.mcard.talk": "Conversar com {name}",
+  "xf.mcard.board": "Ver no quadro",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "Hoje",
   "xf.seeAll": "Ver tudo",

@@ -3,6 +3,7 @@
 //
 //   npm run check:responsive -w web            (starts its own Vite dev server; needs Playwright's Chromium)
 //   SHOTS=dir npm run check:responsive -w web  (also saves a screenshot of each page)
+//   ONLY=<regexp> npm run check:responsive -w web  (only the pages whose query matches, to re-check one fix)
 //
 // For each page and width it asserts that the document does not scroll sideways (scrollWidth <= innerWidth) and that
 // no element of the conversation or of the page sticks out past the right edge — except inside the boxes that scroll
@@ -28,6 +29,7 @@ const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a no
 const PAGES = [
   "section=chat",
   "section=app&mock=xfield&view=home", "section=app&mock=xfield&view=missions", "section=app&mock=xfield&view=agents", "section=app&mock=xfield&view=apps", "section=app&mock=xfield&view=knowledge", "section=app&mock=xfield&view=creations&creation=demo_cre_site", "section=app&mock=xfield&view=studio-3d&theme=dark&lang=en", // X-Field pages (docs/experience/XFIELD-PAGES.md)
+  "section=app&mock=xfield&view=workflows", "section=app&mock=xfield&view=social", "section=app&mock=xfield&view=design&theme=dark&ui=ar", // Production studios on sample data (studioFixtures.ts)
   "section=confort6&long=1", "section=confort6&nav=1&long=1", "section=confort6&view=doctor&theme=dark&lang=en", "section=confort6&view=commands&long=1", "section=confort6&slash=1&long=1", // wave 6 comfort (GalleryComfort6.tsx)
   "section=confort7&long=1", "section=confort7&view=welcome&long=1", "section=confort7&view=convs&long=1", "section=confort7&view=trash&long=1&theme=dark&lang=en", "section=confort7&view=office&long=1", "section=confort7&view=pages&long=1", "section=confort7&view=pages&theme=dark&lang=en", "section=confort7&bell=1&long=1&nav=1", // wave 7 comfort (GalleryComfort7.tsx)
   "section=confort9&long=1", "section=confort9&view=annotate", "section=confort9&view=show", "section=confort9&view=step&long=1&theme=dark&lang=en", "section=confort9&view=selfcheck", "section=confort9&view=settings", // wave 9 web rows L140 L142 L145 L153 (GalleryComfort9.tsx)
@@ -120,6 +122,7 @@ const server = await createServer({ root: ROOT, logLevel: "error", server: { por
 await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const shots = process.env.SHOTS;
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -129,6 +132,7 @@ try {
     const mobile = w < 800;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile, locale: "fr-FR" });
     for (const q of PAGES) {
+      if (ONLY && !ONLY.test(q)) continue;
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));

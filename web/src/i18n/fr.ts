@@ -2,6 +2,12 @@ import type { Dict } from "./en";
 
 /** Textes français (tutoiement). Le type `Dict` impose exactement les mêmes clés que en.ts. */
 export const fr: Dict = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "Actions pour « {title} »",
+  "xf.mcard.open": "Ouvrir la mission",
+  "xf.mcard.talk": "Discuter avec {name}",
+  "xf.mcard.board": "Voir dans le tableau",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "Aujourd’hui",
   "xf.seeAll": "Tout voir",

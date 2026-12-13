@@ -2,6 +2,12 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "إجراءات «{title}»",
+  "xf.mcard.open": "افتح المهمة",
+  "xf.mcard.talk": "تحدّث مع {name}",
+  "xf.mcard.board": "اعرضها على اللوحة",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "اليوم",
   "xf.seeAll": "عرض الكل",

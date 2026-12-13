@@ -33,6 +33,8 @@
 .main.dest-page.xf-page { display: block; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .xf-page > :not(.premium-xfield) { position: relative; z-index: 1; }
 .xf-page .dest-body { overflow: visible; min-height: auto; padding-block: 4px 40px; }
+/* As on the mockups: the content runs close to the window's right edge (the scrollbar keeps its gutter). */
+@media (min-width: 1181px) { .xf-page .dest-body { padding-inline-end: 16px; } }
 .xf-page .dest-body > * { max-width: none; }
 .xf-page .dest-body > * + * { margin-top: 20px; }
 /* Accueil's tabs sit inside the picture too: the column carries it and the page does not repeat it. */
@@ -180,7 +182,7 @@ button.xf-row:hover, a.xf-row:hover { transform: translateY(-1px); box-shadow: 0
 
 /* ---------- Layout helpers ---------- */
 .xf-grid-2 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.xf-grid-main-aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 344px); gap: 24px; align-items: start; }
+.xf-grid-main-aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 344px); gap: 22px; align-items: start; }
 .xf-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (max-width: 1180px) {
   .xf-grid-2, .xf-grid-main-aside { grid-template-columns: minmax(0, 1fr); }

@@ -14,6 +14,7 @@ import { BotName, FilterSelect, MissionStateChip, SearchField } from "./WorkPart
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
 import { XDate, XHeader, XPage, useEntered } from "./XField";
 import { MissionsAside, MissionStats } from "./MissionsXField";
+import { MissionCardMenu } from "./MissionCardMenu";
 import "./Work.css";
 
 /**
@@ -121,7 +122,7 @@ export function MissionCard({ m, now, compact = false, index = 0 }: { m: Mission
   const progress = progressOf(m);
   const late = deadlineState(m, now) === "late";
   const st = MISSION_STATE[m.state];
-  return (
+  const card = (
     <button type="button" className={`work-card mission-card xf-mcard is-${m.state}${compact ? " is-compact" : ""}`} onClick={() => openMission(m.id)} data-mission={m.id} style={{ "--i": index } as React.CSSProperties}>
       {!compact && <span className={`xf-mcard-icon is-${st.tone}`} aria-hidden="true"><Icon name={st.icon} size={20} /></span>}
       <span className="xf-mcard-body">
@@ -149,4 +150,6 @@ export function MissionCard({ m, now, compact = false, index = 0 }: { m: Mission
       </span>
     </button>
   );
+  // The « … » menu sits beside the card's button (never inside it), in its top corner.
+  return compact ? card : <div className="xf-mcard-wrap">{card}<MissionCardMenu m={m} /></div>;
 }

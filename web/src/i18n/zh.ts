@@ -2,6 +2,12 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: PartialDict = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "“{title}”的操作",
+  "xf.mcard.open": "打开任务",
+  "xf.mcard.talk": "与 {name} 聊天",
+  "xf.mcard.board": "在看板中查看",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "今天",
   "xf.seeAll": "查看全部",

@@ -43,14 +43,15 @@
 
 /* ---------- Missions ---------- */
 .xf-mission-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.xf-mission-tools .xf-filter-pills > button { padding-inline: 10px; gap: 6px; font-size: 13.5px; }
-.xf-mission-tools .btn { min-height: 40px; padding-inline: 12px; font-size: 14px; }
-.xf-tools-end { display: inline-flex; gap: 10px; flex-wrap: wrap; margin-inline-start: auto; }
+.xf-mission-tools .xf-filter-pills > button { padding-inline: 9px; gap: 5px; font-size: 13.5px; }
+.xf-mission-tools .xf-filter-pills { gap: 2px; }
+.xf-mission-tools .btn { min-height: 40px; padding-inline: 12px; font-size: 13.5px; gap: 6px; }
+.xf-tools-end { display: inline-flex; gap: 8px; flex-wrap: wrap; margin-inline-start: auto; }
 .xf-mission-filters { align-items: flex-end; }
 .xf-mission-filters .work-search { flex: 1 1 300px; }
 .xf-mission-filters .work-filter { flex: 0 1 190px; }
 .xf-mission-list { gap: 14px; }
-.work-card.xf-mcard { flex-direction: row; align-items: flex-start; gap: 16px; padding: 16px 20px 14px; border-radius: var(--xf-r-card); box-shadow: var(--xf-card-shadow); animation: xf-rise 520ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 10) * 60ms + 120ms); }
+.work-card.xf-mcard { flex-direction: row; align-items: flex-start; gap: 16px; padding: 14px 20px 12px; border-radius: var(--xf-r-card); box-shadow: var(--xf-card-shadow); animation: xf-rise 520ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 10) * 60ms + 120ms); }
 @media (hover: hover) { .work-card.xf-mcard:hover { transform: translateY(-2px); box-shadow: var(--xf-card-shadow-hover); } }
 .work-card.xf-mcard.is-decision { box-shadow: var(--xf-card-shadow), 0 0 0 2px color-mix(in oklab, var(--bot-jaune) 55%, transparent); }
 .work-card.xf-mcard.is-blocked, .work-card.xf-mcard.is-failed { box-shadow: var(--xf-card-shadow), 0 0 0 2px color-mix(in oklab, var(--bot-rose) 45%, transparent); }
@@ -59,9 +60,15 @@
 .xf-mcard-icon.is-danger { background: var(--xf-rose-soft); color: var(--xf-rose-ink); }
 .xf-mcard-icon.is-ok { background: var(--xf-mint-soft); color: var(--xf-mint-ink); }
 .xf-mcard-icon.is-info { background: var(--xf-sky-soft); color: var(--xf-sky-ink); }
-.xf-mcard-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.xf-mcard:not(.is-compact) .work-card-title { font-family: var(--font); font-size: 19px; line-height: 25px; font-weight: 750; letter-spacing: -0.02em; }
-.xf-mcard:not(.is-compact) .work-card-meta, .xf-mcard:not(.is-compact) .work-meta-item { font-size: 14.5px; color: var(--text); gap: 6px 18px; }
+.xf-mcard-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+/* The « … » menu (MissionCardMenu.tsx): in the card's top corner, beside its button; the card keeps room for it. */
+.xf-mcard-wrap { position: relative; }
+.xf-mcard-wrap > .work-card.xf-mcard { padding-inline-end: 64px; width: 100%; }
+.xf-mcard-more { position: absolute; top: 10px; inset-inline-end: 10px; z-index: 2; }
+.xf-mcard-more > .icon-btn { inline-size: 44px; block-size: 44px; border-radius: 999px; border: 0; background: var(--surface); box-shadow: var(--xf-card-shadow); color: var(--text); }
+.xf-mcard-more > .icon-btn:hover, .xf-mcard-more > .icon-btn[aria-expanded="true"] { background: var(--hover); }
+.xf-mcard:not(.is-compact) .work-card-title { font-family: var(--font); font-size: 18.5px; line-height: 24px; font-weight: 750; letter-spacing: -0.02em; }
+.xf-mcard:not(.is-compact) .work-card-meta, .xf-mcard:not(.is-compact) .work-meta-item { font-size: 14px; color: var(--text); gap: 6px 18px; }
 .xf-mcard:not(.is-compact) .work-meta-item { gap: 6px; }
 .xf-mcard:not(.is-compact) .work-bot { font-size: 14.5px; font-weight: 700; }
 .xf-mcard .work-progress-track { height: 10px; background: var(--surface-2); }

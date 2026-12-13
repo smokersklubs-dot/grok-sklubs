@@ -1,5 +1,11 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "Actions for “{title}”",
+  "xf.mcard.open": "Open the mission",
+  "xf.mcard.talk": "Chat with {name}",
+  "xf.mcard.board": "See on the board",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "Today",
   "xf.seeAll": "See all",

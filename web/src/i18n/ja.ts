@@ -2,6 +2,12 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: PartialDict = {
+  // Intégration X-Field (studios, pages au pixel)
+  "xf.mcard.menu": "「{title}」の操作",
+  "xf.mcard.open": "ミッションを開く",
+  "xf.mcard.talk": "{name} と話す",
+  "xf.mcard.board": "ボードで見る",
+  // Fin intégration X-Field
   // X-Field, pages et navigation (chantier pages)
   "xf.today": "今日",
   "xf.seeAll": "すべて表示",
