@@ -1,0 +1,82 @@
+# FINAL RELEASE V1.0 — dossier maître de reprise et installation
+
+Date de référence : 11 décembre 2026. Candidat FIN03 : PR #156, base vérifiée 72bb7f3b0d2b4daab47822b820019511735279f7. PR #155 : continuité visuelle à réconcilier, pas à écraser. Ce document est la feuille de route opérationnelle du candidat, pas une preuve de livraison. Les anciens rapports sont historiques; actualiser leurs preuves plutôt que réutiliser leurs verdicts.
+
+## Mandat permanent
+
+Terminer, consolider, sécuriser et commercialiser le produit existant. Ne pas ajouter de fonctionnalités indépendantes, de moteur graphique concurrent, de deuxième studio ou de deuxième orchestrateur. Préserver la DA actuelle et les interfaces natives déjà construites. Collection officielle unique : 18 formes × 16 couleurs, 288 identifiants, 16 animations essentielles par compagnon. Retirer les anciens modèles de la sélection, puis retirer leurs implémentations seulement après preuve de migration/rétrocompatibilité. Aucun remplacement silencieux d'une couleur ou animation. Nouveau nom commercial et domaine restent des paramètres, non des prérequis à la récupération. Aucun coût supplémentaire, nouvelle génération payante, fusion main ou mise en production sans autorisation explicite. Exclure par défaut les données commerciales SKLUBS du Deep Scanner et de toute mémoire collective; aucun partage intertenant. Ne pas utiliser les sorties propriétaires d'autres IA pour entraîner les modèles.
+
+## État de départ et preuves
+
+- Cloudflare : compte accessible, bucket privé existant sklubot-assets, deux manifestes constatés, zéro ZIP transféré. Ne jamais rendre publics les originaux ou un token d'administration.
+- Patrimoine : rapport externe des 40 ZIP, 4 510 587 224 octets, 177 variantes animées, 2 832 boucles essentielles + 18 bonus; 111 portraits candidats et 48 générations pilotes identifiées pour trois variantes. Ces chiffres proviennent des travaux de récupération antérieurs; les fichiers binaires et leurs preuves doivent être revalidés dans le contexte de reprise. Les 48 pilotes ne sont PAS des fichiers installés. 1 776 boucles essentielles hors des 177 variantes restent à retrouver/compléter, dont les pilotes à qualifier.
+- Catalogue : les 288 IDs ont été recensés hors dépôt; intégrer le véritable catalogue JSON récupéré et son SHA-256, sans inventer des preuves. Les deux manifestes R2 ne remplacent pas le catalogue complet.
+- Code constaté : server/src/companions.ts expose encore 177 variantes via EXTRA; server/src/clientshared/companionAnimation.ts ne déclare que 4 compagnons animés (82 mouvements logiques), web/src/components/character/companion.tsx utilise /companions/{96,256}/ et /companions/anim/{96,256}/. L'installateur scripts/companions/install-fin03-private-r2.py est publié mais son exécution complète sur VPS n'est pas prouvée.
+- Coolify : https://coolify.sklubs.fr/ ; accès non établi depuis cette conversation. Aucun mot de passe/token réel dans Git, logs, commandes partagées ou ce document. Adresse de gestion distincte du futur domaine public.
+- docs/release/RAPPORT-FINAL.md (30/11) est un rapport historique NON PRÊT; ne pas en déduire le statut de la version actuelle sans essais.
+
+## P0 — Accès, inventaire et protection du VPS
+
+1. Sur un poste autorisé ou session opérateur : connexion Coolify via coffre, MFA, compte dédié à ce projet. Vérifier serveur Contabo cible, espace disque/inodes, CPU/RAM, DNS sortant, TLS, réseau GitHub/Cloudflare, Docker et version Python >=3.11/gh. Vérifier le compte GitHub via accès en lecture au repo privé et les artefacts non expirés. Identifier le VPS de test et celui de production; ne pas supposer qu'ils sont distincts.
+2. Inventorier services, réseaux, volumes, DB, versions/commits, ports, sauvegardes et accès réels; ne pas copier secrets dans rapport. Préserver les services CRM, sites, orchestrateur Qwen et autres workloads; quotas et ressources limités. Aucun redémarrage global.
+3. Créer une préproduction FIN03 isolée : projet/environnement Coolify propre, DB/volumes/réseaux/secrets distincts, pas de données clients de production; accès privé, inscriptions fermées, sandbox paiements, pas de notifications réelles. Ne pas utiliser l'instance Coolify comme domaine public du produit.
+4. Sauvegarder la configuration et les données du périmètre avant changements; restaurer dans un environnement isolé et mesurer RPO/RTO. Ne pas réinitialiser DATA_KEYS/SESSION_SECRET d'un service existant.
+5. Preuve P0 : inventaire expurgé, version cible, accès réseau, résultat de restauration, capacité disque (archives + staging + sauvegarde + marge), approbation de l'opérateur. Stop si isolation impossible.
+
+## P1 — Cloudflare R2 : récupération et installation vérifiables
+
+Bucket privé existant : sklubot-assets, conserver le nom technique après rebranding. Séparer originals/fin03/sha256/, manifests/fin03/, et les assets de distribution. Ne pas activer r2.dev public. Contrôler facturation et quotas du compte avant tout transfert; aucun achat/upgrade. Utiliser un token R2 dédié, portée minimale, temporaire si possible, conservé dans coffre/Coolify. Jeton de synchronisation distinct du service de lecture; jamais exposé au navigateur. Les variables de l'installateur sont CLOUDFLARE_ACCOUNT_ID et CLOUDFLARE_API_TOKEN (jeton REST autorisé pour objets R2, pas une clé S3 interchangeable).
+
+Depuis un checkout du candidat exact, sur l'hôte autorisé :
+```sh
+# chemins exemples à adapter à l'espace disque et aux droits
+python3 scripts/companions/install-fin03-private-r2.py --archives /srv/fin03/archives --staging /srv/fin03/staging
+# Après vérification des 40 archives, du rapport et des quotas, secrets injectés par coffre :
+python3 scripts/companions/install-fin03-private-r2.py --archives /srv/fin03/archives --staging /srv/fin03/staging --upload
+```
+Ne pas lancer en production. Avant exécution complète, vérifier le SHA et le schéma de l'artefact de preuve 16467222783, la disponibilité des 40 sources, le chemin des ZIP et les deux formats internes; corriger l'installateur si nécessaire avec tests. Si artefact expiré, reprendre la copie Drive et les manifestes fractionnés. Ne jamais régénérer une source pour contourner un échec réseau. Le script est un candidat; tester sur petit lot/mock avant transfert intégral. Ajouter verrou mono-écrivain, contrôle d'écriture conditionnelle si API supporte, reprise après coupure et journal durable par objet; pas d'écrasement concurrent, aucun secret en logs. Contrôler taille+SHA-256 après GET réel, pas seulement ETag/HTTP 200. Écrire le catalogue complet et le manifeste versionné après contrôle; publier un reçu de 40/40 avec clés, taille et empreintes. Aucun ZIP n'est publiquement servi.
+
+Préparer les assets de distribution : 177 portraits existants + WebP 96/256 pour 2 850 boucles (5 700 fichiers), en staging, chemin conforme au moteur existant. Conserver GIF 512 et archives originales dans stockage privé. Faire un snapshot immuable, cache local VPS, publication atomique d'un pointeur de version uniquement après qualification. Restauration d'un snapshot R2 vers cache vide testée. Pas de téléchargement de tous les ZIP côté mobile/desktop. Si transfert bloque : documenter HTTP/DNS/permissions, aucun contournement par URL publique ou service tiers non autorisé.
+
+## P2 — Patrimoine manquant et qualification artistique
+
+- Restaurer le catalogue complet 288 IDs (ordre et couleurs originaux). Deux états séparés : identifié / disponible approuvé; qualifier portrait et chaque mouvement indépendamment. Vérifier provenance, dimensions, alpha, absence d'ombres résiduelles et cohérence du cadrage et du pelage sur fonds clairs/sombres. Ne pas redessiner.
+- Récupérer les 48 résultats Higgsfield des trois pilotes (flamme-lilas, anneau-turquoise, coeur-cerise) via accès autorisé; privilégier versions de regards corrigées, conserver alternatives. Conserver prompts, job IDs, SHA et durées historiques. 16 images par boucle, GIF source et WebP 96/256; contrôler décodage intégral, identité visuelle, continuité et transitions.
+- 111 portraits candidats : 48 originaux détourés et 63 pastels; réutiliser les V3 validés, corriger seulement alpha avec preuve comparative, ne pas promouvoir les candidats non approuvés. Examiner le cas éclair-jaune/ninja_poof (image transparente) comme effet intentionnel à vérifier.
+- Rechercher toutes les animations déjà produites avant toute nouvelle génération; matrice des 4 608 emplacements, distinguer manquant, source retrouvée, décodée, approuvée, publiée. Ne compter les bonus ni les versions alternatives dans les 4 608. Si génération nécessaire, produire un devis/plan distinct pour autorisation; aucune dépense implicite.
+- Preuve : tableau 288×16, zéro ID en double, zéro lien cassé, preuves artistiques et techniques par lot; pas de disponibilité 288/288 avant approbation effective.
+
+## P3 — Raccordement au produit (sans nouveau moteur)
+
+Source de vérité : catalogue versionné et vérifié, partagé serveur/web/mobile/desktop. Utiliser les fichiers réellement disponibles; remplacer le registre hardcodé de 4 variantes dans server/src/clientshared/companionAnimation.ts par un manifeste généré à partir du snapshot approuvé. Réconcilier server/src/companions.ts (177 actuels) et l'UI CompanionPicker, Character/companion.tsx, DesignMascot, hooks existants. Préserver compatibilité des identifiants; migration explicite et réversible des anciens looks, ne jamais écraser une préférence sans décision utilisateur. Aucune substitution silencieuse si animation manquante : statique du même ID et état explicite dans les outils de diagnostic, ou indisponibilité clairement affichée.
+
+Conserver chemins /companions/{px}/{id}.webp et /companions/anim/{px}/{id}-{mood}.webp via cache local en lecture seule ou route statique existante, configurer le volume hors image Docker après vérification Dockerfile.production et chemins effectivement servis. Ne pas supposer un chemin de conteneur. Cache par version/hash, ETag, MIME, HTTPS, cache-control immutable pour objets versionnés, invalidation de manifeste. Ne pas exposer secrets R2; ne servir que les médias approuvés. Accès hors ligne contrôlé et stratégie de cache bornée pour clients.
+
+Recetter accueil, création/édition de bot, profils, chat, équipes/agents, missions, connaissance, applications et atelier/studios (Design, Social, Workflow et autres existants). Mêmes IDs, palette et comportements dans toutes les destinations. Respect reduced-motion, hors écran, état opérationnel prioritaire, interactions tactiles, taille 96/256, erreurs réseau, mémoire et débit. Tester sélection et synchronisation multiappareils; retrait des anciens moteurs uniquement après audit des appels, migrations et tests. Réconcilier PR #155 sans régression de #156. Ne pas modifier direction artistique.
+
+## P4 — Consolidation générale du candidat existant
+
+- Inventorier tous les chantiers FIN03 et PR ouvertes réellement pertinentes, y compris CM07 (PR #118), consolidation multi-agents #143, moteurs #151, sécurité #154 et continuité #155; vérifier l'état courant, appliquer seulement les deltas non présents, éviter les doublons. Ne pas fusionner main dans cette phase.
+- Compiler serveur/Web, Android, iOS, desktop; vérifier migrations V44 et restauration V52 réellement utilisées, autorisations, isolation client, secrets, RBAC, limites de ressources et journalisation. Tests ignorés à justifier et exécuter sur matériel si requis.
+- Qualifier Qwen privé et orchestrateur existant, connexions PC/Contabo, RTX 4060, Resource Guardian, Power Manager, NeDO, reprise après interruption, SFTP/PTY, export MP4 et transition animations 3D selon périmètre existant. Ne pas déclarer un test matériel réussi sur simulation.
+- Studios : moteurs natifs et données persistantes, actions/boutons réels, publication contrôlée, permissions, intégrations, erreurs, notifications, workflows; aucune action externe réelle sans approbation requise.
+- Exécuter CI existante (.github/workflows/ci.yml, android.yml, ios.yml, desktop.yml, fin03-companion-release-inventory.yml, CM07). Utiliser npm ci selon lockfiles, outils pinés; produire rapport exact des tests pass/fail/skip. Vérifier artefacts produits et commit, non uniquement badge vert.
+- Respecter docs/release/RECETTE.md, ETAT.md, EXPLOITATION.md, RAPPORT-FINAL.md et scripts/release-check.mjs; actualiser preuves de charge réelle (objectif historique 20 utilisateurs), sécurité, sauvegarde/restauration, supervision, alertes. Pas de double infrastructure pour résoudre un simple raccordement.
+
+## P5 — Infrastructure commerciale, nouvelle identité et domaine
+
+Le propriétaire choisit le nom/domaine et autorise achat. Préparer configuration indépendante de la marque, pas de rename massif des composants internes. Vérifier disponibilité domaine et droits de marque avant achat. Cloudflare DNS/TLS strict jusqu'à l'origine, protection admin Coolify, pare-feu, WAF/rate limits selon plan, pas d'ouverture publique R2. Cible proposée : domaine racine/site, app, api, cdn si nécessaire (ressources approuvées uniquement), docs/download/status. Ne créer qu'après choix et validation. Préprod isolée avant routage production. Tester authentification/OAuth/redirects, cookies, CORS/CSP, WebSocket, certificats, réseau, sauvegardes hors serveur et restauration. Conserver domaine actuel pendant migration; redirections uniquement approuvées.
+
+Coolify : réutiliser docker-compose.coolify.yml et .env.coolify.example; adapter le volume d'assets après vérification des chemins, variables via coffre. SKLUBOT_PUBLIC_URL, SKLUBOT_SESSION_SECRET, DATA_KEYS existantes, orchestrateur/Qwen, réseaux privés; ne pas écraser les secrets actuels. Garder SKLUBOT_OPEN_SIGNUP=0 en préprod, Paddle sandbox, aucune dépense nouvelle. Version explicite dans /api/health. Faire tests réels sur VPS avec limite de ressources; consigner health, logs expurgés, latence, version et rollback. Pas de déploiement implicite par simple commit.
+
+## P6 — Distribution commerciale et conformité
+
+Préparer les formats réellement supportés par les projets existants et leurs workflows. Web/PWA HTTPS; Android AAB signé + test physique; iOS/iPadOS build signé/TestFlight + test physique; Windows installateur/MSIX signé; macOS signature/notarisation et test matériel; Linux formats existants (AppImage/Flatpak si compatibles), test distribution. Stores : Play Console, App Store Connect, Microsoft Store, Mac App Store ou direct, Flathub/direct selon faisabilité. Ne pas prétendre avoir soumis ou accepté une app sans preuve. Identifiants de bundle, signature, certificats, comptes développeurs et frais restent à vérifier/autoriser; garder clés hors repo. Rebrand textes/logo/icônes, liens support, privacy, droits de distribution des ressources, CGU, suppression/export de compte, confidentialité et déclarations stores. Vérifier règles actuelles de paiement/abonnements par plateforme; réutiliser le moteur Paddle existant où autorisé, tester sandbox et parcours réels sur autorisation. Ne pas annoncer une plateforme non qualifiée.
+
+## P7 — Réception FINAL RELEASE
+
+Candidat exact identifié, CI et tests critiques verts, aucune faille critique/majeure ouverte, sauvegarde restaurée, alertes livrées, charge et machines physiques qualifiées; 40/40 objets R2 vérifiés, catalogue et cache cohérents, 288 compagnons et 4 608 boucles approuvés et accessibles conformément à la décision propriétaire, anciens modèles retirés sans casse. Matrice d'acceptation par OS et studio, preuves de signature et conformité, rollback testé. Remettre un rapport NON PRÊT si un critère manque. Fusion et production uniquement après accord explicite du propriétaire; publication stores distincte. Ne pas changer le nom de la version technique avant accord.
+
+## Reprise par Claude Code / Codex / DeepSeek
+
+Lire ce document, le dernier commit et les rapports existants. Reprendre le premier bloc non validé, exécuter réellement ce qui est autorisé, publier des preuves datées par commit et par environnement. État de chaque item : RESTANT / BLOQUÉ / CODÉ NON TESTÉ / TESTÉ LOCAL / QUALIFIÉ PRÉPROD / QUALIFIÉ PRODUCTION. Ne jamais assimiler un plan, un script écrit ou un manifeste à une installation. Mettre à jour le registre de reprise à chaque étape. Si un accès manque, avancer sur les tâches indépendantes, documenter le blocage exact. Aucune demande de mot de passe dans le chat. Seul objectif FINAL RELEASE V1.0.

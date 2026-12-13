@@ -4,7 +4,7 @@ Ce document prépare la fiche Google Play (puis App Store) de la variante **stor
 téléphone). La variante **complet** (`fr.sklubot.app.complet`) ne va pas sur les boutiques : elle s’installe depuis un
 fichier APK (le service d’accessibilité utilisé pour piloter le téléphone est soumis à des règles Google Play strictes).
 
-Fichiers à envoyer sur Google Play : `dist/sklubot-store-1.2.0.aab` (version 1.2.0, versionCode 3), icône `store/icon-512.png` et captures `store/*.png`.
+Fichiers à envoyer sur Google Play : `dist/sklubot-store-1.3.0.aab` (version 1.3.0, versionCode 4), icône `store/icon-512.png` et captures `store/*.png`.
 
 ## Fiche Google Play
 
@@ -116,7 +116,7 @@ demande une justification, et dans les notes pour la relecture Apple.
 |---|---|
 | `NSCameraUsageDescription` | Prendre une photo à joindre à un message pour un bot. |
 | `NSPhotoLibraryUsageDescription` | Choisir une photo à joindre à un message. |
-| `NSMicrophoneUsageDescription` | Parler à un bot pendant un appel vocal. |
+| `NSMicrophoneUsageDescription` | Parler à un bot avec une fonction vocale que tu lances toi-même (appel vocal sur Android ; aucune fonction vocale sur iPhone pour l’instant, la permission n’y est jamais demandée). |
 
 ### Nouveauté 1.1.0 : déclaration du service de premier plan (Play Console)
 

@@ -251,22 +251,29 @@ setEngineHost({
   },
 });
 
-test("without a backup model, a failed subscription turn stops as before", async () => {
+test("without a backup model, a subscription failure after a command waits for owner review", async () => {
   const cx = (await call("POST", "/bots", { name: "Cx" })).json.bot as Bot;
   assert.equal((await call("PATCH", `/bots/${cx.id}`, { model: "codex:default" })).status, 200);
   scriptedSeen.length = 0;
+  apiSeen.length = 0;
   await call("POST", `/bots/${cx.id}/messages`, { text: "Fais le rapport" });
   await idle(cx.id);
   const rows = await rowsOf(cx.id);
   assert.ok(rows.some((r) => r.body.kind === "notice" && r.body.text.includes("stream disconnected")));
   assert.ok(!rows.some((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours")));
   assert.equal(scriptedSeen.length, 0);
-  // « Entraide entre bots » (agent/failures.ts, on by default) hands the failed request to Deep, the teammate on the
-  // DeepSeek provider. That hand-off runs on its own after this turn: wait for it to end here, so its request to the fake
-  // API never lands among the next test's requests (under load it did, and was read as the backup model's request).
-  await until(() => apiSeen.some((s) => s.path === "/chat/completions" && JSON.stringify(s.body.messages).includes("Cx n'a pas pu finir ce travail")), "hand-off to a teammate");
+  // Codex already reported a completed command before the disconnect. A blind
+  // automatic handoff could repeat that side effect. Preserve the incident for the owner.
+  const incident = q.get<{ status: string; tried: string; retries: number }>(
+    "SELECT status,tried,retries FROM bot_failures WHERE bot_id=? ORDER BY last_at DESC LIMIT 1", cx.id);
+  assert.ok(incident, "the failed turn is recorded");
+  assert.equal(incident.status, "waiting");
+  assert.equal(incident.retries, 0);
+  assert.deepEqual(JSON.parse(incident.tried), [], "no automatic retry, fallback or handoff");
   const deep = ((await call("GET", "/bots")).json.bots as Bot[]).find((b) => b.name === "Deep")!;
   await idle(deep.id);
+  assert.ok(!apiSeen.some(s => s.path === "/chat/completions" && JSON.stringify(s.body.messages).includes("Cx n'a pas pu finir ce travail")),
+    "uncertain work must not be sent to a teammate automatically");
 });
 
 test("with a backup model, the turn carries on there, told what was already done", async () => {

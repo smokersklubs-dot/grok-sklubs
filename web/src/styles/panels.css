@@ -515,6 +515,18 @@ a.btn { text-decoration: none; }
 .rule-bot { margin-bottom: 10px; }
 .floor-box { margin: 12px 0 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
 .floor-box .action-title { display: flex; align-items: center; gap: 6px; }
+/* Spec 09 V1-065: allow / block lists for the reviewer; V1-066: purchase risk of shared sign-ins */
+.review-lists-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.review-list .field-label { display: flex; align-items: center; gap: 6px; }
+.review-list.is-allow .field-label { color: var(--ok); }
+.review-list.is-block .field-label { color: var(--danger); }
+.review-list textarea { resize: vertical; min-height: 92px; }
+.review-lists-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.review-lists-actions > p { flex: 1 1 260px; margin: 0; }
+.review-lists-actions > div { display: flex; align-items: center; gap: 8px; }
+.purchase-risk { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--text); }
+.purchase-risk > svg { color: var(--warn); flex: none; margin-top: 2px; }
+.purchase-risk .btn { margin-top: 6px; }
 .floor-list { margin: 6px 0 0 18px; font-size: 13px; color: var(--text-2); }
 .nudges-field { padding-top: 4px; }
 .nudge-settings { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }

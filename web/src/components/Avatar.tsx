@@ -1,6 +1,7 @@
 import type { Bot, Character as CharacterLook } from "../types";
 import { useStore } from "../store";
 import { useBotState, type CharacterState } from "../lib/botState";
+import { characterMissionState, type CharacterMissionState } from "../lib/characterState";
 import { getVoiceLevel } from "../lib/voiceLevel";
 import { Character } from "./Character";
 import { useT } from "../i18n";
@@ -41,9 +42,9 @@ type AvatarBot = Pick<Bot, "shape" | "color" | "name" | "primary"> & { id?: stri
  * Screen readers: alone, the avatar says « <name>, <state> »; `named` (the name is written right next to it) says only
  * the live state (« au travail »), so the name is not read twice and the state is not lost.
  */
-export function BotAvatar({ bot, size, badge = false, className, interactive = false, selected, named = false }: { bot: AvatarBot; size?: number; badge?: boolean; className?: string; interactive?: boolean; selected?: boolean; named?: boolean }) {
+export function BotAvatar({ bot, size, badge = false, className, interactive = false, selected, named = false, missionState }: { bot: AvatarBot; size?: number; badge?: boolean; className?: string; interactive?: boolean; selected?: boolean; named?: boolean; missionState?: CharacterMissionState }) {
   const t = useT();
-  const state = useBotState(bot.id);
+  const state = characterMissionState(useBotState(bot.id), missionState);
   const inCall = useStore((s) => !!bot.id && s.call?.botId === bot.id);
   return (
     <Character

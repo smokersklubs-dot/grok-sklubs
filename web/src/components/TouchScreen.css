@@ -82,6 +82,12 @@
 .ts-edge::after { content: ""; position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
 .ts-rotate { position: absolute; left: 50%; bottom: 24px; z-index: 6; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 10px 14px;
   border-radius: 14px; background: rgba(15, 18, 24, 0.9); color: #fff; font-size: 14px; pointer-events: none; }
+/* A message over the screen with its buttons (an older computer to restart): above the floating toolbar's reach, thumb-sized. */
+.ts-notice { position: absolute; left: 50%; bottom: 24px; z-index: 7; transform: translateX(-50%); width: min(420px, calc(100% - 32px));
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; border-radius: 16px;
+  background: rgba(15, 18, 24, 0.94); color: #fff; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+.ts-notice p { flex: 1 0 100%; margin: 0 0 4px; font-size: 14px; line-height: 1.4; }
+.ts-notice .btn { min-height: 40px; }
 .viewer-shot { position: relative; width: 100%; height: 100%; }
 
 .viewer-touch { flex: none; padding: 0 8px 10px; }

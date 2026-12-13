@@ -102,7 +102,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
     };
 
     const onDown = (e: PointerEvent) => {
-      if (e.button > 0) return;
+      if (calmRef.current || e.button > 0 || !e.isPrimary) return;
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), path: 0, long: false, rub: false };
       try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
       window.clearTimeout(pressTimer);
@@ -132,7 +132,7 @@ export function useCompanionPlay(root: RefObject<HTMLElement | null>, enabled: b
       if (tapTimes.length >= DIZZY_TAPS && can("dizzy")) { tapTimes = []; play("dizzy", 2600); return; }
       if (taps.length) play(pick(taps, last), 1700);
     };
-    const onCancel = () => { press = null; window.clearTimeout(pressTimer); if (busy()) { until = 0; setOverride(null); } };
+    const onCancel = () => { press = null; window.clearTimeout(pressTimer); window.clearTimeout(clear); until = 0; setOverride(null); };
     // The mouse arriving on it: a curious little tilt (not more than once in a while).
     const onEnter = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || !can("curious") || busy() || performance.now() - lastHover < 9000) return;

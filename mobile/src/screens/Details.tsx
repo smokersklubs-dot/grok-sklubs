@@ -4,6 +4,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, FileEntry, Routine } from "../api/types";
 import { Character, useCharacterState } from "../components/Character";
@@ -179,6 +181,7 @@ export function DetailsScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation();
   const { botId } = useRoute<RouteProp<RootStack, "Details">>().params;
   const bot = useStore((s) => s.bots[botId]);
@@ -189,7 +192,7 @@ export function DetailsScreen() {
   if (!bot) return null;
   const refresh = async () => { setRefreshing(true); await Promise.all([useStore.getState().loadBundle(botId), useStore.getState().loadBots()]); setRefreshing(false); };
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => nav.goBack()} hitSlop={8} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="back" size={24} color={c.text} />

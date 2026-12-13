@@ -130,6 +130,13 @@ tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordina
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
 
+Deux interrupteurs par offre (Réglages → Administration → Offres ; colonnes `shared_agents` et `meetings`, migration 34) :
+**Bots partagés avec une équipe** (activé par défaut) et **Réunions** (les bots rejoignent une visio ; **désactivé par
+défaut**). Éteint, le partage d'un bot (`PUT /bots/:id/share`) ou l'entrée en réunion (`POST /bots/:id/meeting-bots`)
+est refusé avec `code: "plan_feature"` et la façon d'avancer (changer d'offre, ou demander à l'opérateur). Un opérateur
+et un serveur non hébergé ne sont jamais limités. Les partages déjà faits restent en place. La page Tarifs affiche
+les deux lignes quand l'offre les comprend.
+
 Tâches en même temps par bot (`server/src/agent/lanes.ts`) : une offre de type `free` (Gratuit) fait une tâche à la
 fois par bot (la file d'avant, dans l'ordre) ; les offres `included` et `byok` et les opérateurs en font jusqu'à 3
 (`BOT_PARALLEL_TASKS`, 3 au plus). Choix fait d'après le type d'offre, sans nouvelle colonne : le serveur gratuit garde

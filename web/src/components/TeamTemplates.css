@@ -59,3 +59,10 @@
   .tpl-export-bots { grid-template-columns: 1fr; }
 }
 .action-row-buttons { display: flex; gap: 6px; flex-wrap: wrap; flex: none; }
+
+/* Templates the owner shares with every account of the server */
+.tpl-item { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.tpl-item > .tpl-card { flex: 1; }
+.tpl-item.is-server > .tpl-card { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.tpl-server-chip { color: var(--accent); background: var(--accent-soft); }
+.tpl-unshare { align-self: flex-end; margin-top: 4px; }

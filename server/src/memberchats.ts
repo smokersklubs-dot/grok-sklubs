@@ -19,7 +19,7 @@ import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./sto
  *    budget and its approvals are theirs, and the members are told so on the bot.
  *  - Mode "shared" (the owner's explicit choice, as before this change): everyone allowed reads the bot's one conversation.
  * Members in private mode can use browser speech to send messages to their thread. The call recording and server
- * voice pipeline use the main chat and are available only to the owner or in shared mode. The bot's memory is the owner's.
+ * voice pipeline use the main chat and are available only to the owner or in shared mode. The bot's memory is the owner's. Each person's own preferences (V1-040) are kept apart: memberprefs.ts.
  */
 q.run("CREATE TABLE IF NOT EXISTS member_chat_mode (bot_id TEXT PRIMARY KEY, mode TEXT NOT NULL)");
 q.run("CREATE TABLE IF NOT EXISTS member_threads (bot_id TEXT NOT NULL, generation INTEGER NOT NULL, user_id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (bot_id, generation, user_id))");
@@ -37,6 +37,8 @@ export function memberThread(bot: BotRecord, user: Pick<UserRecord, "id" | "name
   return anchor.seq;
 }
 const threadOf = (botId: string, generation: number, userId: string) => q.get<{ seq: number }>("SELECT seq FROM member_threads WHERE bot_id = ? AND generation = ? AND user_id = ?", botId, generation, userId)?.seq ?? null;
+/** V1-040 (memberprefs.ts): the person whose private conversation this thread is (private mode only), else null. */
+export const memberOfThread = (bot: BotRecord, thread: number | undefined): string | null => (thread && memberChatMode(bot.id) === "private" ? q.get<{ user_id: string }>("SELECT user_id FROM member_threads WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, bot.generation, thread)?.user_id ?? null : null);
 
 /** For someone who is not the owner, in private mode: their own thread number (0 = nothing yet), else null (normal view). */
 export function privateViewOf(bot: BotRecord, userId: string, owner: boolean): number | null {

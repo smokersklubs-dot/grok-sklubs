@@ -8,7 +8,8 @@ import { originAllowed, parseCookies, SESSION_COOKIE, userForToken } from "./aut
 import { computerKind } from "./computer.js";
 import { containerName, linuxScreen } from "./linux.js";
 import { bots } from "./store.js";
-import { controlSocket } from "./takeover.js";
+import { controlSocket, controlStreams } from "./takeover.js";
+import { resetScreen } from "./screenfit.js";
 import { emailGateBlocks } from "./publicsignup.js";
 
 /**
@@ -71,7 +72,11 @@ function pipe(ws: WebSocket, botId: string, control: boolean) {
   const close = () => {
     if (closed) return;
     closed = true;
-    if (control) controlSocket(botId, false);
+    if (control) {
+      controlSocket(botId, false);
+      // The last driver left: the computer size comes back (a phone had set its own, screenfit.ts).
+      if (controlStreams(botId) === 0) void resetScreen(botId).catch(() => undefined);
+    }
     clearInterval(keepAwake); vnc.kill("SIGKILL"); if (ws.readyState === ws.OPEN) ws.close();
   };
   vnc.stdout!.on("data", (chunk: Buffer) => { if (ws.readyState === ws.OPEN) ws.send(chunk); });

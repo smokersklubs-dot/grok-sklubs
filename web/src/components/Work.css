@@ -1,0 +1,159 @@
+/* Missions and Créations (lot B, docs/experience/MISSIONS-CREATIONS.md, docs/DESIGN.md « Refonte, lot B »): the list,
+   the catalogue, a mission's and a création's page, the conversation's mission chip and, on a phone, the conversation's
+   three surfaces (Discussion, Travail, Résultat). Pearl page, ivory soft cards, charbon ink; colours only from
+   tokens.css; logical properties only (Arabic is right to left); motion stops under prefers-reduced-motion. */
+
+/* ---------- Toolbar: state groups, search and filters ---------- */
+.work-toolbar { display: flex; flex-direction: column; gap: 12px; }
+.work-groups { flex-wrap: wrap; max-width: 100%; }
+.work-groups button { display: inline-flex; align-items: center; gap: 6px; }
+.work-group-n { min-width: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.work-groups .is-active .work-group-n { background: var(--surface); color: var(--text); }
+.work-filters { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.work-search { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 0; }
+.work-search .icon { position: absolute; inset-inline-start: 11px; color: var(--text-3); pointer-events: none; }
+.work-search .input { width: 100%; padding-inline-start: 34px; }
+.work-filter { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 0 1 170px; }
+.work-filter-label { color: var(--text-2); font-size: var(--fs-meta); font-weight: 600; }
+.work-filter .input { width: 100%; max-width: none; }
+.work-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 12px; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+
+/* ---------- A mission's card ---------- */
+.work-list { display: flex; flex-direction: column; gap: 10px; }
+.work-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 100%; min-width: 0; padding: 14px 16px; text-align: start; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); transition: box-shadow var(--dur-fast), transform var(--dur-fast); }
+.work-card:hover { box-shadow: var(--shadow-card), inset 0 0 0 1px var(--border-strong, var(--border)); }
+.work-card:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 2px; }
+.mission-card.is-decision { box-shadow: var(--shadow-card), inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); }
+.mission-card.is-blocked, .mission-card.is-failed { box-shadow: var(--shadow-card), inset 0 0 0 1.5px color-mix(in srgb, var(--danger) 40%, transparent); }
+.work-list.is-compact { gap: 6px; }
+.work-card.is-compact { padding: 10px 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); border-radius: 14px; }
+.work-card.is-compact.is-decision { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 45%, transparent); }
+.work-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.work-card-title { font-family: var(--font-display); font-size: 15.5px; font-weight: 700; letter-spacing: var(--tracking-tight); line-height: 21px; overflow-wrap: anywhere; min-width: 0; }
+.work-card-meta { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; color: var(--text-2); font-size: var(--fs-meta); min-width: 0; }
+.work-meta-item { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: var(--fs-meta); min-width: 0; }
+.work-meta-item .icon { flex: none; color: var(--text-3); }
+.work-meta-item.is-warn, .work-meta-item.is-warn .icon { color: var(--warn); font-weight: 650; }
+.work-meta-item.is-danger, .work-meta-item.is-danger .icon { color: var(--danger); font-weight: 650; }
+.work-card-progress { display: flex; flex-direction: column; gap: 4px; }
+.work-card-note { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+.work-card-when { color: var(--text-3); font-size: var(--fs-meta); }
+.work-bot { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; color: var(--text); font-weight: 600; font-size: var(--fs-meta); }
+.work-bot.is-gone { color: var(--text-3); font-style: italic; font-weight: 500; }
+.work-kind { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); font-size: var(--fs-meta); font-weight: 600; }
+.work-progress { display: flex; align-items: center; gap: 8px; }
+.work-progress-track { position: relative; flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.work-progress-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: var(--r-pill); background: var(--ink); transition: inline-size var(--dur-fast); }
+.work-progress-n { flex: none; min-width: 40px; color: var(--text-2); font-size: var(--fs-meta); font-weight: 650; font-variant-numeric: tabular-nums; text-align: end; }
+
+/* ---------- The catalogue of créations ---------- */
+.creation-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.creation-grid.is-compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+.creation-card { flex-direction: row; align-items: flex-start; gap: 12px; height: 100%; }
+.creation-grid.is-compact .creation-card { padding: 10px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); border-radius: 14px; }
+.creation-thumb { display: grid; place-items: center; flex: none; width: 76px; height: 76px; border-radius: 14px; overflow: hidden; background: var(--surface-2); color: var(--text-2); }
+.creation-grid.is-compact .creation-thumb { width: 52px; height: 52px; border-radius: 11px; }
+.creation-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.creation-card-body { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.creation-card-mission { max-width: 100%; }
+
+/* ---------- A mission's and a création's page ---------- */
+.work-page-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; padding-block: 18px 8px; padding-inline: var(--gutter); flex: none; }
+.work-page-title { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.work-page-title h1 { font-family: var(--font-display); font-weight: var(--fw-display); letter-spacing: var(--tracking-tight); font-size: var(--fs-h1); line-height: var(--lh-h1); overflow-wrap: anywhere; }
+.work-page-title h1:focus { outline: none; }
+.work-page-meta { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.work-page-actions { display: flex; align-items: center; gap: 8px; }
+.work-back { margin-top: 4px; }
+:root[dir="rtl"] .work-back .icon, :root[dir="rtl"] .chat-back .icon { transform: scaleX(-1); }
+.mission-goal { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.mission-progress { display: flex; flex-direction: column; gap: 4px; }
+.work-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; font-size: var(--fs-ui); }
+.work-facts > div { display: contents; }
+.work-facts dt { color: var(--text-2); }
+.work-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.work-facts-bots { display: flex; gap: 6px 12px; flex-wrap: wrap; }
+.work-activity { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.work-activity li { display: grid; grid-template-columns: 10px 1fr auto; align-items: baseline; gap: 10px; padding-block: 6px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.work-activity li:last-child { border-bottom: 0; }
+.work-activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); align-self: center; }
+.work-activity-dot.is-bot { background: var(--info); }
+.work-activity-dot.is-user { background: var(--ink); }
+.work-activity-text { min-width: 0; overflow-wrap: anywhere; color: var(--text); }
+.work-activity-when { color: var(--text-3); font-size: var(--fs-meta); white-space: nowrap; }
+.work-conflict { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--warn-soft); color: var(--text); }
+.work-conflict-head { display: flex; align-items: flex-start; gap: 8px; font-weight: 600; }
+.work-conflict-head .icon { flex: none; margin-top: 2px; color: var(--warn); }
+.work-conflict-list { margin: 0; padding-inline-start: 22px; font-size: 13.5px; }
+.mission-edit { display: flex; flex-direction: column; gap: 12px; }
+.mission-edit-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.mission-edit-foot { justify-content: flex-end; }
+.mission-new { display: flex; flex-direction: column; gap: 12px; }
+.mission-embedded-title { padding-block: 14px 4px; padding-inline: var(--gutter); font-family: var(--font-display); font-size: 19px; line-height: 25px; font-weight: 700; letter-spacing: var(--tracking-tight); overflow-wrap: anywhere; }
+
+/* Versions */
+.version-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.version-row { display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+.version-row.is-shown { background: var(--surface-2); }
+.version-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 9px 10px; border-radius: 12px; text-align: start; }
+.version-open:hover { background: var(--hover); }
+.version-n { flex: none; display: grid; place-items: center; min-width: 38px; height: 28px; padding: 0 6px; border-radius: 9px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+.version-text-col { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.version-summary { font-weight: 600; overflow-wrap: anywhere; }
+.version-files { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.version-file { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.version-file-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.version-file-name { flex: 1 1 160px; min-width: 0; font-weight: 600; }
+.version-media { display: block; max-width: 100%; max-height: 520px; border-radius: 12px; background: var(--surface-2); }
+.version-page { display: block; width: 100%; height: min(70vh, 560px); border: 0; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.version-text { max-height: 520px; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); font-size: 13.5px; }
+pre.version-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.creation-sources { display: flex; flex-direction: column; gap: 2px; }
+.creation-status-edit .input { min-width: 150px; }
+
+/* ---------- The conversation's mission ---------- */
+.mission-chip { display: inline-flex; align-items: center; gap: 6px; max-width: min(320px, 40vw); height: 30px; padding-inline: 10px 8px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font-size: 12.5px; font-weight: 650; box-shadow: inset 0 0 0 1px var(--border); }
+.mission-chip:hover { background: var(--surface-3); }
+.mission-chip-title { min-width: 0; }
+.mission-chip-state { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--text-2); font-weight: 600; }
+.mission-chip.is-warn .mission-chip-state { color: var(--warn); }
+.mission-chip.is-danger .mission-chip-state { color: var(--danger); }
+.mission-chip.is-ok .mission-chip-state { color: var(--ok); }
+.mission-chip-more { flex: none; color: var(--text-3); font-size: 11.5px; }
+.chat-discussion { display: contents; }
+.chat-discussion.is-hidden { display: none; }
+.surface-strip { display: none; }
+.surface-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.surface-body > .main { flex: 1 1 auto; }
+.surface-pad { padding: 12px var(--gutter) 24px; }
+.work-view.is-embedded .dest-body { padding-top: 4px; }
+
+@media (max-width: 720px) {
+  .work-filters { gap: 8px; }
+  .work-filter { flex: 1 1 calc(50% - 8px); }
+  .work-search { flex-basis: 100%; }
+  .work-card { padding: 12px 14px; border-radius: 16px; }
+  .work-card-top { flex-direction: column; gap: 6px; }
+  .creation-thumb { width: 60px; height: 60px; }
+  .work-page-head { padding-block: 10px 4px; }
+  .work-page-title h1 { font-size: 21px; line-height: 26px; }
+  .work-facts { grid-template-columns: 1fr; gap: 2px; }
+  .work-facts dd { margin-bottom: 8px; }
+  .work-activity li { grid-template-columns: 10px 1fr; }
+  .work-activity-when { grid-column: 2; }
+  /* The mission chip leaves its place to the tabs on a phone. */
+  .chat-head .mission-chip { display: none; }
+  .surface-strip { display: block; flex: none; padding: 6px 12px 4px; border-bottom: 1px solid var(--border); }
+  .surface-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+  .surface-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13.5px; font-weight: 650; min-width: 0; }
+  .surface-tab.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+  .surface-tab .home-count { min-width: 18px; height: 18px; font-size: 11px; }
+  /* Inside a conversation the conversation is the whole screen: no bottom bar; the drawer (its back arrow) holds the
+     conversations and the seven destinations. */
+  .shell.is-conversation { padding-bottom: 0; }
+  .shell.is-conversation .sidebar .dest-nav { display: flex; }
+  .shell.is-conversation .toast { bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-card, .work-progress-fill { transition: none; }
+}

@@ -1,9 +1,11 @@
 // L50: first of all, the « un seul serveur » lock on the data folder (datalock.ts), before the database opens.
 import "./datalockboot.js"; import { tr } from "./i18n.js";
+import { workflowResults } from "./workflow-result-runtime.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { isWorkPath } from "./clientshared/workpaths.js";
 import { Hono } from "hono";
 import { closeAllDesktops, computerKind, initComputer } from "./computer.js";
 import { startFreeComputers } from "./freecomputers.js";
@@ -24,6 +26,7 @@ import { startScheduler } from "./scheduler.js";
 import { startAutoBackup } from "./autobackup.js";
 import { startGithubIssueWorker } from "./githubissues.js";
 import { startStudioExports } from "./studiomp4.js";
+import { startSocial } from "./social-service.js";
 import { startHealthChecks } from "./health.js";
 import { startSentinel } from "./sentinel/index.js";
 import { startAnnouncements } from "./announcements.js";
@@ -33,6 +36,7 @@ import { relayUpgrade } from "./relay.js";
 import { registerWebBotAuthDirectory } from "./botrouteroutes.js"; import "./botforward.js"; // L169: key directory, browser tunnel
 import { closeLeftOpenWatchNotices } from "./agent/watch.js";
 import { continueAfterStepLimit, expireOrphanApprovals, interrupt, isRunning, recoverInterruptedTurns, startJobWatch } from "./agent/loop.js";
+import { recoverUnconfirmedAsks } from "./agent/team.js";
 // D-23 (accountcomputers.ts): a bot with a task running keeps its account's computer; a card goes on by itself once it is free.
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
@@ -45,11 +49,12 @@ import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpe
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
-import { voiceUpgrade } from "./voice/session.js";
+import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
+import { registerCompanionAnimRoute } from "./companions-r2.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -66,11 +71,15 @@ const app = new Hono();
 app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the pages and their libraries, nothing of the app
 app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
+import { scoreWorker } from "./scoreworker.js";
+app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
 
 registerWebBotAuthDirectory(app);
 app.route("/", site);
+// Companion loops not bundled in the web build come from the private R2 vault (404 = still picture).
+registerCompanionAnimRoute(app);
 
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {
@@ -91,7 +100,7 @@ if (builtIndex) {
   app.use("*", serveStatic({ root: path.relative(process.cwd(), config.webDist) || "." }));
   // Audit 14: an address the app does not have is answered with the app (it shows « page introuvable », web/src/components/
   // NotFound.tsx) and the 404 status, so links checkers and search engines see it too.
-  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) ? 200 : 404));
+  app.get("*", (c) => c.html(index, ["", "/index.html", "/telecharger"].includes(c.req.path.replace(/\/+$/, "")) || isWorkPath(c.req.path) ? 200 : 404));
 }
 
 setLookSource((key) => {
@@ -125,6 +134,7 @@ if (lapsed) console.log(`${lapsed} approval(s) left from before the restart coul
 // Notices of the turn watch that still asked something belong to turns the restart ended: they are history now.
 closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
+workflowResults.recover(Date.now());
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
@@ -141,7 +151,7 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
-if (!config.schedulerOff) { telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); }
+if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
@@ -160,7 +170,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
 });
 
-attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade]);
+attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade]);
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.
 if (receiving()) startMailReceiver().then((port) => console.log(`Receiving mail for @${config.mailDomain} on port ${port}.`), (err) => console.error(`[mail] receiver not started: ${(err as Error).message}`));
 

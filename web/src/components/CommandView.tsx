@@ -1,3 +1,5 @@
+import { UnifiedStudio } from "./UnifiedStudio";
+import { ChiefOfStaff } from "./ChiefOfStaff";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
@@ -11,7 +13,7 @@ import { activityPhrase } from "./Transcript";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ExchangeModal, LinkLayer, LinkList } from "./CommandLinks";
-import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard"; import { BotCardsSection } from "./BotCards";
+import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip } from "./Chantier"; import { WorkBoardCommandStrip } from "./WorkBoard"; import { IntelligenceCommandStrip } from "./IntelligenceCenter"; import { BotCardsSection } from "./BotCards";
 import { resumeWidest, setPaused } from "./Pause";
 import { Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
 import "../styles/command.css";
@@ -32,7 +34,7 @@ function useMode(): ["cards" | "constellation", (m: "cards" | "constellation") =
  * an event that changes the cards. Phone: a list; tablet: two columns; wide screen: the canvas with its connectors.
  */
 
-const STATE_ICON: Record<CommandState, IconName> = { working: "bolt", waiting: "hand", error: "alert", paused: "pause", idle: "moon" };
+export const STATE_ICON: Record<CommandState, IconName> = { working: "bolt", waiting: "hand", error: "alert", paused: "pause", idle: "moon" };
 const MISSION_ICON: Record<NonNullable<CommandCard["mission"]>["kind"], IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const WIDE = "(min-width: 1100px)";
 
@@ -52,7 +54,7 @@ function liveKey(live: Record<string, Live>): string {
   return Object.entries(live).map(([id, l]) => `${id}:${l.running ? 1 : 0}${l.awaiting ? 1 : 0}`).sort().join(",");
 }
 
-function useCommand() {
+export function useCommand() {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,7 +151,8 @@ export function CommandView() {
         {view && (
           <>
             <Kpis view={view} />
-            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /><BotCardsSection compact /></>}
+            <UnifiedStudio />
+            {owned && <><ChiefOfStaff /><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
             {cards.length === 0 ? (
               <div className="cmd-empty">
                 <Empty icon="users" title={t("command.empty.title")}>{t("command.empty.text")}</Empty>
@@ -267,7 +270,7 @@ function Toolbar({ filter, setFilter, counts, sections, hasShared, hasLoose }: {
 }
 
 /** What the card says the bot is doing right now. */
-function nowLine(c: CommandCard, now: number, t: ReturnType<typeof useT>): { icon: IconName; text: string } {
+export function nowLine(c: CommandCard, now: number, t: ReturnType<typeof useT>): { icon: IconName; text: string } {
   if (c.state === "paused" && c.pause) {
     const why = t(`command.pausedBy.${c.pause.by}` as Key);
     return { icon: "pause", text: c.pause.queued ? `${why} · ${tn("command.queued", c.pause.queued)}` : why };
@@ -298,7 +301,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
   return (
     <article className={`cmd-card is-${c.state}`} data-card={c.botId} aria-labelledby={titleId}>
       <header className="cmd-card-head">
-        <BotAvatar bot={avatar} size={46} badge />
+        <BotAvatar bot={avatar} size={46} badge missionState={c.state} />
         <div className="cmd-card-id">
           <h3 id={titleId} className="cmd-card-name">{c.name}</h3>
           {(c.label || c.shared) && <p className="cmd-card-role">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}
@@ -314,7 +317,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
       <div className="cmd-card-mid">
         <div className="cmd-mission">
           <p className="cmd-label">{t("command.mission")}{c.missions > 1 && <span className="cmd-more">{t("command.missionMore", { n: c.missions - 1 })}</span>}</p>
-          {c.mission ? (
+          {c.mission && !(c.mission.kind === "task" && c.state === "idle") ? (
             <p className="cmd-mission-title"><Icon name={MISSION_ICON[c.mission.kind]} size={13} /><span><span className="sr-only">{t(`command.mission.${c.mission.kind}` as Key)} : </span>{c.mission.title}</span></p>
           ) : <p className="cmd-muted">{t("command.noMission")}</p>}
         </div>

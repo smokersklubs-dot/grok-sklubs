@@ -4,7 +4,7 @@ import { tabInSimple, useSimpleMode } from "../lib/simplemode";
 import { PortableImport } from "./PortableImport";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
-import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare";
+import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink";
 import { BotReachTab } from "./KeysHealthLinks";
 import { BotCapsField } from "./UsageCaps";
 import { LocalToolsTab } from "./LocalTools"; import { PluginsPanel, RemoteAgentsPanel } from "./ExtensionsPanels";
@@ -325,6 +325,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
       )}
 
       <BotStyleField bot={bot} /><ShortRepliesField bot={bot} /><ModelModesField bot={bot} /><BotCareFields bot={bot} /> {/* L69 named modes (ModelModes.tsx) ; L161 photo, shared role, identity, set aside, what it can read and write (BotCare.tsx) */}
+      {!isRoom && !bot.access && <BotShareLink bot={bot} />}
       <BotDangerZone bot={bot} isRoom={isRoom} onDeleted={() => { onClose(); void loadBots(); }} /> {/* L144: export, what goes, trash (BotLifecycle.tsx) */}
       <ErrorNote>{actionError}</ErrorNote>
     </form>
@@ -532,6 +533,7 @@ function Skills({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) {
                   label={t("common.delete")}
                   confirmLabel={t("common.confirm")}
                   busyLabel="…"
+                  warn={s.shared ? async () => { const r = await api<{ bots: { name: string }[] }>("GET", `/skills/${s.id}/users`); return r.bots.length ? t("skill.usedBy", { names: r.bots.map((b) => b.name).join(", ") }) : null; } : undefined}
                   onConfirm={async () => {
                     setError(null);
                     try {

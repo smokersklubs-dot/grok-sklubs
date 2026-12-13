@@ -1,19 +1,24 @@
+import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
 export type { Trigger } from "./turn-request.js";
+import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { directCpuCommand, cpuReceipt } from "./cpucommand.js";
+import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
-import type { ActivityKind, Attachment, Row } from "../shared.js";
-import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, feedback, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
+import type { ActivityKind, Attachment } from "../shared.js";
+import { Caption, StreamingRow } from "./streaming-row.js";
+export { Caption, StreamingRow };
+import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
 import { overBudget, record, setActorHook } from "../usage.js";
@@ -21,7 +26,7 @@ import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -37,7 +42,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -45,9 +50,15 @@ import { activeScope, beginScope, endScope, overCheckpoint, raiseCheckpoint, res
 import { addJournal } from "../journal.js";
 import { bindCall } from "./bind.js";
 import { rules, type RuleScope } from "../rules.js";
-import { q } from "../db.js";
+import { q, db } from "../db.js";
+import { persistLinkedQueue } from "./mission-queue-link.js";
+import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
+import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
+import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
+import { priorityForOrigin } from "./mission-resource-policy.js";
+import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
 import { jobs, setJobBlocked, setJobWaker, startJobWatch } from "../jobs.js";
 import { engineBlock, hostedMode, isHostedStop, isPlanLimit, operatorBlock, operatorPaid, postStopNotice } from "../hosted.js";
@@ -59,7 +70,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
+import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
 /** A skill the user asked for with "/skill <name>" in the composer. */
@@ -76,11 +87,15 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
+  directRequest?: { id: string; name: string };
   system: string;
+  methodBrief?: string;
   tools: ToolSpec[];
   modelRef: string;
   pending: ToolUseBlock[];
   results: ToolResultBlock[];
+  /** Persisted with paused batches; marked only when their results enter native history. */
+  askReceipts?: AskReceiptScope[];
   stepSeq: Record<string, number>;
   generation: number;
   approvalId: string;
@@ -110,11 +125,14 @@ interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  cpuCommand?: ToolUseBlock;
+  scheduledWork?: boolean;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
   engineCaller?: string;
   bot: BotRecord;
   user: UserRecord;
   system: string;
+  methodBrief?: string;
   tools: ToolSpec[];
   modelRef: string;
   depth: number;
@@ -212,9 +230,19 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * it runs again in order then (replayQueue), and a job that already ran is never run twice. Same idea as SuperBot's
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
-export function enqueue(botId: string, trigger: Trigger) {
-  const id = botQueue.add(botId, trigger);
-  if (id !== null) { liveJobs.add(id); jobOf.set(trigger, id); }
+import { captureTurn, scheduleCurrent } from "../tasktracking.js";
+import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
+export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
+  const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
+  scheduleStoredTurn(id, botId, trigger);
+}
+
+/** Schedule an already committed native queue row without inserting it a second time. */
+export function scheduleStoredTurn(id: number | null, botId: string, trigger: Trigger) {
+  if (id !== null) {
+    if (liveJobs.has(id)) return;
+    liveJobs.add(id); jobOf.set(trigger, id);
+  }
   void inQueue(botId, () => runQueued(id, botId, trigger), laneOf(botId, trigger)).catch(() => {});
 }
 
@@ -232,6 +260,7 @@ async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
   // The bot's subscription is at its usage limit and it has no backup model: the work waits for it (sublimit.ts).
   if (holdForLimit(id, bots.byId(botId), trigger)) { liveJobs.delete(id!); return; }
+  if (trigger.kind==="bot" && trigger.missionTask && !missionTaskWakeAllowed(botId,id,trigger.missionTask,trigger.continuation==="restart_after_action")) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
   if (id !== null) botQueue.start(id);
   try { await runTurn(botId, trigger); } finally {
     if (id !== null) {
@@ -402,7 +431,7 @@ function repairDangling(botId: string, generation: number, thread = 0): ToolResu
   }));
 }
 
-export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, signal: AbortSignal, forEngine = false): Promise<Turn> {
+export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, signal: AbortSignal, forEngine = false, trigger?: Trigger): Promise<Turn> {
   const modelRef = bot.model || defaultModelRef();
   let nativeSearch = false;
   try { nativeSearch = resolveModel(modelRef, user.id).provider.id === "anthropic"; } catch { /* no provider yet: the turn will say so */ }
@@ -425,7 +454,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     // Proposing a local tool server: only where bots have a Linux computer to run it on.
     .filter((t) => t.spec.name !== "local_tool_server_add" || localTools.available())
     // « Bot recruteur »: only the main bot proposes a new teammate (agent/recruit.ts).
-    .filter((t) => t.spec.name !== "bot_propose" || (bot.primary && !bot.parentId));
+    .filter((t) => t.spec.name !== "bot_propose" || (bot.primary && !bot.parentId)).filter(offersMemberPrefs(bot)); // V1-040
   const connectorNames = [...new Set(remoteTools.map((t) => t.connectorName))];
   const builtinMap = new Map(builtins.map((b) => [b.spec.name, b]));
   const remoteMap = new Map<string, RemoteTool>([...remoteTools.map((r) => [r.spec.name, r] as const), ...nativeTools.map(({ spec, ...r }) => [spec.name, r] as const)]);
@@ -433,12 +462,14 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const withQuote = (spec: ToolSpec): ToolSpec => groundable({ builtin: builtinMap, remote: remoteMap }, spec.name) && !(QUOTE_ARG in spec.inputSchema.properties)
     ? { ...spec, inputSchema: { ...spec.inputSchema, properties: { ...spec.inputSchema.properties, [QUOTE_ARG]: QUOTE_SCHEMA } } }
     : spec;
+  const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user) : "";
   return {
-    bot, user, depth, signal, generation: bot.generation,
-    system: buildSystemPrompt(bot, user, { connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
+    bot, user, depth, signal, generation: bot.generation, methodBrief,
+    system: buildSystemPrompt(bot, user, { methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
     modelRef,
+    scheduledWork: trigger?.kind === "system" && !!trigger.scheduledTask,
     builtin: builtinMap,
     remote: remoteMap,
     repeats: new Map(), spoke: false, lastText: "", tainted: false, hosts: new Set(), appUrls: new Set(), thread: 0,
@@ -461,7 +492,7 @@ async function engineFallback(bot: BotRecord, user: UserRecord, trigger: Exclude
     noteFallback(bot, o.failure, bot.model, o.backup, thread);
     audit(user.id, "system", `${bot.name}: ${tool} failed (${clip(o.failure, 160)}), switched to the backup model ${o.backup}`, bot.id);
   }
-  const turn = await newTurn(bot, user, failed.depth, failed.signal);
+  const turn = await newTurn(bot, user, failed.depth, failed.signal, false, trigger);
   turn.thread = thread;
   turn.modelRef = o.backup;
   turn.ask = failed.ask;
@@ -525,6 +556,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
+  if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.
@@ -542,7 +575,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (trigger.kind !== "resume" && paused.get(botId)) {
     deferredMember.set(botId, [...(deferredMember.get(botId) ?? []), trigger]);
     const job = jobOf.get(trigger);
-    if (job !== undefined) botQueue.defer(job);
+    if (job !== undefined) { botQueue.defer(job); markDeferred(job,bot.generation); }
     return;
   }
   // A routine whose text starts with "/objectif" (or "/goal") gives the bot a goal: this run is its first round.
@@ -598,7 +631,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (!held) return;
       turn = await newTurn(bot, user, held.depth, controller.signal);
       // The paused request must be continued with exactly the prompt and tools it started with.
-      turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
+      turn.methodBrief = held.methodBrief; turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
@@ -607,7 +640,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     } else {
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
-        turn = await newTurn(bot, user, depth, controller.signal, true);
+        turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
         turn.origin = originOf(trigger);
@@ -619,7 +652,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -672,7 +705,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         void screen.ready(botId, user.id).catch((err) => console.error(`[screen ready ${botId}]`, (err as Error)?.message ?? err));
       if (!thread) await compactIfNeeded(bot).catch((err) => console.error("[compaction]", err));
       const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
-      turn = await newTurn(bot, user, depth, controller.signal);
+      turn = await newTurn(bot, user, depth, controller.signal, false, trigger);
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
@@ -685,9 +718,16 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
       const extra = await drainSteering(bot, turn);
+      if (!extra.length && (!turn.tainted || trigger.continuation === "restart") && !goalRound && !depth && turn.origin === "user" &&
+          turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
+        const cmd = directCpuCommand(trigger);
+        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
+            !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
+          turn.cpuCommand = cmd;
+      }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));
@@ -712,7 +752,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
     // Replies to messages that came from a phone, and anything the bot says on its own initiative, go back out there.
     if (turn.lastText && !paused.get(botId) && (trigger.kind === "routine" || trigger.kind === "system" || turn.channel === "telegram")) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
-    pushOutcome(bot, user, trigger, turn.lastText); postReceipt(turn); turnOk = true; maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); if (!paused.get(botId)) maybeProposeSkill(bot, trigger, turn); // L84 (endcheck.ts), routinechecklist.ts
+    pushOutcome(bot, user, trigger, turn.lastText); postReceipt(turn); flagClaimsInReply(turn); turnOk = true; maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(botId), asked: !!paused.get(botId) }, enqueue); if (!paused.get(botId)) maybeProposeSkill(bot, trigger, turn); // L84 (endcheck.ts), routinechecklist.ts
   } catch (caught) {
     const err = crashOf(controller.signal) ?? caught; // an uncaught error raised from this turn stopped it (crashguard.ts)
     if (err instanceof EngineDone) {
@@ -765,6 +805,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (!stopped && !isHostedStop(err) && !isPlanLimit(err)) console.error(`[turn ${bot.name}]`, err);
   } finally {
     endWatch(watch); if (turnOk && turn) { noteTurnOk(bot, turn.modelRef, thread); if (!wasAtLimit(turn) && !paused.get(botId)) endAuto(botId, thread); } // L72: the work is over, the grant too
+    try { captureTurn(bot,thread,turnSince,!!failed,trigger.kind==="system"?trigger.scheduledTask:undefined); } catch { console.warn("Task history unavailable"); }
     turnEnded(bot, snapBase, thread); closeRoutineThread(bot, thread, { said: turn?.lastText ?? "", failed: failed || (turn ? "" : "not started"), waiting: !!paused.get(botId) });
     endScope(botId);
     const finishWork = () => {
@@ -793,8 +834,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     const waiting = !paused.get(botId) ? deferredMember.get(botId) : undefined;
     if (waiting?.length) {
       deferredMember.delete(botId);
-      // Each goes back in the queue as new work; its set-aside row is then done (in that order: never lost in between).
-      for (const t of waiting) { const old = jobOf.get(t); enqueue(botId, t); if (old !== undefined) { botQueue.done(old); liveJobs.delete(old); } }
+      releaseDeferred(bot,waiting,jobOf,liveJobs,enqueue,scheduleStoredTurn);
     }
     bots.announce(bots.byId(botId));
     // Anything typed in the last instant of the turn still deserves an answer.
@@ -868,31 +908,6 @@ function refuseForCap(bot: BotRecord, trigger: Trigger, s: CapStateView, attende
   return false;
 }
 
-/** What started a turn, as the journal and the tools see it. */
-function originOf(trigger: Exclude<Trigger, { kind: "resume" }>): string {
-  if (trigger.kind === "user") return trigger.api ? "api" : trigger.member ? "member" : "user";
-  if (trigger.kind === "system" && trigger.resumeOf) return trigger.origin ?? "resume";
-  // A later round of a goal an outside program set through the Bot API stays that program's work (authorize.ts).
-  if (trigger.kind === "system" && trigger.origin === "api") return "api";
-  return trigger.kind;
-}
-
-/** The routine behind a turn (from the routine run it bills to), for rules tied to a routine or a trigger kind. */
-function ruleScopeOf(spendKey: string | undefined): RuleScope {
-  if (!spendKey?.startsWith("routine:")) return {};
-  const r = q.get<{ id: string; trigger: string }>("SELECT r.id, r.trigger FROM routine_runs x JOIN routines r ON r.id = x.routine_id WHERE x.id = ?", spendKey.slice(8));
-  return r ? { routineId: r.id, trigger: r.trigger } : {};
-}
-
-/** The spend scope a turn bills to: the piece of work it continues, a background task, a routine run, else its chat. */
-function spendKeyOf(bot: BotRecord, trigger: Exclude<Trigger, { kind: "resume" }>, thread: number): string {
-  if (trigger.kind === "system" && trigger.spendScope) return trigger.spendScope;
-  const task = bot.parentId ? bgTasks.byHelper(bot.id) : null;
-  if (task) return scopeKey.task(task.id);
-  if (trigger.kind === "routine" && trigger.runId) return scopeKey.routine(trigger.runId);
-  return scopeKey.chat(thread);
-}
-
 /** Calls the model, runs the tools it asks for, and repeats until it has nothing more to do. */
 async function modelLoop(turn: Turn) {
   const { bot } = turn;
@@ -950,8 +965,8 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
-      freeRelay: freeRelay && nextFree() >= 0,
+      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
       onText: (delta) => { if (!stream.started) activity(turn, "writing"); stream.push(delta); },
@@ -959,7 +974,13 @@ async function modelLoop(turn: Turn) {
       // The provider's own web search brings outside content into the turn just like ours.
       onToolStart: (_id, name) => { watchOutput(bot.id); if (name === "web_search") { turn.tainted = true; activity(turn, "searching"); } },
     });
-    let result: TurnResult | null = null;
+    // A native command on a text-only provider still goes through processCalls.
+    // No model output is interpreted as a tool call and no token usage is billed for the command.
+    const direct = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID &&
+      turn.cpuCommand && turn.tools.some(t => t.name === turn.cpuCommand?.name) ? turn.cpuCommand : undefined;
+    turn.cpuCommand = undefined;
+    let result: TurnResult | null = direct ? { content: [direct], stopReason: "tool_use", model,
+      usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } } : null;
     let overflowRetried = false;
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
@@ -1039,7 +1060,7 @@ async function modelLoop(turn: Turn) {
         noteFallback(bot, err, from, next, turn.thread);
       }
     }
-    record(turn.user.id, bot.id, result.model, result.usage);
+    if (!direct) record(turn.user.id, bot.id, result.model, result.usage);
     // A reply that did not stream (or only called tools) is the AI's answer all the same.
     if (result.content.length) watchOutput(bot.id);
     stream.acceptUnstreamedText(result.content);
@@ -1115,7 +1136,7 @@ async function modelLoop(turn: Turn) {
       // The live step counter (B-7): every tool call announced in this turn.
       setLive(turn.user.id, bot.id, { steps: (getLive(bot.id).steps ?? 0) + 1 });
     }
-    const outcome = await processCalls(turn, { system: turn.system, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
+    const outcome = await processCalls(turn, { directRequest: direct && { id: direct.id, name: direct.name }, system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
     if (turn.loopStop) {
       const w = turn.loopStop;
       const why = tr(loc, w.kind === "fail" ? "the tool {tool} failed {n} times in a row" : "the tool {tool} returned exactly the same result {n} times in a row", { tool: w.tool, n: w.count });
@@ -1191,83 +1212,6 @@ function redact(input: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(input)) out[k] = typeof v === "string" ? clip(v, 400) : v;
   return out;
-}
-
-/**
- * A one-line glimpse of what the bot is thinking, taken from its reasoning summary: the latest bold
- * heading if it writes them, else the start of its latest paragraph. Sent at most twice a second.
- */
-export class Caption {
-  private text = "";
-  private last = 0;
-  private shown = "";
-  constructor(private turn: Turn) {}
-  push(delta: string) {
-    watchOutput(this.turn.bot.id);
-    this.text = (this.text + delta).slice(-4000);
-    if (Date.now() - this.last < 500) return;
-    this.last = Date.now();
-    const headings = [...this.text.matchAll(/\*\*([^*\n]{3,80})\*\*/g)];
-    const line = headings.length ? headings[headings.length - 1][1] : (this.text.split(/\n\s*\n/).pop() ?? "").replace(/\s+/g, " ").trim().slice(0, 110);
-    if (!line || line === this.shown) return;
-    this.shown = line;
-    setLive(this.turn.user.id, this.turn.bot.id, { caption: line });
-  }
-}
-
-export class StreamingRow {
-  private row: Row | null = null;
-  private buffer = "";
-  /** Text kept from earlier pieces of the same reply (a reply cut off by the output limit and continued). */
-  private kept = "";
-  private lastFlush = 0;
-  constructor(private turn: Turn) {}
-  get started() { return this.row !== null; }
-  /** Some providers return the complete text without emitting deltas. Keep earlier pieces of a cut-off answer. */
-  acceptUnstreamedText(content: Block[]) {
-    if (this.buffer !== this.kept) return;
-    const returned = content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("\n");
-    if (returned) this.push(returned);
-  }
-  /** Keeps the row open for the continuation of a reply that was cut off; returns itself. */
-  hold(): StreamingRow {
-    this.kept = this.buffer;
-    if (this.row) rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-    return this;
-  }
-  /**
-   * Takes back what a failed call had started to write. With earlier pieces kept, the row goes back to them; with
-   * nothing kept, the row becomes a light notice saying the reply was interrupted.
-   */
-  rollback(note: string) {
-    if (!this.row || this.buffer === this.kept) return;
-    this.buffer = this.kept;
-    if (this.kept) rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.kept, streaming: true });
-    else { rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "notice", tone: "info", text: note }); this.row = null; }
-  }
-  push(delta: string) {
-    if (delta) watchOutput(this.turn.bot.id);
-    this.buffer += delta;
-    if (!this.row) {
-      if (!this.buffer.trim()) return;
-      this.row = rows.append(this.turn.bot, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-      this.lastFlush = Date.now();
-    } else if (Date.now() - this.lastFlush > 120) {
-      rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: this.buffer, streaming: true });
-      this.lastFlush = Date.now();
-    }
-  }
-  /** Closes the row and returns what was said, if anything. */
-  finish(sources?: { url: string; title?: string }[]): string {
-    if (!this.row) return "";
-    const said = this.buffer.trim();
-    rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
-    if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
-    this.row = null;
-    this.buffer = "";
-    this.kept = "";
-    return said;
-  }
 }
 
 // ── Tool execution, permissions, approvals ───────────────────────────────────
@@ -1412,12 +1356,12 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName);
     const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   if (remote) {
     activity(turn, "connector", remote.connectorName);
     const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done" };
+    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   return { content: `There is no tool called "${call.name}".`, isError: true, summary: "unknown tool" };
 }
@@ -1446,7 +1390,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       // Record what we have so the next turn starts from a consistent transcript.
       for (const call of st.pending) { st.results.push({ type: "tool_result", toolUseId: call.id, isError: true, content: [text("Not run: the user stopped the turn.")] }); setStep(turn, st, call, "denied", tr(user.locale, "stopped")); }
       st.pending = [];
-      history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+      storeBatchHistory(bot, st, st.results);
       paused.clear(bot.id);
       throw new Error("aborted");
     }
@@ -1472,7 +1416,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     answered = "";
     if (verdict.kind === "ask") {
       const approvalId = newId("apr");
-      const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", ...draftField(call), ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
+      const card = rows.append(bot, { kind: "card", card: { type: "approval", approvalId, title: verdict.title, detail: cardDetail(call, verdict), tool: verdict.policyKey, source: verdict.source, status: "pending", ...draftField(call, verdict), ...(verdict.once ? { once: true } : {}), ...(verdict.why ? { why: verdict.why } : {}), ...(verdict.quote ? { quote: clip(verdict.quote, 400) } : {}), ...(verdict.irreversible ? { irreversible: true, irreversibleReason: verdict.irreversible } : {}), ...(verdict.conversation ? { conversation: true } : {}) } });
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
@@ -1496,7 +1440,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       out = { content: verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED, isError: true };
       setStep(turn, st, call, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(user.locale, "not allowed"));
       if (verdict.reason) audit(user.id, "approval", `${bot.name} : ${call.name} — ${tr(user.locale, "refused")} (${clip(verdict.reason, 200)})`, bot.id);
-      addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: labelOf(turn, call.name), decision: "denied", reason: verdict.reason ?? "", status: "denied", origin: turn.origin ?? "" });
+      addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: labelOf(turn, call.name), decision: "denied", reason: verdict.reason ?? "", status: "denied", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
     } else {
       out = await runReserved(turn, call, verdict.grant, approvalUsed, hash, (status, summary) => setStep(turn, st, call, status, summary, verdict.grant));
       // Going round in circles (the same tool failing, or the same result again and again): stop the turn here.
@@ -1509,14 +1453,37 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   }
   // Anything the user typed meanwhile rides along with the results, so the model sees it at once.
   const extra = st.endTurn ? [] : await drainSteering(bot, turn);
-  history.append(bot.id, st.generation, { role: "user", content: [...st.results, ...extra] }, st.thread ?? 0);
+  storeBatchHistory(bot, st, [...st.results, ...extra]);
   paused.clear(bot.id);
+  // Only an explicit native request can finish here. A new message still goes to the model.
+  if (!extra.length && !st.endTurn && !turn.signal.aborted && st.directRequest) {
+    const reply = cpuReceipt(user.locale, st.directRequest, st.results);
+    if (reply) {
+      rows.append(bot, { kind: "message", role: "assistant", text: reply }, turn.thread);
+      history.append(bot.id, st.generation, { role: "assistant", content: [text(reply)] }, turn.thread);
+      turn.spoke = true; turn.lastText = reply;
+      return "end";
+    }
+  }
   return st.endTurn ? "end" : "continue";
+}
+
+/** History and acknowledgement share one durable write boundary. */
+function storeBatchHistory(bot: BotRecord, st: PausedTurn, content: Block[]) {
+  q.tx(() => {
+    history.append(bot.id, st.generation, { role: "user", content }, st.thread ?? 0);
+    for (const receipt of st.askReceipts ?? []) {
+      if (receipt.userId === bot.userId && receipt.askerId === bot.id && receipt.askerGeneration === st.generation)
+        markAskHistoryStored(db, receipt);
+    }
+  });
+  st.askReceipts = undefined;
 }
 
 function pushResult(turn: Turn, st: PausedTurn, call: ToolUseBlock, out: ToolOutput) {
   const parts = capParts(turn, typeof out.content === "string" ? [text(out.content)] : out.content); // L90 size cap tied to the model window
   st.results.push({ type: "tool_result", toolUseId: call.id, isError: out.isError || undefined, content: parts.map((p) => (p.type === "text" ? text(hideSecrets(turn.user.id, p.text)) : p)) });
+  if (call.name === "bot_message" && !out.isError && out.askReceipt) (st.askReceipts ??= []).push(out.askReceipt);
   st.endTurn ||= !!out.endTurn;
 }
 
@@ -1584,6 +1551,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
   const label = labelOf(turn, call.name);
   const decision = journalDecision(turn, call.name, grant);
   const exec = reserved ? executions.begin(bot, { tool: call.name, label, detail: describeArgs(withoutQuote(call.input)), hash, approvalId: approvalId || null, grant, thread: turn.thread }) : ""; beginUnprotected(turn, call, !!reserved, label); // L18 (restartguard.ts)
+  const workflowReceipt=beginWorkflowReceipt(turn,call,exec);
   let out: ToolOutput;
   // A tool at work (a command, a background job, an office conversion, a screen action) is not silence (watch.ts).
   watchTool(bot.id, call.id, true);
@@ -1591,21 +1559,23 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     out = await execute(turn, call);
     activeTurns.acted(bot.id);
     if (exec) executions.finish(exec, out.isError ? "failed" : "done");
+    finishWorkflowReceipt(turn,workflowReceipt,out.isError?"failed":"done",out.structured);
     if (grant && (grant.quote || grant.reason)) audit(user.id, "approval", `${bot.name} : ${label} — ${grant.by === "words" ? tr(loc, "because you said “{quote}”", { quote: clip(grant.quote ?? "", 200) }) : grant.by === "reviewer" ? tr(loc, "reviewer allowed: {reason}", { reason: clip(grant.reason ?? "", 200) }) : grant.by === "conversation" ? clip(grant.reason ?? "", 200) : grant.by}`, bot.id);
     out = await shrinkImages(afterTool(turn, call, out)); // L90 big pictures reduced (turnbudget.ts)
     onStatus(out.isError ? "error" : "done", out.summary);
     if (approvalId) noteOutcome(bot, approvalId, out.isError ? "failed" : "done"); rememberAction(turn, call, hash, out);
-    addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: out.summary ? `${label} — ${out.summary}` : label, decision, quote: grant?.quote, reason: grant?.reason, status: out.isError ? "failed" : "done", origin: turn.origin ?? "" });
+    addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: out.summary ? `${label} — ${out.summary}` : label, decision, quote: grant?.quote, reason: grant?.reason, status: out.isError ? "failed" : "done", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
   } catch (err) {
     const message = String((err as Error)?.message ?? err);
     const unknown = !!exec && outcomeUnknown(err, turn.signal.aborted);
     if (exec) { if (unknown) markUncertain(exec); else executions.finish(exec, "failed"); }
+    finishWorkflowReceipt(turn,workflowReceipt,unknown||outcomeUnknown(err,turn.signal.aborted)?"uncertain":"failed");
     if (approvalId) noteOutcome(bot, approvalId, unknown ? "uncertain" : "failed");
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
       : blockedToolOutput(turn, err) ?? { content: `Tool error: ${message}`, isError: true }; // load fix 7: no computer to be had → one card, translated, with Continue
     onStatus("error", clip(unknown ? tr(loc, "outcome unknown") : blockedSummary(loc, err) ?? message, 200));
-    addJournal({ userId: user.id, botId: bot.id, tool: call.name, label, decision, quote: grant?.quote, reason: clip(grant?.grantId ? `${grant.grantId} — ${message}` : message, 200), status: unknown ? "uncertain" : "failed", origin: turn.origin ?? "" });
+    addJournal({ userId: user.id, botId: bot.id, tool: call.name, label, decision, quote: grant?.quote, reason: clip(grant?.grantId ? `${grant.grantId} — ${message}` : message, 200), status: unknown ? "uncertain" : "failed", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
   } finally { watchTool(bot.id, call.id, false); endUnprotected(bot.id, call.id); }
   turn.toolsRun = (turn.toolsRun ?? 0) + 1;
   return out;
@@ -1623,12 +1593,6 @@ function labelOf(turn: Turn, name: string): string {
 function journalDecision(turn: Turn, name: string, grant: Grant | undefined): "words" | "reviewer" | "approval" | "retry" | "conversation" | "policy" | "free" {
   if (grant) return grant.by;
   return groundable(turn, name) ? "policy" : "free";
-}
-
-/** The approval card says what became of the single execution it allowed. */
-function noteOutcome(bot: BotRecord, approvalId: string, outcome: "done" | "failed" | "uncertain") {
-  const a = approvals.byId(approvalId);
-  if (a) rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, outcome } : c));
 }
 
 /** Tools that end the turn on something only the user can answer: an active goal waits for them (goals.ts). */
@@ -1651,7 +1615,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
-  noteToolForReceipt(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
+  out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
   // A result marked outside by the tool itself (e.g. a command that may have read the team folder) stays outside even when
   // it failed: a failing command still printed what it read.
   if (!(builtin?.outside || remote || out.outside) || (out.isError && !out.outside)) return out;
@@ -1663,12 +1627,6 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
 /** Full http(s) addresses in a piece of text, without trailing punctuation or quotes. */
 export function urlsIn(s: string): string[] {
   return [...s.matchAll(/https?:\/\/[^\s<>"'`]+/gi)].map((m) => m[0].replace(/[),.;:!?\]}]+$/, "")).slice(0, 50);
-}
-
-/** The reactions the user left on this bot's messages since its last turn here, as one line for the model. */
-function feedbackNote(bot: BotRecord, thread: number): string {
-  const notes = feedback.take(bot.id, bot.generation, thread);
-  return notes.length ? `[Feedback since your last turn, for your information only: ${notes.join(" ")}]` : "";
 }
 
 /** After a restart, bots whose turn was cut off pick their work back up — carefully if they had already acted. */
@@ -1686,6 +1644,7 @@ export function recoverInterruptedTurns() {
     // A mark written before lanes is the bare bot id whatever the thread: it owns the bot's running row no lane claims.
     const row = left.find((r) => r.bot_id === bot_id && r.status === "running" && rowThread(r) === thread) ?? (thread ? undefined : left.find((r) => r.bot_id === bot_id && r.status === "running" && !marks.some((m) => m.bot_id === `${bot_id}~${rowThread(r)}`)));
     if (row) cutOff.add(laneKey(bot_id, rowThread(row)));
+    if (bot?.kind === "agent" && !paused.get(lk)) closeInterruptedSteps(bot, lane, row ? rowThread(row) : thread);
     const held = bot?.kind === "agent" && !paused.get(lk) && holdAfterRestart(bot, row ? laneKey(bot_id, rowThread(row)) : lk, row); const recovery = held ? null : interruptedTrigger(row?.trigger, !!acted); // L18
     if (!bot || bot.kind !== "agent" || paused.get(lk) || !recovery) {
       activeTurns.end(lk);
@@ -1723,12 +1682,10 @@ function replayQueue(left: QueuedWork[], cutOff: Set<string>) {
     let trigger: Trigger | null = null;
     try { trigger = JSON.parse(row.trigger) as Trigger; } catch { /* unreadable: dropped below */ }
     if (!bot || bot.kind !== "agent" || !trigger || typeof trigger !== "object" || !("kind" in trigger)) { botQueue.done(row.id); continue; }
+    if (row.status==="deferred" && waitForReview(row.id,bot,trigger)) continue;
     // "Pause": work set aside for a bot that is still paused stays set aside (releaseHeld runs it on resume).
     if (row.status === "held") { if (isPaused(bot)) continue; botQueue.unhold(row.id); }
-    liveJobs.add(row.id);
-    jobOf.set(trigger, row.id);
-    const t = trigger;
-    void inQueue(row.bot_id, () => runQueued(row.id, row.bot_id, t), laneOf(row.bot_id, t)).catch(() => {});
+    scheduleStoredTurn(row.id,row.bot_id,trigger);
     n++;
   }
   if (n) console.log(`${n} queued job(s) from before the restart are running again, in order.`);
@@ -1752,7 +1709,7 @@ function supersede(bot: BotRecord, st: PausedTurn) {
     const row = seq ? rows.get(bot.id, st.generation, seq) : null;
     if (row?.body.kind === "step") rows.rewrite(bot, st.generation, seq, { ...row.body, status: "denied", summary: tr(users.localeOf(bot.userId), "skipped") });
   }
-  if (st.generation === bot.generation) history.append(bot.id, st.generation, { role: "user", content: st.results }, st.thread ?? 0);
+  if (st.generation === bot.generation) storeBatchHistory(bot, st, st.results);
   paused.clear(laneKey(bot.id, st.thread ?? 0));
 }
 

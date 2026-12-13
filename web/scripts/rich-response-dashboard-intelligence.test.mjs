@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {dashboardPreset} from '../src/rich-response/dashboard-presets.ts';
+import {sourceCoverage,comparePeriods,sourceDiagnostics,prepareSourceReplacement,applySourceReplacement} from '../src/rich-response/dashboard-intelligence.ts';
+const d=dashboardPreset('sales','2026-12-01');
+d.sources[0].rows=[{id:'a',date:'2026-11-01',category:'A',label:'Prior',value:100},{id:'b',date:'2026-11-03',category:'A',label:'Current',value:150},{id:'c',date:'2026-11-04',category:'A',label:'Missing',value:null}];
+const filter={from:'2026-11-03',to:'2026-11-04',category:'A'};
+test('equal duration previous period and coverage',()=>{const r=comparePeriods(d.sources[0],filter,'sum');assert.equal(r.current,150);assert.equal(r.prior,100);assert.equal(r.percent,50);assert.equal(r.previous.from,'2026-11-01');assert.equal(r.currentCoverage.coverage,50);assert.deepEqual(sourceCoverage(d.sources[0],filter),{rows:2,measured:1,missing:1,coverage:50});});
+test('unknown coverage and zero baseline',()=>{assert.equal(sourceCoverage(d.sources[0],{...filter,category:'missing'}).coverage,null);assert.equal(comparePeriods(d.sources[0],{...filter,category:'missing'},'count').percent,null);assert.equal(sourceDiagnostics(d.sources[0],filter,'2026-12-03').ageDays,2);});
+test('source replacement must preserve identity, unit and revision',()=>{const s={revision:0,dashboard:d},source=d.sources[0],next={...source,asOf:'2026-12-02',rows:[]};const json=JSON.stringify(next),p=prepareSourceReplacement(s,0,source.id,json);assert.equal(p.newRows,0);assert.equal(s.dashboard.sources[0].rows.length,3);const n=applySourceReplacement(s,0,source.id,json);assert.equal(n.revision,1);assert.throws(()=>applySourceReplacement(n,0,source.id,json));assert.throws(()=>prepareSourceReplacement(s,0,source.id,JSON.stringify({...next,unit:'DIFFERENT'})));assert.throws(()=>prepareSourceReplacement(s,0,source.id,JSON.stringify({...next,asOf:'2026-11-01'})));});

@@ -1,5 +1,6 @@
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useId, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { browserShowsHeic, isHeicFile } from "../lib/attachplus";
+import { ChatReportExport } from "./ReportExport";
 import { QueuedNotes } from "./QueuedNotes"; import { PlannedWaits } from "./PlannedWaits";
 import { RelayEventRow } from "./RelayEventRow"; import { ownWordsOf } from "../../../server/src/clientshared/newworkwords";
 import { api, enc, errText } from "../api";
@@ -25,7 +26,7 @@ import { SubLimitNoticeActions } from "./SubLimit";
 import { RouteNoticeActions } from "./RoomRouting";
 import { ENGINE_BRAND } from "../lib/engines";
 import { ReportAction } from "./ReportMessage"; import { SourcePills } from "./SourcePills"; import { captureAnchor, restoreAnchor, type ScrollAnchor } from "../lib/scrollanchor";
-import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { TurnNoticeActions } from "./TurnCards"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
+import { ReplyAction, useMessageEnhance } from "./ReplyAction"; import { SimplerAction } from "./PassageComment"; import { TurnDebugAction } from "./ChatExport"; import { stableMarkdown, useNewLineSeq, withNewLine } from "../lib/chatreading"; import { CopyMessage, MessageMore } from "./MessageMore"; import { LinkPreview } from "./ChatPlus"; import { TurnNoticeActions } from "./TurnCards"; import { requestSummary } from "../lib/requestSummary"; import { AudioAttachment } from "./AudioAttachment"; // L154
 
 type MessageBody = Extract<RowBody, { kind: "message" }>;
 type StepBody = Extract<RowBody, { kind: "step" }>;
@@ -276,22 +277,55 @@ function ReactionBar({ row, reactions }: { row: Row; reactions: Reaction[] }) {
 function MessageActions({ row, canThread, canListen, mine = false }: { row: Row; canThread: boolean; canListen?: boolean; mine?: boolean }) {
   const [open, setOpen] = useState(false);
   const t = useT();
+  const [more, setMore] = useState(false);
+  const panelId = useId();
+  const bar = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!more && !open) return;
+    const dismiss = (e: Event) => {
+      if (!(e.target instanceof Element) || bar.current?.contains(e.target) || e.target.closest('[role="dialog"]')) return;
+      setMore(false);
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [more, open]);
+  useLayoutEffect(() => {
+    if (more) bar.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [more]);
   const pick = (emoji: ReactionEmoji) => {
     setOpen(false);
     void useStore.getState().react(row.botId, row.seq, emoji);
   };
   return (
-    <div className={`msg-actions ${open ? "is-open" : ""}`}>
+    <div ref={bar} className={`msg-actions ${open || more ? "is-open" : ""}`} onKeyDown={e => {
+      if ((!open && !more) || e.key !== "Escape" || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+      e.stopPropagation();
+      if (open) { setOpen(false); bar.current?.querySelector<HTMLButtonElement>(".msg-react")?.focus(); }
+      else if (more) { setMore(false); toggle.current?.focus(); }
+    }}>
       {canListen && <ListenButton row={row} />}
-      <button type="button" className="msg-action" aria-label={t("react.add")} title={t("react.add")} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <Icon name="smile" size={15} />
+      {row.body.kind === "message" && row.body.text.trim() && <CopyMessage text={row.body.text} />}
+      <button type="button" className="msg-action msg-react" aria-label={t("react.add")} title={t("react.add")} aria-expanded={open} onClick={() => { setMore(false); setOpen(v => !v); }}>
+        <Icon name="smile" size={16} />
       </button>
-      {canThread && (
-        <button type="button" className="msg-action" aria-label={t("thread.reply")} title={t("thread.reply")} onClick={() => useStore.getState().openThreadPanel(row.botId, row.seq)}>
-          <Icon name="thread" size={15} />
-        </button>
-      )}
-      <ReplyAction row={row} /><SimplerAction row={row} /><MessageMore row={row} mine={mine} /><TurnDebugAction row={row} /><ReportAction row={row} />
+      <button ref={toggle} type="button" className="msg-action msg-more" aria-label={t("composer.more")} title={t("composer.more")}
+        aria-expanded={more} aria-controls={panelId} onClick={() => { setOpen(false); setMore(v => !v); }}>
+        <Icon name="more" size={20} />
+      </button>
+      <div id={panelId} className="msg-tools" hidden={!more} role="group" aria-label={t("composer.more")}>
+        {canThread && (
+          <button type="button" className="msg-action" aria-label={t("thread.reply")} title={t("thread.reply")} onClick={() => useStore.getState().openThreadPanel(row.botId, row.seq)}>
+            <Icon name="thread" size={15} />
+          </button>
+        )}
+        <ReplyAction row={row} /><SimplerAction row={row} /><MessageMore row={row} mine={mine} /><TurnDebugAction row={row} /><ReportAction row={row} />
+      </div>
       {open && (
         <div className="emoji-pick" role="menu" aria-label={t("react.add")} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
           {REACTIONS.map((e) => (
@@ -354,7 +388,9 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
               </div>
             )}
             {!item.mine && !b.streaming && b.text.includes("~/files/") && <MentionedFiles botId={row.botId} text={b.text} />}
+            {!item.mine && !b.streaming && b.researchReport && b.text && mode !== "readonly" && <ChatReportExport text={b.text} />}
             {!item.mine && !b.streaming && (b.page || b.text.includes("/p/")) && <PagePreview text={b.text} page={b.page} botId={row.botId} thread={row.thread} readOnly={mode === "readonly"} />}
+            {(b.editedTo || b.editOf) && <span className="msg-edited muted">{t(b.editedTo ? "msg.editedOld" : "msg.editedNew")}</span>}
             <time className="msg-time" dateTime={new Date(row.createdAt).toISOString()}>{clockTime(row.createdAt)}</time>
             {mode !== "readonly" && !b.streaming && <MessageActions row={row} canThread={mode === "main"} canListen={!item.mine && b.role === "assistant" && !!b.text.trim()} mine={item.mine} />}
             {!item.mine && b.role === "assistant" && <ListenPlayer row={row} />}
@@ -498,7 +534,7 @@ function NoticeRow({ body, botId, seq, readOnly }: { body: NoticeBody; botId: st
       ) : action.status === "done" ? <em className="notice-done">{t("notice.continued")}</em> : null)}
       {action?.kind === "settings" && !readOnly && (
         <button type="button" className="btn btn-small notice-action" onClick={() => useStore.getState().openAppSettings(action.section as AppSection)}>
-          {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
+          {action.section === "usage" ? <><Icon name="chart" size={13} /> {t("caps.openUsage")}</> : action.section === "team" ? <>{t("care.openTeam")}</> : action.section === "pages" ? <><Icon name="shield" size={13} /> {t("claims.open")}</> : <><Icon name="key" size={13} /> {t("health.openKeys")}</>}
         </button>
       )}
       {action?.kind === "plan" && !readOnly && <PlanNoticeActions action={action} />}
@@ -862,10 +898,11 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   };
 
   useLayoutEffect(() => {
+    restore.current = null;
     pinned.current = true;
     setShowJump(false);
     toBottom();
-  }, [bot.id]);
+  }, [bot.id, bot.generation]);
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -881,7 +918,9 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = content.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (restore.current && scroller.current && !restoreAnchor(scroller.current, restore.current, false)) restore.current = null; else if (pinned.current) toBottom();
+      if (restore.current && scroller.current) {
+        if (!restoreAnchor(scroller.current, restore.current, false)) restore.current = null;
+      } else if (pinned.current) toBottom();
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -912,6 +951,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const { clearJump, showToast } = useStore.getState();
     if (jumpTries.current.tick !== jump.tick) jumpTries.current = { tick: jump.tick, n: 0 };
     if (scroller.current?.querySelector(`[data-seq="${jump.seq}"]`)) {
+      restore.current = null;
       pinned.current = false;
       revealRow(scroller.current, jump.seq);
       clearJump();
@@ -972,6 +1012,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
           aria-label={t("transcript.jump")}
           title={t("transcript.jump")}
           onClick={() => {
+            restore.current = null;
             pinned.current = true;
             toBottom();
             setShowJump(false);

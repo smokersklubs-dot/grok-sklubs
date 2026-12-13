@@ -1,3 +1,4 @@
+import { canFollowThrough, finishWorkPrompt, unfinishedReply } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
 import { spawn } from "node:child_process";
@@ -19,6 +20,7 @@ import { buildSystemPrompt } from "./prompt.js";
 import { imageService } from "../images.js";
 import { browserAvailable } from "../computer.js"; import { browserReadyFor, claudeToolList, NO_WEBFETCH_NOTE } from "./enginetools.js";
 import { collectSideReply } from "./sidereply.js";
+import { waitWithEngineAbort } from "./engine-ask-wait.js";
 import { noteDiskTrouble } from "../disk.js";
 import { claudeLimitFrom, claudeLimitFromText, codexLimitFrom, noteEngineLimit, type LimitHit } from "./sublimit.js";
 import { CODEX_TOOLS_MISSING, claudeErrorText, claudeFailureClass, claudeSessionMissing, claudeTurnTokens, sklubotToolsMissing } from "./engine-failure.js";
@@ -482,6 +484,8 @@ const TOOL_NOISE: RegExp[] = [/skills? context budget/i, /^falling back from web
 /** Turns the tool's own events into chat rows: streamed replies, steps, the thinking caption and the step counter. */
 class Transcript {
   awaitingReport = false;
+  sessionSeen = "";
+  foreignTool = false;
   readonly stream: StreamingRow;
   readonly caption: Caption;
   readonly steps: EngineStep[] = [];
@@ -511,6 +515,7 @@ class Transcript {
     if (this.steps.some((x) => x.callId === id)) return;
     this.endMessage();
     const { name, server } = normalizeToolName(this.turn, raw);
+    if (server) this.foreignTool = true;
     this.awaitingReport = name !== "stay_quiet";
     const short: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(args ?? {})) short[k] = typeof v === "string" ? clip(v, 400) : v;
@@ -705,7 +710,7 @@ export async function runEngineTurn(turn: Turn, prompt: string, attachments: Att
  * as long as it takes (a turn); otherwise give up after that long (a side request).
  */
 const engineLocks = new Map<string, Promise<void>>();
-export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () => Promise<T>): Promise<T> {
+export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   const key = host.machineOf?.(bot.id) ?? bot.id;
   const before = engineLocks.get(key) ?? Promise.resolve();
   let free!: () => void;
@@ -716,18 +721,23 @@ export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () =
     if (waitMs > 0) {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<"late">((r) => { timer = setTimeout(() => r("late"), waitMs); });
-      const got = await Promise.race([before.then(() => "ok" as const), late]);
-      clearTimeout(timer);
+      let got: "ok" | "late";
+      try {
+        const wait = Promise.race([before.then(() => "ok" as const), late]);
+        got = await (signal ? waitWithEngineAbort(wait, signal) : wait);
+      } finally { clearTimeout(timer); }
       if (got === "late") throw new Error("the computer's subscription tool is busy with another request");
-    } else await before;
+    } else await (signal ? waitWithEngineAbort(before, signal) : before);
+    signal?.throwIfAborted();
     return await fn();
   } finally {
     free();
-    if (engineLocks.get(key) === chain) engineLocks.delete(key);
+    // A cancelled/timed-out waiter must leave its predecessor's lock visible until that work exits.
+    void chain.then(() => { if (engineLocks.get(key) === chain) engineLocks.delete(key); });
   }
 }
 
-async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void): Promise<EngineOutcome> {
+async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void, follow = ""): Promise<EngineOutcome> {
   const { bot } = turn;
   // B-2: before the message goes to the engine, the screen must be ready (computer up, look applied, the bot's own
   // browser answering). Otherwise a tool that finds no browser may start one of its own, out of the user's sight.
@@ -739,7 +749,7 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   const noFetch = engine === "claude-code" && await browserReadyFor(browserAvailable(), host.browserAnswers ? () => host.browserAnswers!(bot) : undefined);
   const files = await desktopAttachmentNotes(bot.id, attachments, (dest, data) => host.writeFile(bot.id, dest, data, "base64"));
   await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
-  const system = buildSystemPrompt(bot, turn.user, { connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
+  const system = buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
   await writeFile(bot.id, "/root/.sklubot/engine-prompt.md", system);
   const t = new Transcript(turn);
   runningTurns.set(bot.id, turn);
@@ -748,8 +758,12 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   let threw = false;
   ready();
   try {
-    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch));
-    else await codexTurn(turn, t, prompt + files, system, token);
+    if (follow && (sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) !== follow || !canFollowThrough(turn, []))) {
+      noteMissingReport(turn);
+      return { failure: "", steps: [] };
+    }
+    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch), !!follow);
+    else await codexTurn(turn, t, prompt + files, system, token, !!follow);
   } catch (err) { threw = true; throw err; } finally {
     revokeEngineToken(bot.id);
     runningTurns.delete(bot.id);
@@ -763,8 +777,19 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
     else noteRuntime(bot.id, "ready");
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
-  if (!t.fatal && !t.switched && !turn.signal.aborted && t.awaitingReport && needsWorkReport(turn)) {
-    noteMissingReport(turn);
+  if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
+    const unfinished = t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
+      unfinishedReply(turn.lastText, !!t.steps.length);
+    if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
+        t.sessionSeen === sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) && canFollowThrough(turn, t.steps)) {
+      // The lock, cancellation signal, budget and original queue entry stay in force.
+      // A fresh transcript avoids collisions when a CLI reuses its item IDs.
+      turn.lastText = "";
+      turn.spoke = false;
+      const next = await engineTurnOn(turn, finishWorkPrompt, [], () => {}, t.sessionSeen);
+      return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
+    }
+    if (unfinished) noteMissingReport(turn);
   }
   return { failure: t.fatal ? t.lastFailure || "the tool failed" : "", steps: t.steps.map((s) => s.seq), ...(t.switched ? { switched: true } : {}), ...(t.limited ? { limited: t.limited } : {}), ...(t.fatal && t.failureClass ? { failureClass: t.failureClass } : {}) };
 }
@@ -846,7 +871,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
         t.stopRun?.();
         return;
       }
-      if (e.session_id) saveSession(bot.id, turn.generation, scope, e.session_id);
+      if (e.session_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.session_id);
     } else if (e.type === "stream_event") {
       const d = e.event?.delta;
       if (e.parent_tool_use_id) return; // a helper's own words stay inside its step
@@ -956,7 +981,7 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     if (typeof e.type === "string" && e.type.startsWith("item.")) watchOutput(bot.id);
     // Anything beyond the thread's start means the turn already did or said something: it is never run a second time.
     if (e.type !== "thread.started" && e.type !== "turn.started" && e.type !== "turn.failed" && e.type !== "error") produced = true;
-    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, e.thread_id);
+    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.thread_id);
     else if (e.type === "item.started" && it) {
       if (it.type === "command_execution") t.stepStart(it.id, "command_execution", { command: it.command });
       else if (it.type === "mcp_tool_call") t.stepStart(it.id, `mcp__${it.server}__${it.tool}`, it.arguments ?? {});
@@ -1011,26 +1036,39 @@ const signInHint = (turn: Turn, engine: Engine) =>
     : "I am not signed in to Claude on this desktop. Open Settings → Models and check my connection.");
 
 // ── A short side request (memory, summaries) through the subscription ───────
-export async function engineAsk(bot: BotRecord, system: string, prompt: string, isolated = false): Promise<string> {
-  await ensureComputer(bot);
-  const release = (await host.hold?.(bot)) ?? (() => {});
-  try { return await withEngineLock(bot, 60_000, () => engineAskOn(bot, system, prompt, isolated)); } finally { release(); }
+export interface EngineAskOptions { signal?: AbortSignal; timeoutMs?: number }
+export async function engineAsk(bot: BotRecord, system: string, prompt: string, isolated = false, options: EngineAskOptions = {}): Promise<string> {
+  const timeoutMs = options.timeoutMs ?? 180_000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) throw new Error("Engine request timeout must be between 1 and 180000 ms");
+  const stop = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal;
+  const timer = setTimeout(() => stop.abort(new Error("Engine request timed out")), timeoutMs);
+  try {
+    signal.throwIfAborted();
+    await waitWithEngineAbort(ensureComputer(bot), signal);
+    signal.throwIfAborted();
+    const release = await waitWithEngineAbort(Promise.resolve(host.hold?.(bot)), signal, (late) => late?.());
+    const work = withEngineLock(bot, 60_000, () => engineAskOn(bot, system, prompt, isolated, signal), signal).finally(() => release?.());
+    return await waitWithEngineAbort(work, signal);
+  } finally { clearTimeout(timer); }
 }
-async function engineAskOn(bot: BotRecord, system: string, prompt: string, isolated: boolean): Promise<string> {
+async function engineAskOn(bot: BotRecord, system: string, prompt: string, isolated: boolean, ctrl: AbortSignal): Promise<string> {
   {
     const engine = engineOf(bot.model);
     const response = collectSideReply(engine);
     let result: { code: number | null; stderr: string };
-    const ctrl = AbortSignal.timeout(180_000);
+    ctrl.throwIfAborted();
     if (engine === "claude-code") {
       await writeFile(bot.id, "/root/.sklubot/side-prompt.md", system);
+      ctrl.throwIfAborted();
       result = await host.exec(bot, ["claude", "-p", "--output-format", "stream-json", "--verbose", "--tools", "", ...(isolated ? ["--strict-mcp-config","--mcp-config",'{"mcpServers":{}}'] : []), "--no-session-persistence", "--append-system-prompt-file", "/root/.sklubot/side-prompt.md", ...(modelOf(bot.model) !== "default" ? ["--model", modelOf(bot.model)] : []), ...effortArgs("claude-code", bot.effort)],
-        { IS_SANDBOX: "1" }, "/root", prompt, ctrl, response.line);
+        { IS_SANDBOX: "1" }, isolated ? "/tmp" : "/root", prompt, ctrl, response.line);
     } else {
       const personal = personalCodexArgs(bot);
       const proof = personal.length ? issueEngineToken(bot.id) : null;
       try {
         if (proof) await writeFile(bot.id, SECRET_ENV_FILE, secretEnvFile({ SKLUBOT_MCP_TOKEN: proof }));
+        ctrl.throwIfAborted();
         result = await host.exec(bot, ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", ...(isolated ? ["--ignore-user-config","-c","features.shell_tool=false","-c","features.unified_exec=false","-c","features.apps=false","-c","features.plugins=false","-c",'web_search="disabled"', ...(modelOf(bot.model) !== "default" ? ["--model", modelOf(bot.model)] : [])] : []), ...personal, ...effortArgs("codex", bot.effort), "-"], {}, "/tmp", `${system}\n\n${prompt}`, ctrl,
           response.line);
       } finally { if (proof) revokeEngineToken(bot.id); }

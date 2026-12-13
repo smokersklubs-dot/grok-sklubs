@@ -12,7 +12,7 @@ import { bots, clip, now, redactSecrets, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js"; import { languageName } from "./clientshared/locales.js"; import { colon } from "./lang/index.js";
 import { spend, usageBetween, type ChantierRecord } from "./chantiers.js";
 import type { ChantierPlan, CheckResult, CodeCheck, FailureReport, FileRef, PlanTask } from "./chantiertypes.js";
-import type { Locale } from "./shared.js";
+import type { Locale } from "./shared.js"; import { brandName, facts } from "./facts.js"; import { checkClaims } from "./claimcheck.js";
 
 /** Where a task's deliverable goes, in the library of the bot doing it. */
 export const outputDir = (chantierId: string, key: string) => `chantiers/${chantierId}/${key}`;
@@ -105,6 +105,15 @@ function runOne(x: Ctx, c: CodeCheck): Omit<CheckResult, "id" | "label" | "kind"
       if (!files.length) return { pass: false, actual: ct(loc, "no PNG image"), expected: `${c.width} × ${c.height}` };
       const wrong = files.map((f) => ({ f, s: pngSize(readLibraryFile(p.bot.id, join(join(p.dir, c.path), f.name))) })).filter(({ s }) => !s || s.width !== c.width || s.height !== c.height);
       return { pass: wrong.length === 0, actual: wrong.length ? wrong.slice(0, 3).map(({ f, s }) => `${f.name}: ${s ? `${s.width} × ${s.height}` : "?"}`).join(", ") : ct(loc, "{n} images at the right size", { n: files.length }), expected: `${c.width} × ${c.height}` };
+    }
+    case "claims_supported": { // « Faits validés » (facts.ts): the owner's validated facts back every commercial claim
+      const p = place(x, c.task);
+      const dir = join(p.dir, c.path);
+      const inFolder = listFiles(p.bot.id, dir).filter((f) => !f.dir && /\.(md|markdown|txt|html?)$/i.test(f.name));
+      const text = inFolder.length ? inFolder.slice(0, 20).map((f) => readLibraryFile(p.bot.id, join(dir, f.name)).toString("utf8")).join("\n") : readText(x, c, c.task);
+      const claims = checkClaims(text, facts.validated(x.c.userId), brandName(x.c.userId));
+      const bad = claims.filter((k) => !k.supported);
+      return { pass: bad.length === 0, actual: bad.length ? ct(loc, "{n} claim(s) not backed by a validated fact: {list}", { n: bad.length, list: bad.slice(0, 4).map((k) => `“${clip(k.text, 80)}”`).join(", ") }) : ct(loc, "{n} claim(s), all backed", { n: claims.length }), expected: ct(loc, "every claim backed by a validated fact") };
     }
   }
 }

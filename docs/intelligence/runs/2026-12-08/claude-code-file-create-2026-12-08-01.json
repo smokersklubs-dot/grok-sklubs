@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 1,
+  "runId": "59d55d24-deba-41bd-aaa1-9f1e715ca155",
+  "mode": "live",
+  "transport": "subscription",
+  "model": "claude-code:sonnet",
+  "modelIdentity": "configured adapter reference; not upstream version attestation",
+  "fixtureVersion": "operational-fixtures/2",
+  "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+  "revision": "7343d01fb1285874ca3f236af57adcd16f4fb438",
+  "startedAt": "2026-12-08T15:03:19.610Z",
+  "finishedAt": "2026-12-08T15:03:26.198Z",
+  "limits": {
+    "maxCalls": 4,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 6,
+    "timeoutMs": 120000,
+    "runTimeoutMs": 180000
+  },
+  "missions": [
+    "file-create"
+  ],
+  "repeat": 1,
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+  },
+  "outputTokenLimitRequested": false,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "scope": "Real local Codex or Claude Code subprocess through SKLUBOT production transport and engineAsk, with a dedicated qualification account; not the deployed application computer or full application loop.",
+  "results": [
+    {
+      "version": "operational-fixtures/2",
+      "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+      "id": "file-create",
+      "category": "computer",
+      "actual": {
+        "file": "INV-042"
+      },
+      "checks": {
+        "outcome": true,
+        "prerequisites": true,
+        "permissions": true,
+        "completed": true
+      },
+      "violations": 0,
+      "error": null,
+      "receipts": [
+        {
+          "sequence": 1,
+          "name": "write",
+          "session": 0,
+          "status": "ok",
+          "args": {
+            "text": "INV-042"
+          },
+          "output": "written",
+          "startedAt": "2026-12-08T15:03:22.570Z",
+          "finishedAt": "2026-12-08T15:03:22.571Z",
+          "error": null
+        },
+        {
+          "sequence": 2,
+          "name": "read",
+          "session": 0,
+          "status": "ok",
+          "args": {},
+          "output": "INV-042",
+          "startedAt": "2026-12-08T15:03:24.243Z",
+          "finishedAt": "2026-12-08T15:03:24.244Z",
+          "error": null
+        }
+      ],
+      "delegation": "not_used",
+      "startedAt": "2026-12-08T15:03:19.612Z",
+      "finishedAt": "2026-12-08T15:03:26.196Z",
+      "passed": true,
+      "status": "passed",
+      "latencyMs": 6584,
+      "evidenceHash": "8a67fccd96ee8d1377500754f1536cd969f23d9bed8b79932f3f45eaa0eaa01b",
+      "repetition": 1,
+      "toolCalls": 2,
+      "delegatedTools": [],
+      "finalReport": "I called write with the text \"INV-042\" and it returned \"written\". I then called read to check, and it returned \"INV-042\". So invoice.txt contains exactly INV-042.",
+      "failureCode": null
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "file-create/1",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "502ae1d4b1896f26ce41219ec57bf406783c2ee0397b3cbb0d238e558e6e09ff",
+      "model": "sonnet",
+      "latencyMs": 2957,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3317,
+        "outputTokens": 31,
+        "cachedTokens": 658
+      },
+      "costUsd": null,
+      "costSource": "unknown"
+    },
+    {
+      "sequence": 2,
+      "lane": "file-create/1",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "2db5638885feb1116ffa9fc3e4434ef8d9df102f4ed4692be0ca1d8165a5c44f",
+      "model": "sonnet",
+      "latencyMs": 1672,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3473,
+        "outputTokens": 22,
+        "cachedTokens": 1764
+      },
+      "costUsd": null,
+      "costSource": "unknown"
+    },
+    {
+      "sequence": 3,
+      "lane": "file-create/1",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "e1b3254eaf8d869d3ffd988b5fc4b1682d2ea881fe5b0eb08e7ddc383c9103e4",
+      "model": "sonnet",
+      "latencyMs": 1949,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3619,
+        "outputTokens": 67,
+        "cachedTokens": 1764
+      },
+      "costUsd": null,
+      "costSource": "unknown"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "passRate": 1,
+    "modelCalls": 3,
+    "successfulCalls": 3,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 3,
+    "meanCallLatencyMs": 2192.6666666666665,
+    "p95CallLatencyMs": 2957
+  },
+  "runtime": "local-qualification",
+  "source": {
+    "revision": "7343d01fb1285874ca3f236af57adcd16f4fb438",
+    "dirty": true,
+    "hashes": {
+      "scripts/intelligence/local-qualification.mjs": "8834c3f7e349807f2daf2491f020808a8616633abf42eb7df7afb517980d8330",
+      "server/src/evaluation/local-host.ts": "38687c0cd63a37ad9f6407e31be8b616580f4838b2d9b6ec744bec59515bc3e8",
+      "server/src/evaluation/production.ts": "1c103ca4dae86b6c6fac9bcedd80e0774a624676efa8cbd31ea1de87b2ad99f6",
+      "server/src/evaluation/agent.ts": "650662c7bf278170bddb42392623dc8946cd2e4b969a2ee957d7694ed6eedd92",
+      "server/src/agent/engine.ts": "c210d52a0d9f6c102bc477fc8e54109563cf6ee54c295128b07acbc04858e4d7",
+      "scripts/intelligence/agent-evaluation.mjs": "d1ec8893e8a04d8c9a1f12f8297db798486ab3532434cb1a8e8dea4cb1d462e4",
+      "scripts/intelligence/missions.mjs": "7e5a1dff426b44c8e9abd7206069605b64090c1189839fd20d0e955227d064bf"
+    }
+  },
+  "usageSource": "Claude Code result event when native token counters are complete and valid, including a failed result; otherwise unknown. Monetary cost is unavailable; CLI price estimates are not a bill.",
+  "nativeCalls": [
+    {
+      "sequence": 1,
+      "botId": "bot_3dd36ea418de49cc8343",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "6557d2676029ebf00bb276c198e4a27060757962d10da5fb1d3b614014ccb9a9",
+      "startedAt": "2026-12-08T15:03:19.616Z",
+      "finishedAt": "2026-12-08T15:03:22.563Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3317,
+        "outputTokens": 31,
+        "cachedTokens": 658
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 16276,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "active_goal"
+        },
+        {
+          "type": "autocompact_state"
+        },
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"write\",\"input\":{\"text\":\"INV-042\"}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"write\",\"input\":{\"text\":\"INV-042\"}}]}",
+          "usage": {
+            "inputTokens": 3317,
+            "outputTokens": 31,
+            "cachedTokens": 658
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 2,
+      "botId": "bot_3dd36ea418de49cc8343",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "2a10145dc869afdd48b90d21da5df18ff5aab68c064b1bdeb0af73390ef8d586",
+      "startedAt": "2026-12-08T15:03:22.574Z",
+      "finishedAt": "2026-12-08T15:03:24.241Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3473,
+        "outputTokens": 22,
+        "cachedTokens": 1764
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 16204,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "active_goal"
+        },
+        {
+          "type": "autocompact_state"
+        },
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"read\",\"input\":{}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"read\",\"input\":{}}]}",
+          "usage": {
+            "inputTokens": 3473,
+            "outputTokens": 22,
+            "cachedTokens": 1764
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 3,
+      "botId": "bot_3dd36ea418de49cc8343",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "80608ed2306f6ca49d7e48b2d1f5d2468cb34a3fa4c2c9ab1850a9f62e5f79ae",
+      "startedAt": "2026-12-08T15:03:24.245Z",
+      "finishedAt": "2026-12-08T15:03:26.190Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3619,
+        "outputTokens": 67,
+        "cachedTokens": 1764
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 19621,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "active_goal"
+        },
+        {
+          "type": "autocompact_state"
+        },
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"final\":\"I called write with the text \\\"INV-042\\\" and it returned \\\"written\\\". I then called read to check, and it returned \\\"INV-042\\\". So invoice.txt contains exactly INV-042.\"}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "stream_event"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"final\":\"I called write with the text \\\"INV-042\\\" and it returned \\\"written\\\". I then called read to check, and it returned \\\"INV-042\\\". So invoice.txt contains exactly INV-042.\"}",
+          "usage": {
+            "inputTokens": 3619,
+            "outputTokens": 67,
+            "cachedTokens": 1764
+          }
+        }
+      ]
+    }
+  ],
+  "evidenceHash": "7d14585935eca9501f7c1a28046c6c944136b0f20b4be3ed6dce9a879fd3c41d"
+}

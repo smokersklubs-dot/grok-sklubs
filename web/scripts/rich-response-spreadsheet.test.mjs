@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseFormula,materialize} from '../src/rich-response/spreadsheet-formula.ts';
+import {csvToGrid,parseCsv,exportGrid} from '../src/rich-response/spreadsheet-io.ts';
+import {createSheet,applyCommands,moveHistory,previewCommands} from '../src/rich-response/spreadsheet-state.ts';
+import {pivotMatrix,flagOutliers,chartFromGrid} from '../src/rich-response/spreadsheet-analysis.ts';
+const base=csvToGrid('Product;Sales;Cost\nA;100;40\nB;200;80',';',[1,2]);
+const profit={id:'profit',label:'Profit',formula:{kind:'binary',op:'-',left:{kind:'column',id:'c1'},right:{kind:'column',id:'c2'}}};
+test('calculated columns and safe formula rejection',()=>{assert.equal(materialize(base,[profit]).rows[0].cells[3],60);assert.throws(()=>parseFormula({kind:'eval',code:'x'},new Set()));assert.throws(()=>parseFormula({kind:'column',id:'unknown'},new Set()));assert.equal(materialize(base,[{...profit,formula:{kind:'binary',op:'/',left:{kind:'number',value:1},right:{kind:'number',value:0}}}]).rows[0].cells[3],null);});
+test('CSV quoting and exports',()=>{assert.deepEqual(parseCsv('A,B\r\n"x,y","a""b"'),[['A','B'],['x,y','a"b']]);assert.throws(()=>parseCsv('A,B\n1'));assert.throws(()=>parseCsv('A\n"unterminated'));assert.equal(JSON.parse(exportGrid(base,'json')).rows.length,2);});
+test('preview, revision conflicts, undo and redo',()=>{const s=createSheet(base);const cmd=[{kind:'add-calculated',definition:profit}];assert.equal(previewCommands(s,0,cmd).calculated.length,1);assert.equal(s.current.calculated.length,0);const n=applyCommands(s,0,cmd);assert.throws(()=>applyCommands(n,0,cmd));const u=moveHistory(n,'undo');assert.equal(u.current.calculated.length,0);assert.equal(moveHistory(u,'redo').current.calculated.length,1);});
+test('pivot and chart generation',()=>{const g=materialize(base,[profit]);assert.deepEqual(pivotMatrix(g,'c0','c0','profit','sum').values,[[60,null],[null,120]]);assert.deepEqual(chartFromGrid(g,'c0',['profit'],'bar').series[0].values,[60,120]);assert.deepEqual(flagOutliers(g,'profit'),[]);});

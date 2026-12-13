@@ -83,6 +83,7 @@ export function irreversibility(turn: Pick<Turn, "builtin" | "remote">, name: st
   const remote = turn.remote.get(name);
   if (remote) {
     if (remote.native) return remote.native.risk === "read" ? null : byName(remote.remoteName);
+    if (/^execute_code$/i.test(remote.remoteName)) return {kind:"destructive",reason:"this remote code tool can modify the selected file or workspace."};
     if (remote.readOnly) return null;
     if (/^make_(?:conversation_)?call$/i.test(remote.remoteName)) return { kind: "send", reason: "placing this phone call contacts the recipient and may incur a charge." };
     if (/^COMPOSIO_(?:MULTI_EXECUTE_TOOL|REMOTE_(?:BASH_TOOL|WORKBENCH))$/i.test(remote.remoteName)) return { kind: "destructive", reason: "this tool can run actions in your connected accounts." };

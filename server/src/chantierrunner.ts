@@ -14,14 +14,19 @@
  * (publishing, paying, deleting still wait for the owner's own yes). The state lives in SQLite: after a restart,
  * `resumeChantiers` picks up the goals that ended meanwhile and goes on.
  */
+import { currentAttempt } from "./competitor/supervision-guards.js";
 import { createGoal, goalAction, goalRoundPrompt, goals, onGoalStatus, type GoalRecord } from "./agent/goals.js";
 import { enqueue, runningThreads, tell } from "./agent/loop.js";
 import { ask as memoryAsk } from "./agent/memory.js";
 import { listFiles, readLibraryFile, storeBytes } from "./computer.js";
+import { randomUUID } from "node:crypto";
+import { q } from "./db.js";
+import { isPrivateBot } from "./agent/privatebots.js";
+import { verifiedInputCopy, newTransferBudget, type TransferReceipt } from "./workflow-verified-transfer.js";
 import { audit, bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js";
 import {
-  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, lessons, nudges, tasks, usageBetween, type ChantierRecord,
+  applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, upstreamOf, lessons, nudges, tasks, usageBetween, isStrategicChantier, strategicPlanAllowed, type ChantierRecord,
 } from "./chantiers.js";
 import { failureReport, inputDir, outputDir, reviewTask, runCodeChecks } from "./chantierchecks.js";
 import type { ChantierPlan, CheckResult, DecisionAnswer, FailureReport, PlanTask } from "./chantiertypes.js";
@@ -52,7 +57,8 @@ export function approveChantier(userId: string, id: string, raw?: unknown): stri
   if (c.status !== "proposed") throw new ChantierError(409, ct(locOf(c), "This chantier is not waiting for your approval."));
   const loc = locOf(c);
   const { plan, problems } = readiness(raw ?? c.plan, userId, loc);
-  applyLessons(userId, plan);
+  if (!strategicPlanAllowed(c,plan)) problems.push("Strategic plans require eligible non-private agents and reviewers.");
+  if (!isStrategicChantier(c)) applyLessons(userId, plan);
   if (problems.length) { chantiers.set(id, { plan }); return problems; }
   chantiers.set(id, { status: "running", plan, approvedAt: now(), note: "" });
   for (const t of plan.tasks) tasks.create(id, t);
@@ -76,6 +82,7 @@ export function saveDraft(userId: string, id: string, raw: unknown): string[] {
   if (!c) throw new ChantierError(404, "That chantier does not exist.");
   if (c.status !== "proposed") throw new ChantierError(409, ct(locOf(c), "This chantier is not waiting for your approval."));
   const { plan, problems } = readiness(raw, userId, locOf(c));
+  if (!strategicPlanAllowed(c,plan)) problems.push("Strategic plans require eligible non-private agents and reviewers.");
   chantiers.set(id, { plan });
   return problems;
 }
@@ -89,8 +96,8 @@ export function advance(id: string) {
   for (const t of plan.tasks) {
     const st = tasks.get(id, t.key);
     if (!st || st.state !== "waiting") continue;
-    const ups = plan.edges.filter((e) => e.to === t.key).map((e) => tasks.get(id, e.from));
-    if (ups.some((u) => !u || u.state !== "accepted")) continue;
+    // An accepted immediate parent may still depend on an ancestor under repair.
+    if (!canStart(c, t.key)) continue;
     // Shared resources: one task at a time on the same file or screen (principle 3).
     const busy = tasks.of(id).filter((x) => ACTIVE.has(x.state)).map((x) => plan.tasks.find((p) => p.key === x.key)).filter((x): x is PlanTask => !!x);
     if (t.resources.some((r) => busy.some((b) => b.resources.includes(r)))) continue;
@@ -124,10 +131,38 @@ function settle(id: string) {
 }
 
 function canStart(c: ChantierRecord, key: string): boolean {
-  return planOf(c).edges.filter((e) => e.to === key).every((e) => tasks.get(c.id, e.from)?.state === "accepted");
+  return [...upstreamOf(planOf(c), key)].every((up) => tasks.get(c.id, up)?.state === "accepted");
 }
 
 /** Copies the artifacts of the tasks `t` waits on into its bot's library, for this attempt. Bounded; text and binary. */
+function linkedWorkflow(c:ChantierRecord):boolean {
+  return !!q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='workflow_chantier_links'") &&
+    !!q.get("SELECT 1 FROM workflow_chantier_links WHERE owner_id=? AND chantier_id=?",c.userId,c.id);
+}
+function workflowBotEligible(c:ChantierRecord,id:string):boolean {
+  const b=ownBot(c,id);
+  return !!b&&!b.hidden&&!b.parentId&&!b.listHidden&&!isPrivateBot(id);
+}
+function strictWorkflowInputs(c:ChantierRecord,plan:ChantierPlan,t:PlanTask,n:number):string[]{
+  if(!workflowBotEligible(c,c.plannerBotId)||plan.tasks.some(x=>!workflowBotEligible(c,x.botId)||(x.reviewerBotId&&!workflowBotEligible(c,x.reviewerBotId))))
+    throw Error("Workflow agent unavailable");
+  const batch=randomUUID();
+  const lines:string[]=[];
+  const budget=newTransferBudget();
+  const receipts:{upstream:string;receipt:TransferReceipt}[]=[];
+  for(const e of plan.edges.filter(x=>x.to===t.key)){
+    const up=plan.tasks.find(x=>x.key===e.from);
+    if(!up||tasks.get(c.id,up.key)?.state!=="accepted")throw Error("Required upstream not accepted");
+    const dest=inputDir(c.id,t.key,n)+"/batch-"+batch+"/"+up.key;
+    const receipt=verifiedInputCopy({list:listFiles,read:readLibraryFile,write:storeBytes},up.botId,outputDir(c.id,up.key),t.botId,dest,budget);
+    receipts.push({upstream:up.key,receipt});
+    lines.push("- "+dest+"/ — "+e.artifact+" ("+receipt.files+" verified files)");
+  }
+  if(receipts.length)q.tx(()=>{
+    for(const {upstream,receipt} of receipts)q.run("INSERT INTO workflow_transfer_receipts(chantier_id,task_key,attempt,batch_id,upstream_key,files,bytes,manifest_hash,verified_at) VALUES(?,?,?,?,?,?,?,?,?)",c.id,t.key,n,batch,upstream,receipt.files,receipt.bytes,receipt.manifestHash,now());
+  });
+  return lines;
+}
 function copyInputs(c: ChantierRecord, plan: ChantierPlan, t: PlanTask, n: number): string[] {
   const to = ownBot(c, t.botId)!;
   const lines: string[] = [];
@@ -185,6 +220,7 @@ function dispatch(c: ChantierRecord, t: PlanTask, report: FailureReport | null =
   const loc = locOf(c);
   const plan = planOf(c);
   const st = tasks.get(c.id, t.key)!;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; inspect the plan before retrying."); return; }
   const bot = ownBot(c, t.botId);
   if (!bot) {
     tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "its bot is gone") });
@@ -192,12 +228,21 @@ function dispatch(c: ChantierRecord, t: PlanTask, report: FailureReport | null =
     return;
   }
   const n = st.attempts + 1;
+  let strictInputs:string[]|null=null;
+  if(linkedWorkflow(c)){
+    try{strictInputs=strictWorkflowInputs(c,plan,t,n);}
+    catch{
+      tasks.set(c.id,t.key,{state:"blocked",note:"Workflow input transfer or agent verification failed. No new goal dispatched."});
+      decisions.open(c.id,t.key,"blocked","Workflow input verification failed. Review the upstream files and agent permissions before retrying.",["retry","stop_branch"]);
+      return;
+    }
+  }
   let thread = st.thread;
   if (!thread || !rows.get(bot.id, bot.generation, thread)) {
     thread = rows.append(bot, { kind: "message", role: "assistant", text: ct(loc, "Chantier “{title}” — task “{task}”: running…", { title: c.title, task: t.title }) }, 0).seq;
     bots.bumpUnread(bot.id);
   }
-  const inputs = copyInputs(c, plan, t, n);
+  const inputs = strictInputs ?? copyInputs(c, plan, t, n);
   const g = createGoal(bot, { objective: ct(loc, "Chantier “{title}” — task “{task}” (attempt {n}/{max})", { title: clip(c.title, 80), task: t.title, n, max: plan.maxAttempts }), thread, origin: "chantier" });
   attempts.start(c.id, t.key, n, bot.id, g.id);
   tasks.set(c.id, t.key, { state: n > 1 ? "repairing" : "running", thread, goalId: g.id, attempts: n, note: "", ...(st.startedAt ? {} : { startedAt: now() }), endedAt: null });
@@ -233,7 +278,7 @@ export async function onGoalEnd(goalId: string) {
   if (!ACTIVE.has(st.state)) return;
   const plan = planOf(c);
   const t = plan.tasks.find((x) => x.key === st.key);
-  if (!t) return;
+  if (!t || g.botId !== t.botId || g.userId !== c.userId || g.thread !== st.thread || g.origin !== "chantier") return;
   const loc = locOf(c);
   const bot = ownBot(c, t.botId);
   if (g.status === "complete" || g.status === "limit") {
@@ -241,7 +286,22 @@ export async function onGoalEnd(goalId: string) {
     try {
       // Let the round's turn end first (the bot may still be writing after goal_update).
       for (let i = 0; bot && i < 2400 && runningThreads(bot.id).includes(st.thread); i++) await sleep(250);
-      await evaluate(chantiers.byId(c.id)!, t, g);
+      const fresh = chantiers.byId(c.id);
+      const current = tasks.get(c.id, t.key);
+      if (!fresh || !["running", "waiting_owner"].includes(fresh.status) || !current ||
+          !ACTIVE.has(current.state) || current.goalId !== goalId) return;
+      if (bot && runningThreads(bot.id).includes(st.thread)) {
+        blockInterrupted(fresh, t, "The agent is still running; review was not started.");
+        return;
+      }
+      const latestGoal = goals.byId(goalId);
+      if (!latestGoal || !["complete", "limit"].includes(latestGoal.status)) return;
+      await evaluate(fresh, t, latestGoal);
+    } catch {
+      const fresh = chantiers.byId(c.id);
+      const current = tasks.get(c.id, t.key);
+      if (fresh && ["running", "waiting_owner"].includes(fresh.status) && current?.goalId === goalId && ACTIVE.has(current.state))
+        blockInterrupted(fresh, t, "The result could not be verified; inspect the attempt before retrying.");
     } finally { evaluating.delete(goalId); }
   } else if (g.status === "blocked") {
     tasks.set(c.id, t.key, { state: "blocked", note: g.reason });
@@ -263,17 +323,30 @@ function askOwner(c: ChantierRecord, t: PlanTask, kind: "escalation" | "blocked"
   if (bot) tell({ type: "waiting", bot, text: clip(`${c.title} — ${question}`, 300) });
 }
 
+/** Never automatically replay an interrupted attempt: it may have already performed external actions. */
+function blockInterrupted(c: ChantierRecord, t: PlanTask, reason: string) {
+  const last = attempts.last(c.id, t.key);
+  if (last?.result === "running") attempts.finish(last.id, { ...last, result: "blocked", summary: reason });
+  tasks.set(c.id, t.key, { state: "blocked", note: reason });
+  askOwner(c, t, "blocked", reason, ["retry", "stop_branch"]);
+  settle(c.id);
+}
+
 /** Checks the attempt that just ended: code checks, then the reviewer, then accept / send back / ask the owner. */
 async function evaluate(c: ChantierRecord, t: PlanTask, g: GoalRecord) {
   const loc = locOf(c);
   const plan = planOf(c);
   const last = attempts.last(c.id, t.key);
-  if (!last || last.result !== "running") return;
+  const st = tasks.get(c.id, t.key);
+  if (!last || last.result !== "running" || !st || st.goalId !== g.id || last.n !== st.attempts || !ACTIVE.has(st.state)) return;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; review blocked."); return; }
   tasks.set(c.id, t.key, { state: "checking" });
   const code = runCodeChecks(c, plan, t, loc);
   const review = code.every((x) => x.pass) ? await reviewTask(c, t, loc, ask) : [];
   const fresh = chantiers.byId(c.id);
-  if (!fresh || (fresh.status !== "running" && fresh.status !== "waiting_owner")) return; // stopped meanwhile
+  if (!fresh || !currentAttempt(fresh, tasks.get(c.id, t.key), attempts.last(c.id, t.key),
+    { goalId: g.id, n: last.n, attemptId: last.id })) return; // stopped, replaced or settled meanwhile
+  if (!strategicPlanAllowed(fresh,plan)) { blockInterrupted(fresh,t,"Strategic plan agent eligibility changed during review."); return; }
   const checks = [...code, ...review];
   const u = usageBetween(last.botId, last.startedAt, now());
   const failed = checks.filter((x) => !x.pass);
@@ -297,8 +370,11 @@ function sendBack(c: ChantierRecord, t: PlanTask, failed: CheckResult[], report:
   const blamed = failed.find((x) => x.blame)?.blame;
   const unit = (blamed && plan.tasks.find((x) => x.key === blamed)) || t;
   if (unit.key !== t.key) tasks.set(c.id, t.key, { state: "waiting", note: ct(locOf(c), "waits for “{task}” to be repaired, then checks again", { task: unit.title }) });
-  if (unit.integration) { escalate(c, unit, report); return; }
   const st = tasks.get(c.id, unit.key)!;
+  // Another check may have already requested this upstream repair. Never overwrite
+  // its active goal, owner decision, or stopped state with a duplicate attempt.
+  if (unit.key !== t.key && st.state !== "accepted") { settle(c.id); return; }
+  if (unit.integration) { escalate(c, unit, report); return; }
   if (st.attempts >= plan.maxAttempts + st.extra) { escalate(c, unit, report); return; }
   // Tasks after the unit that were already accepted are not redone; integration tasks recheck once it is accepted again.
   dispatch(c, unit, report, ownerNote);
@@ -319,7 +395,7 @@ function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   const st = tasks.get(c.id, t.key)!;
   tasks.set(c.id, t.key, { state: "accepted", endedAt: now(), note: byOwner ? ct(loc, "accepted by you") : "" });
   decisions.closeFor(c.id, t.key);
-  if (!byOwner) learn(c, t);
+  if (!byOwner && !isStrategicChantier(c)) learn(c, t);
   const bot = ownBot(c, t.botId);
   const parent = bot && st.thread ? rows.get(bot.id, bot.generation, st.thread) : null;
   if (bot && parent && parent.body.kind === "message") rows.rewrite(bot, parent.generation, parent.seq, { ...parent.body, text: ct(loc, "Chantier “{title}” — task “{task}”: accepted after {n} attempt(s).", { title: c.title, task: t.title, n: st.attempts }) });
@@ -354,6 +430,7 @@ async function recheck(c: ChantierRecord, t: PlanTask) {
   const loc = locOf(c);
   const plan = planOf(c);
   const st = tasks.get(c.id, t.key)!;
+  if (!strategicPlanAllowed(c,plan)) { blockInterrupted(c,t,"Strategic plan agent eligibility changed; integration review blocked."); return; }
   const n = st.attempts + 1;
   const bot = ownBot(c, t.botId);
   tasks.set(c.id, t.key, { state: "checking", attempts: n, ...(st.startedAt ? {} : { startedAt: now() }) });
@@ -379,6 +456,11 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
   const plan = planOf(c);
   const t = plan.tasks.find((x) => x.key === d.taskKey)!;
   const st = tasks.get(id, d.taskKey)!;
+  if ((answer === "retry" || answer === "redo" || answer === "resume") && st.thread &&
+      runningThreads(st.botId).includes(st.thread)) {
+    throw new ChantierError(409, "The previous agent turn is still running. Wait for it to stop before retrying.");
+  }
+  if (answer !== "stop_branch" && !strategicPlanAllowed(c,plan)) throw new ChantierError(409,"Strategic plan agent eligibility changed.");
   decisions.answer(id, decisionId, answer, note);
   nudges.add(id, "intervention", `${t.key}: ${answer}${note ? ` — ${note}` : ""}`);
   const last = attempts.last(id, t.key);
@@ -401,7 +483,19 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
       accept(c, t, true);
       break;
     case "stop_branch":
-      for (const k of [t.key, ...downstreamOf(plan, t.key)]) if (tasks.get(id, k)?.state !== "accepted") { tasks.set(id, k, { state: "stopped", note: ct(loc, "branch stopped by you") }); decisions.closeFor(id, k); }
+      for (const k of [t.key, ...downstreamOf(plan, t.key)]) {
+        const cur = tasks.get(id, k);
+        if (!cur || cur.state === "accepted" || cur.state === "stopped") continue;
+        tasks.set(id, k, { state: "stopped", endedAt: now(), note: ct(loc, "branch stopped by you") });
+        const g = cur.goalId ? goals.byId(cur.goalId) : null;
+        const bot = bots.byId(cur.botId);
+        if (g && bot?.userId === userId && ["active", "paused", "blocked", "limit", "proposed"].includes(g.status)) {
+          try { goalAction(bot, g.id, "stop"); } catch { /* already over */ }
+        }
+        const attempt = attempts.last(id, k);
+        if (attempt?.result === "running") attempts.finish(attempt.id, { ...attempt, result: "stopped", summary: ct(loc, "branch stopped by you") });
+        decisions.closeFor(id, k);
+      }
       break;
     case "resume": {
       const g = st.goalId ? goals.byId(st.goalId) : null;
@@ -469,9 +563,48 @@ export function resumeChantiers(): number {
       if (!t) continue;
       if (st.state === "checking" && t.integration) { tasks.set(c.id, st.key, { state: "waiting", attempts: Math.max(0, st.attempts - 1) }); const last = attempts.last(c.id, st.key); if (last?.result === "running") attempts.finish(last.id, { result: "stopped", summary: "restart" }); continue; }
       if (st.state === "checking") tasks.set(c.id, st.key, { state: st.attempts > 1 ? "repairing" : "running" });
-      if (ACTIVE.has(st.state) && st.goalId) { void onGoalEnd(st.goalId).catch((err) => console.error("[chantier resume]", err)); n++; }
+      if (ACTIVE.has(st.state)) {
+        if (!st.goalId || !goals.byId(st.goalId)) {
+          blockInterrupted(c, t, "The saved goal is missing after restart. Inspect the attempt before retrying.");
+        } else { void onGoalEnd(st.goalId).catch((err) => console.error("[chantier resume]", err)); n++; }
+      }
     }
     advance(c.id);
   }
   return n;
+}
+
+
+/** Reconcile missed goal events in the native scheduler, without replaying any agent work.
+ * Active/paused goals and legitimate waits remain under the existing turn watchdog.
+ * A missing or mismatched goal is quarantined only after its lane has stopped.
+ * Single-server reconciliation; distributed fencing belongs to CM07.
+ */
+export async function reconcileChantierGoals(): Promise<number> {
+  let reconciled = 0;
+  for (const c of chantiers.live()) {
+    for (const snapshot of tasks.of(c.id)) {
+      const fresh = chantiers.byId(c.id);
+      if (!fresh || !["running", "waiting_owner"].includes(fresh.status)) break;
+      const st = tasks.get(c.id, snapshot.key);
+      const t = planOf(fresh).tasks.find((p) => p.key === snapshot.key);
+      if (!st || !t || t.integration || !ACTIVE.has(st.state)) continue;
+      const g = st.goalId ? goals.byId(st.goalId) : null;
+      const bot = ownBot(fresh, t.botId);
+      if (!g || !bot || g.botId !== t.botId || g.userId !== fresh.userId ||
+          g.thread !== st.thread || g.origin !== "chantier" || g.generation !== bot.generation) {
+        if (runningThreads(st.botId).includes(st.thread)) continue;
+        blockInterrupted(fresh, t, "Mission goal is missing or no longer belongs to this agent session. Inspect before retrying.");
+        reconciled++;
+        continue;
+      }
+      if (!["complete", "limit", "blocked", "stopped"].includes(g.status) ||
+          evaluating.has(g.id) || runningThreads(st.botId).includes(st.thread)) continue;
+      // Do not wait on a provider review here: onGoalEnd claims its goal synchronously,
+      // so another scheduler tick cannot run the same review in this process.
+      void onGoalEnd(g.id).catch((err) => console.error("[chantier reconcile]", err));
+      reconciled++;
+    }
+  }
+  return reconciled;
 }

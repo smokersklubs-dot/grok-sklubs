@@ -66,9 +66,9 @@ export function ConversationModelPicker({ botId, defaultModel, chosen, favorites
               const starred = favorites.includes(model.ref);
               const action = t(starred ? "c7.model.unstar" : "c7.model.star", { model: label });
               return <div key={model.ref} className="model-row">
-                <button type="button" className="menu-item" aria-pressed={model.ref === chosen} onClick={() => onPick(model.ref)}>
+                <button type="button" className="menu-item" aria-pressed={model.ref === chosen} disabled={model.unavailable} onClick={() => onPick(model.ref)}>
                   <Icon name={model.ref === chosen ? "check" : "brain"} size={16} />
-                  <span className="conversation-model-name"><span>{label}</span><small>{model.provider}</small></span>
+                  <span className="conversation-model-name"><span>{label}</span><small>{model.note ? `${model.provider} — ${model.note}` : model.provider}</small></span>
                 </button>
                 <button type="button" className={`icon-btn model-fav${starred ? " is-on" : ""}`} aria-pressed={starred} aria-label={action}
                   title={action} onClick={() => onFavorite(model.ref)}><Icon name="star" size={14} /></button>

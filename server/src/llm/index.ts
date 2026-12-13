@@ -11,6 +11,8 @@ export * from "./types.js";
 
 /** The provider id of « Mon service » (monservice.ts): model references "monservice:<model>". */
 export const MON_SERVICE = "monservice";
+/** The provider id of « Qwen (serveur privé) » (qwen-private.ts): the owner's self-hosted Qwen, 0 per message. */
+export const QWEN_PRIVATE_ID = "qwenprive";
 
 const list = (env: string | undefined, fallback: string[]) =>
   env ? env.split(",").map((s) => s.trim()).filter(Boolean) : fallback;
@@ -34,6 +36,16 @@ const providers: LlmProvider[] = [
   }),
   new DemoProvider(),
 ].map((p) => withTimeouts(p)); // every model call is cut when the provider goes silent (timeouts.ts)
+
+/**
+ * Adds a provider at the END of the list, after the built-in ones (qwen-private.ts: « Qwen (serveur privé) »). A provider
+ * with `allowedFor` is only for the accounts it names and is never an implicit choice (server default, first usable
+ * provider): it answers only a reference that names it.
+ */
+export function appendProvider(p: LlmProvider) {
+  if (!providers.some((x) => x.id === p.id)) providers.push(withTimeouts(p));
+}
+const implicit = (p: LlmProvider) => !p.allowedFor;
 
 /** Adds a provider at the front of the list (used by tests and by embedders with their own model). */
 export function registerProvider(p: LlmProvider) {
@@ -106,7 +118,8 @@ function userProviderFor(ref: string, userId: string | null | undefined): LlmPro
 export interface ProviderGate { allowed(userId: string, p: LlmProvider): boolean; wrap(userId: string, p: LlmProvider): LlmProvider; /** The error to give when the account has nothing it may use. */ none(userId: string): Error | null }
 let gate: ProviderGate | null = null;
 export const setProviderGate = (g: ProviderGate | null) => { gate = g; };
-const permitted = (userId: string | null | undefined, p: LlmProvider) => !gate || !userId || gate.allowed(userId, p);
+const permitted = (userId: string | null | undefined, p: LlmProvider) =>
+  (!p.allowedFor || (!!userId && p.allowedFor(userId))) && (!gate || !userId || gate.allowed(userId, p));
 /** Every provider handed out has its calls guarded against silence (timeouts.ts: the same object, guarded in place). */
 const handOut = (userId: string | null | undefined, r: { provider: LlmProvider; model: string }) => {
   withTimeouts(r.provider);
@@ -146,6 +159,7 @@ function resolveRaw(ref: string | null | undefined, userId?: string | null): { p
 }
 function resolveBase(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
   const usable = providers.filter((p) => p.available() && permitted(userId, p));
+  const implicitUsable = usable.filter(implicit);
   if (ref) {
     const own = userProviderFor(ref, userId);
     if (own) return { provider: own, model: ref.slice(ref.indexOf(":") + 1) };
@@ -154,11 +168,11 @@ function resolveBase(ref: string | null | undefined, userId?: string | null): { 
       const p = providers.find((x) => x.id === ref.slice(0, sep));
       if (p?.available() && permitted(userId, p)) return { provider: p, model: ref.slice(sep + 1) };
     }
-    const owner = usable.find((p) => p.models.includes(ref));
+    const owner = implicitUsable.find((p) => p.models.includes(ref));
     if (owner) return { provider: owner, model: ref };
   }
   // No model on the server itself: a model the user set up is better than nothing.
-  const first = usable[0] ?? userProvidersOf(userId).find((p) => p.available() && p.models.length);
+  const first = implicitUsable[0] ?? userProvidersOf(userId).find((p) => p.available() && p.models.length);
   if (!first && gate && userId) { const e = gate.none(userId); if (e) throw e; }
   if (!first) throw new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.");
   return { provider: first, model: first.models[0] };
@@ -172,7 +186,7 @@ export function modelLabel(ref: string, userId?: string | null): string {
 
 export function defaultModelRef(): string {
   if (process.env.DEFAULT_MODEL) return process.env.DEFAULT_MODEL;
-  const first = providers.find((p) => p.available()) ?? providers[0];
+  const first = providers.find((p) => p.available() && implicit(p)) ?? providers[0];
   return `${first.id}:${first.models[0]}`;
 }
 
@@ -190,5 +204,5 @@ export function modelAvailable(ref: string, userId?: string | null): boolean {
     const p = providers.find((x) => x.id === ref.slice(0, sep));
     return !!p && p.available() && permitted(userId, p);
   }
-  return providers.some((p) => p.available() && permitted(userId, p) && p.models.includes(ref));
+  return providers.some((p) => p.available() && implicit(p) && permitted(userId, p) && p.models.includes(ref));
 }

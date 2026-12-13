@@ -33,23 +33,33 @@ const SHOTS = process.env.TOUCH_SHOTS; // a folder: the test also saves phone sc
 before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
-  server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
+  server = await createServer({ root: ROOT, logLevel: "error", server: { host: "127.0.0.1", port: 0, strictPort: false } });
   await server.listen();
   base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
 /** The large view on a phone, the fake remote connected and drawn. */
-async function open({ viewer = "live", control = true, width = 390, height = 844, init = null } = {}) {
+/**
+ * The viewer on a phone. Opened in control mode a phone goes straight to full screen (ComputerViewer.tsx, lib/phoneFit.ts);
+ * most tests start from the page view, so that full screen is left first unless `phoneFull` keeps it.
+ */
+async function open({ viewer = "live", control = true, width = 390, height = 844, init = null, phoneFull = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "fr-FR", userAgent: ANDROID });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "networkidle" });
+  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "domcontentloaded", timeout: 90000 });
   if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 15000 });
   else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 15000 });
   await page.waitForTimeout(300);
+  if (control && !phoneFull && (await page.locator(".screen-frame.is-full").count())) {
+    await page.getByRole("button", { name: "Afficher les commandes" }).click();
+    await page.locator(".ts-float").getByRole("button", { name: "Quitter le plein écran" }).click();
+    await page.waitForFunction(() => !document.querySelector(".screen-frame.is-full"));
+    await page.waitForTimeout(200);
+  }
   const cdp = await ctx.newCDPSession(page);
   return { ctx, page, cdp, errors };
 }
@@ -392,15 +402,22 @@ test("a background tab pauses the stream, it comes back with the tab; closing th
 test("screenshot mode (no live stream): a tap clicks at the screenshot's pixel, a drag scrolls, a long press says there is no right click", { skip }, async () => {
   const { ctx, page, cdp } = await open({ viewer: "shot" });
   const calls = () => page.evaluate(() => window.__viewerCalls.filter((c) => c.path.endsWith("/screen/input")).map((c) => c.body));
-  await tap(cdp, await at(page, 160, 100));
-  await sleep(200);
+  // Full-screen exit can leave a moving screenshot. Wait for the real hit
+  // target and for the recorded input instead of guessing the runner speed.
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator(".viewer-shot:not(.is-full) .ts.is-control .ts-viewport").tap({ trial: true });
+  const point = await at(page, 160, 100);
+  await page.touchscreen.tap(point.x, point.y);
+  await page.waitForFunction(() => window.__viewerCalls.some(c => c.path.endsWith("/screen/input")), null, { timeout: 5000 });
   let c = await calls();
   assert.equal(c.length, 1);
   assert.equal(c[0].type, "click");
   near(c[0], { x: 160, y: 100 }, 1, "screenshot tap");
   await drag(cdp, await at(page, 160, 150), { ...(await at(page, 160, 150)), y: (await at(page, 160, 150)).y - 100 });
-  await sleep(300);
+  await page.waitForFunction(() => window.__viewerCalls.some(c => c.path.endsWith("/screen/input") && c.body.type === "scroll"), null, { timeout: 5000 });
+  await sleep(300); // allow the wheel queue to drain before checking the long press
   c = await calls();
+  assert.equal(c.filter(call => call.type === "click").length, 1, "no delayed duplicate click");
   assert.equal(c.at(-1).type, "scroll");
   assert.ok(c.at(-1).dy > 0, "finger up: scroll down");
   const n = c.length;
@@ -438,6 +455,52 @@ test("taking control from watching keeps the live stream (the old stream's late 
   await ctx.close();
 });
 
+test("« Prendre la main » on a phone: straight to full screen, and the bot's screen is asked for the phone's size (upright)", { skip }, async () => {
+  const fits = (page) => page.evaluate(() => window.__viewerCalls.filter((c) => c.path.endsWith("/desktop/fit")).map((c) => c.body));
+  // Opened in control mode (the details panel's « Prendre la main »).
+  {
+    const { ctx, page } = await open({ phoneFull: true });
+    await page.waitForSelector(".screen-frame.is-full");
+    const frame = await page.evaluate(() => { const r = document.querySelector(".screen-frame.is-full").getBoundingClientRect(); return [r.width, r.height].map(Math.round); });
+    assert.deepEqual(frame, [390, 844], "the whole phone");
+    await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 4000 });
+    const [size] = await fits(page);
+    assert.equal(size.width, 390, "the phone's width");
+    assert.ok(size.height >= 800 && size.height <= 844 && size.height % 2 === 0, `the phone's height (${size.height})`);
+    await shot(page, "10-phone-takeover");
+    await ctx.close();
+  }
+  // From watching: the tap on « Prendre la main » carries the full screen.
+  {
+    const { ctx, page } = await open({ control: false });
+    assert.equal((await fits(page)).length, 0, "watching never resizes the bot's screen");
+    await page.locator(".viewer-foot").getByRole("button", { name: "Prendre la main" }).click();
+    await page.waitForSelector(".screen-frame.is-full");
+    await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 5000 });
+    assert.equal((await fits(page))[0].width, 390);
+    await ctx.close();
+  }
+});
+
+test("an older computer (made before the screen could change size): said over the screen, restarted in one tap, then the phone size is asked again", { skip }, async () => {
+  const { ctx, page, errors } = await open({ phoneFull: true, init: () => { window.__fitAnswer = { ok: false, reason: "outdated" }; } });
+  await page.waitForSelector(".screen-frame.is-full");
+  const notice = page.locator(".ts-notice");
+  await notice.waitFor({ timeout: 5000 });
+  assert.match(await notice.textContent(), /avant la dernière mise à jour/);
+  await shot(page, "11-old-computer");
+  const box = await notice.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, "within the phone");
+  await page.evaluate(() => { delete window.__fitAnswer; window.__viewerCalls.length = 0; });
+  await notice.getByRole("button", { name: "Redémarrer l’ordinateur" }).click();
+  await page.waitForFunction(() => window.__viewerCalls.some((c) => c.path.endsWith("/desktop/fit")), null, { timeout: 15000 });
+  const order = await page.evaluate(() => window.__viewerCalls.map((c) => c.path.split("/").pop()).filter((p) => p === "sleep" || p === "wake" || p === "fit"));
+  assert.deepEqual(order.slice(0, 3), ["sleep", "wake", "fit"], "put to sleep, woken (made again from the new image), then the phone size");
+  assert.equal(await notice.count(), 0, "the notice is gone");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("accessibility of the viewer on a phone (the same audit as check:a11y): watching, driving, keys bar, full screen, screenshot mode", { skip }, async () => {
   const { pageAudit } = await import("./a11y-rules.mjs");
   const found = [];
@@ -459,7 +522,7 @@ test("accessibility of the viewer on a phone (the same audit as check:a11y): wat
 let dockerWhy = "";
 try { execFileSync("docker", ["image", "inspect", "sklubot-desktop"], { stdio: "ignore", timeout: 10000 }); } catch { dockerWhy = "Docker or the sklubot-desktop image (npm run computer:build) is not available"; }
 
-test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || dockerWhy || false, timeout: 120000 }, async () => {
+test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || mustRun("SKLUBOT_REQUIRE_DOCKER", dockerWhy), timeout: 120000 }, async () => {
   const name = `sk-touch-${process.pid}`;
   execFileSync("docker", ["run", "-d", "--rm", "--name", name, "--init", "--shm-size", "256m", "sklubot-desktop"], { stdio: "ignore", timeout: 60000 });
   const { WebSocketServer } = await import("ws");
@@ -474,7 +537,24 @@ test("a real bot computer (Docker): a tap, at fit and at real size, puts the rem
   const port = wss.address().port;
   const where = () => { const m = /x:(\d+) y:(\d+)/.exec(execFileSync("docker", ["exec", name, "sh", "-c", "DISPLAY=:1 xdotool getmouselocation"], { encoding: "utf8" })); return { x: Number(m[1]), y: Number(m[2]) }; };
   try {
-    for (let i = 0; i < 60; i++) { try { execFileSync("docker", ["exec", name, "sh", "-c", "xdpyinfo -display :1 >/dev/null"], { stdio: "ignore" }); break; } catch { await sleep(250); } }
+    // X may already accept xdpyinfo while the VNC server is still starting. Wait for
+    // a real RFB greeting from the same relay the viewer uses, not just for X.
+    const ready = `
+import subprocess, time, sys
+end = time.monotonic() + 20
+while time.monotonic() < end:
+    if subprocess.run(["xdpyinfo", "-display", ":1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        with subprocess.Popen(["timeout", "5", "/opt/sklubot/screen-relay.sh", "control"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as relay:
+            try:
+                banner = relay.stdout.read(12)
+                if banner.startswith(b"RFB ") and len(banner) == 12:
+                    sys.exit(0)
+            finally:
+                relay.terminate()
+    time.sleep(0.25)
+sys.exit("desktop did not return an RFB greeting on display :1")
+`;
+    execFileSync("docker", ["exec", name, "python3", "-c", ready], { timeout: 28000 });
     const { ctx, page, cdp, errors } = await open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
     await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 30000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).

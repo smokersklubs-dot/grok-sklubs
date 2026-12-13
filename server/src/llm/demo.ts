@@ -1,5 +1,5 @@
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "./types.js";
-import { demoVideoTechnique } from "../studiotechniques.js";
+import { amethystDraft, demoVideoTechnique } from "../studiotechniques.js";
 
 /** The demo answers in French when the prompt's language line names French (agent/nodguidance.ts languageLine: "(now: French)" or "(none yet: use French)"). */
 const demoFrench = (system: string) => /\((?:now: French|none yet: use French)\)|Write to the user in French/.test(system);
@@ -20,6 +20,11 @@ function plan(text: string, has: (name: string) => boolean): Block[] | null {
   const video = /^(?:cr[ée]+(?:r)?|fais(?:-moi)?|monte|g[ée]n[èe]re|je veux cr[ée]+r?|create|make|produce)\s+(?:(?:moi|une?|ma|mon|a|an|my)\s+){0,2}(?:vid[ée]o|montage|clip|video)\b[\s:,-]*(.*)$/iu.exec(text.trim());
   if (video) {
     const title = (video[1] || "Studio vidéo").slice(0,110);
+    if (demoVideoTechnique(video[1]) === "amethyst") {
+      const body = (quoted || video[1]).replace(/^(?:(?:en|style|façon)\s+)?am[ée]thyste?\b[\s:,–-]*/iu, "").trim() || "Amethyst";
+      const draft = amethystDraft(body);
+      return draft ? call("video_studio_create", draft) : null;
+    }
     return call("video_studio_create",{title,scenes:[{text:title,seconds:4,style:"editorial",technique:demoVideoTechnique(video[1])}]});
   }
   // The user's own computer (Sklubot Relais): "look at my screen", "run "ls" on my computer", "click 200 120 on my computer".

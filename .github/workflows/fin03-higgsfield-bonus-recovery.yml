@@ -1,0 +1,34 @@
+name: FIN03 Higgsfield original heart bonus recovery
+on:
+  push:
+    branches: [qualification/fin03-higgsfield-original-loops]
+    paths: ['.github/workflows/fin03-higgsfield-bonus-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Recover original 18 bonus moods without regeneration
+        run: node scripts/companions/recover-higgsfield-loops.mjs coeur-menthe "$RUNNER_TEMP/fin03-original-coeur-menthe-bonus" --bonus
+      - name: Verify release checkout untouched
+        if: always()
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=normal)"
+      - name: Archive original GIFs and candidate WebP pairs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-original-coeur-menthe-bonus
+          path: ${{ runner.temp }}/fin03-original-coeur-menthe-bonus/
+          if-no-files-found: warn
+          retention-days: 7

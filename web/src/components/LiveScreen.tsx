@@ -73,9 +73,15 @@ export function LiveScreen({ botId, control, label, onConnect, onClose, onClient
     // A stream this effect closes itself (the view closed, watch ↔ control, the background pause) is not a drop: noVNC
     // reports its "disconnect" later, when the parent already waits for the next stream, which would then count as one
     // that never opened and fall back to screenshots (seen when taking control from watching, touch-screen.test.mjs).
-    let quiet = false;
-    rfb.addEventListener("disconnect", () => { if (quiet) return; handlers.current.onClient?.(null); handlers.current.onClose?.(); });
-    return () => { quiet = true; handlers.current.onClient?.(null); try { rfb.disconnect(); } catch { /* already closed */ } };
+    let quiet = false, gone = false;
+    rfb.addEventListener("disconnect", () => { gone = true; if (quiet) return; handlers.current.onClient?.(null); handlers.current.onClose?.(); });
+    // noVNC skips a resize back to the size its box had when the picture last changed size (RFB._clientHasExpectedSize,
+    // lib/rfb.js), so full screen → page → full screen again left the picture small. Setting scaleViewport again redraws it
+    // at the box's size (the setter calls _updateScale), once per frame at most.
+    let raf = 0;
+    const rescale = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!gone) rfb.scaleViewport = true; }); });
+    rescale.observe(box.current);
+    return () => { quiet = true; gone = true; rescale.disconnect(); cancelAnimationFrame(raf); handlers.current.onClient?.(null); try { rfb.disconnect(); } catch { /* already closed */ } };
   }, [botId, control, paused]);
 
   return <div className={`live-screen ${control ? "is-control" : ""}`} ref={box} role="img" aria-label={label} />;

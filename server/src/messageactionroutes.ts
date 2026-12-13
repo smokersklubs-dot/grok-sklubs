@@ -3,21 +3,23 @@ import { enqueue, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { branchAt, checkRegenerate, editedText, editMessage, EditError, REGENERATE_TEXT } from "./agent/editmessage.js";
 import { settleUndoRow, undoChange } from "./agent/undoable.js";
 import { cancelHold } from "./native/sendhold.js";
-import { fail } from "./routeinput.js";
+import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
+import { body as json, fail } from "./routeinput.js";
 import { rows, type BotRecord, type UserRecord } from "./store.js";
 
 /** Message actions in the chat (backlog A-FAIRE L136 rest, L98): edit, write again, branch, and « Annuler » on a change. */
 export function registerMessageActions<E extends { Variables: { user: UserRecord } }>(api: Hono<E>, ownAgent: (c: Context<E>) => BotRecord) {
   const busy = (bot: BotRecord) => (thread: number) => runningThreads(bot.id).includes(thread);
   const guard = <T>(run: () => T): T => { try { return run(); } catch (err) { if (err instanceof EditError) return fail(err.status, err.message); throw err; } };
-  const json = async (c: Context<E>) => (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
 
   /** Edit one of your messages: a new version below it, the old one kept and marked; the bot answers the new version. */
   api.post("/bots/:id/rows/:seq/edit", async (c) => {
     const bot = ownAgent(c);
-    const text = String((await json(c)).text ?? "");
-    const done = guard(() => editMessage(bot, Number(c.req.param("seq")), text, busy(bot)));
-    submitUserMessage(bot, editedText(done.old, done.row.body.kind === "message" ? done.row.body.text : text), false, [], undefined, done.thread);
+    const user = c.get("user");
+    const screened = screenSecrets(String((await json(c)).text ?? ""), user.locale);
+    const done = guard(() => editMessage(bot, Number(c.req.param("seq")), screened.text, busy(bot)));
+    if (screened.secrets.length) holdAndOffer(bot, user.id, screened.secrets, done.thread);
+    submitUserMessage(bot, editedText(done.old, done.row.body.kind === "message" ? done.row.body.text : screened.text), false, [], undefined, done.thread);
     return c.json({ row: done.row });
   });
   /** Write the latest reply again: a new version below the old one. */

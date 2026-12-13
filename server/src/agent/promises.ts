@@ -16,6 +16,7 @@ export const MAX_PROMISE_NUDGES = 2;
 
 const PATTERNS: RegExp[] = [
   // French
+  /\bje\s+(?:vais\s+)?(?:relire|consulter|identifier|rep[ée]rer|rechercher|tester|ouvrir|comparer|terminer|finaliser|reprendre)\s+(?:le|la|les|ce|cette|ces|des|du|un|une|mes|tes|vos|mon|ton|votre|[çc]a)\b/i,
   /\bje\s+m['’](en|y)\s+(occupe|charge|mets|attaque)\b/i,
   /\bje\s+(vais|m['’]en vais)\s+(m['’]en\s+occuper|le\s+faire|la\s+faire|les\s+faire|faire|chercher|regarder|vérifier|verifier|lancer|récupérer|recuperer|continuer|préparer|preparer|envoyer|creuser|analyser|rédiger|rediger|commencer)\b/i,
   /\bje\s+(continue|poursuis|reprends|lance|m['’]y\s+remets)\s*(\?|…|\.\.\.)/i,
@@ -55,9 +56,9 @@ export function endsOnPromise(said: string, o: { workedThisTurn?: boolean } = {}
 const nudges = new WeakMap<object, number>();
 
 /** Work the bot was asked to do (by its owner, a member, the Bot API, a routine, or a bot that waits for the answer). */
-function isWork(turn: Pick<Turn, "origin" | "ask" | "goalId" | "waitsUser">): boolean {
+function isWork(turn: Pick<Turn, "origin" | "ask" | "goalId" | "waitsUser" | "scheduledWork">): boolean {
   if (turn.goalId || turn.waitsUser) return false;
-  return !!turn.ask || ["user", "api", "member", "routine", "resume"].includes(turn.origin ?? "");
+  return !!turn.ask || !!turn.scheduledWork || ["user", "api", "member", "routine", "resume"].includes(turn.origin ?? "");
 }
 
 const NUDGE = "[System: your last reply announced work (or asked whether to go on) but you did not call any tool, so nothing was done. Do the work now with your tools, in this turn — the user asked for it. If you truly cannot do it, say plainly what blocks you and what you need. Do not announce it again.]";

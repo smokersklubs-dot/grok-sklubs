@@ -396,6 +396,32 @@ test("subscription tools: only for their own account — never started by a work
   assert.equal((await owner("PUT", "/admin/settings", { subscriptionEngines: true })).status, 200);
 });
 
+test("plan switches (Spec 09 V1-002): shared bots on and meetings off by default, the operator turns them per plan", async () => {
+  const plan = (await owner("GET", "/admin/plans")).json.plans.find((p: any) => p.id === "free");
+  assert.equal(plan.sharedAgents, true);
+  assert.equal(plan.meetings, false, "meetings are off unless the operator turns them on");
+  const ws = (await free("POST", "/workspaces", { name: "Free team" })).json.workspace.id;
+  assert.equal((await free("PUT", `/bots/${ids.freeBot}/share`, { workspaceId: ws, access: "all" })).status, 200);
+  const off = await owner("PUT", "/admin/plans/free", { sharedAgents: false });
+  assert.equal(off.status, 200);
+  assert.equal(off.json.plans.find((p: any) => p.id === "free").sharedAgents, false);
+  const refused = await free("PUT", `/bots/${ids.freeBot}/share`, { workspaceId: ws, access: "all" });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.json.code, "plan_feature");
+  assert.match(refused.json.error, /Ton offre ne comprend pas le partage de bots/);
+  assert.equal(hosted.planAllows(ids.owner, "sharedAgents"), true, "never limits an operator");
+  // Meetings: refused on the plan until the operator turns them on.
+  assert.equal(hosted.planAllows(ids.free, "meetings"), false);
+  assert.throws(() => hosted.requirePlanFeature(ids.free, "meetings"), (e: any) => e.name === "HostedError" && e.status === 403);
+  assert.equal(hosted.planAllows(ids.owner, "meetings"), true);
+  assert.equal((await owner("PUT", "/admin/plans/free", { meetings: true, sharedAgents: true })).status, 200);
+  assert.equal(hosted.planAllows(ids.free, "meetings"), true);
+  assert.equal(hosted.planAllows(ids.free, "sharedAgents"), true);
+  const page = await site.request("/tarifs");
+  assert.match(await page.text(), /Tes bots rejoignent tes réunions en visio/);
+  assert.equal((await owner("PUT", "/admin/plans/free", { meetings: false })).status, 200);
+});
+
 test("administration: operators only (404 for anyone else), every action logged, the owner alone names operators", async () => {
   for (const [m, u] of [["GET", "/admin/overview"], ["GET", "/admin/customers"], ["PUT", `/admin/customers/${ids.free}/plan`], ["POST", "/admin/plans"], ["PUT", "/admin/settings"]] as const)
     assert.equal((await free(m, u, {})).status, 404, `${m} ${u}`);

@@ -1,0 +1,13 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import {compileGraphic,parseGraphic} from "../src/creative-graphic.js";
+import {gameDeck,memoryGameProject,parseGameSpec} from "../src/creative-game.js";
+import {compileReactArtifact} from "../src/reactartifact-compiler.js";
+const graphic={version:1,title:"Synthetic",width:320,height:240,background:"#ffffff",shapes:[{kind:"rect",x:10,y:10,width:100,height:100,color:"#123456"},{kind:"circle",cx:160,cy:100,r:40,color:"#ff0000"},{kind:"text",x:20,y:200,size:20,text:"<script>test & data</script>",color:"#112233"}]};
+test("valid geometry and escaped text",()=>{const r=compileGraphic(graphic);assert.deepEqual(r.graphic,graphic);assert.match(r.svg,/&lt;script&gt;/);assert.doesNotMatch(r.svg,/<script>/);});
+test("reject arbitrary shapes, URLs, oversized inputs and handlers",()=>{for(const shape of [{...graphic.shapes[0],x:300},{...graphic.shapes[0],color:"url(https://example.com)"},{...graphic.shapes[0],onClick:"x"},{kind:"image",src:"https://example.com"}])assert.throws(()=>parseGraphic({...graphic,shapes:[shape]}));assert.throws(()=>parseGraphic({...graphic,width:2049}));assert.throws(()=>parseGraphic({...graphic,shapes:Array(101).fill(graphic.shapes[0])}));});
+test("real local PNG rendering has exact dimensions",async()=>{const buf=await sharp(Buffer.from(compileGraphic(graphic).svg),{limitInputPixels:2048*2048,failOn:"error"}).png().toBuffer();const m=await sharp(buf).metadata();assert.equal(m.format,"png");assert.equal(m.width,320);assert.equal(m.height,240);});
+test("deterministic deck contains two cards of each kind",()=>{const deck=gameDeck(12,42);assert.equal(deck.length,24);assert.deepEqual(deck,gameDeck(12,42));for(let i=0;i<12;i++)assert.equal(deck.filter(x=>x===i).length,2);});
+test("game configuration does not accept paths, commands or out of range values",()=>{const spec={title:"Memory",pairs:4,theme:"ocean",seed:3};for(const bad of [{...spec,pairs:100},{...spec,theme:"url(evil)"},{...spec,seed:-1},{...spec,command:"run"}])assert.throws(()=>parseGameSpec(bad));});
+test("fixed game template compiles through existing artifact compiler",async()=>{const input=memoryGameProject({title:"Memory <script> test",pairs:4,theme:"violet",seed:3});assert.equal(input.project.files.length,2);const compiled=await compileReactArtifact(input.project,input.title);assert.ok(compiled.html.includes("All pairs found!"));assert.ok(compiled.html.length>1000);});

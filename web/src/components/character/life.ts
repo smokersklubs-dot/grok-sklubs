@@ -200,7 +200,7 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
     const m = mouth.current;
     const sq = squash.current;
     const el = root.current;
-    if (!speaking || !el) return;
+    if (!speaking || !el || calm) return;
     const waves = family === "dots" && m ? [...m.querySelectorAll<HTMLElement>(".dt-w")] : [];
     const last = new Map<HTMLElement, string>();
     const set = (node: HTMLElement | null | undefined, prop: "transform" | "opacity", value: string) => {
@@ -246,7 +246,8 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
     let v = 0, b = 0;
     const stop = onFrame((time, dt) => {
       if (isAway(el)) return;
-      const raw = Math.max(0, Math.min(1, live()));
+      const sample = live();
+      const raw = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0;
       v = envelope(v, raw, dt, 18, 80);
       b = envelope(b, raw, dt, 60, 220);
       apply(v, b, time);

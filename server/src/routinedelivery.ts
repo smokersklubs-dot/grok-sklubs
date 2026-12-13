@@ -6,7 +6,7 @@
  * Destination, per routine:
  *   thread   (default) the run works in its own thread, its result on the message in the chat;
  *   chat     the run works in the main chat (routineoptions.ts announce "chat");
- *   telegram / slack / discord   the result is also sent to the owner's private chat with the bot on that service;
+ *   telegram / slack / discord / matrix / signal   the result is also sent to the owner's private chat with the bot on that service;
  *   group    the result is posted in a group the owner turned on (a Slack channel, a Discord channel, a Telegram group);
  *   file     the result is written as a Markdown file in the bot's library (folder « routines »);
  *   webhook  the result is sent to one of the bot's own outgoing webhooks (signed like the others, outwebhooks.ts);
@@ -32,7 +32,7 @@ import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { onRunEnded, routines, type RoutineRecord } from "./routines.js";
 import { routineOptions, setRoutineOptions } from "./routineoptions.js";
-import { groups, groupSinkFor } from "./channelgroups.js";
+import { groups, groupSinkFor } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js";
 import { channelStore } from "./channelstore.js";
 import { storeBytes } from "./computer.js";
 import { queueAutomationEvent } from "./outwebhooks.js";
@@ -41,10 +41,10 @@ import type { Irreversible } from "./agent/irreversible.js";
 
 q.run("CREATE TABLE IF NOT EXISTS routine_delivery (routine_id TEXT PRIMARY KEY, dest TEXT NOT NULL DEFAULT 'thread', target TEXT NOT NULL DEFAULT '', read_only INTEGER NOT NULL DEFAULT 0)");
 
-export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "group", "file", "webhook", "none"] as const;
+export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "group", "file", "webhook", "none"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 export interface RoutineDelivery { dest: Destination; target: string; readOnly: boolean }
-export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
+export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
 
 export function deliveryOf(routineId: string): RoutineDelivery {
   const r = q.get<{ dest: string; target: string; read_only: number }>("SELECT dest, target, read_only FROM routine_delivery WHERE routine_id = ?", routineId);
@@ -66,8 +66,10 @@ export function phonesWanted(runId: string | undefined): boolean {
 export function choicesFor(bot: BotRecord): DeliveryChoices {
   const slack = channelStore.info<{ ownerId?: string | null }>(bot.id, "slack");
   const discord = channelStore.info<{ ownerId?: string | null }>(bot.id, "discord");
+  const matrix = channelStore.info<{ ownerId?: string | null }>(bot.id, "matrix");
+  const signal = channelStore.info<{ ownerDm?: string | null }>(bot.id, "signal");
   return {
-    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId,
+    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId, matrix: !!matrix?.ownerId, signal: !!signal?.ownerDm,
     groups: groups.list(bot.id).filter((g) => g.status === "allowed").map((g) => ({ id: g.id, label: `${g.name || g.chatId} (${g.channel})` })),
     webhooks: q.all<{ id: string; url: string }>("SELECT id, url FROM bot_webhooks WHERE bot_id = ? AND user_id = ? AND active = 1", bot.id, bot.userId).map((w) => ({ id: w.id, label: hostOf(w.url) })),
   };
@@ -85,7 +87,7 @@ export function setDelivery(r: RoutineRecord, patch: { dest?: unknown; target?: 
   if (!dest) throw new DeliveryError(tr(locale, "Unknown destination."));
   let target = patch.target === undefined && dest === cur.dest ? cur.target : String(patch.target ?? "").trim();
   const c = choicesFor(bot);
-  if ((dest === "telegram" || dest === "slack" || dest === "discord") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
+  if ((dest === "telegram" || dest === "slack" || dest === "discord" || dest === "matrix" || dest === "signal") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
   if (dest === "group" && !c.groups.some((g) => g.id === target)) throw new DeliveryError(tr(locale, "Choose one of the groups you turned on for this bot."));
   if (dest === "webhook" && !c.webhooks.some((w) => w.id === target)) throw new DeliveryError(tr(locale, "Choose one of this bot's outgoing webhooks."));
   if (dest !== "group" && dest !== "webhook") target = "";
@@ -125,11 +127,13 @@ export async function deliverResult(r: RoutineRecord, status: string, note: stri
     if (d.dest === "telegram") { const { send } = await import("./telegram.js"); if (!(await send(bot, text)).length) throw new Error("Telegram"); }
     else if (d.dest === "slack") { const { slack } = await import("./slack.js"); if (!(await slack.toOwner(bot, text))) throw new Error("Slack"); }
     else if (d.dest === "discord") { const { discord } = await import("./discord.js"); if (!(await discord.toOwner(bot, text))) throw new Error("Discord"); }
+    else if (d.dest === "matrix") { const { matrix } = await import("./matrix.js"); if (!(await matrix.toOwner(bot, text))) throw new Error("Matrix"); }
+    else if (d.dest === "signal") { const { signal } = await import("./signal.js"); if (!(await signal.toOwner(bot, text))) throw new Error("Signal"); }
     else if (d.dest === "group") {
       const g = groups.byId(bot.id, d.target);
       const sink = g && g.status === "allowed" ? groupSinkFor(bot, g) : null;
       if (!sink) throw new Error("group");
-      await sink.text(text);
+      await guardGroupPost(bot, g!, text, (t) => sink.text(t), "routine"); // V1-062 (audiencecheck.ts): held for the owner when it may show private information
     } else if (d.dest === "file") {
       const day = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
       const slug = r.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "routine";

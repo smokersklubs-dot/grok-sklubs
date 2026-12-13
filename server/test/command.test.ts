@@ -234,3 +234,153 @@ test("the answer is cached briefly, so polls and bursts of events cost one build
   assert.equal(second.generatedAt, first.generatedAt);
   assert.equal(card((await view("a")).v, id.cid).mission?.title, "Fresh task");
 });
+
+
+test("Chief of Staff reuses sections and board roles, isolates departments and excludes private agents", async () => {
+  const { setPrivateBot } = await import("../src/agent/privatebots.js");
+  const { roles } = await import("../src/workboardroles.js");
+  const { board } = await import("../src/workboard.js");
+  const dept = (await call("a", "POST", "/sections", { name: "Engineering" })).json.section;
+  assert.ok(dept?.id);
+  bots.patch(id.ada, { sectionId: dept.id });
+  bots.patch(id.bea, { sectionId: dept.id });
+  roles.set(userA, "lead", { botId: id.ada });
+  const result = await call("a", "PUT", `/command/departments/${dept.id}/lead`, { botId: id.ada });
+  assert.equal(result.status, 200, result.text);
+  assert.equal(result.json.chiefId, id.ada);
+  assert.equal(result.json.departments.find((d: any) => d.id === dept.id).leadId, id.ada);
+  assert.deepEqual(result.json.departments.find((d: any) => d.id === dept.id).memberIds.sort(), [id.ada,id.bea].sort());
+  assert.equal(result.json.executionAuthorized,false);
+  assert.equal(result.json.resourceGuardian.status,"not-connected");
+  const task = board.create(userA,{title:"Chief test",botId:id.bea,priority:1}).task;
+  try {
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.cid})).status,404);
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.bobBot})).status,404);
+    assert.equal((await call("b","PUT",`/command/departments/${dept.id}/lead`,{botId:id.bobBot})).status,404);
+    const stranger = await call("b","GET","/command/chief-of-staff");
+    assert.equal(stranger.status,200);
+    assert.ok(!stranger.text.includes(dept.id)&&!stranger.text.includes(id.ada));
+    const viewer = await call("v","GET","/command/chief-of-staff");
+    assert.equal(viewer.status,200);
+    assert.ok(!viewer.text.includes(id.ada));
+    const read = await call("a","GET","/command/chief-of-staff");
+    assert.ok(read.json.members.find((m:any)=>m.id===id.bea).work.boardWaiting>=1);
+    setPrivateBot(bots.byId(id.ada)!,true);
+    const privateView = await call("a","GET","/command/chief-of-staff");
+    assert.equal(privateView.json.chiefId,null);
+    assert.equal(privateView.json.departments.find((d:any)=>d.id===dept.id).leadId,null);
+    assert.ok(!privateView.text.includes(id.ada));
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.ada})).status,404);
+    setPrivateBot(bots.byId(id.ada)!,false);
+    bots.patch(id.ada,{sectionId:null});
+    const moved = await call("a","GET","/command/chief-of-staff");
+    assert.equal(moved.json.departments.find((d:any)=>d.id===dept.id).leadId,null);
+    assert.equal((await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:null})).status,200);
+  } finally {
+    setPrivateBot(bots.byId(id.ada)!,false);
+    board.remove(userA,task.id);
+    await call("a","DELETE",`/sections/${dept.id}`);
+    roles.set(userA,"lead",{botId:null});
+  }
+});
+
+
+test("strategic objectives persist, report deadlines, and delegate only one native draft",async()=>{
+ const {setPrivateBot}=await import("../src/agent/privatebots.js");
+ const dept=(await call("a","POST","/sections",{name:"Strategy test"})).json.section;
+ bots.patch(id.ada,{sectionId:dept.id});bots.patch(id.bea,{sectionId:dept.id});
+ await call("a","PUT",`/command/departments/${dept.id}/lead`,{botId:id.ada});
+ const url="/command/objectives";
+ const created=await call("a","POST",url,{title:"Strategic test",brief:"Prepare verified deliverables",priority:1,deadline:Date.now()-1000,sectionId:dept.id});
+ assert.equal(created.status,201,created.text);
+ const o=created.json,one=url+"/"+o.id;
+ assert.equal(o.status,"draft");assert.equal(o.overdue,true);
+ assert.equal(o.executionAuthorized,false);
+ assert.equal((await call("b","GET",url)).json.objectives.length,0);
+ assert.equal((await call("b","PATCH",one,{priority:2})).status,404);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.bea})).status,409);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.bobBot})).status,404);
+ setPrivateBot(bots.byId(id.ada)!,true);
+ assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.ada})).status,404);
+ setPrivateBot(bots.byId(id.ada)!,false);
+ const draft=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(draft.status,200,draft.text);
+ assert.equal(draft.json.status,"proposed");assert.ok(draft.json.chantierId);
+ const replay=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(replay.json.chantierId,draft.json.chantierId);
+ assert.equal(replay.json.history.filter((e:any)=>e.action==="native-draft-created").length,1);
+ const ch=await call("a","GET","/chantiers/"+draft.json.chantierId);
+ assert.equal(ch.json.chantier.status,"proposed");assert.equal(ch.json.tasks.length,0);
+ assert.equal((await call("a","PATCH",one,{brief:"Different scope"})).status,409);
+ const changed=await call("a","PATCH",one,{priority:2,deadline:null});
+ assert.equal(changed.json.overdue,false);assert.equal(changed.json.priority,2);
+ assert.equal(changed.json.history[0].action,"updated");
+ const report=await call("a","GET",url);
+ assert.ok(report.json.objectives.some((x:any)=>x.id===o.id));
+ assert.ok(report.json.report.waitingOwner>=1);
+ const {chantiers}=await import("../src/chantiers.js");
+ const {plannerPrompt}=await import("../src/chantierplanner.js");
+ const {articleCardsPlan}=await import("../src/chantierexample.js");
+ const plan=articleCardsPlan({research:id.ada,build:id.bea,review:id.cid});
+ plan.unknowns=plan.unknowns.map(x=>({...x,answer:"12"}));
+ setPrivateBot(bots.byId(id.bea)!,true);
+ const prompt=JSON.parse(plannerPrompt(chantiers.owned(userA,draft.json.chantierId)!));
+ assert.ok(!prompt.team.some((x:any)=>x.id===id.bea));
+ assert.deepEqual(prompt.lessons,[]);
+ const refused=await call("a","POST","/chantiers/"+draft.json.chantierId+"/approve",{plan});
+ assert.equal(refused.status,400,refused.text);
+ assert.ok(refused.json.problems.some((x:string)=>x.includes("non-private")));
+ setPrivateBot(bots.byId(id.bea)!,false);
+ setPrivateBot(bots.byId(id.ada)!,true);
+ const restricted=await call("a","GET",url);
+ assert.equal(restricted.json.objectives.find((x:any)=>x.id===o.id).status,"unavailable");
+ assert.equal(restricted.json.objectives.find((x:any)=>x.id===o.id).chantierId,null);
+ setPrivateBot(bots.byId(id.ada)!,false);
+ await call("a","DELETE",`/sections/${dept.id}`);
+});
+
+
+test("strategic objective never recreates a deleted native project implicitly",async()=>{
+ const url="/command/objectives";
+ const created=await call("a","POST",url,{title:"Deleted project guard",brief:"Prepare an isolated draft"});
+ assert.equal(created.status,201,created.text);
+ const idObjective=created.json.id,one=url+"/"+idObjective;
+ const draft=await call("a","POST",one+"/draft",{plannerBotId:id.ada});
+ assert.equal(draft.status,200,draft.text);
+ assert.ok(draft.json.chantierId);
+ try {
+  // Simulate native project removal; the objective FK is ON DELETE SET NULL.
+  q.run("DELETE FROM chantiers WHERE id=?",draft.json.chantierId);
+  const stored=q.get<{chantier_id:string|null}>("SELECT chantier_id FROM chief_objectives WHERE id=?",idObjective);
+  assert.equal(stored?.chantier_id,null);
+  const report=await call("a","GET",url);
+  const objective=report.json.objectives.find((o:any)=>o.id===idObjective);
+  assert.equal(objective.status,"unavailable");assert.equal(objective.chantierId,null);
+  assert.ok(report.json.report.unavailable>=1);
+  assert.equal((await call("a","PATCH",one,{brief:"Change scope"})).status,409);
+  assert.equal((await call("a","POST",one+"/draft",{plannerBotId:id.ada})).status,409);
+  assert.equal((await call("b","POST",one+"/draft",{plannerBotId:id.bobBot})).status,404);
+  const events=q.get<{n:number}>("SELECT COUNT(*) AS n FROM chief_objective_events WHERE objective_id=? AND action='native-draft-created'",idObjective);
+  assert.equal(events?.n,1);
+ } finally {
+  q.run("DELETE FROM chief_objectives WHERE id=?",idObjective);
+ }
+});
+
+test("command link direction and bounded history reflect the latest reciprocal exchanges", async () => {
+  const ada = bots.byId(id.ada)!, bea = bots.byId(id.bea)!;
+  const at = Date.now();
+  for(let i=0;i<5;i++){
+    const row = rows.append(bea,{kind:"message",role:"user",text:"direction request "+i,origin:{kind:"bot",id:ada.id,name:ada.name}});
+    ins("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",at-100-i,bea.id,bea.generation,row.seq);
+  }
+  const reply=rows.append(ada,{kind:"message",role:"user",text:"direction latest reply",origin:{kind:"bot",id:bea.id,name:bea.name}});
+  ins("UPDATE rows SET created_at = ? WHERE bot_id = ? AND generation = ? AND seq = ?",at,ada.id,ada.generation,reply.seq);
+  const {v}=await view("a");
+  const link=v.links.find(l=>l.kind==="message" && [l.from,l.to].includes(ada.id) && [l.from,l.to].includes(bea.id))!;
+  assert.ok(link);
+  assert.deepEqual([link.from,link.to,link.lastAt],[bea.id,ada.id,at]);
+  assert.equal(link.exchange[0].text,"direction latest reply");
+  assert.equal(link.exchange.length,4);
+  assert.ok(link.exchange.every((m,i,a)=>i===0||a[i-1].at>=m.at));
+});

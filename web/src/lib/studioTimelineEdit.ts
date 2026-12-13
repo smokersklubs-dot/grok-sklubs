@@ -210,7 +210,7 @@ export function setKey(s: Story, id: string, time: number, pose: Pose): Story {
     const at = keys.findIndex(k => Math.abs(k.t - t) < FRAME / 2 + 1e-9);
     if (at < 0 && keys.length >= MAX_KEYS) return c;
     const now = clipPose(c, t);
-    const key: StudioClipKey = at >= 0 ? { ...keys[at], ...pose } : { t: round(t), x: now.x, y: now.y, scale: now.scale, opacity: now.opacity, ...pose };
+    const key: StudioClipKey = at >= 0 ? { ...keys[at], ...pose } : { t: round(t), x: now.x, y: now.y, scale: now.scale, opacity: now.opacity, rotation: now.rotation, ...pose };
     const list = at >= 0 ? keys.map((k, i) => i === at ? key : k) : [...keys, key].sort((a, b) => a.t - b.t);
     return { ...c, keys: list };
   }) };
@@ -222,6 +222,6 @@ export function removeKey(s: Story, id: string, t: number): Story {
     if (keys.length) return { ...c, keys };
     // The last step goes: the layer keeps the values it had there.
     const { keys: _k, ...rest } = c, last = c.keys[0];
-    return { ...rest, x: last.x ?? rest.x, y: last.y ?? rest.y, scale: last.scale ?? rest.scale, opacity: last.opacity ?? rest.opacity };
+    return { ...rest, x: last.x ?? rest.x, y: last.y ?? rest.y, scale: last.scale ?? rest.scale, opacity: last.opacity ?? rest.opacity, rotation: last.rotation ?? rest.rotation };
   }) };
 }

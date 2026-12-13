@@ -1,0 +1,16 @@
+/* Relays between bots and people to call, under a Slack / Discord group (GroupRelays.tsx). */
+.group-relays { flex-basis: 100%; min-width: 0; margin-top: 4px; }
+.group-relays-sub { margin: 10px 0 4px; font-size: 13px; font-weight: 650; color: var(--text-2); }
+.group-relays-chains, .group-relays-hops { list-style: none; margin: 0; padding: 0; }
+.group-relays-chain { padding: 8px 10px; margin: 0 0 6px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+.group-relays-ask { margin: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
+.group-relays-hop { padding: 4px 0 4px 10px; border-left: 2px solid var(--border); margin-left: 2px; }
+.group-relays-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.group-relays-who { font-weight: 600; }
+.group-relays-note { margin: 2px 0 0; overflow-wrap: anywhere; }
+.group-relays-status.is-answered { color: var(--ok); background: var(--ok-soft); }
+.group-relays-status.is-held { color: var(--warn); background: var(--warn-soft); }
+.group-relays-ids { overflow-wrap: anywhere; }
+.group-relays-form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; margin-top: 8px; }
+.group-relays-form .btn { grid-column: 2; justify-self: start; }
+@media (max-width: 480px) { .group-relays-form { grid-template-columns: minmax(0, 1fr); gap: 4px; } .group-relays-form .btn { grid-column: 1; margin-top: 4px; } }

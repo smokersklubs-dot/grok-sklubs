@@ -68,6 +68,14 @@ function baseState(s: ReturnType<typeof useStore.getState>, botId: string): Char
   if (inCall && call.speaking) return "speaking";
   if (live?.running) return live.activity?.kind === "thinking" || !live.activity ? "thinking" : "working";
   if (inCall && !call.muted) return "listening";
+  // A persistent task can remain active between turns. Use only this bot's
+  // already-authorized store data, never inferred work or another account.
+  const bot = s.bots[botId];
+  if (bot && !bot.access) {
+    if (s.tasks?.some(t => t.botId === botId && t.state === "needs_input")) return "waiting";
+    if (bot.pause) return "sleeping";
+    if (s.tasks?.some(t => t.botId === botId && t.state === "working")) return "working";
+  }
   const c = s.computer;
   if (c && c.kind === "linux") {
     const d = c.desktops.find((x) => x.botId === botId);

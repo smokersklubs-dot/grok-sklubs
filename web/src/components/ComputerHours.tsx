@@ -1,8 +1,8 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
-import { ErrorNote } from "./ui";
+import { ErrorNote, Loading } from "./ui";
 
 /** Server computerhours.ts hoursView. */
 export interface ComputerHoursView { month: string; usedHours: number; capHours: number | null; ownCapHours: number | null; operatorCapHours: number | null; reached: boolean }
@@ -17,34 +17,52 @@ export function ComputerHoursBlock({ initial }: { initial?: ComputerHoursView })
   const kind = useStore((s) => s.computer?.kind);
   const tick = useStore((s) => s.usageTick);
   const [view, setView] = useState<ComputerHoursView | null>(initial ?? null);
-  const [value, setValue] = useState(initial?.ownCapHours != null ? String(initial.ownCapHours) : "");
+  const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!initial);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (initial || kind !== "linux") return;
-    let dead = false;
-    api<ComputerHoursView>("GET", "/usage/computer-hours").then((v) => { if (!dead) { setView(v); setValue(v.ownCapHours != null ? String(v.ownCapHours) : ""); } }, (e: unknown) => !dead && setError(errText(e)));
-    return () => { dead = true; };
-  }, [tick, kind, initial]);
+    if (initial || kind !== "linux" || busy) return;
+    const controller = new AbortController();
+    setLoading(true);
+    api<ComputerHoursView>("GET", "/usage/computer-hours", undefined, controller.signal).then((v) => {
+      if (!controller.signal.aborted && !saving.current) { setView(v); setReadError(null); }
+    }, (e: unknown) => { if (!controller.signal.aborted && !saving.current) setReadError(errText(e)); })
+      .finally(() => { if (!controller.signal.aborted && !saving.current) setLoading(false); });
+    return () => controller.abort();
+  }, [tick, kind, initial, retry, busy]);
   if (!initial && kind !== "linux") return null;
-  if (error && !view) return <ErrorNote>{error}</ErrorNote>;
-  if (!view) return null;
+  const recovery = <>
+    <ErrorNote>{readError}</ErrorNote>
+    {readError && <button type="button" className="btn btn-small" disabled={loading || busy} onClick={() => setRetry(n => n + 1)}>{t("common.tryAgain")}</button>}
+  </>;
+  if (!view) return <><h4 className="caps-subheading">{t("chours.heading")}</h4>{recovery}{loading && <Loading />}</>;
+  // The text being edited is independent of the last server snapshot.
+  const value = draft ?? (view.ownCapHours != null ? String(view.ownCapHours) : "");
   const pct = view.capHours ? Math.min(100, Math.round((view.usedHours / view.capHours) * 100)) : 0;
   const tone = view.reached ? "is-over" : pct >= 80 ? "is-warn" : "";
   const dirty = value !== (view.ownCapHours != null ? String(view.ownCapHours) : "");
+  const parsed = value.trim() === "" ? null : Number(value);
+  const valid = parsed === null || (Number.isFinite(parsed) && parsed >= 0 && parsed <= 744);
   const save = async () => {
-    setBusy(true); setError(null);
+    if (saving.current || !dirty || !valid) return;
+    saving.current = true;
+    setBusy(true); setError(null); setSaved(false);
     try {
-      const v = await api<ComputerHoursView>("PUT", "/usage/computer-hours", { hours: value === "" ? null : Number(value) });
-      setView(v); setValue(v.ownCapHours != null ? String(v.ownCapHours) : "");
+      const v = await api<ComputerHoursView>("PUT", "/usage/computer-hours", { hours: parsed });
+      setView(v); setDraft(null); setReadError(null);
       setSaved(true); window.setTimeout(() => setSaved(false), 1800);
-    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    } catch (e) { setError(errText(e)); } finally { saving.current = false; setBusy(false); }
   };
   const hours = (n: number) => t("chours.hours", { n: String(n).replace(".", t("chours.decimal")) });
   return (
     <section className="chours" aria-labelledby={`${id}h`}>
       <h4 className="caps-subheading" id={`${id}h`}>{t("chours.heading")}</h4>
+      {recovery}
       <div className="cap-meter">
         <div className="meter-head">
           <span>{t("chours.thisMonth")}</span>
@@ -56,11 +74,11 @@ export function ComputerHoursBlock({ initial }: { initial?: ComputerHoursView })
       <div className="chours-line">
         <label className="caps-line-label" htmlFor={`${id}v`}>{t("chours.cap")}</label>
         <div className="caps-line-limit">
-          <input id={`${id}v`} className="input input-small" type="number" min={0} max={744} step={1} inputMode="decimal" placeholder={t("caps.none")} value={value} onChange={(e) => setValue(e.target.value)} />
+          <input id={`${id}v`} className="input input-small" type="number" min={0} max={744} step={1} inputMode="decimal" placeholder={t("caps.none")} value={value} disabled={busy} onChange={(e) => { setDraft(e.target.value); setSaved(false); }} />
           <span className="muted small">{t("chours.perMonth")}</span>
         </div>
         <div className="caps-line-save">
-          <button type="button" className="btn btn-small" disabled={busy || !dirty} onClick={() => void save()}>{t(busy ? "common.saving" : "common.save")}</button>
+          <button type="button" className="btn btn-small" disabled={busy || !dirty || !valid} onClick={() => void save()}>{t(busy ? "common.saving" : "common.save")}</button>
           {saved && <span className="chip state-ready" role="status">{t("common.saved")}</span>}
         </div>
       </div>

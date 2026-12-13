@@ -45,6 +45,15 @@ marge restante du plafond en dollars.
   routine ponctuelle n'est pas perdue : elle attend la remise à zéro). Un objectif est mis en pause avec la raison.
 - **Page Consommation** : barres par bot et pour le compte, aujourd'hui et ce mois-ci, en dollars et en tokens, avec
   chaque plafond et le budget mensuel.
+- **« Par tâche terminée » (V1-058)**, sous les dépenses des 30 derniers jours : le temps, le coût et les tokens moyens
+  d'une tâche terminée sur les 7 derniers jours, la tendance face aux 7 jours d'avant (« ↓ 20 % de moins (avant :
+  9 min 42 s) », « ≈ stable » à ±5 %) et une petite courbe sur 14 jours (un point par jour, un jour sans mesure coupe la
+  courbe au lieu de la tirer vers 0). Seulement ce qui est vraiment enregistré : une **routine** terminée (« faite » ou
+  « rien à signaler ») donne son temps et son coût, pas ses tokens ; une **tâche de fond** faite donne son temps, ses
+  tokens et son coût (son aide travaille pour elle seule) ; une **tâche du tableau** faite donne son temps seulement (elle
+  tourne dans les tours de son bot, mêlée au reste). Chaque moyenne dit sur combien de tâches elle repose. Moins de
+  3 tâches : « Pas encore assez de données », jamais un chiffre au hasard (`server/src/usagepertask.ts`,
+  `GET /usage/per-task`, `web/src/components/UsagePerTask.tsx`).
 
 ## Différence avec les autres limites (toutes restent en place ; la première atteinte arrête le travail)
 

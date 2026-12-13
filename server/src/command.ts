@@ -1,3 +1,5 @@
+import { registerChiefOfStaffRoutes } from "./chief-of-staff.js";
+import { addDirectExchange } from "./command-link-history.js";
 import type { Hono } from "hono";
 import { computerState } from "./computer.js";
 import { isValidTimezone } from "./cron.js";
@@ -147,13 +149,13 @@ function build(userId: string, t: number): CommandView {
     const awaiting = isOwn ? cardNeeds(top, { approveOnly: false, shared: false }).length : access.canApprove ? cardNeeds(top, { approveOnly: true, shared: true }).length : 0;
     const inc = isOwn ? incidents.get(top.id) ?? { open: 0, waiting: 0 } : null;
     const use = usage.get(top.id);
-    const state = commandStateOf({ paused: !!top.pause, live, awaiting, incidentsWaiting: inc?.waiting ?? 0, missions: list.length });
+    const state = commandStateOf({ paused: !!top.pause, live, awaiting, incidentsWaiting: inc?.waiting ?? 0, missions: list.filter(m=>m.kind!=="task").length });
     return {
       botId: top.id, name: top.name, label: top.label, shape: top.shape, color: top.color, primary: isOwn && top.primary, character: top.character,
       sectionId: isOwn ? top.sectionId : null,
       shared: access ? { workspaceName: access.share?.workspaceName ?? "", ownerName: users.byId(top.userId)?.name || "?", role: access.role ?? "viewer" } : null,
       state, live, pause: isOwn ? top.pause : top.pause ? { ...top.pause, sectionId: null } : null,
-      mission: list[0] ?? null, missions: list.length, awaiting,
+      mission: list.find(m=>m.kind!=="task") ?? list[0] ?? null, missions: list.filter(m=>m.kind!=="task").length, awaiting,
       incidents: inc ? inc.open : null, incidentsWaiting: inc ? inc.waiting : null,
       lastResult: results.get(top.id) ?? null,
       usage: isOwn ? { usd: round4(use?.usd ?? 0), tokens: use?.tokens ?? 0 } : null,
@@ -242,8 +244,7 @@ function linksOf(userId: string, entries: Entry[], rooms: BotRecord[], visible: 
     for (const m of botMessages(top)) {
       if (m.from === top.id) continue;
       const l = linkOf("message", m.from, top.id);
-      l.count++; l.lastAt = Math.max(l.lastAt, m.row.created_at);
-      if (l.exchange.length < EXCHANGE_LINES) l.exchange.push(lineOf(m, top.id));
+      addDirectExchange(l, lineOf(m, top.id), EXCHANGE_LINES);
     }
   }
   // Work handed to a teammate after a failure (agent/failures.ts): the incident names the teammate it went to.
@@ -285,6 +286,7 @@ type Env = { Variables: { user: UserRecord } };
 /** GET /command: the caller's command view (read-only; behind the session like every /api route). */
 export function registerCommandRoutes(api: Hono<Env>) {
   api.get("/command", (c) => c.json(commandView(c.get("user").id)));
+  registerChiefOfStaffRoutes(api);
 }
 
 const LOCAL_PRESETS = new Set(["ollama", "lmstudio"]);

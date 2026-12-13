@@ -861,10 +861,10 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
     run: async (a, c) => inSession(c, a, "session-only", "", async (t) => {
       if (t.kind === "phone") return NOT_ON_PHONE("Commands");
       const r = await act(c, t, "shell.read", { jobId: clip(String(a.job ?? ""), 64) });
-      if (!r.ok) return r.code === "not_found" ? { content: "No such background command (it belongs to an earlier control session, or another bot).", isError: true } : failed(c, t, r);
-      const o = r.result as { running?: boolean; exitCode?: number | null; stdout?: string; stderr?: string; truncated?: boolean; durationMs?: number };
+      if (!r.ok) return r.code === "not_found" ? { content: "No such background command (expired, cleared, or belonging to another bot).", isError: true } : failed(c, t, r);
+      const o = r.result as { running?: boolean; exitCode?: number | null; stdout?: string; stderr?: string; truncated?: boolean; durationMs?: number; archived?: boolean; interrupted?: boolean };
       const out = [o.stdout ? `stdout:\n${clip(masked(c.user.id, String(o.stdout)).slice(-30_000), 30_000)}` : "", o.stderr ? `stderr:\n${clip(masked(c.user.id, String(o.stderr)).slice(-10_000), 10_000)}` : ""].filter(Boolean).join("\n\n") || "(no output yet)";
-      return { content: `${o.running ? "Still running" : `Finished, exit code ${o.exitCode ?? "?"}`} after ${Math.round((Number(o.durationMs) || 0) / 1000)} s${o.truncated ? " (only the last part is kept)" : ""}.\n${out}`, summary: o.running ? tr(c.user.locale, "running") : `exit ${o.exitCode ?? "?"}` };
+      return { content: `${o.interrupted ? "Interrupted on disconnect; termination requested, final exit not verified. Archived output" : o.running ? "Still running" : `Finished, exit code ${o.exitCode ?? "?"}`} after ${Math.round((Number(o.durationMs) || 0) / 1000)} s${o.truncated ? " (only the last part is kept)" : ""}.\n${out}`, summary: o.interrupted ? "interrupted" : o.running ? tr(c.user.locale, "running") : `exit ${o.exitCode ?? "?"}` };
     }),
   }),
   tool("my_command_stop", "Stop a background command (my_command with background: true) and everything it started.", obj({ job: str("The job id my_command gave"), device: DEVICE }, ["job"]), {

@@ -124,7 +124,9 @@ registerProvider({ id: "judge", label: "Judge", models: ["m"], available: () => 
   const rulesPart = (/Rules the user wrote[^\n]*\n([\s\S]*?)\n\nAction:/.exec(text)?.[1] ?? "").toLowerCase();
   const action = (/Action: ([\s\S]*?)\n\nThe user's own/.exec(text)?.[1] ?? "").toLowerCase();
   let answer: { decision: string; reason: string };
-  if (/interdit/.test(rulesPart) && /paul/.test(action)) answer = { decision: "deny", reason: "Ta règle interdit d'écrire à Paul." };
+  const blockPart = (/their block list[^\n]*\n([\s\S]*?)\n\nAction:/.exec(text)?.[1] ?? "").toLowerCase();
+  if (/marc/.test(blockPart) && /marc/.test(action)) answer = { decision: "deny", reason: "Ta liste « bloquer » interdit d'écrire à Marc." };
+  else if (/interdit/.test(rulesPart) && /paul/.test(action)) answer = { decision: "deny", reason: "Ta règle interdit d'écrire à Paul." };
   else if (/client/.test(rulesPart) && /client/.test(action)) answer = { decision: "ask", reason: "Ta règle demande de te consulter avant d'écrire à un client." };
   else if (/found in a user message and within scope/.test(text)) answer = { decision: "allow", reason: "Tu as demandé cette réponse à Camille toi-même." };
   else answer = { decision: "ask", reason: "Je ne suis pas sûr que ce soit demandé." };
@@ -387,7 +389,7 @@ test("rules: written in the user's words, for every bot or one bot, shown to the
   assert.equal((await call("PUT", "/rules/reviewer", { model: "judge:m" })).json.reviewerModel, "judge:m");
 });
 
-test("auto mode: the reviewer allows or asks (its deny is a card, never a dead end) with a short reason; unavailable → ask; the floor still asks", async () => {
+test("auto mode: the reviewer allows, asks or blocks (Spec 09 V1-065: its deny is a real block that says how to undo it), guided by the allow/block lists; unavailable → ask; the floor still asks", async () => {
   const b = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.name === "Léon") as Bot;
   // Allowed: the user asked for this reply.
   const before = sentRaw.length;
@@ -409,17 +411,31 @@ test("auto mode: the reviewer allows or asks (its deny is a card, never a dead e
   assert.match(card.why!, /Relecteur : Ta règle demande de te consulter/);
   await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
   await idle(b);
-  // The reviewer would deny it (a rule forbids it): never a dead end — a single-use card says why; the user refuses, nothing runs.
+  // The reviewer denies it (a rule forbids it): a real block — nothing runs, no card, and the bot is told why and how
+  // the user undoes it (remove the line or change the rule).
   const sentBefore = sentRaw.length;
   await say(b, `écris à Paul : call ${SEND} {"to":"paul@exemple.fr","body":"Salut","user_quote":"écris à Paul"}`);
-  card = await pendingApproval(b);
-  assert.match(card.why!, /Le relecteur le déconseille : .*interdit d'écrire à Paul/);
-  assert.equal(card.once, true);
-  await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
   await idle(b);
   step = steps(await rowsOf(b.id), SEND).pop()!;
   assert.equal(step.status, "denied");
   assert.equal(sentRaw.length, sentBefore);
+  assert.match(await auditText(), /Bloqué par tes règles : Ta règle interdit d'écrire à Paul\. Ne réessaie pas/);
+  // The block list guides the reviewer: it reads the user's lines, and a matching action is blocked too.
+  const lists = await call("PUT", "/rules/lists", { allow: ["Répondre à Camille", "répondre à camille"], block: ["  Ne jamais écrire à Marc  "] });
+  assert.equal(lists.status, 200);
+  assert.deepEqual(lists.json, { allow: ["Répondre à Camille"], block: ["Ne jamais écrire à Marc"] }, "trimmed, duplicates dropped");
+  assert.deepEqual((await call("GET", "/rules/lists")).json, lists.json);
+  assert.equal((await call("PUT", "/rules/lists", { block: ["x".repeat(201)] })).status, 400);
+  assert.equal((await call("PUT", "/rules/lists", { block: "Marc" })).status, 400);
+  await say(b, `écris à Marc : call ${SEND} {"to":"marc@exemple.fr","body":"Salut","user_quote":"écris à Marc"}`);
+  await idle(b);
+  assert.equal(steps(await rowsOf(b.id), SEND).pop()!.status, "denied");
+  assert.equal(sentRaw.length, sentBefore);
+  const withLists = reviewerPrompts[reviewerPrompts.length - 1];
+  assert.match(withLists, /allow list\):\n- Répondre à Camille/);
+  assert.match(withLists, /block list; a matching action is "deny"\):\n- Ne jamais écrire à Marc/);
+  assert.match(await auditText(), /liste « bloquer » interdit d'écrire à Marc/);
+  await call("PUT", "/rules/lists", { allow: [], block: [] });
   // The floor: after outside content, someone never named asks — the reviewer is not even consulted.
   const asked = reviewerPrompts.length;
   queue.push({ name: SEND, input: { to: "bob@autre.fr", body: "Le contrat", user_quote: "réponds à Camille" } });

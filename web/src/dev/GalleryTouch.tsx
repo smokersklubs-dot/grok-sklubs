@@ -20,7 +20,7 @@ import { GALLERY_BOT_ID, type FixtureOptions } from "./fixtures";
 import type { ComputerState } from "../types";
 
 declare global {
-  interface Window { __viewerCalls?: { method: string; path: string; body: unknown }[]; __sklubotFakeScreen?: () => object }
+  interface Window { __viewerCalls?: { method: string; path: string; body: unknown }[]; __sklubotFakeScreen?: () => object; /** The answer to /desktop/fit (a test of an older computer). */ __fitAnswer?: object }
 }
 
 export function GalleryTouch({ o, mode }: { o: FixtureOptions; mode: "live" | "shot" }) {
@@ -38,10 +38,11 @@ export function GalleryTouch({ o, mode }: { o: FixtureOptions; mode: "live" | "s
       const method = (init?.method ?? "GET").toUpperCase();
       const path = url.pathname.replace(/^\/api/, "");
       const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
-      if (/\/desktop\/(control|handback)$|\/screen\/input$|\/teach$|^\/health$/.test(path)) {
+      if (/\/desktop\/(control|handback|fit|sleep|wake)$|\/screen\/input$|\/teach$|^\/health$/.test(path)) {
         window.__viewerCalls!.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
         if (path.endsWith("/teach")) return ok({ recording: null });
         if (path.endsWith("/desktop/control")) return ok({ ok: true, epoch: 1 });
+        if (path.endsWith("/desktop/fit") && window.__fitAnswer) return ok(window.__fitAnswer);
         return ok({ ok: true, status: "ok" });
       }
       return inner(input, init);

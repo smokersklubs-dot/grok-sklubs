@@ -6,6 +6,15 @@
 import type { Locale } from "./shared.js"; import { localize } from "./lang/index.js";
 
 export const DELIVERY_FR: Record<string, string> = {
+  "The independent workspace is being prepared.": "L’espace de travail indépendant est en cours de préparation.",
+  "Prepare a workspace on an unarmed waiting task with a configured Git delivery.": "Prépare un espace de travail sur une tâche en attente non armée avec une livraison Git configurée.",
+  "An independent workspace requires the bot's Linux computer.": "Un espace de travail indépendant nécessite l’ordinateur Linux du bot.",
+  "That bot does not exist.": "Ce bot n’existe pas.",
+  "Choose the original project clone first.": "Choisis d’abord le clone d’origine du projet.",
+  "The source clone does not point at the configured repository.": "Le clone source ne pointe pas vers le dépôt configuré.",
+  "The independent clone could not be prepared. Existing files were not removed.": "Impossible de préparer le clone indépendant. Les fichiers existants n’ont pas été supprimés.",
+  "The task changed while preparing its clone. The new files were kept; no task was switched.": "La tâche a changé pendant la préparation de son clone. Les nouveaux fichiers ont été conservés ; aucune tâche n’a été basculée.",
+  "This delivery branch is already reserved by another task. Choose another branch.": "Cette branche de livraison est déjà réservée par une autre tâche. Choisis une autre branche.",
   "That card does not exist.": "Cette carte n'existe pas.",
   "Give the GitHub repository as owner/name.": "Donne le dépôt GitHub sous la forme propriétaire/nom.",
   "Give the folder of the project in the bot's files (where it cloned the repository).": "Donne le dossier du projet dans les fichiers du bot (là où il a cloné le dépôt).",

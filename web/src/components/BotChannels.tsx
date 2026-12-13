@@ -11,9 +11,9 @@ import "./BotChannels.css";
 
 /**
  * Bot settings → "Canaux" (server channelroutes.ts, L162): who besides the owner may talk to the bot (access requests
- * with their code, the allow-list, blocked people), and the bot's Slack, Discord and IMAP connections. Owner only.
+ * with their code, the allow-list, blocked people), and the bot's Slack, Discord, Matrix, Signal and IMAP connections. Owner only.
  */
-const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", imap: "IMAP" };
+const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", imap: "IMAP" };
 
 type Act = (method: "PUT" | "POST" | "DELETE" | "PATCH", path: string, body?: unknown) => Promise<boolean>;
 
@@ -27,7 +27,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
   const load = () => api<BotChannels>("GET", `/bots/${enc(bot.id)}/channels`).then((v) => alive.current && (setView(v), setLoadError(null)), (e: unknown) => alive.current && setLoadError(errText(e)));
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bot.id]);
   // While a link code or a request waits: refreshed every 5 s (the owner is often switching to Slack or Discord).
-  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
+  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || (!!view.matrix?.connected && !view.matrix.linked) || (!!view.signal?.connected && !view.signal.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => void load(), 5000);
@@ -56,9 +56,11 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
         <>
           <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
           <Contacts contacts={view.contacts} act={act} />
-          <ChannelGroups groups={view.groups ?? []} act={act} />
+          <ChannelGroups groups={view.groups ?? []} act={act} botId={bot.id} />
           <SlackCard view={view} act={act} botId={bot.id} />
           <DiscordCard view={view} act={act} />
+          <MatrixCard view={view} act={act} />
+          <SignalCard view={view} act={act} />
           <ImapCard view={view} act={act} />
         </>
       )}
@@ -154,12 +156,12 @@ function Contacts({ contacts, act }: { contacts: ChannelContact[]; act: Act }) {
             <div className="field">
               <label className="field-label" htmlFor={`${uid}s`}>{t("channels.access.service")}</label>
               <select id={`${uid}s`} className="input" value={channel} onChange={(e) => setChannel(e.target.value as ContactChannel)}>
-                {(["telegram", "slack", "discord"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
+                {(["telegram", "slack", "discord", "matrix", "signal"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
               </select>
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}i`}>{t("channels.access.id")}</label>
-              <input id={`${uid}i`} className="input" value={externalId} maxLength={30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
+              <input id={`${uid}i`} className="input" value={externalId} maxLength={channel === "matrix" ? 255 : channel === "signal" ? 40 : 30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}n`}>{t("channels.access.name")}</label>
@@ -299,6 +301,111 @@ function DiscordCard({ view, act }: { view: BotChannels; act: Act }) {
           {d.linkCode && <LinkCode code={d.linkCode} hint={t("channels.discord.linkHint", { bot: d.botUser ?? "" })} />}
           {d.error && <p className="small channels-error">{d.error === "MESSAGE_CONTENT_INTENT" ? t("channels.groups.allHintDiscord") : t("channels.lastError", { error: d.error })}</p>}
           <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/discord"); }} /></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Matrix ---------- */
+
+function MatrixCard({ view, act }: { view: BotChannels; act: Act }) {
+  const t = useT();
+  const uid = useId();
+  const m = view.matrix;
+  const [homeserver, setHomeserver] = useState("https://matrix.org");
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!m) return null;
+  const connect = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    if (await act("PUT", "/channels/matrix", { homeserver: homeserver.trim(), token: token.trim() })) setToken("");
+    setBusy(false);
+  };
+  return (
+    <section className="channels-section channels-card">
+      <h3 className="pane-heading"><Icon name="chat" size={16} /> Matrix</h3>
+      <p className="small channels-note"><Icon name="lock" size={13} /> {t("channels.matrix.encryption")}</p>
+      {!m.connected ? (
+        <>
+          <p className="muted small">{t("channels.matrix.intro")}</p>
+          <ol className="steps-guide">
+            <li>{t("channels.matrix.step1")}</li>
+            <li>{t("channels.matrix.step2")}</li>
+            <li>{t("channels.matrix.step3")}</li>
+          </ol>
+          <form className="editor" onSubmit={connect} autoComplete="off">
+            <div className="field">
+              <label className="field-label" htmlFor={`${uid}h`}>{t("channels.matrix.homeserver")}</label>
+              <input id={`${uid}h`} className="input" type="url" inputMode="url" value={homeserver} maxLength={200} onChange={(e) => setHomeserver(e.target.value)} placeholder="https://matrix.org" autoCapitalize="off" spellCheck={false} />
+            </div>
+            <Secret id={`${uid}t`} label={t("channels.matrix.token")} value={token} onChange={setToken} hint={t("channels.tokenSafe")} />
+            <div className="row-end"><button type="submit" className="btn btn-primary btn-small" disabled={busy || !token.trim() || !homeserver.trim()}>{t(busy ? "common.connecting" : "channels.connect")}</button></div>
+          </form>
+        </>
+      ) : (
+        <>
+          <State ok={m.linked && m.online}>{m.linked ? t(m.online ? "channels.matrix.linked" : "channels.offline", { team: "Matrix" }) : t("channels.matrix.waiting")}</State>
+          {m.botUser && <p className="small muted truncate">{t("channels.matrix.account", { user: m.botUser, server: m.homeserver ?? "" })}</p>}
+          {m.linkCode && <LinkCode code={m.linkCode} hint={t("channels.matrix.linkHint", { bot: m.botUser ?? "" })} />}
+          {m.error && <p className="small channels-error">{t("channels.lastError", { error: m.error })}</p>}
+          <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/matrix"); }} /></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Signal ---------- */
+
+function SignalCard({ view, act }: { view: BotChannels; act: Act }) {
+  const t = useT();
+  const uid = useId();
+  const s = view.signal;
+  const [service, setService] = useState("http://signal-api:8080");
+  const [number, setNumber] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const connect = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    await act("PUT", "/channels/signal", { service: service.trim(), number: number.trim() });
+    setBusy(false);
+  };
+  return (
+    <section className="channels-section channels-card">
+      <h3 className="pane-heading"><Icon name="chat" size={16} /> Signal</h3>
+      {!s.connected ? (
+        <>
+          <p className="muted small">{t("channels.signal.intro")}</p>
+          <p className="small channels-note"><Icon name="lock" size={13} /> {t("channels.signal.warning")}</p>
+          <ol className="steps-guide">
+            <li>{t("channels.signal.step1")}</li>
+            <li>{t("channels.signal.step2")}</li>
+            <li>{t("channels.signal.step3")}</li>
+          </ol>
+          <form className="editor" onSubmit={connect} autoComplete="off">
+            <div className="field">
+              <label className="field-label" htmlFor={`${uid}u`}>{t("channels.signal.service")}</label>
+              <input id={`${uid}u`} className="input" type="url" inputMode="url" value={service} maxLength={200} onChange={(e) => setService(e.target.value)} placeholder="http://signal-api:8080" autoCapitalize="off" spellCheck={false} />
+              <p className="field-hint">{t("channels.signal.serviceHint")}</p>
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor={`${uid}n`}>{t("channels.signal.number")}</label>
+              <input id={`${uid}n`} className="input" type="tel" inputMode="tel" value={number} maxLength={24} onChange={(e) => setNumber(e.target.value)} placeholder="+33600000000" autoComplete="off" spellCheck={false} />
+              <p className="field-hint">{t("channels.signal.numberHint")}</p>
+            </div>
+            <div className="row-end"><button type="submit" className="btn btn-primary btn-small" disabled={busy || !number.trim() || !service.trim()}>{t(busy ? "common.connecting" : "channels.connect")}</button></div>
+          </form>
+        </>
+      ) : (
+        <>
+          <State ok={s.linked && s.online}>{s.linked ? t(s.online ? "channels.signal.linked" : "channels.offline", { team: "Signal" }) : t("channels.signal.waiting")}</State>
+          {s.number && <p className="small muted truncate">{t("channels.signal.account", { number: s.number, service: s.service ?? "" })}</p>}
+          {s.linkCode && <LinkCode code={s.linkCode} hint={t("channels.signal.linkHint", { number: s.number ?? "" })} />}
+          {s.error && <p className="small channels-error">{t("channels.lastError", { error: s.error })}</p>}
+          <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/signal"); }} /></div>
         </>
       )}
     </section>

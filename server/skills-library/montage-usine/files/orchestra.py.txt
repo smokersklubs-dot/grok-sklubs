@@ -1,0 +1,67 @@
+from pathlib import Path
+import tempfile,re,os,math
+from functools import lru_cache
+import numpy as np,soundfile as sf
+from scipy.signal import resample_poly,butter,sosfilt,oaconvolve
+R=48000
+D=Path(os.environ.get("SCORE_OUT",Path(__file__).parent))
+lib=Path(os.environ.get("VSCO_SAMPLES",Path(tempfile.gettempdir())/'vsco-sklubs'))
+import json
+plan=json.loads((D/'score.json').read_text(encoding="utf-8-sig"))
+B=60/float(plan["bpm"])
+assert .2<=B<=2 and 0<plan["beats"]*B<=120
+N=round(plan["beats"]*B*R)
+if (D/'score.wav').exists():raise FileExistsError("Choose a fresh output directory")
+tones={};score=[];rng=np.random.default_rng(42)
+for p in sorted(lib.glob("*.wav")):
+ key=p.name[:2]
+ if key=='pn':
+  n=int(p.stem[-3:])*2+21
+  if n<49:continue
+ elif key=='tm':n=[41,47,50,52,55][int(p.name[10])-1]
+ elif key=='cy':n=60
+ else:
+  z=re.search(r'_([A-G]#?)(\d)_',p.name)
+  if not z:continue
+  n=(int(z[2])+(1 if key=="hp" else 2))*12+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].index(z[1])
+ tones.setdefault(key,{}).setdefault(n,[]).append(p)
+@lru_cache(maxsize=96)
+def sample(key,n,rr):
+ bank=tones[key];ref=min(bank,key=lambda k:abs(n-k))
+ candidates=bank[ref];path=candidates[rr%len(candidates)]
+ a,s=sf.read(path,always_2d=True,dtype='float32',frames=280000)
+ if a.shape[1]==1:a=np.repeat(a,2,axis=1)
+ amp=np.max(abs(a),axis=1);start=np.argmax(amp>amp.max()*.055)
+ a=a[max(0,start-int(s*.009)):]
+ a=resample_poly(a,1000,round(1000*s/R*2**((n-ref)/12)),axis=0)
+ peak=np.percentile(np.sqrt(np.mean(a[:len(a)//960*960].reshape(-1,1920)**2,axis=1)),98)
+ return np.clip(a/max(.00001,peak),-6,6)
+stems={k:np.zeros((N,2),'float32') for k in tones}
+def play(key,b,n,d,g,pan=0,delay=0,reverse=False):
+ start=max(0,round((b*B+delay)*R));size=min(N-start,round(d*R*B))
+ if size<=0:return
+ a=sample(key,n,len(score)%2)[:size].copy();size=len(a)
+ if reverse:a=a[::-1].copy()
+ x=np.arange(size)/R
+ bowed=key in ('vc','vn','fl')
+ env=np.minimum(1,x/(.078 if bowed else .003))*np.minimum(1,(size/R-x)/(.21 if bowed else min(size/R*.33,.32)))
+ if bowed:env*=.68+.42*np.sin(np.pi*x/(size/R))
+ if reverse:env*=np.linspace(.1,1,size)**2
+ stems[key][start:start+size]+=a*env[:,None]*g*np.sqrt([1-pan,1+pan])
+ score.append((key,b+delay/B,n,d,g))
+
+for key,beat,midi,duration,gain,pan in plan["notes"]:
+ if not (key in tones and 0<=beat<plan["beats"] and 0<=midi<=127 and 0<duration<=512 and 0<gain<=.3 and -1<=pan<=1):raise ValueError("Check notes and instrument bank")
+ play(key,beat,midi,duration,gain,pan)
+if not score:raise ValueError("Empty score")
+dry=sum(stems.values())
+
+dry=sosfilt(butter(2,34,fs=R,btype='high',output='sos'),dry,axis=0)
+room=np.arange(int(2.2*R))/R
+for channel in range(2):
+ ir=rng.normal(size=len(room))*np.exp(-room*3.4);ir[:1350]=0
+ ir=sosfilt(butter(2,6200,fs=R,output='sos'),ir);ir/=np.sqrt((ir*ir).sum())
+ dry[:,channel]+=.235*oaconvolve(dry[:,channel],ir)[:N]
+dry[-min(int(R*1.1),N//4):]*=np.linspace(1,0,min(int(R*1.1),N//4))[:,None]**1.5
+dry=np.tanh(1.45*dry)
+sf.write(D/'score.wav',.91*dry/np.max(np.abs(dry)),R,subtype='PCM_24')

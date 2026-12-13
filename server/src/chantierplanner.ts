@@ -14,7 +14,7 @@ import { hostedHoldsBot, isPaused, tell } from "./agent/loop.js"; import type { 
 import { capHolds } from "./usagecaps.js";
 import { bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js"; import { languageName } from "./clientshared/locales.js";
-import { applyLessons, chantiers, checkPlan, lessons, spend, usageBetween, type ChantierRecord } from "./chantiers.js";
+import { applyLessons, chantiers, checkPlan, lessons, spend, usageBetween, isStrategicChantier, strategicAgentAllowed, strategicPlanAllowed, type ChantierRecord } from "./chantiers.js";
 import type { ChantierPlan } from "./chantiertypes.js";
 
 export const PLANNER_MARK = "<chantier_planner>";
@@ -25,7 +25,7 @@ const SHAPE = `{"observations":["what the brief says for sure"],"assumptions":["
 "requirements":[{"id":"r1","text":"observable behaviour","acceptance":"how to check it"}],
 "tasks":[{"key":"short-key","title":"…","role":"research|spec|build|check|other","botId":"<id from the team>","reviewerBotId":"<another bot id or empty>","deliverable":"…","resources":["file:… if two tasks touch the same thing"],"integration":false,
 "contract":{"input":"…","output":"files it writes in its folder","scope":["what must not change"],"criteria":[{"id":"k1","text":"explicit criterion for the reviewer"}],
-"checks":[{"id":"c1","kind":"file_exists|file_count|size_between|json_fields|same_order|text_present|image_size","label":"in plain words","path":"relative to the task's folder", "...":"the fields that kind needs"}]}}],
+"checks":[{"id":"c1","kind":"file_exists|file_count|size_between|json_fields|same_order|text_present|image_size|claims_supported","label":"in plain words","path":"relative to the task's folder", "...":"the fields that kind needs"}]}}],
 "edges":[{"from":"task-key","to":"task-key","artifact":"what passes: requirements, sources, code, failure report…"}],"maxAttempts":3}`;
 
 export function plannerSystem(locale: Locale): string {
@@ -36,7 +36,7 @@ export function plannerSystem(locale: Locale): string {
     "2. Give each participant (a bot of the team) a bounded job with a defined deliverable (research with sources, specification, build, check).",
     "3. Draw the graph: independent tasks have no link (they run in parallel), a task that needs another's result has a link naming the artifact that passes. Two tasks touching the same file name it in resources.",
     "4. Write each task's contract BEFORE anything runs: input, output (files it writes in its own folder), exact checks a program can run (file counts, sizes, JSON fields, order, texts, PNG sizes), explicit criteria for a reviewer bot (meaning, visual quality — the reviewer must be another bot), and the scope: what must not change.",
-    "Check kinds: file_exists{path}; file_count{path, ext?, equals | countOf{path, field?}}; size_between{path, min?, max?}; json_fields{path, field?, fields[]}; same_order{path, field, other{path, field, task?}}; text_present{path, texts[] | textsOf{path, field}}; image_size{path, width, height}. A check may read another task's folder with task:\"key\" (an integration check).",
+    "Check kinds: file_exists{path}; file_count{path, ext?, equals | countOf{path, field?}}; size_between{path, min?, max?}; json_fields{path, field?, fields[]}; same_order{path, field, other{path, field, task?}}; text_present{path, texts[] | textsOf{path, field}}; image_size{path, width, height}; claims_supported{path} (a text file or folder: every commercial claim — figures, certifications, client names, awards, guarantees, « n°1 » — must be backed by the owner's validated facts; add it to every task that writes marketing or sales texts: posts, product pages, slogans, ads, scripts). A check may read another task's folder with task:\"key\" (an integration check).",
     "Use the owner's lessons below when they apply. Return only JSON, exactly this shape:",
     SHAPE,
     "</chantier_planner>",
@@ -44,8 +44,10 @@ export function plannerSystem(locale: Locale): string {
 }
 
 export function plannerPrompt(c: ChantierRecord): string {
-  const team = bots.list(c.userId).filter((b) => b.kind === "agent" && !b.hidden).map((b) => ({ id: b.id, name: b.name, role: b.label || b.description.slice(0, 160), model: b.model || "default" }));
-  const learnt = lessons.of(c.userId).map((l) => ({ rule: l.rule, appliesTo: l.appliesTo, evidence: clip(l.evidence, 300) }));
+  const strategic = isStrategicChantier(c);
+  const team = bots.list(c.userId).filter((b) => b.kind === "agent" && !b.hidden && (!strategic || strategicAgentAllowed(c.userId,b.id))).map((b) => ({ id: b.id, name: b.name, role: b.label || b.description.slice(0, 160), model: b.model || "default" }));
+  // Strategic planning does not inject shared account lessons, whose private provenance is not established.
+  const learnt = (strategic ? [] : lessons.of(c.userId)).map((l) => ({ rule: l.rule, appliesTo: l.appliesTo, evidence: clip(l.evidence, 300) }));
   return JSON.stringify({ title: c.title, brief: c.brief, team, lessons: learnt });
 }
 
@@ -76,7 +78,7 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
   const planner = bots.byId(c.plannerBotId);
   let plan: ChantierPlan | null = null;
   let note = "";
-  if (!planner || planner.userId !== c.userId) note = ct(loc, "The planner bot is gone: fill in the plan yourself.");
+  if (!planner || planner.userId !== c.userId || (isStrategicChantier(c) && !strategicAgentAllowed(c.userId,planner.id))) note = ct(loc, "The planner bot is gone: fill in the plan yourself.");
   else {
     const held = unavailable(planner);
     if (held) note = ct(loc, "The planner could not be asked ({why}): fill in the plan yourself, or ask again later.", { why: held });
@@ -86,7 +88,8 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
         const answer = await ask(planner, plannerSystem(loc), plannerPrompt(c), false);
         const raw = JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
         plan = checkPlan(raw, c.userId, loc).plan;
-        if (!plan.tasks.length) { plan = null; note = ct(loc, "The planner proposed no task: fill in the plan yourself."); }
+        if (!strategicPlanAllowed(c,plan)) { plan = null; note = "The proposed plan contains an ineligible strategic agent; edit it before approval."; }
+        else if (!plan.tasks.length) { plan = null; note = ct(loc, "The planner proposed no task: fill in the plan yourself."); }
       } catch (e) {
         note = ct(loc, "The planner's answer could not be read ({why}): fill in the plan yourself, or ask again.", { why: clip((e as Error).message, 120) });
       } finally {
@@ -96,10 +99,10 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
     }
   }
   const final = plan ?? blankPlan(c);
-  applyLessons(c.userId, final);
+  if (!isStrategicChantier(c)) applyLessons(c.userId, final);
   const { problems } = checkPlan(final, c.userId, loc);
   chantiers.set(c.id, { status: "proposed", plan: final, note });
-  if (planner && planner.userId === c.userId) {
+  if (planner && planner.userId === c.userId && (!isStrategicChantier(c) || strategicAgentAllowed(c.userId,planner.id))) {
     rows.append(planner, { kind: "notice", tone: "info", text: ct(loc, "Chantier “{title}”: the plan is ready. Open it to read, edit and approve it — nothing starts before you approve.", { title: c.title }) }, 0);
     bots.bumpUnread(planner.id);
     tell({ type: "waiting", bot: planner, text: ct(loc, "Chantier “{title}”: the plan waits for your approval", { title: clip(c.title, 80) }) });

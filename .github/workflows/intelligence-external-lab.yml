@@ -1,0 +1,45 @@
+name: intelligence-external-lab
+on:
+  push:
+    branches: ['release/im-benchmark-lab']
+    paths: ['scripts/intelligence/external-lab/**', '.github/workflows/intelligence-external-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PROMPTFOO_DISABLE_TELEMETRY: '1'
+      PROMPTFOO_DISABLE_UPDATE: '1'
+      PROMPTFOO_PASS_RATE_THRESHOLD: '100'
+      PROMPTFOO_FAILED_TEST_EXIT_CODE: '100'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.2'
+      - name: Validate registry and synthetic fixture
+        run: node --test scripts/intelligence/external-lab/registry.test.mjs scripts/intelligence/external-lab/mock-provider.test.mjs
+      - name: Install exact published version in disposable directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/promptfoo-lab"
+          npm install --prefix "$RUNNER_TEMP/promptfoo-lab" --ignore-scripts --no-audit --no-fund --save-exact promptfoo@0.127.0
+          "$RUNNER_TEMP/promptfoo-lab/node_modules/.bin/promptfoo" --version
+      - name: Run synthetic fixtures (no model credentials)
+        working-directory: scripts/intelligence/external-lab
+        run: |
+          export PROMPTFOO_CONFIG_DIR="$RUNNER_TEMP/promptfoo-config"
+          "$RUNNER_TEMP/promptfoo-lab/node_modules/.bin/promptfoo" eval -c promptfoo.mock.yaml --no-share --no-cache --max-concurrency 1 --output "$RUNNER_TEMP/promptfoo-lab/synthetic.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-only-promptfoo-evidence
+          path: |
+            ${{ runner.temp }}/promptfoo-lab/synthetic.json
+            ${{ runner.temp }}/promptfoo-lab/package-lock.json
+          retention-days: 7
+          if-no-files-found: warn

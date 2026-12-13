@@ -283,14 +283,13 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
     {editable && <EffectsEditor legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply(withEffects(story, list), tag && "filmfx:" + tag)} />}
     {editable && <fieldset className="studio-panel-group" disabled={disabled}>
-      <legend>{tr("studio.gfx.brand")}</legend>
+      <legend title={tr("studio.gfx.brandHint")}>{tr("studio.gfx.brand")}</legend>
       <div className="studio-gfx-brand">
         {brand.colors.map((c, i) => <label key={i}><input type="color" value={c} onChange={e => {
           const colors = [...brand.colors] as StudioBrand["colors"]; colors[i] = e.target.value;
           apply({ ...story, brand: { colors } }, "brand:" + i);
         }} /><span>{say(`studio.gfx.brand.${i + 1}`)}</span></label>)}
       </div>
-      <p className="studio-picker-hint">{tr("studio.gfx.brandHint")}</p>
     </fieldset>}
   </div>;
 }

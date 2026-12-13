@@ -130,8 +130,9 @@ export function TouchBar({ ctl, input, control, fullView, floating = false, late
       {control && ctl.keys && <KeysRow input={input} />}
       <div className="ts-bar" role="toolbar" aria-label={t("touch.bar")}>
         {control && (
-          <button type="button" className={`ts-btn ts-touch-only ${ctl.kbd ? "is-on" : ""}`} aria-pressed={ctl.kbd} disabled={!input} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => (ctl.kbd ? ctl.closeKeyboard() : ctl.openKeyboard())}>
-            <Icon name="keyboard" size={20} /><span>{t(ctl.kbd ? "touch.keyboardHide" : "touch.keyboard")}</span>
+          // Open, it reads « Fermer le clavier » to assistive tech; on screen it stays « Clavier », lit (one line in the 52 px bar).
+          <button type="button" className={`ts-btn ts-touch-only ${ctl.kbd ? "is-on" : ""}`} aria-pressed={ctl.kbd} aria-label={ctl.kbd ? t("touch.keyboardHide") : undefined} title={ctl.kbd ? t("touch.keyboardHide") : undefined} disabled={!input} onPointerDown={keepFocus} onMouseDown={keepFocus} onClick={() => (ctl.kbd ? ctl.closeKeyboard() : ctl.openKeyboard())}>
+            <Icon name="keyboard" size={20} /><span>{t("touch.keyboard")}</span>
           </button>
         )}
         {control && (
@@ -189,7 +190,7 @@ function surfaceOf(root: HTMLElement): { el: HTMLCanvasElement | HTMLImageElemen
   return w > 0 && h > 0 ? { el, w, h } : null;
 }
 
-export function TouchScreen({ ctl, input, control, fullView, kbInset, name, latency, onHandBack, onTakeControl, handBackLabel, children }: {
+export function TouchScreen({ ctl, input, control, fullView, kbInset, name, latency, onHandBack, onTakeControl, handBackLabel, onBoxSize, phoneFit = false, notice = null, children }: {
   ctl: TouchCtl;
   input: RemoteInput | null;
   control: boolean;
@@ -201,6 +202,12 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
   onHandBack: () => void;
   onTakeControl: () => void;
   handBackLabel: string;
+  /** The screen box's size in CSS pixels, each time it changes (rotation, keyboard, full screen): lib/phoneFit.ts. */
+  onBoxSize?: (width: number, height: number) => void;
+  /** The remote screen follows the phone's size (lib/phoneFit.ts): no turning to landscape when entering full screen. */
+  phoneFit?: boolean;
+  /** A message with buttons over the screen (an older computer to restart…), shown in and out of full screen. */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const t = useT();
@@ -236,17 +243,25 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
     return { b, r, s };
   }, [ctl.geo]);
 
+  const boxSize = useRef(onBoxSize);
+  boxSize.current = onBoxSize;
   // The box changes (rotation, keyboard, full screen, a new remote size): measure again and keep the view valid.
   useLayoutEffect(() => {
     const box = vp.current;
     if (!box) return;
-    const ro = new ResizeObserver(() => { if (measure()) ctl.setView((v) => v); });
+    const ro = new ResizeObserver(() => {
+      if (measure()) ctl.setView((v) => v);
+      const r = box.getBoundingClientRect();
+      boxSize.current?.(r.width, r.height);
+    });
     ro.observe(box);
     const mo = new MutationObserver(() => { measure(); });
     mo.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ["width", "height", "src", "style"] });
     return () => { ro.disconnect(); mo.disconnect(); };
   }, [measure, ctl]);
 
+  const phoneFitRef = useRef(phoneFit);
+  phoneFitRef.current = phoneFit;
   // Full screen starts fitted; leaving it brings back the view from before.
   const before = useRef<View | null>(null);
   const wasFull = useRef(fullView.full);
@@ -259,7 +274,7 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
       setBarShown(true);
       const g = ctl.geo.current;
       const wide = !g || g.rw > g.rh;
-      if (wide && window.matchMedia?.("(pointer: coarse)").matches && window.innerHeight > window.innerWidth) {
+      if (wide && !phoneFitRef.current && window.matchMedia?.("(pointer: coarse)").matches && window.innerHeight > window.innerWidth) {
         void preferLandscape().then((ok) => { if (!ok) { setRotateHint(true); later(() => setRotateHint(false), 5000); } });
       }
     } else {
@@ -578,6 +593,7 @@ export function TouchScreen({ ctl, input, control, fullView, kbInset, name, late
           onInput={flushField}
         />
       )}
+      {notice}
       {fullView.full && (
         <>
           <button type="button" className="ts-edge" aria-label={t("touch.showBar")} onClick={showBar} />

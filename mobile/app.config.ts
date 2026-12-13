@@ -37,8 +37,8 @@ if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
   catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
 }
-const VERSION = "1.2.0";
-const VERSION_CODE = 3;
+const VERSION = "1.3.0";
+const VERSION_CODE = 4;
 /** Launcher badge permissions that expo-notifications' badge library declares; the app sets no badge count. */
 const BADGE_PERMISSIONS = [
   "com.sec.android.provider.badge.permission.READ", "com.sec.android.provider.badge.permission.WRITE",
@@ -57,7 +57,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: store ? "Sklubot" : "Sklubot Complet",
   slug: "sklubot",
   version: VERSION,
-  orientation: "portrait",
+  orientation: "default",
   icon: "./assets/icon.png",
   scheme: "sklubot",
   userInterfaceStyle: "automatic",
@@ -65,10 +65,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: IOS_BUNDLE_ID,
     buildNumber: String(VERSION_CODE),
-    // Phone-only layout: on an iPad the app runs in iPhone mode, so App Store Connect asks no iPad screenshots
-    // (https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications: the 13" iPad
-    // set is "Required if app runs on iPad"). Turn it back on together with real iPad screenshots.
-    supportsTablet: false,
+    // Exercise native tablet layout in internal builds. Keep the existing store
+    // device family until the iPad screenshot set has been captured and reviewed.
+    supportsTablet: !store,
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
     ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true }, entitlements: { "aps-environment": APS_ENV } } : {}),
@@ -79,6 +78,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     privacyManifests: require("./store/privacy-manifest.json"),
   },
   android: {
+    softwareKeyboardLayoutMode: "resize",
     package: store ? ANDROID_PACKAGE : `${ANDROID_PACKAGE}.complet`,
     versionCode: VERSION_CODE,
     adaptiveIcon: {
@@ -104,8 +104,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
-    // The microphone is for voice calls with a bot (modules/sklubot-voice), asked at the first call; not for videos.
-    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement pendant un appel vocal avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
+    // The microphone is for voice calls with a bot (modules/sklubot-voice, Android only), asked at the first call; not for
+    // videos. The text promises no call, so it stays true on iPhone, where no voice feature exists yet (STORE.md).
+    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
     ["expo-build-properties", { android: { buildArchs: ["arm64-v8a", "armeabi-v7a", "x86_64"], // R8 removed WorkManager's Room constructor (crash at start): no minification, as in android/.

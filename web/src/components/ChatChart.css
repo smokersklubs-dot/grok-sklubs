@@ -28,8 +28,10 @@
 .chat-chart-raw pre { max-width: 100%; overflow-x: auto; margin: 4px 0 0; }
 .chat-chart-notice { margin: 0; font-size: 0.82rem; color: var(--text-2); border-left: 3px solid var(--border-strong); padding-left: 8px; }
 
-/* On a narrow screen the drawing scales down: bigger text in drawing units keeps it readable (about 10 px at 390 px). */
-.chat-chart { container-type: inline-size; }
+/* On a narrow screen the drawing scales down: bigger text in drawing units keeps it readable (about 10 px at 390 px).
+   A size container has no width of its own: in a reply that is only charts (a bubble as wide as its content) it used to
+   shrink to ~120 px. An explicit width, capped by the bubble, keeps it full size there too (V1-052). */
+.chat-chart { container-type: inline-size; width: 640px; max-width: 100%; box-sizing: border-box; }
 .chat-chart-yname { display: none; margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--text-2); }
 @container (max-width: 460px) {
   .chat-chart-tick, .chat-chart-axislabel { font-size: 18px; }
@@ -38,3 +40,24 @@
   .chat-chart-yname { display: block; }
   .chat-chart-axislabel.is-y { display: none; } /* no room beside the ticks: its name is in the summary and the table */
 }
+
+/* V1-052 tooltips: on hover, tap or keyboard (ChatChart.tsx Plot). Tokens only, so light and dark follow tokens.css. */
+.chat-chart-plot { position: relative; border-radius: var(--r-sm); touch-action: manipulation; }
+.chat-chart-plot:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.chat-chart-hl { fill: var(--hover); }
+.chat-chart-guide { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.chat-chart-fill { transition: opacity 0.12s ease; }
+.chat-chart-fill.is-dim { opacity: 0.45; }
+.chat-chart-dot.is-active { fill: var(--cc); stroke: var(--surface); }
+.chat-chart-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; min-width: 96px; max-width: min(240px, 70%); padding: 6px 9px; border-radius: var(--r-md);
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); font-size: 0.8rem; line-height: 1.35;
+  --tx: -50%; --ty: calc(-100% - 10px); transform: translate(var(--tx), var(--ty)); }
+.chat-chart-tip.is-start { --tx: -12px; } .chat-chart-tip.is-end { --tx: calc(-100% + 12px); }
+.chat-chart-tip.is-below { --ty: 12px; }
+.chat-chart-tip.is-right { --tx: 6px; --ty: 0px; } .chat-chart-tip.is-left { --tx: calc(-100% - 6px); --ty: 0px; }
+.chat-chart-tip p { margin: 0; overflow-wrap: anywhere; }
+.chat-chart-tip-head { font-weight: 600; margin-bottom: 2px !important; }
+.chat-chart-tip-row { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.chat-chart-tip-row strong { color: var(--text); margin-left: auto; padding-left: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-chart-tip-name { min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .chat-chart-fill { transition: none; } }

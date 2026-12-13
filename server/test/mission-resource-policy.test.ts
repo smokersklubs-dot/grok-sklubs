@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {priorityForOrigin,readCentralAdmission as admission} from "../src/agent/mission-resource-policy.js";
+const now=100000;
+const readCentralAdmission=(raw:unknown)=>admission(raw,now);
+const healthy={engine_reachable:true,model:"qwen",priorities:["interactive","background"],queued:0,active:1,guard:{enabled:true,state:"green",idle:0.4,mem_available_gib:12,load1:8,sampled_at_ms:now-1000,sample_interval_ms:5000},policy:{daily_tokens:1000},usage:{tokens_24h:10}};
+test("human requests are interactive and autonomous agents yield",()=>{for(const origin of ["user","api","member"])assert.equal(priorityForOrigin(origin),"interactive");for(const origin of ["bot","routine","system","nudge","resume",undefined])assert.equal(priorityForOrigin(origin),"background");});
+test("only verified green guardian allows extra reporting work",()=>{assert.deepEqual(readCentralAdmission(healthy),{allowed:true,reason:"green"});for(const state of ["orange","red","unknown"])assert.equal(readCentralAdmission({...healthy,guard:{...healthy.guard,state}}).allowed,false);assert.equal(readCentralAdmission({...healthy,guard:{...healthy.guard,enabled:false}}).allowed,false);assert.equal(readCentralAdmission({...healthy,guard:{...healthy.guard,idle:null}}).allowed,false);assert.equal(readCentralAdmission({...healthy,engine_reachable:false}).allowed,false);assert.equal(readCentralAdmission({}).allowed,false);});
+test("central pressure, invalid counters and exhausted quota hold wakeups",()=>{assert.equal(readCentralAdmission({...healthy,queued:4}).reason,"queue_pressure");assert.equal(readCentralAdmission({...healthy,queued:-1}).allowed,false);assert.equal(readCentralAdmission({...healthy,usage:{tokens_24h:1000}}).reason,"quota_exhausted");assert.equal(readCentralAdmission({...healthy,policy:{daily_tokens:null}}).allowed,true);assert.equal(readCentralAdmission({...healthy,policy:{}}).allowed,false);});
+
+test("MA03 reuses CM07 D04 freshness: unclocked, stale, future or invalid observation denies wake",()=>{for(const patch of [{sampled_at_ms:undefined},{sampled_at_ms:now-10001},{sampled_at_ms:now+1},{sample_interval_ms:undefined},{sample_interval_ms:90000},{mem_available_gib:null}])assert.equal(readCentralAdmission({...healthy,guard:{...healthy.guard,...patch}}).reason,"guardian_unverified");});

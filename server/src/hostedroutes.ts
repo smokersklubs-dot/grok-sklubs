@@ -153,7 +153,7 @@ export function registerHostedPrivate(api: Hono<any>) {
   api.put("/admin/plans/:planId", admin(async (c) => {
     const u = userOf(c);
     const p = plans.save(await json(c), u.id, c.req.param("planId"));
-    adminLog(actorOf(u), null, "plan-edit", `${p.id} (${p.kind}, ${p.priceEur} €/month, AI budget ${p.aiBudgetEur} €, bots ${p.maxBots ?? "∞"}, computers ${p.maxAwakeComputers ?? "∞"}, storage ${p.storageGb ?? "∞"} GB, routines ${p.maxRoutines ?? "∞"}${p.archived ? ", archived" : ""})`);
+    adminLog(actorOf(u), null, "plan-edit", `${p.id} (${p.kind}, ${p.priceEur} €/month, AI budget ${p.aiBudgetEur} €, bots ${p.maxBots ?? "∞"}, computers ${p.maxAwakeComputers ?? "∞"}, storage ${p.storageGb ?? "∞"} GB, routines ${p.maxRoutines ?? "∞"}, shared bots ${p.sharedAgents ? "on" : "off"}, meetings ${p.meetings ? "on" : "off"}${p.archived ? ", archived" : ""})`);
     return c.json({ plan: p, plans: plans.list() });
   }));
 

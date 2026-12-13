@@ -1,0 +1,153 @@
+import { q } from "./db.js";
+import { brandKit } from "./brandkit.js";
+import { checkClaims, norm } from "./claimcheck.js";
+import { FACT_CATEGORIES, type Claim, type Fact, type FactCategory, type FactStatus } from "./facttypes.js";
+import { newId, now } from "./store.js";
+
+/**
+ * « Faits validés » — the account's base of facts that its bots may state in marketing and sales content (migration 33).
+ * The owner writes a fact (validated at once, by them) or validates one a bot proposed; a bot can only PROPOSE
+ * (agent/facttools.ts fact_propose): a proposed or retracted fact never backs a claim. The validated facts are given to
+ * every bot in its instructions (factsBlock, agent/prompt.ts) and are what the claims check (claimcheck.ts) compares a
+ * text with. Texts are one line; the base holds at most MAX_FACTS facts per account.
+ */
+export class FactError extends Error { constructor(public status: 400 | 404 | 409, message: string) { super(message); } }
+
+export const MAX_FACTS = 500;
+/** Proposals waiting for the owner, per account: past this, a bot must wait for the owner to sort them. */
+export const MAX_PENDING = 40;
+
+interface FactRow { id: string; user_id: string; text: string; category: string; source: string; status: string; proposed_by_bot: string; proposed_by_name: string; created_at: number; validated_at: number | null; validated_by: string | null; retracted_at: number | null }
+
+/** One line of plain text: control characters and line breaks become spaces, then clipped. */
+const line = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const isCategory = (v: unknown): v is FactCategory => typeof v === "string" && (FACT_CATEGORIES as readonly string[]).includes(v);
+
+const toFact = (r: FactRow): Fact => ({
+  id: r.id, text: r.text, category: isCategory(r.category) ? r.category : "other", source: r.source,
+  status: (r.status === "validated" || r.status === "retracted" ? r.status : "proposed") as FactStatus,
+  proposedBy: r.proposed_by_bot ? { kind: "bot", botId: r.proposed_by_bot, botName: r.proposed_by_name } : { kind: "owner" },
+  createdAt: r.created_at, validatedAt: r.validated_at, validatedBy: r.validated_by, retractedAt: r.retracted_at,
+});
+
+function clean(input: Record<string, unknown>): { text: string; category: FactCategory; source: string } {
+  const text = line(input.text, 400);
+  if (text.length < 3) throw new FactError(400, "Write the fact in a few words (3 characters at least).");
+  const category = input.category === undefined || input.category === "" ? "other" : input.category;
+  if (!isCategory(category)) throw new FactError(400, "Unknown kind of fact.");
+  return { text, category, source: line(input.source, 400) };
+}
+
+export const facts = {
+  list(userId: string): Fact[] {
+    return q.all<FactRow>("SELECT * FROM validated_facts WHERE user_id = ? ORDER BY CASE status WHEN 'proposed' THEN 0 WHEN 'validated' THEN 1 ELSE 2 END, created_at DESC", userId).map(toFact);
+  },
+  validated(userId: string): Fact[] {
+    return q.all<FactRow>("SELECT * FROM validated_facts WHERE user_id = ? AND status = 'validated' ORDER BY validated_at DESC", userId).map(toFact);
+  },
+  byId(userId: string, id: string): Fact | null {
+    const r = q.get<FactRow>("SELECT * FROM validated_facts WHERE id = ? AND user_id = ?", id, userId);
+    return r ? toFact(r) : null;
+  },
+  /** The same text already in the base (any status), compared without case or accents. */
+  same(userId: string, text: string): Fact | null {
+    const n = norm(line(text, 400));
+    return facts.list(userId).find((f) => norm(f.text) === n) ?? null;
+  },
+  /** The owner writes a fact: it is validated at once, by them. */
+  addByOwner(userId: string, input: Record<string, unknown>): Fact {
+    const f = clean(input);
+    const dup = facts.same(userId, f.text);
+    if (dup) {
+      if (dup.status === "validated") return dup;
+      return facts.validate(userId, dup.id, { source: f.source || dup.source, category: f.category });
+    }
+    if (count(userId) >= MAX_FACTS) throw new FactError(409, "The base already holds the most facts it can (500). Remove old ones first.");
+    const id = newId("fact");
+    const at = now();
+    q.run("INSERT INTO validated_facts (id, user_id, text, category, source, status, created_at, validated_at, validated_by, updated_at) VALUES (?, ?, ?, ?, ?, 'validated', ?, ?, ?, ?)", id, userId, f.text, f.category, f.source, at, at, userId, at);
+    return facts.byId(userId, id)!;
+  },
+  /** A bot proposes a fact: it waits for the owner. The same text already there is returned as it is. */
+  propose(userId: string, bot: { id: string; name: string }, input: Record<string, unknown>): { fact: Fact; created: boolean } {
+    const f = clean(input);
+    const dup = facts.same(userId, f.text);
+    if (dup) return { fact: dup, created: false };
+    if (count(userId) >= MAX_FACTS) throw new FactError(409, "The base already holds the most facts it can (500). Remove old ones first.");
+    if (q.get<{ n: number }>("SELECT COUNT(*) AS n FROM validated_facts WHERE user_id = ? AND status = 'proposed'", userId)!.n >= MAX_PENDING) throw new FactError(409, "Too many facts are already waiting for the owner. Ask them to sort the proposals first.");
+    const id = newId("fact");
+    const at = now();
+    q.run("INSERT INTO validated_facts (id, user_id, text, category, source, status, proposed_by_bot, proposed_by_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposed', ?, ?, ?, ?)", id, userId, f.text, f.category, f.source, bot.id, line(bot.name, 80), at, at);
+    return { fact: facts.byId(userId, id)!, created: true };
+  },
+  /** The owner validates a fact (a proposal, or a retracted one put back), optionally correcting it first. */
+  validate(userId: string, id: string, edits: Record<string, unknown> = {}): Fact {
+    const cur = facts.byId(userId, id);
+    if (!cur) throw new FactError(404, "That fact does not exist.");
+    const f = clean({ text: edits.text ?? cur.text, category: edits.category ?? cur.category, source: edits.source ?? cur.source });
+    const at = now();
+    q.run("UPDATE validated_facts SET text = ?, category = ?, source = ?, status = 'validated', validated_at = ?, validated_by = ?, retracted_at = NULL, updated_at = ? WHERE id = ? AND user_id = ?", f.text, f.category, f.source, at, userId, at, id, userId);
+    return facts.byId(userId, id)!;
+  },
+  /** The owner corrects a fact. A validated fact stays validated: the owner's own correction is a new validation. */
+  update(userId: string, id: string, input: Record<string, unknown>): Fact {
+    const cur = facts.byId(userId, id);
+    if (!cur) throw new FactError(404, "That fact does not exist.");
+    if (cur.status === "validated") return facts.validate(userId, id, input);
+    const f = clean({ text: input.text ?? cur.text, category: input.category ?? cur.category, source: input.source ?? cur.source });
+    q.run("UPDATE validated_facts SET text = ?, category = ?, source = ?, updated_at = ? WHERE id = ? AND user_id = ?", f.text, f.category, f.source, now(), id, userId);
+    return facts.byId(userId, id)!;
+  },
+  /** No longer true: it stays in the list (with its history) but backs nothing. */
+  retract(userId: string, id: string): Fact {
+    const cur = facts.byId(userId, id);
+    if (!cur) throw new FactError(404, "That fact does not exist.");
+    const at = now();
+    q.run("UPDATE validated_facts SET status = 'retracted', retracted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?", at, at, id, userId);
+    return facts.byId(userId, id)!;
+  },
+  remove(userId: string, id: string): boolean {
+    return q.run("DELETE FROM validated_facts WHERE id = ? AND user_id = ?", id, userId).changes > 0;
+  },
+};
+
+const count = (userId: string) => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM validated_facts WHERE user_id = ?", userId)!.n;
+
+/** The claims check: on unless the owner turned it off. */
+export const factSettings = {
+  checkClaims(userId: string): boolean {
+    return (q.get<{ check_claims: number }>("SELECT check_claims FROM fact_settings WHERE user_id = ?", userId)?.check_claims ?? 1) === 1;
+  },
+  setCheckClaims(userId: string, on: boolean) {
+    q.run("INSERT INTO fact_settings (user_id, check_claims) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET check_claims = excluded.check_claims", userId, on ? 1 : 0);
+  },
+};
+
+/** The brand's own name (brand kit): a text that names it is marketing, and the name is never a claim's anchor. */
+export const brandName = (userId: string) => brandKit(userId)?.name ?? "";
+
+/** A text's claims against the account's validated facts. */
+export function checkForUser(userId: string, text: string): Claim[] {
+  return checkClaims(text, facts.validated(userId), brandName(userId));
+}
+
+/** How many validated facts the instructions list (the newest first); the rest are still used by the claims check. */
+const PROMPT_FACTS = 40;
+
+/**
+ * The block in every bot's instructions: the rule, and the validated facts. Only for an account that uses it (a brand
+ * kit, or at least one fact); null otherwise, so other accounts' instructions do not change.
+ */
+export function factsBlock(userId: string): string | null {
+  if (!factSettings.checkClaims(userId)) return null;
+  const list = facts.validated(userId);
+  if (!list.length && !brandKit(userId)) return null;
+  const parts = [
+    "## Validated facts (claims check)",
+    "In marketing and sales content (brand texts, posts, product pages, ads, emails, video scripts, slogans) state only the commercial claims these facts back: figures, certifications and labels, client names, awards, guarantees, rankings such as « n°1 » or « the best », origin, environmental claims, history. Never invent or round one up. When a claim you would like to make is not here, write without it, or propose it with fact_propose (with where the proof is) and say it waits for the owner's validation; never present a proposed fact as true. Your marketing content is checked against this list and the claims it does not back are shown to the owner.",
+  ];
+  if (list.length) parts.push(...list.slice(0, PROMPT_FACTS).map((f) => `- ${f.text}${f.source ? ` (source: ${f.source})` : ""}`));
+  else parts.push("There are no validated facts yet: make no such claim.");
+  if (list.length > PROMPT_FACTS) parts.push(`(${list.length - PROMPT_FACTS} more validated facts: use claims_check to see whether one backs a claim.)`);
+  return parts.join("\n");
+}

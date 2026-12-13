@@ -1,6 +1,6 @@
 import { GithubActivity } from "./GithubActivity";
 import { isGemHuntPrompt } from "../../../server/src/clientshared/gemhunt";
-import { LibraryList } from "./LibraryFiles"; import { MemberChatsNote } from "./MemberChats";
+import { LibraryList } from "./LibraryFiles"; import { MemberChatsNote } from "./MemberChats"; import { AboutMePanel } from "./AboutMe";
 import { AppEventsSection } from "./ChatPlus";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IncidentsSection } from "./Incidents";
@@ -512,7 +512,7 @@ function TasksTab({ bot }: { bot: Bot }) {
 
 /* ---------- Library tab ---------- */
 
-function LibraryTab({ bot }: { bot: Bot }) {
+export function LibraryTab({ bot }: { bot: Bot }) {
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -613,6 +613,7 @@ export function DetailsPanel() {
           <h2>{bot.name}</h2>
           {bot.label && <p>{bot.label}</p>}
         </div>
+        <div className="details-body">{/* scrolls: « Ce que le bot sait de moi » below can be long */}
         <section className="section">
           <p className="small"><Icon name="users" size={13} /> {t("ws.sharedTitle", { owner: a.ownerName, ws: a.workspaceName })}</p>
           <p className="muted small">{t("ws.summaryRole", { role: t(`ws.role.${a.role}`) })} — {t(`ws.perm.${a.role}`)}</p>
@@ -623,6 +624,8 @@ export function DetailsPanel() {
             </button>
           )}
         </section>
+        <AboutMePanel bot={bot} />{/* V1-040/045 « Ce que le bot sait de moi » (AboutMe.tsx) */}
+        </div>
       </aside>
     );
   }

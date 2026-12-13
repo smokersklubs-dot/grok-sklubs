@@ -6,6 +6,8 @@ import { actionHash } from "./executions.js";
 import { describeArgs } from "./loop.js";
 import { applyRecipients, floorAfterEdit, recipientsOf } from "./draftrecipients.js"; // To / Cc on the card (sweep reports)
 import { tr } from "../i18n.js";
+import { swapAttachments } from "./sharegate.js";
+import type { RedactionOffer } from "../sharechecktypes.js";
 
 /**
  * L83 — the draft is editable inside the approval card (backlog A-FAIRE L83; behaviour from the Rakazo and Hermes audits,
@@ -38,7 +40,11 @@ export function draftOf(call: Pick<ToolUseBlock, "name" | "input">): Record<stri
   return out;
 }
 /** The card's extra field (spread into the approval card): nothing for a call without editable words. */
-export const draftField = (call: Pick<ToolUseBlock, "name" | "input">) => { const d = { ...recipientsOf(call), ...draftOf(call) }; return Object.keys(d).length ? { draft: d } : {}; };
+export const draftField = (call: Pick<ToolUseBlock, "name" | "input">, verdict?: { redaction?: RedactionOffer }) => {
+  const d = { ...recipientsOf(call), ...draftOf(call) };
+  // V1-063 (sharegate.ts): what the check before an outside share found, and the « version expurgée » the owner may choose.
+  return { ...(Object.keys(d).length ? { draft: d } : {}), ...(verdict?.redaction ? { redaction: verdict.redaction } : {}) };
+};
 
 interface Waiting { pending: ToolUseBlock[]; approvalId: string; tainted?: boolean; thread?: number; recipientsEdited?: boolean }
 
@@ -57,7 +63,11 @@ export function applyDraftEdit(userId: string, approvalId: string, edited: unkno
   const call = lane?.state.pending[0];
   if (!bot || !lane || !call) return "This text cannot be edited here: refuse it and tell the bot what to change.";
   const allowed = draftOf(call);
-  const { to, cc, ...words } = edited as Record<string, unknown>;
+  const { to, cc, attachments, ...words } = edited as Record<string, unknown>;
+  // V1-063: an attachment may only become the redacted copy the card offered for it (sharegate.ts).
+  const offer = attachments === undefined ? undefined : (() => { const r = rows.get(bot.id, a.generation, a.seq); return r?.body.kind === "card" && r.body.card.type === "approval" ? r.body.card.redaction : undefined; })();
+  const files = attachments === undefined ? null : swapAttachments(call.input.attachments, attachments, offer);
+  if (typeof files === "string") return tr(userLocale(userId), files);
   const who = applyRecipients(call, { ...(to !== undefined ? { to } : {}), ...(cc !== undefined ? { cc } : {}) });
   if (who && "error" in who) return tr(userLocale(userId), who.error);
   if (who && decision !== "allow") return tr(userLocale(userId), "The recipients were changed on this card: it can be allowed for this one send only.");
@@ -67,9 +77,9 @@ export function applyDraftEdit(userId: string, approvalId: string, edited: unkno
     if (v.length > MAX_DRAFT) return "That text is too long.";
     if (v !== allowed[k]) changes[k] = v;
   }
-  if (!Object.keys(changes).length && !who) return null;
+  if (!Object.keys(changes).length && !who && !files) return null;
   if ("body" in changes && !changes.body.trim()) return "The text cannot be empty.";
-  call.input = { ...(who ? who.input : call.input), ...changes };
+  call.input = { ...(who ? who.input : call.input), ...changes, ...(files ? { attachments: files } : {}) };
   // A NEW recipient: the deterministic floor is asked again for the edited call; when it would ask, the card becomes a
   // floor card and must be approved again (never carried past the floor by the edit).
   const floor = who?.fresh.length ? floorAfterEdit(bot, call, !!lane.state.tainted, lane.state.thread ?? 0) : null;
@@ -81,7 +91,7 @@ export function applyDraftEdit(userId: string, approvalId: string, edited: unkno
   });
   const why = floor ? tr(userLocale(userId), floor.reason, floor.vars) : null;
   rows.updateCard(bot, a.generation, a.seq, (c) => (c.type === "approval" ? { ...c, draft: { ...(c.draft ?? {}), ...changes, ...(who ? recipientsOf(call) : {}) }, edited: true, detail: clip(describeArgs(withoutQuote(call.input)), 9000), ...(why ? { once: true, why } : {}) } : c));
-  audit(userId, "approval", `${bot.name}: ${a.tool} — ${who ? `recipients ${who.fresh.length ? `added (${who.fresh.join(", ")})` : "changed"}${Object.keys(changes).length ? " and text" : ""}` : "text"} edited on the card before approving`, bot.id);
+  audit(userId, "approval", `${bot.name}: ${a.tool} — ${who ? `recipients ${who.fresh.length ? `added (${who.fresh.join(", ")})` : "changed"}${Object.keys(changes).length ? " and text" : ""}` : Object.keys(changes).length ? "text" : "attachments"}${files ? " (redacted copies of the attachments)" : ""} edited on the card before approving`, bot.id);
   return why ? tr(userLocale(userId), "You added someone new to this e-mail: look at the card again and approve it.") : null;
 }
 

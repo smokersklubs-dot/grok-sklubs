@@ -124,6 +124,11 @@ export async function openRouterCatalog(): Promise<OpenRouterCatalog> {
   })();
   return loading;
 }
+/** A model's paid OpenRouter price from the catalog already in memory (never fetched for this): equivcost.ts. */
+export function cachedOpenRouterPrice(id: string): { input: number; output: number; cached: number | null } | null {
+  const m = cache?.models.find((x) => x.id === id && !x.free);
+  return m && m.input + m.output > 0 ? { input: m.input, output: m.output, cached: m.cached } : null;
+}
 /** For tests: forget the cached catalog. */
 export const resetOpenRouterCatalog = () => { cache = null; loading = null; };
 

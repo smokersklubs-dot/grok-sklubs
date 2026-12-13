@@ -1,0 +1,11 @@
+{
+  "connection": "independent read-only SQLite",
+  "afterConversationReset": true,
+  "note": {
+    "id": "mem_a4460bbe76074d0ba751",
+    "bot_id": "bot_76f3b608538f4ff28f5a",
+    "text": "The quote Q-2E9D06C7B9 has quantity 7799.",
+    "source": "chat",
+    "status": "active"
+  }
+}

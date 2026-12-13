@@ -1,0 +1,3 @@
+# FIN03 — Original UI dependency bridge
+Restoration base fd4c5667e2b91f86858e443425014a59f47281c5, exact original source c06fb3ed2bd8d3b03969c4d34724aaff925f06b0.
+Restores 710 missing original dictionary entries in each of FR and EN (existing values not replaced), the original Home icon, the original type-only mission/creation contract export, and existing CommandView/InboxView helpers used by Agents and Atelier. No design, engine, public route, migration or persisted-data changes. Recovered UI is still not mounted. Other language dictionaries fall back to EN as in FIN03; translations and native route/data bridges remain to qualify. Build not run locally; this is a staged draft, not a release.

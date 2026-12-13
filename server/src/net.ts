@@ -17,6 +17,8 @@ import zlib from "node:zlib";
  *  - redirects are followed by hand, each hop checked again;
  *  - an address literal (http://10.0.0.1/) is checked before anything is sent.
  * ALLOW_PRIVATE_FETCH=1 lifts the address check (local testing against servers on this machine).
+ * `privateOrigin` (one exact origin, e.g. http://signal-api:8080) lifts it for that origin only: a local service the
+ * server's owner set up next to Sklubot (signal.ts). A redirect to any other origin is checked as usual.
  */
 
 export class BlockedAddressError extends Error {
@@ -53,9 +55,9 @@ export function isPrivateAddress(ip: string): boolean {
 const bare = (hostname: string) => hostname.replace(/^\[|\]$/g, "");
 
 /** Throws when an address literal in the URL is private. Names are checked when they are resolved. */
-function checkUrl(url: URL) {
+function checkUrl(url: URL, privateOrigin?: string) {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new TypeError("only http and https addresses can be fetched");
-  if (allowPrivate()) return;
+  if (allowPrivate() || (privateOrigin && url.origin === privateOrigin)) return;
   const host = bare(url.hostname);
   if (net.isIP(host) && isPrivateAddress(host)) throw new BlockedAddressError(host);
 }
@@ -86,7 +88,7 @@ export async function assertPublicUrl(raw: string): Promise<void> {
  * site's name is resolved by the proxy, so it is checked here before (assertPublicUrl) instead of at connection time.
  */
 export type Tunnel = (host: string, port: number, signal?: AbortSignal) => Promise<net.Socket>;
-interface Hop { method: string; headers: Headers; body: Buffer | undefined; signal: AbortSignal | undefined; tunnel?: Tunnel }
+interface Hop { method: string; headers: Headers; body: Buffer | undefined; signal: AbortSignal | undefined; tunnel?: Tunnel; privateOrigin?: string }
 
 /** The tunnel, with TLS on top for an https site (certificate checked against the site's name as usual). */
 async function tunnelSocket(url: URL, hop: Hop): Promise<net.Socket> {
@@ -111,7 +113,7 @@ async function once(url: URL, hop: Hop): Promise<Response> {
     const req = (url.protocol === "https:" ? https : http).request({
       protocol: url.protocol, hostname: bare(url.hostname), port: url.port || undefined, path: `${url.pathname}${url.search}`,
       // A fresh connection every time (no pool), so every request goes through the address check.
-      method: hop.method, headers: via ? { ...headers, host: url.host } : headers, lookup: guardedLookup, signal: hop.signal,
+      method: hop.method, headers: via ? { ...headers, host: url.host } : headers, lookup: hop.privateOrigin && url.origin === hop.privateOrigin ? dns.lookup : guardedLookup, signal: hop.signal,
       ...(via ? { createConnection: () => via } : { agent: false }),
     }, (res) => {
       const out = new Headers();
@@ -138,7 +140,7 @@ async function once(url: URL, hop: Hop): Promise<Response> {
 }
 
 /** fetch(), restricted to public addresses (see above). Accepts what the MCP SDK and our callers pass. */
-export async function guardedFetch(input: string | URL | Request, init: RequestInit & { tunnel?: Tunnel } = {}): Promise<Response> {
+export async function guardedFetch(input: string | URL | Request, init: RequestInit & { tunnel?: Tunnel; privateOrigin?: string } = {}): Promise<Response> {
   // Let the platform normalise method, headers and body exactly as fetch would.
   const request = new Request(input, init);
   const mode = init.redirect ?? (input instanceof Request ? input.redirect : "follow");
@@ -146,11 +148,12 @@ export async function guardedFetch(input: string | URL | Request, init: RequestI
   const hop: Hop = {
     method: request.method, headers: new Headers(request.headers),
     body: request.body ? Buffer.from(await request.arrayBuffer()) : undefined, signal: init.signal ?? undefined, tunnel: init.tunnel,
+    privateOrigin: init.privateOrigin && !init.tunnel ? init.privateOrigin : undefined,
   };
   if (!hop.headers.has("accept")) hop.headers.set("accept", "*/*");
   if (!hop.headers.has("user-agent")) hop.headers.set("user-agent", "sklubot");
   for (let hops = 0; hops <= 10; hops++) {
-    checkUrl(url);
+    checkUrl(url, hop.privateOrigin);
     if (hop.tunnel) await assertPublicUrl(url.toString());
     const res = await once(url, hop);
     const location = res.headers.get("location");

@@ -14,6 +14,6 @@ export function modelOptionGroups(models: ModelOption[]) {
 export function GroupedModelOptions({ models, label }: { models: ModelOption[]; label: (option: ModelOption) => string }) {
   const t = useT();
   return modelOptionGroups(models).filter((group) => group.models.length).map((group) => <optgroup key={group.label} label={t(group.label)}>
-    {group.models.map((model) => <option key={model.ref} value={model.ref}>{label(model)}</option>)}
+    {group.models.map((model) => <option key={model.ref} value={model.ref} disabled={model.unavailable}>{label(model)}{model.unavailable ? ` — ${t("model.unavailable")}` : model.costPerMessage === 0 ? ` — ${t("model.freePerMessage")}` : ""}</option>)}
   </optgroup>);
 }

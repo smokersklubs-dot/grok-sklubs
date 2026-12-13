@@ -12,8 +12,10 @@ import { creations, showTrajectory, trajectoryCard } from "./agent/creations.js"
 import { craftUpdate, ownerResolves, setBudget } from "./agent/creationplus.js";
 import { isInlineImage, isInlineVideo, mimeOf } from "./computer.js";
 import type { BotRecord, UserRecord } from "./store.js";
+import { registerMissionRoutes } from "./missionroutes.js";
 
 export function registerCreationRoutes(api: Hono<any>, ownBot: (c: Context) => BotRecord) {
+  registerMissionRoutes(api); // Missions et Créations (missionroutes.ts), registered with its sibling catalogue routes.
   api.get("/bots/:id/creations", (c) => {
     const bot = ownBot(c);
     return c.json({ creations: creations.list(bot.id).map((x) => trajectoryCard(x)) });

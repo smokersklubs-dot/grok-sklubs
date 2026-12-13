@@ -47,3 +47,9 @@
 [data-preset="zoom-out"] .studio-chip-art i { inset: 22% 26%; border-radius: 2px; background: #6c8fd6; box-shadow: 0 0 0 3px rgba(108, 143, 214, .4), 0 0 0 6px rgba(108, 143, 214, .2); }
 [data-preset="blur-dissolve"] .studio-chip-art { background: linear-gradient(90deg, #6c8fd6 20%, #85d6a5 80%); }
 [data-preset="blur-dissolve"] .studio-chip-art i { filter: blur(2px); background: radial-gradient(circle, rgba(255, 255, 255, .5), transparent 70%); }
+
+.studio-composite { min-width: 0; color: var(--studio-ink); }
+.studio-composite summary { padding: .8rem 0; cursor: pointer; font-weight: 600; }
+.studio-composite .studio-feature { grid-template-columns: minmax(0, 1fr); padding-bottom: .75rem; }
+.studio-composite select.input { width: 100%; margin-top: .3rem; min-height: 2.75rem; }
+.studio-composite input[type="color"] { width: 2.75rem; height: 2.75rem; cursor: pointer; }

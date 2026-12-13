@@ -6,13 +6,13 @@
  * Tokens are read from the address once, then removed from it (history.replaceState) so they do not stay in history.
  */
 import { MailPresetPicker } from "./MailPresetPicker"; import type { MailPreset } from "../../../server/src/clientshared/mailpresets";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, errText } from "../api";
 import { intlLocale, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
 import { Icon } from "./Icon";
-import { CopyButton, ErrorNote } from "./ui";
+import { CopyButton, ErrorNote, Loading } from "./ui";
 import "./AccountRecovery.css";
 
 // ── Links that arrive in the address ────────────────────────────────────────
@@ -75,13 +75,20 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    api<{ mail: boolean }>("GET", "/auth/password/status").then((r) => setMail(r.mail), () => setMail(false));
-  }, []);
+    const controller = new AbortController();
+    setChecking(true); setError(null);
+    api<{ mail: boolean }>("GET", "/auth/password/status", undefined, controller.signal)
+      .then((r) => { if (!controller.signal.aborted) setMail(r.mail); }, (e) => { if (!controller.signal.aborted) setError(errText(e)); })
+      .finally(() => { if (!controller.signal.aborted) setChecking(false); });
+    return () => controller.abort();
+  }, [retry]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || mail !== true) return;
     if (!email.trim().includes("@")) { setError(t("signin.errEmail")); return; }
     setBusy(true);
     setError(null);
@@ -98,6 +105,8 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
   return (
     <>
       <h2 className="signin-title">{t("recovery.title")}</h2>
+      <ErrorNote>{error}</ErrorNote>
+      {mail === null && !checking && error && <button type="button" className="btn btn-small" onClick={() => setRetry((n) => n + 1)}>{t("common.tryAgain")}</button>}
       {mail === false ? <NoMailHelp /> : sent ? (
         <p className="signin-notice" role="status"><Icon name="check" size={16} /><span>{t("recovery.sent")}</span></p>
       ) : (
@@ -107,7 +116,6 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
             <label className="field-label" htmlFor={`${uid}e`}>{t("signin.email")}</label>
             <input id={`${uid}e`} className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus placeholder={t("signin.emailPlaceholder")} />
           </div>
-          <ErrorNote>{error}</ErrorNote>
           <button type="submit" className="btn btn-primary btn-block" disabled={busy || mail === null}>{t(busy ? "recovery.sending" : "recovery.send")}</button>
         </form>
       )}
@@ -129,15 +137,22 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    api<{ valid: boolean }>("POST", "/auth/password/reset/check", { token, locale }).then((r) => setValid(r.valid), () => setValid(false));
-  }, [token, locale]);
+    const controller = new AbortController();
+    setValid(null); setChecking(true); setError(null);
+    api<{ valid: boolean }>("POST", "/auth/password/reset/check", { token, locale }, controller.signal)
+      .then((r) => { if (!controller.signal.aborted) setValid(r.valid); }, (e) => { if (!controller.signal.aborted) setError(errText(e)); })
+      .finally(() => { if (!controller.signal.aborted) setChecking(false); });
+    return () => controller.abort();
+  }, [token, locale, retry]);
   const tooShort = next.length > 0 && next.length < 8;
   const mismatch = confirm.length > 0 && confirm !== next;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || next.length < 8 || next !== confirm) return;
+    if (busy || !valid || next.length < 8 || next.length > 1024 || next !== confirm) return;
     setBusy(true);
     setError(null);
     try {
@@ -156,7 +171,9 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
   return (
     <Card>
       <h2 className="signin-title">{t("recovery.resetTitle")}</h2>
-      {valid === null && <p className="muted small" aria-busy="true">{t("recovery.checking")}</p>}
+      {checking && <p className="muted small" aria-busy="true">{t("recovery.checking")}</p>}
+      <ErrorNote>{error}</ErrorNote>
+      {valid === null && !checking && error && <button type="button" className="btn btn-primary btn-block" onClick={() => setRetry((n) => n + 1)}>{t("common.tryAgain")}</button>}
       {valid === false && (
         <>
           <p className="signin-notice" role="alert"><Icon name="info" size={16} /><span>{t("recovery.expired")}</span></p>
@@ -169,16 +186,15 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
           <p className="muted small">{t("recovery.resetIntro")}</p>
           <div className="field">
             <label className="field-label" htmlFor={`${uid}n`}>{t("account.newPassword")}</label>
-            <input id={`${uid}n`} className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" autoFocus aria-invalid={tooShort || undefined} />
+            <input id={`${uid}n`} className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" maxLength={1024} autoFocus aria-invalid={tooShort || undefined} />
             <p className={`field-hint ${tooShort ? "is-error" : ""}`}>{t("account.passwordRule")}</p>
           </div>
           <div className="field">
             <label className="field-label" htmlFor={`${uid}c`}>{t("account.confirmPassword")}</label>
-            <input id={`${uid}c`} className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" aria-invalid={mismatch || undefined} />
+            <input id={`${uid}c`} className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" maxLength={1024} aria-invalid={mismatch || undefined} />
             {mismatch && <p className="field-hint is-error">{t("account.mismatch")}</p>}
           </div>
-          <ErrorNote>{error}</ErrorNote>
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy || next.length < 8 || next !== confirm}>{t(busy ? "common.saving" : "recovery.save")}</button>
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy || next.length < 8 || next.length > 1024 || next !== confirm}>{t(busy ? "common.saving" : "recovery.save")}</button>
         </form>
       )}
     </Card>
@@ -190,8 +206,14 @@ export function EmailConfirmPage({ token }: { token: string }) {
   const t = useT();
   const locale = useStore((s) => s.locale);
   const [state, setState] = useState<{ email: string } | { error: string } | null>(null);
+  const confirmation = useRef<{ token: string; promise: Promise<{ email: string }> } | null>(null);
   useEffect(() => {
-    api<{ email: string }>("POST", "/auth/email/confirm", { token, locale }).then((r) => setState({ email: r.email }), (err) => setState({ error: errText(err) }));
+    let active = true;
+    setState(null);
+    // StrictMode replays effects; the link is single use, so both effects observe the same request.
+    if (confirmation.current?.token !== token) confirmation.current = { token, promise: api<{ email: string }>("POST", "/auth/email/confirm", { token, locale }) };
+    confirmation.current.promise.then((r) => { if (active) setState({ email: r.email }); }, (err) => { if (active) setState({ error: errText(err) }); });
+    return () => { active = false; };
     // Once per link (it is single use); the language only changes the error's wording.
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -206,40 +228,53 @@ export function EmailConfirmPage({ token }: { token: string }) {
 }
 
 // ── Settings → Account ──────────────────────────────────────────────────────
-interface AccountEmail { email: string; pending: { email: string; expiresAt: number } | null; mail: boolean; hasPassword: boolean }
+interface AccountEmail { email: string; pending: { email: string; expiresAt: number } | null; mail: boolean; hasPassword: boolean; twoFactor?: boolean }
 
 /** Change of the account's address: password first; a link to the new address when the server can send e-mails. */
-export function AccountEmailBlock() {
+export function AccountEmailBlock({ twoFactorEnabled }: { twoFactorEnabled?: boolean } = {}) {
   const t = useT();
   const uid = useId();
   const [info, setInfo] = useState<AccountEmail | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<"sent" | "changed" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = () => api<AccountEmail>("GET", "/account/email").then(setInfo, () => setInfo(null));
-  useEffect(() => { void load(); }, []);
-  if (!info) return null;
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const generation = useRef(0);
+  const load = async () => {
+    const request = ++generation.current;
+    setLoading(true); setLoadError(null);
+    try { const r = await api<AccountEmail>("GET", "/account/email"); if (request === generation.current) setInfo(r); }
+    catch (e) { if (request === generation.current) setLoadError(errText(e)); }
+    finally { if (request === generation.current) setLoading(false); }
+  };
+  useEffect(() => { void load(); return () => { generation.current++; }; }, []);
+  if (!info) return <><h3 className="pane-heading">{t("account.emailHeading")}</h3>{loading ? <Loading /> : <><ErrorNote>{loadError}</ErrorNote><button type="button" className="btn btn-small" onClick={() => void load()}>{t("common.tryAgain")}</button></>}</>;
+  const requiresTwoFactor = twoFactorEnabled ?? !!info.twoFactor;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError(null); setDone(null);
     try {
-      const r = await api<{ applied: boolean; user?: User; pending: AccountEmail["pending"] }>("POST", "/account/email", { email: email.trim(), password });
+      const r = await api<{ applied: boolean; user?: User; pending: AccountEmail["pending"] }>("POST", "/account/email", { email: email.trim(), password, ...(requiresTwoFactor ? { code: code.trim() } : {}) });
       if (r.applied && r.user) useStore.setState({ user: r.user });
+      setInfo({ ...info, email: r.applied ? email.trim() : info.email, pending: r.pending });
       setDone(r.applied ? "changed" : "sent");
-      setEmail(""); setPassword("");
+      setEmail(""); setPassword(""); setCode("");
       await load();
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? t("account.wrongPassword") : errText(err));
+      setError(errText(err));
     }
     setBusy(false);
   };
   const cancel = async () => {
+    if (busy) return;
     setBusy(true); setError(null);
-    try { await api("DELETE", "/account/email/pending"); setDone(null); await load(); } catch (err) { setError(errText(err)); }
+    try { await api("DELETE", "/account/email/pending"); setInfo({ ...info, pending: null }); setDone(null); await load(); } catch (err) { setError(errText(err)); }
     setBusy(false);
   };
   const time = info.pending ? new Date(info.pending.expiresAt).toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
@@ -247,6 +282,8 @@ export function AccountEmailBlock() {
   return (
     <>
       <h3 className="pane-heading">{t("account.emailHeading")}</h3>
+      <ErrorNote>{loadError}</ErrorNote>
+      {loadError && <button type="button" className="btn btn-small" disabled={loading || busy} onClick={() => void load()}>{t("common.tryAgain")}</button>}
       {info.pending && (
         <div className="action-row">
           <p className="muted small" role="status">{t("account.emailPending", { email: info.pending.email, time })}</p>
@@ -268,10 +305,14 @@ export function AccountEmailBlock() {
               <input id={`${uid}p`} className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </div>
           </div>
+          {requiresTwoFactor && <div className="field">
+            <label className="field-label" htmlFor={`${uid}c`}>{t("tfa.codeOrRecovery")}</label>
+            <input id={`${uid}c`} className="input" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" spellCheck={false} maxLength={20} />
+          </div>}
           <ErrorNote>{error}</ErrorNote>
           <div className="row-end">
             {done && <span className="muted small" role="status">{t(done === "sent" ? "account.emailSent" : "account.emailChanged")}</span>}
-            <button type="submit" className="btn btn-primary btn-small" disabled={busy || !email.trim().includes("@") || !password}>{t(busy ? "common.saving" : "account.emailChange")}</button>
+            <button type="submit" className="btn btn-primary btn-small" disabled={busy || !email.trim().includes("@") || !password || (requiresTwoFactor && !code.trim())}>{t(busy ? "common.saving" : "account.emailChange")}</button>
           </div>
         </form>
       )}
@@ -299,16 +340,29 @@ export function ServerMailSettings() {
   const [preset, setPreset] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
+  const generation = useRef(0);
   const fill = (v: SmtpView) => { setView(v); setForm({ host: v.host, port: String(v.port), tlsMode: v.tlsMode, username: v.username, password: "", from: v.from }); };
-  useEffect(() => { if (useStore.getState().serverOwner === false) return; api<SmtpView>("GET", "/settings/smtp").then(fill, () => setView(null)); }, []); // prod audit P14: owner-only
-  if (!view) return null;
+  const load = async () => {
+    const request = ++generation.current;
+    if (useStore.getState().serverOwner === false) { setForbidden(true); setLoading(false); return; } // prod audit P14: owner-only
+    setLoading(true); setError(null);
+    try { const r = await api<SmtpView>("GET", "/settings/smtp"); if (request === generation.current) fill(r); }
+    catch (e) { if (request === generation.current) { if (e instanceof ApiError && e.status === 403) setForbidden(true); else setError(errText(e)); } }
+    finally { if (request === generation.current) setLoading(false); }
+  };
+  useEffect(() => { void load(); return () => { generation.current++; }; }, []);
+  if (forbidden) return null;
+  if (!view) return <><h3 className="pane-heading">{t("smtp.title")}</h3>{loading ? <Loading /> : <><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => void load()}>{t("common.tryAgain")}</button></>}</>;
   const fromEnv = view.source === "env";
   const set = (k: keyof typeof form, v: string) => { setForm((f) => ({ ...f, [k]: v })); setNote(null); };
-  const pickPreset = (p: MailPreset | null) => { setPreset(p?.id ?? ""); if (p) { setForm((f) => ({ ...f, host: p.smtp.host, port: String(p.smtp.port), tlsMode: p.smtp.tlsMode })); setNote(null); } }; // platform item 3
+  const pickPreset = (p: MailPreset | null) => { if (busy) return; setPreset(p?.id ?? ""); if (p) { setForm((f) => ({ ...f, host: p.smtp.host, port: String(p.smtp.port), tlsMode: p.smtp.tlsMode })); setNote(null); } }; // platform item 3
   const setMode = (m: TlsMode) => setForm((f) => ({ ...f, tlsMode: m, port: m === "tls" && f.port === "587" ? "465" : m === "starttls" && f.port === "465" ? "587" : f.port }));
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy || fromEnv) return;
     setBusy(true); setError(null); setNote(null);
     try {
       fill(await api<SmtpView>("PUT", "/settings/smtp", { host: form.host.trim(), port: Number(form.port), tlsMode: form.tlsMode, username: form.username.trim(), password: form.password || undefined, from: form.from.trim() }));
@@ -317,11 +371,13 @@ export function ServerMailSettings() {
     setBusy(false);
   };
   const remove = async () => {
+    if (busy) return;
     setBusy(true); setError(null); setNote(null);
     try { fill(await api<SmtpView>("DELETE", "/settings/smtp")); } catch (err) { setError(errText(err)); }
     setBusy(false);
   };
   const test = async () => {
+    if (busy) return;
     setBusy(true); setError(null); setNote(null);
     try { const r = await api<{ to: string }>("POST", "/settings/smtp/test"); setNote(t("smtp.testSent", { email: r.to })); } catch (err) { setError(errText(err)); }
     setBusy(false);
@@ -360,7 +416,7 @@ export function ServerMailSettings() {
 
         {!fromEnv && !view.configured && (
           <div className="row-end">
-            <button type="button" className="btn btn-small" disabled={busy} onClick={async () => {
+            <button type="button" className="btn btn-small smtp-from-relay" disabled={busy} onClick={async () => {
               setBusy(true); setError(null);
               try { fill(await api<SmtpView>("POST", "/settings/smtp/from-relay")); setNote(t("smtp.fromRelayDone")); } catch (err) { setError(errText(err)); }
               setBusy(false);
@@ -373,11 +429,11 @@ export function ServerMailSettings() {
             <div className="form-cols is-even">
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}h`}>{t("smtp.host")}</label>
-                <input id={`${uid}h`} className="input" value={form.host} onChange={(e) => set("host", e.target.value)} spellCheck={false} autoComplete="off" placeholder="smtp.gmail.com" />
+                <input id={`${uid}h`} className="input" value={form.host} disabled={busy} onChange={(e) => set("host", e.target.value)} spellCheck={false} autoComplete="off" placeholder="smtp.gmail.com" />
               </div>
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}m`}>{t("smtp.tls")}</label>
-                <select id={`${uid}m`} className="input" value={form.tlsMode} onChange={(e) => setMode(e.target.value as TlsMode)}>
+                <select id={`${uid}m`} className="input" value={form.tlsMode} disabled={busy} onChange={(e) => setMode(e.target.value as TlsMode)}>
                   <option value="tls">{t("smtp.tlsTls")}</option>
                   <option value="starttls">{t("smtp.tlsStarttls")}</option>
                   <option value="none">{t("smtp.tlsNone")}</option>
@@ -387,22 +443,22 @@ export function ServerMailSettings() {
             <div className="form-cols is-even">
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}p`}>{t("smtp.port")}</label>
-                <input id={`${uid}p`} className="input" inputMode="numeric" value={form.port} onChange={(e) => set("port", e.target.value.replace(/\D/g, "").slice(0, 5))} />
+                <input id={`${uid}p`} className="input" inputMode="numeric" value={form.port} disabled={busy} onChange={(e) => set("port", e.target.value.replace(/\D/g, "").slice(0, 5))} />
               </div>
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}u`}>{t("smtp.username")}</label>
-                <input id={`${uid}u`} className="input" value={form.username} onChange={(e) => set("username", e.target.value)} spellCheck={false} autoComplete="off" placeholder="toi@gmail.com" />
+                <input id={`${uid}u`} className="input" value={form.username} disabled={busy} onChange={(e) => set("username", e.target.value)} spellCheck={false} autoComplete="off" placeholder="toi@gmail.com" />
               </div>
             </div>
             <div className="form-cols is-even">
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}w`}>{t("smtp.password")}</label>
-                <input id={`${uid}w`} className="input" type="password" value={form.password} onChange={(e) => set("password", e.target.value)} spellCheck={false} autoComplete="new-password" placeholder={view.hasPassword ? t("smtp.passwordKept") : ""} />
+                <input id={`${uid}w`} className="input" type="password" value={form.password} disabled={busy} onChange={(e) => set("password", e.target.value)} spellCheck={false} autoComplete="new-password" placeholder={view.hasPassword ? t("smtp.passwordKept") : ""} />
                 <p className="field-hint">{t("smtp.passwordHint")}</p>
               </div>
               <div className="field">
                 <label className="field-label" htmlFor={`${uid}f`}>{t("smtp.from")}</label>
-                <input id={`${uid}f`} className="input" type="email" value={form.from} onChange={(e) => set("from", e.target.value)} spellCheck={false} autoComplete="off" placeholder="toi@gmail.com" />
+                <input id={`${uid}f`} className="input" type="email" value={form.from} disabled={busy} onChange={(e) => set("from", e.target.value)} spellCheck={false} autoComplete="off" placeholder="toi@gmail.com" />
                 <p className="field-hint">{t("smtp.fromHint")}</p>
               </div>
             </div>
@@ -411,7 +467,7 @@ export function ServerMailSettings() {
               {note && <span className="muted small" role="status">{note}</span>}
               {view.configured && <button type="button" className="btn btn-small" onClick={() => void remove()} disabled={busy}>{t("smtp.remove")}</button>}
               {view.configured && <button type="button" className="btn btn-small" onClick={() => void test()} disabled={busy}>{t("smtp.test")}</button>}
-              <button type="submit" className="btn btn-primary btn-small" disabled={busy || !form.host.trim() || !form.port || !form.from.includes("@")}>{t(busy ? "common.saving" : "smtp.save")}</button>
+              <button type="submit" className="btn btn-primary btn-small" disabled={busy || !form.host.trim() || !Number.isInteger(Number(form.port)) || Number(form.port) < 1 || Number(form.port) > 65535 || !form.from.includes("@")}>{t(busy ? "common.saving" : "smtp.save")}</button>
             </div>
           </form>
         )}

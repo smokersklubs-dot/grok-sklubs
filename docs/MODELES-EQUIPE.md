@@ -10,9 +10,19 @@ assistant IA), que l'on peut partager, mettre sur GitHub, ou réimporter sur un 
   https, par exemple un lien brut GitHub).
 - **Exporter en modèle** : menu d'une section ou d'un bot dans la barre latérale, ou Réglages → Équipe. On coche les bots,
   on donne un titre ; Sklubot montre le fichier puis le télécharge.
+- **Modèles du serveur** (propriétaire seulement) : après *Exporter en modèle*, le bouton *Partager avec tous les
+  comptes* publie l'équipe dans la galerie de **chaque compte de ce serveur**, en tête, avec le badge « Ce serveur ».
+  Les clés et secrets sont masqués une seconde fois ; 40 modèles au plus. *Ne plus partager* (sur la carte) le retire ;
+  les bots déjà créés restent. Ces modèles n'apparaissent pas sur la page d'accueil publique. Fichiers :
+  `DATA_DIR/server-templates/srv-*.md` ; routes `POST /api/templates/server`, `DELETE /api/templates/server/:id`
+  (`server/src/servertemplateroutes.ts`). Le propriétaire peut cocher *Mettre en avant dans la galerie* : le modèle va
+  dans la bande « En avant ».
+- **Publier avec un lien** (tout le monde) : après *Exporter en modèle*, choisis *Mon équipe* (un de tes espaces
+  d'équipe) ou *Public (avec le lien)*, puis *Publier et obtenir le lien*. Détails plus bas, § « Publier avec un lien ».
 
 Code : `server/src/teamfile.ts` (lecture, écriture, aperçu, création), `server/templates/*.md` (la galerie),
-`web/src/components/TeamTemplates.tsx` (galerie, relecture, export). Tests : `server/test/team-templates.test.ts` et
+`server/src/templatepublish.ts` (publier avec un lien), `web/src/components/TeamTemplates.tsx` (galerie, relecture,
+export) et `web/src/components/TemplatePublish.tsx` (« En avant », étapes d'installation, publication). Tests : `server/test/team-templates.test.ts` et
 `server/test/team-templates-hosted.test.ts`.
 
 ## Ce qu'un fichier peut contenir — et rien d'autre
@@ -29,6 +39,10 @@ Le format est une **liste blanche**. Par bot, un fichier peut porter :
 | routines | `### Routine: <nom>` | des routines **en pause** (rien ne tourne avant que tu les actives) |
 | applis suggérées | `- apps:` | une liste « À faire » dans la conversation du bot ; **rien n'est connecté** |
 | apparence | `- look:` | forme, couleur et allure du personnage |
+
+Pour toute l'équipe, un fichier peut aussi porter des **étapes d'installation** écrites par l'auteur (section
+`## Étapes d'installation`, voir plus bas) : elles sont montrées avant de créer, puis en liste à cocher après, et
+recopiées dans la note « À faire » du premier bot créé.
 
 Un fichier **ne porte jamais** : modèle, niveau d'autonomie ou de validation, effort, outils, ordinateur, applis
 connectées, connecteurs, clés, coffre-fort, souvenirs, conversations, espace de travail, partage, Telegram, voix,
@@ -50,14 +64,21 @@ title: "Boutique en ligne"
 description: "Deux bots pour une petite boutique…"
 icon: star
 category: commerce
+categories: [sales]
 tags: ["e-commerce", "catalogue"]
 language: fr
 author: "Ton nom"
+limits: "Ne publie rien et ne change aucun prix sans ton accord."
 ---
 
 # Boutique en ligne
 
 Un paragraphe libre (ignoré à l'import).
+
+## Étapes d'installation
+
+1. Connecte ta boutique (Réglages → Applis).
+2. Donne deux ou trois fiches produits en exemple.
 
 ## Bot: Capucine
 
@@ -105,7 +126,10 @@ guillemets `"…"` ou `'…'`, listes `[a, b]` ou en lignes `  - a`. Clés recon
 | `category` (`categorie`) | `commerce`, `marketing`, `sales`, `admin`, `finance`, `support`, `personal`, `research` |
 | `tags` (`etiquettes`, `mots-cles`) | 8 au plus |
 | `language` (`langue`) | par exemple `fr` |
-| `author` (`auteur`) | libre |
+| `author` (`auteur`) | libre ; affiché sur la carte de la galerie (« par … ») |
+| `categories` (`autres-categories`) | d'autres catégories que `category`, mêmes valeurs, 4 au plus (sans `category`, la première devient la principale) |
+| `limits` (`limites`, `ne-fait-pas`) | une ligne : ce que l'équipe ne fait pas (« demande avant d'envoyer »), 200 caractères |
+| `featured` (`en-avant`) | `oui` / `yes` : bande « En avant » de la galerie. **Pris en compte seulement** pour les modèles livrés et ceux du serveur ; retiré d'un modèle publié par un compte |
 
 Toute autre clé est retirée et signalée.
 
@@ -114,6 +138,11 @@ Toute autre clé est retirée et signalée.
 - `# Titre` : facultatif (sert de titre si l'en-tête n'en a pas).
 - `## Bot: <nom>` (ou `## Bot : <nom>`) : ouvre un bot. Un autre titre de niveau 2 (`## À propos`…) est ignoré et
   signalé, avec tout ce qu'il contient.
+- `## Étapes d'installation` (aussi `## Installation`, `## Mise en place`, `## Avant de commencer`, `## Setup`,
+  `## Setup steps`) : les étapes de l'auteur, pour toute l'équipe, où que soit la section. Une ligne numérotée
+  (`1.`, `2)`) ou à puce (`-`, `- [ ]`) ouvre une étape ; les lignes juste dessous la continuent ; un paragraphe seul
+  est une étape. **10 étapes** de **300 caractères** au plus (au-delà, l'aperçu le dit) ; un secret y est masqué
+  comme ailleurs. L'export l'écrit en liste numérotée. Un Sklubot plus ancien ignore cette section (et la signale).
 - Juste sous `## Bot:`, des **champs** : lignes `- clé: valeur` (clé d'un seul mot), suivies d'une ligne vide.
   `role` (`rôle`, `job`), `look` (`apparence`), `apps` (`applications`, `applis`, séparées par des virgules ; noms
   seulement : adresses et liens sont retirés).
@@ -168,12 +197,42 @@ souvenirs, les conversations, le modèle, l'autonomie, les outils, l'ordinateur,
 texte passe par le masque à secrets, et la fenêtre dit combien de passages ont été masqués. Seuls tes propres bots et
 sections peuvent être exportés.
 
+## Publier avec un lien
+
+Après *Exporter en modèle* → *Préparer le fichier*, le bloc **Publier avec un lien** propose :
+
+| Choix | Qui le voit | Qui peut ouvrir le lien |
+|---|---|---|
+| **Mon équipe** (un de tes espaces d'équipe) | les membres de cet espace, dans leur galerie (badge « Équipe · nom ») | les membres de cet espace |
+| **Public (avec le lien)** | personne : il n'est dans aucune galerie ni sur la page d'accueil publique | tout compte connecté de ce serveur qui a le lien |
+
+- Le lien a la forme `<adresse du serveur>/?template=pub-<jeton>` (l'adresse est `PUBLIC_URL`, sinon celle du
+  navigateur). Le jeton est tiré au hasard (`randomBytes`) : il ne se devine pas. En l'ouvrant, on se connecte si
+  besoin, puis l'aperçu du modèle s'ouvre : **rien n'est créé sans accord**, comme pour tout modèle.
+- Sans accès (pas membre, lien retiré, mauvais jeton), la réponse est la même « Ce modèle n'existe pas » (404) :
+  rien ne dit que le modèle existe.
+- Le serveur **masque encore les secrets**, vérifie que le fichier se lit comme une équipe (au moins un bot, 200 Ko au
+  plus) et retire la marque « En avant ». **20 publications** par compte au plus. Un « lecteur »
+  d'un espace ne peut pas y publier.
+- **Mon équipe** suit l'interrupteur « bots partagés » de l'offre (mode hébergé) : c'est aussi un partage avec une
+  équipe. **Public** peut être coupé par le propriétaire du serveur avec `TEMPLATE_PUBLIC_LINKS=off`.
+- *Mes modèles publiés* (en bas de la galerie) : voir, copier le lien, **Ne plus publier**. Le lien cesse aussitôt de
+  marcher ; les bots déjà créés restent. Quitter l'espace d'équipe ferme l'accès à ses modèles.
+- Données : table `published_templates` (migration 36). Routes : `POST /api/templates/published`
+  `{ text, scope, workspaceId? }`, `GET /api/templates/published`, `DELETE /api/templates/published/:id`
+  (`server/src/templatepublish.ts`).
+
 ## Galerie intégrée
 
 Les modèles livrés sont des fichiers de `server/templates/` (un fichier par équipe, nom en minuscules et tirets). Ils
 sont écrits pour Sklubot (textes originaux) et vérifiés par les tests : chacun se lit sans rien retirer, a une
 description, une icône, une catégorie, et des routines planifiées. Pour en ajouter un, dépose un `.md` au même format
 dans ce dossier.
+
+La galerie montre en haut la bande **En avant** (modèles livrés ou du serveur marqués `featured: oui` ; jamais un modèle
+publié par un compte), puis les filtres par catégorie (un modèle peut être dans plusieurs), puis les cartes : titre,
+résumé, ligne « limites » de l'auteur, créateur (« par … »), bots, compétences et routines. Aujourd'hui *Boutique en
+ligne*, *Secrétariat* et *Prospection B2B* sont en avant.
 
 | Fichier | Titre | Catégorie | Bots |
 |---|---|---|---|
@@ -189,6 +248,8 @@ dans ce dossier.
 
 ## Versions
 
+- **1** (décembre 2026, ajouts compatibles) : `categories`, `limits`, `featured` et la section `## Étapes
+  d'installation`. Un fichier sans eux reste valide ; un Sklubot plus ancien les ignore en les signalant.
 - **1** (novembre 2026) : première version. Une version future ajoutera des champs ; un Sklubot qui lit la version 1
   ouvrira un fichier plus récent avec un avertissement, en ignorant (et signalant) ce qu'il ne connaît pas.
 

@@ -1,0 +1,1432 @@
+{
+  "status": "Temporary CI archive index, not permanent binary backup. No changes to R2. Artistic approval separate.",
+  "sourceCommit": "387c7e4f07c3a7fd18e554d52c19c39fc82bfa7c",
+  "pilots": [
+    "boule-cerise",
+    "coeur-menthe",
+    "anneau-menthe"
+  ],
+  "plannedBatches": [
+    {
+      "stage": 1,
+      "shapes": [
+        "boule"
+      ],
+      "variants": [
+        "boule-nuit",
+        "boule-charbon",
+        "boule-soleil",
+        "boule-perle",
+        "boule-orange",
+        "boule-turquoise",
+        "boule-emeraude",
+        "boule-menthe",
+        "boule-rose",
+        "boule-bleu-ciel",
+        "boule-violet"
+      ],
+      "status": "recovered"
+    },
+    {
+      "stage": 2,
+      "shapes": [
+        "poire",
+        "cube"
+      ],
+      "variants": [
+        "poire-charbon",
+        "poire-emeraude",
+        "poire-turquoise",
+        "poire-nuit",
+        "poire-orange",
+        "poire-rose",
+        "poire-perle",
+        "poire-cerise",
+        "poire-menthe",
+        "poire-soleil",
+        "poire-violet",
+        "poire-bleu-ciel",
+        "cube-perle",
+        "cube-soleil",
+        "cube-emeraude",
+        "cube-rose",
+        "cube-turquoise",
+        "cube-charbon",
+        "cube-nuit",
+        "cube-peche",
+        "cube-cerise",
+        "cube-orange",
+        "cube-violet",
+        "cube-menthe",
+        "cube-bleu-ciel"
+      ],
+      "status": "recovered"
+    },
+    {
+      "stage": 3,
+      "shapes": [
+        "nuage",
+        "capsule",
+        "haricot"
+      ],
+      "variants": [
+        "nuage-soleil",
+        "nuage-perle",
+        "nuage-turquoise",
+        "nuage-bleu-ciel",
+        "nuage-cerise",
+        "nuage-charbon",
+        "nuage-emeraude",
+        "nuage-menthe",
+        "nuage-nuit",
+        "nuage-violet",
+        "nuage-rose",
+        "nuage-orange",
+        "capsule-nuit",
+        "capsule-orange",
+        "capsule-charbon",
+        "capsule-bleu-ciel",
+        "capsule-emeraude",
+        "capsule-jaune",
+        "capsule-perle",
+        "capsule-soleil",
+        "capsule-violet",
+        "capsule-rose",
+        "capsule-menthe",
+        "capsule-turquoise",
+        "capsule-cerise",
+        "haricot-nuit",
+        "haricot-orange",
+        "haricot-menthe",
+        "haricot-charbon",
+        "haricot-emeraude",
+        "haricot-rose",
+        "haricot-perle",
+        "haricot-soleil",
+        "haricot-turquoise",
+        "haricot-bleu-ciel",
+        "haricot-cerise",
+        "haricot-violet"
+      ],
+      "status": "recovered",
+      "workflowCommit": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "confirmedShapes": [
+        "nuage",
+        "capsule",
+        "haricot"
+      ],
+      "runId": 48655530436
+    },
+    {
+      "stage": 4,
+      "shapes": [
+        "coeur",
+        "etoile",
+        "lune"
+      ],
+      "variants": [
+        "coeur-nuit",
+        "coeur-bleu-ciel",
+        "coeur-charbon",
+        "coeur-corail",
+        "coeur-perle",
+        "coeur-rose",
+        "coeur-turquoise",
+        "coeur-violet",
+        "etoile-nuit",
+        "etoile-menthe",
+        "etoile-charbon",
+        "etoile-rose",
+        "etoile-perle",
+        "etoile-turquoise",
+        "etoile-bleu-ciel",
+        "etoile-violet",
+        "etoile-jaune",
+        "lune-nuit",
+        "lune-menthe",
+        "lune-charbon",
+        "lune-rose",
+        "lune-perle",
+        "lune-bleu-ciel",
+        "lune-turquoise",
+        "lune-violet"
+      ],
+      "status": "recovered",
+      "workflowCommit": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "confirmedShapes": [
+        "coeur",
+        "etoile",
+        "lune"
+      ],
+      "runId": 48657245727
+    },
+    {
+      "stage": 5,
+      "shapes": [
+        "triangle",
+        "trefle",
+        "galet"
+      ],
+      "variants": [
+        "triangle-nuit",
+        "triangle-menthe",
+        "triangle-charbon",
+        "triangle-rose",
+        "triangle-perle",
+        "triangle-bleu-ciel",
+        "triangle-turquoise",
+        "triangle-violet",
+        "trefle-nuit",
+        "trefle-menthe",
+        "trefle-charbon",
+        "trefle-rose",
+        "trefle-perle",
+        "trefle-bleu-ciel",
+        "trefle-turquoise",
+        "trefle-violet",
+        "galet-turquoise",
+        "galet-menthe",
+        "galet-perle",
+        "galet-rose",
+        "galet-nuit",
+        "galet-bleu-ciel",
+        "galet-charbon",
+        "galet-peche",
+        "galet-violet"
+      ],
+      "status": "recovered",
+      "workflowCommit": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "confirmedShapes": [
+        "triangle",
+        "trefle",
+        "galet"
+      ],
+      "runId": 48661343809
+    },
+    {
+      "stage": 6,
+      "shapes": [
+        "champignon",
+        "eclair",
+        "anneau"
+      ],
+      "variants": [
+        "champignon-emeraude",
+        "champignon-lilas",
+        "champignon-violet",
+        "champignon-orange",
+        "champignon-bleu-ciel",
+        "champignon-cerise",
+        "champignon-menthe",
+        "champignon-soleil",
+        "champignon-rose",
+        "eclair-rose",
+        "eclair-soleil",
+        "eclair-cerise",
+        "eclair-menthe",
+        "eclair-emeraude",
+        "eclair-jaune",
+        "eclair-violet",
+        "eclair-orange",
+        "eclair-bleu-ciel",
+        "anneau-soleil",
+        "anneau-bleu-ciel",
+        "anneau-cerise",
+        "anneau-violet",
+        "anneau-emeraude",
+        "anneau-rose",
+        "anneau-orange"
+      ],
+      "status": "recovered",
+      "workflowCommit": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "confirmedShapes": [
+        "champignon",
+        "eclair",
+        "anneau"
+      ],
+      "runId": 48662585285
+    },
+    {
+      "stage": 7,
+      "shapes": [
+        "losange",
+        "fantome",
+        "flamme"
+      ],
+      "variants": [
+        "losange-soleil",
+        "losange-bleu-ciel",
+        "losange-cerise",
+        "losange-violet",
+        "losange-emeraude",
+        "losange-rose",
+        "losange-orange",
+        "losange-menthe",
+        "fantome-orange",
+        "fantome-bleu-ciel",
+        "fantome-emeraude",
+        "fantome-violet",
+        "fantome-lilas",
+        "fantome-rose",
+        "fantome-soleil",
+        "fantome-cerise",
+        "fantome-menthe",
+        "flamme-cerise",
+        "flamme-menthe",
+        "flamme-emeraude",
+        "flamme-rose",
+        "flamme-soleil",
+        "flamme-bleu-ciel",
+        "flamme-corail",
+        "flamme-violet",
+        "flamme-orange"
+      ],
+      "status": "recovered",
+      "workflowCommit": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "confirmedShapes": [
+        "losange",
+        "fantome",
+        "flamme"
+      ],
+      "runId": 48663712576
+    }
+  ],
+  "archiveIndex": [
+    {
+      "runId": 48652203032,
+      "artifactId": 16459341805,
+      "name": "fin03-original-boule-cerise",
+      "bytes": 26221616,
+      "sha256": "sha256:38a2c6a5cd3c8d571d088e1f79dc0f64fdb489a05b570d1baf70fe1211eb3468",
+      "expiresAt": "2026-12-17T21:31:48Z",
+      "expired": false,
+      "headSha": "3a279fcc168f58544ae124badbecef86140fa751",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459341805/zip"
+    },
+    {
+      "runId": 48652203032,
+      "artifactId": 16458467372,
+      "name": "fin03-original-anneau-menthe",
+      "bytes": 23709986,
+      "sha256": "sha256:15f53bc74dfbd921647f985a886e0e344a8079a5b2a44ef6322d9d20cda2db45",
+      "expiresAt": "2026-12-17T21:32:32Z",
+      "expired": false,
+      "headSha": "3a279fcc168f58544ae124badbecef86140fa751",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458467372/zip"
+    },
+    {
+      "runId": 48652203032,
+      "artifactId": 16457619726,
+      "name": "fin03-original-coeur-menthe",
+      "bytes": 26895735,
+      "sha256": "sha256:bfc1389d4054d89f1dfb8b1350faf1e9c1641a6b4e8552d129a9e456b1d09f14",
+      "expiresAt": "2026-12-17T21:31:49Z",
+      "expired": false,
+      "headSha": "3a279fcc168f58544ae124badbecef86140fa751",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16457619726/zip"
+    },
+    {
+      "runId": 48653236440,
+      "artifactId": 16459711191,
+      "name": "fin03-original-boule-01",
+      "bytes": 153609969,
+      "sha256": "sha256:c4596b3451fa78932dced0d624cd4a1904d45fb045c23b86ef4a090d9ab2c120",
+      "expiresAt": "2026-12-17T21:38:51Z",
+      "expired": false,
+      "headSha": "b49cf3b86608af478c4d74fe12b932dc01a0670f",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459711191/zip"
+    },
+    {
+      "runId": 48653236440,
+      "artifactId": 16457398753,
+      "name": "fin03-original-boule-02",
+      "bytes": 134267226,
+      "sha256": "sha256:e72332fdacb5c9f66cf9ad72e5780b816c548b8ff26df59c0853c756595a5f49",
+      "expiresAt": "2026-12-17T21:38:38Z",
+      "expired": false,
+      "headSha": "b49cf3b86608af478c4d74fe12b932dc01a0670f",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16457398753/zip"
+    },
+    {
+      "runId": 48654121110,
+      "artifactId": 16460455285,
+      "name": "fin03-original-cube-02",
+      "bytes": 163925440,
+      "sha256": "sha256:569b32ba48a43c76c0657fda5c56ef49d4f80abcf94cb8ec94a24243add7ed99",
+      "expiresAt": "2026-12-17T21:45:23Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460455285/zip"
+    },
+    {
+      "runId": 48654121110,
+      "artifactId": 16459752898,
+      "name": "fin03-original-cube-01",
+      "bytes": 198683085,
+      "sha256": "sha256:ce1bcf177fbd7ba9332f9b31f126fe8349facc8920ea1487705b7abd8aec0684",
+      "expiresAt": "2026-12-17T21:46:07Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459752898/zip"
+    },
+    {
+      "runId": 48654121110,
+      "artifactId": 16459193881,
+      "name": "fin03-original-poire-02",
+      "bytes": 141603008,
+      "sha256": "sha256:b82a89a6650a4c548be228d85994b7f48fccaebb280f664ec2d11473dcfe9ebf",
+      "expiresAt": "2026-12-17T21:43:10Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459193881/zip"
+    },
+    {
+      "runId": 48654121110,
+      "artifactId": 16457499640,
+      "name": "fin03-original-poire-01",
+      "bytes": 153358050,
+      "sha256": "sha256:40724094862403fd32ce87cffe728aaacb601a038662467f0f54fe65b07dfb4a",
+      "expiresAt": "2026-12-17T21:42:54Z",
+      "expired": false,
+      "headSha": "3ecdbee1e12dc6f625213bfab70026fbcb6395a0",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16457499640/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16462330036,
+      "name": "fin03-original-haricot-02",
+      "bytes": 154359489,
+      "sha256": "sha256:1000a717280ff81915bf2197389ce646e30dcde2864a0a3fad89ea55d6d84f4d",
+      "expiresAt": "2026-12-17T21:57:15Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462330036/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16462245235,
+      "name": "fin03-review-haricot-02",
+      "bytes": 2307352,
+      "sha256": "sha256:e862d10e0fe4e952c37461796e93565bb2336e362489264f069b32ba8bb13361",
+      "expiresAt": "2026-12-17T21:57:32Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462245235/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460865418,
+      "name": "fin03-review-nuage-02",
+      "bytes": 2165883,
+      "sha256": "sha256:b66428e7779845349beaac263db713cce5825fa13df398ac0ee07c28f0832d7a",
+      "expiresAt": "2026-12-17T21:52:00Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460865418/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460517536,
+      "name": "fin03-review-capsule-01",
+      "bytes": 2249423,
+      "sha256": "sha256:6723b20bf197a4aa55d5803470db158b2dca9f0c5eec6a3238e7a174b77d8978",
+      "expiresAt": "2026-12-17T21:54:14Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460517536/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460490386,
+      "name": "fin03-original-nuage-01",
+      "bytes": 130611138,
+      "sha256": "sha256:249c9beeabddb3595e020839531acced20aec7325062217f2d4f3594db15d6f9",
+      "expiresAt": "2026-12-17T21:50:57Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460490386/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460468381,
+      "name": "fin03-original-haricot-01",
+      "bytes": 159980789,
+      "sha256": "sha256:deb6e84ce5e0a44b98fde3386a8ca9b10950ccc9f294c0d5a2fc588927668794",
+      "expiresAt": "2026-12-17T21:57:13Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460468381/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460453558,
+      "name": "fin03-review-haricot-01",
+      "bytes": 2240011,
+      "sha256": "sha256:5d435a149133078ec95d98b9710020c6b1b9bf8d1901e2f8adcbe459789356c9",
+      "expiresAt": "2026-12-17T21:57:41Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460453558/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460317850,
+      "name": "fin03-original-capsule-01",
+      "bytes": 152181038,
+      "sha256": "sha256:b32d51b3b22db2694eea6026c3308146692c278fb2c74e4b577d33cf2221aafc",
+      "expiresAt": "2026-12-17T21:53:49Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460317850/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16460001891,
+      "name": "fin03-review-capsule-02",
+      "bytes": 2060750,
+      "sha256": "sha256:27a45f7be71a9dbb051031f1992b3929761fee5b83a09f07872297f62a60e141",
+      "expiresAt": "2026-12-17T21:54:37Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460001891/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16459634878,
+      "name": "fin03-original-capsule-02",
+      "bytes": 133740961,
+      "sha256": "sha256:81400a30421e57ecf40ad2dc9fc1b4943cc09b8f2ab8b4252b418838f5e86d1e",
+      "expiresAt": "2026-12-17T21:54:10Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16459634878/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16458894254,
+      "name": "fin03-review-nuage-01",
+      "bytes": 2084410,
+      "sha256": "sha256:083886591c22b8207dd4ac45b85043014b69cc906fee03b51f89d0bf47fa04af",
+      "expiresAt": "2026-12-17T21:51:18Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458894254/zip"
+    },
+    {
+      "runId": 48655530436,
+      "artifactId": 16458214607,
+      "name": "fin03-original-nuage-02",
+      "bytes": 137306287,
+      "sha256": "sha256:af8e771f44e8cf1d5287d615a7ed3267a73dee72fe6d05a60a87bd16c9496339",
+      "expiresAt": "2026-12-17T21:51:34Z",
+      "expired": false,
+      "headSha": "f92daf19a1823822c0bc0a2e7dcf0404a36371bc",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16458214607/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462370607,
+      "name": "fin03-review-lune-02",
+      "bytes": 1542682,
+      "sha256": "sha256:bc49497a325c41ecb76dff6ccdc947e01c829033e1a1a3a7e10d0b575277914e",
+      "expiresAt": "2026-12-17T22:05:13Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462370607/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462306470,
+      "name": "fin03-review-etoile-01",
+      "bytes": 1806523,
+      "sha256": "sha256:9000c7a15123bfbe7fb6743cf545fa494f11f4ed29a8fd13da0deb55232c2bb9",
+      "expiresAt": "2026-12-17T22:03:04Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462306470/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462295691,
+      "name": "fin03-review-coeur-01",
+      "bytes": 1530202,
+      "sha256": "sha256:49c5b935e94d86ddc5b6d1bd1ab18b88dcf7201f867cc6703212ea82d31a7cd0",
+      "expiresAt": "2026-12-17T21:59:55Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462295691/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462295647,
+      "name": "fin03-original-coeur-01",
+      "bytes": 108978172,
+      "sha256": "sha256:07ee5c1c8e7552d6103e07151b8e1758eff3cab065e11aa09a8ce2c87a50f794",
+      "expiresAt": "2026-12-17T21:59:40Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462295647/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16462246408,
+      "name": "fin03-original-etoile-01",
+      "bytes": 128520581,
+      "sha256": "sha256:845eca59e89c6892bc50e66de921ea62abe5f9e7196b0aec8b316ad589042d1f",
+      "expiresAt": "2026-12-17T22:02:39Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462246408/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16461202751,
+      "name": "fin03-original-lune-02",
+      "bytes": 97981313,
+      "sha256": "sha256:3e5f9ff11d9a8bedae6a143ba6e89463694d1eb39345553eac200b3716df5e42",
+      "expiresAt": "2026-12-17T22:05:01Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461202751/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16461107093,
+      "name": "fin03-original-lune-01",
+      "bytes": 103916355,
+      "sha256": "sha256:8ecd4ae7619eecc2bade1456101ec3947bb13daba836fd06c46d0c33f7875257",
+      "expiresAt": "2026-12-17T22:04:02Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461107093/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16461081713,
+      "name": "fin03-review-coeur-02",
+      "bytes": 1588360,
+      "sha256": "sha256:ad92cc7d272d7d2cbf0de57a4ac4b493a4d1fdd7a2b38a53c8820bfd892e6c6f",
+      "expiresAt": "2026-12-17T22:00:10Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461081713/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460662037,
+      "name": "fin03-original-etoile-02",
+      "bytes": 97544997,
+      "sha256": "sha256:5c5fab6ec2a714e53e228b776c118e10d523d9514c5b5e05077f6a32cbd67fe4",
+      "expiresAt": "2026-12-17T22:02:11Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460662037/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460618882,
+      "name": "fin03-original-coeur-02",
+      "bytes": 106985941,
+      "sha256": "sha256:98b0827a78ccbf0ab7c2c23464cd555aceebd74ff14ba71c6ea78be446b15916",
+      "expiresAt": "2026-12-17T21:59:51Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460618882/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460192282,
+      "name": "fin03-review-etoile-02",
+      "bytes": 1634959,
+      "sha256": "sha256:c3000a54ff80f2b0e2c9e9aa9179514777603b0a6f89a5746bcc68aaf15b3dbf",
+      "expiresAt": "2026-12-17T22:02:30Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460192282/zip"
+    },
+    {
+      "runId": 48657245727,
+      "artifactId": 16460137633,
+      "name": "fin03-review-lune-01",
+      "bytes": 1467484,
+      "sha256": "sha256:16e610c76c72c8cddf01d26b687ef2abb0b26ff968116455c230c28a88af6c84",
+      "expiresAt": "2026-12-17T22:04:17Z",
+      "expired": false,
+      "headSha": "a83b3b6319ee4eff3325117fa5c45ec44dcb6113",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460137633/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464710375,
+      "name": "fin03-review-galet-01",
+      "bytes": 1772520,
+      "sha256": "sha256:1f4d5882e4bab20d5a5fd72ed46349bacc46fb72c830976858d6afa57b7f2fe2",
+      "expiresAt": "2026-12-17T22:26:12Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464710375/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464565697,
+      "name": "fin03-original-galet-01",
+      "bytes": 118925158,
+      "sha256": "sha256:af495f09c8e03284a65561138aad541b58343935326186e1b4b0eb5b4bda5493",
+      "expiresAt": "2026-12-17T22:25:51Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464565697/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464500398,
+      "name": "fin03-original-trefle-02",
+      "bytes": 110317393,
+      "sha256": "sha256:bb6ed7b0b0c1a44f1ff21b95ad02eefbe34af734fd7e634e1feb2b36841f4869",
+      "expiresAt": "2026-12-17T22:24:12Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464500398/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16464065090,
+      "name": "fin03-review-triangle-01",
+      "bytes": 1434317,
+      "sha256": "sha256:fd4b22197d45c9c6be9e08390952f69c446119cd5b88798a036de5fb251485d6",
+      "expiresAt": "2026-12-17T22:22:32Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464065090/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463845691,
+      "name": "fin03-original-triangle-01",
+      "bytes": 104938088,
+      "sha256": "sha256:fca1b132c9d0ff8bcee2bac27e4e6ac238331a8a00d7471b1f86a72685da2fb9",
+      "expiresAt": "2026-12-17T22:22:13Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463845691/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463670227,
+      "name": "fin03-original-triangle-02",
+      "bytes": 98115458,
+      "sha256": "sha256:5886f16dba3e11c68738055f569ef37f857f9ece38dda3ba0588e89e362b1e8c",
+      "expiresAt": "2026-12-17T22:22:03Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463670227/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463400839,
+      "name": "fin03-review-trefle-02",
+      "bytes": 1657262,
+      "sha256": "sha256:ce8f1d37b2af9781dde95e0ebc78bad53ea577a9c4c04be7e4f48f63a48c5b99",
+      "expiresAt": "2026-12-17T22:24:31Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463400839/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16463145954,
+      "name": "fin03-original-galet-02",
+      "bytes": 96590188,
+      "sha256": "sha256:fede13ac0be67e784a8b347d158c4cd1415fb0b989080e0f228d33abcf4bbf55",
+      "expiresAt": "2026-12-17T22:26:28Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463145954/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16462726127,
+      "name": "fin03-original-trefle-01",
+      "bytes": 114383939,
+      "sha256": "sha256:916ee320356c5a1b002feb95872ff8d210c20f752a398249269e8f7a828a0f49",
+      "expiresAt": "2026-12-17T22:23:54Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462726127/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16462666367,
+      "name": "fin03-review-trefle-01",
+      "bytes": 1581855,
+      "sha256": "sha256:782eb0dd99948763842cba7c9838e72e93f7dbc94963f1c9645c8777ba1a7f43",
+      "expiresAt": "2026-12-17T22:24:13Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462666367/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16461804464,
+      "name": "fin03-review-galet-02",
+      "bytes": 1423218,
+      "sha256": "sha256:6c7e843cb7ef4831fd8e93e6759916f6c545a6a6d627baae860351f2cd8b8df0",
+      "expiresAt": "2026-12-17T22:26:47Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16461804464/zip"
+    },
+    {
+      "runId": 48661343809,
+      "artifactId": 16460639534,
+      "name": "fin03-review-triangle-02",
+      "bytes": 1512698,
+      "sha256": "sha256:8cd39a259ad23bc6107189c3a0124f864b2219839c8325a5f6e0f94b2eda53e9",
+      "expiresAt": "2026-12-17T22:22:21Z",
+      "expired": false,
+      "headSha": "2a639a259869192fc1ca798d11ab122d5a7f156a",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16460639534/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464925042,
+      "name": "fin03-review-anneau-02",
+      "bytes": 1281784,
+      "sha256": "sha256:b06215cb538c1d762f61a894c880cf63ed0da11b0b4842078f97fb460e7b2075",
+      "expiresAt": "2026-12-17T22:33:49Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464925042/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464751679,
+      "name": "fin03-original-eclair-02",
+      "bytes": 95749643,
+      "sha256": "sha256:2285e3f197a3d2597d5616ce6844c942f199fc8e8aa29e51b00a8148b391b7e0",
+      "expiresAt": "2026-12-17T22:31:51Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464751679/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464705457,
+      "name": "fin03-review-eclair-01",
+      "bytes": 1971699,
+      "sha256": "sha256:5694bf13ba138ef0bd3010926764160b330f8c2781a77bfd53dc2ad232d15778",
+      "expiresAt": "2026-12-17T22:31:22Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464705457/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464325569,
+      "name": "fin03-review-champignon-02",
+      "bytes": 1597221,
+      "sha256": "sha256:48cc3cb39ecfa521145ad9153b0af95b9baacf90473db1683b4d45c81f24f53d",
+      "expiresAt": "2026-12-17T22:29:19Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464325569/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464066180,
+      "name": "fin03-review-champignon-01",
+      "bytes": 2047668,
+      "sha256": "sha256:d4762558833013dae9319395062b4cd0e46e6050b600c486148421a971bbefca",
+      "expiresAt": "2026-12-17T22:29:53Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464066180/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464046113,
+      "name": "fin03-original-champignon-01",
+      "bytes": 135565091,
+      "sha256": "sha256:0fa89a004b09aa7b99b9768aebbd2656cc178b96d8bb29ab82707b8195777dea",
+      "expiresAt": "2026-12-17T22:29:30Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464046113/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16464026295,
+      "name": "fin03-original-eclair-01",
+      "bytes": 129347273,
+      "sha256": "sha256:5ab349fabcb7da3644b3be751d727e56eaa82bc607f0a3bc4e25f908aea29d4b",
+      "expiresAt": "2026-12-17T22:31:04Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464026295/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463711893,
+      "name": "fin03-review-eclair-02",
+      "bytes": 1576968,
+      "sha256": "sha256:25b4dd9240f912f1feed784fbb2ae1e243ca6a9942bb5e17baa22ddc4eeb1779",
+      "expiresAt": "2026-12-17T22:32:10Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463711893/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463601800,
+      "name": "fin03-original-anneau-01",
+      "bytes": 100638354,
+      "sha256": "sha256:49544b63e7487b79be2ae9236df9cfa4fa26bf5f71829e22f6dfbd1c2b13440b",
+      "expiresAt": "2026-12-17T22:32:43Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463601800/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463422051,
+      "name": "fin03-original-anneau-02",
+      "bytes": 76153271,
+      "sha256": "sha256:33fe09fcffc318d2655b3f1e0013e38c7372e2cc989aa4e34d17e603d1dd22ce",
+      "expiresAt": "2026-12-17T22:33:34Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463422051/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16463421362,
+      "name": "fin03-original-champignon-02",
+      "bytes": 104428952,
+      "sha256": "sha256:9217913b83b3dacd21ec4cf1fc59a80d9f854cc9e3a79b075212b8e3eb0bc70a",
+      "expiresAt": "2026-12-17T22:29:05Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463421362/zip"
+    },
+    {
+      "runId": 48662585285,
+      "artifactId": 16462642917,
+      "name": "fin03-review-anneau-01",
+      "bytes": 1687096,
+      "sha256": "sha256:262e9c334133481ac2169f4936a2e8566e447efa2cf54f7d4e904a00e4f8c43a",
+      "expiresAt": "2026-12-17T22:32:56Z",
+      "expired": false,
+      "headSha": "a8bd8dc4ea613ddbcc51cf11f5d1c4d4db81dd12",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462642917/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16465135027,
+      "name": "fin03-original-flamme-02",
+      "bytes": 103288885,
+      "sha256": "sha256:67dbf15ba1a64e04734ae131728e79cc516383de79df523308ee82c0bb84c583",
+      "expiresAt": "2026-12-17T22:40:10Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16465135027/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464905861,
+      "name": "fin03-review-flamme-01",
+      "bytes": 2025029,
+      "sha256": "sha256:6694a399d1b9fa69b2feda82259e1bab874d1228664d2c0a681b21e15073c211",
+      "expiresAt": "2026-12-17T22:40:37Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464905861/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464683423,
+      "name": "fin03-review-fantome-02",
+      "bytes": 1609087,
+      "sha256": "sha256:dc213857dd99e5a84e0886b5066ee47ce9fb9d3acce0d5cea72290d775eeaae9",
+      "expiresAt": "2026-12-17T22:38:25Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464683423/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464623522,
+      "name": "fin03-original-fantome-01",
+      "bytes": 133557148,
+      "sha256": "sha256:95eb09eadc0a4caa8155bf69573910bfea2d398aa209062336bbd17eabf3ad84",
+      "expiresAt": "2026-12-17T22:37:44Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464623522/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464598180,
+      "name": "fin03-review-losange-02",
+      "bytes": 1544384,
+      "sha256": "sha256:d4b03c35c3fffb02f09e52b4ea9fcefd9b50d203ca154dc0bacdf9a97f457a18",
+      "expiresAt": "2026-12-17T22:36:27Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464598180/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464533724,
+      "name": "fin03-review-fantome-01",
+      "bytes": 2038719,
+      "sha256": "sha256:ff104605b5795990ec170f3bdd1122a2646e53f2a153651ca9c864b16976d4a3",
+      "expiresAt": "2026-12-17T22:38:08Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464533724/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16464388455,
+      "name": "fin03-original-losange-02",
+      "bytes": 95738769,
+      "sha256": "sha256:520218a25023ce7f47c6bc2487a164aea946ea5d424f9a72e7d44bbeb90e6a60",
+      "expiresAt": "2026-12-17T22:36:11Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464388455/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16463862688,
+      "name": "fin03-original-fantome-02",
+      "bytes": 103618179,
+      "sha256": "sha256:efa7f8945dce0b8c9445cdc5563b083ab651160001d1c50ae58ae61c253e6dd8",
+      "expiresAt": "2026-12-17T22:38:05Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463862688/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16463849779,
+      "name": "fin03-review-flamme-02",
+      "bytes": 1633863,
+      "sha256": "sha256:7946823fd81671ef797465f50eddeb1527b19c2bc19751e51c9f00a94388920b",
+      "expiresAt": "2026-12-17T22:40:30Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463849779/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16463758681,
+      "name": "fin03-original-losange-01",
+      "bytes": 90029314,
+      "sha256": "sha256:f2ffed27bc0e7b482ebd0688bab55af7023b505b6fe333f605242e78b499ba83",
+      "expiresAt": "2026-12-17T22:35:38Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463758681/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16463419022,
+      "name": "fin03-review-losange-01",
+      "bytes": 1540728,
+      "sha256": "sha256:bbeeb069231a98a176d1852eb33b11c8139b1af8a4c6f48342dc653172599b7d",
+      "expiresAt": "2026-12-17T22:35:57Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16463419022/zip"
+    },
+    {
+      "runId": 48663712576,
+      "artifactId": 16462628955,
+      "name": "fin03-original-flamme-01",
+      "bytes": 133272693,
+      "sha256": "sha256:a3ae2db7efd3fce99e6f1a8b329577144cdad9ab44e42130aec93e23aafa0659",
+      "expiresAt": "2026-12-17T22:40:12Z",
+      "expired": false,
+      "headSha": "d9c53e02434d9526be6c697a6c05086a4c970ff3",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16462628955/zip"
+    },
+    {
+      "runId": 48664993223,
+      "artifactId": 16464167792,
+      "name": "fin03-original-coeur-menthe-bonus",
+      "bytes": 31548252,
+      "sha256": "sha256:e4250a0f61ed447748e2894c639936e44d1c20921e835cc4b6cdda8a9b96bda5",
+      "expiresAt": "2026-12-17T22:42:19Z",
+      "expired": false,
+      "headSha": "322106468b85ee5ab0873a15dbbf50653b9c8f4c",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16464167792/zip"
+    },
+    {
+      "runId": 48641437160,
+      "artifactId": 16454700370,
+      "name": "fin03-original-crops-48",
+      "bytes": 4428398,
+      "sha256": "sha256:79c8983af03f3e44f491da81e68c31d5544fa6d4c7c127e9aa2f0582c21c5772",
+      "expiresAt": "2026-12-17T20:34:28Z",
+      "expired": false,
+      "headSha": "943d82223feaae83793926029c0ef9ddee4dcf39",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16454700370/zip"
+    },
+    {
+      "runId": 48641437160,
+      "artifactId": 16453023345,
+      "name": "fin03-pastel-candidates-63",
+      "bytes": 848065,
+      "sha256": "sha256:c0ee9e892812be247cfaf71ed34e9deefc0891dfd8d1fec0f551e062b0d299dc",
+      "expiresAt": "2026-12-17T20:36:27Z",
+      "expired": false,
+      "headSha": "943d82223feaae83793926029c0ef9ddee4dcf39",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16453023345/zip"
+    },
+    {
+      "runId": 48670040520,
+      "artifactId": 16467222783,
+      "name": "fin03-original-assembly-proof",
+      "bytes": 27153,
+      "sha256": "sha256:92adf90d812919746c2256bfd8287b1ba95ca42c40c5b2189181a9a09c7bc3da",
+      "expiresAt": "2026-12-17T23:14:15Z",
+      "expired": false,
+      "headSha": "59b838e3c27ed7348f988f6836cbe8c3a19c43e5",
+      "archive": "https://api.github.com/repos/smokersklubs-dot/grok-sklubs/actions/artifacts/16467222783/zip"
+    }
+  ],
+  "archiveTotalBytes": 4568504995,
+  "policy": {
+    "maxConcurrentJobs": 2,
+    "backup": "Copy original and converted archives to owner-approved private storage before expiry; verify SHA-256 after transfer. Do not equate references with backup.",
+    "promotion": "No automatic catalogue promotion; visually qualify and verify playback.",
+    "quota": "Actions billing quota has not been verified."
+  },
+  "confirmed": {
+    "variants": 177,
+    "essentialGIFs": 2832,
+    "bonusGIFs": 18,
+    "candidateWebPs": 5700,
+    "sourcePortraits": 177,
+    "permanentBackup": false,
+    "artisticApproval": false
+  },
+  "reviewEvidence": {
+    "nuage": {
+      "variants": 12,
+      "essentialMoods": 192,
+      "sourceFramesReferenced": 3072,
+      "contactSheets": 24,
+      "comparisonSamplePairs": 576,
+      "overviewInspected": true,
+      "status": "Visual overview on light and dark backgrounds checked; full size and motion approval remain separate",
+      "artifactIds": [
+        16458894254,
+        16460865418
+      ]
+    },
+    "batch03": {
+      "variants": 37,
+      "essentialMoods": 592,
+      "contactSheetsExpected": 74,
+      "status": "All six workflow jobs including frame comparison steps passed; capsule and haricot sheets not yet individually inspected",
+      "artifactIds": [
+        16462245235,
+        16460865418,
+        16460517536,
+        16460453558,
+        16460001891,
+        16458894254
+      ]
+    },
+    "sampledAdditional": {
+      "variants": 33,
+      "essentialMoods": 528,
+      "contactSheets": 66,
+      "sourceFramesReferenced": 8448,
+      "overviewInspected": true,
+      "status": "Three dark overview sheets examined for five middle-frame moods per variant; full-sized and motion approval remain separate",
+      "artifactIds": [
+        16460517536,
+        16460001891,
+        16460453558,
+        16462245235,
+        16462295691,
+        16461081713
+      ]
+    },
+    "batch04": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; star and moon visual review pending",
+      "artifactIds": [
+        16462370607,
+        16462306470,
+        16462295691,
+        16461081713,
+        16460192282,
+        16460137633
+      ]
+    },
+    "starMoon": {
+      "variants": 17,
+      "essentialMoods": 272,
+      "contactSheets": 34,
+      "sourceFramesReferenced": 4352,
+      "overviewInspected": true,
+      "status": "Dark overview of five middle-frame moods per variant examined; full size and motion approval remain separate",
+      "artifactIds": [
+        16462306470,
+        16460192282,
+        16460137633,
+        16462370607
+      ]
+    },
+    "batch05": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; individual visual and playback review pending",
+      "artifactIds": [
+        16464710375,
+        16464065090,
+        16463400839,
+        16462666367,
+        16461804464,
+        16460639534
+      ]
+    },
+    "triangleCloverPebble": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheets": 50,
+      "sourceFramesReferenced": 6400,
+      "overviewInspected": true,
+      "status": "All three dark overview sheets examined for five middle-frame moods per variant; full-sized and motion approval remain separate",
+      "artifactIds": [
+        16464065090,
+        16460639534,
+        16462666367,
+        16463400839,
+        16464710375,
+        16461804464
+      ]
+    },
+    "batch06": {
+      "variants": 25,
+      "essentialMoods": 400,
+      "contactSheetsExpected": 50,
+      "status": "All six jobs including frame comparison steps passed; individual visual and playback review pending",
+      "artifactIds": [
+        16464925042,
+        16464705457,
+        16464325569,
+        16464066180,
+        16463711893,
+        16462642917
+      ]
+    },
+    "batch07": {
+      "variantsConfirmed": 26,
+      "essentialMoods": 416,
+      "contactSheetsExpected": 52,
+      "status": "All six jobs passed source frame comparison; individual and motion approval remain separate",
+      "artifactIds": [
+        16464905861,
+        16464683423,
+        16464598180,
+        16464533724,
+        16463849779,
+        16463419022
+      ]
+    }
+  },
+  "backupProcedure": {
+    "path": "scripts/companions/higgsfield-recovery/backup-archives.py",
+    "commit": "b4d194ff72fe367e7d085a3082e785fd95edd947",
+    "status": "Partial backup; further transfers suspended after Drive write denials and unexpected folder permission change",
+    "scriptSHA256": "bc406a311a6db3db240372f36683d8517e45afcf9c945bc382d26c71a9226b21",
+    "localTest": {
+      "archiveIds": [
+        16467222783,
+        16454700370,
+        16453023345,
+        16464167792
+      ],
+      "bytes": 36851868,
+      "copyPassed": true,
+      "offlineVerifyPassed": true,
+      "repeatPassed": true,
+      "corruptionRefusedWithoutOverwrite": true,
+      "remoteDownloadNotTested": true,
+      "storage": "Temporary test directory; not a permanent backup"
+    },
+    "drive": {
+      "folderId": "1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+      "folderUrl": "https://drive.google.com/drive/folders/1uuooZlj7jv59betYBZekrsBe7f5V54CJ",
+      "verifiedArchives": 59,
+      "expectedArchives": 73,
+      "verifiedOriginalBytes": 3056143296,
+      "remainingArchives": 14,
+      "receiptCommit": "3e2e9f80af947c4098450e4dc9041604a67aa523",
+      "receiptPath": "scripts/companions/higgsfield-recovery/drive-backup-receipt.json",
+      "extras": [
+        {
+          "name": "fin03-pilot-matte-candidates.zip",
+          "driveId": "1SnuamP9wXTssrnxMCwttMZMbsDMI3Mhg",
+          "bytes": 201760,
+          "sha256": "46c71a3cb80085540d005fd0fed9cdedbcffae2a3641e984fc9fbf406d42d377",
+          "private": true
+        },
+        {
+          "name": "fin03-111-portraits-candidats.zip",
+          "driveId": "1C6c0GqPSw82x1K7wdXJXLB67B7-q-r-d",
+          "bytes": 1559960,
+          "sha256": "c7a461551e47292e64714e263d84512e6f925261ed99a7d177c3ef8cac51ac0b",
+          "private": true
+        }
+      ],
+      "complete": false,
+      "partialArchives": 2,
+      "verifiedDriveFiles": 164,
+      "partialDriveFiles": 4,
+      "extraCandidatePackages": 2,
+      "ownerOnly": false
+    }
+  },
+  "bonusRecovery": {
+    "variant": "coeur-menthe",
+    "expected": 18,
+    "scriptCommit": "bf07390571b7edd82937c54b52e316241314329e",
+    "mode": "--bonus",
+    "status": "Recovered and technically verified; individual artistic and runtime acceptance pending",
+    "workflowCommit": "322106468b85ee5ab0873a15dbbf50653b9c8f4c",
+    "runId": 48664993223,
+    "artifactId": 16464167792,
+    "verifiedLocal": {
+      "archiveSHA256": true,
+      "resourceChecksums": 55,
+      "frameDurationChecks": 576
+    }
+  },
+  "additionalVariants": {
+    "planCommit": "9ee20a1177d7b568cbf51720c318759f290e31b6",
+    "planPath": "scripts/companions/higgsfield-recovery/missing-111-production-plan.json",
+    "variants": 111,
+    "originalAtlasPortraits": 48,
+    "pastelCandidatePortraits": 63,
+    "missingEssentialAnimations": 1776,
+    "submitted": 18,
+    "expectedNewAnimatedWebPs": 3552,
+    "originalCropArtifactId": 16454700370,
+    "pastelCandidateArtifactId": 16453023345,
+    "artisticApproval": false,
+    "candidateAudit": {
+      "variants": 111,
+      "staticWebPs": 222,
+      "verifiedOriginalCropSources": 48,
+      "dimensionsAndAlpha": "passed",
+      "transparentOuterBorder": "passed",
+      "fileHashes": "passed",
+      "candidatePackageSHA256": "c7a461551e47292e64714e263d84512e6f925261ed99a7d177c3ef8cac51ac0b",
+      "candidatePackageStorage": "conversation workspace only; not permanent",
+      "artisticApproved": 0,
+      "pastelSourceHashes": "recorded but not independently reverified",
+      "notes": "48 original source crops are opaque; existing v3 cutouts and 63 pastel recolor candidates checked, no runtime promotion. Visible residual light fringes and ground shadows need artistic review."
+    },
+    "historicalTemplates": {
+      "commit": "c5621988d9f7e59fd9ae848e3960224e74a5bcd6",
+      "templates": 288,
+      "variants": 111,
+      "requests": 1776,
+      "frameDurationCounts": {
+        "80": 555,
+        "90": 222,
+        "100": 777,
+        "110": 111,
+        "140": 111
+      },
+      "status": "Prepared from exact historical job prompts; only target color substituted; no generation submitted",
+      "costQuotes": {
+        "model": "gpt_image_2_6",
+        "allFiveDurationsCreditsPerLoop": 1,
+        "observedBalance": 1404.69,
+        "projectedCredits": 1776,
+        "minimumShortfall": 371.31,
+        "quoteLimit": "No media imported; revalidate actual reference-based requests before generation",
+        "unlimitedAvailable": false,
+        "authorizedMaxCredits": 18,
+        "observedBalanceAfterPilot": 1386.69
+      },
+      "pilot": {
+        "companions": 3,
+        "moods": 6,
+        "maxRequests": 18,
+        "status": "All 18 genuine GPT Image 2.6 GIFs completed and technically validated. Static inputs approved for pilot only after manual alpha-only correction. Visual frame samples inspected; full playback and commercial integration pending.",
+        "targets": [
+          {
+            "id": "coeur-cerise",
+            "portraitSha256": "7ac087ec35e87a532fbe725a5a0ae3691f89762d728fb95d8a9d335de99191e3",
+            "issue": "Ground shadow remains"
+          },
+          {
+            "id": "anneau-turquoise",
+            "portraitSha256": "faae92afac13b01ef59dc6c28e4ae592bbb48a6061127bb1ee4f8d7dd6e75c75",
+            "issue": "Ground shadow and pale inter-foot residue"
+          },
+          {
+            "id": "flamme-lilas",
+            "portraitSha256": "716880415519c78c777a71db51cd54d8d6425b18d151b2dd7722742bd0bc789e",
+            "issue": "Visible pale ground matte and edge halo"
+          }
+        ],
+        "moodIds": [
+          "idle",
+          "wave",
+          "think",
+          "talk",
+          "joy",
+          "ninja_poof"
+        ],
+        "submitted": 18,
+        "budgetAuthorized": 18,
+        "spentCredits": 18,
+        "completed": 18,
+        "failed": 0,
+        "technicalPass": 18,
+        "animatedWebps": 36,
+        "receiptCommit": "5992d60e253473f7d4b242dd97cec97c05913819",
+        "receiptPath": "scripts/companions/higgsfield-recovery/pilot-generation-receipt.json",
+        "recoveryScriptCommit": "2e7b2690fd5bdbd7d3fbfe57170bc8a690008a03",
+        "referenceVersion": "v3",
+        "finalArtisticApproval": false,
+        "permanentBackup": false
+      }
+    },
+    "generatedEssentialAnimations": 18,
+    "technicalPass": 18,
+    "remainingUngeneratedEssentialAnimations": 1758,
+    "generatedWebpCandidates": 36
+  },
+  "originalAssembly": {
+    "runId": 48670040520,
+    "jobId": 149593353192,
+    "workflowCommit": "59b838e3c27ed7348f988f6836cbe8c3a19c43e5",
+    "artifactId": 16467222783,
+    "status": "passed in disposable qualification checkout",
+    "verifiedOriginalArchives": 40,
+    "variants": 177,
+    "staticPairs": 177,
+    "staticWebPs": 354,
+    "essentialLoops": 2832,
+    "bonusLoops": 18,
+    "animatedWebPs": 5700,
+    "declaredMissingLoops": 0,
+    "declaredMissingStatic": 0,
+    "typecheck": "passed",
+    "webBuild": "passed",
+    "permanentRuntimeIntegration": false
+  }
+}

@@ -210,6 +210,8 @@ ton budget ; les autres ne voient jamais ses réglages, fichiers ou secrets, et 
 action en ton nom. La console d'admin montre les membres, les places (`SKLUBOT_WORKSPACE_SEATS`,
 `SKLUBOT_WORKSPACE_MAX_SEATS`), la consommation par membre, le journal, l'export et l'effacement des données d'un
 membre. L'usage personnel ne change pas. La connexion unique (SSO) n'est pas proposée.
+La fiche objectifs et priorités de l'espace, les relances du travail en suspens et les décisions
+déléguées à un membre sont décrites dans [TABLEAU.md](TABLEAU.md#fiche-de-léquipe-relances-et-décisions-déléguées-spec-09--v1-032-v1-033-v1-034).
 
 ## Désinstaller complètement
 

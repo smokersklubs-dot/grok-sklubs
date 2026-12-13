@@ -58,12 +58,30 @@ résumé, les décisions et les actions à faire (« qui — quoi — quand »).
   payant seulement si tu l'as coché pour cette réunion).
 - **Attention à la loi** : selon le pays, enregistrer ou transcrire une réunion peut demander l'accord de chaque
   participant. Préviens-les avant d'envoyer le bot.
+- **À une heure donnée** (Spec 09 V1-020) : « rejoins la réunion de 14 h » dans la discussion. Avec le lien, ou sans :
+  le bot cherche la réunion dans ton agenda connecté (Google Agenda ou Outlook, dans Apps) par l'heure et le titre, et
+  prend son lien (Google Meet, Zoom, Teams ou Jitsi). Si plusieurs réunions correspondent, il te demande laquelle. La
+  carte d'accord montre l'heure. L'entrée est gardée sur le serveur (un redémarrage ne la perd pas) et listée dans la
+  fenêtre « Envoyer dans une réunion », avec « Annuler » (ou demande-le au bot). À l'heure dite, une minute avant, le
+  serveur vérifie encore que ton offre comprend les réunions, que le bot existe et a toujours ses outils d'ordinateur,
+  et que le lien lui est permis ; sinon il te dit pourquoi dans la discussion. Plus de 30 minutes de retard (serveur
+  éteint) : il n'entre pas.
+- **Décisions pendant la réunion** (V1-024) : toutes les quelques minutes de parole, le bot met à jour la liste des
+  décisions et des actions (« qui — quoi — quand »), visible dans la fenêtre « Envoyer dans une réunion » tant qu'il est
+  dans la réunion. Rien n'est écrit dans la réunion elle-même.
+- **Suivi après** : à la fin, en plus des notes, une carte « Actions de la réunion » : tu modifies chaque ligne, décoches
+  ce qui ne sert pas, puis « Créer les tâches ». Elles vont sur le **tableau de travail** : celle d'un de tes bots (par
+  son nom) lui est donnée, celle d'un membre de l'espace qui a accès au bot est marquée « Responsable » pour lui. Rien ne
+  démarre seul, sauf si tu coches « Lancer tout de suite les tâches des bots » ; une tâche lancée puis laissée sans
+  nouvelles reçoit la relance du travail en suspens (docs/TABLEAU.md). Rien n'est envoyé à personne en dehors de toi.
 
 Comment : le navigateur Chromium de l'ordinateur du bot est piloté par le protocole DevTools documenté (onglet, clics,
 texte tapé, touche Entrée) ; les boutons sont trouvés par leur nom affiché ou leur étiquette d'accessibilité, en français
 et en anglais. Le son est celui que joue l'onglet, capté par la carte son virtuelle de l'ordinateur (comme
 `listen_screen`), minute par minute. Pas de SDK, pas d'API privée. **Jamais essayé sur une vraie réunion ici** : testé
-sur une fausse page de réunion dans un vrai Chromium (`server/test/meeting-bot.test.ts`). Les pages des services changent :
+sur une fausse page de réunion dans un vrai Chromium (`server/test/meeting-bot.test.ts`). Les entrées à une heure
+donnée, la recherche dans l'agenda (sur de faux événements Google et Outlook) et la carte des actions sont testées dans
+`server/test/meeting-bot-plan.test.ts` ; aucune vraie réunion ni vrai agenda n'a été utilisé. Les pages des services changent :
 si un bouton n'est pas trouvé, le bot le dit et ferme la réunion, sans rien enregistrer.
 
 ## 1Password et Bitwarden en direct (L179)

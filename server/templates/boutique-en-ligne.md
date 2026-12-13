@@ -8,11 +8,20 @@ category: commerce
 tags: ["e-commerce", "catalogue", "commandes", "emballage"]
 language: fr
 author: Sklubot
+featured: oui
+categories: [sales]
+limits: "Ne publie rien et ne change aucun prix sans ton accord."
 ---
 
 # Boutique en ligne
 
 Pour une boutique qui vend en ligne, y compris des produits sur mesure comme des emballages personnalisés.
+
+## Étapes d'installation
+
+1. Connecte ta boutique (Réglages → Applis) pour que Gaspard voie les commandes et les stocks.
+2. Donne à Capucine deux ou trois fiches produits que tu aimes, comme exemples de ton style.
+3. Active les routines quand les premiers brouillons te conviennent.
 
 ## Bot: Capucine
 
