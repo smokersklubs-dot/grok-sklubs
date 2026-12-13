@@ -9,7 +9,7 @@ services:
       context: .
       dockerfile: Dockerfile.production
     restart: unless-stopped
-    mem_limit: "${SKLUBOT_MEM_LIMIT:-1g}"
+    mem_limit: 1g
     environment:
       PORT: "3000"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
