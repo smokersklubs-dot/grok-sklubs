@@ -5,7 +5,7 @@
  * no Bot API key can reach them.
  */
 import type { Context, Hono } from "hono";
-import { localSocialAllowed, socialRemoteEnabled } from "./social-local-policy.js";
+import { localSocialAllowed, remoteSocialAllowed, socialRemoteEnabled, socialRemoteNetworkAllowed } from "./social-local-policy.js";
 import { NETWORKS, available, describe } from "./social-registry.js";
 import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
 import { socialHttp } from "./social-http.js";
@@ -33,18 +33,19 @@ async function body(c: Context<E>): Promise<Record<string, any>> {
 }
 const network = (c: Context<E>): NetworkId => {
   const n = c.req.param("network");
-  if (!isNetworkId(n) || !available(n)) throw new SocialError(404, "Unknown network.");
+  if (!isNetworkId(n) || !available(n) || (socialRemoteEnabled() && !socialRemoteNetworkAllowed(n))) throw new SocialError(404, "Unknown network.");
   return n;
 };
 const wrap = (fn: (c: Context<E>) => Promise<Response> | Response) => async (c: Context<E>) => { try { return await fn(c); } catch (e) { return fail(c, e); } };
 const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 
 export function registerSocialRoutes(api: Hono<E>) {
-  // Local-only release candidate. Do not mount the public media endpoint or start the publisher.
-  social.setPublicUrl(m=>"/api/social/media/"+encodeURIComponent(m.id)+"/preview");
+  // Local-only by default: private media previews, no public media endpoint, no publisher (social-local-policy.ts).
+  // On a qualification server with SOCIAL_REMOTE_NETWORKS, the public media addresses of social-service.ts stay.
+  if(!socialRemoteEnabled())social.setPublicUrl(m=>"/api/social/media/"+encodeURIComponent(m.id)+"/preview");
   api.use("/social/*",async(c,next)=>{
     c.header("Cache-Control","private, no-store");
-    if(!localSocialAllowed(c.req.method,c.req.path))return c.json({error:"Social provider actions are not enabled.",code:"social_local_only"},403);
+    if(!localSocialAllowed(c.req.method,c.req.path)&&!remoteSocialAllowed(c.req.method,c.req.path))return c.json({error:"Social provider actions are not enabled.",code:"social_local_only"},403);
     await next();
   });
   api.get("/social/media/:id/preview",wrap(c=>{
@@ -54,7 +55,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   }));
   api.get("/social/overview", wrap((c) => {
     const owner = uid(c);
-    const networks = NETWORK_IDS.filter(available).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
+    const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
     return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:false });
   }));
 

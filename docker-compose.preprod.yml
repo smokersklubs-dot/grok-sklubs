@@ -1,0 +1,51 @@
+# Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
+# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
+# inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
+# pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
+# La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
+services:
+  sklubot:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    restart: unless-stopped
+    mem_limit: "${SKLUBOT_MEM_LIMIT:-1g}"
+    environment:
+      PORT: "3000"
+      PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
+      SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
+      DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
+      TRUST_PROXY: "1"
+      OPEN_SIGNUP: "0"
+      ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS}"
+      EMAIL_VERIFICATION: "0"
+      HOSTED_MODE: "0"
+      MAX_DESKTOPS: "0"
+      VOICE_LOCAL: "0"
+      VOICE_KOKORO: "0"
+      SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
+    volumes:
+      - sklubot_preprod_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  default:
+    name: sklubot_preprod_net
+
+volumes:
+  sklubot_preprod_data:
+    name: sklubot_preprod_data
