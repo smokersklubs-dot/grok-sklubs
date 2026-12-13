@@ -1,5 +1,5 @@
 /* Design Studio SKLUBS — premium surface built only from the companion tokens (docs/DESIGN.md). */
-.modal.ds-modal { max-width: min(96vw, 1320px); width: 100%; height: min(92vh, 880px); }
+.modal.ds-modal { max-width: min(96vw, 1320px); width: 100%; height: min(92dvh, 880px); }
 .modal.ds-modal .ds { padding: 14px 18px 14px; flex: 1; }
 .ds-modal .ds { display: flex; flex-direction: column; gap: 10px; min-height: 0; color: var(--text); }
 .ds svg { flex: none; }
@@ -28,11 +28,11 @@
   box-shadow: inset 0 0 0 1px var(--border); }
 .ds-canvas { line-height: 0; margin: 24px; border-radius: 4px; box-shadow: var(--e-3); }
 .ds-empty-hero { position: absolute; inset: auto 0 18% 0; display: grid; justify-items: center; gap: 4px; text-align: center; padding: 0 24px; pointer-events: none; }
-.ds-empty-hero img { filter: drop-shadow(0 10px 16px rgba(43, 33, 48, .25)); animation: ds-float 4s ease-in-out infinite; }
-.ds-empty-hero strong { font-family: var(--font-display); font-size: 18px; color: var(--text); }
-.ds-empty-hero span { font-size: var(--fs-meta); color: var(--text-2); }
-@keyframes ds-float { 50% { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .ds-empty-hero img { animation: none; } .ds-tool, .ds-ico { transition: none; } }
+.ds-empty-hero img { filter: drop-shadow(0 10px 16px rgba(43, 33, 48, .25)); }
+.ds-empty-hero strong { font-family: var(--font-display); font-size: 20px; color: var(--text); text-wrap: balance; }
+.ds-empty-hero .btn { margin-top: 10px; pointer-events: auto; }
+.ds-empty-hero span { font-size: var(--fs-meta); color: var(--text-2); text-wrap: pretty; max-width: 34ch; }
+@media (prefers-reduced-motion: reduce) { .ds-tool, .ds-ico, .ds-sw button, .ds-layers li { transition: none; } }
 .ds-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--e-2); }
 .ds-zoom .ds-ico { width: 36px; height: 36px; }
 .ds-zval { min-width: 52px; height: 36px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; cursor: pointer; border-radius: var(--r-pill); }
@@ -62,7 +62,11 @@
 .ds-sw button { width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(43, 33, 48, .16); transition: transform var(--dur-fast); }
 .ds-sw button:hover { transform: scale(1.1); }
 .ds-sw button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
-.ds-foot { font-size: var(--fs-meta); color: var(--text-3); }
+.ds-foot { font-size: var(--fs-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ds-num { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ds-num input { width: 100%; min-width: 0; height: 36px; padding: 0 8px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
+.ds-num input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ds-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
 
 @media (max-width: 720px) {
   .modal.ds-modal { height: 100%; max-width: 100vw; border-radius: 0; }

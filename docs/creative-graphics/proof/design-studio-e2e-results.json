@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T21:07:40.670Z",
+ "date": "2026-12-13T21:46:27.958Z",
  "results": [
   {
    "name": "desktop/light theme really applied",
@@ -223,6 +223,36 @@
   },
   {
    "name": "tablet/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty state shows one clear action",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty-state action adds a text layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty state disappears once a layer exists",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "numeric X field moves the layer exactly",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "invalid width refused, document unchanged, message shown",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "format change to story 1080x1920",
    "ok": true,
    "extra": ""
   }

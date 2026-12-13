@@ -77,6 +77,23 @@ try {
       await ctx.close();
     }
   }
+  // Empty state, precision fields and invalid values (fresh private context = empty draft).
+  THEME = "light";
+  const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const q = await c3.newPage();
+  await q.goto(url()); await q.waitForSelector('[data-testid="design-studio"] canvas');
+  check("empty state shows one clear action", await q.getByRole("button", { name: "Ajouter un titre" }).isVisible());
+  await q.getByRole("button", { name: "Ajouter un titre" }).click(); await q.waitForTimeout(900);
+  let dd = await doc(q); check("empty-state action adds a text layer", dd.layers.length === 1 && dd.layers[0].type === "text");
+  check("empty state disappears once a layer exists", !(await q.getByRole("button", { name: "Ajouter un titre" }).isVisible()));
+  await q.getByRole("button", { name: "Style" }).click();
+  await q.locator(".ds-num label").nth(0).locator("input").fill("123"); await q.waitForTimeout(900);
+  check("numeric X field moves the layer exactly", (await doc(q)).layers[0].x === 123);
+  const w0 = (await doc(q)).layers[0].width; await q.locator(".ds-num label").nth(2).locator("input").fill("0"); await q.waitForTimeout(300);
+  check("invalid width refused, document unchanged, message shown", (await doc(q)).layers[0].width === w0 && await q.locator(".ds-err").isVisible());
+  await q.screenshot({ path: join(OUT, "design-studio-style-panel.png") });
+  const fmt = q.getByLabel("Format de la page"); await fmt.selectOption("1080x1920"); await q.waitForTimeout(900);
+  const d4 = await doc(q); check("format change to story 1080x1920", d4.width === 1080 && d4.height === 1920);
+  await c3.close();
 } finally { await browser.close(); await server.close(); }
 const failed = results.filter((r) => !r.ok); console.log(`\n${results.length - failed.length}/${results.length} passed`); writeFileSync(join(OUT, "design-studio-e2e-results.json"), JSON.stringify({ date: new Date().toISOString(), results }, null, 1));
 process.exit(failed.length ? 1 : 0);
