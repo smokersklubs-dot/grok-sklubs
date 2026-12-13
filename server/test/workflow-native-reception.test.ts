@@ -33,8 +33,8 @@ async function waitForDone(id:string){
  throw Error("Native routine did not finish.");
 }
 test("WF native: owner session, pinned activation, due slot, receipt, isolation and revocation",async()=>{
- await call("a","POST","/auth/signup",{email:"wf-owner@example.test",name:"WF Owner",password:"password-1",locale:"en"});
- await call("b","POST","/auth/signup",{email:"wf-other@example.test",name:"WF Other",password:"password-1",locale:"en"});
+ await call("a","POST","/auth/signup",{email:"wf-owner@example.com",name:"WF Owner",password:"password-1",locale:"en"});
+ await call("b","POST","/auth/signup",{email:"wf-other@example.com",name:"WF Other",password:"password-1",locale:"en"});
  const botsA=await call("a","GET","/bots");
  assert.equal(botsA.status,200);
  const bot=botsA.json.bots.find((b:any)=>b.kind==="agent");
@@ -45,9 +45,17 @@ test("WF native: owner session, pinned activation, due slot, receipt, isolation 
  ],edges:[{id:"edge",source:"start",target:"report"}]};
  const created=await call("a","POST","/workflow-drafts",graph);
  assert.equal(created.status,201);
- const routine=routines.create(bot.id,{name:"WF acceptance",prompt:"Local JSON only",trigger:"cron",schedule:"0 * * * *",timezone:"UTC",paused:true});
- const binding=await call("a","PUT","/routines/"+routine.id+"/automation",{mode:"workflow",target:"reception@1"});
- assert.equal(binding.status,200);
+ const createUrl="/bots/"+bot.id+"/workflow-routine";
+ const settings={name:"WF acceptance",schedule:"0 * * * *",timezone:"UTC",target:"reception@1"};
+ const count=routines.forBot(bot.id).length;
+ assert.equal((await call("b","POST",createUrl,settings)).status,404);
+ assert.equal((await call("a","POST",createUrl,{...settings,schedule:"* * * * *"})).status,400);
+ assert.equal((await call("a","POST",createUrl,{...settings,target:"missing@1"})).status,400);
+ assert.equal(routines.forBot(bot.id).length,count);
+ const binding=await call("a","POST",createUrl,settings);
+ assert.equal(binding.status,201);
+ const routine=binding.json.routine as {id:string;enabled:boolean};
+ assert.equal(routine.enabled,false);
  const target=binding.json.automation.target as string;
  assert.match(target,/^reception@1@[a-f0-9]{64}$/);
  const control="/routines/"+routine.id+"/automation/enabled";
