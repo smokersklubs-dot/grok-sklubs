@@ -331,7 +331,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
     // Bot share link (botshareroutes.ts): a bot of A's shared by link; the page is public, the import needs a session.
-    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha",
+    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
     "links:id": "0".repeat(32), "studio-collection:file": "a_private.mp4", "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
