@@ -6990,6 +6990,7 @@ export const es: PartialDict = {
   "flows.recording": "Grabando…",
   "flows.stop": "Dejar de grabar",
   "flows.replay": "Reproducir",
+  "flows.toSkill": "Convertir en habilidad",
   "flows.delete": "Eliminar el flujo",
   "flows.steps": "{n} {n|paso|pasos}",
   "flows.commits": "{n} por aprobar",

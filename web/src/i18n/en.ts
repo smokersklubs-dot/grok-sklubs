@@ -8037,6 +8037,7 @@ export const en = {
   "flows.recording": "Recording…",
   "flows.stop": "Stop recording",
   "flows.replay": "Replay",
+  "flows.toSkill": "Turn into a skill",
   "flows.delete": "Delete the flow",
   "flows.steps": "{n} {n|step|steps}",
   "flows.commits": "{n} to approve",

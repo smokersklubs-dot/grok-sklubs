@@ -6937,6 +6937,7 @@ export const zh: PartialDict = {
   "flows.recording": "录制中…",
   "flows.stop": "停止录制",
   "flows.replay": "重放",
+  "flows.toSkill": "转为技能",
   "flows.delete": "删除流程",
   "flows.steps": "{n} 个步骤",
   "flows.commits": "{n} 个待批准",
