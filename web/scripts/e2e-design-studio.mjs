@@ -13,15 +13,18 @@ await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const results = []; const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra }); console.log(ok ? "PASS" : "FAIL", name, extra); };
-const url = (lang = "fr") => `${base}?dev=gallery&section=design&lang=${lang}`;
+let THEME = "light";
+const url = (lang = "fr") => `${base}?dev=gallery&section=design&lang=${lang}&theme=${THEME}`;
 const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubs.design.draft.v1") || "null"));
 try {
   for (const [name, w, h, mobile] of [["desktop", 1440, 900, false], ["mobile", 390, 844, true], ["tablet", 820, 1180, true]]) {
     for (const theme of ["light", "dark"]) {
+      THEME = theme;
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile, locale: "fr-FR", colorScheme: theme, acceptDownloads: true });
       const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
       await p.goto(url()); await p.waitForSelector('[data-testid="design-studio"] canvas', { timeout: 30000 });
       const tag = `${name}/${theme}`;
+      check(`${tag} theme really applied`, (await p.evaluate(() => document.documentElement.dataset.theme)) === theme, await p.evaluate(() => document.documentElement.dataset.theme));
       check(`${tag} title is SKLUBS`, (await p.locator(".ds-modal, [role=dialog]").first().innerText()).includes("Design Studio SKLUBS"));
       check(`${tag} no 'canvix' visible`, !/canvix/i.test(await p.locator("body").innerText()));
       await p.getByRole("button", { name: "Rectangle" }).first().click();
