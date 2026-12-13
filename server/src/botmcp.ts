@@ -2,14 +2,17 @@ import type { Context } from "hono";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { BotApiError, botInfo, createTask, readMessages, sendMessage, waitReply, type Caller } from "./botapi.js";
+import { BotApiError, botInfo, createBoardTask, createTask, listBoardTasks, listMissions, readMessages, sendMessage, setBotPaused, waitReply, type Caller } from "./botapi.js";
 import type { BotApiScope } from "./shared.js";
 
 /**
  * The MCP control server of the Bot API (docs/API-BOT.md): /api/v1/mcp, authenticated by a bot's API key (botapi.ts).
- * It lets an MCP client (Claude Code, Claude Desktop, Cursor…) talk to ONE bot with exactly five tools — list_bots,
- * send_message, wait_reply, read_messages, create_task — and nothing else: no approvals, no deletion, no settings, no
- * vault or connectors, no other bot. Each tool needs its scope (list_bots: any key); a key only sees the tools it may use.
+ * It lets an MCP client (Claude Code, Claude Desktop, Cursor…) talk to ONE bot with ten tools — list_bots,
+ * send_message, wait_reply, read_messages, create_task (goals), and since the 2026-12-13 pilotage v2:
+ * list_board_tasks, create_board_task, list_missions, pause_bot, resume_bot — and nothing else: no approvals, no
+ * deletion, no settings, no vault or connectors, no other bot. Each tool needs its scope (list_bots: any key); a key
+ * only sees the tools it may use. The matching command line is server/src/sklubot-cli.ts (« sklubot mcp » bridges
+ * this endpoint over stdio for clients that spawn a local server).
  *
  * This is NOT agent/mcp.ts (the per-turn tool endpoint a bot's own subscription engine calls on its computer): that one
  * is untouched and stays on the bots' private channel.
@@ -34,7 +37,7 @@ const THREAD = { type: "integer", minimum: 0, description: "Optional: the seq of
 
 interface ToolDef { name: string; scope: BotApiScope | null; description: string; inputSchema: Record<string, unknown>; annotations: Record<string, boolean> }
 
-/** The five tools, in the order they are listed. Nothing else is ever exposed. */
+/** The ten tools, in the order they are listed. Nothing else is ever exposed. */
 export const MCP_TOOLS: ToolDef[] = [
   {
     name: "list_bots", scope: null, annotations: READ_ONLY,
@@ -61,6 +64,31 @@ export const MCP_TOOLS: ToolDef[] = [
     description: "Give the bot a goal it works on across several rounds (goal mode). The owner sees it and can pause or stop it; approvals still apply.",
     inputSchema: { type: "object", properties: { objective: { type: "string", minLength: 1, maxLength: 20000 }, max_rounds: { type: "integer", minimum: 1, maximum: 50 }, thread: THREAD, bot_id: BOT_ID }, required: ["objective"], additionalProperties: false },
   },
+  {
+    name: "list_board_tasks", scope: "read", annotations: READ_ONLY,
+    description: "List the work-board tasks that run (or ran) on this bot: id, title, state, priority. The board is in the owner's app, « Tableau ».",
+    inputSchema: { type: "object", properties: { bot_id: BOT_ID }, additionalProperties: false },
+  },
+  {
+    name: "create_board_task", scope: "tasks", annotations: STARTS_WORK,
+    description: "Add a task to the bot's work board and launch it: the bot works on it (approvals still apply, the owner can stop it from the board). Returns the task and whether it launched now (launched=false: created, waiting).",
+    inputSchema: { type: "object", properties: { title: { type: "string", minLength: 1, maxLength: 200, description: "The task's title." }, description: { type: "string", maxLength: 20000, description: "Optional: what to do, in detail." }, priority: { type: "integer", minimum: 1, maximum: 5, description: "Optional: 1 highest … 5 lowest (default 3)." }, bot_id: BOT_ID }, required: ["title"], additionalProperties: false },
+  },
+  {
+    name: "list_missions", scope: "read", annotations: READ_ONLY,
+    description: "List the missions this bot is responsible for: id, title, status and progress. Missions live in the owner's app, « Missions ».",
+    inputSchema: { type: "object", properties: { bot_id: BOT_ID }, additionalProperties: false },
+  },
+  {
+    name: "pause_bot", scope: "write", annotations: STARTS_WORK,
+    description: "Pause this bot (stops its current turn at a safe point; its queued work waits). The owner can resume it in the app, or with resume_bot.",
+    inputSchema: { type: "object", properties: { bot_id: BOT_ID }, additionalProperties: false },
+  },
+  {
+    name: "resume_bot", scope: "write", annotations: STARTS_WORK,
+    description: "Resume this bot after a pause (its held queue runs again). A pause by section or for the whole account still applies.",
+    inputSchema: { type: "object", properties: { bot_id: BOT_ID }, additionalProperties: false },
+  },
 ];
 
 /** The tools this key may use (list_bots for every key). */
@@ -80,6 +108,11 @@ export async function callBotTool(caller: Caller, name: string, args: Record<str
       case "wait_reply": return result(await waitReply(caller, Number(args.seq), args.timeout_seconds ?? 30, signal, MCP_WAIT_MAX_S));
       case "read_messages": return result(readMessages(caller, { after: args.after, thread: args.thread, limit: args.limit }));
       case "create_task": return result(createTask(caller, { objective: args.objective, thread: args.thread, maxRounds: args.max_rounds }));
+      case "list_board_tasks": return result(await listBoardTasks(caller));
+      case "create_board_task": return result(await createBoardTask(caller, { title: args.title, description: args.description, priority: args.priority }));
+      case "list_missions": return result(listMissions(caller));
+      case "pause_bot": return result(await setBotPaused(caller, true));
+      case "resume_bot": return result(await setBotPaused(caller, false));
     }
   } catch (err) {
     if (err instanceof BotApiError) return refusal(`${err.message} (${err.code})`);
