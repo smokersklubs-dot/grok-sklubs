@@ -458,6 +458,8 @@ export function startScheduler() {
   guard(() => hostedTick())();
   setInterval(guard(() => hostedTick()), 10 * 60_000).unref();
   // Mandatory e-mail verification: accounts unconfirmed past UNVERIFIED_ACCOUNT_TTL_HOURS are deleted (publicsignup.ts).
+  // Social Studio (social-publisher.ts): approved posts go out at their time, exactly once.
+  void import("./social-service.js").then((m) => m.startSocial()).catch((e) => console.error("[social]", e));
   guard(() => sweepUnverified())();
   setInterval(guard(() => sweepUnverified()), 10 * 60_000).unref();
 }

@@ -1,0 +1,57 @@
+/**
+ * Social Studio — choosing media: the images and videos already in the bots' libraries (their creations), or an https
+ * address. A chosen library file gets an unguessable link the networks fetch it from (Instagram, Threads, TikTok,
+ * Pinterest pull media by URL); nothing is uploaded anywhere before the owner approves and the post goes out.
+ */
+import { useEffect, useState } from "react";
+import { api, errText } from "../../api";
+import { useT } from "../../i18n";
+import { Icon } from "../Icon";
+import { EmptyState } from "./SocialBits";
+import type { LibraryFile, MediaRow } from "./socialApi";
+
+export function SocialMediaPicker({ onPick, onClose }: { onPick: (m: MediaRow) => void; onClose: () => void }) {
+  const t = useT();
+  const [files, setFiles] = useState<LibraryFile[] | null>(null);
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<{ files: LibraryFile[] }>("GET", "/social/library").then((r) => setFiles(r.files)).catch((e) => setError(errText(e))); }, []);
+  const add = async (body: Record<string, string>) => {
+    setBusy(true); setError("");
+    try { const r = await api<{ media: MediaRow }>("POST", "/social/media", body); onPick(r.media); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="sx-picker" role="group" aria-labelledby="sx-picker-title">
+      <div className="home-section-head">
+        <h3 id="sx-picker-title"><Icon name="image" size={16} />{t("social.media.title")}</h3>
+        <button type="button" className="btn btn-small btn-ghost" onClick={onClose}>{t("common.close")}</button>
+      </div>
+      {error && <p className="sx-error" role="alert">{error}</p>}
+      {files === null ? <p className="muted">{t("social.loading")}</p> : files.length === 0
+        ? <EmptyState icon="image" title={t("social.media.empty")} text={t("social.media.emptyText")} />
+        : (
+          <ul className="sx-picker-grid">
+            {files.map((f) => (
+              <li key={f.botId + f.path}>
+                <button type="button" className="sx-picker-item" disabled={busy} onClick={() => void add({ botId: f.botId, path: f.path })}>
+                  {f.kind === "image"
+                    ? <img src={`/api/bots/${encodeURIComponent(f.botId)}/files/view?path=${encodeURIComponent(f.path)}`} alt="" loading="lazy" />
+                    : <span className="sx-picker-video"><Icon name="film" size={22} /></span>}
+                  <span className="sx-picker-name">{f.name}</span>
+                  <small>{f.botName} · {Math.max(1, Math.round(f.size / 1024))} Ko</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      <form className="sx-picker-url" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void add({ url: url.trim() }); }}>
+        <label className="sx-field">
+          <span>{t("social.media.url")}</span>
+          <input className="input" type="url" inputMode="url" placeholder="https://…/image.jpg" value={url} onChange={(e) => setUrl(e.target.value)} />
+        </label>
+        <button type="submit" className="btn btn-small" disabled={busy || !url.trim()}>{t("social.media.addUrl")}</button>
+      </form>
+    </div>
+  );
+}
