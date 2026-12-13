@@ -10,3 +10,8 @@ export const SOCIAL_LOCAL_MEDIA_MAX = 30*1024*1024;
 export function isLocalSocialMime(mime:string):boolean{
  return ["image/jpeg","image/png","image/gif","image/webp","image/avif","video/mp4","video/webm","video/quicktime"].includes(mime);
 }
+
+/** The local-only release must not perform background provider calls either.
+ * Change this policy only with qualified remote routes and tenant/network authorization.
+ */
+export const socialRemoteEnabled = (): boolean => false;
