@@ -62,7 +62,11 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
             const receipt=transfers.get(edge.id);
             const curve=`M${x1} ${y1} C${x1+bend} ${y1} ${x2-bend} ${y2} ${x2} ${y2}`;
             const fresh=!!receipt&&pulses.has(edge.id);
-            return <g key={edge.id} data-verified={receipt?"true":undefined}><path className="wf-edge-base" d={curve}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/>{fresh&&<path key={receipt.receiptId} className="wf-edge-packet" d={curve} pathLength={100}/>}</g>;
+            const sourceNode=draft.nodes.find(n=>n.id===edge.source);
+            const rawBranches=sourceNode?.kind==="condition"?sourceNode.config?.branches:null;
+            const branches=rawBranches&&typeof rawBranches==="object"&&!Array.isArray(rawBranches)?rawBranches as Record<string,unknown>:null;
+            const branch=branches?.yes===edge.target?"VRAI":branches?.no===edge.target?"FAUX":null;
+            return <g key={edge.id} data-verified={receipt?"true":undefined}><path className="wf-edge-base" d={curve}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/>{fresh&&<path key={receipt.receiptId} className="wf-edge-packet" d={curve} pathLength={100}/>} {branch&&<text x={(x1+x2)/2} y={(y1+y2)/2-7} textAnchor="middle" fontSize={10} style={{fill:"var(--text-2)",stroke:"none"}}>{branch}</text>}</g>;
           })}
         </svg>
         {draft.nodes.map(n=>{
