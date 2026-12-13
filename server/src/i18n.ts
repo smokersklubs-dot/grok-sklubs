@@ -626,6 +626,7 @@ const FR: Record<string, string> = {
   "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} est temporairement indisponible. Je continue avec {next}.",
   "There is little context left in {model}. I am continuing with {next} to keep the conversation.": "Il reste peu de place dans le contexte de {model}. Je continue avec {next} pour garder le fil de la conversation.",
+  "I could not confirm reading every page. Check these links in your message before relying on the result: {pages}.": "Lecture incomplète. Les liens n° {pages} de ton message restent à vérifier.",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "Le modèle s’est arrêté après une étape sans rendre son bilan. La fin du travail reste à vérifier. Demande-moi de vérifier le résultat et de te dire ce qui reste à faire.",
   "Interrupted while resuming. Check the last action and tell me what to continue.": "La reprise a été interrompue. Vérifie la dernière action et indique-moi où reprendre.",
   "The model sent back an empty reply, twice. Try asking again, maybe in other words.": "Le modèle a renvoyé une réponse vide, deux fois. Redemande-moi, peut-être autrement.",
