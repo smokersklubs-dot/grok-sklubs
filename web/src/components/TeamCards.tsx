@@ -32,17 +32,17 @@ export function TeamCard({ card: c, now, compact = false, caps }: { card: Comman
   const avatar = { id: c.botId, shape: c.shape, color: c.color, name: c.name, primary: c.primary, character: c.character };
   const titleId = `team-card-${compact ? "c" : "f"}-${c.botId}`;
   return (
-    <article className={`team-card is-${c.state} ${compact ? "is-compact" : ""}`} aria-labelledby={titleId}>
+    <article className={`team-card is-${c.state} ${compact ? "is-compact" : ""}${c.primary ? " is-primary" : ""}`} aria-labelledby={titleId}>
       <div className="team-card-head">
         <BotAvatar bot={avatar} size={compact ? 44 : 64} badge />
         <div className="team-card-id">
-          <h3 id={titleId} className="team-card-name truncate">{c.name}</h3>
+          <h3 id={titleId} className="team-card-name truncate">{c.name}{c.primary && !compact && <Icon name="star" size={14} className="team-card-star" />}</h3>
           {(c.label || c.shared) && <p className="team-card-role truncate">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}
           <StatusChip tone={STATE_TONE[c.state]} icon={STATE_ICON[c.state]}>{t(`command.state.${c.state}` as Key)}</StatusChip>
         </div>
       </div>
       <p className="team-card-now"><Icon name={line.icon} size={14} /><span>{c.mission && !compact ? c.mission.title : line.text}</span></p>
-      {!compact&&<>{c.usage&&<p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}{caps&&caps.length>0&&<AgentCapsLine caps={caps}/>}</>}
+      {!compact&&(c.usage||(caps&&caps.length>0))&&<details className="team-card-details"><summary>{t("agents.details")}</summary>{c.usage&&<p className="team-card-usage muted small">{t("agents.today")} · {money(c.usage.usd)} · {compactNumber(c.usage.tokens)} {t("agents.tokens")}</p>}{caps&&caps.length>0&&<AgentCapsLine caps={caps}/>}</details>}
       <div className="team-card-actions">
         <button type="button" className="btn btn-small" disabled={!known || !c.can.chat} onClick={() => selectBot(c.botId)}>
           <Icon name="chat" size={15} />{t("agents.talk")}<span className="sr-only"> — {c.name}</span>

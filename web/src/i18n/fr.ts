@@ -10663,7 +10663,7 @@ export const fr: Dict = {
   "ownerUI.deadlines": "Échéances à venir",
   "ownerUI.unknown": "Données indisponibles",
   "ownerUI.activeAgents": "Agents actifs",
-  "ownerUI.skills": "Compétences installées",
+  "ownerUI.skills": "Compétences",
   "ownerUI.teamSkills": "Compétences de l'équipe",
   "ownerUI.skillsLead": "Compétences de la bibliothèque installées sur vos agents.",
   "ownerUI.manageSkills": "Gérer les compétences",

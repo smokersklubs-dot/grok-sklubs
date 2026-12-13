@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agentsUsing, appIcon, appName, catalogGroups, fileHref, logKey, parseApp, parseAppsView, parseHits, parseSourcePage, parseSources, readMatrix, sourceGroups } from "../src/lib/appsKnowledge.ts";
+import { agentsUsing, appIcon, appName, catalogGroups, fileHref, logKey, parseApp, parseAppsView, parseHits, parseSourcePage, parseSources, nonEmpty, readMatrix, shownMemories, sourceGroups } from "../src/lib/appsKnowledge.ts";
 import { NOTHING_OPEN, searchFor, workFromSearch } from "../src/lib/destinations.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -111,4 +111,13 @@ test("every new text exists in the seven dictionaries", () => {
 test("right to left: the new styles use logical properties only", () => {
   const css = read("../src/components/AppsKnowledge.css");
   assert.doesNotMatch(css, /(margin|padding|border)-(left|right)\b|\b(left|right)\s*:|text-align:\s*(left|right)/, "logical properties (inline-start / inline-end)");
+});
+
+test("Connaissances: the memories holding notes, every memory while none holds one", () => {
+  const mem = (id, count) => ({ id, kind: "memory", name: id, botId: id, count, updatedAt: null, capability: cap(), readers: [] });
+  assert.deepEqual(shownMemories([mem("juno", 42), mem("rio", 0), mem("atlas", 17), mem("sage", null)]).map((m) => m.id), ["juno", "atlas"]);
+  assert.deepEqual(shownMemories([mem("juno", 0), mem("rio", null)]).map((m) => m.id), ["juno", "rio"], "a new team still sees its memories");
+  const files = (id, count) => ({ ...mem(id, count), kind: "files" });
+  assert.deepEqual(nonEmpty([files("juno", 9), files("mira", 0), files("team", null)]).map((f) => f.id), ["juno", "team"], "an empty library is left out, an uncounted one kept");
+  assert.deepEqual(nonEmpty([files("mira", 0)]).map((f) => f.id), ["mira"]);
 });
