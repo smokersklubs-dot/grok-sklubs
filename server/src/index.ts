@@ -2,6 +2,7 @@
 import "./datalockboot.js"; import { tr } from "./i18n.js";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { startWorkflows } from "./workflow-runtime.js";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
@@ -130,6 +131,7 @@ const uncertain = sweepUncertain();
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
+startWorkflows(); // WF02 Workflow Studio engine + triggers (workflow-runtime.ts)
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();
 startUploadSweep();

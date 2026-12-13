@@ -5,6 +5,8 @@
  */
 import { createHash } from "node:crypto";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNodeKind } from "./workflow-draft.js";
+import { isExternal, nodeDef, type WorkflowCategory } from "./clientshared/workflownodes.js";
+import { typeOf } from "./workflow-graph.js";
 
 export type PreviewStep = {
   nodeId: string;
@@ -26,12 +28,15 @@ export type WorkflowPreview = {
   steps: PreviewStep[];
 };
 
-const ADVISORY: Record<WorkflowNodeKind, string> = {
+const ADVISORY: Record<WorkflowCategory, string> = {
   trigger: "Trigger evaluated hypothetically; no schedule or event subscribed.",
-  condition: "Branch logic not evaluated; all paths are shown, never executed.",
+  logic: "Branch logic not evaluated; all paths are shown, never executed.",
   agent: "Agent call not made; tokens, tools, quotas and costs remain unchanged.",
-  approval: "Owner approval not requested; every real run needs a fresh, scoped decision.",
-  action: "External action forbidden in preview; explicit owner approval required in a future real run.",
+  human: "Owner approval not requested; every real run needs a fresh, scoped decision.",
+  app: "External action forbidden in preview; explicit owner approval required in a future real run.",
+  data: "No request made and no data transformed in preview.",
+  social: "No social draft written in preview; a real run only ever writes a draft, never publishes.",
+  design: "No creation opened in preview.",
   report: "Example trace only; no result, report, or artifact written.",
 };
 
@@ -54,8 +59,8 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
       kind: node.kind,
       label: node.label,
       dependsOn: parents.get(id)!.slice().sort(),
-      requiresOwnerApproval: node.kind === "approval" || node.kind === "action",
-      advisory: ADVISORY[node.kind],
+      requiresOwnerApproval: typeOf(node) === "human.approval" || isExternal(typeOf(node), node.config ?? {}),
+      advisory: ADVISORY[nodeDef(typeOf(node))?.category ?? "logic"],
       state: "planned" as const,
     };
   });

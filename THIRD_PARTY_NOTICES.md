@@ -635,3 +635,11 @@ own code calls their documented interfaces; none of their code is copied into Sk
   team. Tempo, beat and onset analysis for `video_studio_audio_rhythm`.
 - **MoneyPrinterTurbo** — https://github.com/harry0703/MoneyPrinterTurbo (revision 92e0f9a) — MIT License,
   Copyright (c) 2024 Harry. Local MP4 assembly of Studio projects.
+
+## xyflow/xyflow (@xyflow/react 13.0.3, @xyflow/system 1.0.1) — MIT License (Workflow Studio canvas)
+
+- Source: https://github.com/xyflow/xyflow — used as an npm dependency of `web/` (not copied), bundled only in the
+  Workflow Studio chunk (`web/src/components/workflow/`). Copyright (c) 2019-2025 webkid GmbH. The full MIT text ships
+  with the package (`node_modules/@xyflow/react/LICENSE`).
+- The Workflow Studio engine, node registry and templates are SKLUBOT's own code: no n8n code or node definition was
+  copied (n8n's Sustainable Use License does not allow it).

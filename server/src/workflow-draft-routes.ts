@@ -4,14 +4,13 @@
  * Never exposes public execution, connector credentials or approval bypasses.
  */
 import type { Context, Hono } from "hono";
-import { db } from "./db.js";
 import type { UserRecord } from "./store.js";
-import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
+import { WorkflowStorageError } from "./workflow-draft-store.js";
+import { workflowDrafts as store, workflowEngine, workflowService } from "./workflow-runtime.js";
 import { planWorkflowDraft } from "./workflow-preview.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 
 type E = { Variables: { user: UserRecord } };
-const store = createWorkflowDraftStore(db);
 function error(c: Context<E>, e: unknown) {
   if (e instanceof WorkflowStorageError) return c.json({ error: e.message }, e.status);
   if (e instanceof Error && (e.message.includes("Workflow") || e.message.includes("trigger") || e.message.includes("node")))
@@ -49,7 +48,10 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new WorkflowStorageError(400, "Draft object required.");
       const expectedRevision = payload.expectedRevision;
       if (typeof expectedRevision !== "number") throw new WorkflowStorageError(400, "Expected revision required.");
-      return c.json({ item: store.update(ownerId, c.req.param("id"), expectedRevision, { ...raw, ownerId }) });
+      const item = store.update(ownerId, c.req.param("id"), expectedRevision, { ...raw, ownerId });
+      // WF02: an edit revokes the approvals pending for this workflow (they were given for the previous version).
+      const revoked = workflowEngine.revokeForWorkflow(ownerId, item.draft.id);
+      return c.json({ item, revoked });
     } catch (e) { return error(c, e); }
   });
   api.delete("/workflow-drafts/:id", c => {
@@ -58,6 +60,8 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
       const expected = Number(c.req.query("revision"));
       if (!Number.isSafeInteger(expected) || expected < 1) throw new WorkflowStorageError(400, "Expected revision required.");
       store.remove(c.get("user").id, c.req.param("id"), expected);
+      workflowEngine.revokeForWorkflow(c.get("user").id, c.req.param("id"));
+      workflowService.deactivate(c.get("user").id, c.req.param("id"));
       return c.json({ removed: true });
     } catch (e) { return error(c, e); }
   });
