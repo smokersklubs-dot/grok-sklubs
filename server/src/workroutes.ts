@@ -34,10 +34,10 @@ import { memoryKeep } from "./agent/memorykeep.js";
 import { answerProposal, LessonError, weekReview, workLessons } from "./agent/worklessons.js";
 import { AutomationError, automationOf, setRoutineAutomation, triggers } from "./automations.js";
 import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js";
-import { publicRoutine, routines } from "./routines.js";
+import { publicRoutine, routines, runs } from "./routines.js";
 import { schedule } from "./scheduler.js";
 import { emit } from "./bus.js";
-import { pinDataRoutine } from "./workflow-routine-runtime.js";
+import { pinDataRoutine, reconstructDataRoutineResult } from "./workflow-routine-runtime.js";
 import { isValidTimezone, nextRun, parseCron } from "./cron.js";
 import { belowFloor } from "./routinefloor.js";
 import { bots, rows, type UserRecord } from "./store.js";
@@ -129,6 +129,20 @@ export function registerWorkRoutes(api: Hono<Env>) {
     schedule(r.id);
     emit(uid(c), { type: "routines", botId: r.botId });
     return c.json({ routine: publicRoutine(updated, c.get("user").locale) });
+  }));
+  api.get("/routines/:id/automation/result/:runId", (c) => guard(c, () => {
+    c.header("Cache-Control", "private, no-store");
+    const r = routines.owned(uid(c), c.req.param("id"));
+    if (!r) throw new AutomationError(404, "That routine does not exist.");
+    const binding = automationOf(r.id);
+    const bot = bots.owned(uid(c), r.botId);
+    const run = runs.list(r.id).find(x => x.id === c.req.param("runId") && x.status === "done");
+    if (!bot || !run || binding.mode !== "workflow")
+      throw new AutomationError(404, "Workflow result unavailable.");
+    try {
+      const result = reconstructDataRoutineResult(r, bot, binding.target, run.note);
+      return c.json({ runId: run.id, target: binding.target, reconstructed: true, ...result });
+    } catch { throw new AutomationError(409, "The original workflow version or receipt is unavailable."); }
   }));
   api.get("/triggers", (c) => guard(c, () => c.json({ triggers: triggers.list(uid(c)) })));
   api.post("/triggers", (c) => guard(c, async () => c.json({ trigger: triggers.create(uid(c), await body(c)) })));
