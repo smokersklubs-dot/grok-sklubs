@@ -1,5 +1,6 @@
 // Child process for workflow-restart.test.ts: one "life" of the server on a shared DATA_DIR.
 import type { WorkflowDraft } from "../../src/workflow-draft.js";
+process.env.ALLOW_PRIVATE_FETCH="1";
 process.env.SESSION_SECRET="wf-restart-secret-wf-restart-secret";
 process.env.NO_SCHEDULER="1";process.env.COMPUTER="browser";process.env.OPEN_SIGNUP="1";
 process.env.EMAIL_VERIFICATION="0";process.env.DEFAULT_MODEL="demo:demo";
@@ -15,7 +16,31 @@ async function call(method:string,url:string,body?:unknown){
 }
 async function done(id:string){for(let i=0;i<250;i++){const d=runs.list(id).find(r=>r.status==="done");if(d)return d;await new Promise(r=>setTimeout(r,20));}throw Error("no receipt");}
 const out:Record<string,unknown>={};
-if(mode==="setup"){
+if(mode==="setup-read"){
+ // Same life as "setup" but the graph holds a pinned connector_read against the parent's local HTTP fixture.
+ const {users}=await import("../../src/store.js");
+ const {seal}=await import("../../src/auth.js");
+ const {apiConnectors,approveConnector}=await import("../../src/apiconnectors.js");
+ const {httpReadSchema}=await import("../../src/universal-read-binding.js");
+ const {capabilityProjection}=await import("../../src/universal-capabilities.js");
+ await call("POST","/auth/signup",{email:"read-"+slot+"@example.com",name:"R",password:"password-1",locale:"en"});
+ const me=users.byEmail("read-"+slot+"@example.com")!;
+ const bot=(await call("GET","/bots")).json.bots.find((b:any)=>b.kind==="agent");
+ const origin=process.argv[4]!;
+ const pending=apiConnectors.create(me.id,bot.id,{name:"Fixture HTTP",baseUrl:origin+"/v1",host:"127.0.0.1",secret:"fixture-key",endpoints:[{method:"GET",path:"/items/{id}",description:"Fixture read"}]});
+ if(!approveConnector(me.id,pending,seal("fixture-token-no-real-secret")).ok)throw Error("approve failed");
+ const conn=apiConnectors.owned(me.id,pending.id)!;
+ const cap=capabilityProjection([{adapter:"http",connectionId:conn.id,connectionName:conn.name,connectionState:"approved-not-tested",operation:"GET /items/{id}",schema:httpReadSchema(conn,"/items/{id}")!,effect:"read-declared"}])[0]!;
+ const g:any={id:"rd"+slot,ownerId:"x",version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"I",config:{input:{}}},{id:"x",kind:"action",label:"Read",config:{operation:{kind:"connector_read",capability_id:cap.id,schema_hash:cap.schemaHash,input:{id:"A_42"}}}},{id:"r",kind:"report",label:"R"}],edges:[{id:"e1",source:"s",target:"x"},{id:"e2",source:"x",target:"r"}]};
+ const d=await call("POST","/workflow-drafts",g);
+ if(d.status!==201)throw Error("draft "+d.status+JSON.stringify(d.json));
+ const b=await call("POST","/bots/"+bot.id+"/workflow-routine",{name:"read",schedule:"0 * * * *",timezone:"UTC",target:"rd"+slot+"@1"});
+ if(b.status!==201)throw Error("routine "+b.status+JSON.stringify(b.json));
+ const id=b.json.routine.id;
+ const en=await call("PATCH","/routines/"+id+"/automation/enabled",{enabled:true,expectedTarget:b.json.automation.target});
+ if(en.status!==200)throw Error("enable "+en.status+JSON.stringify(en.json));
+ out.id=id;
+}else if(mode==="setup"){
  await call("POST","/auth/signup",{email:"restart-"+slot+"@example.com",name:"R",password:"password-1",locale:"en"});
  const bot=(await call("GET","/bots")).json.bots.find((b:any)=>b.kind==="agent");
  const g:WorkflowDraft={id:"restart"+slot,ownerId:"x",version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"I",config:{input:{n:7}}},{id:"r",kind:"report",label:"R"}],edges:[{id:"e",source:"s",target:"r"}]};
