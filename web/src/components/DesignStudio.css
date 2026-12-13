@@ -9,6 +9,12 @@
 .ds-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r-pill); font-size: var(--fs-meta); color: var(--text-2); background: var(--surface-2); }
 .ds-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 .ds-chip.ok::before { background: var(--ok); }
+.ds-chip.bad::before { background: var(--danger); }
+.ds .btn.compact { padding-inline: 12px; }
+.ds .btn.compact .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ds-title { flex: 1 1 160px; min-width: 120px; max-width: 260px; height: 40px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-family: var(--font-display); font-size: var(--fs-heading); }
+.ds-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ds-err .ds-row { margin-top: 8px; flex-wrap: wrap; }
 .ds .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; border-radius: var(--r-pill); padding-inline: 16px; }
 .ds-err { padding: 10px 14px; border-radius: var(--r-md); background: var(--danger-soft); color: var(--danger); font-size: var(--fs-ui); overflow-wrap: anywhere; }
 

@@ -417,6 +417,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
               state.showArtifact({kind:"research",token:"research-"+bot.id,botId:bot.id,title:t("research.deepResearch")});
             }}>{t("research.deepResearch")}</MenuItem>}
             {bot.kind === "agent" && !bot.access && shown("studio") && <MenuItem icon="play" onClick={()=>{setMenu(false);openModal({kind:"videoStudio"});}}>{t("studio.create")}</MenuItem>}
+            {bot.kind === "agent" && !bot.access && shown("design") && <MenuItem icon="image" onClick={()=>{setMenu(false);openModal({kind:"designStudio"});}}>{t("design.create")}</MenuItem>}
             {!bot.access && <MenuItem icon="chart" onClick={() => { setMenu(false); openPollCreator(bot.id); }}>{t("poll.new")}</MenuItem>}{/* L184 polls (ChatPlus.tsx) */}
             {bot.kind === "agent" && (
               <MenuItem icon="target" onClick={() => { setMenu(false); setGoalMode((v) => !v); area.current?.focus(); }}>

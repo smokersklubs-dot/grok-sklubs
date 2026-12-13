@@ -64,7 +64,8 @@ try {
         // hostile import refused
         const bad = join(tmpdir(), "sklubs-hostile.json"); writeFileSync(bad, JSON.stringify({ ...JSON.parse(readFileSync(jf, "utf8")), layers: [{ id: "x", type: "image", name: "x", x: 0, y: 0, width: 10, height: 10, rotation: 0, opacity: 1, visible: true, locked: false, src: "https://evil.test/a.png" }] }));
         await p.locator('input[type=file][accept="application/json"]').setInputFiles(bad);
-        check("hostile JSON import refused with message", await p.locator(".ds-err").isVisible());
+        const refusal = await p.locator(".ds-err").waitFor({ timeout: 5000 }).then(() => p.locator(".ds-err").innerText(), () => "");
+        check("hostile JSON import refused with a readable message", /Image refusée/.test(refusal), refusal);
         // reopen exported JSON on a fresh device
         const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" }); const p2 = await ctx2.newPage();
         await p2.goto(url()); await p2.waitForSelector('[data-testid="design-studio"] canvas');

@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transformer } from "react-konva";
 import type Konva from "konva";
-import { useStore } from "../store";
+import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { apply, assertDoc, commit, createDoc, history, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer } from "../lib/creative-graphics/document";
 import { snapGraphic } from "../lib/creative-graphics/snap";
+import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
 import "./DesignStudio.css";
 
 const STORE_KEY = "sklubs.design.draft.v1";
 const PALETTE = ["--bot-bleu-nuit", "--bot-violet", "--bot-rose", "--bot-orange", "--bot-jaune-soleil", "--bot-emeraude", "--bot-turquoise", "--bot-blanc-perle", "--bot-charbon"];
-const NAMES: Record<string, string> = { "--bot-bleu-nuit": "Bleu nuit", "--bot-violet": "Violet", "--bot-rose": "Rose", "--bot-orange": "Orange", "--bot-jaune-soleil": "Jaune soleil", "--bot-emeraude": "Émeraude", "--bot-turquoise": "Turquoise", "--bot-blanc-perle": "Blanc perle", "--bot-charbon": "Charbon" };
-const FORMATS: [string, number, number][] = [["Carré · 1080×1080", 1080, 1080], ["Story · 1080×1920", 1080, 1920], ["Paysage · 1920×1080", 1920, 1080], ["Portrait · 1080×1350", 1080, 1350]];
+const NAMES: Record<string, string> = { "--bot-bleu-nuit": "design.color.bleu_nuit", "--bot-violet": "design.color.violet", "--bot-rose": "design.color.rose", "--bot-orange": "design.color.orange", "--bot-jaune-soleil": "design.color.jaune_soleil", "--bot-emeraude": "design.color.emeraude", "--bot-turquoise": "design.color.turquoise", "--bot-blanc-perle": "design.color.blanc_perle", "--bot-charbon": "design.color.charbon" };
+const FORMATS: [string, number, number][] = [["design.format.square", 1080, 1080], ["design.format.story", 1080, 1920], ["design.format.landscape", 1920, 1080], ["design.format.portrait", 1080, 1350]];
 const Ic = ({ d, fill }: { d: string; fill?: boolean }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 const ICON = { text: "M5 6V4h14v2M12 4v16M9 20h6", rect: "M4 6h16v12H4z", ellipse: "M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01", undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3", redo: "M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z", eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.7M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6c1.6 0 3-.4 4.3-1", lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3", unlock: "M6 11h12v9H6zM8 11V8a4 4 0 017.5-2", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", download: "M12 4v11M7 11l5 5 5-5M5 20h14", open: "M4 8V5h6l2 2h8v12H4z", code: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" };
-const ERR_FR: [RegExp, string][] = [[/layer bounds/, "Position ou dimensions invalides (taille minimale 1 px)."], [/layer transform/, "Rotation ou opacité invalide."], [/image source/, "Image refusée : seules les images PNG, JPEG ou WebP intégrées sont permises."], [/too many layers/i, "Limite de 500 calques atteinte."], [/schema/, "Fichier non reconnu : ce n'est pas un design SKLUBS."], [/too large/, "Fichier trop volumineux."], [/page size/, "Taille de page invalide (8000 px et 16 mégapixels maximum)."], [/JSON|Unexpected|token/i, "Fichier illisible : ce n'est pas un JSON valide."], [/conflict/, "Le document a changé entre-temps : rechargez-le."]];
+const ERR: [RegExp, string][] = [[/layer bounds/, "design.err.bounds"], [/layer transform/, "design.err.transform"], [/image source/, "design.err.image"], [/too many layers/i, "design.err.layers"], [/schema/, "design.err.schema"], [/too large/, "design.err.large"], [/page size/, "design.err.page"], [/JSON|Unexpected|token/i, "design.err.json"], [/conflict/, "design.err.conflict"]];
+const STATUS: Record<SyncStatus, string> = { loading: "design.status.loading", local: "design.status.local", saving: "design.status.saving", saved: "design.status.saved", conflict: "design.status.conflict", offline: "design.status.offline" };
 const rid = () => "l" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 // Konva paints real colours: resolve a brand token (var(--x)) to its computed value.
 const css = (v: string | undefined) => { const m = v?.match(/^var\((--[\w-]+)\)$/); return m ? getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#888" : v ?? "#888"; };
@@ -25,16 +27,19 @@ function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, u
 }
 
 export function DesignStudio({ onClose }: { onClose: () => void }) {
-  const fr = useStore((s) => s.locale === "fr");
-  const L = (a: string, b: string) => (fr ? a : b);
+  const t = useT();
   const [h, setH] = useState<History>(() => {
     try { const raw = localStorage.getItem(STORE_KEY); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
   });
+  const hr = useRef(h); hr.current = h;
   const doc = h.present;
+  const load = useCallback((d: GraphicDoc) => { const n = history(d); hr.current = n; setH(n); setSel(null); setZoom(1); }, []);
+  const sync = useDesignSync(doc, load);
+  const [armed, setArmed] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
-  const [error, setError] = useState(""), [saved, setSaved] = useState(true);
+  const [error, setError] = useState("");
   const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 600, h: 600 });
   const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props">("layers");
@@ -45,14 +50,13 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const scale = fit * zoom;
 
   // Validate BEFORE touching state: an invalid command must show a message, never throw during render.
-  const hr = useRef(h); hr.current = h;
   const run = useCallback((cmd: Cmd) => {
-    try { const next = commit(hr.current, apply(hr.current.present, cmd)); hr.current = next; setH(next); setError(""); setSaved(false); }
+    try { const next = commit(hr.current, apply(hr.current.present, cmd)); hr.current = next; setH(next); setError(""); }
     catch (e) { setError((e as Error).message); }
   }, []);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
   // Autosave to a private local draft (server-side storage is a later tranche).
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(STORE_KEY, serializeDoc(doc)); setSaved(true); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc]);
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(STORE_KEY, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc]);
   useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !doc.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -65,10 +69,10 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
 
   const base = { visible: true, locked: false, rotation: 0, opacity: 1, provenance: { source: "manual" as const } };
   const add = (layer: Layer) => { run({ op: "add", layer }); setSel(layer.id); };
-  const addText = () => add({ ...base, id: rid(), type: "text", name: L("Texte", "Text"), x: doc.width * 0.1, y: doc.height * 0.4, width: doc.width * 0.8, height: doc.width * 0.12, text: L("Votre texte", "Your text"), fontSize: Math.round(doc.width * 0.08), fill: "var(--bot-bleu-nuit)" });
-  const addShape = (type: "rect" | "ellipse") => add({ ...base, id: rid(), type, name: type === "rect" ? L("Rectangle", "Rectangle") : L("Ellipse", "Ellipse"), x: doc.width * 0.25, y: doc.height * 0.25, width: doc.width * 0.5, height: doc.height * 0.5, fill: type === "rect" ? "var(--bot-violet)" : "var(--bot-turquoise)" });
+  const addText = () => add({ ...base, id: rid(), type: "text", name: t("design.text"), x: doc.width * 0.1, y: doc.height * 0.4, width: doc.width * 0.8, height: doc.width * 0.12, text: t("design.yourText"), fontSize: Math.round(doc.width * 0.08), fill: "var(--bot-bleu-nuit)" });
+  const addShape = (type: "rect" | "ellipse") => add({ ...base, id: rid(), type, name: type === "rect" ? t("design.rectangle") : t("design.ellipse"), x: doc.width * 0.25, y: doc.height * 0.25, width: doc.width * 0.5, height: doc.height * 0.5, fill: type === "rect" ? "var(--bot-violet)" : "var(--bot-turquoise)" });
   const addImage = (file: File) => {
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 4_000_000) { setError(L("Image PNG, JPEG ou WebP de 4 Mo maximum.", "PNG, JPEG or WebP image up to 4 MB.")); return; }
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 4_000_000) { setError(t("design.pngJpegOrWebpImage")); return; }
     const r = new FileReader();
     r.onload = () => { const src = String(r.result), i = new window.Image(); i.onload = () => { const k = Math.min(1, (doc.width * 0.6) / i.width, (doc.height * 0.6) / i.height); add({ ...base, id: rid(), type: "image", name: file.name.slice(0, 80), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src, provenance: { source: "import" } }); }; i.src = src; };
     r.readAsDataURL(file);
@@ -98,29 +102,42 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const tool = (key: keyof typeof ICON, label: string, onClick: () => void) => <button className="ds-tool" onClick={onClick} aria-label={label}><Ic d={ICON[key]} /><span>{label}</span></button>;
   const icon = (key: keyof typeof ICON, label: string, onClick: () => void, o: { disabled?: boolean; pressed?: boolean } = {}) => <button className="ds-ico" onClick={onClick} aria-label={label} title={label} disabled={o.disabled} aria-pressed={o.pressed}><Ic d={ICON[key]} /></button>;
   return (
-    <Modal title={L("Design Studio SKLUBS", "SKLUBS Design Studio")} onClose={onClose} size="xl" className="ds-modal">
+    <Modal title={t("design.sklubsDesignStudio")} onClose={onClose} size="xl" className="ds-modal">
       <div className="ds" data-testid="design-studio">
         <div className="ds-top">
-          <select className="ds-format" aria-label={L("Format de la page", "Page format")} value={`${doc.width}x${doc.height}`} onChange={(e) => { const [w, hh] = e.target.value.split("x").map(Number); run({ op: "page", width: w, height: hh }); setZoom(1); }}>
-            {FORMATS.map(([n, w, hh]) => <option key={n} value={`${w}x${hh}`}>{n}</option>)}
+          <input className="ds-title" aria-label={t("design.designTitle")} placeholder={t("design.untitled")} maxLength={120} value={sync.title} onChange={(e) => sync.setTitle(e.target.value)} />
+          <select className="ds-format" aria-label={t("design.myDesigns")} value={sync.currentId} onChange={(e) => { if (e.target.value) void sync.open(e.target.value); }} disabled={!sync.list.length}>
+            {!sync.currentId && <option value="">{sync.list.length ? t("design.myDesigns2") : t("design.noSavedDesign")}</option>}
+            {sync.list.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+          </select>
+          <button className="btn" onClick={() => sync.fresh()}><Ic d={ICON.plus} />{t("design.new")}</button>
+          {sync.currentId && <button className={`btn ${armed ? "is-armed" : "btn-ghost-danger compact"}`} title={t("design.deleteThisDesign")} onClick={() => { if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); } else { setArmed(false); void sync.remove(); } }}><Ic d={ICON.trash} />{armed ? t("design.confirmDelete") : <span className="lbl">{t("design.delete")}</span>}</button>}
+          <select className="ds-format" aria-label={t("design.pageFormat")} value={`${doc.width}x${doc.height}`} onChange={(e) => { const [w, hh] = e.target.value.split("x").map(Number); run({ op: "page", width: w, height: hh }); setZoom(1); }}>
+            {FORMATS.map(([n, w, hh]) => <option key={n} value={`${w}x${hh}`}>{t(n as never)} · {w}×{hh}</option>)}
             {!FORMATS.some(([, w, hh]) => w === doc.width && hh === doc.height) && <option value={`${doc.width}x${doc.height}`}>{doc.width}×{doc.height}</option>}
           </select>
-          <span className={`ds-chip ${saved ? "ok" : ""}`} role="status">{saved ? L("Brouillon enregistré", "Draft saved") : L("Enregistrement…", "Saving…")}</span>
+          <span className={`ds-chip ${sync.status === "saved" ? "ok" : sync.status === "conflict" || sync.status === "offline" ? "bad" : ""}`} role="status">{t(STATUS[sync.status] as never)}</span>
           <span className="ds-sp" />
-          {icon("undo", L("Annuler", "Undo"), () => setH(undo), { disabled: !h.past.length })}
-          {icon("redo", L("Rétablir", "Redo"), () => setH(redo), { disabled: !h.future.length })}
-          <button className="btn" onClick={() => importRef.current?.click()}><Ic d={ICON.open} />{L("Ouvrir", "Open")}</button>
-          <button className="btn" onClick={exportJson}><Ic d={ICON.code} />JSON</button>
-          <button className="btn btn-accent" onClick={exportPng}><Ic d={ICON.download} />{L("Exporter PNG", "Export PNG")}</button>
+          {icon("undo", t("design.undo"), () => setH(undo), { disabled: !h.past.length })}
+          {icon("redo", t("design.redo"), () => setH(redo), { disabled: !h.future.length })}
+          <button className="btn compact" title={t("design.openAJsonFile")} onClick={() => importRef.current?.click()}><Ic d={ICON.open} /><span className="lbl">{t("design.open")}</span></button>
+          <button className="btn compact" title={t("design.exportAsJson")} onClick={exportJson}><Ic d={ICON.code} /><span className="lbl">JSON</span></button>
+          <button className="btn btn-accent" onClick={exportPng}><Ic d={ICON.download} />{t("design.exportPng")}</button>
           <input ref={importRef} type="file" hidden accept="application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
         </div>
-        {error && <div className="ds-err" role="alert">{fr ? ERR_FR.find(([r]) => r.test(error))?.[1] ?? error : error}</div>}
+        {sync.status === "conflict" && (
+          <div className="ds-err" role="alert">
+            {t("design.thisDesignWasChangedElsewhere")}
+            <span className="ds-row"><button className="btn" onClick={() => sync.reload()}>{t("design.useTheSavedVersion")}</button><button className="btn" onClick={() => void sync.keepAsCopy()}>{t("design.keepMineAsACopy")}</button></span>
+          </div>
+        )}
+        {error && <div className="ds-err" role="alert">{ERR.find(([r]) => r.test(error)) ? t(ERR.find(([r]) => r.test(error))![1] as never) : error}</div>}
         <div className="ds-body">
-          <nav className="ds-rail" role="toolbar" aria-label={L("Outils", "Tools")}>
-            {tool("text", L("Texte", "Text"), addText)}
-            {tool("rect", L("Rectangle", "Rectangle"), () => addShape("rect"))}
-            {tool("ellipse", L("Ellipse", "Ellipse"), () => addShape("ellipse"))}
-            {tool("image", L("Image", "Image"), () => fileRef.current?.click())}
+          <nav className="ds-rail" role="toolbar" aria-label={t("design.tools")}>
+            {tool("text", t("design.text"), addText)}
+            {tool("rect", t("design.rectangle"), () => addShape("rect"))}
+            {tool("ellipse", t("design.ellipse"), () => addShape("ellipse"))}
+            {tool("image", t("design.image"), () => fileRef.current?.click())}
             <input ref={fileRef} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) addImage(f); e.target.value = ""; }} />
           </nav>
           <div className="ds-stage" ref={wrap}>
@@ -143,22 +160,22 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             {!doc.layers.length && (
               <div className="ds-empty-hero">
                 <img src="/companions/256/boule-violet.webp" alt="" width={96} height={96} />
-                <strong>{L("Une page blanche, à vous de jouer", "A blank page, your move")}</strong>
-                <span>{L("Commencez par un titre, puis ajoutez formes et images.", "Start with a title, then add shapes and images.")}</span>
-                <button className="btn btn-accent" onClick={addText}><Ic d={ICON.text} />{L("Ajouter un titre", "Add a title")}</button>
+                <strong>{t("design.aBlankPageYourMove")}</strong>
+                <span>{t("design.startWithATitleThen")}</span>
+                <button className="btn btn-accent" onClick={addText}><Ic d={ICON.text} />{t("design.addATitle")}</button>
               </div>
             )}
             <div className="ds-zoom" role="group" aria-label="Zoom">
-              {icon("minus", L("Zoom arrière", "Zoom out"), () => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2))))}
-              <button className="ds-zval" onClick={() => setZoom(1)} aria-label={L("Ajuster à l'écran", "Fit to screen")}>{Math.round(scale * 100)}%</button>
-              {icon("plus", L("Zoom avant", "Zoom in"), () => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2))))}
-              {icon("fit", L("Ajuster", "Fit"), () => setZoom(1))}
+              {icon("minus", t("design.zoomOut"), () => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2))))}
+              <button className="ds-zval" onClick={() => setZoom(1)} aria-label={t("design.fitToScreen")}>{Math.round(scale * 100)}%</button>
+              {icon("plus", t("design.zoomIn"), () => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2))))}
+              {icon("fit", t("design.fit"), () => setZoom(1))}
             </div>
           </div>
-          <aside className="ds-side" aria-label={L("Calques", "Layers")}>
-            <div className="ds-tabs" role="group" aria-label={L("Panneau", "Panel")}>
-              <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{L("Calques", "Layers")} <em>{doc.layers.length}</em></button>
-              <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur}>{L("Style", "Style")}</button>
+          <aside className="ds-side" aria-label={t("design.layers")}>
+            <div className="ds-tabs" role="group" aria-label={t("design.panel")}>
+              <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{t("design.layers")} <em>{doc.layers.length}</em></button>
+              <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur}>{t("design.style")}</button>
             </div>
             {tab === "layers" || !cur ? (
               <ul className="ds-layers">
@@ -166,38 +183,38 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
                   <li key={l.id} className={l.id === sel ? "on" : ""}>
                     <span className="ds-dot" style={{ background: l.type === "image" ? "var(--surface-3)" : l.fill }}><Ic d={ICON[l.type]} /></span>
                     <button className="ds-name" onClick={() => { setSel(l.id); }}>{l.name}</button>
-                    {icon(l.visible ? "eye" : "eyeoff", L("Afficher/masquer", "Show/hide") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { visible: !l.visible } }), { pressed: l.visible })}
-                    {icon(l.locked ? "lock" : "unlock", L("Verrouiller", "Lock") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { locked: !l.locked } }), { pressed: l.locked })}
+                    {icon(l.visible ? "eye" : "eyeoff", t("design.showHide") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { visible: !l.visible } }), { pressed: l.visible })}
+                    {icon(l.locked ? "lock" : "unlock", t("design.lock") + " · " + l.name, () => run({ op: "update", id: l.id, patch: { locked: !l.locked } }), { pressed: l.locked })}
                   </li>
                 ))}
-                {!layers.length && <li className="ds-empty">{L("Aucun calque pour l'instant.", "No layers yet.")}</li>}
+                {!layers.length && <li className="ds-empty">{t("design.noLayersYet")}</li>}
               </ul>
             ) : (
               <div className="ds-props">
-                {cur.type === "text" && <label>{L("Texte", "Text")}<textarea value={cur.text} maxLength={5000} onChange={(e) => run({ op: "update", id: cur.id, patch: { text: e.target.value } })} /></label>}
+                {cur.type === "text" && <label>{t("design.text")}<textarea value={cur.text} maxLength={5000} onChange={(e) => run({ op: "update", id: cur.id, patch: { text: e.target.value } })} /></label>}
                 {cur.type !== "image" && (
                   <div>
-                    <span className="ds-lbl">{L("Couleur", "Colour")} · {NAMES[cur.fill?.slice(4, -1) ?? ""] ?? ""}</span>
-                    <div className="ds-sw" role="group" aria-label={L("Couleur", "Colour")}>{PALETTE.map((p) => <button key={p} className={cur.fill === `var(${p})` ? "on" : ""} style={{ background: `var(${p})` }} aria-label={NAMES[p]} title={NAMES[p]} onClick={() => run({ op: "update", id: cur.id, patch: { fill: `var(${p})` } })} />)}</div>
+                    <span className="ds-lbl">{t("design.colour")} · {(NAMES[cur.fill?.slice(4, -1) ?? ""] ? t(NAMES[cur.fill?.slice(4, -1) ?? ""] as never) : "")}</span>
+                    <div className="ds-sw" role="group" aria-label={t("design.colour")}>{PALETTE.map((p) => <button key={p} className={cur.fill === `var(${p})` ? "on" : ""} style={{ background: `var(${p})` }} aria-label={t(NAMES[p] as never)} title={t(NAMES[p] as never)} onClick={() => run({ op: "update", id: cur.id, patch: { fill: `var(${p})` } })} />)}</div>
                   </div>
                 )}
-                <div className="ds-num" role="group" aria-label={L("Position et taille", "Position and size")}>
-                  {([["x", "X"], ["y", "Y"], ["width", L("L", "W")], ["height", L("H", "H")]] as const).map(([k, lab]) => (
+                <div className="ds-num" role="group" aria-label={t("design.positionAndSize")}>
+                  {([["x", "X"], ["y", "Y"], ["width", t("design.w")], ["height", t("design.h")]] as const).map(([k, lab]) => (
                     <label key={k}><span className="ds-lbl">{lab}</span><input type="number" inputMode="numeric" value={Math.round(cur[k])} min={k === "width" || k === "height" ? 1 : -100000} max={100000} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v)) run({ op: "update", id: cur.id, patch: { [k]: Math.round(v) } }); }} /></label>
                   ))}
                 </div>
-                <label><span className="ds-lbl">{L("Opacité", "Opacity")} · {Math.round(cur.opacity * 100)}%</span><input type="range" min={0} max={1} step={0.05} value={cur.opacity} onChange={(e) => run({ op: "update", id: cur.id, patch: { opacity: Number(e.target.value) } })} /></label>
+                <label><span className="ds-lbl">{t("design.opacity")} · {Math.round(cur.opacity * 100)}%</span><input type="range" min={0} max={1} step={0.05} value={cur.opacity} onChange={(e) => run({ op: "update", id: cur.id, patch: { opacity: Number(e.target.value) } })} /></label>
                 <div className="ds-row">
-                  {icon("up", L("Monter", "Up"), () => run({ op: "move", id: cur.id, to: idx + 1 }), { disabled: idx >= doc.layers.length - 1 })}
-                  {icon("down", L("Descendre", "Down"), () => run({ op: "move", id: cur.id, to: idx - 1 }), { disabled: idx <= 0 })}
+                  {icon("up", t("design.up"), () => run({ op: "move", id: cur.id, to: idx + 1 }), { disabled: idx >= doc.layers.length - 1 })}
+                  {icon("down", t("design.down"), () => run({ op: "move", id: cur.id, to: idx - 1 }), { disabled: idx <= 0 })}
                   <span className="ds-sp" />
-                  <button className="btn btn-ghost-danger" onClick={() => { run({ op: "remove", id: cur.id }); setSel(null); setTab("layers"); }}><Ic d={ICON.trash} />{L("Supprimer", "Delete")}</button>
+                  <button className="btn btn-ghost-danger" onClick={() => { run({ op: "remove", id: cur.id }); setSel(null); setTab("layers"); }}><Ic d={ICON.trash} />{t("design.delete")}</button>
                 </div>
               </div>
             )}
           </aside>
         </div>
-        <div className="ds-foot">{doc.width}×{doc.height} px · r{doc.revision} · {L("Ctrl+Z annuler · Suppr. effacer", "Ctrl+Z undo · Del remove")}</div>
+        <div className="ds-foot">{doc.width}×{doc.height} px · r{doc.revision} · {t("design.ctrlZUndoDelRemove")}</div>
       </div>
     </Modal>
   );

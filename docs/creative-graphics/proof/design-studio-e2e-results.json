@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T21:46:27.958Z",
+ "date": "2026-12-13T22:10:13.354Z",
  "results": [
   {
    "name": "desktop/light theme really applied",
@@ -62,9 +62,9 @@
    "extra": ""
   },
   {
-   "name": "hostile JSON import refused with message",
+   "name": "hostile JSON import refused with a readable message",
    "ok": true,
-   "extra": ""
+   "extra": "Image refusée : seules les images PNG, JPEG ou WebP intégrées sont permises."
   },
   {
    "name": "exported JSON reopens faithfully",

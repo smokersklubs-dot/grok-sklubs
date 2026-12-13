@@ -1,0 +1,85 @@
+{
+ "date": "2026-12-13T22:09:01.049Z",
+ "results": [
+  {
+   "name": "Alice starts with no stored design",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "design stored on the server with its title and 2 layers",
+   "ok": true,
+   "extra": "{\"id\":\"f4bed1b3-fd62-42c5-93cc-860ff6a1cfe5\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797199732318}"
+  },
+  {
+   "name": "reopening restores title",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "reopening restores both layers",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's picker shows no design",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot read Alice's design (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot overwrite it (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot delete it (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's list is empty",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "no session: 401",
+   "ok": true,
+   "extra": "401"
+  },
+  {
+   "name": "stale tab gets a conflict banner",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "server kept the first tab's save (3 layers: rect, text, ellipse)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "keeping a copy creates a second design, original intact",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "delete needs a confirmation click",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "confirmed delete removes it",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's data still untouched and empty",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}

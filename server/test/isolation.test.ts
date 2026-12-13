@@ -244,6 +244,10 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "shared-roles:rid": "a_role", "identity:docId": "a_idoc", "bot-shortcuts:sid": "a_shortcut", "capability-gaps:gid": "a_gap",
     // L161 (finishroutes.ts): a colour theme proposed by A's bot (apply, remove are the owner's alone).
     "themes:themeId": "thm_alpha",
+    // Design Studio SKLUBS (graphicdocroutes.ts): a design of A's (a design of someone else is "not found", never "forbidden").
+    "designs:id": "a_design",
+    // Rich-response office export (rich-report-routes.ts): the format is a public enum, not an id of anyone's.
+    "export:format": "docx",
     // L153 « pas à pas » (stepguide.ts): a Docteur line (the card goes to the caller's own main bot).
     "guides:checkId": "account.two_factor",
     // L99 « lots en parallèle » (agent/batches.ts): a batch of A's bot (its cost and Stop are the owner's alone).
@@ -310,6 +314,7 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
+  "POST /rich-response/export/:format": { status: 400, body: /Invalid or unsupported report data/, why: "renders only the report in the request body, for the caller; no stored data of anyone is read" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },

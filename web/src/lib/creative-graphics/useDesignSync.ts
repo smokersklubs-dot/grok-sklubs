@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../../api";
+import { createDoc, type GraphicDoc } from "./document";
+
+export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; updatedAt: number }
+interface Full extends DesignInfo { doc: GraphicDoc }
+/** local: nothing on the server yet · saving · saved · conflict: someone saved a newer version · offline: the server did not answer */
+export type SyncStatus = "loading" | "local" | "saving" | "saved" | "conflict" | "offline";
+const DELAY = 1200;
+/** A reply that is not what the server documents (a proxy error page, an older server) must never break the editor. */
+const asList = (v: unknown): DesignInfo[] => (v && typeof v === "object" && Array.isArray((v as { designs?: unknown }).designs) ? (v as { designs: DesignInfo[] }).designs.filter((d) => d && typeof d.id === "string" && typeof d.title === "string") : []);
+const asFull = (v: unknown): Full | null => { const d = (v as { design?: Full } | null)?.design; return d && typeof d.id === "string" && typeof d.version === "number" && d.doc && typeof d.doc === "object" && Array.isArray(d.doc.layers) ? d : null; };
+
+/**
+ * Keeps the open design in the account's server storage (server/src/graphicdocs.ts). The browser draft (localStorage)
+ * stays the fallback, so the editor never loses work when the server is unreachable. A save carries the version it was
+ * based on; if the server answers 409 the user chooses — take the server's version, or keep theirs as a copy.
+ */
+export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) {
+  const [list, setList] = useState<DesignInfo[]>([]);
+  const [status, setStatus] = useState<SyncStatus>("loading");
+  const [title, setTitleState] = useState("");
+  const cur = useRef<{ id: string; version: number } | null>(null);
+  const baseline = useRef<GraphicDoc | null>(null); // the document last loaded or saved: nothing to send while it is the one shown
+  const titleSent = useRef("");
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  const refresh = useCallback(async () => { try { setList(asList(await api("GET", "/designs"))); } catch { /* shown by status */ } }, []);
+  const adopt = useCallback((d: Full) => {
+    cur.current = { id: d.id, version: d.version }; baseline.current = d.doc; titleSent.current = d.title; setTitleState(d.title);
+    onLoad(d.doc); setStatus("saved");
+  }, [onLoad]);
+
+  const open = useCallback(async (id: string) => {
+    setStatus("loading");
+    try { const d = asFull(await api("GET", `/designs/${encodeURIComponent(id)}`)); if (d) adopt(d); else setStatus("offline"); } catch { setStatus("offline"); }
+  }, [adopt]);
+
+  // First load: the most recent design, if any. Otherwise the local draft stays and is uploaded at the first change.
+  useEffect(() => {
+    let off = false;
+    (async () => {
+      try {
+        const raw = await api("GET", "/designs");
+        if (off) return;
+        if (!Array.isArray((raw as { designs?: unknown } | null)?.designs)) { setStatus("offline"); return; }
+        const designs = asList(raw); setList(designs);
+        if (designs[0]) await open(designs[0].id); else setStatus("local");
+      } catch { if (!off) setStatus("offline"); }
+    })();
+    return () => { off = true; };
+  }, [open]);
+
+  const save = useCallback((d: GraphicDoc, t: string) => {
+    chain.current = chain.current.then(async () => {
+      if (!alive.current || baseline.current === d && t === titleSent.current) return;
+      setStatus("saving");
+      try {
+        const name = t.trim() || "Sans titre";
+        const res = cur.current
+          ? await api<{ design: Full }>("PUT", `/designs/${encodeURIComponent(cur.current.id)}`, { doc: d, title: name, baseVersion: cur.current.version })
+          : await api<{ design: Full }>("POST", "/designs", { doc: d, title: name });
+        const saved = asFull(res); if (!saved) throw new Error("Unexpected reply");
+        cur.current = { id: saved.id, version: saved.version }; baseline.current = d; titleSent.current = saved.title;
+        if (alive.current) { setStatus("saved"); void refresh(); }
+      } catch (e) { if (alive.current) setStatus(e instanceof ApiError && e.status === 409 ? "conflict" : "offline"); }
+    });
+  }, [refresh]);
+
+  // Autosave: only once the design has content (an untouched blank page is not stored), and not while in conflict.
+  useEffect(() => {
+    if (status === "loading" || status === "conflict") return;
+    if (!cur.current && doc.layers.length === 0) return;
+    if (baseline.current === doc && title === titleSent.current) return;
+    const t = setTimeout(() => save(doc, title), DELAY);
+    return () => clearTimeout(t);
+  }, [doc, title, status, save]);
+
+  const fresh = useCallback(() => { cur.current = null; baseline.current = null; titleSent.current = ""; setTitleState(""); const d = createDoc(1080, 1080, "var(--bot-blanc-perle)"); onLoad(d); setStatus("local"); }, [onLoad]);
+  const reload = useCallback(() => { if (cur.current) void open(cur.current.id); }, [open]);
+  /** Conflict, second choice: keep what is on screen as a new design and leave the other version as it is. */
+  const keepAsCopy = useCallback(async () => {
+    cur.current = null; baseline.current = null; titleSent.current = "";
+    setTitleState((t) => (t.trim() || "Sans titre") + " (copie)"); setStatus("local");
+  }, []);
+  const remove = useCallback(async () => {
+    if (!cur.current) return fresh();
+    try { await api("DELETE", `/designs/${encodeURIComponent(cur.current.id)}`); await refresh(); fresh(); } catch { setStatus("offline"); }
+  }, [fresh, refresh]);
+
+  return { list, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, currentId: cur.current?.id ?? "" };
+}
