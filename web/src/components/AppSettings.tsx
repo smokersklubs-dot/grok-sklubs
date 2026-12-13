@@ -20,6 +20,7 @@ import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
+import { NightShiftSection } from "./NightShiftSettings"; // night shift editor (extracted: size ratchet)
 import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
@@ -764,6 +765,7 @@ function CheckinsSection() {
               <button type="button" className="link" onClick={() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone)}>{t("checkins.tzDevice")}</button>
             </p>
           </div>
+          <NightShiftSection />
           <div className="row-gap">
             <button
               type="button"

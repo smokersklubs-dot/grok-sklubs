@@ -1,5 +1,8 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "The night window start must be an HH:MM time.": "Der Beginn des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
+  "The night window end must be an HH:MM time.": "Das Ende des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
+  "botIds must be a list of bot ids.": "botIds muss eine Liste von Bot-IDs sein.",
   "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Meine Sklubot-Tools (Speicher, Tresor, Freigaben) können sich {agent} nicht anschließen (er spricht kein MCP über HTTP), also habe ich gestoppt, bevor ich ohne sie etwas tue. Wähle einen anderen Agenten oder ein anderes Modell für diesen Bot.",
   "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "Der ACP-Agent {agent} ist auf meinem Computer nicht installiert: Installiere ihn dort (zum Beispiel: {install}) oder wähle ein anderes Modell für diesen Bot.",
   "The ACP agent {agent} stopped without answering ({why}).": "Der ACP-Agent {agent} hat ohne Antwort gestoppt ({why}).",
