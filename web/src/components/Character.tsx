@@ -17,7 +17,7 @@ import { Stack, type StackRefs } from "./character/abstract";
 import { Layer } from "./character/Layer";
 import { useHandOver, useSpeaking } from "./character/life";
 import { useDrive } from "./character/drive";
-import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion } from "./character/companion";
+import { ANIMATED_COMPANIONS, CompanionImg, companionIdOf, companionMood, isAnimatedCompanion, warmCompanionLoops } from "./character/companion";
 import { useCompanionPlay } from "./character/companionPlay";
 import "../styles/character.css";
 
@@ -102,6 +102,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   // Operational work, waiting and speech always take precedence over playful reactions.
   const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
   const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
+  useEffect(() => { if (plays) warmCompanionLoops(companionId, size); }, [plays, companionId, size]);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
