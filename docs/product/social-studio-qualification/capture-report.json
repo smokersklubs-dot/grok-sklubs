@@ -1,0 +1,373 @@
+{
+  "commit": "8272a5734bc495c486f8e509a924dc09aa2f742c",
+  "suite": "social-studio",
+  "mode": "real_authenticated_qa",
+  "browser": "158.0.8127.88",
+  "locale": "fr-FR",
+  "references": "docs/product/social-studio-references/manifest.json",
+  "pixelQualification": "not_checked",
+  "screens": [
+    {
+      "name": "SS01.png",
+      "label": "Tableau de bord / accueil Social Studio",
+      "tab": "calendar",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS02.png",
+      "label": "Calendrier (vue mois)",
+      "tab": "calendar",
+      "action": "month",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS03.png",
+      "label": "Composer",
+      "tab": "calendar",
+      "action": "composer",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS04.png",
+      "label": "Campagnes",
+      "tab": "campaigns",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS05.png",
+      "label": "Comptes et activité",
+      "tab": "accounts",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS06.png",
+      "label": "Statistiques",
+      "tab": "analytics",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS07.png",
+      "label": "Tableau de bord / accueil Social Studio",
+      "tab": "calendar",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS08.png",
+      "label": "Calendrier (vue mois)",
+      "tab": "calendar",
+      "action": "month",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS09.png",
+      "label": "Composer",
+      "tab": "calendar",
+      "action": "composer",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS10.png",
+      "label": "Campagnes",
+      "tab": "campaigns",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS11.png",
+      "label": "Comptes et activité",
+      "tab": "accounts",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS12.png",
+      "label": "Statistiques",
+      "tab": "analytics",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS13.png",
+      "label": "Programmation",
+      "tab": "calendar",
+      "action": "schedule",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS14.png",
+      "label": "Programmation",
+      "tab": "calendar",
+      "action": "schedule",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS15.png",
+      "label": "File, historique et erreurs",
+      "tab": "queue",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS16.png",
+      "label": "Connexion OAuth",
+      "tab": "accounts",
+      "action": "connect",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    },
+    {
+      "name": "SS17.png",
+      "label": "Approbation",
+      "tab": "approvals",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        1296,
+        768
+      ]
+    },
+    {
+      "name": "SS18.png",
+      "label": "Détail d'une publication",
+      "tab": "calendar",
+      "action": "detail",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        752,
+        1344
+      ]
+    }
+  ],
+  "phone390": [
+    {
+      "name": "SS01@390x844",
+      "label": "Tableau de bord / accueil Social Studio",
+      "tab": "calendar",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "SS03@390x844",
+      "label": "Composer",
+      "tab": "calendar",
+      "action": "composer",
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "SS04@390x844",
+      "label": "Campagnes",
+      "tab": "campaigns",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "SS05@390x844",
+      "label": "Comptes et activité",
+      "tab": "accounts",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "SS06@390x844",
+      "label": "Statistiques",
+      "tab": "analytics",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "SS17@390x844",
+      "label": "Approbation",
+      "tab": "approvals",
+      "action": null,
+      "state": "reached",
+      "horizontalOverflow": 0,
+      "errors": [],
+      "failedRequests": [],
+      "passed": true,
+      "size": [
+        390,
+        844
+      ]
+    }
+  ]
+}
