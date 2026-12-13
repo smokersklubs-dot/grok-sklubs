@@ -55,6 +55,6 @@ Vérifié par le test navigateur iPhone 13 émulé (`web/scripts/studio-phone.te
 4. **HyperFrames et techniques d'animation** : rejeu impossible ici, ils exigent l'image du bureau Linux du bot (`/opt/sklubot/video-tools`) et un démon Docker absent de cette session.
 5. **Appareil réel iOS/Android** : seul l'émulation Playwright (iPhone 13) existe dans la CI.
 6. **Interface mobile CapCut** : deux niveaux faits ; la piste fantôme « Ajouter un son / Ajouter du texte » est faite (test `studio-phone`, Chromium iPhone 13) ; restent les sous-menus à aperçu immédiat et un essai sur appareil réel.
-7. **Hors périmètre** : étalonnage (13 outils), multicaméra, retouche et avatars IA.
+7. **Étalonnage (13 outils)** : [plan par phases](PLAN-ETALONNAGE.md), en attente du feu vert ; **hors périmètre** : multicaméra, retouche et avatars IA.
 
 Ni fusion, ni déploiement, ni dépense n'ont eu lieu.
