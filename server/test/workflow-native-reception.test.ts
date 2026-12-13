@@ -73,10 +73,18 @@ test("WF native: owner session, pinned activation, due slot, receipt, isolation 
  const history=await call("a","GET","/routines/"+routine.id+"/runs");
  assert.equal(history.status,200);
  assert.equal(history.json.runs[0].id,receipt.id);
+ const resultUrl="/routines/"+routine.id+"/automation/result/"+receipt.id;
+ const result=await call("a","GET",resultUrl);
+ assert.equal(result.status,200);
+ assert.equal(result.json.reconstructed,true);
+ assert.deepEqual(result.json.result,{total:42});
+ assert.ok(receipt.note.includes(result.json.sha256));
+ assert.equal((await call("b","GET",resultUrl)).status,404);
  assert.equal((await call("b","GET","/routines/"+routine.id+"/runs")).status,404);
  assert.equal((await call("a","PATCH",control,{enabled:false,expectedTarget:target})).status,200);
  const edit=await call("a","PUT","/workflow-drafts/reception",{expectedRevision:1,draft:{...created.json.item.draft,nodes:graph.nodes.map(n=>n.id==="start"?{...n,config:{input:{total:1}}}:n)}});
  assert.equal(edit.status,200);
+ assert.equal((await call("a","GET",resultUrl)).status,409);
  assert.equal((await call("a","PATCH",control,{enabled:true,expectedTarget:target})).status,409);
  assert.equal(routines.byId(routine.id)!.enabled,false);
 });
