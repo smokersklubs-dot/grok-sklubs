@@ -1,6 +1,6 @@
 # Plan : étalonnage du Studio Vidéo
 
-État : **phases 0 et 1 faites et testées** (voir « Résultats mesurés »), phases 2 à 4 à faire. Il couvre les 13 outils manquants de la famille « Étalonnage professionnel » du [registre](VIDEO-TOOLS-MASTER.json). Le périmètre de [CLAUDE.md](../../CLAUDE.md) est la stabilisation : ce chantier est une nouvelle fonctionnalité, voulue par le propriétaire, à lancer sur son feu vert (phase 0 comprise).
+État : **phases 0 à 3 faites et testées** (voir « Résultats mesurés »), phase 4 (histogramme, waveform, vectorscope, correspondance entre plans) à faire. Il couvre les 13 outils manquants de la famille « Étalonnage professionnel » du [registre](VIDEO-TOOLS-MASTER.json). Le périmètre de [CLAUDE.md](../../CLAUDE.md) est la stabilisation : ce chantier est une nouvelle fonctionnalité, voulue par le propriétaire, à lancer sur son feu vert (phase 0 comprise).
 
 ## Ce qui existe
 
@@ -54,7 +54,17 @@ Phase 0 : un chantier court, bloquant pour les suivantes. Phases 1 à 4 : indép
 - Calcul : tables de 256 entrées, une passe par image. Mesure en Node sur ce conteneur, avec d'autres processus actifs : environ 11 ms par image en 540×960 et 37 ms en 1080×1920. Le budget d'une image à 30 i/s est de 33 ms ; **la performance sur téléphone reste non mesurée.** Les masques d'ombres et de hautes lumières sont calculés sur la luminance de l'image source, avant exposition.
 - Aperçu : test Chromium (iPhone 13 émulé), le curseur d'exposition éclaircit le canevas et le brouillon enregistré contient la valeur.
 - Export réel (Chromium + FFmpeg) : la fonction de grade appliquée à l'export non gradué prédit l'export gradué avec un écart moyen de 2,85/255 (biais signé R, G, B : 1,7, 1,1, 1,0) sur la partie haute de l'image ; le grade déplace l'image de 8,8/255 en moyenne. L'écart restant n'est pas décomposé (compression, sous-échantillonnage des couleurs et double passage). Les sous-titres, la barre de progression et l'étiquette IA sont dessinés après les effets du film : le grade ne les colore pas.
-- Non fait : courbes, HSL, roues, LUT, scopes (phases 2 à 4), appareil réel, HDR.
+- Non fait : scopes (phase 4), appareil réel, HDR.
+
+### Phases 2 et 3 (13 décembre 2026)
+
+- **Format** (`grade`, validé côté serveur) : `curves` (master, r, g, b : 2 à 8 points, courbe monotone sans dépassement ; une droite diagonale n'est pas une courbe), `hsl` (8 bandes de teinte : décalage de teinte, saturation, luminosité ; les gris ne bougent pas), `wheels` (lift, gamma, gain : décalage par canal et luminosité commune), `lut` (table 3D de 17³ stockée dans le projet, dosage). Ordre de calcul : réglages de base, roues puis courbes (une table de 256 valeurs par canal), bandes de teinte et LUT repliées dans une seule table 3D lue par interpolation tétraédrique.
+- **LUT :** fichier `.cube` 3D lu par `server/src/studiolut.ts` (écrit ici, sans dépendance), rééchantillonné en 17³ (≈ 20 Ko dans le projet), donc l'export n'a besoin d'aucun fichier supplémentaire. Les LUT 1D, vides, tronquées, non numériques ou de plus de 12 Mo sont refusées avec une phrase claire. Un fichier de l'utilisateur seulement ; aucune LUT de tiers n'est fournie.
+- **Bot :** `effect_add` et `effect_set` acceptent `grade.curves`, `grade.hsl`, `grade.wheels` et `grade.lut {path, amount}` (fichier `.cube` de la bibliothèque, chemin vérifié) ; `lut: null` retire la LUT ; fusion par curseur, par courbe, par bande et par roue ; un élément neutre disparaît.
+- **Interface mobile :** la feuille Étalonnage a cinq sections (Réglages, Courbes, Teintes, Roues, LUT). Les courbes se règlent au doigt (toucher la ligne ajoute un point, glisser courbe) ou au clavier (flèches, Suppr), avec « Retirer le point » et « Réinitialiser ».
+- **Preuves :** 12 tests purs sur pixels connus (identité, inversion sur 4 000 couleurs aléatoires pour les six tétraèdres, monotonie), 14 tests serveur, 3 tests Chromium iPhone 13 émulé (courbe tapée et glissée avec effet sur le canevas, bandes et roues, LUT lue, dosée, retirée, fichier cassé refusé), et l'export réel : pour un grade riche (courbes, roues, bandes, LUT à 60 %) qui déplace l'image de 21,2/255, la prédiction de la fonction s'écarte de l'export de 3,08/255 en moyenne (biais signé R, G, B : 3,5, -0,4, 2,0).
+- **Vitesse** (Node, ce conteneur, par image) : en 540×960, 6 ms pour les réglages, 3 ms pour courbes et roues, 13 ms pour les bandes ou la LUT, 21 ms pour tout ensemble ; en 1080×1920, 82 ms pour tout ensemble. L'aperçu tient donc le budget de 33 ms ici en demi-résolution ; plein format et téléphone réel non mesurés.
+- **Limites :** une LUT est ramenée à 17 points par axe (finesse réduite pour les LUT très accentuées) ; l'ordre de calcul n'est pas celui d'un logiciel donné ; sRVB 8 bits.
 
 ## Décision attendue du propriétaire
 

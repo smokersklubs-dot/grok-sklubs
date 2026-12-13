@@ -1935,6 +1935,151 @@
    "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
   },
   {
+   "id": "f07.rgb-curves",
+   "family": 7,
+   "name": "Courbes RGB",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "curves.master",
+    "curves.r",
+    "curves.g",
+    "curves.b"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.hsl",
+   "family": 7,
+   "name": "HSL (8 bandes de teinte)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "hsl.<bande>.h",
+    "hsl.<bande>.s",
+    "hsl.<bande>.l"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.wheels",
+   "family": 7,
+   "name": "Roues colorimétriques (lift, gamma, gain)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "wheels.lift",
+    "wheels.gamma",
+    "wheels.gain"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.lut-import",
+   "family": 7,
+   "name": "Import de LUT (.cube 3D)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts",
+    "server/src/studiolut.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "lut.path",
+    "lut.amount"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Fichier .cube 3D lu dans l'éditeur ou depuis la bibliothèque du bot, rééchantillonné en 17³ et stocké dans le projet ; LUT 1D refusées. Export réel rejoué : écart moyen 3,08/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
    "id": "f07.grade-effects",
    "family": 7,
    "name": "Duotone, poster, mono, vignette (pseudo-étalonnage par effets)",
@@ -1959,78 +2104,6 @@
    ],
    "priority": "P1",
    "note": "Ne remplace pas un étalonnage."
-  },
-  {
-   "id": "f07.rgb-curves",
-   "family": 7,
-   "name": "Courbes RGB",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.hsl",
-   "family": 7,
-   "name": "HSL",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.wheels",
-   "family": 7,
-   "name": "Roues colorimétriques",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
-  },
-  {
-   "id": "f07.lut-import",
-   "family": 7,
-   "name": "Import de LUT",
-   "state": "M",
-   "engine": [],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
-   "compute": "cpu",
-   "deps": "code SKLUBOT",
-   "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [],
-   "priority": "P1",
-   "note": "Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible."
   },
   {
    "id": "f07.histogram",

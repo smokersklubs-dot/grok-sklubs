@@ -301,3 +301,53 @@ test("grade effect: bot adds and merges sliders, bad values are refused, a proje
   assert.throws(() => applyOps(other.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { exposure: 0.1 } }], ids), OpError);
   assert.equal(storyFor(bot.id, { ...base, effects: [{ id: "grain", amount: 0.3, seed: 1, grade: { exposure: 0.1 } }] } as never), null, "grade belongs to the grade effect");
 });
+
+test("grade phase 2: curves, hsl and wheels merge by part, identity parts disappear, bad shapes are refused", () => {
+  const film = storyFor(bot.id, base)!;
+  const added = applyOps(film, [{ op: "effect_add", target: "film", effect: "grade", grade: {
+    curves: { master: [[0, 0], [0.5, 0.62], [1, 1]] }, hsl: { red: { s: 0.4 }, blue: { h: -0.3, l: 0.2 } }, wheels: { lift: { r: 0.3 }, gain: { l: 0.2 } } } }], ids);
+  const g = () => added.story.effects![0].grade!;
+  assert.deepEqual(g().curves, { master: [[0, 0], [0.5, 0.62], [1, 1]] });
+  assert.ok(storyFor(bot.id, added.story as never), "the server accepts it");
+  const more = applyOps(added.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { curves: { r: [[0, 0.1], [1, 0.9]] }, hsl: { red: { s: 0 } }, wheels: { lift: { r: 0 } } } }], ids);
+  const m = more.story.effects![0].grade!;
+  assert.deepEqual(Object.keys(m.curves!).sort(), ["master", "r"], "a new channel is added next to the master curve");
+  assert.deepEqual(Object.keys(m.hsl!), ["blue"], "a band set to 0 disappears");
+  assert.deepEqual(Object.keys(m.wheels!), ["gain"], "a neutral wheel disappears");
+  const straight = applyOps(more.story as never, [{ op: "effect_set", target: "film", index: 0, grade: { curves: { master: [[0, 0], [1, 1]], r: [[0, 0], [1, 1]] } } }], ids);
+  assert.equal(straight.story.effects![0].grade!.curves, undefined, "a straight curve is no curve");
+  for (const bad of [{ curves: { master: [[0, 0]] } }, { curves: { master: [[0, 0], [0, 1]] } }, { curves: { x: [[0, 0], [1, 1]] } }, { curves: { master: [[0, 0], [1, 2]] } },
+    { hsl: { pink: { h: 0.1 } } }, { hsl: { red: { q: 1 } } }, { wheels: { lift: { r: 2 } } }, { wheels: { mid: {} } }, { lut: { path: "uploads/none.cube" } }])
+    assert.throws(() => applyOps(film, [{ op: "effect_add", target: "film", effect: "grade", grade: bad }], ids), OpError, JSON.stringify(bad));
+  const nine = Array.from({ length: 9 }, (_, i) => [i / 8, i / 8]);
+  assert.throws(() => applyOps(film, [{ op: "effect_add", target: "film", effect: "grade", grade: { curves: { master: nine } } }], ids), OpError);
+});
+
+test("grade phase 3: the bot reads a .cube file of the library, refuses bad ones, and a lut can be dosed and removed", async () => {
+  const cube = (f: (v: number) => number) => ["TITLE \"Inverse\"", "LUT_3D_SIZE 2", ...[0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => [f(r), f(g), f(b)].join(" "))))].join("\n");
+  storeBytes(bot.id, "uploads", "inverse.cube", Buffer.from(cube(v => 1 - v)));
+  storeBytes(bot.id, "uploads", "cassee.cube", Buffer.from("LUT_3D_SIZE 2\n0 0 0"));
+  const created = await videoStudioTool.run({ title: "Look", aspect: "vertical", scenes: [{ text: "Un", seconds: 6, style: "type" }] }, context);
+  const name = String(created.content).match(/artifact-video-[a-f0-9-]{36}/)![0];
+  const head = async () => JSON.parse(String((await studioReadTool.run({ name }, context)).content)).version;
+  const edit = async (operations: object[]) => studioEditTool.run({ name, version: await head(), operations }, context);
+  const ok = await edit([{ op: "effect_add", target: "film", effect: "grade", grade: { lut: { path: "uploads/inverse.cube", amount: 0.8 } } }]);
+  assert.ok(!ok.isError, String(ok.content));
+  const read = JSON.parse(String((await studioReadTool.run({ name }, context)).content));
+  const stored = pageFiles.get(bot.id, "artifacts/" + name + ".html", "studio.json")!;
+  const lut = JSON.parse(stored).effects[0].grade.lut;
+  assert.deepEqual([lut.name, lut.size, lut.amount], ["Inverse", 17, 0.8]);
+  assert.ok(read.version);
+  const bad1 = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: { path: "uploads/cassee.cube" } } }]);
+  assert.ok(bad1.isError && /announces 8/.test(String(bad1.content)), String(bad1.content));
+  const bad2 = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: { path: "uploads/absent.cube" } } }]);
+  assert.ok(bad2.isError && /not found/.test(String(bad2.content)), String(bad2.content));
+  const bad3 = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: { path: "../secret.txt" } } }]);
+  assert.ok(bad3.isError && /not a .cube file/.test(String(bad3.content)), String(bad3.content));
+  const dose = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: { path: "uploads/inverse.cube", amount: 0.3 } } }]);
+  assert.ok(!dose.isError);
+  assert.equal(JSON.parse(pageFiles.get(bot.id, "artifacts/" + name + ".html", "studio.json")!).effects[0].grade.lut.amount, 0.3);
+  const off = await edit([{ op: "effect_set", target: "film", index: 0, grade: { lut: null } }]);
+  assert.ok(!off.isError, String(off.content));
+  assert.equal(JSON.parse(pageFiles.get(bot.id, "artifacts/" + name + ".html", "studio.json")!).effects[0].grade, undefined);
+});

@@ -18,7 +18,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 4 | Légendes et sous-titres | 3 | 3 | 0 | 3 | 0 | 9 |
 | 5 | Effets visuels | 3 | 0 | 0 | 4 | 0 | 7 |
 | 6 | Transitions | 1 | 0 | 1 | 2 | 0 | 4 |
-| 7 | Étalonnage professionnel | 6 | 1 | 0 | 8 | 0 | 15 |
+| 7 | Étalonnage professionnel | 10 | 1 | 0 | 4 | 0 | 15 |
 | 8 | Superposition et compositing | 7 | 0 | 1 | 2 | 1 | 11 |
 | 9 | Animation et images clés | 2 | 1 | 1 | 2 | 0 | 6 |
 | 10 | Vitesse et contrôle temporel | 2 | 0 | 0 | 4 | 0 | 6 |
@@ -42,7 +42,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 28 | Gestion des projets | 2 | 1 | 0 | 1 | 0 | 4 |
 | 29 | Export professionnel | 2 | 1 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **63** | **34** | **6** | **52** | **9** | **164** |
+| | **Total** | **67** | **34** | **6** | **48** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -165,11 +165,11 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Température et teinte (`f07.temperature-tint`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
 | Hautes lumières et ombres (`f07.highlights-shadows`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
 | Blancs et noirs (`f07.blacks-whites`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-phone.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé. |
+| Courbes RGB (`f07.rgb-curves`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGradePanel.tsx`, `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-grade-ui.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé. |
+| HSL (8 bandes de teinte) (`f07.hsl`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGradePanel.tsx`, `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-grade-ui.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé. |
+| Roues colorimétriques (lift, gamma, gain) (`f07.wheels`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts` | `StudioGradePanel.tsx`, `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-grade-ui.test.mjs`, `studio-pipeline-e2e.test.ts` | Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé. |
+| Import de LUT (.cube 3D) (`f07.lut-import`) | existant qualifié | P1 | `video_studio_edit:effect_add`, `video_studio_edit:effect_set` | `studioGrade.ts`, `studioeffects.ts`, `studiolut.ts` | `StudioGradePanel.tsx`, `StudioGraphics.tsx` | `studio-motion.test.ts`, `studio-grade.test.mjs`, `studio-grade-ui.test.mjs`, `studio-pipeline-e2e.test.ts` | Fichier .cube 3D lu dans l'éditeur ou depuis la bibliothèque du bot, rééchantillonné en 17³ et stocké dans le projet ; LUT 1D refusées. Export réel rejoué : écart moyen 3,08/255 (13 déc. 2026). Appareil réel non testé. |
 | Duotone, poster, mono, vignette (pseudo-étalonnage par effets) (`f07.grade-effects`) | existant à raccorder | P1 | `video_studio_edit:effect_add` | `studioeffects.ts` | — | `studio-motion.test.ts` | à faire : export-réel. Ne remplace pas un étalonnage. |
-| Courbes RGB (`f07.rgb-curves`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| HSL (`f07.hsl`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Roues colorimétriques (`f07.wheels`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
-| Import de LUT (`f07.lut-import`) | manquant | P1 | — | — | — | — | Aucune commande de couleur par clip. Le calque d'effet global et la chaîne d'effets sont la base d'accueil possible. |
 | Histogramme (`f07.histogram`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Vectorscope (`f07.vectorscope`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Waveform vidéo (`f07.waveform`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |

@@ -20,7 +20,8 @@ import { validEffects } from "./studioeffects.js";
 import { clipShapes, clipBlends, validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs, platformNames } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
-import { computerKind, listFiles, workspaceOf } from "./computer.js";
+import { computerKind, listFiles, readLibraryFile, workspaceOf } from "./computer.js";
+import { parseCube } from "./studiolut.js";
 import { linuxExec } from "./linux.js";
 import { latestExport, exportStatus } from "./studioqueue.js";
 
@@ -70,11 +71,25 @@ export const studioReadTool: BuiltinTool = {
 
 const opSchema = {
   type: "object",
-  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id, ripple?: true closes the gap after a shot and moves everything laid after it}, caption_set {index, text?, start?, end?}, caption_delete {index}, captions_import {text: SRT or VTT content, replaces the subtitles}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\" (or an adjust layer), effect, amount?, color?, color2?, speed?, grade?: for effect \"grade\" sliders -1..1 among exposure, contrast, saturation, temperature, tint, highlights, shadows, whites, blacks}, effect_set {target, index, amount?, grade? (merged; 0 resets a slider)...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}, platform {platform: tiktok|reels|shorts|youtube|square|null — sets the export preset and the picture format}. Times are seconds of the film (at, start, end); set null to remove a property.",
+  description: "One operation. op: add_layer {layer}, add_clip {clip}, add_shot {index?, text, seconds}, update {id, set}, delete {id, ripple?: true closes the gap after a shot and moves everything laid after it}, caption_set {index, text?, start?, end?}, caption_delete {index}, captions_import {text: SRT or VTT content, replaces the subtitles}, duplicate {id, start?}, move {id, start | index for shots}, trim {id, start?, end? | seconds for shots}, split {id, at}, order {id, to: front|back|forward|backward}, keyframe {id, property, at, value, ease?}, delete_keyframe {id, property, at}, move_keyframe {id, property, at, to}, preset {preset, start, length?, place?, values?, backdrop?}, preset_update {id, values?, length?, place?}, break_apart {id}, effect_add {target: id|\"film\" (or an adjust layer), effect, amount?, color?, color2?, speed?, grade?: for effect \"grade\": sliders -1..1 among exposure, contrast, saturation, temperature, tint, highlights, shadows, whites, blacks, plus curves {master|r|g|b: [[x,y]…]}, hsl {red|orange|yellow|green|aqua|blue|purple|magenta: {h,s,l}}, wheels {lift|gamma|gain: {r,g,b,l}}, lut {path: uploads/x.cube, amount?}}, effect_set {target, index, amount?, grade? (merged; 0 resets a slider)...}, effect_remove {target, index}, batch {ids? | kind?, match?, set}, captions {set: {look, ink, accent, place, perLine, upper, emoji}}, brand {colors: [3 colours]}, film {set: {title, look}}, platform {platform: tiktok|reels|shorts|youtube|square|null — sets the export preset and the picture format}. Times are seconds of the film (at, start, end); set null to remove a property.",
   properties: { op: { type: "string" } },
   required: ["op"],
   additionalProperties: true,
 };
+
+/** The `.cube` files named by `grade.lut.path` of effect operations, read from the bot's library and turned into tables. */
+function readLuts(ops: StudioOp[], botId: string): StudioOp[] {
+  return ops.map(o => {
+    const lut = (o as { grade?: { lut?: { path?: unknown; amount?: unknown } } })?.grade?.lut;
+    if (!lut || typeof lut !== "object" || typeof lut.path !== "string") return o;
+    if (!/^(uploads|audio|exports)\/[^\\]+\.cube$/i.test(lut.path) && !/^[^/\\]+\.cube$/i.test(lut.path)) throw new OpError(`"${lut.path}" is not a .cube file of the library.`);
+    let text: string;
+    try { text = readLibraryFile(botId, lut.path).toString("utf8"); } catch { throw new OpError(`The LUT file "${lut.path}" was not found in the library (video_studio_library lists the files).`); }
+    let parsed: ReturnType<typeof parseCube>;
+    try { parsed = parseCube(text, lut.path.split("/").pop()!.replace(/\.cube$/i, "")); } catch (e) { throw new OpError(`LUT ${lut.path}: ${(e as Error).message}`); }
+    return { ...o, grade: { ...(o as unknown as { grade: object }).grade, lut: { ...parsed, ...(typeof lut.amount === "number" ? { amount: lut.amount } : {}) } } } as StudioOp;
+  });
+}
 
 export const studioEditTool: BuiltinTool = {
   spec: {
@@ -96,7 +111,7 @@ export const studioEditTool: BuiltinTool = {
     if ("error" in p) return { isError: true, content: p.error };
     if (a.version !== p.head) return { isError: true, content: `The timeline has changed (current version ${p.head}). Read it again with video_studio_read, then retry once; if it changes again, ask the user.` };
     let result: { story: StudioStory; done: string[] };
-    try { result = applyOps(p.story, a.operations as StudioOp[], () => "b" + randomUUID().slice(0, 8)); }
+    try { result = applyOps(p.story, readLuts(a.operations as StudioOp[], c.bot.id), () => "b" + randomUUID().slice(0, 8)); }
     catch (e) { return { isError: true, content: e instanceof OpError ? e.message : "The operations could not be applied. Nothing was changed." }; }
     const checked = storyFor(c.bot.id, result.story);
     if (!checked) return { isError: true, content: "The result was refused: " + whyInvalid(result.story) + " Nothing was changed." };

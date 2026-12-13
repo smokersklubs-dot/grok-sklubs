@@ -12,7 +12,7 @@
 import type { StudioStory } from "./videostudio.js";
 import { clipLength, MAX_PROJECT_SECONDS, type StudioClip } from "./studioclips.js";
 import { colorProps, layerFamily, numericProps, type StudioLayer, type StudioLayerKey } from "./studiolayers.js";
-import { cleanGrade, effectDefaults, gradeKeys, validGrade, type StudioGrade, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
+import { cleanGrade, effectDefaults, gradeKeys, hueBands, validGrade, wheelNames, type StudioGrade, studioEffectIds, type StudioEffect, type StudioEffectId } from "./studioeffects.js";
 import { buildPreset, placementOf, type GridPlace } from "./studiomotionpresets.js";
 import { parseSubtitleText, type ParsedCue } from "./studiosubtitleparse.js";
 import { platformSpecs, safeAreaOf, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
@@ -366,7 +366,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       const target = effectsOf(s, o.target);
       const fx: StudioEffect = { id, ...effectDefaults[id], ...(typeof o.amount === "number" ? { amount: o.amount } : {}),
         ...(o.color ? { color: o.color } : {}), ...(o.color2 ? { color2: o.color2 } : {}), ...(typeof o.speed === "number" ? { speed: o.speed } : {}),
-        ...(id === "grade" && o.grade !== undefined ? { grade: gradeOf(o.grade) } : {}),
+        ...(id === "grade" && o.grade !== undefined ? { grade: mergeGrade(undefined, gradeOf(o.grade)) } : {}),
         seed: typeof o.seed === "number" ? Math.floor(o.seed) : Math.floor(Math.abs(Math.sin((target.list?.length ?? 0) + id.length * 97 + filmLength(s)) * 1e6)) };
       target.save([...(target.list ?? []), fx]);
       return `Added the ${id} effect to ${o.target}.`;
@@ -381,9 +381,9 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
         // Grade sliders are merged into the ones already set; a slider at 0 goes back to neutral.
         if (o.grade !== undefined) {
           if (list[index].id !== "grade") fail(`Effect ${index} is ${list[index].id}: "grade" sliders only exist on the grade effect.`);
-          const merged = cleanGrade({ ...(list[index].grade ?? {}), ...gradeOf(o.grade) });
-          list[index] = { ...list[index], ...(Object.keys(merged).length ? { grade: merged } : { grade: undefined }) };
-          if (!list[index].grade) delete list[index].grade;
+          const merged = mergeGrade(list[index].grade, gradeOf(o.grade));
+          list[index] = { ...list[index], grade: merged };
+          if (!Object.keys(merged).length) delete list[index].grade;
         }
       }
       target.save(list);
@@ -462,10 +462,27 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
   }
 }
 
-/** The grade sliders of an operation: only known names, each a number from -1 to 1. */
-function gradeOf(input: unknown): StudioGrade {
-  if (!validGrade(input)) fail(`"grade" holds sliders from -1 to 1 among: ${gradeKeys.join(", ")}.`);
-  return input;
+/** The grade of an operation: known sliders from -1 to 1, curves, hsl, wheels, and a lut (null removes the lut). */
+type GradePatch = Omit<StudioGrade, "lut"> & { lut?: StudioGrade["lut"] | null };
+function gradeOf(input: unknown): GradePatch {
+  if (!input || typeof input !== "object" || Array.isArray(input)) fail(`"grade" is an object of sliders (see the operation list).`);
+  const { lut, ...rest } = input as Record<string, unknown>;
+  if (lut === null) return { ...(gradeOf(rest) as Omit<StudioGrade, "lut">), lut: null };
+  if (typeof lut === "object" && lut && "path" in lut) fail(`The LUT file "${String((lut as { path: unknown }).path)}" could not be read: video_studio_edit reads .cube files of the library (uploads/…) only.`);
+  const g = lut === undefined ? rest : { ...rest, lut };
+  if (!validGrade(g)) fail(`"grade" holds sliders from -1 to 1 among ${gradeKeys.join(", ")}, "curves" {master|r|g|b: 2–8 points [x,y] with x increasing}, "hsl" {${hueBands.join("|")}: {h,s,l}}, "wheels" {${wheelNames.join("|")}: {r,g,b,l}} and "lut" {path: a .cube file of the library, amount?} (lut: null removes it).`);
+  return g;
+}
+
+/** A change of the grade merged into the grade already there: sliders one by one, each curve, band or wheel as a whole. */
+function mergeGrade(old: StudioGrade | undefined, patch: GradePatch): StudioGrade {
+  const { lut, curves, hsl, wheels, ...sliders } = patch;
+  const merged: StudioGrade = { ...(old ?? {}), ...sliders };
+  if (curves) merged.curves = { ...(old?.curves ?? {}), ...curves };
+  if (hsl) merged.hsl = { ...(old?.hsl ?? {}), ...hsl };
+  if (wheels) merged.wheels = { ...(old?.wheels ?? {}), ...wheels };
+  if (lut === null) delete merged.lut; else if (lut) merged.lut = lut;
+  return cleanGrade(merged);
 }
 
 /** Rebuilds a preset group with new inputs, length or place (the hold changes, not the entrance or exit). */

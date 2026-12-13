@@ -371,12 +371,12 @@ test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 3
   console.log(`[e2e] ${renders.length} renders in ${((Date.now() - started) / 1000).toFixed(0)} s (${renders.map(r => r.seconds.toFixed(0) + " s").join(", ")}) for ${ready.seconds} s of film; estimate shown: ${jobs.map(j => j.estimate).join(", ")} s`);
 });
 
-test("colour grade: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+async function gradeAgainstExport(grade: Record<string, unknown>, label: string) {
   const { gradePixels } = await import("../../web/src/lib/studioGrade.ts");
-  const grade = { exposure: 0.35, contrast: 0.25, saturation: 0.3, temperature: 0.5, shadows: 0.4 };
   const current = story();
   const saved = await call("POST", `/bots/${bot.id}/video-studio`, { key, version: ready!.version, story: { ...current, effects: [{ id: "grade", amount: 1, seed: 3, grade }] } });
   assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  ready = { ...ready!, version: saved.json.version };
   const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: saved.json.version, platforms: ["tiktok"], narration: false });
   assert.equal(batch.status, 202, JSON.stringify(batch.json));
   let jobs: any[] = [];
@@ -386,7 +386,7 @@ test("colour grade: the real export (Chromium + FFmpeg) matches what the grade f
     await new Promise(r => setTimeout(r, 1000));
   }
   assert.equal(jobs[0].state, "ready", jobs[0].error ?? jobs[0].state);
-  const graded = join(work, "tiktok-grade.mp4");
+  const graded = join(work, `tiktok-grade-${label}.mp4`);
   writeFileSync(graded, readLibraryFile(bot.id, jobs[0].file.path));
   // Frames at 1 s, 108×192, raw RGB: the plain export predicted through the grade function against the graded export.
   const raw = (file: string) => run("ffmpeg", ["-v", "error", "-ss", "1", "-i", file, "-frames:v", "1", "-vf", "scale=108:192", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]).stdout;
@@ -399,7 +399,18 @@ test("colour grade: the real export (Chromium + FFmpeg) matches what the grade f
   // Captions and the progress bar are drawn after the film's effects, so only the picture above them is compared (top 100 rows of 192).
   for (let i = 0, j = 0; i < 100 * 108 * 3; i += 3, j += 4) for (let c = 0; c < 3; c++) { bias[c] += rgba[j + c] - real[i + c]; diff += Math.abs(rgba[j + c] - real[i + c]); shift += Math.abs(plain[i + c] - real[i + c]); n++; }
   const error = diff / n, moved = shift / n;
-  console.log(`[e2e] grade: the grade moves the export by ${moved.toFixed(1)}/255 on average; prediction vs real export: ${error.toFixed(2)}/255 (signed bias R,G,B: ${bias.map(b => (b / (n / 3)).toFixed(1)).join(", ")})`);
+  console.log(`[e2e] grade ${label}: the grade moves the export by ${moved.toFixed(1)}/255 on average; prediction vs real export: ${error.toFixed(2)}/255 (signed bias R,G,B: ${bias.map(b => (b / (n / 3)).toFixed(1)).join(", ")})`);
   assert.ok(moved > 4, "the grade is visible in the export");
   assert.ok(error < moved / 3 && error < 8, `export differs from the prediction by ${error.toFixed(2)}/255`);
+}
+
+test("colour grade, basic sliders: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  await gradeAgainstExport({ exposure: 0.35, contrast: 0.25, saturation: 0.3, temperature: 0.5, shadows: 0.4 }, "basic");
+});
+
+test("colour grade, curves + wheels + hue bands + LUT: same comparison with the real export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  const { parseCube } = await import("../src/studiolut.js");
+  const lines = ["TITLE \"Chaud\"", "LUT_3D_SIZE 2", ...[0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => [Math.min(1, r * 1.0 + 0.1), g, Math.max(0, b - 0.15)].join(" "))))];
+  await gradeAgainstExport({ curves: { master: [[0, 0], [0.5, 0.62], [1, 1]], b: [[0, 0.05], [1, 0.9]] }, wheels: { lift: { r: 0.3 }, gain: { l: 0.15 } },
+    hsl: { red: { s: 0.5 }, blue: { h: -0.3 } }, lut: { ...parseCube(lines.join("\n")), amount: 0.6 } }, "rich");
 });
