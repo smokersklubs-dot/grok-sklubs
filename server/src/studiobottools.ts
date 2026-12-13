@@ -19,6 +19,7 @@ import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, co
 import { validEffects } from "./studioeffects.js";
 import { clipShapes, clipBlends, validClips, playable, clipLength } from "./studioclips.js";
 import { platformSpecs, platformNames } from "./studioplatforms.js";
+import { studioUnavailable } from "./studiounavailable.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
 import { computerKind, listFiles, readLibraryFile, workspaceOf } from "./computer.js";
 import { parseCube } from "./studiolut.js";
@@ -132,6 +133,7 @@ export const studioCatalogTool: BuiltinTool = {
   run: async a => ({ content: JSON.stringify({
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
+    unavailable: studioUnavailable.map(u => ({ id: u.id, available: false, reason: u.reason })),
     platforms: Object.fromEntries(Object.entries(platformSpecs).map(([id, p]) => [id, { name: platformNames[id as keyof typeof platformNames], size: `${p.width}x${p.height}`, fps: p.fps, videoKbps: p.videoKbps, audioKbps: p.audioKbps, loudnessLufs: p.loudness, truePeakDb: p.truePeak, maxSeconds: p.maxSeconds, safe: p.safe }])),
     places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
     audioClips: { levels: "1–32 increasing {t, gain} points in source seconds. Linear, gain 0–1 multiplies volume. Set null to clear." },

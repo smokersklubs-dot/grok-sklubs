@@ -882,7 +882,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f02.eq",
@@ -900,7 +900,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f02.compressor-limiter",
@@ -918,7 +918,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f02.echo-removal",
@@ -2675,7 +2675,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f10.speed-ramp",
@@ -2693,7 +2693,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f10.time-remap",
@@ -2957,7 +2957,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Aucune implémentation trouvée dans le studio."
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f15.background-layers",
@@ -4073,7 +4073,7 @@
    "undo": "n/a",
    "gaps": [],
    "priority": "P1",
-   "note": "Réglages fixes par plateforme."
+   "note": "Réglages fixes par plateforme. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
   },
   {
    "id": "f30.social-variants",

@@ -300,3 +300,7 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-lane-label.is-ghost { opacity: .55; }
 .studio-ghost-add { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
   border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }
+
+/* A capability the studio does not have: plain text with its reason, never a button. */
+.studio-unavailable { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,.28); font-size: .74rem; line-height: 1.35; opacity: .8; }
+.studio-unavailable strong { font-weight: 600; }

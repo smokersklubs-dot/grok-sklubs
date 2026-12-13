@@ -202,3 +202,22 @@ test("phone: the colour grade sheet saves its sliders and the preview gets brigh
   await page.waitForFunction(() => window.__studioSaves.at(-1)?.story?.effects?.[0]?.grade?.exposure === 0.6, null, { timeout: 10_000 });
   assert.deepEqual(errors, []);
 });
+
+test("unavailable: what the studio cannot do is said with its reason, as plain text and never a button (phone film sheet, desktop clip panel)", { skip, timeout: 120_000 }, async (t) => {
+  const phone = await open(t, { ...playwright.devices["iPhone 13"] });
+  await phone.page.locator('.studio-phone-bar [data-action="format"]').click();
+  await phone.page.locator(".studio-sound-settings summary").click();
+  for (const id of ["ratio-4-5", "export-free", "mix-advanced"]) {
+    const note = phone.page.locator(`[data-unavailable="${id}"]`);
+    await note.waitFor();
+    assert.match(await note.innerText(), /Indisponible/);
+    assert.equal(await note.locator("button, a, input").count(), 0, id + ": no control that goes nowhere");
+  }
+  assert.deepEqual(phone.errors, []);
+  const desktop = await open(t, { viewport: { width: 1440, height: 900 } });
+  await desktop.page.locator('.studio-lane[aria-label="Superposition"] .studio-seg-body').first().click();
+  const speed = desktop.page.locator('[data-unavailable="speed-curve"]');
+  await speed.waitFor();
+  assert.match(await speed.innerText(), /rampe|courbe/i);
+  assert.deepEqual(desktop.errors, []);
+});

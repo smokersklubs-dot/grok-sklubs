@@ -237,6 +237,10 @@ test("restore brings an old version back as the newest, the library lists the bo
   const catalog = JSON.parse(String((await studioCatalogTool.run({}, context)).content));
   assert.equal(catalog.platforms.tiktok.size, "1080x1920");
   assert.equal(catalog.platforms.youtube.loudnessLufs, -14);
+  assert.deepEqual(catalog.unavailable.map((u: { id: string }) => u.id), ["ratio-4-5", "mix-advanced", "speed-curve", "export-free"]);
+  assert.ok(catalog.unavailable.every((u: { available: boolean; reason: string }) => u.available === false && u.reason.length > 30), "each says why");
+  const wrong = await studioEditTool.run({ name: "x", version: 1, operations: [{ op: "aspect", value: "4:5" }] }, context);
+  assert.ok(wrong.isError, "an operation for a missing engine does not exist");
 });
 
 test("extract sound: a video layer gets a sound track on the same passage and speed; a picture does not", async () => {

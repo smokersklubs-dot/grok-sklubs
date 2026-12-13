@@ -41,10 +41,14 @@ Légende de l'état fonctionnel (moteur + commande + test qui existent aujourd'h
 | S32 Desktop professionnel | P0 | Raccordé | `StudioEditor`, `StudioSplitter`, `StudioShortcuts`, `StudioMediaBin` | — | `studio-timeline`, `studio-features` | 1280×720 et 1920×1080 non testés systématiquement |
 | S33 Couverture et marque | P1 | Partiel | `StudioExportPreset` (couverture), `BrandKit` | `platform`, `brand` | `studio-pipeline-e2e` | Sélecteur de frame et logo : à vérifier ; description générée absente |
 
+## Décision du propriétaire sur les quatre manques de moteur (13 décembre 2026)
+
+« Indisponible partout » : 4:5 (S02, S19), mixage avancé (S08), courbes de vitesse (S18) et export libre (S27) n'ont pas de moteur et n'en reçoivent pas. L'éditeur les affiche en texte simple avec leur raison (`StudioUnavailable`, jamais un bouton), dans la feuille Film, les réglages de son, le panneau d'un clip et le formulaire de nouveau projet ; `video_studio_catalog` les liste sous `unavailable` pour les bots. Source unique : `server/src/studiounavailable.ts`. Test : `studio-phone` (iPhone 13 émulé et bureau) et `studio-motion`.
+
 ## Lecture
 
 - **P0 raccordés :** S04, S05, S07, S09, S10, S12, S15, S21, S28, S32. Ils attendent la direction artistique, pas un moteur.
-- **P0 partiels, avec un écart de moteur nommé :** S02 et S19 (4:5), S08 (solo, balance, égaliseur, compresseur), S18 (courbes de vitesse), S27 (codec, FPS, débit libres). Les raccorder, c'est soit ajouter ce moteur (hors du « sans nouvelle fonctionnalité » du cahier), soit afficher l'état « indisponible » avec sa raison. **Décision du propriétaire.**
+- **P0 partiels, avec un écart de moteur nommé :** S02 et S19 (4:5), S08 (solo, balance, égaliseur, compresseur), S18 (courbes de vitesse), S27 (codec, FPS, débit libres). Les raccorder, c'est soit ajouter ce moteur (hors du « sans nouvelle fonctionnalité » du cahier), soit afficher l'état « indisponible » avec sa raison. **Décision prise : indisponible partout** (voir ci-dessus).
 - **P0 partiels côté interface seulement :** S01, S03, S26, S29, S30, S31. Les moteurs existent ; il manque l'écran ou la preuve.
 - **Manquants, à afficher comme indisponibles :** S11, S24, S25 et les parties de S06, S08, S18, S20 sans moteur (G08 : aucun bouton sans commande ni état indisponible).
 
