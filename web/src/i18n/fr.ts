@@ -9699,6 +9699,8 @@ export const fr: Dict = {
   "convx.days": "{n} jours",
   "convx.share": "Créer un lien de lecture",
   "convx.shareHint": "Qui a le lien lit les messages de cette conversation, sans pouvoir écrire. Il s’arrête tout seul, ou quand tu veux.",
+  "botshare.title": "Partager ce bot",
+  "botshare.hint": "Quiconque a le lien voit la fiche de ce bot et peut en ajouter une copie à son compte (consignes et compétences, sans conversations, mémoires ni clés). Le lien s'arrête tout seul, ou quand tu veux.",
   "convx.link": "Lien de lecture",
   "convx.copied": "Lien copié.",
   "convx.until": "Lien actif jusqu’au {date}",

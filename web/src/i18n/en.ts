@@ -9697,6 +9697,8 @@ export const en = {
   "convx.days": "{n} days",
   "convx.share": "Create a read-only link",
   "convx.shareHint": "Whoever has the link reads this conversation’s messages, without being able to write. It ends by itself, or whenever you want.",
+  "botshare.title": "Share this bot",
+  "botshare.hint": "Anyone with the link sees this bot's card and can add a copy to their own account (instructions and skills, no conversations, memories or keys). The link ends by itself, or whenever you stop it.",
   "convx.link": "Read-only link",
   "convx.copied": "Link copied.",
   "convx.until": "Link works until {date}",
