@@ -34,6 +34,9 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
   if(node.kind==="trigger"){
    if(incoming.length||!exact(node.config,"input"))return reject();
    value=boundedJson(node.config!.input);
+  }else if(node.kind==="condition"){
+   if(inputs.length!==1||!exact(node.config,"test"))return reject();
+   value=evaluateWorkflowData(inputs[0],{kind:"condition",test:node.config!.test});
   }else if(node.kind==="action"){
    if(!exact(node.config,"operation"))return reject();
    const op=node.config!.operation;
