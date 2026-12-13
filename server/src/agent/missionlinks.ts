@@ -1,9 +1,10 @@
 /**
  * §7 « Liens automatiques » (docs/experience/MISSIONS-CREATIONS.md): when a bot's turn works for a
  * mission — the mission created from this conversation, or linked to it — its tool calls are noted
- * in the mission activity, an approval it asks becomes a mission decision, and a creation it
- * renders joins the mission. Everything here is best-effort by design: a trail must never break
- * the action it records (journal.ts already works that way).
+ * in the mission activity, an approval it asks becomes a mission decision, a creation it renders
+ * joins the mission, and a page/artifact it publishes or edits and a file it saves become links of
+ * the mission. Everything here is best-effort by design: a trail must never break the action it
+ * records (journal.ts already works that way).
  */
 import { q } from "../db.js";
 import { emit } from "../bus.js";
@@ -87,6 +88,31 @@ export function linkApprovalDecision(approvalId: string, botId: string, generati
       m.id, rev, botId, appr?.tool ?? approvalId, JSON.stringify({ approvalId }), Date.now(),
     );
     emitWork([m.user_id, m.created_by], "mission", m.id, rev, "decision");
+  } catch { /* the trail never breaks the action */ }
+}
+
+/**
+ * A page published/edited, an artifact created (a page under artifacts/) or a file saved during a
+ * mission's turn joins the mission's links (pagetools.ts publishPage/page_edit, tools.ts file_save).
+ * Once per (kind, ref): publishing again under the same name updates the page, it does not add a link.
+ */
+export function linkTurnObject(botId: string, generation: number, thread: number, kind: "page" | "file", ref: string, label: string): void {
+  try {
+    if (!hasMissions() || !ref) return;
+    const m = resolveTurnMission(botId, generation, thread);
+    if (!m) return;
+    const inserted = q.run(
+      "INSERT OR IGNORE INTO work_links (object_kind, object_id, kind, ref, label, target_bot_id, target_generation, target_thread, target_seq, created_at) VALUES ('mission', ?, ?, ?, ?, ?, ?, ?, NULL, ?)",
+      m.id, kind, ref, clip(label, 200), botId, generation, thread, Date.now(),
+    ).changes > 0;
+    if (!inserted) return;
+    const rev = m.rev + 1;
+    q.run("UPDATE missions SET rev = ?, updated_at = ? WHERE id = ?", rev, Date.now(), m.id);
+    q.run(
+      "INSERT INTO work_events (object_kind, object_id, rev, actor_kind, actor_id, actor_name, kind, text, data, at) VALUES ('mission', ?, ?, 'bot', ?, '', 'linked', ?, ?, ?)",
+      m.id, rev, botId, ref, JSON.stringify({ linkKind: kind }), Date.now(),
+    );
+    emitWork([m.user_id, m.created_by], "mission", m.id, rev, "linked");
   } catch { /* the trail never breaks the action */ }
 }
 

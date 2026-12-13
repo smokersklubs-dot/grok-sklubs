@@ -9,6 +9,11 @@
 //   messages [--after SEQ] [--thread N]       print the conversation (JSON lines)
 //   task "<objective>" [--rounds N]           give the bot a goal, print the task as JSON
 //   task-status <taskId>                      where a goal stands (JSON)
+//   wait <seq> [--timeout S]                  wait for a sent message's reply (JSON; exit 3 while pending)
+//   board "<title>" [--priority N] [--description T]   add a board task and launch it (JSON)
+//   board-tasks                               this bot's board tasks (JSON)
+//   missions                                  this bot's missions (JSON)
+//   pause | resume                            pause/resume this bot alone (JSON)
 //   memories                                  the bot's memory notes (key with the "memory" permission)
 //   whoami                                    the bot and the key's permissions (JSON)
 //   openapi                                   the OpenAPI description of the API (JSON, no key needed)
@@ -20,7 +25,7 @@ const base = (process.env.SKLUBOT_URL ?? "").replace(/\/+$/, "");
 const key = process.env.SKLUBOT_KEY ?? "";
 const flags = {}; const args = [];
 for (let i = 0; i < rest.length; i++) { if (rest[i].startsWith("--")) flags[rest[i].slice(2)] = rest[++i]; else args.push(rest[i]); }
-const usage = (msg) => { if (msg) console.error(msg); console.error("Usage: SKLUBOT_URL=… SKLUBOT_KEY=sk_bot_… node scripts/sklubot.mjs ask|send|messages|task|task-status|memories|whoami|openapi …"); process.exit(2); };
+const usage = (msg) => { if (msg) console.error(msg); console.error("Usage: SKLUBOT_URL=… SKLUBOT_KEY=sk_bot_… node scripts/sklubot.mjs ask|send|wait|messages|task|task-status|board|board-tasks|missions|pause|resume|memories|whoami|openapi …"); process.exit(2); };
 if (!command) usage();
 if (!base) usage("SKLUBOT_URL is missing (the address of your Sklubot, e.g. https://bots.example.com).");
 if (command !== "openapi" && !key.startsWith("sk_bot_")) usage("SKLUBOT_KEY is missing (a bot API key, made in the bot's settings → Accès API).");
@@ -49,7 +54,23 @@ switch (command) {
     for (const m of (await call("GET", `/v1/bot/messages?${q}`)).messages) process.stdout.write(`${JSON.stringify(m)}\n`);
     break;
   }
+  case "wait": {
+    if (!args[0]) usage("Give the seq of a sent message.");
+    const state = await call("GET", `/v1/bot/messages/${encodeURIComponent(args[0])}/wait?timeout=${Number(flags.timeout) || 30}`);
+    print(state);
+    if (state.status === "working" || state.status === "needs_approval") process.exit(3);
+    break;
+  }
   case "task": { if (!args[0]) usage("Give the objective."); print((await call("POST", "/v1/bot/tasks", { objective: args[0], thread, maxRounds: flags.rounds ? Number(flags.rounds) : undefined })).task); break; }
+  case "board": {
+    if (!args[0]) usage("Give the task title.");
+    print(await call("POST", "/v1/bot/board-tasks", { title: args[0], description: flags.description, priority: flags.priority ? Number(flags.priority) : undefined }));
+    break;
+  }
+  case "board-tasks": { print(await call("GET", "/v1/bot/board-tasks")); break; }
+  case "missions": { print(await call("GET", "/v1/bot/missions")); break; }
+  case "pause": { print(await call("POST", "/v1/bot/pause", {})); break; }
+  case "resume": { print(await call("POST", "/v1/bot/resume", {})); break; }
   case "task-status": { if (!args[0]) usage("Give the task id."); print((await call("GET", `/v1/bot/tasks/${encodeURIComponent(args[0])}`)).task); break; }
   case "memories": { for (const m of (await call("GET", "/v1/bot/memories")).memories) process.stdout.write(`${m.text}\n`); break; }
   case "whoami": print(await call("GET", "/v1/bot")); break;

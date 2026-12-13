@@ -21,6 +21,8 @@ const { q } = await import("../src/db.js");
 const { SESSION_COOKIE } = await import("../src/auth.js");
 const { bots, users, rows, approvals } = await import("../src/store.js");
 const { missionTools } = await import("../src/agent/missiontools.js");
+const { pageTools, publishPage } = await import("../src/agent/pagetools.js");
+const { builtinTools } = await import("../src/agent/tools.js");
 const { creationTools, creations: traj } = await import("../src/agent/creations.js");
 const { addJournal } = await import("../src/journal.js");
 const { workspaceOf } = await import("../src/computer.js");
@@ -172,4 +174,46 @@ test("automatic links: tool calls note the mission activity, approvals become de
   const poster = traj.bySlug(botId, "poster");
   assert.ok(poster);
   assert.equal(q.get<{ mission_id: string | null }>("SELECT mission_id FROM creations WHERE id = ?", poster.id)?.mission_id, missionId);
+});
+
+test("automatic links: a published page, an artifact, an edit and a saved file join the mission (once each)", async () => {
+  const c = ctx();
+  const linksOf = async () => (await A("GET", `/missions/${missionId}`)).json.mission.links as any[];
+
+  const publish = pageTools.find((t) => t.spec.name === "page_publish")!;
+  const pub = await publish.run(
+    { name: "mission-report", title: "Mission report", html: "<html><head><title>Report</title></head><body>HELLO</body></html>" },
+    c,
+  );
+  assert.ok(!pub.isError, JSON.stringify(pub.content));
+  let links = await linksOf();
+  const pageLinks = () => links.filter((l) => l.kind === "page");
+  assert.equal(pageLinks().length, 1, JSON.stringify(links));
+  assert.equal(pageLinks()[0].label, "Mission report");
+
+  // An artifact (a private page under artifacts/) joins the same way.
+  const art = publishPage({ name: "artifact-mission-test", title: "Mission artifact", html: "<html><body>ART</body></html>", visibility: "private" }, c, true);
+  assert.ok(!art.isError, art.content);
+  links = await linksOf();
+  assert.equal(pageLinks().length, 2, JSON.stringify(links));
+  assert.ok(pageLinks().some((l) => l.label === "Mission artifact"));
+
+  // Editing the page does not duplicate its link.
+  const edit = pageTools.find((t) => t.spec.name === "page_edit")!;
+  const ed = await edit.run({ name: "mission-report", edits: [{ find: "HELLO", replace: "BONJOUR" }] }, c);
+  assert.ok(!ed.isError, JSON.stringify(ed.content));
+  links = await linksOf();
+  assert.equal(pageLinks().length, 2, "an edit keeps the single link");
+
+  // A file saved into the library joins as a file link (its library path).
+  const save = builtinTools().find((t) => t.spec.name === "file_save")!;
+  const sv = await save.run({ filename: "reports/mission-notes.md", content: "# Notes\n" }, c);
+  assert.ok(!sv.isError, JSON.stringify(sv.content));
+  links = await linksOf();
+  const fileLink = links.find((l) => l.kind === "file");
+  assert.ok(fileLink, JSON.stringify(links));
+  assert.ok(String(fileLink.ref).endsWith("reports/mission-notes.md"), fileLink.ref);
+
+  const act = await A("GET", `/missions/${missionId}/activity`);
+  assert.ok(act.json.events.some((e: any) => e.kind === "linked"), JSON.stringify(act.json.events));
 });

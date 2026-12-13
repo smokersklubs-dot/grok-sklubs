@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test --test-timeout=120000 test/*.test.ts",
     "desk:test": "tsx src/desk-cli.ts",
+    "mcp:bridge": "tsx src/mcpbridge.ts",
     "rotate-data-key": "node dist/rotatekey.js",
     "eval": "tsx eval/run.ts"
   },

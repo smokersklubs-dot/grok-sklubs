@@ -165,7 +165,7 @@ const priced = (p: Prices, u: TurnUsage) => {
 };
 
 /** A subscription tool (Claude Code, Codex): no per-token charge, its use is shown as tokens and window percentages. */
-export const isSubscriptionModel = (model: string) => model.startsWith("claude-code:") || model.startsWith("codex:");
+export const isSubscriptionModel = (model: string) => model.startsWith("claude-code:") || model.startsWith("codex:") || model.startsWith("acp:");
 
 /** The real cost of a call (0 when the price is unknown: see costEstimate). */
 export function costOf(model: string, u: TurnUsage, userId?: string): number {
