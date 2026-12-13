@@ -12,6 +12,9 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
  const [notice,setNotice]=useState("");
  const [binding,setBinding]=useState<Binding|null>(null);
  const [history,setHistory]=useState<Run[]|null>(null);
+ const [name,setName]=useState("Workflow JSON");
+ const [cron,setCron]=useState("0 * * * *");
+ const [timezone,setTimezone]=useState(Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC");
  useEffect(()=>{
   setItems([]);setId("");setBinding(null);setNotice("");setError("");
   if(!agent||!agentIds.includes(agent))return;
@@ -38,6 +41,16 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
    setBinding(r.automation);setNotice("Version associée. La routine reste en pause.");
   }catch(e){setError(errText(e));}finally{setBusy(false);}
  }
+ async function createRoutine(){
+  if(disabled||busy||!agentIds.includes(agent)||!name.trim()||!cron.trim()||!timezone.trim())return;
+  setBusy(true);setError("");setNotice("");
+  try{
+   const r=await api<{routine:Routine;automation:Binding}>("POST","/bots/"+encodeURIComponent(agent)+"/workflow-routine",{name:name.trim(),schedule:cron.trim(),timezone:timezone.trim(),target:reference},undefined,accountId);
+   if(r.routine.enabled||r.automation.mode!=="workflow"||!r.automation.target.startsWith(reference+"@"))throw Error("Création non confirmée.");
+   setItems(prev=>[...prev.filter(x=>x.id!==r.routine.id),r.routine]);setId(r.routine.id);
+   setNotice("Routine créée en pause. Active-la uniquement après vérification.");
+  }catch(e){setError(errText(e));}finally{setBusy(false);}
+ }
  async function toggle(enabled:boolean){
   if(disabled||busy||!routine||!bound||!agentIds.includes(agent))return;
   if(!window.confirm(enabled?"Activer cette routine et autoriser ses prochaines exécutions horaires ?":"Mettre cette routine en pause ?"))return;
@@ -59,6 +72,16 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
  }
  return <div className="wf-connection-controls">
   <label>Agent (identifiant)<select className="input" disabled={disabled||busy} value={agent} onChange={e=>setAgent(e.target.value)}><option value="">Choisir</option>{agentIds.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+  <fieldset className="wf-connections" disabled={disabled||busy||!agent||!agentIds.includes(agent)}>
+   <legend>Nouvelle routine horaire</legend>
+   <div className="wf-connection-controls">
+    <label>Nom<input className="input" value={name} maxLength={80} onChange={e=>setName(e.target.value)}/></label>
+    <label>Fréquence<select className="input" value={["*/15 * * * *","0 * * * *","0 8 * * *"].includes(cron)?cron:"custom"} onChange={e=>setCron(e.target.value==="custom"?"0 9 * * 1-5":e.target.value)}><option value="*/15 * * * *">Toutes les 15 minutes</option><option value="0 * * * *">Toutes les heures</option><option value="0 8 * * *">Tous les jours à 8 h</option><option value="custom">Personnalisée</option></select></label>
+    <label>Expression cron<input className="input" value={cron} maxLength={120} onChange={e=>setCron(e.target.value)}/></label>
+    <label>Fuseau horaire<input className="input" value={timezone} maxLength={80} onChange={e=>setTimezone(e.target.value)}/></label>
+    <button type="button" className="btn btn-small" onClick={()=>void createRoutine()}>Créer et associer en pause</button>
+   </div>
+  </fieldset>
   <label>Routine existante<select className="input" disabled={disabled||busy||!agent} value={id} onChange={e=>{setId(e.target.value);setBinding(null);setNotice("");}}><option value="">Choisir</option>{items.map(r=><option key={r.id} value={r.id}>{r.name} · {r.enabled?"active":"en pause"}</option>)}</select></label>
   <button type="button" className="btn" disabled={disabled||busy||!routine||routine.enabled||!binding||bound} onClick={()=>void bind()}>Associer la version</button>
   {bound&&<p role="status">Version associée à la routine native.</p>}
