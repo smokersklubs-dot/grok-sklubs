@@ -13,6 +13,19 @@ interface AnimationSource {
 }
 
 /** Public references, pinned independently of the Studio's native renderer. */
+// This guide ships with the application. No upstream GitHub URL or installer.
+export const localAnimationSources = [{
+  id: "amethyst",
+  use: "Lavender motion posters, moving glass facets and a large italic keyword.",
+  guide: [
+    'For a requested short, set aspect "vertical" and technique to "amethyst" in video_studio_create or video_studio_update.',
+    "Use one phrase per shot, ideally 3–6 words and 1–3 s. Keep the line readable for the whole spoken phrase. Place the strongest word on its own for emphasis.",
+    "For an existing recording, preserve its original voice, timing, media, word captions and other tracks. Do not generate a second narration over it.",
+    "Preview the opening, changes of poster, ending and sound before reporting success. Reuse an intact export of this exact version. Ask before publishing.",
+    "Native Studio adaptation of Amethyst, Final Phase (MIT). No external installation, face extraction or online service required.",
+  ].join("\n"),
+}] as const satisfies readonly { id: StudioTechnique; use: string; guide: string }[];
+
 export const animationSources = [
   {
     id: "retro-collage",

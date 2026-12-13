@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import type { BuiltinTool } from "./agent/tools.js";
 import { RateWindow } from "./hardening.js";
 import { q } from "./db.js";
-import { createReport, listReports, resumeReport } from "./researchreports.js";
+import { createReport, listReports, resumeReport, revisitGaps } from "./researchreports.js";
 import { bots, type UserRecord } from "./store.js";
 import { dropFeed, hasFeed, newFeedToken, searchPastReports, setWatch, watchOf, type WatchEvery } from "./researchwatch.js";
 import { hasPersonalX, setPersonalX, xSearchProvider } from "./xsearch.js";
@@ -54,6 +54,17 @@ export function registerResearch(api: Hono<any>) {
     }
   });
   registerResearchWatch(api); // L87 veille, past reports, Atom feed (below)
+  api.post("/bots/:id/research/:report/gaps", async (c) => {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => null);
+    const bot = bots.owned(user.id, c.req.param("id"));
+    if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
+    if (bot.disabledTools.includes("web")) return c.json({ error: "La recherche web est désactivée." }, 403);
+    if (requests.over(user.id)) return c.json({ error: "Réessaie dans une minute." }, 429);
+    if (!revisitGaps(bot, c.req.param("report"), body?.updated))
+      return c.json({ error: "Vérifie l’état du rapport, les sources et les recherches en cours." }, 409);
+    return c.json({ ok: true });
+  });
   api.post("/bots/:id/research/:report/continue", (c) => {
     const bot = bots.owned(c.get("user").id, c.req.param("id"));
     if (!bot || bot.hidden || bot.kind !== "agent") return c.json({ error: "Bot introuvable." }, 404);
@@ -77,7 +88,7 @@ export const researchTool: BuiltinTool = {
         seeds: { type: "array", items: { type: "string" } },
         window: { type: "string", enum: ["any", "week", "month", "year"], description: "Only sources published in this period" },
         sources: { type: "array", items: { type: "string", enum: ["hn", "polymarket", "reddit", "youtube", "openalex", "pubmed"] } },
-        mode: { type: "string", enum: ["normal", "trending"], description: "trending: « what is rising right now » about the subject — the past week by default, ranked by how fast people pick it up (Hacker News, Reddit and YouTube when no source is given)" },
+        mode: { type: "string", enum: ["normal", "trending", "pages"], description: "pages: read only the supplied public HTTPS seeds for excerpts. No discovery, other sources or model synthesis. trending: « what is rising right now » about the subject — the past week by default, ranked by how fast people pick it up (Hacker News, Reddit and YouTube when no source is given)" },
       },
       required: ["subject", "plan"],
     },
@@ -96,7 +107,7 @@ export const researchTool: BuiltinTool = {
       );
       if (!message) throw Error("Demande de recherche introuvable dans la discussion.");
       const key = createHash("sha256")
-        .update(JSON.stringify([c.thread ?? 0, message.seq, a.subject, a.plan, a.seeds ?? [], ...(a.window || a.sources ? [a.window ?? null, a.sources ?? []] : []), ...(a.mode === "trending" ? ["trending"] : [])]))
+        .update(JSON.stringify([c.thread ?? 0, message.seq, a.subject, a.plan, a.seeds ?? [], ...(a.window || a.sources ? [a.window ?? null, a.sources ?? []] : []), ...(a.mode === "trending" || a.mode === "pages" ? [a.mode] : [])]))
         .digest("hex");
       const job = createReport(
         c.bot,
@@ -105,7 +116,7 @@ export const researchTool: BuiltinTool = {
           plan: a.plan,
           seeds: a.seeds,
           window: a.window,
-          extras: a.sources, mode: a.mode === "trending" ? "trending" : undefined,
+          extras: a.sources, mode: a.mode === "trending" || a.mode === "pages" ? a.mode : undefined,
           discover: true,
           model: true,
           locale: c.user.locale,

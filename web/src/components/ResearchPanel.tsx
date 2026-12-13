@@ -8,11 +8,13 @@ import { ReportExport } from "./ReportExport";
 import type { ResearchExtra, ResearchWindow, SourceState } from "../types";
 
 interface Report {
+  updated: number;
   id: string;
   state: string;
   brief: { subject: string; plan: string[] };
   sections: {
     question: string;
+    retryPending?: boolean;
     read: number;
     findings: { url: string; title: string; claim: string; quote: string; published?: string; engagement?: string }[];
     notes: string[];
@@ -222,11 +224,19 @@ export function ResearchPanel({ bot, fr, active }: { bot: string; fr: boolean; a
               : open.state === "done"
                 ? tr("research.completed")
                 : tr("stop.cause.interrupted")}{" "}
-            · {open.sections.length}/{open.brief.plan.length}{" "}
+            · {open.sections.filter(s => !s.retryPending).length}/{open.brief.plan.length}{" "}
             {tr("research.questionsProcessed")} · {covered}{" "}
             {tr("research.evidence")}
           </p>
           <ReportExport report={open} fr={fr} />
+          {open.state === "done" && covered < open.brief.plan.length && (
+            <button type="button" className="btn" disabled={busy}
+              onClick={() => void act(async () => {
+                await api("POST", base + "/" + open.id + "/gaps", { updated: open.updated });
+              })}>
+              {tr("research.revisitGaps", { n: open.brief.plan.length - covered })}
+            </button>
+          )}
           {open.state === "interrupted" && (
             <button
               className="btn"
@@ -243,7 +253,7 @@ export function ResearchPanel({ bot, fr, active }: { bot: string; fr: boolean; a
           {open.state === "done" && <ReportWatch base={base} report={open.id} fr={fr} />}
           <ol className="research-sections">
             {open.brief.plan.map((question, i) => {
-              const step = open.sections[i];
+              const step = open.sections[i]?.retryPending ? undefined : open.sections[i];
               return (
                 <li key={question}>
                   <h4>{question}</h4>

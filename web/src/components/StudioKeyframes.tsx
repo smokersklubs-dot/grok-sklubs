@@ -58,6 +58,11 @@ export function StudioKeyframes({ story, id, time, editable, onChange, onSeek }:
           aria-valuetext={Math.round(pose[p.key] * 100) + " %"}
           onChange={e => onChange(setKey(story, id, time, { [p.key]: e.target.valueAsNumber }), "key:" + id + ":" + p.key)} />
         <output>{Math.round(pose[p.key] * 100)} %</output></span></label>)}
+      <label className="studio-slider">{tr("studio.comp.rotation")}
+        <span><input type="range" min={-360} max={360} step={1} value={pose.rotation} disabled={!inside}
+          aria-valuetext={Math.round(pose.rotation) + "°"}
+          onChange={e => onChange(setKey(story, id, time, { rotation: e.target.valueAsNumber }), "key:" + id + ":rotation")} />
+        <output>{Math.round(pose.rotation)}°</output></span></label>
       <p className="studio-picker-hint">{tr(inside ? "studio.keys.hint" : "studio.keys.moveInside")}</p>
     </>}
   </fieldset>;

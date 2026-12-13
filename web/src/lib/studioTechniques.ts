@@ -1,7 +1,9 @@
+import { posterBackground } from "./studioAmethyst.ts";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { Key } from "../i18n/index.ts";
 
 export const techniqueLabels: Record<StudioTechnique, Key> = {
+  amethyst: "studio.technique.amethyst",
   "retro-collage": "studio.technique.retro-collage",
   "drawn-stroke": "studio.technique.drawn-stroke",
   "math-geometry": "studio.technique.math-geometry",
@@ -32,6 +34,7 @@ const ease = (n: number) => {
   return x * x * (3 - 2 * x);
 };
 const colors: Record<StudioTechnique, [string, string, string]> = {
+  amethyst: ["#efe3f8", "#391251", "#6725c8"],
   "retro-collage": ["#f0deb5", "#292535", "#bd4939"],
   "drawn-stroke": ["#f6efdb", "#283c38", "#cd7545"],
   "math-geometry": ["#11283a", "#ebf3e9", "#6de1cc"],
@@ -717,11 +720,18 @@ export function drawTechnique(
   seedText: string,
   media: Media | undefined,
   captioned: boolean,
+  index = 0,
 ) {
   const [background, , accent] = colors[id];
   c.save();
   c.fillStyle = background;
   c.fillRect(0, 0, w, h);
+  if (id === "amethyst") {
+    const box = posterBackground(c, w, h, p, index, !!media);
+    if (media) contain(c, media, box);
+    c.restore();
+    return;
+  }
   const artH = captioned && id !== "motion-timing" ? h * 0.75 : h;
   c.beginPath();
   c.rect(0, 0, w, artH);

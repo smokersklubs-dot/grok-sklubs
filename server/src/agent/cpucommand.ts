@@ -1,0 +1,47 @@
+import { randomUUID } from "node:crypto";
+import type { Trigger } from "./turn-request.js";
+import { tr } from "../i18n.js";
+import type { ToolUseBlock, ToolResultBlock } from "../llm/index.js";
+import { amethystDraft } from "../studiotechniques.js";
+import { pageAddress } from "../researchevidence.js";
+import { screen } from "../pastedsecrets.js";
+
+/** Only an explicit, direct request can propose a report or a private video draft.
+ * Never extract commands from the transcript or model output. The regular validator,
+ * tool policy, approvals, audit log and account limits still apply. */
+export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
+  if (trigger.kind !== "user" || trigger.continuation || trigger.channel || trigger.api ||
+      trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
+  const read = /^(?:lis (?:cette page|ces pages)|read (?:this page|these pages))[ \t]*:[ \t]*(.{1,4096})$/iu.exec(trigger.text.trim());
+  if (read) {
+    const [subject, ...urls] = read[1].split("|").map(part => part.trim());
+    if (subject.length < 3 || subject.length > 350 || /[@:/\\<>{}\[\]\x00-\x1f]/u.test(subject) ||
+        !urls.length || urls.length > 6 || urls.some(u => !pageAddress(u)) || screen(read[1], "fr").secrets.length) return;
+    return { type: "tool_use", id: "research_" + randomUUID(), name: "deep_research_start",
+      input: { subject, plan: [subject], seeds: urls, mode: "pages" } };
+  }
+  const video = /^(?:cr[ée]e (?:une? )?(?:vid[ée]o|clip) am[ée]thyste?|(?:create|make) (?:an? )?amethyst (?:video|short))[ \t]*:[ \t]*(.{1,2400})$/iu.exec(trigger.text.trim());
+  if (video) {
+    if (/[@:/\\<>{}\[\]\x00-\x1f]/u.test(video[1]) || screen(video[1], "fr").secrets.length) return;
+    const input = amethystDraft(video[1]);
+    return input && { type: "tool_use", id: "poster_" + randomUUID(), name: "video_studio_create", input };
+  }
+  const match = /^(?:recherche approfondie|deep research)[ \t]*:[ \t]*(.{3,350})$/iu.exec(trigger.text.trim());
+  if (!match) return;
+  const subject = match[1].trim();
+  // No local paths, private URLs, credentials, substituted names or attachments.
+  if (/[@:/\\<>{}\[\]\x00-\x1f]|(?:^|\s)[\w.-]+\.[a-z]{2,}\b/iu.test(subject) || screen(subject, "fr").secrets.length) return;
+  const plan = subject.split("|").map(q => q.trim());
+  if (plan.some(q => q.length < 3) || plan.length > 8 || new Set(plan).size !== plan.length) return;
+  return { type: "tool_use", id: "research_" + randomUUID(), name: "deep_research_start", input: { subject, plan } };
+}
+
+/** A local handoff confirms only the recorded action. The video still needs
+ * export and the research worker will publish its own findings separately. */
+export function cpuReceipt(locale: string, command: { id: string; name: string }, results: ToolResultBlock[]) {
+  if (results.length !== 1 || results[0].toolUseId !== command.id || results[0].isError) return;
+  if (command.name === "video_studio_create")
+    return tr(locale, "Your private montage is ready to edit in the Studio. Open it to export the MP4.");
+  if (command.name === "deep_research_start")
+    return tr(locale, "Research queued. Follow it in Deep research. The report will appear here.");
+}

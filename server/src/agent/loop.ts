@@ -1,3 +1,4 @@
+import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
@@ -8,7 +9,8 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { directCpuCommand, cpuReceipt } from "./cpucommand.js";
+import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
@@ -68,7 +70,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
+import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
 /** A skill the user asked for with "/skill <name>" in the composer. */
@@ -85,6 +87,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
+  directRequest?: { id: string; name: string };
   system: string;
   methodBrief?: string;
   tools: ToolSpec[];
@@ -122,6 +125,7 @@ interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  cpuCommand?: ToolUseBlock;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
   engineCaller?: string;
   bot: BotRecord;
@@ -712,6 +716,12 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
       const extra = await drainSteering(bot, turn);
+      if (!extra.length && !turn.tainted && !goalRound && !depth && turn.origin === "user" &&
+          turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
+        const cmd = directCpuCommand(trigger);
+        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web"))
+          turn.cpuCommand = cmd;
+      }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
       const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
@@ -895,31 +905,6 @@ function refuseForCap(bot: BotRecord, trigger: Trigger, s: CapStateView, attende
   return false;
 }
 
-/** What started a turn, as the journal and the tools see it. */
-function originOf(trigger: Exclude<Trigger, { kind: "resume" }>): string {
-  if (trigger.kind === "user") return trigger.api ? "api" : trigger.member ? "member" : "user";
-  if (trigger.kind === "system" && trigger.resumeOf) return trigger.origin ?? "resume";
-  // A later round of a goal an outside program set through the Bot API stays that program's work (authorize.ts).
-  if (trigger.kind === "system" && trigger.origin === "api") return "api";
-  return trigger.kind;
-}
-
-/** The routine behind a turn (from the routine run it bills to), for rules tied to a routine or a trigger kind. */
-function ruleScopeOf(spendKey: string | undefined): RuleScope {
-  if (!spendKey?.startsWith("routine:")) return {};
-  const r = q.get<{ id: string; trigger: string }>("SELECT r.id, r.trigger FROM routine_runs x JOIN routines r ON r.id = x.routine_id WHERE x.id = ?", spendKey.slice(8));
-  return r ? { routineId: r.id, trigger: r.trigger } : {};
-}
-
-/** The spend scope a turn bills to: the piece of work it continues, a background task, a routine run, else its chat. */
-function spendKeyOf(bot: BotRecord, trigger: Exclude<Trigger, { kind: "resume" }>, thread: number): string {
-  if (trigger.kind === "system" && trigger.spendScope) return trigger.spendScope;
-  const task = bot.parentId ? bgTasks.byHelper(bot.id) : null;
-  if (task) return scopeKey.task(task.id);
-  if (trigger.kind === "routine" && trigger.runId) return scopeKey.routine(trigger.runId);
-  return scopeKey.chat(thread);
-}
-
 /** Calls the model, runs the tools it asks for, and repeats until it has nothing more to do. */
 async function modelLoop(turn: Turn) {
   const { bot } = turn;
@@ -986,7 +971,13 @@ async function modelLoop(turn: Turn) {
       // The provider's own web search brings outside content into the turn just like ours.
       onToolStart: (_id, name) => { watchOutput(bot.id); if (name === "web_search") { turn.tainted = true; activity(turn, "searching"); } },
     });
-    let result: TurnResult | null = null;
+    // A native command on a text-only provider still goes through processCalls.
+    // No model output is interpreted as a tool call and no token usage is billed for the command.
+    const direct = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID &&
+      turn.cpuCommand && turn.tools.some(t => t.name === turn.cpuCommand?.name) ? turn.cpuCommand : undefined;
+    turn.cpuCommand = undefined;
+    let result: TurnResult | null = direct ? { content: [direct], stopReason: "tool_use", model,
+      usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } } : null;
     let overflowRetried = false;
     for (let attempt = 0; !result;) {
       if (attempt === 0 && !finishingReply) { const done = watchWait(bot.id); try { await compactIfLong(turn, provider, model); } finally { done(); } }
@@ -1066,7 +1057,7 @@ async function modelLoop(turn: Turn) {
         noteFallback(bot, err, from, next, turn.thread);
       }
     }
-    record(turn.user.id, bot.id, result.model, result.usage);
+    if (!direct) record(turn.user.id, bot.id, result.model, result.usage);
     // A reply that did not stream (or only called tools) is the AI's answer all the same.
     if (result.content.length) watchOutput(bot.id);
     stream.acceptUnstreamedText(result.content);
@@ -1142,7 +1133,7 @@ async function modelLoop(turn: Turn) {
       // The live step counter (B-7): every tool call announced in this turn.
       setLive(turn.user.id, bot.id, { steps: (getLive(bot.id).steps ?? 0) + 1 });
     }
-    const outcome = await processCalls(turn, { system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
+    const outcome = await processCalls(turn, { directRequest: direct && { id: direct.id, name: direct.name }, system: turn.system, methodBrief: turn.methodBrief, tools: turn.tools, modelRef: turn.modelRef, pending: calls, results: [], stepSeq, generation: turn.generation, approvalId: "", depth: turn.depth, endTurn: false, thread: turn.thread });
     if (turn.loopStop) {
       const w = turn.loopStop;
       const why = tr(loc, w.kind === "fail" ? "the tool {tool} failed {n} times in a row" : "the tool {tool} returned exactly the same result {n} times in a row", { tool: w.tool, n: w.count });
@@ -1461,6 +1452,16 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   const extra = st.endTurn ? [] : await drainSteering(bot, turn);
   storeBatchHistory(bot, st, [...st.results, ...extra]);
   paused.clear(bot.id);
+  // Only an explicit native request can finish here. A new message still goes to the model.
+  if (!extra.length && !st.endTurn && !turn.signal.aborted && st.directRequest) {
+    const reply = cpuReceipt(user.locale, st.directRequest, st.results);
+    if (reply) {
+      rows.append(bot, { kind: "message", role: "assistant", text: reply }, turn.thread);
+      history.append(bot.id, st.generation, { role: "assistant", content: [text(reply)] }, turn.thread);
+      turn.spoke = true; turn.lastText = reply;
+      return "end";
+    }
+  }
   return st.endTurn ? "end" : "continue";
 }
 

@@ -227,3 +227,71 @@ test("usage line and summary: real cost 0, equivalent cost, saved total, reasoni
   assert.equal(s.totals.durationMs, 90_000);
   assert.equal(s.totals.noEquivalentTokens, 1000);
 });
+
+test("the private CPU reads only an explicit owner's command, never replay, mail, an API or a file", async () => {
+  const { directCpuCommand } = await import("../src/agent/cpucommand.js");
+  const direct = { kind: "user", text: "Recherche approfondie : Télescope lunaire | Quels capteurs ?" } as const;
+  const command = directCpuCommand(direct);
+  assert.equal(command?.name, "deep_research_start");
+  assert.deepEqual(command?.input.plan, ["Télescope lunaire", "Quels capteurs ?"]);
+  for (const extra of [{ continuation: "restart" }, { member: {} }, { api: {} }, { channel: "telegram" },
+    { attachments: [{}] }, { voice: true }, { goal: "x" }, { skill: {} }, { kind: "routine" }, { kind: "bot" }])
+    assert.equal(directCpuCommand({ ...direct, ...extra } as any), undefined);
+  for (const text of ["Explique la recherche approfondie : test", "Recherche approfondie : https://exemple.fr",
+    "Deep research: me@example.org", "Deep research: file.txt", "Deep research: one | one", "Deep research: [secret]"])
+    assert.equal(directCpuCommand({ kind: "user", text }), undefined);
+});
+
+test("in a real turn Sklubot queues one explicit CPU research job through the built-in tool", async () => {
+  const g = await fakeGateway();
+  const { rows, bots } = await import("../src/store.js");
+  const { submitUserMessage, inQueue } = await import("../src/agent/loop.js");
+  const { listReports } = await import("../src/researchreports.js");
+  try {
+    useGateway(g.port);
+    const bot = bots.create(owner.id, { name: "CPU", model: qp.QWEN_PRIVATE_REF });
+    const text = "Recherche approfondie : Télescope lunaire | Quels capteurs ?";
+    rows.append(bot, { kind: "message", role: "user", text });
+    submitUserMessage(bot, text);
+    await inQueue(bot.id, async () => {});
+    const jobs = listReports(bot);
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].state, "queued");
+    assert.deepEqual(jobs[0].brief.plan, ["Télescope lunaire", "Quels capteurs ?"]);
+    assert.equal(jobs[0].brief.includeX, false);
+    assert.ok(rows.list(bot.id, bot.generation).some(r => r.body.kind === "step" &&
+      r.body.tool === "deep_research_start" && r.body.status === "done"));
+    const script = "Crée une vidéo Améthyste : Une idée brillante | Prend vie | Dans ton studio";
+    rows.append(bot, { kind: "message", role: "user", text: script });
+    submitUserMessage(bot, script);
+    await inQueue(bot.id, async () => {});
+    const steps = rows.list(bot.id, bot.generation).filter(r => r.body.kind === "step" &&
+      r.body.tool === "video_studio_create" && r.body.status === "done");
+    assert.equal(steps.length, 1);
+    assert.equal(listReports(bot).length, 1);
+    const replies = rows.list(bot.id, bot.generation).flatMap(({ body }) =>
+      body.kind === "message" && body.role === "assistant" && !body.page ? [body.text] : []);
+    assert.equal(replies.length, 2);
+    const read = "Lis ces pages : lunar telescope | https://example.org/a | https://example.org/b";
+    rows.append(bot, { kind: "message", role: "user", text: read });
+    submitUserMessage(bot, read);
+    await inQueue(bot.id, async () => {});
+    const scoped = listReports(bot).find(r => r.brief.mode === "pages");
+    assert.ok(scoped);
+    assert.deepEqual(scoped.brief.seeds, ["https://example.org/a", "https://example.org/b"]);
+    assert.equal(scoped.brief.discover, false);
+    assert.equal(scoped.brief.model, false);
+    assert.equal(scoped.brief.includeX, false);
+    assert.deepEqual(scoped.brief.extras, []);
+    assert.match(replies[0], /Recherche en file/);
+    assert.match(replies[1], /montage privé.*exporter le MP4/);
+    assert.ok(!g.seen.some(r => r.path === "/v1/chat/completions"));
+    const { cpuReceipt } = await import("../src/agent/cpucommand.js");
+    const cmd = { id: "cmd", name: "video_studio_create" };
+    const result = { type: "tool_result" as const, toolUseId: cmd.id, content: [] };
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, isError: true }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, [{ ...result, toolUseId: "other" }]), undefined);
+    assert.equal(cpuReceipt("fr", cmd, []), undefined);
+    assert.equal(cpuReceipt("fr", { ...cmd, name: "other" }, [result]), undefined);
+  } finally { g.server.close(); qp._setQwenEnv(null); }
+});
