@@ -35,36 +35,17 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
-    expose:
-      - "3000"
+    # Seulement sur la machine (127.0.0.1) : l'accès public passe par une route du tunnel Cloudflare existant
+    # (sklubot-preprod.sklubs.fr → ce conteneur, port 3000), à ajouter dans le tableau de bord Cloudflare.
+    ports:
+      - "127.0.0.1:13090:3000"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 30s
+      start_period: 60s
 
-  # Son propre tunnel Cloudflare (ce serveur n'a pas de proxy Coolify) : https://sklubot-preprod.sklubs.fr → sklubot:3000.
-  # Le jeton du tunnel n'est jamais dans Git : variable SKLUBOT_PREPROD_TUNNEL_TOKEN de Coolify. Sans jeton, pas d'accès public.
-  tunnel:
-    # Optionnel : ne démarre qu'avec le profil "tunnel" (jeton fourni dans Coolify).
-    profiles: ["tunnel"]
-    image: cloudflare/cloudflared:2025.11.1
-    restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      TUNNEL_TOKEN: "${SKLUBOT_PREPROD_TUNNEL_TOKEN:-}"
-    depends_on:
-      - sklubot
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - "no-new-privileges:true"
-
-networks:
-  default:
-    name: sklubot_preprod_net
 
 volumes:
   sklubot_preprod_data:
