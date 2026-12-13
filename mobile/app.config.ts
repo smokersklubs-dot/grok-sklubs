@@ -104,8 +104,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
-    // The microphone is for voice calls with a bot (modules/sklubot-voice), asked at the first call; not for videos.
-    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement pendant un appel vocal avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
+    // The microphone is for voice calls with a bot (modules/sklubot-voice, Android only), asked at the first call; not for
+    // videos. The text promises no call, so it stays true on iPhone, where no voice feature exists yet (STORE.md).
+    ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
     ["expo-build-properties", { android: { buildArchs: ["arm64-v8a", "armeabi-v7a", "x86_64"], // R8 removed WorkManager's Room constructor (crash at start): no minification, as in android/.

@@ -116,7 +116,7 @@ demande une justification, et dans les notes pour la relecture Apple.
 |---|---|
 | `NSCameraUsageDescription` | Prendre une photo à joindre à un message pour un bot. |
 | `NSPhotoLibraryUsageDescription` | Choisir une photo à joindre à un message. |
-| `NSMicrophoneUsageDescription` | Parler à un bot pendant un appel vocal. |
+| `NSMicrophoneUsageDescription` | Parler à un bot avec une fonction vocale que tu lances toi-même (appel vocal sur Android ; aucune fonction vocale sur iPhone pour l’instant, la permission n’y est jamais demandée). |
 
 ### Nouveauté 1.1.0 : déclaration du service de premier plan (Play Console)
 
