@@ -95,7 +95,7 @@ export const roles = {
 };
 
 // ── T12: who runs a task; T10: on which model ───────────────────────────────────────────────────────────────────
-export type ExecReason = "pinned" | "named" | "role" | "lead-redirected" | "other-role" | "none";
+export type ExecReason = "pinned" | "named" | "role" | "lead-redirected" | "other-role" | "coordinator" | "none";
 export interface Executor { botId: string | null; reason: ExecReason; role: string }
 export function executorFor(t: { id: string; user_id: string; bot_id: string | null }): Executor {
   const kind = metaOf(t.id).kind;

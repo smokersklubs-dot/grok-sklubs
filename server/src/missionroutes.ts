@@ -15,6 +15,7 @@ import { tr } from "./i18n.js";
 import { fail, body, HttpError } from "./routeinput.js";
 import { emit } from "./bus.js";
 import { botAccess } from "./workspaces.js";
+import { pickCoordinatorBot } from "./workboard.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
 import { textAtDigest } from "./botfileops.js";
@@ -454,7 +455,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const b = await body(c);
     const title = str(b.title, 200);
     if (!title) fail(400, tr(user.locale, "Give the mission a title."));
-    const botId = talkableBot(user, b.botId);
+    const botId = b.botId === undefined || b.botId === null || b.botId === "" ? pickCoordinatorBot(user.id) ?? fail(400, tr(user.locale, "Give the mission a bot: this account has no agent bot to take it.")) : talkableBot(user, b.botId);
     const helpers = [...new Set((Array.isArray(b.helpers) ? b.helpers : []).filter((h): h is string => typeof h === "string" && h !== botId && !!botAccess(user.id, h)?.canView))];
     const status = (MISSION_STATUSES as readonly string[]).includes(String(b.status)) ? (b.status as MissionStatus) : "draft";
     const constraints = parseConstraints(user, b.constraints);
