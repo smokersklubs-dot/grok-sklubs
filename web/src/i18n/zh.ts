@@ -8535,6 +8535,8 @@ export const zh: PartialDict = {
   "convx.days": "{n} 天",
   "convx.share": "创建只读链接",
   "convx.shareHint": "拿到链接的人可以阅读此对话的消息，但不能写。链接会自动失效，你也可以随时停止。",
+  "botshare.title": "分享此机器人",
+  "botshare.hint": "持有链接的人可以看到此机器人的卡片，并可将其副本添加到自己的账户（说明和技能，不含对话、记忆或密钥）。链接会自动结束，或由您随时停止。",
   "convx.link": "只读链接",
   "convx.copied": "链接已复制。",
   "convx.until": "链接有效至 {date}",

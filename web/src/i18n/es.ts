@@ -8591,6 +8591,8 @@ export const es: PartialDict = {
   "convx.days": "{n} días",
   "convx.share": "Crear un enlace de solo lectura",
   "convx.shareHint": "Quien tenga el enlace lee los mensajes de esta conversación sin poder escribir. Se acaba solo, o cuando quieras.",
+  "botshare.title": "Compartir este bot",
+  "botshare.hint": "Quien tenga el enlace ve la ficha de este bot y puede añadir una copia a su cuenta (instrucciones y habilidades, sin conversaciones, memorias ni claves). El enlace termina solo, o cuando quieras.",
   "convx.link": "Enlace de solo lectura",
   "convx.copied": "Enlace copiado.",
   "convx.until": "Enlace activo hasta el {date}",
