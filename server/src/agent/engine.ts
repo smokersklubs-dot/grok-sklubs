@@ -1,4 +1,6 @@
-import { canFollowThrough, finishWorkPrompt, unfinishedReply } from "./followthrough.js";
+import { missingDeliveries, receiptText } from "./receipt.js";
+import { checkReadReport, readInstructions, remainingPages } from "./navigation.js";
+import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
 import { spawn } from "node:child_process";
@@ -421,6 +423,7 @@ function activityOf(name: string, server: string | null, turn: Turn) {
 type StepStatus = "running" | "done" | "error" | "waiting" | "denied";
 /** A tool row of the running engine turn, waiting to be matched with the call our tool endpoint receives (B-3). */
 export interface EngineStep {
+  waited?: boolean;
   seq: number; callId: string; name: string; claimed: boolean; done: boolean;
   /** What our side knew about the call when it ended (status and summary); it wins over a guess from the raw output. */
   declared: { status: StepStatus; summary?: string } | null;
@@ -452,6 +455,7 @@ export function markStep(botId: string, step: EngineStep | null, status: StepSta
   if (!step) return;
   const turn = runningTurns.get(botId);
   if (!turn) return;
+  if (status === "waiting") step.waited = true;
   if (status === "done" || status === "error" || status === "denied") step.declared = { status, summary };
   const row = rows.get(turn.bot.id, turn.generation, step.seq);
   if (row?.body.kind === "step") rows.rewrite(turn.bot, turn.generation, step.seq, { ...row.body, status, summary: summary !== undefined ? clip(summary, 200) : row.body.summary });
@@ -778,7 +782,11 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
   if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
-    const unfinished = t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
+    const absent = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
+      ? await missingDeliveries(bot, turn.lastText) : [];
+    const missingPages = remainingPages(turn).length > 0;
+    const missingEvidence = (absent.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
+    const unfinished = missingEvidence || t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
       unfinishedReply(turn.lastText, !!t.steps.length);
     if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
         t.sessionSeen === sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) && canFollowThrough(turn, t.steps)) {
@@ -786,10 +794,16 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
       // A fresh transcript avoids collisions when a CLI reuses its item IDs.
       turn.lastText = "";
       turn.spoke = false;
-      const next = await engineTurnOn(turn, finishWorkPrompt, [], () => {}, t.sessionSeen);
+      const delivery = absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "";
+      const next = await engineTurnOn(turn, finishWorkPrompt + readInstructions(turn) + delivery, [], () => {}, t.sessionSeen);
       return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
     }
-    if (unfinished) noteMissingReport(turn);
+    if (absent.length && !turn.signal.aborted) {
+      turn.missingReport = true;
+      turn.lastText = "";
+      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent }) }, turn.thread);
+    } else if (missingPages) checkReadReport(turn);
+    else if (unfinished) noteMissingReport(turn);
   }
   return { failure: t.fatal ? t.lastFailure || "the tool failed" : "", steps: t.steps.map((s) => s.seq), ...(t.switched ? { switched: true } : {}), ...(t.limited ? { limited: t.limited } : {}), ...(t.fatal && t.failureClass ? { failureClass: t.failureClass } : {}) };
 }

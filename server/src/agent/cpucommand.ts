@@ -1,3 +1,4 @@
+import { requestedPages } from "./navigation.js";
 import { randomUUID } from "node:crypto";
 import type { Trigger } from "./turn-request.js";
 import { tr } from "../i18n.js";
@@ -5,6 +6,15 @@ import type { ToolUseBlock, ToolResultBlock } from "../llm/index.js";
 import { amethystDraft } from "../studiotechniques.js";
 import { pageAddress } from "../researchevidence.js";
 import { screen } from "../pastedsecrets.js";
+
+// No free-form suffix: CPU dispatch is limited to the exact URLs in this command.
+export function cpuPageBatch(trigger: Trigger): ToolUseBlock[] {
+  const links = requestedPages(trigger);
+  if (trigger.kind !== "user" || links.length < 2) return [];
+  const rest = trigger.text.trim().replace(/^.*?(?=https:\/\/)/iu, "").replace(/https:\/\/[^\s,;|]+/giu, "");
+  if (!/^(?:\s|[,;|.]|\bet\b|\band\b)*$/iu.test(rest)) return [];
+  return links.map(url => ({ type: "tool_use", id: "page_" + randomUUID(), name: "web_fetch", input: { url } }));
+}
 
 /** Only an explicit, direct request can propose a report or a private video draft.
  * Never extract commands from the transcript or model output. The regular validator,
