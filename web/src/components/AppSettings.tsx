@@ -20,6 +20,7 @@ import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
+import { NightShiftSection } from "./NightShiftSettings"; // night shift editor (extracted: size ratchet)
 import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
@@ -671,13 +672,9 @@ function UsageSection() {
 
 /* ---------- Check-ins ---------- */
 
-interface NightShiftState { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string }
-
 function CheckinsSection() {
   const t = useT();
-  const bots = useStore((s) => s.bots);
   const [cfg, setCfg] = useState<CheckinSettings | null>(null);
-  const [night, setNight] = useState<NightShiftState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [tz, setTz] = useState("");
@@ -692,21 +689,7 @@ function CheckinsSection() {
       },
       (e: unknown) => setError(errText(e)),
     );
-    api<NightShiftState>("GET", "/night-shift").then((n) => setNight(n), () => setNight(null));
   }, []);
-  const putNight = async (patch: Partial<NightShiftState>) => {
-    if (!night) return;
-    const before = night;
-    setNight({ ...night, ...patch });
-    setError(null);
-    try {
-      setNight(await api<NightShiftState>("PUT", "/night-shift", patch));
-      setNote(t("common.saved"));
-    } catch (e) {
-      setNight(before);
-      setError(errText(e));
-    }
-  };
   useEffect(() => {
     if (!note) return;
     const timer = window.setTimeout(() => setNote(null), 2200);
@@ -782,48 +765,7 @@ function CheckinsSection() {
               <button type="button" className="link" onClick={() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone)}>{t("checkins.tzDevice")}</button>
             </p>
           </div>
-          {night && (
-            <>
-              <h3 className="pane-heading">{t("settings.night.title")}</h3>
-              <div className="action-row">
-                <div>
-                  <p className="action-title">{t("settings.night.enable")}</p>
-                  <p className="muted small">{t("settings.night.enableHint")}</p>
-                </div>
-                <Toggle checked={night.enabled} label={t("settings.night.enable")} onChange={(v) => void putNight({ enabled: v })} />
-              </div>
-              {night.enabled && (
-                <>
-                  <div className="action-row">
-                    <div>
-                      <p className="action-title">{t("settings.night.heavy")}</p>
-                      <p className="muted small">{t("settings.night.heavyHint")}</p>
-                    </div>
-                    <Toggle checked={night.heavy} label={t("settings.night.heavy")} onChange={(v) => void putNight({ heavy: v })} />
-                  </div>
-                  <div className="row-gap">
-                    <label className="field"><span className="field-label">{t("settings.night.start")}</span>
-                      <input className="input input-narrow" type="time" value={night.start} onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) void putNight({ start: e.target.value }); }} />
-                    </label>
-                    <label className="field"><span className="field-label">{t("settings.night.end")}</span>
-                      <input className="input input-narrow" type="time" value={night.end} onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) void putNight({ end: e.target.value }); }} />
-                    </label>
-                  </div>
-                  <p className="field-hint">{t("settings.night.windowHint")}</p>
-                  <div className="field">
-                    <span className="field-label">{t("settings.night.bots")}</span>
-                    {Object.values(bots).filter((b) => b.kind === "agent" && !b.access).map((b) => (
-                      <label key={b.id} className="check-row">
-                        <input type="checkbox" checked={night.botIds.includes(b.id)} onChange={(e) => void putNight({ botIds: e.target.checked ? [...night.botIds, b.id] : night.botIds.filter((x) => x !== b.id) })} />
-                        <span>{b.name}</span>
-                      </label>
-                    ))}
-                    <p className="field-hint">{t("settings.night.allBots")}</p>
-                  </div>
-                </>
-              )}
-            </>
-          )}
+          <NightShiftSection />
           <div className="row-gap">
             <button
               type="button"

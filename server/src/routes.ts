@@ -25,7 +25,6 @@ import { cleanProfile, fetchSkillMarkdown, saveImportedSkill, undoRevision } fro
 import { xSearchProvider } from "./xsearch.js";
 import { registerResearch } from "./researchroutes.js";
 import { cleanModelList, laneKey, TeamFullError } from "./store.js"; import { IMPORTED_BOT_AUTONOMY, NEW_BOT_AUTONOMY, newBotAutonomy } from "./botdefaults.js";
-import { isHHMM } from "./nightshift.js"; // night shift settings (below, next to checkins)
 import { localTools } from "./localtools.js";
 import { RELIABILITY_LIMITS, SKILL_EXTRA_KEYS, type RowBody, type SkillExtras } from "./shared.js";
 import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL } from "./cloudflare-config.js";
@@ -2359,24 +2358,6 @@ api.put("/checkins", async (c) => {
   return c.json(publicCheckins(user.id));
 });
 api.post("/checkins/now", (c) => { fireCheckin(c.get("user").id, 0); return c.json({ ok: true }); });
-
-// Night shift (nightshift.ts): heavy routines of the chosen bots wait for the night window.
-api.get("/night-shift", (c) => c.json(settings.nightShift(c.get("user").id)));
-api.put("/night-shift", async (c) => {
-  const user = c.get("user");
-  const b = await body(c);
-  const cur = settings.nightShift(user.id);
-  const patch: Partial<typeof cur> = {};
-  if (b.enabled !== undefined) patch.enabled = !!b.enabled;
-  if (b.heavy !== undefined) patch.heavy = !!b.heavy;
-  if (b.start !== undefined) { if (!isHHMM(b.start)) fail(400, "The night window start must be an HH:MM time."); patch.start = b.start; }
-  if (b.end !== undefined) { if (!isHHMM(b.end)) fail(400, "The night window end must be an HH:MM time."); patch.end = b.end; }
-  if (b.botIds !== undefined) {
-    if (!Array.isArray(b.botIds)) fail(400, "botIds must be a list of bot ids.");
-    patch.botIds = b.botIds.filter((x: unknown) => typeof x === "string");
-  }
-  return c.json(settings.saveNightShift(user.id, patch));
-});
 
 api.get("/usage", (c) => c.json(usageSummary(c.get("user").id)));
 api.put("/usage/budget", async (c) => {
