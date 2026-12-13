@@ -1,5 +1,8 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
+  "The night window start must be an HH:MM time.": "El inicio de la ventana nocturna debe ser una hora HH:MM.",
+  "The night window end must be an HH:MM time.": "El fin de la ventana nocturna debe ser una hora HH:MM.",
+  "botIds must be a list of bot ids.": "botIds debe ser una lista de identificadores de bots.",
   "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Mis herramientas de Sklubot (memoria, bóveda, aprobaciones) no pueden unirse a {agent} (no habla MCP por HTTP), así que me detuve antes de hacer nada sin ellas. Elige otro agente o modelo para este bot.",
   "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "El agente ACP {agent} no está instalado en mi ordenador: instálalo allí (por ejemplo: {install}) o elige otro modelo para este bot.",
   "The ACP agent {agent} stopped without answering ({why}).": "El agente ACP {agent} se detuvo sin responder ({why}).",
