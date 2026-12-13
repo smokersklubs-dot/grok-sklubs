@@ -3,7 +3,7 @@
   "name": "Sklubot — Demander au bot",
   "version": "0.1.0",
   "description": "Envoie un message (et la capture de l'onglet) à ton bot Sklubot, depuis n'importe quelle page.",
-  "permissions": ["activeTab", "storage", "sidePanel"],
+  "permissions": ["activeTab", "storage", "sidePanel", "scripting"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "panel.html",
