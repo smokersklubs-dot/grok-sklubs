@@ -51,8 +51,9 @@ async function open({ viewer = "live", control = true, width = 390, height = 844
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "domcontentloaded", timeout: 90000 });
-  if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 15000 });
-  else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 15000 });
+  // 60 s, not 15: in CI the real bot computer (Docker) can be slow to draw its first frame under load (flaked repeatedly at 15 s).
+  if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 60000 });
+  else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 60000 });
   await page.waitForTimeout(300);
   if (control && !phoneFull && (await page.locator(".screen-frame.is-full").count())) {
     await page.getByRole("button", { name: "Afficher les commandes" }).click();
@@ -556,7 +557,7 @@ sys.exit("desktop did not return an RFB greeting on display :1")
 `;
     execFileSync("docker", ["exec", name, "python3", "-c", ready], { timeout: 28000 });
     const { ctx, page, cdp, errors } = await open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
-    await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 60000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).
     try { execFileSync("docker", ["exec", "-d", name, "sh", "-c", "DISPLAY=:1 xterm -geometry 100x30+120+90 || DISPLAY=:1 xmessage -center 'Sklubot'"], { stdio: "ignore" }); } catch { /* none */ }
     await sleep(1500);
