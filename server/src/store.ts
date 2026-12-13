@@ -959,7 +959,7 @@ export const pages = {
  * A bot's queue, kept on disk (bot_queue) so that work waiting behind a turn survives a restart. The order of rows (id)
  * is the order of the queue. Done rows are kept a week, then dropped (prune).
  */
-export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "held" | "limited" | "done" }
+export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "review" | "held" | "limited" | "done" }
 export const botQueue = {
   /** Writes a job; null when it cannot be written (a bot that is not in the database): it then runs from memory only. */
   add(botId: string, trigger: unknown): number | null {

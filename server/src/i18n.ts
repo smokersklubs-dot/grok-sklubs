@@ -5,6 +5,32 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  * English is the key; French is looked up here. Anything missing falls back to English.
  */
 const FR: Record<string, string> = {
+  "Invalid action.": "Action invalide.",
+  "Task unavailable.": "Tâche indisponible.",
+  "Invalid text.": "Texte invalide.",
+  "Project unavailable.": "Projet indisponible.",
+  "Choose a note type.": "Choisis un type de note.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Traite les décisions en attente de ce bot dans Aujourd’hui avant de programmer sa reprise.",
+  "Next step · ": "Suite prévue · ",
+  "Unavailable files": "Fichiers indisponibles",
+  "Bot busy. Retrying in one minute.": "Bot occupé. Nouvel essai dans une minute.",
+  "Review the missed schedule or pending decision.": "Vérifie l’heure de reprise dépassée ou la décision en attente.",
+  "Empty files": "Fichiers vides",
+  "Check before delivery · inputs, latest file, acceptance criteria and approval.": "À contrôler avant livraison · sources disponibles, dernière version du fichier, critères demandés et validation.",
+  "Preparation brief available in Tasks.": "Fiche de préparation prête dans Tâches.",
+  "Bot paused at scheduled time.": "Bot en pause à l’heure prévue.",
+  "Resume held. Check decisions, bot availability and schedule.": "Reprise suspendue. Vérifie les décisions, la disponibilité du bot et l’heure prévue.",
+  "Queue unavailable.": "File indisponible.",
+  "Decision and reason": "Décision et motif",
+  "Expertise": "Expertise",
+  "Preference": "Préférence",
+  "Task changed. Refresh first.": "Cette tâche a changé. Actualise la page.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Vérifie les décisions en attente, la disponibilité du bot, l’heure et la prochaine action.",
+  "Check the date.": "Vérifie la date.",
+  "Check the result first.": "Vérifie le résultat et attends la fin de l’activité du bot.",
+  "Store credentials in the vault.": "Place tes identifiants dans le coffre.",
+  "Request unavailable.": "Demande indisponible.",
+  "Check the pending decisions or the conversation first.": "Vérifie les décisions en attente et la discussion.",
   "CRM access is unavailable for this session.": "L’accès au CRM est indisponible pour cette session.",
   "Enter /crm followed by the client reference.": "Saisis /crm suivi de la référence du client.",
   "Check a private CRM record.": "Vérifie une fiche CRM privée.",
@@ -769,6 +795,7 @@ const FR: Record<string, string> = {
   "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "Cette page est pour les personnes avec qui le bot est partagé : comme tu en es le propriétaire, tu gères sa mémoire dans ses réglages.",
   "That person has no preference with this bot.": "Cette personne n'a aucune préférence avec ce bot.",
 };
+
 
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {

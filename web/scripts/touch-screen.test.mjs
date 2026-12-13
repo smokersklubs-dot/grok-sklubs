@@ -530,7 +530,24 @@ test("a real bot computer (Docker): a tap, at fit and at real size, puts the rem
   const port = wss.address().port;
   const where = () => { const m = /x:(\d+) y:(\d+)/.exec(execFileSync("docker", ["exec", name, "sh", "-c", "DISPLAY=:1 xdotool getmouselocation"], { encoding: "utf8" })); return { x: Number(m[1]), y: Number(m[2]) }; };
   try {
-    for (let i = 0; i < 60; i++) { try { execFileSync("docker", ["exec", name, "sh", "-c", "xdpyinfo -display :1 >/dev/null"], { stdio: "ignore" }); break; } catch { await sleep(250); } }
+    // X may already accept xdpyinfo while the VNC server is still starting. Wait for
+    // a real RFB greeting from the same relay the viewer uses, not just for X.
+    const ready = `
+import subprocess, time, sys
+end = time.monotonic() + 20
+while time.monotonic() < end:
+    if subprocess.run(["xdpyinfo", "-display", ":1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        with subprocess.Popen(["timeout", "5", "/opt/sklubot/screen-relay.sh", "control"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as relay:
+            try:
+                banner = relay.stdout.read(12)
+                if banner.startswith(b"RFB ") and len(banner) == 12:
+                    sys.exit(0)
+            finally:
+                relay.terminate()
+    time.sleep(0.25)
+sys.exit("desktop did not return an RFB greeting on display :1")
+`;
+    execFileSync("docker", ["exec", name, "python3", "-c", ready], { timeout: 28000 });
     const { ctx, page, cdp, errors } = await open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
     await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 30000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).

@@ -6,8 +6,8 @@ import type { BuiltinTool } from "./agent/tools.js";
 
 /**
  * L114 — « planche-contact »: one picture with the first screen of a page at several widths (phone 390, tablet 768,
- * computer 1280 by default), labelled, side by side, so the bot checks its own work in one look (stick-scene / Anatomy
- * audits: the idea of checking frame by frame; our own code). Taken in a temporary tab of the bot's own browser
+ * computer 1280 by default), labelled, side by side, so the bot checks its own work in one look (frame-by-frame checks from
+ * the scene and anatomy audits, our own code). Taken in a temporary tab of the bot's own browser
  * (computer.ts screen.sheet → browser-cdp.ts op_sheet on a Linux computer); the bot's tab is not touched. Same rules as
  * browser_open: http(s) only, public addresses only, the site noted in the turn's journal, the result is outside content.
  * With `moments` (L114, « une page à N instants »): the same page at one width, photographed 1 to 6 times after it starts
