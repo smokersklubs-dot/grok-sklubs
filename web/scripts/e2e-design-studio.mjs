@@ -92,6 +92,25 @@ try {
   const w0 = (await doc(q)).layers[0].width; await q.locator(".ds-num label").nth(2).locator("input").fill("0"); await q.waitForTimeout(300);
   check("invalid width refused, document unchanged, message shown", (await doc(q)).layers[0].width === w0 && await q.locator(".ds-err").isVisible());
   await q.screenshot({ path: join(OUT, "design-studio-style-panel.png") });
+  // Magic Layers: fictional picture (sky, disc, bar) -> image layer -> split into zones, one undo step
+  {
+    const b64 = await q.evaluate(() => { const c = document.createElement("canvas"); c.width = 200; c.height = 150; const x = c.getContext("2d"); x.fillStyle = "#1e3cb4"; x.fillRect(0, 0, 200, 150); x.fillStyle = "#c81e28"; x.beginPath(); x.arc(100, 60, 35, 0, 7); x.fill(); x.fillStyle = "#f0d228"; x.fillRect(20, 120, 160, 20); return c.toDataURL("image/png").split(",")[1]; });
+    const pf = join(tmpdir(), "sklubs-magic-source.png"); writeFileSync(pf, Buffer.from(b64, "base64"));
+    await q.getByRole("button", { name: "Calques" }).first().click();
+    await q.locator('input[type=file][accept="image/png,image/jpeg,image/webp"]').setInputFiles(pf); await q.waitForTimeout(900);
+    await q.getByRole("button", { name: "Style" }).click();
+    check("image layer shows the Magic Layers panel", await q.getByTestId("design-magic").isVisible());
+    const n0 = (await doc(q)).layers.length;
+    await q.getByRole("button", { name: "Séparer en calques" }).click();
+    await q.waitForFunction((n) => document.querySelectorAll(".ds-layers li").length > n, n0, { timeout: 15000 }).catch(() => {});
+    await q.waitForTimeout(900);
+    const dm = await doc(q), zs = dm.layers.filter((l) => l.provenance?.note === "magic-layers");
+    check("split produced 3 zone layers replacing the image", zs.length === 3 && dm.layers.length === n0 + 2 && zs.every((l) => l.type === "image" && /^data:image\/png;base64,/.test(l.src)), String(zs.length));
+    check("largest zone is at the back, same placement as the source", zs[0].width >= zs[1].width && Math.abs(zs[0].x - 40) < 2 && Math.abs(zs[0].y - 40) < 2, JSON.stringify([zs[0].x, zs[0].y, zs[0].width, zs[0].height]));
+    await q.screenshot({ path: join(OUT, "design-studio-magic-layers.png") });
+    await q.keyboard.press("Control+z"); await q.waitForTimeout(900);
+    const du = await doc(q); check("one undo restores the original image layer", du.layers.length === n0 && du.layers.some((l) => l.type === "image" && !l.provenance?.note));
+  }
   const fmt = q.getByLabel("Format de la page"); await fmt.selectOption("1080x1920"); await q.waitForTimeout(900);
   const d4 = await doc(q); check("format change to story 1080x1920", d4.width === 1080 && d4.height === 1920);
   await c3.close();

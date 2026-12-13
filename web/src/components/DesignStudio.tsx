@@ -5,6 +5,8 @@ import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
 import { apply, assertDoc, commit, createDoc, history, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer } from "../lib/creative-graphics/document";
+import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
+import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
 import { snapGraphic } from "../lib/creative-graphics/snap";
 import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
 import "./DesignStudio.css";
@@ -46,6 +48,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
   const [error, setError] = useState("");
+  const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
   const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 600, h: 600 });
   const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team">("layers");
@@ -82,6 +85,23 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     const r = new FileReader();
     r.onload = () => { const src = String(r.result), i = new window.Image(); i.onload = () => { const k = Math.min(1, (doc.width * 0.6) / i.width, (doc.height * 0.6) / i.height); add({ ...base, id: rid(), type: "image", name: file.name.slice(0, 80), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src, provenance: { source: "import" } }); }; i.src = src; };
     r.readAsDataURL(file);
+  };
+  /** Magic Layers: the selected image becomes one image layer per colour zone, in ONE undo step, at the same place. */
+  const magic = async (l: Layer) => {
+    if (!l.src || magicBusy) return;
+    setMagicBusy(true); setError("");
+    try {
+      const { w, h, zones } = await magicSplit(l.src, zoneCount);
+      if (zones.length < 2) { setError(t("design.magicSingle")); return; }
+      const at = hr.current.present.layers.findIndex((x) => x.id === l.id); if (at < 0) return;
+      let next = apply(hr.current.present, { op: "remove", id: l.id }); const ids: string[] = [];
+      zones.forEach((z, i) => {
+        const id = rid(); ids.push(id);
+        next = apply(next, { op: "add", layer: { ...base, id, type: "image", name: t("design.zoneName", { n: i + 1, color: z.color }), ...placeZone(l, z, w, h), opacity: l.opacity, visible: l.visible, src: z.src, provenance: { source: "manual", note: "magic-layers" } } });
+        next = apply(next, { op: "move", id, to: at + i });
+      });
+      assertDoc(next); const h2 = commit(hr.current, next); hr.current = h2; setH(h2); setSel(ids[0]);
+    } catch (e) { setError(e instanceof Error && e.message ? e.message : t("design.magicFailed")); } finally { setMagicBusy(false); }
   };
   const exportPng = () => { const st = stageRef.current; if (!st) return; setSel(null); setTimeout(() => { const a = document.createElement("a"); a.href = st.toDataURL({ pixelRatio: 1 / scale }); a.download = "sklubs-design.png"; a.click(); }, 50); };
   const exportJson = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([serializeDoc(doc)], { type: "application/json" })); a.download = "sklubs-design.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
@@ -221,6 +241,14 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
                   ))}
                 </div>
                 <label><span className="ds-lbl">{t("design.opacity")} · {Math.round(cur.opacity * 100)}%</span><input type="range" min={0} max={1} step={0.05} value={cur.opacity} onChange={(e) => run({ op: "update", id: cur.id, patch: { opacity: Number(e.target.value) } })} /></label>
+                {cur.type === "image" && (
+                  <div className="ds-magic" data-testid="design-magic">
+                    <span className="ds-lbl">{t("design.magicTitle")}</span>
+                    <p className="ds-hint">{t("design.magicHint")}</p>
+                    <label><span className="ds-lbl">{t("design.magicZones", { n: zoneCount })}</span><input type="range" min={MIN_ZONES} max={MAX_ZONES} step={1} value={zoneCount} onChange={(e) => setZoneCount(Number(e.target.value))} /></label>
+                    <button className="btn" disabled={magicBusy} onClick={() => void magic(cur)}>{magicBusy ? t("design.magicBusy") : t("design.magicRun")}</button>
+                  </div>
+                )}
                 <div className="ds-row">
                   {icon("up", t("design.up"), () => run({ op: "move", id: cur.id, to: idx + 1 }), { disabled: idx >= doc.layers.length - 1 })}
                   {icon("down", t("design.down"), () => run({ op: "move", id: cur.id, to: idx - 1 }), { disabled: idx <= 0 })}

@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T22:32:11.665Z",
+ "date": "2026-12-13T23:10:57.139Z",
  "results": [
   {
    "name": "desktop/light theme really applied",
@@ -248,6 +248,26 @@
   },
   {
    "name": "invalid width refused, document unchanged, message shown",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "image layer shows the Magic Layers panel",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "split produced 3 zone layers replacing the image",
+   "ok": true,
+   "extra": "3"
+  },
+  {
+   "name": "largest zone is at the back, same placement as the source",
+   "ok": true,
+   "extra": "[40,40,200,150]"
+  },
+  {
+   "name": "one undo restores the original image layer",
    "ok": true,
    "extra": ""
   },
