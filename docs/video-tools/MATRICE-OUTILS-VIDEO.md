@@ -13,9 +13,9 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | N° | Famille | existant qualifié | existant à raccorder | incomplet | manquant | matériel incompatible | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | Montage vidéo | 7 | 4 | 1 | 5 | 0 | 17 |
-| 2 | Audio et musique | 6 | 5 | 2 | 4 | 1 | 18 |
+| 2 | Audio et musique | 7 | 6 | 0 | 4 | 1 | 18 |
 | 3 | Texte et typographie | 4 | 3 | 0 | 4 | 0 | 11 |
-| 4 | Légendes et sous-titres | 2 | 3 | 1 | 3 | 0 | 9 |
+| 4 | Légendes et sous-titres | 2 | 4 | 0 | 3 | 0 | 9 |
 | 5 | Effets visuels | 3 | 0 | 0 | 4 | 0 | 7 |
 | 6 | Transitions | 1 | 0 | 1 | 2 | 0 | 4 |
 | 7 | Étalonnage professionnel | 1 | 1 | 0 | 13 | 0 | 15 |
@@ -36,13 +36,13 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 22 | Montage automatique | 4 | 2 | 0 | 0 | 0 | 6 |
 | 23 | Montage multicaméra | 0 | 0 | 0 | 1 | 0 | 1 |
 | 24 | Montage par transcription | 0 | 0 | 1 | 0 | 0 | 1 |
-| 25 | Bibliothèque | 1 | 1 | 0 | 1 | 0 | 3 |
+| 25 | Bibliothèque | 2 | 0 | 0 | 1 | 0 | 3 |
 | 26 | Identité de marque | 1 | 0 | 1 | 0 | 0 | 2 |
 | 27 | Assistant réalisateur | 1 | 1 | 0 | 1 | 0 | 3 |
-| 28 | Gestion des projets | 1 | 2 | 0 | 1 | 0 | 4 |
-| 29 | Export professionnel | 1 | 2 | 0 | 1 | 0 | 4 |
+| 28 | Gestion des projets | 2 | 1 | 0 | 1 | 0 | 4 |
+| 29 | Export professionnel | 2 | 1 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **51** | **38** | **9** | **57** | **9** | **164** |
+| | **Total** | **55** | **37** | **6** | **57** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -96,8 +96,8 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Synchronisation sur le rythme (`f02.beat-sync`) | existant qualifié | P0 | `video_studio_audio_rhythm` | `studiorhythm.ts`, `studiopresets.ts` | — | `studio-presets.test.ts`, `studio-pacing.test.ts` | — |
 | Voix off par réplique (prises, solo) (`f02.voice-takes`) | existant à raccorder | P0 | — | `studioretakes.ts` | `StudioSpeech.tsx` | `studio-features.test.ts` | à faire : bot |
 | Musique de film générée (`f02.score`) | existant à raccorder | P1 | — | `studioscore.ts` | `StudioScore.tsx` | `studio-series.test.ts` | à faire : bot, modèle-réel. calcul : service ou GPU externe |
-| Extraire l'audio d'une vidéo en piste (`f02.audio-extract`) | incomplet | P0 | — | `studiorush.ts` | — | — | à faire : ui, bot. L'extraction sert à Whisper ; aucune piste sonore éditable n'en résulte. |
-| Enregistrement voix off au micro (`f02.voice-record`) | incomplet | P0 | — | `StudioSpeech.tsx` | — | — | à faire : bot, test. Import ou synthèse Piper ; capture micro non constatée. |
+| Extraire le son d'une vidéo en piste (`f02.audio-extract`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `studioTimelineEdit.ts`, `studioclips.ts` | `StudioEditor.tsx` | `studio-motion.test.ts` | Piste sonore sur le même passage et à la même vitesse (calque image conservé). Bouton « Extraire le son » dans la barre mobile ; le bot utilise add_clip avec le chemin de la vidéo. |
+| Enregistrement voix off au micro (`f02.voice-record`) | existant à raccorder | P0 | `video_studio_edit:add_clip` | `StudioEditor.tsx` | `StudioEditor.tsx` | — | à faire : test, ui-mobile. Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt puis piste au point de lecture). Écrit et typé, jamais exécuté dans un navigateur avec un micro. |
 | Balance gauche/droite (`f02.pan`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Égaliseur (`f02.eq`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Compresseur / limiteur (`f02.compressor-limiter`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
@@ -128,7 +128,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Sous-titres mot par mot animés (`f04.word-captions`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts`, `studioWordCaptions.ts` | `StudioWordCaptions.tsx` | `studio-features.test.ts` | à faire : export-réel |
 | Styles dynamiques (look, couleur, accent, emplacement, emoji) (`f04.caption-styles`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts` | — | — | à faire : test |
 | Correction du texte et des repères (`f04.caption-edit`) | existant qualifié | P0 | `video_studio_edit:caption_set`, `video_studio_edit:caption_delete` | `studioSubtitles.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | — |
-| Import / export SRT et VTT (`f04.srt-vtt`) | incomplet | P0 | `video_studio_edit:captions_import` | `studioSubtitles.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | à faire : ui, test. Import SRT/VTT par le bot, testé ; export dans l'interface, sans test ; pas de bouton d'import dans l'interface. |
+| Import / export SRT et VTT (`f04.srt-vtt`) | existant à raccorder | P0 | `video_studio_edit:captions_import` | `studioSubtitles.ts`, `studiosubtitleparse.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | à faire : ui-mobile. Analyseur commun bot et interface ; export relu à l'identique (test). Le bouton d'import n'a pas été exercé dans un navigateur. |
 | Sous-titres incrustés à l'export (`f04.burn-in`) | existant à raccorder | P0 | `video_studio_render` | `studiomp4.ts` | — | — | à faire : export-réel |
 | Traduction multilingue des sous-titres (`f04.translate`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Identification des intervenants (`f04.speaker-id`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
@@ -328,7 +328,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Bibliothèque de médias du projet et du bot (`f25.media-bin`) | existant à raccorder | P0 | `video_studio_edit:add_clip` | `videostudio.ts` | `StudioMediaBin.tsx` | — | à faire : test |
+| Bibliothèque de médias du projet et du bot (`f25.media-bin`) | existant qualifié | P0 | `video_studio_library`, `video_studio_edit:add_clip` | `studiobottools.ts`, `videostudio.ts` | `StudioMediaBin.tsx` | `studio-motion.test.ts` | — |
 | Modèles (41 préréglages) (`f25.templates`) | existant qualifié | P1 | `video_studio_catalog` | `studiomotionpresets.ts` | — | `studio-motion.test.ts` | — |
 | Favoris et ressources personnelles classées (`f25.favorites`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 
@@ -351,9 +351,9 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Versions et brouillon automatique (`f28.versions`) | existant à raccorder | P0 | — | `studioAutosave.ts`, `videostudio.ts` | `StudioKeepVersion.tsx` | `studio-autosave.test.ts` | à faire : bot |
+| Versions, brouillon automatique et retour à une version (`f28.versions`) | existant qualifié | P0 | `video_studio_restore` | `studioAutosave.ts`, `videostudio.ts`, `studiobottools.ts` | `StudioKeepVersion.tsx` | `studio-autosave.test.ts`, `studio-motion.test.ts` | — |
 | Conflit utilisateur / bot (version périmée refusée) (`f28.stale-guard`) | existant qualifié | P0 | `video_studio_edit` | `studiobottools.ts` | — | `studio-motion.test.ts` | — |
-| Annuler / rétablir dans l'éditeur (`f28.undo-redo`) | existant à raccorder | P0 | — | `studioTimelineOps.ts` | `StudioTopBar.tsx` | — | à faire : test, bot |
+| Annuler / rétablir dans l'éditeur (`f28.undo-redo`) | existant à raccorder | P0 | `video_studio_restore` | `studioTimelineOps.ts` | `StudioTopBar.tsx` | — | à faire : test |
 | Commentaires sur le projet (`f28.comments`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 
 ## 29. Export professionnel
@@ -361,7 +361,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Export MP4 H.264/AAC, file persistante (`f29.mp4-export`) | existant qualifié | P0 | `video_studio_render`, `video_studio_render_status` | `studiomp4.ts`, `studioqueue.ts` | `StudioMp4.tsx` | `studio-jobs.test.ts`, `studio-pipeline-e2e.test.ts` | Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil. |
-| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant à raccorder | P0 | — | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts` | à faire : bot |
+| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant qualifié | P0 | `video_studio_catalog` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts`, `studio-motion.test.ts` | — |
 | Export multi-formats (`f29.multi-export`) | existant à raccorder | P0 | — | `studiomultiexport.ts` | `StudioMultiExport.tsx` | `studio-jobs.test.ts` | à faire : export-réel, bot |
 | Résolution, FPS, débit, codec libres (`f29.custom-encode`) | manquant | P1 | — | — | — | — | Réglages fixes par plateforme. |
 

@@ -813,48 +813,59 @@
   {
    "id": "f02.audio-extract",
    "family": 2,
-   "name": "Extraire l'audio d'une vidéo en piste",
-   "state": "I",
+   "name": "Extraire le son d'une vidéo en piste",
+   "state": "Q",
    "engine": [
-    "server/src/studiorush.ts"
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioclips.ts"
    ],
-   "ui": [],
-   "bot": [],
-   "params": [],
-   "tests": [],
+   "ui": [
+    "web/src/components/StudioEditor.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [
+    "clip.kind=audio",
+    "clip.path=vidéo"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "ui",
-    "bot"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
-   "note": "L'extraction sert à Whisper ; aucune piste sonore éditable n'en résulte."
+   "note": "Piste sonore sur le même passage et à la même vitesse (calque image conservé). Bouton « Extraire le son » dans la barre mobile ; le bot utilise add_clip avec le chemin de la vidéo."
   },
   {
    "id": "f02.voice-record",
    "family": 2,
    "name": "Enregistrement voix off au micro",
-   "state": "I",
+   "state": "R",
    "engine": [
-    "web/src/components/StudioSpeech.tsx"
+    "web/src/components/StudioEditor.tsx"
    ],
-   "ui": [],
-   "bot": [],
+   "ui": [
+    "web/src/components/StudioEditor.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
    "params": [],
    "tests": [],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
+   "undo": "une version, annulable",
    "gaps": [
-    "bot",
-    "test"
+    "test",
+    "ui-mobile"
    ],
    "priority": "P0",
-   "note": "Import ou synthèse Piper ; capture micro non constatée."
+   "note": "Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt puis piste au point de lecture). Écrit et typé, jamais exécuté dans un navigateur avec un micro."
   },
   {
    "id": "f02.pan",
@@ -1342,9 +1353,10 @@
    "id": "f04.srt-vtt",
    "family": 4,
    "name": "Import / export SRT et VTT",
-   "state": "I",
+   "state": "R",
    "engine": [
     "web/src/lib/studioSubtitles.ts",
+    "server/src/studiosubtitleparse.ts",
     "server/src/studioops.ts"
    ],
    "ui": [
@@ -1362,11 +1374,10 @@
    "cost": "local, sans coût",
    "undo": "une version, annulable",
    "gaps": [
-    "ui",
-    "test"
+    "ui-mobile"
    ],
    "priority": "P0",
-   "note": "Import SRT/VTT par le bot, testé ; export dans l'interface, sans test ; pas de bouton d'import dans l'interface."
+   "note": "Analyseur commun bot et interface ; export relu à l'identique (test). Le bouton d'import n'a pas été exercé dans un navigateur."
   },
   {
    "id": "f04.burn-in",
@@ -3489,25 +3500,27 @@
    "id": "f25.media-bin",
    "family": 25,
    "name": "Bibliothèque de médias du projet et du bot",
-   "state": "R",
+   "state": "Q",
    "engine": [
+    "server/src/studiobottools.ts",
     "server/src/videostudio.ts"
    ],
    "ui": [
     "web/src/components/StudioMediaBin.tsx"
    ],
    "bot": [
+    "video_studio_library",
     "video_studio_edit:add_clip"
    ],
    "params": [],
-   "tests": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
    "undo": "une version, annulable",
-   "gaps": [
-    "test"
-   ],
+   "gaps": [],
    "priority": "P0",
    "note": ""
   },
@@ -3677,27 +3690,29 @@
   {
    "id": "f28.versions",
    "family": 28,
-   "name": "Versions et brouillon automatique",
-   "state": "R",
+   "name": "Versions, brouillon automatique et retour à une version",
+   "state": "Q",
    "engine": [
     "web/src/lib/studioAutosave.ts",
-    "server/src/videostudio.ts"
+    "server/src/videostudio.ts",
+    "server/src/studiobottools.ts"
    ],
    "ui": [
     "web/src/components/StudioKeepVersion.tsx"
    ],
-   "bot": [],
+   "bot": [
+    "video_studio_restore"
+   ],
    "params": [],
    "tests": [
-    "server/test/studio-autosave.test.ts"
+    "server/test/studio-autosave.test.ts",
+    "server/test/studio-motion.test.ts"
    ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "bot"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
    "note": ""
   },
@@ -3736,16 +3751,17 @@
    "ui": [
     "web/src/components/StudioTopBar.tsx"
    ],
-   "bot": [],
+   "bot": [
+    "video_studio_restore"
+   ],
    "params": [],
    "tests": [],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
+   "undo": "une version, annulable",
    "gaps": [
-    "test",
-    "bot"
+    "test"
    ],
    "priority": "P0",
    "note": ""
@@ -3801,25 +3817,26 @@
    "id": "f29.platform-presets",
    "family": 29,
    "name": "Préréglages plateforme (taille, 30 i/s, −14 LUFS)",
-   "state": "R",
+   "state": "Q",
    "engine": [
     "server/src/studioplatforms.ts"
    ],
    "ui": [
     "web/src/components/StudioExportPreset.tsx"
    ],
-   "bot": [],
+   "bot": [
+    "video_studio_catalog"
+   ],
    "params": [],
    "tests": [
-    "server/test/studio-pipeline-e2e.test.ts"
+    "server/test/studio-pipeline-e2e.test.ts",
+    "server/test/studio-motion.test.ts"
    ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "bot"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
    "note": ""
   },

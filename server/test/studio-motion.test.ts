@@ -19,7 +19,7 @@ const { validEffects, studioEffectIds, newEffect, stylizedTransitions } = await 
 const { motionPresets, presetCategories, buildPreset, presetValues } = await import("../src/studiomotionpresets.js");
 const { applyOps, OpError } = await import("../src/studioops.js");
 const { studioTransitions } = await import("../src/studiopresets.js");
-const { studioReadTool, studioEditTool, studioCatalogTool } = await import("../src/studiobottools.js");
+const { studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool } = await import("../src/studiobottools.js");
 
 const owner = users.create("motion@example.test", "Owner", "unused", "fr");
 const bot = bots.create(owner.id, { name: "Monteur" });
@@ -200,4 +200,58 @@ test("captions_import reads SRT and VTT and refuses cues that overlap or leave t
   assert.equal(applyOps(structuredClone(film) as never, [{ op: "captions_import", text: vtt }], ids).story.captions!.length, 2);
   for (const bad of ["rien", "00:00:01,000 --> 00:00:03,000\nA\n\n00:00:02,000 --> 00:00:04,000\nB", "00:00:07,000 --> 00:00:09,000\nHors film"])
     assert.throws(() => applyOps(structuredClone(film) as never, [{ op: "captions_import", text: bad }], ids), OpError, bad);
+});
+
+test("subtitle export (SRT and VTT, as the editor writes them) reads back identically through the shared parser", async () => {
+  const { studioSubtitles } = await import("../../web/src/lib/studioSubtitles.js");
+  const { parseSubtitleText } = await import("../src/studiosubtitleparse.js");
+  const captions = [{ start: 0.5, end: 1.25, text: "Un" }, { start: 2, end: 3.999, text: "Deux & trois" }, { start: 3600.5, end: 3601, text: "Une heure" }];
+  for (const format of ["srt", "vtt"] as const)
+    assert.deepEqual(parseSubtitleText(studioSubtitles({ scenes: [], captions }, format)).map(c => ({ ...c, text: c.text.replace("&amp;", "&") })), captions, format);
+  assert.throws(() => parseSubtitleText("rien ici"));
+});
+
+test("restore brings an old version back as the newest, the library lists the bot's own media, the catalogue gives the export presets", async () => {
+  storeBytes(bot.id, "audio", "boucle.mp3", Buffer.from("mp3"));
+  const created = await videoStudioTool.run({ title: "Retour", aspect: "vertical", scenes: [{ text: "Un", seconds: 6, style: "type" }] }, context);
+  const name = String(created.content).match(/artifact-video-[a-f0-9-]{36}/)![0], path = "artifacts/" + name + ".html";
+  const first = pageVersions.list(bot.id, path)[0].id;
+  const edit = await studioEditTool.run({ name, version: first, operations: [{ op: "film", set: { title: "Changé" } }] }, context);
+  assert.equal(edit.isError, undefined, String(edit.content));
+  const head = pageVersions.list(bot.id, path)[0].id;
+  assert.equal(JSON.parse(pageFiles.get(bot.id, path, "studio.json")!).title, "Changé");
+  const stale = await studioRestoreTool.run({ name, version: first, current: first }, context);
+  assert.ok(stale.isError && /has changed/.test(String(stale.content)));
+  const back = await studioRestoreTool.run({ name, version: first, current: head }, context);
+  assert.equal(back.isError, undefined, String(back.content));
+  assert.equal(JSON.parse(pageFiles.get(bot.id, path, "studio.json")!).title, "Retour");
+  assert.equal(pageVersions.list(bot.id, path).length, 3, "the old version is saved again; nothing is lost");
+  assert.ok((await studioRestoreTool.run({ name, version: 999, current: pageVersions.list(bot.id, path)[0].id }, context)).isError);
+  assert.ok((await studioRestoreTool.run({ name, version: first, current: head }, { ...context, origin: "routine" as const })).isError);
+
+  const library = JSON.parse(String((await studioLibraryTool.run({}, context)).content));
+  assert.ok(library.files.some((f: { path: string }) => f.path === "uploads/plage.jpg") && library.files.some((f: { path: string }) => f.path === "audio/boucle.mp3"));
+  assert.deepEqual(JSON.parse(String((await studioLibraryTool.run({ folder: "audio" }, context)).content)).files.map((f: { path: string }) => f.path), ["audio/boucle.mp3"]);
+  assert.ok((await studioLibraryTool.run({}, { ...context, origin: "routine" as const })).isError);
+
+  const catalog = JSON.parse(String((await studioCatalogTool.run({}, context)).content));
+  assert.equal(catalog.platforms.tiktok.size, "1080x1920");
+  assert.equal(catalog.platforms.youtube.loudnessLufs, -14);
+});
+
+test("extract sound: a video layer gets a sound track on the same passage and speed; a picture does not", async () => {
+  const { extractSound } = await import("../../web/src/lib/studioTimelineEdit.js");
+  storeBytes(bot.id, "uploads", "rush.mp4", Buffer.from("mp4"));
+  const film = { ...base, clips: [
+    { id: "v", kind: "visual", name: "rush.mp4", path: "uploads/rush.mp4", start: 1, inPoint: 2, outPoint: 6, speed: 2 },
+    { id: "p", kind: "visual", name: "plage.jpg", path: "uploads/plage.jpg", start: 0, inPoint: 0, outPoint: 3 },
+  ] };
+  const out = extractSound(film as never, "v")!;
+  assert.ok(out);
+  const sound = out.story.clips!.find(c => c.id === out.id)!;
+  assert.deepEqual([sound.kind, sound.path, sound.start, sound.inPoint, sound.outPoint, sound.speed], ["audio", "uploads/rush.mp4", 1, 2, 6, 2]);
+  assert.equal(out.story.clips!.length, 3);
+  assert.ok(storyFor(bot.id, out.story as never), "the server accepts the result");
+  assert.equal(extractSound(film as never, "p"), null);
+  assert.equal(extractSound(film as never, "nobody"), null);
 });

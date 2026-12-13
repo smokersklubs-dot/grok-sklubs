@@ -3,7 +3,7 @@ import { t as tr } from "../i18n";
 import { apiUpload, errText } from "../api";
 import { duration, fitWords, locate, validStory, type Scene, type Story } from "../lib/studioStory";
 import { emptyHistory, FRAME, record, redo, splitAt, undo, type History, type Selection } from "../lib/studioTimelineOps";
-import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, setClipOff, toggleMarker, allItems, type Board } from "../lib/studioTimelineEdit";
+import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, setClipOff, extractSound, toggleMarker, allItems, type Board } from "../lib/studioTimelineEdit";
 import { useStore } from "../store";
 import type { Attachment } from "../types";
 import { StudioMp4 } from "./StudioMp4";
@@ -77,6 +77,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [help, setHelp] = useState(false),
     [keeping, setKeeping] = useState(false),
     [sheet, setSheet] = useState<Tab | null>(null),
+    [recording, setRecording] = useState(false),
     [error, setError] = useState(""),
     [selection, setSelection] = useState<Selection[]>([]),
     [history, setHistory] = useState<History>(emptyHistory),
@@ -225,6 +226,25 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     if (r) { commit(r.story, model); setSelection(r.selection); }
     else setError(tr("studio.tl.pasteNoRoom"));
   };
+  /** Voice-over: record the microphone from the playhead; on stop the take becomes a free sound track at that moment. */
+  const recorder = useRef<MediaRecorder | null>(null);
+  const voiceOver = async () => {
+    if (recorder.current) { recorder.current.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError(tr("studio.voice.unsupported")); return; }
+    let stream: MediaStream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { setError(tr("studio.voice.denied")); return; }
+    const type = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find(t => MediaRecorder.isTypeSupported(t)) ?? "";
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts: Blob[] = [], at = time;
+    rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); recorder.current = null; setRecording(false);
+      const mime = rec.mimeType || type || "audio/webm", ext = mime.includes("mp4") ? "m4a" : "webm";
+      if (!parts.length) return;
+      void upload(new File(parts, `voix-off-${Date.now()}.${ext}`, { type: mime }), path => void place(path, "clip", at));
+    };
+    recorder.current = rec; rec.start(); setRecording(true); setError("");
+  };
+  useEffect(() => () => { if (recorder.current?.state === "recording") recorder.current.stop(); }, []);
   const duplicate = () => {
     if (!model) return;
     const r = duplicateItems(model, chosen);
@@ -463,6 +483,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     { id: "text", icon: "text", label: tr("studio.add.text"), run: () => quickAdd("text") },
     { id: "music", icon: "music", label: tr("studio.add.music"), run: () => { setSheet("film"); requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({block: "center"})); } },
     { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: () => quickAdd("sound") },
+    { id: "voice", icon: recording ? "record" : "mic", label: tr(recording ? "studio.voice.stop" : "studio.voice.start"), run: () => void voiceOver(), danger: recording },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
     { id: "graphics", icon: "sparkle", label: tr("studio.panel.graphics"), run: open("graphics") },
     ...(model.plan ? [{ id: "plan", icon: "tasks" as const, label: tr("studio.panel.plan"), run: open("plan") }] : []),
@@ -475,6 +496,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       { id: "animation", icon: "sparkle" as const, label: tr("studio.phone.animation"), run: open("shot") },
     ] : []),
     ...(sel?.kind === "caption" || sel?.kind === "motion" ? [{ id: "edit-text", icon: "text" as const, label: tr("studio.phone.editText"), run: open("text", sel.kind === "caption") }] : []),
+    ...(clip && extractSound(model, clip.id) ? [{ id: "extract-sound", icon: "wave" as const, label: tr("studio.phone.extractSound"), run: () => { const r = extractSound(model, clip.id); if (r) { commit(r.story, model); setSelection([{ kind: "clip", id: r.id }]); } } }] : []),
     ...(clip?.kind === "visual" ? [{ id: "animation", icon: "sparkle" as const, label: tr("studio.phone.animation"), run: open("layers") }] : []),
     ...(clip?.kind === "audio" || sel?.kind === "music" ? [{ id: "volume", icon: "volume" as const, label: tr("studio.phone.volume"), run: open(clip ? "layers" : "film") }] : []),
     ...(sel?.kind !== "music" ? [{ id: "duplicate", icon: "copy" as const, label: tr("studio.phone.duplicate"), run: duplicate }] : []),

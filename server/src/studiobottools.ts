@@ -17,9 +17,9 @@ import { studioTransitions } from "./studiopresets.js";
 import { layerBackgrounds, layerEases, layerKinds, layerShapes, numericProps, colorProps, validLayers } from "./studiolayers.js";
 import { validEffects } from "./studioeffects.js";
 import { clipShapes, clipBlends, validClips, playable, clipLength } from "./studioclips.js";
-import { platformSpecs } from "./studioplatforms.js";
+import { platformSpecs, platformNames } from "./studioplatforms.js";
 import { studioCanvasSource } from "./studiocanvassource.js";
-import { computerKind, workspaceOf } from "./computer.js";
+import { computerKind, listFiles, workspaceOf } from "./computer.js";
 import { linuxExec } from "./linux.js";
 import { latestExport, exportStatus } from "./studioqueue.js";
 
@@ -109,13 +109,14 @@ export const studioEditTool: BuiltinTool = {
 export const studioCatalogTool: BuiltinTool = {
   spec: {
     name: "video_studio_catalog",
-    description: "Catalogue for video_studio_edit: presets, effects, transitions, layer kinds, properties, easings. Name them to the user in plain words, never by id.",
+    description: "Catalogue for video_studio_edit: presets, effects, transitions, layer kinds, properties, easings, and the export presets of each platform (size, frame rate, loudness, safe area). Name them to the user in plain words, never by id.",
     inputSchema: { type: "object", properties: { category: { type: "string", enum: [...presetCategories], description: "Only the presets of this category." } } },
   },
   group: "pages", activity: "filming", label: "Catalogue du studio", parallel: true,
   run: async a => ({ content: JSON.stringify({
     presets: motionPresets.filter(p => !a.category || p.category === a.category).map(p => ({ id: p.id, category: p.category, length: p.length, place: p.place,
       inputs: Object.fromEntries(Object.entries(p.inputs).map(([k, i]) => [k, i.kind === "number" ? `${i.kind} ${i.min}–${i.max} (default ${i.default})` : `${i.kind} (default ${JSON.stringify(i.default)})`])) })),
+    platforms: Object.fromEntries(Object.entries(platformSpecs).map(([id, p]) => [id, { name: platformNames[id as keyof typeof platformNames], size: `${p.width}x${p.height}`, fps: p.fps, videoKbps: p.videoKbps, audioKbps: p.audioKbps, loudnessLufs: p.loudness, truePeakDb: p.truePeak, maxSeconds: p.maxSeconds, safe: p.safe }])),
     places: gridPlaces, effects: studioEffectIds.map(id => ({ id, controls: effectControls[id] })), transitions: studioTransitions,
     audioClips: { levels: "1–32 increasing {t, gain} points in source seconds. Linear, gain 0–1 multiplies volume. Set null to clear." },
     visualClips: { crop: "fractions {left, top, right, bottom}, retain 5% minimum on both axes", shape: clipShapes, blend: clipBlends, mirror: ["flipX", "flipY"], rotation: "degrees -360 to 360, animatable",
@@ -167,5 +168,42 @@ export const studioRenderStatusTool: BuiltinTool = {
   },
 };
 
-export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool];
+
+export const studioRestoreTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_restore",
+    description: "Go back to an earlier version of a studio project: that version is saved again as the newest one, so nothing is lost and the owner can undo it. Read the project first to know its current version; versions are listed in the project's history.",
+    inputSchema: { type: "object", properties: { name: { type: "string" }, version: { type: "integer", description: "The version to bring back." }, current: { type: "integer", description: "The newest version you read (refused if it changed since)." } }, required: ["name", "version", "current"] },
+  },
+  group: "pages", activity: "filming", label: "Revenir à une version",
+  run: async (a, c) => {
+    const head = load(c, a.name);
+    if ("error" in head) return { isError: true, content: head.error };
+    if (a.current !== head.head) return { isError: true, content: `The timeline has changed (current version ${head.head}). Read it again with video_studio_read, then retry once.` };
+    if (a.version === head.head) return { isError: true, content: "That is already the newest version." };
+    const old = load(c, a.name, a.version);
+    if ("error" in old) return { isError: true, content: old.error };
+    const out = saveProject(old.name, old.story, c);
+    if (out.isError) return out;
+    const now = pageVersions.list(c.bot.id, "artifacts/" + old.name + ".html")[0]?.id;
+    return { summary: `Version ${a.version} rétablie`, content: `Version ${a.version} saved again as version ${now}.` };
+  },
+};
+
+export const studioLibraryTool: BuiltinTool = {
+  spec: {
+    name: "video_studio_library",
+    description: "List the bot's own media that can go into a studio project: pictures and videos (uploads/) and sounds (audio/), newest first. Use the returned path in video_studio_edit add_clip or as a shot's media.",
+    inputSchema: { type: "object", properties: { folder: { type: "string", enum: ["uploads", "audio"], description: "Only this folder." } } },
+  },
+  group: "pages", activity: "filming", label: "Médias du studio", parallel: true,
+  run: async (a, c) => {
+    if (c.origin && c.origin !== "user" || c.bot.userId !== c.user.id) return { isError: true, content: "The library can only be read at its owner’s request." };
+    const folders = a.folder === "uploads" || a.folder === "audio" ? [a.folder] : ["uploads", "audio"];
+    const files = folders.flatMap(f => listFiles(c.bot.id, f).filter(e => !e.dir).slice(0, 100).map(e => ({ path: `${f}/${e.name}`, bytes: e.size })));
+    return { content: JSON.stringify({ files, note: files.length >= 100 ? "Showing the 100 newest per folder." : undefined }) };
+  },
+};
+
+export const studioBotTools: BuiltinTool[] = [studioReadTool, studioEditTool, studioCatalogTool, studioRestoreTool, studioLibraryTool];
 export const studioLinuxTools: BuiltinTool[] = [studioStillTool, studioRenderStatusTool];
