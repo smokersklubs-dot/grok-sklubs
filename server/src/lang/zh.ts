@@ -1,6 +1,8 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
   "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "你的私人剪辑已可在工作室中编辑。打开项目即可导出 MP4。",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "已读页面：{read}/{total} · 已引用页面：{cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "研究已中断，已保存 {n}/{total} 个问题。打开深度研究，从上次的进度继续。",
   "Research queued. Follow it in Deep research. The report will appear here.": "研究已加入队列。请在深度研究中查看进度。报告将显示在这里。",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "终端操作失败；请检查会话或桌面镜像。没有重新执行任何命令。",
   "Terminal engine unavailable; the desktop image must include tmux.": "终端引擎不可用；桌面镜像必须包含 tmux。",

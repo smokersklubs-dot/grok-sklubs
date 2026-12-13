@@ -1,6 +1,8 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
   "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Il tuo montaggio privato è pronto per le modifiche nello Studio. Aprilo per esportare il file MP4.",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "Pagine lette: {read}/{total} · Pagine citate: {cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "Ricerca interrotta. {n}/{total} domande salvate. Apri Ricerca approfondita per riprendere dall’ultimo passaggio.",
   "Research queued. Follow it in Deep research. The report will appear here.": "Ricerca in coda. Segui i progressi in Ricerca approfondita. Il rapporto apparirà qui.",
   "Terminal operation failed; check the session or desktop image. No command was replayed.": "L’operazione del terminale non è riuscita; controlla la sessione o l’immagine del desktop. Nessun comando è stato rieseguito.",
   "Terminal engine unavailable; the desktop image must include tmux.": "Il motore del terminale non è disponibile; l’immagine del desktop deve includere tmux.",
