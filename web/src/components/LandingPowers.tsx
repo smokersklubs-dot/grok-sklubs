@@ -100,7 +100,7 @@ export function LandingPowers({ team }: { team: DeskBot[] }) {
         <div className="lpw-grid">
           {TILES.map((x, i) => (
             <article key={x.id} className={`lpw-tile ln-reveal is-${x.id} ${x.span ?? ""}`} style={{ "--d": i % 3 } as React.CSSProperties}>
-              <div className="lpw-art">{scene(x.id)}</div>
+              <div className="lpw-art ui-light">{scene(x.id)}</div>
               <div className="lpw-copy">
                 <h3><span className="lpw-icon" aria-hidden="true"><Icon name={x.icon} size={15} /></span>{t(x.title)}</h3>
                 <p>{t(x.text)}</p>

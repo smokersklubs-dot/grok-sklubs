@@ -7,7 +7,7 @@
 // moving window is hidden from assistive tech while the scenario is there as an ordered list, with a link to skip the
 // section; under reduced motion the section is a still, readable composition (final state, every step listed, no frame
 // loop); the window's own interface (not the characters, who keep their colours) stays on the companions' palette (check-palette.mjs); the right-hand
-// panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the page is dark for every visitor.
+// panel has « Mon ordinateur » (linked at the end) and « Appel vocal », and both fit; the page is dark for every visitor and the app window light, as the app is.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -193,7 +193,7 @@ test("the window's interface is on the companions' palette (characters keep thei
 });
 
 for (const width of [1440, 390]) {
-  test(`one dark look: whatever the visitor's system theme, window, chat, cards and panel are dark (${width} px)`, { skip, timeout: 120_000 }, async () => {
+  test(`dark page, light app: whatever the visitor's system theme, the window shows the app's light look (${width} px)`, { skip, timeout: 120_000 }, async () => {
     const looks = {};
     for (const theme of ["light", "dark"]) {
       const { ctx, page } = await open({ theme, width, height: width < 600 ? 844 : 900 });
@@ -215,13 +215,14 @@ for (const width of [1440, 390]) {
         });
       } finally { await ctx.close(); }
     }
-    // The landing is dark from top to bottom (the owner's choice, forceDarkTheme in Landing.tsx), for every visitor.
+    // The page is dark for every visitor (the owner's choice, forceDarkTheme in Landing.tsx); the app's window shows the
+    // app as it is, light (`.ui-light`, tokens.css), whatever the visitor's system theme.
     for (const [scheme, X] of Object.entries(looks)) {
       assert.equal(X.theme, "dark", `${scheme} visitor: the page is dark`);
-      for (const k of ["win", "chat", "card", "bar"]) assert.ok(X[k] < 0.05, `${scheme} visitor: ${k} is dark (${X[k]})`);
-      assert.ok(X.text > 0.8, `${scheme} visitor: the text is light`);
-      assert.ok(Math.abs(X.win - X.page) < 0.05, "the window sits on the page's own background");
-      if (width >= 600) assert.ok(X.panel < 0.05, "the right-hand panel is dark");
+      assert.ok(X.page < 0.05, `${scheme} visitor: the page background is dark (${X.page})`);
+      for (const k of ["win", "chat", "card", "bar"]) assert.ok(X[k] > 0.8, `${scheme} visitor: ${k} is light, like the app (${X[k]})`);
+      assert.ok(X.text < 0.05, `${scheme} visitor: the app's text is dark on its light window`);
+      if (width >= 600) assert.ok(X.panel > 0.8, "the right-hand panel is light, like the app");
     }
   });
 }

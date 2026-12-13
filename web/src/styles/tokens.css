@@ -10,7 +10,8 @@
    `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
    Every text/background pair is measured by `npm run check:contrast -w web` (web/scripts/check-contrast.mjs): change a
    colour in both themes, then run it. */
-:root {
+/* `.ui-light`: the app's light look on one part of a dark page (the landing shows the app as it is, light, on its dark page). */
+.ui-light, :root {
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-display: "Bricolage Grotesque", var(--font);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
