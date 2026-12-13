@@ -5,7 +5,7 @@
 import type { ChannelGroup } from "./channelgrouptypes.js";
 
 /** The chat channels where someone other than the owner can ask for access with a short code. */
-export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal"] as const;
+export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "whatsapp"] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** `pending`: asked, waits for the owner (1 h at most); `allowed`: on the allow-list; `blocked`: refused by the owner. */
@@ -91,11 +91,24 @@ export interface ImapChannelStatus {
   held: { from: string; subject: string; at: number }[];
 }
 
+export interface WhatsappChannelStatus {
+  connected: boolean;
+  /** The bot's own WhatsApp number (digits, international), once the device is linked. */
+  number: string | null;
+  linked: boolean;
+  linkCode: string | null;
+  online: boolean;
+  /** SVG of the pairing QR to scan (WhatsApp → Linked devices), while not linked yet. */
+  qrSvg: string | null;
+  error: string | null;
+}
+
 export interface BotChannels {
   slack: SlackChannelStatus;
   discord: DiscordChannelStatus;
   matrix: MatrixChannelStatus;
   signal: SignalChannelStatus;
+  whatsapp: WhatsappChannelStatus;
   imap: ImapChannelStatus;
   contacts: ChannelContact[];
   /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups, Matrix rooms, Signal groups) where the bot was called. */
