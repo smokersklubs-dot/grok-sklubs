@@ -844,7 +844,7 @@
    "id": "f02.voice-record",
    "family": 2,
    "name": "Enregistrement voix off au micro",
-   "state": "R",
+   "state": "Q",
    "engine": [
     "web/src/components/StudioEditor.tsx"
    ],
@@ -855,17 +855,16 @@
     "video_studio_edit:add_clip"
    ],
    "params": [],
-   "tests": [],
+   "tests": [
+    "web/scripts/studio-voice-srt.test.mjs"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
    "undo": "une version, annulable",
-   "gaps": [
-    "test",
-    "ui-mobile"
-   ],
+   "gaps": [],
    "priority": "P0",
-   "note": "Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt puis piste au point de lecture). Écrit et typé, jamais exécuté dans un navigateur avec un micro."
+   "note": "Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt, nouvelle piste au point de lecture). Test navigateur avec micro factice de Chromium (ton de test, pas une voix) ; refus du micro testé. Pas essayé sur un vrai micro de téléphone."
   },
   {
    "id": "f02.pan",
@@ -1353,7 +1352,7 @@
    "id": "f04.srt-vtt",
    "family": 4,
    "name": "Import / export SRT et VTT",
-   "state": "R",
+   "state": "Q",
    "engine": [
     "web/src/lib/studioSubtitles.ts",
     "server/src/studiosubtitleparse.ts",
@@ -1367,17 +1366,16 @@
    ],
    "params": [],
    "tests": [
-    "server/test/studio-motion.test.ts"
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-voice-srt.test.mjs"
    ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
    "undo": "une version, annulable",
-   "gaps": [
-    "ui-mobile"
-   ],
+   "gaps": [],
    "priority": "P0",
-   "note": "Analyseur commun bot et interface ; export relu à l'identique (test). Le bouton d'import n'a pas été exercé dans un navigateur."
+   "note": "Analyseur commun bot et interface ; export relu à l'identique (test serveur) ; import par fichier réel testé dans Chromium (fichier valide, chevauchement et fichier illisible refusés)."
   },
   {
    "id": "f04.burn-in",

@@ -13,9 +13,9 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | N° | Famille | existant qualifié | existant à raccorder | incomplet | manquant | matériel incompatible | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | Montage vidéo | 7 | 4 | 1 | 5 | 0 | 17 |
-| 2 | Audio et musique | 7 | 6 | 0 | 4 | 1 | 18 |
+| 2 | Audio et musique | 8 | 5 | 0 | 4 | 1 | 18 |
 | 3 | Texte et typographie | 4 | 3 | 0 | 4 | 0 | 11 |
-| 4 | Légendes et sous-titres | 2 | 4 | 0 | 3 | 0 | 9 |
+| 4 | Légendes et sous-titres | 3 | 3 | 0 | 3 | 0 | 9 |
 | 5 | Effets visuels | 3 | 0 | 0 | 4 | 0 | 7 |
 | 6 | Transitions | 1 | 0 | 1 | 2 | 0 | 4 |
 | 7 | Étalonnage professionnel | 1 | 1 | 0 | 13 | 0 | 15 |
@@ -42,7 +42,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 28 | Gestion des projets | 2 | 1 | 0 | 1 | 0 | 4 |
 | 29 | Export professionnel | 2 | 1 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **55** | **37** | **6** | **57** | **9** | **164** |
+| | **Total** | **57** | **35** | **6** | **57** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -97,7 +97,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Voix off par réplique (prises, solo) (`f02.voice-takes`) | existant à raccorder | P0 | — | `studioretakes.ts` | `StudioSpeech.tsx` | `studio-features.test.ts` | à faire : bot |
 | Musique de film générée (`f02.score`) | existant à raccorder | P1 | — | `studioscore.ts` | `StudioScore.tsx` | `studio-series.test.ts` | à faire : bot, modèle-réel. calcul : service ou GPU externe |
 | Extraire le son d'une vidéo en piste (`f02.audio-extract`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `studioTimelineEdit.ts`, `studioclips.ts` | `StudioEditor.tsx` | `studio-motion.test.ts` | Piste sonore sur le même passage et à la même vitesse (calque image conservé). Bouton « Extraire le son » dans la barre mobile ; le bot utilise add_clip avec le chemin de la vidéo. |
-| Enregistrement voix off au micro (`f02.voice-record`) | existant à raccorder | P0 | `video_studio_edit:add_clip` | `StudioEditor.tsx` | `StudioEditor.tsx` | — | à faire : test, ui-mobile. Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt puis piste au point de lecture). Écrit et typé, jamais exécuté dans un navigateur avec un micro. |
+| Enregistrement voix off au micro (`f02.voice-record`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `StudioEditor.tsx` | `StudioEditor.tsx` | `studio-voice-srt.test.mjs` | Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt, nouvelle piste au point de lecture). Test navigateur avec micro factice de Chromium (ton de test, pas une voix) ; refus du micro testé. Pas essayé sur un vrai micro de téléphone. |
 | Balance gauche/droite (`f02.pan`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Égaliseur (`f02.eq`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Compresseur / limiteur (`f02.compressor-limiter`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
@@ -128,7 +128,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Sous-titres mot par mot animés (`f04.word-captions`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts`, `studioWordCaptions.ts` | `StudioWordCaptions.tsx` | `studio-features.test.ts` | à faire : export-réel |
 | Styles dynamiques (look, couleur, accent, emplacement, emoji) (`f04.caption-styles`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts` | — | — | à faire : test |
 | Correction du texte et des repères (`f04.caption-edit`) | existant qualifié | P0 | `video_studio_edit:caption_set`, `video_studio_edit:caption_delete` | `studioSubtitles.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | — |
-| Import / export SRT et VTT (`f04.srt-vtt`) | existant à raccorder | P0 | `video_studio_edit:captions_import` | `studioSubtitles.ts`, `studiosubtitleparse.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | à faire : ui-mobile. Analyseur commun bot et interface ; export relu à l'identique (test). Le bouton d'import n'a pas été exercé dans un navigateur. |
+| Import / export SRT et VTT (`f04.srt-vtt`) | existant qualifié | P0 | `video_studio_edit:captions_import` | `studioSubtitles.ts`, `studiosubtitleparse.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts`, `studio-voice-srt.test.mjs` | Analyseur commun bot et interface ; export relu à l'identique (test serveur) ; import par fichier réel testé dans Chromium (fichier valide, chevauchement et fichier illisible refusés). |
 | Sous-titres incrustés à l'export (`f04.burn-in`) | existant à raccorder | P0 | `video_studio_render` | `studiomp4.ts` | — | — | à faire : export-réel |
 | Traduction multilingue des sous-titres (`f04.translate`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Identification des intervenants (`f04.speaker-id`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |

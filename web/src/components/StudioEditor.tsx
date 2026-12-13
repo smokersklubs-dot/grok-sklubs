@@ -488,7 +488,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     sound: [
       { id: "music", icon: "music", label: tr("studio.add.music"), run: then(addMusic) },
       { id: "sound", icon: "wave", label: tr("studio.add.sound"), run: then(() => quickAdd("sound")) },
-      { id: "voice", icon: recording ? "record" : "mic", label: tr(recording ? "studio.voice.stop" : "studio.voice.start"), run: then(() => void voiceOver()), danger: recording },
+      { id: "voice", icon: recording ? "record" : "mic", label: tr(recording ? "studio.voice.stop" : "studio.voice.start"), run: () => void voiceOver(), danger: recording },
     ],
     text: [
       { id: "text", icon: "text", label: tr("studio.add.text"), run: then(() => quickAdd("text")) },

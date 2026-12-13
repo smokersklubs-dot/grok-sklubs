@@ -5,7 +5,7 @@ Audit des 30 familles d'outils demandées, fait sur le code de la branche, sans 
 ## Constat
 
 - 164 outils et opérations relevés, sans gonfler le total. Les « environ 300 » du cahier des charges ne sont pas atteints : le surplus aurait été du remplissage.
-- 55 existants qualifiés (code, accès, test hors ligne), 37 à raccorder, 6 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
+- 57 existants qualifiés (code, accès, test hors ligne), 35 à raccorder, 6 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
 - Tests exécutés (13 décembre 2026) : les 19 fichiers `server/test/studio-*`, `ai-video-label` et `social-studio` donnent 101 réussites et 1 ignoré ; après installation du module Python `websocket`, l'export réel (`studio-pipeline-e2e`, FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s, −14 LUFS, couverture) passe sans test ignoré. Après les raccordements ci-dessous, `studio-motion` compte 6 tests réussis.
 - Non vérifié : l'export de HyperFrames et des techniques d'animation, la fluidité et zones de sécurité sur iOS/Android, modèles réels (génération, Wan2GP), isolation des comptes rejouée.
 
@@ -49,7 +49,7 @@ Vérifié par le test navigateur iPhone 13 émulé (`web/scripts/studio-phone.te
 
 ## Reste à faire
 
-1. **Voix off au micro et import SRT dans l'interface** : écrits et typés, jamais exécutés avec un vrai micro ni un vrai fichier dans un navigateur.
+1. ~~Voix off et import SRT~~ : exécutés dans Chromium (faux micro, vrais fichiers SRT) par `web/scripts/studio-voice-srt.test.mjs`, qualifiés. Le micro d'un appareil réel reste non vérifié.
 2. **Contrôle qualité pour les bots** : `studioQuality.ts` vit côté web et importe le serveur ; l'exposer aux bots demande de le déplacer côté serveur.
 3. **Préréglages d'export** : lus par le bot, pas encore appliqués par une opération dédiée (`film.platform`).
 4. **HyperFrames et techniques d'animation** : rejeu impossible ici, ils exigent l'image du bureau Linux du bot (`/opt/sklubot/video-tools`) et un démon Docker absent de cette session.
