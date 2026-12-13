@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
-import { apiUpload, errText } from "../api";
+import { api, apiUpload, errText } from "../api";
 import { MAX_UPLOAD_BYTES, useStore } from "../store";
 import { scenesFrom, validStory, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
@@ -11,6 +11,36 @@ import { StudioJobProgress } from "./StudioJobProgress";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
+
+type Collection = { title: string; films: { file: string; title: string }[] };
+function StudioCollection() {
+  const [collection, setCollection] = useState<Collection | null>(null);
+  const [current, select] = useState(0);
+  const [open, toggle] = useState(() => new URLSearchParams(location.search).get("collection") === "1");
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Collection | null>("GET", "/studio-collection", undefined, controller.signal)
+      .then(data => { if (data?.films?.length) setCollection(data); }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!collection) return null;
+  const film = collection.films[current];
+  const src = "/api/studio-collection/" + film.file;
+  return <section className="studio-collection">
+    <button className="btn btn-small" type="button" aria-expanded={open} onClick={() => toggle(!open)}>
+      {collection.title} {open ? "−" : "+"}
+    </button>
+    {open && <>
+      <video key={src} src={src} aria-label={film.title} controls playsInline preload="metadata" />
+      <div>
+        <select className="input" aria-label={collection.title} value={current} onChange={e => select(Number(e.target.value))}>
+          {collection.films.map((f, i) => <option value={i} key={f.file}>{f.title}</option>)}
+        </select>
+        <a className="btn btn-small" href={src} download={film.title + ".mp4"}>{tr("attach.download")}</a>
+      </div>
+    </>}
+  </section>;
+}
 
 export function VideoStudio({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots),
@@ -109,11 +139,12 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           void create();
         }}
       >
+        <StudioCollection />
         <label>
           {tr("studio.projectTitle")}
           <input
             className="input"
-            autoFocus
+            autoFocus={new URLSearchParams(location.search).get("collection") !== "1"}
             required
             value={title}
             maxLength={110}
