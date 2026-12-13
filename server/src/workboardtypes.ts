@@ -66,7 +66,7 @@ export interface BoardTask {
   runModel?: string;
   modelFrom?: "task" | "role" | "bot";
   executorId?: string | null;
-  execReason?: "pinned" | "named" | "role" | "lead-redirected" | "other-role" | "none";
+  execReason?: "pinned" | "named" | "role" | "lead-redirected" | "other-role" | "coordinator" | "none";
   /** L175 (workboardpr.ts): delivered by a pull request on GitHub instead of staying local; null: local. */
   delivery?: BoardDelivery | null;
 }

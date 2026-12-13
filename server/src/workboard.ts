@@ -34,7 +34,7 @@ import {
   ACCEPTANCES, BOARD_STATES, IDEA_PROGRESS, IDEA_URGENCIES,
   type Acceptance, type BoardFile, type BoardIdea, type BoardState, type BoardTask, type BoardView, type IdeaProgress, type IdeaUrgency, type RecapItem,
 } from "./workboardtypes.js";
-import { checkMeta, executorFor, modelSets, noteExecutor, openDecisions, roles, setMeta, taskMetaView } from "./workboardroles.js";
+import { checkMeta, executorFor, modelSets, noteExecutor, openDecisions, pickCoordinatorBot, roles, setMeta, taskMetaView } from "./workboardroles.js";
 import { deliveryBrief, deliveryView, interceptDone, onDeliveryEnd, sweepDeliveries, workspacePreparing } from "./workboardpr.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS board_tasks (
@@ -315,7 +315,7 @@ export const board = {
     const out: BoardTask[] = [];
     for (const id of ids) {
       const r = ownedRow(userId, id) ?? notFound();
-      if (!r.bot_id && !r.chantier_id && !executorFor(r).botId) throw new BoardError(400, "“{title}” has no bot: choose who does it first.", { title: r.title }); // L163 T12: or a role that has one
+      if (!r.bot_id && !r.chantier_id && !executorFor(r).botId && !pickCoordinatorBot(userId)) throw new BoardError(400, "“{title}” has no bot: choose who does it first.", { title: r.title }); // L163 T12: or a role that has one, or the coordinator
       if (r.state === "done") throw new BoardError(409, "“{title}” is already done.", { title: r.title });
       setTask(id, { armed: true, ...(batch ? { batch } : {}), ...(r.state === "blocked" ? { state: "waiting", note: "" } : {}) });
       out.push(toTask(taskRow(id)!));
@@ -452,6 +452,7 @@ export function taskBrief(r: TaskRow, files: string[]): string {
 
 function dispatch(r: TaskRow) {
   const ex = executorFor(r); if (ex.botId && ex.botId !== r.bot_id) { setTask(r.id, { botId: ex.botId }); r = { ...r, bot_id: ex.botId }; } noteExecutor(r.id, ex); // L163 T12 who really runs it (workboardroles.ts)
+  if (!r.bot_id) { const pick = pickCoordinatorBot(r.user_id); if (pick) { setTask(r.id, { botId: pick }); r = { ...r, bot_id: pick }; noteExecutor(r.id, { botId: pick, reason: "coordinator", role: "" }); } } // no bot, no role: the coordinator assigns the least-loaded agent
   const bot = r.bot_id ? bots.owned(r.user_id, r.bot_id) : null;
   const loc = users.localeOf(r.user_id);
   if (!bot) { setTask(r.id, { state: "blocked", armed: false, note: wt(loc, "its bot is gone") }); return; }
@@ -478,8 +479,8 @@ export function sweep(userId?: string, at = now()) {
   for (const r of list) {
     if (r.chantier_id) continue; // follows its chantier (syncLinked)
     if (!ready(r, at)) continue;
-    const running = q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM board_tasks WHERE bot_id = ? AND state IN ${RUNNING_STATES} AND state != 'review'`, r.bot_id)!.n;
-    if (running >= PER_BOT_RUNNING) continue;
+    const effBot = r.bot_id ?? executorFor(r).botId ?? pickCoordinatorBot(r.user_id);
+    if (effBot && q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM board_tasks WHERE bot_id = ? AND state IN ${RUNNING_STATES} AND state != 'review'`, effBot)!.n >= PER_BOT_RUNNING) continue;
     dispatch(r);
   }
   if (userId) syncLinked(userId);

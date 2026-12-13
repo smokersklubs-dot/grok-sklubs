@@ -54,7 +54,7 @@
    whatever the field shows. Before the field's chunk lands (and if it never does) the dark stage with its glow shows,
    at the same size: nothing moves when it arrives. */
 .ln-hero.is-net { padding-top: 0; }
-.ln-hero-top.is-net { display: flex; flex-direction: column; justify-content: center; min-height: max(560px, calc(100svh - 76px)); margin: 0; padding: clamp(56px, 10vh, 128px) 0 clamp(64px, 11vh, 136px); border-radius: 0;
+.ln-hero-top.is-net { display: flex; flex-direction: column; justify-content: center; min-height: max(520px, calc(86svh - 76px)); margin: 0; padding: clamp(48px, 8vh, 104px) 0 clamp(48px, 8vh, 96px); border-radius: 0;
   background: radial-gradient(ellipse 70% 60% at 18% 88%, rgba(52, 86, 159, 0.22), rgba(52, 86, 159, 0) 70%), radial-gradient(ellipse 55% 50% at 86% 12%, rgba(133, 214, 165, 0.1), rgba(133, 214, 165, 0) 70%), #0c0b0e; }
 .ln-net { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .ln-net-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s var(--pub-ease); }
@@ -298,3 +298,9 @@
   .ln-mq .is-copy { display: none; }
   .ln-tile.is-in:hover, .ln-tile:hover .ln-shot, .ln-film-poster:hover .ln-film-media { transform: none; }
 }
+
+/* The film comes after the app demo (Landing.tsx): its own block, the same stage as before. */
+.ln-hero-film { position: relative; padding: 8px 0 24px; }
+.ln-hero-film .ln-hero-stage { margin-top: 24px; }
+/* The landing is dark from top to bottom (forceDarkTheme, Landing.tsx): the page takes the hero's own black, no seam. */
+:root[data-theme="dark"] .pub.ln { --pub-bg: #0c0b0e; --pub-tint: #111014; }

@@ -670,7 +670,7 @@ test("Annonces (announcements.ts): authors' routes are the owner's only (404 for
 
 test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and section, and 'everything' pauses only their own", async () => {
   const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path)).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume"]);
+  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume", "POST /v1/bot/pause", "POST /v1/bot/resume"]);
   for (const who of ["b", "v"] as const) {
     for (const bot of ["bot1", "bot2"] as const) {
       for (const action of ["pause", "resume"]) {
@@ -694,7 +694,7 @@ test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and sec
 test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reaches nothing of A; every /v1 route is covered", async () => {
   // "ALL /v1/*": the Deprecation / Sunset header middleware (botopenai.ts, L170), not a route.
   const v1 = discover().filter((r) => r.app === api && r.path.startsWith("/v1/") && r.method !== "ALL");
-  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/messages", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
+  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/board-tasks", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/missions", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/attachments", "POST /v1/bot/board-tasks", "POST /v1/bot/messages", "POST /v1/bot/pause", "POST /v1/bot/resume", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
   const withKey = (secret: string, method: string, url: string, body?: unknown) =>
     api.request(url, { method, headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, accept: "application/json, text/event-stream" }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   // B makes a key of B's own bot.

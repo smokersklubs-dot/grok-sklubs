@@ -12,7 +12,7 @@ q.run(`CREATE TABLE IF NOT EXISTS bot_channels (
   bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, kind TEXT NOT NULL, secret_enc TEXT NOT NULL,
   info TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (bot_id, kind))`);
 
-export type ChannelKind = "slack" | "discord" | "matrix" | "signal" | "imap";
+export type ChannelKind = "slack" | "discord" | "matrix" | "signal" | "imap" | "whatsapp" | "imessage";
 
 export const channelStore = {
   get<S, I>(botId: string, kind: ChannelKind): { secret: S; info: I } | null {

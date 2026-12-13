@@ -732,7 +732,7 @@ export interface ApiProviderModel { id: string; contextWindow: number | null; in
  * made from that preset. `images`: whether its models read images.
  */
 export interface ApiProvider { id: string; name: string; baseUrl: string; hasKey: boolean; models: ApiProviderModel[]; preset: string | null; images: boolean; createdAt: number; updatedAt: number }
-export type Engine = "claude-code" | "codex";
+export type Engine = "claude-code" | "codex" | "acp";
 export interface EngineStatus {
   engine: Engine;
   /** The tool is present on the bot's computer. */

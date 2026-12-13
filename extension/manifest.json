@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Sklubot — Demander au bot",
+  "version": "0.1.0",
+  "description": "Envoie un message (et la capture de l'onglet) à ton bot Sklubot, depuis n'importe quelle page.",
+  "permissions": ["activeTab", "storage", "sidePanel"],
+  "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "panel.html",
+    "default_title": "Sklubot — demander au bot"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "ask-about-screen": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Capturer l'onglet et ouvrir Sklubot"
+    }
+  }
+}
