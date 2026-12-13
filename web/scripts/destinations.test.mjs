@@ -85,6 +85,15 @@ test("⌘K: the old names and synonyms find their destination", () => {
   assert.match(palette, /matchesNavigation\(`\$\{c\.label\} \$\{c\.keywords\}`/, "the palette matches the destinations' keywords");
 });
 
+test("the release build mounts the finished screens: Connaissances, Agents, Applications, and mission / création pages", () => {
+  const app = read("../src/App.tsx");
+  assert.doesNotMatch(app, /VITE_FIN03_PIXEL_CLOSE_CANDIDATE/, "no build flag hides the finished screens any more");
+  for (const v of ["PixelKnowledgeView", "PixelAppsView", "PixelAgentsView"]) assert.match(app, new RegExp(`<${v} />`), v);
+  assert.match(app, /view === "tasks" \? \(openMissionId \? [\s\S]*<MissionPage /, "a mission card opens its page");
+  assert.match(app, /view === "docs" \? \(openCreationId \? [\s\S]*<CreationPage /, "a création card opens its page");
+  assert.match(read("../src/main.tsx"), /^import "\.\/styles\/destinations\.css";$/m);
+});
+
 test("the shell: Accueil first, the address in sync, a real navigation with aria-current and the phone bar", () => {
   assert.equal(DEFAULT_VIEW.home, "home", "Accueil is the home destination's first screen");
   const app = read("../src/App.tsx");
