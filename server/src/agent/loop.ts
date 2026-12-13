@@ -9,7 +9,8 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { directCpuCommand, cpuReceipt } from "./cpucommand.js";
+import { requestedPages, trackPages, readInstructions, checkReadReport } from "./navigation.js";
+import { directCpuCommand, cpuReceipt, cpuPageBatch } from "./cpucommand.js";
 import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
@@ -126,6 +127,7 @@ export interface RemoteTool { connectorId: string; connectorName: string; remote
 
 export interface Turn {
   cpuCommand?: ToolUseBlock;
+  cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
   engineCaller?: string;
@@ -662,7 +664,10 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // forever. It stops the turn through the same path as "Stop", with its own reason (told apart below).
         const limit = config.engineTurnTimeoutMs;
         const timer = limit > 0 ? setTimeout(() => controller.abort(new EngineTimeout(limit)), limit) : null;
-        const linkNote = userLinkHint(turn, trigger); // a link the user typed is opened on the bot's own screen (links.ts)
+        if (!extra.length && !turn.engineCaller && !goalRound && !depth && !bot.parentId && planModeOn(bot.id, thread) === null &&
+            turn.builtin.has("page_read") && turn.builtin.has("browser_open") && !bot.disabledTools.includes("web"))
+          trackPages(turn, requestedPages(trigger));
+        const linkNote = userLinkHint(turn, trigger) + readInstructions(turn); // a link the user typed is opened on the bot's own screen (links.ts)
         const prompt = note + (heard ? heard + "\n" : "") + inThread + goalLine + words + (linkNote ? `\n\n${linkNote}` : "") + forced + extraText(extra);
         let outcome: EngineOutcome | null = null;
         let thrown: unknown = null;
@@ -720,6 +725,11 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const extra = await drainSteering(bot, turn);
       if (!extra.length && (!turn.tainted || trigger.continuation === "restart") && !goalRound && !depth && turn.origin === "user" &&
           turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
+        const pages = cpuPageBatch(trigger);
+        if (pages.length && turn.builtin.has("web_fetch") && !bot.disabledTools.includes("web")) {
+          turn.cpuPages = pages;
+          trackPages(turn, requestedPages(trigger));
+        }
         const cmd = directCpuCommand(trigger);
         if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
             !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
@@ -742,6 +752,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (goalRound) turn.goalId = goalRound.id;
     startWatch("api");
     await modelLoop(turn);
+    if (!paused.get(botId)) checkReadReport(turn);
     const routineFailed = takeRoutineFailure(botId); if (turn.missingReport || routineFailed) { failed = routineFailed || tr(user.locale, missingReportText); return; } // L68 routine_fail (routineframe.ts)
     // A helper's last words go back to whoever started it.
     if (bot.parentId && turn.lastText && !paused.get(botId) && !bgTaskHooks.isTaskHelper(botId)) {
@@ -978,8 +989,10 @@ async function modelLoop(turn: Turn) {
     // No model output is interpreted as a tool call and no token usage is billed for the command.
     const direct = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID &&
       turn.cpuCommand && turn.tools.some(t => t.name === turn.cpuCommand?.name) ? turn.cpuCommand : undefined;
-    turn.cpuCommand = undefined;
-    let result: TurnResult | null = direct ? { content: [direct], stopReason: "tool_use", model,
+    const pages = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID && turn.tools.some(t => t.name === "web_fetch") ? turn.cpuPages : undefined;
+    turn.cpuCommand = turn.cpuPages = undefined;
+    const nativeCalls = pages ?? (direct ? [direct] : undefined);
+    let result: TurnResult | null = nativeCalls ? { content: nativeCalls, stopReason: "tool_use", model,
       usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } } : null;
     let overflowRetried = false;
     for (let attempt = 0; !result;) {

@@ -92,6 +92,15 @@ setEngineHost({
         input.includes("waiting") ? "Je vais vérifier si tu me donnes ton accord ?" : "Je vais relire le guide puis chercher les créateurs.", usage: {} });
       return {code: 0, stderr: ""};
     }
+    if (input.includes("fixture missing delivery")) {
+      emit({type:"system", subtype:"init", session_id:"no-delivery"});
+      if (input.includes("after command")) {
+        emit({type:"assistant",message:{content:[{type:"tool_use",id:"cmd",name:"Bash",input:{command:"pwd"}}]}});
+        emit({type:"user",message:{content:[{type:"tool_result",tool_use_id:"cmd",content:"/root/files"}]}});
+      }
+      emit({type:"result",is_error:false,result:"[Report](/root/files/missing-output.pdf)",usage:{}});
+      return {code:0,stderr:""};
+    }
     if (input.includes("fixture final report")) {
       emit({ type: "assistant", message: { content: [{ type: "text", text: "Checking the fixture." }] } });
       emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "read-fixture", name: "Read", input: {} }] } });
@@ -344,6 +353,19 @@ test("one same-session follow-through on a promise, including after a read, neve
       assert.equal(added.filter(r => r.body.kind === "message" && r.body.text === "Verified the requested result.").length, label === "twice" ? 0 : 1);
     }
     assert.equal(added.some(r => r.body.kind === "notice" && /Completion is unconfirmed/.test(r.body.text)), label === "twice" || label === "after command");
+  }
+});
+
+test("a missing delivery prompts one same-session verification but never repeats a command",async()=>{
+  for (const kind of ["no action","after command"]) {
+    const before=execs.length;
+    const seq=(await rowsOf(sub.id)).at(-1)?.seq??0;
+    await call("POST","/bots/"+sub.id+"/messages",{text:"fixture missing delivery "+kind});
+    await until(()=>execs.length>before && !holds,"delivery checked");
+    const calls=execs.slice(before);
+    assert.equal(calls.length,kind==="no action"?2:1);
+    if(kind==="no action")assert.ok(calls[1].input.includes("linked file is missing") && calls[1].args.includes("no-delivery"));
+    else assert.ok((await rowsOf(sub.id)).some(r=>r.seq>seq&&r.body.kind==="notice"&&r.body.tone==="warn"&&r.body.text.includes("missing-output.pdf")));
   }
 });
 
