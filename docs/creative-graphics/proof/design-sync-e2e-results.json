@@ -1,5 +1,5 @@
 {
- "date": "2026-12-13T22:09:01.049Z",
+ "date": "2026-12-13T22:46:09.591Z",
  "results": [
   {
    "name": "Alice starts with no stored design",
@@ -9,7 +9,7 @@
   {
    "name": "design stored on the server with its title and 2 layers",
    "ok": true,
-   "extra": "{\"id\":\"f4bed1b3-fd62-42c5-93cc-860ff6a1cfe5\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797199732318}"
+   "extra": "{\"id\":\"85040337-70f2-4f76-8dc7-ffda827b46b9\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797201956146,\"bots\":[],\"updatedBy\":\"owner\"}"
   },
   {
    "name": "reopening restores title",
@@ -63,6 +63,56 @@
   },
   {
    "name": "keeping a copy creates a second design, original intact",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "no grant yet: API shows no companion",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "ticking the companion grants it on this design only",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "companion tool edits the shared design",
+   "ok": true,
+   "extra": "{\"id\":\"85040337-70f2-4f76-8dc7-ffda827b46b9\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_04d3257d5cd440f9b153\",\"l"
+  },
+  {
+   "name": "same version again is refused (conflict)",
+   "ok": true,
+   "extra": "Version conflict: the design is at version 3; read it again"
+  },
+  {
+   "name": "design now has the companion's layer, marked as companion-made, updatedBy bot",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "owner's next save after the companion edit shows the conflict, nothing overwritten",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "reloading shows the companion's layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "revoking removes the grant",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tool refused after revocation",
+   "ok": true,
+   "extra": "Design not found"
+  },
+  {
+   "name": "Bob cannot grant Alice's companion on his side",
    "ok": true,
    "extra": ""
   },

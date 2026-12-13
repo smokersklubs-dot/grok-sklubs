@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "../docs/creative-graphics/proof"); mkdirSync(OUT, { recursive: true });
 process.env.API_TARGET ??= "http://127.0.0.1:8787";
@@ -66,6 +67,34 @@ try {
   await ds(tabB).getByRole("button", { name: "Garder le mien en copie" }).click(); await waitSaved(tabB);
   const after = (await api(A, "GET", "/designs")).json.designs;
   check("keeping a copy creates a second design, original intact", after.length === 2 && after.some((d) => /\(copie\)/.test(d.title)) && (await api(A, "GET", `/designs/${id}`)).json.design.doc.layers.length === 3);
+  // 4b. companions: per-project grant from the UI, then a REAL design_edit tool call, then the owner's conflict
+  for (const b of (await api(A, "GET", "/bots")).json.bots ?? []) if (b.name === "Boule test") await api(A, "DELETE", `/bots/${b.id}`); // replayable
+  const botId = (await api(A, "POST", "/bots", { name: "Boule test" })).json.bot.id;
+  const sA = await ds(tabA).getByRole("button", { name: "Compagnons" }); await sA.click();
+  check("no grant yet: API shows no companion", (await api(A, "GET", `/designs/${id}`)).json.design.bots.length === 0);
+  const cb = ds(tabA).locator('[data-testid="design-team"]').getByLabel("Boule test");
+  await cb.waitFor(); await cb.click(); await tabA.waitForTimeout(800);
+  check("ticking the companion grants it on this design only", JSON.stringify((await api(A, "GET", `/designs/${id}`)).json.design.bots) === JSON.stringify([botId]));
+  const helper = join(ROOT, "../server/e2e/design-botedit.mts"), run = (bid, did, v, n) => JSON.parse(execFileSync("npx", ["tsx", "e2e/design-botedit.mts", bid, did, String(v), n], { cwd: join(ROOT, "../server"), env: process.env, encoding: "utf8" }).trim().split("\n").pop());
+  const v0 = (await api(A, "GET", `/designs/${id}`)).json.design.version;
+  const ok = run(botId, id, v0, "Par le compagnon");
+  check("companion tool edits the shared design", !ok.isError, ok.content);
+  const stale = run(botId, id, v0, "Version périmée");
+  check("same version again is refused (conflict)", stale.isError && /conflict/i.test(stale.content), stale.content);
+  const mine = (await api(A, "GET", `/designs/${id}`)).json.design;
+  check("design now has the companion's layer, marked as companion-made, updatedBy bot", mine.doc.layers.length === 4 && mine.doc.layers[3].provenance?.source === "bot" && mine.updatedBy === `bot:${botId}`);
+  await tabA.screenshot({ path: join(OUT, "design-sync-companions.png") });
+  await ds(tabA).getByRole("button", { name: /^Calques/ }).click();
+  await ds(tabA).getByRole("button", { name: "Rectangle" }).first().click();
+  await tabA.waitForFunction(() => /Conflit de version/.test(document.querySelector("[role=status].ds-chip")?.textContent ?? ""), null, { timeout: 15000 });
+  check("owner's next save after the companion edit shows the conflict, nothing overwritten", (await api(A, "GET", `/designs/${id}`)).json.design.doc.layers.length === 4);
+  await ds(tabA).getByRole("button", { name: "Reprendre la version enregistrée" }).click(); await waitSaved(tabA);
+  check("reloading shows the companion's layer", (await tabA.locator(".ds-layers li").count()) === 4);
+  await ds(tabA).getByRole("button", { name: "Compagnons" }).click(); await cb.click(); await tabA.waitForTimeout(800);
+  check("revoking removes the grant", (await api(A, "GET", `/designs/${id}`)).json.design.bots.length === 0);
+  const denied = run(botId, id, mine.version, "Après révocation");
+  check("tool refused after revocation", denied.isError, denied.content);
+  check("Bob cannot grant Alice's companion on his side", (await api(B, "PUT", `/designs/${id}/bots`, { bots: [botId] })).status === 404);
   // 5. two-step delete
   await ds(tabB).getByRole("button", { name: "Supprimer" }).click();
   check("delete needs a confirmation click", (await api(A, "GET", "/designs")).json.designs.length === 2 && await ds(tabB).getByRole("button", { name: "Confirmer la suppression" }).isVisible());
