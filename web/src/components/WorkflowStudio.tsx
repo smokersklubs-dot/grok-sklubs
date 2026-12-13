@@ -3,6 +3,7 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
+import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
@@ -127,6 +128,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     if (!edited || busy) return;
     setEdited({ ...edited, nodes: edited.nodes.map(n => n.id === nodeId ? { ...n, label } : n) });
     setDirty(true); setPreview(null); setNotice("");
+  }
+  function changeConfig(nodeId:string,config:Record<string,unknown>){
+    if(!edited||busy)return;
+    setEdited({...edited,nodes:edited.nodes.map(n=>n.id===nodeId?{...n,config}:n)});
+    setDirty(true);setPreview(null);setNotice("");
   }
   function addNode(kind: WorkflowNodeKind) {
     if (!edited || !source || busy || edited.nodes.length >= 100 || edited.edges.length >= 300) return;
@@ -274,6 +280,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
+              {node.kind==="condition"&&<WorkflowConditionEditor key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
               {node.kind==="agent"&&<label className="wf-agent-picker">Agent associé<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">Non attribué</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>Agent indisponible</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
           </ol>
