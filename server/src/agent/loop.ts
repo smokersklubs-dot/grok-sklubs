@@ -9,7 +9,7 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { requestedPages, trackPages, readInstructions, checkReadReport } from "./navigation.js";
+import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, requestedPages, trackPages, readInstructions, checkReadReport } from "./navigation.js";
 import { directCpuCommand, cpuReceipt, cpuPageBatch } from "./cpucommand.js";
 import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
@@ -664,10 +664,17 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // forever. It stops the turn through the same path as "Stop", with its own reason (told apart below).
         const limit = config.engineTurnTimeoutMs;
         const timer = limit > 0 ? setTimeout(() => controller.abort(new EngineTimeout(limit)), limit) : null;
+        let navBack: ReturnType<typeof startPages> = null;
         if (!extra.length && !turn.engineCaller && !goalRound && !depth && !bot.parentId && planModeOn(bot.id, thread) === null &&
-            turn.builtin.has("page_read") && turn.builtin.has("browser_open") && !bot.disabledTools.includes("web"))
-          trackPages(turn, requestedPages(trigger));
-        const linkNote = userLinkHint(turn, trigger) + readInstructions(turn); // a link the user typed is opened on the bot's own screen (links.ts)
+            turn.builtin.has("page_read") && turn.builtin.has("browser_open") && !bot.disabledTools.includes("web")) {
+          // navigation.ts: a request cut off by a crash keeps the pages it already read; an exploration request is allowed here only
+          navBack = startPages(turn, trigger, { discover: true });
+          if (navBack) noteResumed(turn, navBack);
+        }
+        // After a crash the opening hint ("open the links the user typed") would send the bot back to pages already read.
+        const readNote = readContext(turn);
+        if (readNote) turn.tainted = true; // page text from a past read is outside content, whatever carries it
+        const linkNote = (navBack ? "" : userLinkHint(turn, trigger)) + readInstructions(turn) + readNote; // a link the user typed is opened on the bot's own screen (links.ts)
         const prompt = note + (heard ? heard + "\n" : "") + inThread + goalLine + words + (linkNote ? `\n\n${linkNote}` : "") + forced + extraText(extra);
         let outcome: EngineOutcome | null = null;
         let thrown: unknown = null;
@@ -815,6 +822,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     }
     if (!stopped && !isHostedStop(err) && !isPlanLimit(err)) console.error(`[turn ${bot.name}]`, err);
   } finally {
+    if (turn) forgetPages(turn); // the turn is over (done, failed or stopped): its navigation checkpoint is not for a later crash
     endWatch(watch); if (turnOk && turn) { noteTurnOk(bot, turn.modelRef, thread); if (!wasAtLimit(turn) && !paused.get(botId)) endAuto(botId, thread); } // L72: the work is over, the grant too
     try { captureTurn(bot,thread,turnSince,!!failed,trigger.kind==="system"?trigger.scheduledTask:undefined); } catch { console.warn("Task history unavailable"); }
     turnEnded(bot, snapBase, thread); closeRoutineThread(bot, thread, { said: turn?.lastText ?? "", failed: failed || (turn ? "" : "not started"), waiting: !!paused.get(botId) });
@@ -1644,6 +1652,7 @@ export function urlsIn(s: string): string[] {
 
 /** After a restart, bots whose turn was cut off pick their work back up — carefully if they had already acted. */
 export function recoverInterruptedTurns() {
+  purgeExpiredPages(); // navigation checkpoints past their lifetime go before any recovery looks at them
   // Queue rows this process does not hold: what was queued or running when the server stopped.
   const left = botQueue.unfinished().filter((r) => !liveJobs.has(r.id));
   const cutOff = new Set<string>(); migratePausedLanes();

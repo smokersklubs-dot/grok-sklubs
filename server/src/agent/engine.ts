@@ -1,5 +1,5 @@
 import { missingDeliveries, receiptText } from "./receipt.js";
-import { checkReadReport, readInstructions, remainingPages } from "./navigation.js";
+import { checkReadReport, exploring, readInstructions, remainingPages } from "./navigation.js";
 import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
@@ -855,7 +855,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
-    "--tools", tools, // L64: without WebFetch once the bot's browser is ready (enginetools.ts)
+    "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
     "--strict-mcp-config", "--mcp-config", "/root/.sklubot/mcp.json",
     "--append-system-prompt-file", "/root/.sklubot/engine-prompt.md",
     ...(model && model !== "default" ? ["--model", model] : []),
@@ -970,7 +970,12 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     "--json", "--skip-git-repo-check",
     ...personalCodexArgs(bot),
     // As above: the computer itself is the sandbox.
-    "--dangerously-bypass-approvals-and-sandbox",
+    ...(exploring(turn) ? [
+      "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
+      "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
+      "-c", 'web_search="disabled"', "-c", 'mcp_servers.sklubot.tools.browser_open.approval_mode="approve"',
+      "-c", 'mcp_servers.sklubot.tools.page_read.approval_mode="approve"',
+    ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,
     "-c", 'mcp_servers.sklubot.bearer_token_env_var="SKLUBOT_MCP_TOKEN"',
     "-c", `mcp_servers.sklubot.tool_timeout_sec=${TOOL_TIMEOUT_MS / 1000}`,

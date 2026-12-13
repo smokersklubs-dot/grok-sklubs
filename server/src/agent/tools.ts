@@ -1,4 +1,4 @@
-import { recordPage } from "./navigation.js";
+import { recordPage, discoverFrom, explorationAllows } from "./navigation.js";
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { creativeGameProductionTools } from "./creative-game-production-tools.js";
 import { creativeExplorationTools } from "./creative-exploration-tools.js";
@@ -182,8 +182,12 @@ const screenTools: BuiltinTool[] = [
     activity: "reading", label: "Reading the page", outside: true, parallel: true,
     run: async (_a, c) => {
       const p = await screen.read(c.bot.id, c.user.id);
+      if (c.turn && !explorationAllows(c.turn, "browser_open", p.url.split("#")[0]))
+        return { content: "The active tab is not one of the remaining pages.", isError: true };
       recordPage(c.turn, p.url, p.text);
-      return { content: `${p.title}\n${p.url}${tabLine(p)}\n\n${await spillIfLong(c, p.text, 40_000)}`, summary: clip(p.title || p.url, 80) };
+      // Exploration request (navigation.ts): the links of the source page come from its real document, once.
+      const followed = await discoverFrom(c.turn, p.url, () => screen.pageLinks(c.bot.id, c.user.id, p.url));
+      return { content: `${p.title}\n${p.url}${tabLine(p)}\n\n${await spillIfLong(c, p.text, 40_000)}${followed}`, summary: clip(p.title || p.url, 80) };
     },
   }),
   tool("screen_click", "Click at a position on the screen. Take a screenshot first so the coordinates are current.",
