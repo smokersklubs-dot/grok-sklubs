@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { createDesign, getDesign, GraphicDocError, listDesigns, removeDesign, saveDesign } from "./graphicdocs.js";
+import { createDesign, getDesign, GraphicDocError, listDesigns, removeDesign, saveDesign, setDesignBots } from "./graphicdocs.js";
 import { fail } from "./routeinput.js";
 import type { UserRecord } from "./store.js";
 
@@ -19,5 +19,6 @@ export function registerGraphicDocRoutes(api: Hono<E>) {
   api.post("/designs", async (c) => { const b = await body(c); return guard(() => ({ design: createDesign(uid(c), b) }), c); });
   api.get("/designs/:id", (c) => guard(() => ({ design: getDesign(uid(c), c.req.param("id")) }), c));
   api.put("/designs/:id", async (c) => { const b = await body(c); return guard(() => ({ design: saveDesign(uid(c), c.req.param("id"), b) }), c); });
+  api.put("/designs/:id/bots", async (c) => { const b = await body(c); return guard(() => ({ design: setDesignBots(uid(c), c.req.param("id"), b.bots) }), c); });
   api.delete("/designs/:id", (c) => (removeDesign(uid(c), c.req.param("id")) ? c.json({ ok: true }) : fail(404, "Design not found")));
 }

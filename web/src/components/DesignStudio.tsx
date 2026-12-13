@@ -3,6 +3,7 @@ import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transform
 import type Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
+import { useStore } from "../store";
 import { apply, assertDoc, commit, createDoc, history, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer } from "../lib/creative-graphics/document";
 import { snapGraphic } from "../lib/creative-graphics/snap";
 import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
@@ -36,13 +37,18 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const doc = h.present;
   const load = useCallback((d: GraphicDoc) => { const n = history(d); hr.current = n; setH(n); setSel(null); setZoom(1); }, []);
   const sync = useDesignSync(doc, load);
+  const botMap = useStore((s) => s.bots);
+  const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
+  const info = sync.list.find((d) => d.id === sync.currentId);
+  const granted = info?.bots ?? [];
+  const botName = (id: string) => botMap[id]?.name ?? t("design.aCompanion");
   const [armed, setArmed] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
   const [error, setError] = useState("");
   const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 600, h: 600 });
-  const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props">("layers");
+  const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team">("layers");
   const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -176,8 +182,19 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             <div className="ds-tabs" role="group" aria-label={t("design.panel")}>
               <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{t("design.layers")} <em>{doc.layers.length}</em></button>
               <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur}>{t("design.style")}</button>
+              <button aria-pressed={tab === "team"} className={tab === "team" ? "on" : ""} onClick={() => setTab("team")}>{t("design.team")}</button>
             </div>
-            {tab === "layers" || !cur ? (
+            {tab === "team" ? (
+              <div className="ds-team" data-testid="design-team">
+                <p className="ds-hint">{sync.currentId ? t("design.teamHint") : t("design.teamSaveFirst")}</p>
+                {sync.currentId && myBots.length === 0 && <p className="ds-hint">{t("design.teamNone")}</p>}
+                {sync.currentId && myBots.map((b) => {
+                  const on = granted.includes(b.id);
+                  return <label key={b.id} className="ds-grant"><input type="checkbox" checked={on} onChange={() => void sync.share(on ? granted.filter((x) => x !== b.id) : [...granted, b.id])} /><span>{b.name}</span></label>;
+                })}
+                {sync.currentId && info?.updatedBy?.startsWith("bot:") && <p className="ds-hint">{t("design.lastEditBy", { name: botName(info.updatedBy.slice(4)) })}</p>}
+              </div>
+            ) : tab === "layers" || !cur ? (
               <ul className="ds-layers">
                 {layers.map((l) => (
                   <li key={l.id} className={l.id === sel ? "on" : ""}>

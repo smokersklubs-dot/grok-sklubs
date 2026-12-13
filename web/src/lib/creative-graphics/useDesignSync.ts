@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api";
 import { createDoc, type GraphicDoc } from "./document";
 
-export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; updatedAt: number }
+export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; updatedAt: number; /** Companions the owner allowed on this design. */ bots?: string[]; /** "owner" or "bot:<id>": who made the last change. */ updatedBy?: string }
 interface Full extends DesignInfo { doc: GraphicDoc }
 /** local: nothing on the server yet · saving · saved · conflict: someone saved a newer version · offline: the server did not answer */
 export type SyncStatus = "loading" | "local" | "saving" | "saved" | "conflict" | "offline";
@@ -78,6 +78,11 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
     return () => clearTimeout(t);
   }, [doc, title, status, save]);
 
+  /** Per-project grant: which of the owner's companions may read and edit the open design. */
+  const share = useCallback(async (ids: string[]) => {
+    if (!cur.current) return;
+    try { await api("PUT", `/designs/${encodeURIComponent(cur.current.id)}/bots`, { bots: ids }); await refresh(); } catch { setStatus("offline"); }
+  }, [refresh]);
   const fresh = useCallback(() => { cur.current = null; baseline.current = null; titleSent.current = ""; setTitleState(""); const d = createDoc(1080, 1080, "var(--bot-blanc-perle)"); onLoad(d); setStatus("local"); }, [onLoad]);
   const reload = useCallback(() => { if (cur.current) void open(cur.current.id); }, [open]);
   /** Conflict, second choice: keep what is on screen as a new design and leave the other version as it is. */
@@ -90,5 +95,5 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
     try { await api("DELETE", `/designs/${encodeURIComponent(cur.current.id)}`); await refresh(); fresh(); } catch { setStatus("offline"); }
   }, [fresh, refresh]);
 
-  return { list, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, currentId: cur.current?.id ?? "" };
+  return { share, list, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, currentId: cur.current?.id ?? "" };
 }
