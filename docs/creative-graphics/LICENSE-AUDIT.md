@@ -34,3 +34,12 @@ Dans les deux cas : supprimer ou remplacer la dépendance AGPL et ne livrer que 
   - 48 illustrations et 16 sons : générés par script en interne, annoncés CC0/clean-room ;
   - 42 photos « libres de droits » : **générées par IA** — statut de droit d'auteur incertain, à remplacer ou retirer pour la V1 ;
   - 366 modèles et 369 polices Google : droits modèle par modèle et police par police à contrôler (OFL/Apache).
+
+## Suite — page « Licences » (2026-12-13)
+- **Fait et testé hors ligne + navigateur :** page « Licences » dans le Design Studio (lien en pied d'éditeur) : propriétaire SKLUBS,
+  avis et texte MIT complets de Canvix (fonctions d'aimantation reprises), Konva et react-konva. Textes verbatim dans
+  `web/src/lib/creative-graphics/vendor/{canvix,konva,react-konva}/LICENSE`. Test `web/scripts/cg01-licences.test.mjs` (4) :
+  textes + titulaires de copyright présents, moteurs installés en MIT, aucune licence GPL parmi les dépendances **directes** du web.
+- **Toujours NON fait :** dépendances transitives, retrait/remplacement des 42 photos générées par IA, droits des modèles et polices.
+  Les polices et images de l'éditeur SKLUBS ne sont pas encore auditées : la page le dit, elle ne les déclare pas libres.
+- Ce n'est pas un avis juridique.

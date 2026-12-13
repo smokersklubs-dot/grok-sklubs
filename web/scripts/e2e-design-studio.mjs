@@ -111,6 +111,20 @@ try {
     await q.keyboard.press("Control+z"); await q.waitForTimeout(900);
     const du = await doc(q); check("one undo restores the original image layer", du.layers.length === n0 && du.layers.some((l) => l.type === "image" && !l.provenance?.note));
   }
+  // Licences page: reachable from the footer, shows the verbatim notices, back returns to the editor
+  {
+    await q.getByRole("button", { name: "Licences" }).click();
+    const lp = q.getByTestId("design-licences"); await lp.waitFor();
+    const txt = await lp.innerText();
+    check("Licences page names SKLUBS as owner and lists Canvix, Konva, react-konva", /propriété de SKLUBS/.test(txt) && ["Canvix", "Konva", "react-konva"].every((n) => txt.includes(n)));
+    check("Licences page carries the upstream copyright holders", /Ashiq Hussain Mir/.test(txt) && /Anton Lavrenov/.test(txt));
+    await lp.locator("details summary").first().click();
+    check("full MIT text is readable", /Permission is hereby granted/.test(await lp.locator("pre").first().innerText()));
+    check("editor canvas is replaced by the page, not stacked", !(await q.locator('[data-testid="design-studio"] canvas').first().isVisible()));
+    await q.screenshot({ path: join(OUT, "design-studio-licences.png") });
+    await lp.getByRole("button", { name: "Retour à l’éditeur" }).click();
+    check("back returns to the editor with the document intact", await q.locator('[data-testid="design-studio"] canvas').first().isVisible() && (await doc(q)).layers.length > 0);
+  }
   const fmt = q.getByLabel("Format de la page"); await fmt.selectOption("1080x1920"); await q.waitForTimeout(900);
   const d4 = await doc(q); check("format change to story 1080x1920", d4.width === 1080 && d4.height === 1920);
   await c3.close();

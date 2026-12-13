@@ -4,6 +4,7 @@ import type Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
+import { DesignLicences } from "./DesignLicences";
 import { apply, assertDoc, commit, createDoc, history, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer } from "../lib/creative-graphics/document";
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
 import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
@@ -47,7 +48,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const [armed, setArmed] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(""), [licences, setLicences] = useState(false);
   const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
   const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 600, h: 600 });
@@ -158,6 +159,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
           </div>
         )}
         {error && <div className="ds-err" role="alert">{ERR.find(([r]) => r.test(error)) ? t(ERR.find(([r]) => r.test(error))![1] as never) : error}</div>}
+        {licences ? <DesignLicences onBack={() => setLicences(false)} /> : <>
         <div className="ds-body">
           <nav className="ds-rail" role="toolbar" aria-label={t("design.tools")}>
             {tool("text", t("design.text"), addText)}
@@ -259,7 +261,8 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             )}
           </aside>
         </div>
-        <div className="ds-foot">{doc.width}×{doc.height} px · r{doc.revision} · {t("design.ctrlZUndoDelRemove")}</div>
+        <div className="ds-foot">{doc.width}×{doc.height} px · r{doc.revision} · {t("design.ctrlZUndoDelRemove")} · <button className="ds-link" onClick={() => setLicences(true)}>{t("design.licences")}</button></div>
+        </>}
       </div>
     </Modal>
   );
