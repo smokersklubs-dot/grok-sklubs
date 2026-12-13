@@ -156,7 +156,7 @@ function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; a
     case "knowledge": return <KnowledgeView />;
     case "workflows": return <Suspense fallback={null}><WorkflowStudio /></Suspense>; // Automatisations (WF01): its own chunk
     case "social": return <Suspense fallback={null}><SocialStudio /></Suspense>; // Social Studio (SM01): its own chunk
-    case "design": return <Suspense fallback={null}><DesignStudio /></Suspense>; // Design Studio (components/design/DesignStudio.tsx): its own chunk
+    case "design": return <div className="main dest-page ds-main"><Suspense fallback={null}><DesignStudio /></Suspense></div>; // Design Studio (components/design/DesignStudio.tsx): its own chunk, in the main column
     case "studio3d": case "developer": return <StudioHub studio={view === "studio3d" ? "game3d" : view} />; // Production studios without a module of their own yet (StudioHub.tsx)
     case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
     case "announcements": return author ? <AnnouncementsView /> : <HomeView />;
