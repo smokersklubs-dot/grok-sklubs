@@ -166,3 +166,38 @@ test("video_studio_edit: one version per call, stale versions refused, invalid r
   const catalog = JSON.parse(String((await studioCatalogTool.run({ category: "data" }, context)).content));
   assert.ok(catalog.presets.length >= 4 && catalog.presets.every((p: { category: string }) => p.category === "data"));
 });
+
+test("delete with ripple closes the gap like the editor; subtitle cues can be corrected and removed", () => {
+  const film = {
+    ...base, scenes: [3, 2, 3].map(seconds => ({ text: "", seconds, style: "capture", media: "" })),
+    captions: [{ start: 0.5, end: 1.5, text: "Un" }, { start: 3.2, end: 4.2, text: "Deux" }, { start: 5.5, end: 6.5, text: "Trois" }],
+    markers: [1, 4, 6], layers: [{ id: "t", kind: "text", start: 5.2, length: 2, text: "Fin" }],
+  };
+  const plain = applyOps(structuredClone(film) as never, [{ op: "delete", id: "shot-2" }], ids).story;
+  assert.equal(plain.scenes.length, 2);
+  assert.deepEqual(plain.captions, film.captions, "without ripple, everything laid over the shots stays where it was");
+  const { story, done } = applyOps(structuredClone(film) as never, [{ op: "delete", id: "shot-2", ripple: true }], ids);
+  assert.match(done[0], /closed the gap/);
+  assert.deepEqual(story.captions!.map(c => [c.text, c.start, c.end]), [["Un", 0.5, 1.5], ["Trois", 3.5, 4.5]]);
+  assert.deepEqual(story.markers, [1, 3, 4]);
+  assert.equal(story.layers![0].start, 3.2);
+  assert.ok(storyFor(bot.id, story), "the rippled film is valid");
+
+  const fixed = applyOps(structuredClone(film) as never, [{ op: "caption_set", index: 2, text: "Deux !", end: 4.5 }], ids).story;
+  assert.deepEqual(fixed.captions![1], { start: 3.2, end: 4.5, text: "Deux !" });
+  assert.equal(applyOps(structuredClone(film) as never, [{ op: "caption_delete", index: 1 }], ids).story.captions!.length, 2);
+  assert.throws(() => applyOps(structuredClone(film) as never, [{ op: "caption_set", index: 9, text: "x" }], ids), OpError);
+  assert.throws(() => applyOps(structuredClone(film) as never, [{ op: "caption_set", index: 1, text: " " }], ids), OpError);
+});
+
+test("captions_import reads SRT and VTT and refuses cues that overlap or leave the film", () => {
+  const film = { ...base, scenes: [{ text: "", seconds: 8, style: "capture", media: "" }] };
+  const srt = "1\n00:00:01,000 --> 00:00:03,500\nBonjour\n\n2\n00:00:04,000 --> 00:00:06,250\n<i>Le</i> monde\nentier\n";
+  const imported = applyOps(structuredClone(film) as never, [{ op: "captions_import", text: srt }], ids).story;
+  assert.deepEqual(imported.captions, [{ start: 1, end: 3.5, text: "Bonjour" }, { start: 4, end: 6.25, text: "Le monde entier" }]);
+  assert.ok(storyFor(bot.id, imported));
+  const vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nUn\n\n00:02.500 --> 00:03.000\nDeux\n";
+  assert.equal(applyOps(structuredClone(film) as never, [{ op: "captions_import", text: vtt }], ids).story.captions!.length, 2);
+  for (const bad of ["rien", "00:00:01,000 --> 00:00:03,000\nA\n\n00:00:02,000 --> 00:00:04,000\nB", "00:00:07,000 --> 00:00:09,000\nHors film"])
+    assert.throws(() => applyOps(structuredClone(film) as never, [{ op: "captions_import", text: bad }], ids), OpError, bad);
+});

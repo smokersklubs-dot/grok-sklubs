@@ -5,17 +5,17 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 ## Ce que cette matrice affirme et n'affirme pas
 
 - « Existant qualifié » signifie : code, accès par l'interface ou par un bot, et un test automatisé hors ligne qui passe. Cela ne couvre ni la fluidité sur téléphone, ni la fidélité d'un export réel, ni un modèle réel.
-- Aucun outil n'a été vérifié sur un appareil iOS ou Android. Le test d'export réel (Chromium, FFmpeg) est ignoré tant que le module Python websocket manque.
+- Aucun outil n'a été vérifié sur un appareil iOS ou Android. Seul l'export MP4 a été rejoué avec FFmpeg et Chromium réels (test `studio-pipeline-e2e`) ; HyperFrames et les techniques d'animation ne l'ont pas été.
 - Le catalogue cible n'a pas été gonflé : une capacité sans implémentation trouvée est « manquante », pas planifiée comme faite.
 
 ## Synthèse
 
 | N° | Famille | existant qualifié | existant à raccorder | incomplet | manquant | matériel incompatible | Total |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | Montage vidéo | 6 | 4 | 2 | 5 | 0 | 17 |
-| 2 | Audio et musique | 5 | 6 | 2 | 4 | 1 | 18 |
+| 1 | Montage vidéo | 7 | 4 | 1 | 5 | 0 | 17 |
+| 2 | Audio et musique | 6 | 5 | 2 | 4 | 1 | 18 |
 | 3 | Texte et typographie | 4 | 3 | 0 | 4 | 0 | 11 |
-| 4 | Légendes et sous-titres | 1 | 4 | 1 | 3 | 0 | 9 |
+| 4 | Légendes et sous-titres | 2 | 3 | 1 | 3 | 0 | 9 |
 | 5 | Effets visuels | 3 | 0 | 0 | 4 | 0 | 7 |
 | 6 | Transitions | 1 | 0 | 1 | 2 | 0 | 4 |
 | 7 | Étalonnage professionnel | 1 | 1 | 0 | 13 | 0 | 15 |
@@ -40,9 +40,9 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | 26 | Identité de marque | 1 | 0 | 1 | 0 | 0 | 2 |
 | 27 | Assistant réalisateur | 1 | 1 | 0 | 1 | 0 | 3 |
 | 28 | Gestion des projets | 1 | 2 | 0 | 1 | 0 | 4 |
-| 29 | Export professionnel | 0 | 3 | 0 | 1 | 0 | 4 |
+| 29 | Export professionnel | 1 | 2 | 0 | 1 | 0 | 4 |
 | 30 | Réseaux sociaux | 0 | 2 | 0 | 1 | 0 | 3 |
-| | **Total** | **47** | **41** | **10** | **57** | **9** | **164** |
+| | **Total** | **51** | **38** | **9** | **57** | **9** | **164** |
 
 ## Correspondance avec les commandes illustratives
 
@@ -69,7 +69,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Dupliquer (`f01.duplicate`) | existant qualifié | P0 | `video_studio_edit:duplicate` | `studioTimelineEdit.ts`, `studioops.ts` | `StudioPhoneBar.tsx` | `studio-motion.test.ts` | — |
 | Supprimer (`f01.delete`) | existant qualifié | P0 | `video_studio_edit:delete` | `studioTimelineEdit.ts`, `studioops.ts` | `StudioPhoneBar.tsx` | `studio-motion.test.ts` | — |
 | Remplacer le média d'un plan (`f01.replace-media`) | existant à raccorder | P0 | `video_studio_edit:update` | `studioops.ts` | `StudioShotPanel.tsx` | — | à faire : test |
-| Suppression avec raccord (ripple) (`f01.ripple-delete`) | incomplet | P0 | — | `studioTimelineEdit.ts` | `StudioTimeline.tsx` | — | à faire : bot, test. removeMany(ripple) existe côté interface ; aucune option ripple dans l'opération bot delete. |
+| Suppression avec raccord (ripple) (`f01.ripple-delete`) | existant qualifié | P0 | `video_studio_edit:delete` | `studioTimelineEdit.ts`, `studioops.ts` | `StudioTimeline.tsx` | `studio-motion.test.ts` | Même règle côté éditeur et côté bot (avant reste, dedans se replie, après recule) : calques, sous-titres, mots, repères, musique. |
 | Magnétisme (aimant sur coupes, tête de lecture, temps forts) (`f01.magnet`) | existant à raccorder | P0 | — | `studioTimelineOps.ts` | `StudioTimeline.tsx` | — | à faire : bot, test. Aide de manipulation : pas de commande bot utile. |
 | Sélection multiple (`f01.multi-select`) | existant à raccorder | P0 | `video_studio_edit:batch` | `studioTimelineEdit.ts` | `StudioTimeline.tsx` | — | à faire : test |
 | Grouper / dégrouper (`f01.group`) | existant qualifié | P1 | `video_studio_edit:break_apart` | `studioops.ts`, `studiolayers.ts` | — | `studio-motion.test.ts` | Calques d'animation uniquement (type group) ; pas de groupe de clips vidéo. |
@@ -91,7 +91,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Fondu entrant et sortant du mixage général (`f02.mix-fade`) | existant à raccorder | P0 | — | `studioAudio.ts` | `StudioSoundSettings.tsx` | — | à faire : bot, test |
 | Atténuation sous les voix (`f02.ducking`) | existant qualifié | P0 | `video_studio_plan` | `studioducking.ts` | `StudioDucking.tsx` | `studio-features.test.ts` | — |
 | Réduction du bruit de la voix (`f02.noise-reduction`) | existant à raccorder | P0 | — | `studioclean.ts` | `StudioSoundSettings.tsx` | — | à faire : bot, audio-réel. calcul : cpu (FFmpeg, bureau Linux du bot). Tâche d'arrière-plan ; aucune commande bot directe. |
-| Normalisation sonore (LUFS / crête) (`f02.loudness`) | existant à raccorder | P0 | `video_studio_render` | `studioplatforms.ts` | — | `studio-features.test.ts` | à faire : export-réel. Passe loudnorm à l'export ; le test d'export réel est ignoré dans cet environnement. |
+| Normalisation sonore (LUFS / crête) (`f02.loudness`) | existant qualifié | P0 | `video_studio_render` | `studioplatforms.ts` | — | `studio-features.test.ts`, `studio-pipeline-e2e.test.ts` | Passe loudnorm ; export réel TikTok et YouTube rejoué à −14 LUFS (FFmpeg réel, 13 déc. 2026). |
 | Mixage multipiste (`f02.multitrack`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `studioclips.ts`, `studioAudio.ts` | `StudioTimeline.tsx` | `studio-features.test.ts` | — |
 | Synchronisation sur le rythme (`f02.beat-sync`) | existant qualifié | P0 | `video_studio_audio_rhythm` | `studiorhythm.ts`, `studiopresets.ts` | — | `studio-presets.test.ts`, `studio-pacing.test.ts` | — |
 | Voix off par réplique (prises, solo) (`f02.voice-takes`) | existant à raccorder | P0 | — | `studioretakes.ts` | `StudioSpeech.tsx` | `studio-features.test.ts` | à faire : bot |
@@ -127,8 +127,8 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Transcription automatique (Whisper local) (`f04.transcribe`) | existant qualifié | P0 | `video_studio_from_rush` | `studiorush.ts`, `studiocaptions.ts` | — | `studio-rush-captions.test.ts` | — |
 | Sous-titres mot par mot animés (`f04.word-captions`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts`, `studioWordCaptions.ts` | `StudioWordCaptions.tsx` | `studio-features.test.ts` | à faire : export-réel |
 | Styles dynamiques (look, couleur, accent, emplacement, emoji) (`f04.caption-styles`) | existant à raccorder | P0 | `video_studio_edit:captions` | `studiowords.ts` | — | — | à faire : test |
-| Correction du texte et des repères (`f04.caption-edit`) | existant à raccorder | P0 | — | `studioSubtitles.ts` | `StudioSubtitles.tsx` | — | à faire : bot, test |
-| Import / export SRT et VTT (`f04.srt-vtt`) | incomplet | P0 | — | `studioSubtitles.ts` | `StudioSubtitles.tsx` | — | à faire : bot, test, import. Export seulement ; l'import n'est pas constaté. |
+| Correction du texte et des repères (`f04.caption-edit`) | existant qualifié | P0 | `video_studio_edit:caption_set`, `video_studio_edit:caption_delete` | `studioSubtitles.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | — |
+| Import / export SRT et VTT (`f04.srt-vtt`) | incomplet | P0 | `video_studio_edit:captions_import` | `studioSubtitles.ts`, `studioops.ts` | `StudioSubtitles.tsx` | `studio-motion.test.ts` | à faire : ui, test. Import SRT/VTT par le bot, testé ; export dans l'interface, sans test ; pas de bouton d'import dans l'interface. |
 | Sous-titres incrustés à l'export (`f04.burn-in`) | existant à raccorder | P0 | `video_studio_render` | `studiomp4.ts` | — | — | à faire : export-réel |
 | Traduction multilingue des sous-titres (`f04.translate`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Identification des intervenants (`f04.speaker-id`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
@@ -360,8 +360,8 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Export MP4 H.264/AAC, file persistante (`f29.mp4-export`) | existant à raccorder | P0 | `video_studio_render`, `video_studio_render_status` | `studiomp4.ts`, `studioqueue.ts` | `StudioMp4.tsx` | `studio-jobs.test.ts` | à faire : export-réel. Test d'export réel ignoré ici (module websocket Python absent) : fidélité non rejouée. |
-| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant à raccorder | P0 | — | `studioplatforms.ts` | `StudioExportPreset.tsx` | — | à faire : export-réel, bot |
+| Export MP4 H.264/AAC, file persistante (`f29.mp4-export`) | existant qualifié | P0 | `video_studio_render`, `video_studio_render_status` | `studiomp4.ts`, `studioqueue.ts` | `StudioMp4.tsx` | `studio-jobs.test.ts`, `studio-pipeline-e2e.test.ts` | Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil. |
+| Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant à raccorder | P0 | — | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts` | à faire : bot |
 | Export multi-formats (`f29.multi-export`) | existant à raccorder | P0 | — | `studiomultiexport.ts` | `StudioMultiExport.tsx` | `studio-jobs.test.ts` | à faire : export-réel, bot |
 | Résolution, FPS, débit, codec libres (`f29.custom-encode`) | manquant | P1 | — | — | — | — | Réglages fixes par plateforme. |
 

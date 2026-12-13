@@ -58,7 +58,7 @@ export function matrix(doc) {
     "Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-TOOLS-MASTER.json](VIDEO-TOOLS-MASTER.json). Ne pas l'éditer à la main.", "",
     "## Ce que cette matrice affirme et n'affirme pas", "",
     "- « Existant qualifié » signifie : code, accès par l'interface ou par un bot, et un test automatisé hors ligne qui passe. Cela ne couvre ni la fluidité sur téléphone, ni la fidélité d'un export réel, ni un modèle réel.",
-    "- Aucun outil n'a été vérifié sur un appareil iOS ou Android. Le test d'export réel (Chromium, FFmpeg) est ignoré tant que le module Python websocket manque.",
+    "- Aucun outil n'a été vérifié sur un appareil iOS ou Android. Seul l'export MP4 a été rejoué avec FFmpeg et Chromium réels (test `studio-pipeline-e2e`) ; HyperFrames et les techniques d'animation ne l'ont pas été.",
     "- Le catalogue cible n'a pas été gonflé : une capacité sans implémentation trouvée est « manquante », pas planifiée comme faite.", "",
     "## Synthèse", "", `| N° | Famille | ${Object.values(label).join(" | ")} | Total |`, `| --- | --- | ${Object.keys(label).map(() => "---:").join(" | ")} | ---: |`];
   const total = Object.keys(label).map(() => 0);

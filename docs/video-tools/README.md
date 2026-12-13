@@ -5,9 +5,9 @@ Audit des 30 familles d'outils demandées, fait sur le code de la branche, sans 
 ## Constat
 
 - 164 outils et opérations relevés, sans gonfler le total. Les « environ 300 » du cahier des charges ne sont pas atteints : le surplus aurait été du remplissage.
-- 47 existants qualifiés (code, accès, test hors ligne), 41 à raccorder, 10 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
-- Tests exécutés pour cet audit : les 19 fichiers `server/test/studio-*`, `ai-video-label` et `social-studio` donnent 101 réussites et 1 test ignoré. Le test ignoré est l'export MP4 réel (module Python websocket absent) : **la fidélité de l'export n'est pas qualifiée**.
-- Non vérifié : fluidité et zones de sécurité sur iOS/Android, modèles réels (génération, Wan2GP), isolation des comptes rejouée.
+- 51 existants qualifiés (code, accès, test hors ligne), 38 à raccorder, 9 incomplets, 57 manquants, 9 qui exigent un GPU ou un modèle.
+- Tests exécutés (13 décembre 2026) : les 19 fichiers `server/test/studio-*`, `ai-video-label` et `social-studio` donnent 101 réussites et 1 ignoré ; après installation du module Python `websocket`, l'export réel (`studio-pipeline-e2e`, FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s, −14 LUFS, couverture) passe sans test ignoré. Après les raccordements ci-dessous, `studio-motion` compte 6 tests réussis.
+- Non vérifié : l'export de HyperFrames et des techniques d'animation, la fluidité et zones de sécurité sur iOS/Android, modèles réels (génération, Wan2GP), isolation des comptes rejouée.
 
 ## Ce qui est déjà conforme à l'architecture des maquettes
 
@@ -25,12 +25,16 @@ Audit des 30 familles d'outils demandées, fait sur le code de la branche, sans 
 
 Les cinq captures CapCut ne sont pas parvenues. Seule la barre inférieure contextuelle actuelle (`StudioPhoneBar.tsx` : ajouter sans sélection, agir sur l'élément sélectionné) est constatée. La barre défilante à 15 entrées et les sous-menus à aperçu immédiat sont du travail d'interface P0 qui reste à faire.
 
-## Ordre de raccordement proposé (P0)
+## Raccordements P0 faits
 
-1. Commandes bot manquantes pour des outils déjà visibles : correction des sous-titres, contrôle qualité, annulation, bibliothèque de médias, préréglages d'export.
-2. Qualifier l'export réel : installer le module Python websocket et rejouer le test ignoré.
-3. Tests des outils sans test : remplacement de média, aimant, sélection multiple, fondus du mixage, sous-titres SRT/VTT.
-4. Lacunes P0 : suppression avec raccord côté bot, extraction audio en piste, voix off au micro, import SRT.
-5. Interface mobile : barre défilante et sous-menus, une fois les captures de référence reçues.
+- `video_studio_edit` : `delete` accepte `ripple: true` (suppression avec raccord, même règle que l'éditeur), et trois opérations de sous-titres : `caption_set`, `caption_delete`, `captions_import` (SRT ou VTT). Tests dans `server/test/studio-motion.test.ts`.
+- Export MP4 et normalisation sonore : qualifiés hors appareil par le test d'export réel.
+
+## Reste à faire (P0)
+
+1. Commandes bot pour des outils déjà visibles : contrôle qualité, annulation, bibliothèque de médias, préréglages d'export.
+2. Tests des outils sans test : remplacement de média, aimant, sélection multiple, fondus du mixage, export SRT/VTT.
+3. Extraction audio en piste, voix off au micro, bouton d'import SRT dans l'interface.
+4. Interface mobile : barre défilante et sous-menus, une fois les captures de référence reçues.
 
 Ni fusion, ni déploiement, ni dépense n'ont eu lieu.

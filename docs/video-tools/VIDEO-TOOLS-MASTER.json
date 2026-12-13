@@ -270,26 +270,31 @@
    "id": "f01.ripple-delete",
    "family": 1,
    "name": "Suppression avec raccord (ripple)",
-   "state": "I",
+   "state": "Q",
    "engine": [
-    "web/src/lib/studioTimelineEdit.ts"
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioops.ts"
    ],
    "ui": [
     "web/src/components/StudioTimeline.tsx"
    ],
-   "bot": [],
-   "params": [],
-   "tests": [],
+   "bot": [
+    "video_studio_edit:delete"
+   ],
+   "params": [
+    "id",
+    "ripple"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "bot",
-    "test"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
-   "note": "removeMany(ripple) existe côté interface ; aucune option ripple dans l'opération bot delete."
+   "note": "Même règle côté éditeur et côté bot (avant reste, dedans se replie, après recule) : calques, sous-titres, mots, repères, musique."
   },
   {
    "id": "f01.magnet",
@@ -678,7 +683,7 @@
    "id": "f02.loudness",
    "family": 2,
    "name": "Normalisation sonore (LUFS / crête)",
-   "state": "R",
+   "state": "Q",
    "engine": [
     "server/src/studioplatforms.ts"
    ],
@@ -688,17 +693,16 @@
    ],
    "params": [],
    "tests": [
-    "server/test/studio-features.test.ts"
+    "server/test/studio-features.test.ts",
+    "server/test/studio-pipeline-e2e.test.ts"
    ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
    "undo": "une version, annulable",
-   "gaps": [
-    "export-réel"
-   ],
+   "gaps": [],
    "priority": "P0",
-   "note": "Passe loudnorm à l'export ; le test d'export réel est ignoré dans cet environnement."
+   "note": "Passe loudnorm ; export réel TikTok et YouTube rejoué à −14 LUFS (FFmpeg réel, 13 déc. 2026)."
   },
   {
    "id": "f02.multitrack",
@@ -1305,24 +1309,32 @@
    "id": "f04.caption-edit",
    "family": 4,
    "name": "Correction du texte et des repères",
-   "state": "R",
+   "state": "Q",
    "engine": [
-    "web/src/lib/studioSubtitles.ts"
+    "web/src/lib/studioSubtitles.ts",
+    "server/src/studioops.ts"
    ],
    "ui": [
     "web/src/components/StudioSubtitles.tsx"
    ],
-   "bot": [],
-   "params": [],
-   "tests": [],
+   "bot": [
+    "video_studio_edit:caption_set",
+    "video_studio_edit:caption_delete"
+   ],
+   "params": [
+    "index",
+    "text",
+    "start",
+    "end"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
-   "gaps": [
-    "bot",
-    "test"
-   ],
+   "undo": "une version, annulable",
+   "gaps": [],
    "priority": "P0",
    "note": ""
   },
@@ -1332,25 +1344,29 @@
    "name": "Import / export SRT et VTT",
    "state": "I",
    "engine": [
-    "web/src/lib/studioSubtitles.ts"
+    "web/src/lib/studioSubtitles.ts",
+    "server/src/studioops.ts"
    ],
    "ui": [
     "web/src/components/StudioSubtitles.tsx"
    ],
-   "bot": [],
+   "bot": [
+    "video_studio_edit:captions_import"
+   ],
    "params": [],
-   "tests": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
-   "undo": "n/a",
+   "undo": "une version, annulable",
    "gaps": [
-    "bot",
-    "test",
-    "import"
+    "ui",
+    "test"
    ],
    "priority": "P0",
-   "note": "Export seulement ; l'import n'est pas constaté."
+   "note": "Import SRT/VTT par le bot, testé ; export dans l'interface, sans test ; pas de bouton d'import dans l'interface."
   },
   {
    "id": "f04.burn-in",
@@ -3756,7 +3772,7 @@
    "id": "f29.mp4-export",
    "family": 29,
    "name": "Export MP4 H.264/AAC, file persistante",
-   "state": "R",
+   "state": "Q",
    "engine": [
     "server/src/studiomp4.ts",
     "server/src/studioqueue.ts"
@@ -3770,17 +3786,16 @@
    ],
    "params": [],
    "tests": [
-    "server/test/studio-jobs.test.ts"
+    "server/test/studio-jobs.test.ts",
+    "server/test/studio-pipeline-e2e.test.ts"
    ],
    "compute": "cpu",
    "deps": "FFmpeg, Chromium (bureau Linux)",
    "cost": "local, sans coût",
    "undo": "une version, annulable",
-   "gaps": [
-    "export-réel"
-   ],
+   "gaps": [],
    "priority": "P0",
-   "note": "Test d'export réel ignoré ici (module websocket Python absent) : fidélité non rejouée."
+   "note": "Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil."
   },
   {
    "id": "f29.platform-presets",
@@ -3795,13 +3810,14 @@
    ],
    "bot": [],
    "params": [],
-   "tests": [],
+   "tests": [
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
    "compute": "cpu",
    "deps": "code SKLUBOT",
    "cost": "local, sans coût",
    "undo": "n/a",
    "gaps": [
-    "export-réel",
     "bot"
    ],
    "priority": "P0",

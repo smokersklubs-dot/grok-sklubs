@@ -193,6 +193,43 @@ export function applyOps(story: StudioStory, ops: StudioOp[], newId: () => strin
   return { story: s, done };
 }
 
+/** Same rule as the editor's ripple delete (web studioTimelineEdit.ts): before [a, b] stays, inside collapses to a, after moves back. */
+function rippleOut(s: StudioStory, a: number, b: number) {
+  const f = (t: number) => r3(t < a ? t : t < b ? a : t - (b - a));
+  if (s.clips) s.clips = s.clips.map(c => c.start >= b ? { ...c, start: f(c.start) } : c);
+  if (s.captions) s.captions = s.captions.map(c => ({ ...c, start: f(c.start), end: f(c.end) })).filter(c => c.end - c.start >= 0.1 - 1e-9);
+  if (s.words) s.words = s.words.map(w => ({ ...w, start: f(w.start), end: f(w.end) })).filter(w => w.end > w.start);
+  if (s.markers) s.markers = [...new Set(s.markers.map(f))];
+  if (s.audio && s.offset >= b) s.offset = f(s.offset);
+  if (s.layers) {
+    const dropped = new Set<string>();
+    const moved = s.layers.map(l => {
+      if (l.parent) return l;
+      const start = f(l.start), end = f(l.start + l.length);
+      if (end - start < 0.1) { dropped.add(l.id); return l; }
+      return { ...l, start, length: r3(end - start) };
+    });
+    s.layers = moved.filter(l => !dropped.has(l.id) && !(l.parent && dropped.has(l.parent)));
+    if (!s.layers.length) delete s.layers;
+  }
+}
+
+/** SRT or VTT text to subtitle cues (seconds). Throws OpError with the line that cannot be read. */
+export function parseSubtitles(text: string): { start: number; end: number; text: string }[] {
+  const stamp = /(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/;
+  const secs = (h: string | undefined, m: string, sec: string, ms: string) => r3(Number(h ?? 0) * 3600 + Number(m) * 60 + Number(sec) + Number(ms.padEnd(3, "0")) / 1000);
+  const cues: { start: number; end: number; text: string }[] = [];
+  for (const block of text.replace(/\r/g, "").replace(/^\uFEFF/, "").split(/\n{2,}/)) {
+    const lines = block.split("\n").map(l => l.trim()).filter(Boolean), at = lines.findIndex(l => stamp.test(l));
+    if (at < 0) continue;
+    const m = stamp.exec(lines[at])!, body = lines.slice(at + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (!body) continue;
+    cues.push({ start: secs(m[1], m[2], m[3], m[4]), end: secs(m[5], m[6], m[7], m[8]), text: body });
+  }
+  if (!cues.length) fail("No subtitle found: pass SRT or VTT text with timestamps like 00:00:01,000 --> 00:00:03,500.");
+  return cues;
+}
+
 function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
   if (!o || typeof o !== "object" || typeof o.op !== "string") fail(`Each operation needs "op".`);
   switch (o.op) {
@@ -227,14 +264,18 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
     }
     case "delete": {
       const f = find(s, o.id);
-      if (f.kind === "shot") { if (s.scenes.length < 2) fail("A film keeps at least one shot."); s.scenes.splice(f.index, 1); }
+      if (f.kind === "shot") {
+        if (s.scenes.length < 2) fail("A film keeps at least one shot.");
+        if (o.ripple === true) rippleOut(s, shotStart(s, f.index), shotStart(s, f.index) + s.scenes[f.index].seconds);
+        s.scenes.splice(f.index, 1);
+      }
       else if (f.kind === "clip") s.clips = s.clips!.filter(c => c !== f.clip);
       else {
         const family = layerFamily(s.layers!, f.layer.id);
         s.layers = s.layers!.filter(l => !family.has(l.id));
         for (const l of s.layers) if (l.mask && family.has(l.mask)) { delete l.mask; delete l.maskInvert; }
       }
-      return `Deleted ${o.id}.`;
+      return `Deleted ${o.id}${o.ripple === true && f.kind === "shot" ? " and closed the gap" : ""}.`;
     }
     case "duplicate": {
       const f = find(s, o.id);
@@ -364,6 +405,36 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       }
       return `Restyled the captions: ${Object.keys(o.set ?? {}).join(", ")}.`;
     }
+    case "caption_set": {
+      // Correct a classic subtitle cue: text and/or its times (seconds of the film). Cues stay ordered and inside the film.
+      const i = Math.floor(num(o.index, "index")) - 1, cue = s.captions?.[i];
+      if (!cue) fail(`The film has ${s.captions?.length ?? 0} subtitle cue(s); "index" goes from 1.`);
+      const next = { ...cue, ...(typeof o.text === "string" ? { text: o.text } : {}), ...(o.start !== undefined ? { start: num(o.start, "start") } : {}), ...(o.end !== undefined ? { end: num(o.end, "end") } : {}) };
+      if (!next.text.trim() || next.text.length > 180) fail("A subtitle has 1 to 180 characters.");
+      s.captions = s.captions!.map((c, k) => k === i ? next : c);
+      return `Corrected subtitle ${i + 1}.`;
+    }
+    case "captions_import": {
+      // Replace the classic subtitles with the cues of an SRT or VTT text; they must be ordered, inside the film and at most 180 characters.
+      const cues = parseSubtitles(typeof o.text === "string" ? o.text : fail(`"text" is the SRT or VTT content.`));
+      if (cues.length > 240) fail("At most 240 subtitles.");
+      let end = 0;
+      for (const [k, c] of cues.entries()) {
+        if (c.end <= c.start || c.start < end - 0.000001) fail(`Subtitle ${k + 1} must start after the previous one ends and last more than 0 s.`);
+        if (c.text.length > 180) fail(`Subtitle ${k + 1} is longer than 180 characters.`);
+        if (c.end > filmLength(s) + 0.000001) fail(`Subtitle ${k + 1} ends at ${c.end} s but the film lasts ${r3(filmLength(s))} s.`);
+        end = c.end;
+      }
+      s.captions = cues;
+      return `Imported ${cues.length} subtitle(s).`;
+    }
+    case "caption_delete": {
+      const i = Math.floor(num(o.index, "index")) - 1;
+      if (!s.captions?.[i]) fail(`The film has ${s.captions?.length ?? 0} subtitle cue(s); "index" goes from 1.`);
+      s.captions = s.captions.filter((_, k) => k !== i);
+      if (!s.captions.length) delete s.captions;
+      return `Deleted subtitle ${i + 1}.`;
+    }
     case "brand": {
       if (!Array.isArray(o.colors) || o.colors.length !== 3) fail(`"colors" is a list of three colours like #6c4cf5.`);
       s.brand = { colors: [o.colors[0], o.colors[1], o.colors[2]] };
@@ -379,7 +450,7 @@ function applyOne(s: StudioStory, o: StudioOp, newId: () => string): string {
       return `Changed the film: ${Object.keys(set).join(", ")}.`;
     }
     default:
-      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
+      return fail(`Unknown operation "${o.op}". Operations: add_layer, add_clip, add_shot, update, delete, duplicate, move, trim, split, order, caption_set, caption_delete, keyframe, delete_keyframe, move_keyframe, preset, preset_update, break_apart, effect_add, effect_set, effect_remove, batch, captions, brand, film.`);
   }
 }
 
