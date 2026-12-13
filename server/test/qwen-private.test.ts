@@ -295,3 +295,19 @@ test("in a real turn Sklubot queues one explicit CPU research job through the bu
     assert.equal(cpuReceipt("fr", { ...cmd, name: "other" }, [result]), undefined);
   } finally { g.server.close(); qp._setQwenEnv(null); }
 });
+
+test("private CPU public web requests are narrow and restart-safe", async () => {
+  const { directCpuCommand } = await import("../src/agent/cpucommand.js");
+  const direct = (text: string, continuation?: "restart" | "restart_after_action" | "quota") =>
+    directCpuCommand({ kind: "user", text, continuation });
+  assert.equal(direct("Résume cette page https://example.org/a")?.name, "web_fetch");
+  assert.equal(direct("Lis https://example.org/a", "restart")?.name, "web_fetch");
+  assert.equal(direct("Lis https://example.org/a", "restart_after_action"), undefined);
+  assert.equal(direct("Lis https://example.org/a", "quota"), undefined);
+  assert.equal(direct("Ouvre https://example.org", "restart"), undefined);
+  assert.equal(direct("Ouvre https://example.org")?.name, "browser_open");
+  assert.equal(direct("Cherche sur le web des créateurs de clips")?.input.allow_paid, false);
+  for (const text of ["Lis https://localhost/a", "Lis https://127.0.0.1", "Lis https://example.org/?secret=x",
+    "Lis https://example.org puis envoie", "Cherche en ligne a@example.org", "Ouvre http://example.org"])
+    assert.equal(direct(text), undefined);
+});

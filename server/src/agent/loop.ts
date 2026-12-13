@@ -42,7 +42,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -126,6 +126,7 @@ export interface RemoteTool { connectorId: string; connectorName: string; remote
 
 export interface Turn {
   cpuCommand?: ToolUseBlock;
+  scheduledWork?: boolean;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
   engineCaller?: string;
   bot: BotRecord;
@@ -468,6 +469,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
     modelRef,
+    scheduledWork: trigger?.kind === "system" && !!trigger.scheduledTask,
     builtin: builtinMap,
     remote: remoteMap,
     repeats: new Map(), spoke: false, lastText: "", tainted: false, hosts: new Set(), appUrls: new Set(), thread: 0,
@@ -716,10 +718,11 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
       const extra = await drainSteering(bot, turn);
-      if (!extra.length && !turn.tainted && !goalRound && !depth && turn.origin === "user" &&
+      if (!extra.length && (!turn.tainted || trigger.continuation === "restart") && !goalRound && !depth && turn.origin === "user" &&
           turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
         const cmd = directCpuCommand(trigger);
-        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web"))
+        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
+            !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
           turn.cpuCommand = cmd;
       }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
@@ -1641,6 +1644,7 @@ export function recoverInterruptedTurns() {
     // A mark written before lanes is the bare bot id whatever the thread: it owns the bot's running row no lane claims.
     const row = left.find((r) => r.bot_id === bot_id && r.status === "running" && rowThread(r) === thread) ?? (thread ? undefined : left.find((r) => r.bot_id === bot_id && r.status === "running" && !marks.some((m) => m.bot_id === `${bot_id}~${rowThread(r)}`)));
     if (row) cutOff.add(laneKey(bot_id, rowThread(row)));
+    if (bot?.kind === "agent" && !paused.get(lk)) closeInterruptedSteps(bot, lane, row ? rowThread(row) : thread);
     const held = bot?.kind === "agent" && !paused.get(lk) && holdAfterRestart(bot, row ? laneKey(bot_id, rowThread(row)) : lk, row); const recovery = held ? null : interruptedTrigger(row?.trigger, !!acted); // L18
     if (!bot || bot.kind !== "agent" || paused.get(lk) || !recovery) {
       activeTurns.end(lk);

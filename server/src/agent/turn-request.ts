@@ -32,7 +32,7 @@ type WorkTrigger =
   | { kind: "resume"; /** Lanes (lanes.ts): the thread whose approval was answered (absent: the main chat). */ thread?: number };
 
 /** The thread a trigger belongs to (0: the main chat). */
-export const threadOf = (t: Trigger) => (t.kind === "user" || t.kind === "system" || t.kind === "routine" || t.kind === "bot" ? t.thread ?? 0 : 0);
+export const threadOf = (t: Trigger) => t.thread ?? 0;
 
 // A workspace member's message is not the owner's word: the turn it starts is careful from its first step (wave 6). Nor is
 // a message an outside program sent through the Bot API (botapi.ts): it is outside content too.
@@ -84,7 +84,7 @@ function originalRequest(trigger: Exclude<Trigger, { kind: "resume" }>, language
 
 export const missingReportText = "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.";
 export function needsWorkReport(turn: Turn): boolean {
-  return !turn.goalId && !turn.waitsUser && (!!turn.ask || ["user", "api", "member"].includes(turn.origin ?? ""));
+  return !turn.goalId && !turn.waitsUser && (!!turn.ask || !!turn.scheduledWork || ["user", "api", "member", "routine", "resume"].includes(turn.origin ?? ""));
 }
 
 export function noteMissingReport(turn: Turn) {
