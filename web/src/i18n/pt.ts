@@ -8361,6 +8361,8 @@ export const pt: PartialDict = {
   "studio.tl.selectedMany": "{count} elementos selecionados",
   "studio.tl.pasteNoRoom": "Não foi possível colar aqui: falta espaço ou já há uma legenda nesse ponto.",
   "studio.tl.dropSound": "Larga um som aqui",
+  "studio.tl.ghostSound": "Adicionar um som",
+  "studio.tl.ghostText": "Adicionar texto",
   "studio.keys.title": "Animação da camada",
   "studio.keys.intro": "Põe esta camada a mexer: cria um passo, avança no tempo e muda a posição, o tamanho ou a opacidade. A passagem de um passo para o outro é suave.",
   "studio.keys.start": "Animar a partir daqui",

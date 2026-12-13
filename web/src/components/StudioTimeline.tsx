@@ -318,6 +318,12 @@ export function StudioTimeline(p: TimelineProps) {
   const keys = (label: string, key: string) => label + " (" + key + ")";
   const scrolled = usePhoneScroll(scroller, phone, time, total, trackPx, p.onSeek);
   const half = phone ? width / 2 : 0;
+  // On a phone an empty sound or text track shows a tappable ghost lane, as the editors people know do.
+  const ghosts: { what: QuickAdd; tone: string; icon: "wave" | "text"; label: "studio.tl.ghostSound" | "studio.tl.ghostText" }[] = [];
+  if (phone && editable && p.onAdd) {
+    if (!lanes.some(l => l.tone === "audio")) ghosts.push({ what: "sound", tone: "audio", icon: "wave", label: "studio.tl.ghostSound" });
+    if (!lanes.some(l => l.tone === "type")) ghosts.push({ what: "text", tone: "type", icon: "text", label: "studio.tl.ghostText" });
+  }
   const quick: { id: QuickAdd; icon: IconName }[] = [{ id: "media", icon: "image" }, { id: "text", icon: "text" }, { id: "music", icon: "music" }, { id: "sound", icon: "wave" }];
   return <section className={"studio-timeline" + (tool === "razor" ? " is-razor" : "") + (phone ? " is-phone-timeline" : "")} aria-label={tr("studio.timelineTracks")}>
     {!phone && <div className="studio-timeline-bar" role="toolbar" aria-label={tr("studio.tl.tools")}>
@@ -374,6 +380,7 @@ export function StudioTimeline(p: TimelineProps) {
               </span>}
             </div>;
           })}
+          {ghosts.map(g => <div key={g.what} className={"studio-lane-label is-ghost studio-tone-" + g.tone}><Icon name={g.icon} size={18} /></div>)}
         </div>
         {phone && <span className="studio-phone-pad" aria-hidden="true" />}
         <div className="studio-timeline-content" ref={content} style={{ width: trackPx + "px" }}
@@ -413,6 +420,10 @@ export function StudioTimeline(p: TimelineProps) {
                 </>}
               </div>;
             })}
+          </div>)}
+          {ghosts.map(g => <div key={g.what} className={"studio-lane studio-lane-ghost studio-tone-" + g.tone}>
+            <button type="button" className="studio-ghost-add" data-ghost={g.what} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
+              onClick={() => p.onAdd?.(g.what)}><Icon name="plus" size={16} /><span>{tr(g.label)}</span></button>
           </div>)}
           {!lanes.some(l => l.tone === "audio") && editable && !phone && <div className="studio-lane studio-lane-drop studio-tone-audio" data-scrub="1" data-lane="" data-tone="audio">
             <span>{tr("studio.tl.dropSound")}</span>

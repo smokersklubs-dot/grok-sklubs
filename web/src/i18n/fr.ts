@@ -9052,6 +9052,8 @@ export const fr: Dict = {
   "studio.tl.selectedMany": "{count} éléments sélectionnés",
   "studio.tl.pasteNoRoom": "Rien n’a pu être collé ici : la place manque ou un sous-titre est déjà à cet endroit.",
   "studio.tl.dropSound": "Dépose un son ici",
+  "studio.tl.ghostSound": "Ajouter un son",
+  "studio.tl.ghostText": "Ajouter du texte",
   "studio.keys.title": "Animation du calque",
   "studio.keys.intro": "Fais bouger ce calque : pose une étape, avance dans le temps, change la position, la taille ou l’opacité. Le passage d’une étape à l’autre se fait en douceur.",
   "studio.keys.start": "Animer à partir d’ici",

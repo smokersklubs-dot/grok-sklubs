@@ -8305,6 +8305,8 @@ export const zh: PartialDict = {
   "studio.tl.selectedMany": "已选择 {count} 个片段",
   "studio.tl.pasteNoRoom": "无法粘贴到这里：空间不够，或该处已有字幕。",
   "studio.tl.dropSound": "把声音拖到这里",
+  "studio.tl.ghostSound": "添加声音",
+  "studio.tl.ghostText": "添加文字",
   "studio.keys.title": "图层动画",
   "studio.keys.intro": "让这个图层动起来：添加一个关键步骤，往后移动时间，再修改位置、大小或不透明度。步骤之间会平滑过渡。",
   "studio.keys.start": "从这里开始动画",

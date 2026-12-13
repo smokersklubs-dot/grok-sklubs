@@ -8361,6 +8361,8 @@ export const es: PartialDict = {
   "studio.tl.selectedMany": "{count} elementos seleccionados",
   "studio.tl.pasteNoRoom": "No se ha podido pegar nada aquí: falta espacio o ya hay un subtítulo en ese lugar.",
   "studio.tl.dropSound": "Suelta un sonido aquí",
+  "studio.tl.ghostSound": "Añadir un sonido",
+  "studio.tl.ghostText": "Añadir texto",
   "studio.keys.title": "Animación de la capa",
   "studio.keys.intro": "Haz que esta capa se mueva: pon un paso, avanza en el tiempo y cambia la posición, el tamaño o la opacidad. Pasa suavemente de un paso al siguiente.",
   "studio.keys.start": "Animar desde aquí",

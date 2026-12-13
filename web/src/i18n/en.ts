@@ -9050,6 +9050,8 @@ export const en = {
   "studio.tl.selectedMany": "{count} items selected",
   "studio.tl.pasteNoRoom": "Nothing could be pasted here: there is no room, or a subtitle is already there.",
   "studio.tl.dropSound": "Drop a sound here",
+  "studio.tl.ghostSound": "Add a sound",
+  "studio.tl.ghostText": "Add text",
   "studio.keys.title": "Layer animation",
   "studio.keys.intro": "Make this layer move: add a step, move forward in time, change the position, size or opacity. It glides smoothly from one step to the next.",
   "studio.keys.start": "Animate from here",

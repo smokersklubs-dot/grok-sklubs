@@ -8361,6 +8361,8 @@ export const de: PartialDict = {
   "studio.tl.selectedMany": "{count} Elemente ausgewählt",
   "studio.tl.pasteNoRoom": "Hier konnte nichts eingefügt werden: Es fehlt Platz oder dort steht schon ein Untertitel.",
   "studio.tl.dropSound": "Ton hier ablegen",
+  "studio.tl.ghostSound": "Ton hinzufügen",
+  "studio.tl.ghostText": "Text hinzufügen",
   "studio.keys.title": "Animation der Ebene",
   "studio.keys.intro": "Lass diese Ebene sich bewegen: Setze einen Schritt, geh in der Zeit weiter, ändere Position, Größe oder Deckkraft. Der Übergang zwischen den Schritten ist weich.",
   "studio.keys.start": "Ab hier animieren",

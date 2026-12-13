@@ -8361,6 +8361,8 @@ export const it: PartialDict = {
   "studio.tl.selectedMany": "{count} elementi selezionati",
   "studio.tl.pasteNoRoom": "Non è stato possibile incollare qui: manca spazio o c’è già un sottotitolo.",
   "studio.tl.dropSound": "Rilascia un suono qui",
+  "studio.tl.ghostSound": "Aggiungi un suono",
+  "studio.tl.ghostText": "Aggiungi testo",
   "studio.keys.title": "Animazione del livello",
   "studio.keys.intro": "Fai muovere questo livello: aggiungi un passo, vai avanti nel tempo, cambia posizione, dimensione o opacità. Il passaggio da un passo all’altro è morbido.",
   "studio.keys.start": "Anima da qui",

@@ -294,3 +294,9 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 @media (max-height: 470px) {
   .studio-room.is-phone:not(.is-landscape) .studio-sheet { top: 0; }
 }
+
+/* Ghost lanes of the phone timeline: « Add a sound » / « Add text » where a track does not exist yet. */
+.studio-lane-ghost { display: flex; align-items: center; background-image: none; }
+.studio-lane-label.is-ghost { opacity: .55; }
+.studio-ghost-add { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }

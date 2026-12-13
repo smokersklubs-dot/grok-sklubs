@@ -159,3 +159,21 @@ test("desktop: friendly time shown once, slim transport, shortcuts help, autosav
   assert.ok(await page.locator(".studio-bin-used svg").count() > 0);
   assert.deepEqual(errors, []);
 });
+
+test("phone: an empty sound track shows a ghost lane « Ajouter un son » that opens the file picker", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });
+  await page.locator(".studio-room.is-phone").waitFor();
+  assert.equal(await page.locator(".studio-ghost-add").count(), 0, "no ghost lane while a sound track exists");
+  for (const name of ["Son", "Musique"]) {
+    await page.locator(`.studio-lane[aria-label="${name}"] .studio-seg-body`).first().click();
+    await page.locator('.studio-phone-bar [data-action="delete"]').click();
+  }
+  const ghost = page.locator('.studio-ghost-add[data-ghost="sound"]');
+  await ghost.waitFor();
+  assert.match(await ghost.innerText(), /Ajouter un son/);
+  assert.ok((await ghost.boundingBox()).height >= 44, "touch target of at least 44 px");
+  assert.equal(await page.locator('.studio-ghost-add[data-ghost="text"]').count(), 0, "the text track exists, no ghost for it");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), ghost.click()]);
+  assert.ok(chooser.isMultiple() === false);
+  assert.deepEqual(errors, []);
+});
