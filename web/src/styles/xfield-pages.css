@@ -312,3 +312,10 @@
   .xf-row > .xf-pill { margin-inline-start: 52px; }
   .xf-row > .xf-row-go { margin-inline-start: auto; }
 }
+
+/* The day's details: each <div> of the list is a row of its two columns (dt, dd). */
+.home-view .home-details dl > div { display: contents; }
+.xf-activity-title { position: relative; }
+/* A bubble takes no room while hidden (nothing past the edge of a phone). */
+.xf-mascot:not(:hover):not(:focus-visible):not(.is-bubbled) .xf-mascot-bubble { display: none; }
+@media (max-width: 720px) { .xf-mascot-bubble { max-inline-size: 150px; } }
