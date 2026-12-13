@@ -24,5 +24,5 @@ export function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  checkDataRoutine(r,bot);
  const out=runPinnedRoutineGraph(bot.userId,target,lookup);
  // Reuse the native routine log, not a second run ledger. No raw payload persistence by default.
- return "Workflow JSON completed: "+out.steps+" nodes; result SHA-256 "+out.sha256;
+ return "Workflow JSON completed: "+out.steps+" nodes; result SHA-256 "+out.sha256+"; revision "+target;
 }
