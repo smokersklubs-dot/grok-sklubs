@@ -45,6 +45,8 @@ services:
   # Son propre tunnel Cloudflare (ce serveur n'a pas de proxy Coolify) : https://sklubot-preprod.sklubs.fr → sklubot:3000.
   # Le jeton du tunnel n'est jamais dans Git : variable SKLUBOT_PREPROD_TUNNEL_TOKEN de Coolify. Sans jeton, pas d'accès public.
   tunnel:
+    # Optionnel : ne démarre qu'avec le profil "tunnel" (jeton fourni dans Coolify).
+    profiles: ["tunnel"]
     image: cloudflare/cloudflared:2025.11.1
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
