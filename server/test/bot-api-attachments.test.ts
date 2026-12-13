@@ -122,10 +122,13 @@ test("the extension package is present and Declares the Bot API calls it makes",
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   assert.equal(manifest.manifest_version, 3);
   assert.ok(manifest.permissions.includes("storage"));
+  assert.ok(manifest.permissions.includes("scripting"), "the selected-text grab needs scripting");
   assert.ok(manifest.commands["ask-about-screen"], "the ask-about-the-screen shortcut is declared");
   assert.equal(manifest.background.service_worker, "background.js");
   const panel = readFileSync(path.resolve(import.meta.dirname, "../../extension/panel.js"), "utf8");
   assert.match(panel, /\/bot\/attachments/, "the panel uploads captures");
   assert.match(panel, /\/bot\/messages/, "the panel sends through the Bot API");
   assert.match(panel, /captureVisibleTab/, "the panel can capture the tab");
+  assert.match(panel, /executeScript/, "the panel can grab the selected text");
+  assert.match(panel, /texte-selectionne\.txt/, "the selected text goes as a text attachment");
 });

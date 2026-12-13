@@ -6,10 +6,11 @@ const $ = (id) => document.getElementById(id);
 const els = {
   profile: $("profile"), url: $("url"), key: $("key"), label: $("label"),
   who: $("who"), text: $("text"), capture: $("capture"), shot: $("shot"),
+  seltext: $("seltext"), grabSelection: $("grabSelection"),
   send: $("send"), reply: $("reply"), error: $("error"),
 };
 
-let state = { profiles: [], active: -1, screenshot: null };
+let state = { profiles: [], active: -1, screenshot: null, selectedText: "" };
 
 function showError(msg) {
   els.error.textContent = msg ?? "";
@@ -102,7 +103,7 @@ async function send() {
   showError(null);
   els.reply.hidden = true;
   const text = els.text.value.trim();
-  if (!text && !els.capture.checked) { showError("Écris un message, ou demande la capture de l'onglet."); return; }
+  if (!text && !els.capture.checked && !state.selectedText) { showError("Écris un message, ou demande la capture de l'onglet."); return; }
   els.send.disabled = true;
   els.send.textContent = "Envoi…";
   try {
@@ -118,11 +119,20 @@ async function send() {
       const up = await apiCall("/bot/attachments", { method: "POST", body: form });
       attachments.push({ path: up.attachment.path });
     }
+    if (state.selectedText) {
+      const form = new FormData();
+      form.append("file", new File([state.selectedText], "texte-selectionne.txt", { type: "text/plain" }));
+      const up = await apiCall("/bot/attachments", { method: "POST", body: form });
+      attachments.push({ path: up.attachment.path });
+    }
     const sent = await apiCall("/bot/messages", {
       method: "POST",
       body: JSON.stringify({ text: text || "(capture de l'onglet)", attachments: attachments.length ? attachments : undefined }),
     });
     els.text.value = "";
+    state.selectedText = "";
+    els.seltext.hidden = true;
+    els.seltext.textContent = "";
     // Wait for the reply (the Bot API long-poll), a few rounds.
     let stateReply = null;
     for (let round = 0; round < 6; round++) {
@@ -175,6 +185,25 @@ $("forget").addEventListener("click", async () => {
   await saveState();
   renderProfiles();
   await refreshWho();
+});
+
+els.grabSelection.addEventListener("click", async () => {
+  showError(null);
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error("Aucun onglet actif.");
+    const [injected] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => (window.getSelection()?.toString() ?? "").slice(0, 20000),
+    });
+    const picked = String(injected?.result ?? "").trim();
+    if (!picked) { showError("Sélectionne d'abord du texte dans la page, puis réessaie."); return; }
+    state.selectedText = picked;
+    els.seltext.textContent = picked;
+    els.seltext.hidden = false;
+  } catch (e) {
+    showError("Texte sélectionné illisible sur cet onglet (page interne du navigateur ?).");
+  }
 });
 
 els.send.addEventListener("click", () => void send());
