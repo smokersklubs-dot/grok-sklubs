@@ -38,6 +38,8 @@ import { publicRoutine, routines } from "./routines.js";
 import { schedule } from "./scheduler.js";
 import { emit } from "./bus.js";
 import { pinDataRoutine } from "./workflow-routine-runtime.js";
+import { isValidTimezone, nextRun, parseCron } from "./cron.js";
+import { belowFloor } from "./routinefloor.js";
 import { bots, rows, type UserRecord } from "./store.js";
 import { cleanScope, guests, teamMemoryBots, TeamMemoryError, teamNotes } from "./teammemory.js";
 import { registerBoardRoutes } from "./workboardroutes.js"; import { registerBoardPlanRoutes } from "./boardplan.js";
@@ -82,6 +84,31 @@ export function registerWorkRoutes(api: Hono<Env>) {
   // ── Automations ──
   api.get("/routines/:id/automation", (c) => guard(c, () => { const r = routines.owned(uid(c), c.req.param("id")); if (!r) throw new AutomationError(404, "That routine does not exist."); return c.json({ automation: automationOf(r.id) }); }));
   api.put("/routines/:id/automation", (c) => guard(c, async () => c.json({ automation: setRoutineAutomation(uid(c), c.req.param("id"), await body(c)) })));
+  // Create only a paused native routine, already pinned to an owned deterministic graph.
+  api.post("/bots/:id/workflow-routine", (c) => guard(c, async () => {
+    const b = await body(c);
+    const bot = ownBot(c);
+    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 80 ||
+        typeof b.schedule !== "string" || b.schedule.length > 120 ||
+        typeof b.timezone !== "string" || b.timezone.length > 80 ||
+        typeof b.target !== "string" || b.target.length > 160)
+      throw new AutomationError(400, "Invalid workflow routine settings.");
+    try {
+      parseCron(b.schedule);
+      if (!isValidTimezone(b.timezone) || belowFloor(b.schedule) || !nextRun(b.schedule, b.timezone, Date.now()))
+        throw Error("Invalid schedule.");
+    } catch { throw new AutomationError(400, "Choose a valid timezone and a cron schedule at least 15 minutes apart."); }
+    if (routines.forBot(bot.id).length >= 100) throw new AutomationError(409, "Routine limit reached for this agent.");
+    const r = routines.create(bot.id, { name: b.name, prompt: "Deterministic JSON workflow", trigger: "cron", schedule: b.schedule, timezone: b.timezone, paused: true });
+    try {
+      const automation = setRoutineAutomation(uid(c), r.id, { mode: "workflow", target: b.target });
+      emit(uid(c), { type: "routines", botId: bot.id });
+      return c.json({ routine: publicRoutine(r, c.get("user").locale), automation }, 201);
+    } catch (err) {
+      routines.remove(r.id);
+      throw err;
+    }
+  }));
   // Compare the binding and change the native routine in the same synchronous server turn.
   api.patch("/routines/:id/automation/enabled", (c) => guard(c, async () => {
     const b = await body(c);
