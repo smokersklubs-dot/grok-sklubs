@@ -120,15 +120,6 @@ export const en = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D & Game",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "The Design Studio is coming to this page. Today your agents already make visuals and pages with your brand kit.",
-  "xf.hub.design.brand": "Brand kit",
-  "xf.hub.design.brandText": "Colours, logos and tone: your agents apply them to every creation.",
-  "xf.hub.design.images": "Visuals and pages in the workshop",
-  "xf.hub.design.imagesText": "Images made by your agents and pages to edit, with preview and versions.",
-  "xf.hub.design.soon1": "Design canvas with layers",
-  "xf.hub.design.soon2": "Visual templates ready to adapt",
-  "xf.hub.design.soon3": "Export to the networks’ formats",
-  "xf.hub.openBrand": "Open the brand kit",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "Automations",

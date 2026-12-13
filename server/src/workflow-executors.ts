@@ -11,7 +11,7 @@ export interface ExecutorDeps {
   delegate(ownerId: string, a: { botId: string; title: string; description: string }): Promise<{ taskId: string }>;
   http(ownerId: string, a: { method: string; url: string; headers: Record<string, string>; body?: string; signal: AbortSignal }): Promise<{ status: number; body: string; contentType: string }>;
   appCall(ownerId: string, a: { connectorId: string; tool: string; args: Record<string, unknown>; readOnly: boolean; signal: AbortSignal }): Promise<{ text: string; isError: boolean }>;
-  socialDraft(ownerId: string, a: { title: string; text: string; platforms: string[]; altText: string }): Promise<{ draftId: string }>;
+  socialDraft(ownerId: string, a: { workflowId: string; title: string; text: string; platforms: string[]; altText: string }): Promise<{ draftId: string; accounts?: number; missingNetworks?: string[] }>;
   creation(ownerId: string, a: { botId: string; title: string; brief: string }): Promise<{ creationId: string; slug: string }>;
 }
 
@@ -162,7 +162,8 @@ export const EXECUTORS: Record<string, Executor> = {
   "human.approval": async (c) => ({ output: { approved: true, message: str(c.input.message) } }),
   "social.draft": async (c, deps) => {
     const platforms = Array.isArray(c.input.platforms) ? (c.input.platforms as string[]) : [];
-    const r = await deps.socialDraft(c.ownerId, { title: str(c.input.title).slice(0, 100) || "Workflow", text: str(c.input.text).slice(0, 4000), platforms, altText: str(c.input.altText).slice(0, 1500) });
+    const run = c.scope.run as { workflowId?: string } | undefined;
+    const r = await deps.socialDraft(c.ownerId, { workflowId: str(run?.workflowId) || c.runId, title: str(c.input.title).slice(0, 100) || "Workflow", text: str(c.input.text).slice(0, 4000), platforms, altText: str(c.input.altText).slice(0, 1500) });
     c.log(`social draft ${r.draftId} saved (not published)`);
     return { output: { ...r, published: false } };
   },

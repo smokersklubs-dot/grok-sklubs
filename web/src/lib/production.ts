@@ -25,7 +25,7 @@ export const STUDIO_TARGET: Record<Studio, StudioTarget> = {
 };
 
 /** Whether the studio is a module of its own today, or a page saying what exists and what comes (« à venir »). */
-export const STUDIO_READY: Record<Studio, boolean> = { workflows: true, social: true, design: false, video: true, game3d: false, developer: false };
+export const STUDIO_READY: Record<Studio, boolean> = { workflows: true, social: true, design: true, video: true, game3d: false, developer: false };
 
 /** The Higgsfield 3D icon of each studio (web/public/xfield/icons/<name>-{96,192}.webp). */
 export const STUDIO_ICON3D: Record<Studio, "workflow" | "social" | "design" | "video" | "game3d" | "developer"> = {

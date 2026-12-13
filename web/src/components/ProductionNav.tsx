@@ -6,7 +6,6 @@ import { STUDIO_READY, STUDIO_TARGET, STUDIOS, STUDIO_ICON3D, studioOfDestinatio
 import { openDestination } from "./DestinationNav";
 import { Icon } from "./Icon";
 import { X3dIcon } from "./XField";
-import { DesignStudio } from "./designStudioRoute";
 
 /**
  * « Production » (lib/production.ts): the studios' group of the sidebar, below the seven destinations — a foldable
@@ -14,8 +13,7 @@ import { DesignStudio } from "./designStudioRoute";
  * sidebar is folded) — and the same studios as tiles in the phone's « Plus » sheet. Each opens its real module; a studio
  * without one yet says « à venir » next to its name and opens a page that says what exists today (StudioHub.tsx).
  */
-/** Design Studio counts as ready once its screen is in the build (designStudioRoute.ts). */
-const studioReady = (s: Studio) => STUDIO_READY[s] || (s === "design" && !!DesignStudio);
+const studioReady = (s: Studio) => STUDIO_READY[s];
 const FOLD_KEY = "sklubot.production.folded";
 const readFold = () => { try { return localStorage.getItem(FOLD_KEY) === "1"; } catch { return false; } };
 

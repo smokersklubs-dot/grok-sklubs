@@ -6,11 +6,11 @@
  *  - data.http → guardedFetch (net.ts: public addresses only);
  *  - app.action → the account's connected apps (connectors.ts) through their existing authorization; a step marked
  *    read-only is refused when the app does not mark that tool read-only (so it cannot skip its approval);
- *  - social.draft → a Social Studio draft (social-draft-store.ts, PR #130). Never published from here;
+ *  - social.draft → a Social Studio post in draft (social-service.ts `createSocialDraft`, created by « workflow:<id> »),
+ *    on the owner's connected accounts of the chosen networks. Never scheduled, sent for approval or published from here;
  *  - design.creation → a Creation opened at the « study » stage for the chosen companion (agent/creations.ts table).
  * Every adapter checks that the companion / app belongs to the run's owner.
  */
-import { randomUUID } from "node:crypto";
 import { db, q } from "./db.js";
 import { bots, newId, now } from "./store.js";
 import { defaultModelRef, modelAvailable, resolveModel } from "./llm/index.js";
@@ -19,7 +19,7 @@ import { isEngineRef } from "./agent/engine.js";
 import { board } from "./workboard.js";
 import { guardedFetch } from "./net.js";
 import { connectors } from "./connectors.js";
-import { createSocialDraftStore } from "./social-draft-store.js";
+import { createSocialDraft, social } from "./social-service.js";
 import { NodeError, type ExecutorDeps } from "./workflow-executors.js";
 import "./agent/creations.js";
 
@@ -29,7 +29,6 @@ const ownAgent = (ownerId: string, botId: string) => {
   return bot;
 };
 const slugOf = (title: string) => title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "creation";
-let socialStore: ReturnType<typeof createSocialDraftStore> | null = null;
 
 export const liveDeps: ExecutorDeps = {
   async askAgent(ownerId, a) {
@@ -69,10 +68,12 @@ export const liveDeps: ExecutorDeps = {
     return connectors.call(a.connectorId, a.tool, a.args, undefined, a.signal);
   },
   async socialDraft(ownerId, a) {
-    socialStore ??= createSocialDraftStore(db);
-    const id = "sd_" + randomUUID().replace(/-/g, "").slice(0, 20);
-    const item = socialStore.create(ownerId, { id, ownerId, status: "draft", title: a.title, text: a.text || a.title, platforms: a.platforms, scheduledAt: null, altText: a.altText });
-    return { draftId: item.draft.id };
+    // The networks of the node become the owner's connected accounts on them; a network with none stays to connect.
+    const connected = social.accounts.list(ownerId).filter((x) => x.status === "connected" && a.platforms.some((n) => x.network === n || x.network.startsWith(`${n}_`)));
+    const missingNetworks = a.platforms.filter((n) => !connected.some((x) => x.network === n || x.network.startsWith(`${n}_`)));
+    // No media is attached here (the owner picks it in Social Studio, with its ALT text), so the node's ALT stays in the run.
+    const post = createSocialDraft(ownerId, { title: a.title, text: a.text || a.title, accounts: connected.map((x) => x.id) }, `workflow:${a.workflowId}`);
+    return { draftId: post.id, accounts: connected.length, missingNetworks };
   },
   async creation(ownerId, a) {
     const bot = ownAgent(ownerId, a.botId);

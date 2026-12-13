@@ -128,15 +128,6 @@ export const ar: PartialDict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "ثلاثي الأبعاد والألعاب",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "استوديو التصميم قادم إلى هذه الصفحة. اليوم يصنع وكلاؤك بالفعل صورًا وصفحات بهويتك.",
-  "xf.hub.design.brand": "هوية العلامة",
-  "xf.hub.design.brandText": "الألوان والشعارات والنبرة: يطبّقها وكلاؤك على كل عمل.",
-  "xf.hub.design.images": "الصور والصفحات في الورشة",
-  "xf.hub.design.imagesText": "صور من وكلائك وصفحات للتحرير، مع معاينة ونسخ.",
-  "xf.hub.design.soon1": "لوحة تصميم بطبقات",
-  "xf.hub.design.soon2": "قوالب صور جاهزة للتكييف",
-  "xf.hub.design.soon3": "التصدير بصيغ الشبكات",
-  "xf.hub.openBrand": "فتح الهوية",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "الأتمتة",

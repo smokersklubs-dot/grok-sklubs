@@ -122,15 +122,6 @@ export const hi: PartialDict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D और गेम",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "Design Studio इस पेज पर आ रहा है। आज भी तुम्हारे एजेंट तुम्हारी ब्रांड पहचान के साथ विज़ुअल और पेज बनाते हैं।",
-  "xf.hub.design.brand": "ब्रांड किट",
-  "xf.hub.design.brandText": "रंग, लोगो और लहजा: तुम्हारे एजेंट हर रचना में इन्हें लागू करते हैं।",
-  "xf.hub.design.images": "कार्यशाला में विज़ुअल और पेज",
-  "xf.hub.design.imagesText": "एजेंटों की छवियाँ और संपादन योग्य पेज, पूर्वावलोकन और संस्करण के साथ।",
-  "xf.hub.design.soon1": "परतों वाला डिज़ाइन कैनवस",
-  "xf.hub.design.soon2": "ढालने को तैयार विज़ुअल टेम्पलेट",
-  "xf.hub.design.soon3": "नेटवर्क के फ़ॉर्मैट में निर्यात",
-  "xf.hub.openBrand": "ब्रांड किट खोलें",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "ऑटोमेशन",

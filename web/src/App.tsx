@@ -28,7 +28,7 @@ import { TodayView } from "./components/TodayView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
 import { HomeView } from "./components/HomeView"; import { AgentsView } from "./components/AgentsView"; import { AppsView } from "./components/AppsView"; import { KnowledgeView } from "./components/KnowledgeView";
-import { DestinationTabs, PhoneBar } from "./components/DestinationNav"; import { PremiumXField } from "./components/PremiumXField"; import { StudioHub } from "./components/StudioHub"; import { DesignStudio } from "./components/designStudioRoute";
+import { DestinationTabs, PhoneBar } from "./components/DestinationNav"; import { PremiumXField } from "./components/PremiumXField"; import { StudioHub } from "./components/StudioHub";
 import { DESTINATION_OF, type View } from "./lib/destinations"; import { useRouteSync } from "./lib/useRoute";
 import { MissionsView } from "./components/MissionsView"; import { CreationsView } from "./components/CreationsView"; // lot B: Missions and Créations
 import { AnnouncementsView } from "./components/AnnouncementsView";
@@ -47,6 +47,7 @@ import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
+const DesignStudio = lazy(() => import("./components/design/DesignStudio").then((m) => ({ default: m.DesignStudio })));
 const WorkflowStudio = lazy(() => import("./components/WorkflowStudio").then((m) => ({ default: m.WorkflowStudio })));
 const SocialStudio = lazy(() => import("./components/SocialStudio").then((m) => ({ default: m.SocialStudio })));
 type Entry = "landing" | "login" | "signup";
@@ -155,7 +156,7 @@ function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; a
     case "knowledge": return <KnowledgeView />;
     case "workflows": return <Suspense fallback={null}><WorkflowStudio /></Suspense>; // Automatisations (WF01): its own chunk
     case "social": return <Suspense fallback={null}><SocialStudio /></Suspense>; // Social Studio (SM01): its own chunk
-    case "design": return DesignStudio ? <Suspense fallback={null}><DesignStudio /></Suspense> : <StudioHub studio="design" />; // Design Studio (components/design/DesignStudio.tsx): its own chunk
+    case "design": return <Suspense fallback={null}><DesignStudio /></Suspense>; // Design Studio (components/design/DesignStudio.tsx): its own chunk
     case "studio3d": case "developer": return <StudioHub studio={view === "studio3d" ? "game3d" : view} />; // Production studios without a module of their own yet (StudioHub.tsx)
     case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
     case "announcements": return author ? <AnnouncementsView /> : <HomeView />;

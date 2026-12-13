@@ -1,14 +1,12 @@
 import type { CSSProperties } from "react";
 import { useT, type Key } from "../i18n";
-import { useStore } from "../store";
 import { STUDIO_ICON3D, type Studio } from "../lib/production";
 import { openDestination } from "./DestinationNav";
 import { Icon, type IconName } from "./Icon";
 import { X3dIcon, XCard, XHeader, XPage, XPill, type XIconName } from "./XField";
 
 /**
- * The honest page of a studio that has no module of its own yet (lib/production.ts STUDIO_READY): Design Studio (until
- * the Design Studio screen lands), 3D & Game and Developer
+ * The honest page of a studio that has no module of its own yet (lib/production.ts STUDIO_READY): 3D & Game and Developer
  * Studio. Same X-Field look as the other pages; it says « à venir » and, above all, what the app already does for it
  * today, each line opening the real screen (Créations: the agents' WebGL pages and the Atelier's code editor;
  * Applications: the agents' computers and GitHub). Nothing here pretends to work.
@@ -16,10 +14,6 @@ import { X3dIcon, XCard, XHeader, XPage, XPill, type XIconName } from "./XField"
 type Line = { icon: XIconName; title: Key; text: Key; open?: { label: Key; run: () => void; icon: IconName } };
 
 const EXISTS: Partial<Record<Studio, Line[]>> = {
-  design: [
-    { icon: "brand", title: "xf.hub.design.brand", text: "xf.hub.design.brandText", open: { label: "xf.hub.openBrand", run: () => useStore.getState().openAppSettings("pages"), icon: "settings" } },
-    { icon: "image", title: "xf.hub.design.images", text: "xf.hub.design.imagesText", open: { label: "xf.hub.openCreations", run: () => openDestination("creations"), icon: "layers" } },
-  ],
   game3d: [
     { icon: "web", title: "xf.hub.3d.webgl", text: "xf.hub.3d.webglText", open: { label: "xf.hub.openCreations", run: () => openDestination("creations"), icon: "layers" } },
     { icon: "developer", title: "xf.hub.computers", text: "xf.hub.computersText", open: { label: "xf.hub.openApps", run: () => openDestination("apps"), icon: "plug" } },
@@ -31,7 +25,6 @@ const EXISTS: Partial<Record<Studio, Line[]>> = {
   ],
 };
 const COMING: Partial<Record<Studio, Key[]>> = {
-  design: ["xf.hub.design.soon1", "xf.hub.design.soon2", "xf.hub.design.soon3"],
   game3d: ["xf.hub.3d.soon1", "xf.hub.3d.soon2", "xf.hub.3d.soon3"],
   developer: ["xf.hub.dev.soon1", "xf.hub.dev.soon2", "xf.hub.dev.soon3"],
 };

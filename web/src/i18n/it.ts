@@ -122,15 +122,6 @@ export const it: PartialDict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D e gioco",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "Il Design Studio arriva in questa pagina. Già oggi i tuoi agenti creano visual e pagine con la tua identità.",
-  "xf.hub.design.brand": "Identità di marca",
-  "xf.hub.design.brandText": "Colori, loghi e tono: i tuoi agenti li applicano a ogni creazione.",
-  "xf.hub.design.images": "Visual e pagine nell’atelier",
-  "xf.hub.design.imagesText": "Immagini dei tuoi agenti e pagine da modificare, con anteprima e versioni.",
-  "xf.hub.design.soon1": "Tela di design con livelli",
-  "xf.hub.design.soon2": "Modelli di visual pronti da declinare",
-  "xf.hub.design.soon3": "Esportazione nei formati dei social",
-  "xf.hub.openBrand": "Apri l’identità",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "Automazioni",

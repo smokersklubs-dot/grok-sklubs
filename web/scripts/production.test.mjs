@@ -42,6 +42,7 @@ test("a studio without its own module says « à venir » and opens a page that 
   const app = read("../src/App.tsx");
   assert.match(app, /case "workflows": return <Suspense fallback=\{null\}><WorkflowStudio \/><\/Suspense>/, "the real Workflow Studio");
   assert.match(app, /case "social": return <Suspense fallback=\{null\}><SocialStudio \/><\/Suspense>/, "the real Social Studio");
+  assert.match(app, /case "design": return <Suspense fallback=\{null\}><DesignStudio \/><\/Suspense>/, "the real Design Studio");
   const nav = read("../src/components/ProductionNav.tsx");
   assert.match(nav, /openModal\(\{ kind: "videoStudio" \}\)/);
   assert.match(nav, /aria-current=\{current === s \? "page" : undefined\}/);

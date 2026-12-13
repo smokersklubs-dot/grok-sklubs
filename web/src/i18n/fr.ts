@@ -122,15 +122,6 @@ export const fr: Dict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D & Jeu",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "Le Design Studio arrive dans cette page. Aujourd’hui, tes agents créent déjà des visuels et des pages avec ta charte.",
-  "xf.hub.design.brand": "Charte de marque",
-  "xf.hub.design.brandText": "Couleurs, logos et ton : tes agents les appliquent à chaque création.",
-  "xf.hub.design.images": "Visuels et pages dans l’atelier",
-  "xf.hub.design.imagesText": "Images générées par tes agents et pages à éditer, avec aperçu et versions.",
-  "xf.hub.design.soon1": "Canevas de design avec calques",
-  "xf.hub.design.soon2": "Modèles de visuels prêts à décliner",
-  "xf.hub.design.soon3": "Export aux formats des réseaux",
-  "xf.hub.openBrand": "Ouvrir la charte",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "Automatisations",

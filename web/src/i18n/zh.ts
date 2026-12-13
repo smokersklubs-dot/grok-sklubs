@@ -122,15 +122,6 @@ export const zh: PartialDict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D 与游戏",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "Design Studio 即将来到此页。现在你的智能体已经能按品牌规范制作视觉和页面。",
-  "xf.hub.design.brand": "品牌规范",
-  "xf.hub.design.brandText": "颜色、标志和语气：智能体会用于每件作品。",
-  "xf.hub.design.images": "工作室中的视觉与页面",
-  "xf.hub.design.imagesText": "智能体生成的图片和可编辑页面，带预览与版本。",
-  "xf.hub.design.soon1": "带图层的设计画布",
-  "xf.hub.design.soon2": "可直接改编的视觉模板",
-  "xf.hub.design.soon3": "导出为各社交平台格式",
-  "xf.hub.openBrand": "打开品牌规范",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "自动化",

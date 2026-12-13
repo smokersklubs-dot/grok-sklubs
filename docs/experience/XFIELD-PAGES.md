@@ -49,7 +49,7 @@ onglets ; tout s'arrête sous `prefers-reduced-motion`.
 | --- | --- |
 | Automatisations | `?view=workflows` (Workflow Studio, PR #128) |
 | Social Studio | `?view=social` (Social Studio, PR #130) |
-| Design Studio | `?view=design` : l’écran `web/src/components/design/DesignStudio.tsx` (son propre morceau, chargé à la demande via `designStudioRoute.ts`) dès qu’il est fusionné ; sinon une page « à venir » honnête (`StudioHub.tsx`) qui renvoie vers la charte de marque et l’atelier |
+| Design Studio | `?view=design` : l’écran `web/src/components/design/DesignStudio.tsx`, son propre morceau chargé à la demande (`lazy` dans `App.tsx`) |
 | Vidéo & Motion | la fenêtre `VideoStudio` existante |
 | 3D & Jeu | `?view=studio-3d` : « à venir », renvoie vers les pages WebGL vérifiées des créations et les ordinateurs des agents |
 | Developer Studio | `?view=developer` : « à venir », renvoie vers l'atelier (code), les ordinateurs des agents et GitHub |

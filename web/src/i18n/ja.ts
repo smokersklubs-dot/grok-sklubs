@@ -122,15 +122,6 @@ export const ja: PartialDict = {
   "dest.tab.design": "Design Studio",
   "dest.tab.studio3d": "3D とゲーム",
   "dest.tab.developer": "Developer Studio",
-  "xf.hub.design.lead": "Design Studio はこのページに登場予定です。今でもエージェントはブランドに沿ったビジュアルやページを作っています。",
-  "xf.hub.design.brand": "ブランドキット",
-  "xf.hub.design.brandText": "色・ロゴ・トーンをエージェントがすべての作品に適用します。",
-  "xf.hub.design.images": "アトリエのビジュアルとページ",
-  "xf.hub.design.imagesText": "エージェントの画像と編集できるページ。プレビューとバージョン付き。",
-  "xf.hub.design.soon1": "レイヤー付きデザインキャンバス",
-  "xf.hub.design.soon2": "すぐに展開できるビジュアルテンプレート",
-  "xf.hub.design.soon3": "SNS 向け形式での書き出し",
-  "xf.hub.openBrand": "ブランドキットを開く",
   // Fin X-Field, pages et navigation
   // Workflow Studio (WF02, Workflow Studio chantier)
   "wf.page.title": "オートメーション",

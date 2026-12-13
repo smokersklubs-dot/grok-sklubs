@@ -89,7 +89,8 @@ Add an isolated, pure dry-run planner that produces ordered steps, approval chec
   attente ; l'activation (`workflow-service.ts`) fige une version enregistrée.
 - Adaptateurs : `cron.ts` (planification), `internalevents.ts` (événements), `inbound_mail` (e-mail),
   `routinefolderwatch.ts` (fichiers), `workboard.ts` (déléguer), `connectors.ts` (applications), Social Studio
-  (`social-draft-store.ts`, jamais de publication), Créations (`agent/creations.ts`) : `workflow-live.ts`.
+  (`social-service.ts` `createSocialDraft`, auteur « workflow:<id> », sur les comptes connectés des réseaux choisis ;
+  jamais programmé ni publié ; test `server/test/workflow-social.test.ts`), Créations (`agent/creations.ts`) : `workflow-live.ts`.
 - Routes : `workflow-run-routes.ts` ; outils d'agent : `workflow-agent-tools.ts` ; composeur : `workflow-composer.ts`.
 - Éditeur : `web/src/components/workflow/` (@xyflow/react MIT, chunk chargé à la demande).
 - Tests : `server/test/workflow-engine.test.ts`, `server/test/workflow-routes.test.ts`, `web/scripts/workflow-editor.test.mjs`.
