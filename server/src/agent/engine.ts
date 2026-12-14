@@ -1,4 +1,4 @@
-import { missingDeliveries, receiptText } from "./receipt.js";
+import { deliveryProofs, receiptText, type DeliveryProofs } from "./receipt.js";
 import { checkReadReport, exploring, readInstructions, remainingPages } from "./navigation.js";
 import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
@@ -838,10 +838,19 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
   if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
-    const absent = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
-      ? await missingDeliveries(bot, turn.lastText) : [];
+    const proofs: DeliveryProofs = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
+      ? await deliveryProofs(bot, turn.lastText) : { present: [], missing: [], unverified: [] };
+    const absent = proofs.missing;
+    const invalid = proofs.formatIssues ?? [];
+    const formatUnknown = proofs.formatUnverified ?? [];
+    if ((proofs.unverified.length || formatUnknown.length) && !waitingOrBlocked(turn.lastText)) {
+      turn.missingReport = true;
+      rows.append(bot, { kind: "notice", tone: "warn", text: receiptText(turn.user.locale, { saidNotDone: [], doneNotSaid: [] }, { unverifiedFiles: proofs.unverified, unverifiedFormats: formatUnknown }) }, turn.thread);
+      // A failed observation is not permission to replay an uncertain action.
+      return { failure: "", steps: t.steps.map(s => s.seq) };
+    }
     const missingPages = remainingPages(turn).length > 0;
-    const missingEvidence = (absent.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
+    const missingEvidence = (absent.length > 0 || invalid.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
     const unfinished = missingEvidence || t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
       unfinishedReply(turn.lastText, !!t.steps.length);
     if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
@@ -850,14 +859,15 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
       // A fresh transcript avoids collisions when a CLI reuses its item IDs.
       turn.lastText = "";
       turn.spoke = false;
-      const delivery = absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "";
+      const delivery = (absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "") +
+        (invalid.length ? " A linked JSON file could not be parsed. Inspect and repair the actual file, then verify it. Do not repeat external actions." : "");
       const next = await engineTurnOn(turn, finishWorkPrompt + readInstructions(turn) + delivery, [], () => {}, t.sessionSeen);
       return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
     }
-    if (absent.length && !turn.signal.aborted) {
+    if ((absent.length || invalid.length) && !turn.signal.aborted) {
       turn.missingReport = true;
       turn.lastText = "";
-      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent }) }, turn.thread);
+      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent, invalidFormats:invalid }) }, turn.thread);
     } else if (missingPages) checkReadReport(turn);
     else if (unfinished) noteMissingReport(turn);
   }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
-import { apiUpload, enc } from "../api";
-import { saveCreationVersion } from "../lib/workApi";
+import { ApiError } from "../api";
+import { loadCanvix, saveCanvix, type CanvixInput, type CanvixSave } from "../lib/creative-graphics/persistence";
+import { MAX_PROJECT_BYTES } from "../lib/creative-graphics/project";
+import { canvixPng, paintCanvix } from "../lib/creative-graphics/render";
 import {
   addTextLayer,
-  createDoc,
   layerBounds,
   moveLayer,
   parseDoc,
@@ -20,102 +21,60 @@ import "./CanvixEditor.css";
 /**
  * Canvix editor (CG01 branché ; REA-CG08 retouche, REA-CG15 export) : l'image générée ouverte depuis
  * l'Atelier reste immuable — textes déplaçables (avec le snapping CG01) et retouche vivent dans un
- * document typé (lib/creative-graphics/editor.ts) rendu sur canvas. L'export télécharge le PNG aplati
- * (ce que l'on voit) et le JSON du projet (ids stables + révision, ré-importable). « Enregistrer dans
- * Sklubot » téléverse le PNG aplati (rendu propre, sans guides) dans la bibliothèque du bot et l'ajoute
- * comme nouvelle version de la création (409 si la création a changé entre-temps).
+ * document typé rendu sur canvas. Une version native conserve le PNG propre, le JSON des calques et
+ * une copie sans retouche de la source, avec leurs empreintes. Réouvrir retrouve ce document précis,
+ * jamais des calques vides posés sur son rendu aplati. Les versions existantes et les conflits restent
+ * sous l'autorité de Créations ; aucun écrasement du document sur lequel quelqu'un d'autre travaille.
  */
-export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId, onClose, onSaved }: { imageUrl: string; title: string; botId: string; creationId: string; baseVersionId: string | null; onClose: () => void; onSaved?: () => void }) {
+export function CanvixEditor({ input, title, botId, creationId, onClose, onSaved }: { input: CanvixInput; title: string; botId: string; creationId: string; onClose: () => void; onSaved?: () => void }) {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null);
+  const baseRef = useRef<CanvixSave>({ baseVersionId: input.baseVersionId, preview: input.preview, source: null, project: null });
   const [doc, setDoc] = useState<EditorDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [guides, setGuides] = useState<GuideLine[]>([]);
   const [draft, setDraft] = useState("");
   const [fontSize, setFontSize] = useState(36);
   const [color, setColor] = useState("#ffffff");
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedDoc, setSavedDoc] = useState<EditorDoc | null>(null);
 
   useEffect(() => {
     let live = true;
-    const img = new Image();
-    img.onload = () => {
-      if (!live) return;
-      imgRef.current = img;
-      const scale = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
-      setDoc(createDoc(Math.max(1, Math.round(img.naturalWidth * scale)), Math.max(1, Math.round(img.naturalHeight * scale))));
-    };
-    img.onerror = () => {
-      if (live) setError(t("canvix.loadError"));
-    };
-    img.src = imageUrl;
-    return () => {
-      live = false;
-    };
-  }, [imageUrl, t]);
+    let dispose = () => {};
+    setDoc(null); setError(null); setLoadFailed(false); setSavedDoc(null);
+    loadCanvix(botId, creationId, input).then(loaded => {
+      if (!live) { loaded.dispose(); return; }
+      dispose = loaded.dispose;
+      imgRef.current = loaded.image;
+      baseRef.current = { baseVersionId: input.baseVersionId, preview: input.preview, source: loaded.source, project: loaded.project };
+      setDoc(loaded.doc);
+    }, () => { if (live) setLoadFailed(true); });
+    return () => { live = false; dispose(); };
+  }, [botId, creationId, input]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
+  }, [onClose, saving]);
 
-  const draw = useCallback((clean = false) => {
+  const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img || !doc) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const { brightness: b, contrast: c, saturation: s } = doc.retouch;
-    ctx.filter = `brightness(${1 + b / 100}) contrast(${1 + c / 100}) saturate(${1 + s / 100})`;
-    ctx.drawImage(img, 0, 0, doc.width, doc.height);
-    ctx.filter = "none";
-    ctx.textBaseline = "top";
-    const lw = Math.max(1, doc.width / 800);
-    for (const l of doc.layers) {
-      ctx.font = `600 ${l.fontSize}px system-ui, sans-serif`;
-      ctx.fillStyle = l.color;
-      ctx.fillText(l.text, l.x, l.y);
-      if (l.id === selectedId && !clean) {
-        const bb = layerBounds(l);
-        ctx.strokeStyle = "#e91e63";
-        ctx.lineWidth = lw;
-        ctx.strokeRect(bb.x, bb.y, bb.width, bb.height);
-      }
-    }
-    if (guides.length && !clean) {
-      ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = "#e91e63";
-      ctx.lineWidth = lw;
-      for (const g of guides) {
-        ctx.beginPath();
-        if (g.axis === "x") {
-          ctx.moveTo(g.position, 0);
-          ctx.lineTo(g.position, doc.height);
-        } else {
-          ctx.moveTo(0, g.position);
-          ctx.lineTo(doc.width, g.position);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    paintCanvix(canvas, img, doc, selectedId, guides);
   }, [doc, guides, selectedId]);
 
   useEffect(() => {
     draw();
   }, [draw]);
-
-  useEffect(() => {
-    setSaved(false);
-  }, [doc]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
     const canvas = canvasRef.current as HTMLCanvasElement;
@@ -124,7 +83,7 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!doc) return;
+    if (!doc || saving) return;
     const p = point(e);
     const hit = [...doc.layers].reverse().find((l) => {
       const b = layerBounds(l);
@@ -141,7 +100,7 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = dragRef.current;
-    if (!d || !doc) return;
+    if (!d || !doc || saving) return;
     const p = point(e);
     const r = moveLayer(doc, d.id, p.x - d.dx, p.y - d.dy);
     setDoc(r.doc);
@@ -165,36 +124,34 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
-  const exportPng = () => {
-    draw(true);
-    canvasRef.current?.toBlob((b) => { if (b) download(b, `${base}-canvix.png`); draw(); }, "image/png");
+  const exportPng = async () => {
+    if (!doc || !imgRef.current) return;
+    try { download(await canvixPng(imgRef.current, doc), `${base}-canvix.png`); }
+    catch { setError(t("canvix.saveError")); }
   };
   const exportJson = () => {
     if (doc) download(new Blob([serializeDoc(doc)], { type: "application/json" }), `${base}.canvix.json`);
   };
   const saveVersion = async () => {
-    if (!doc || saving) return;
+    if (!doc || !imgRef.current || saving) return;
     setSaving(true);
     setError(null);
     try {
-      draw(true);
-      const blob = await new Promise<Blob | null>((ok) => canvasRef.current?.toBlob(ok, "image/png"));
-      draw();
-      if (!blob) throw new Error("png");
-      const file = new File([blob], `${base}-canvix.png`, { type: "image/png" });
-      const { attachment } = await apiUpload<{ attachment: { path: string } }>(`/bots/${enc(botId)}/uploads`, file);
-      await saveCreationVersion(creationId, { baseVersionId, summary: t("canvix.saveSummary"), files: [{ path: attachment.path }], sources: [] });
-      setSaved(true);
+      const saved = await saveCanvix(botId, creationId, baseRef.current, imgRef.current, doc, title, t("canvix.saveSummary"));
+      baseRef.current = { baseVersionId: saved.version.id, preview: saved.preview, source: saved.source, project: saved.project };
+      setSavedDoc(doc);
       onSaved?.();
-    } catch {
-      setError(t("canvix.saveError"));
+    } catch (e) {
+      const latest = e instanceof ApiError && e.status === 409 ? (e.details as { latest?: { n?: number } } | undefined)?.latest?.n : undefined;
+      setError(latest ? t("atelier.conflict.version", { n: latest }) : t("canvix.saveError"));
     } finally {
       setSaving(false);
     }
   };
   const importJson = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || saving) return;
     try {
+      if (file.size > MAX_PROJECT_BYTES) throw new Error("Canvix project too large");
       const parsed = parseDoc(await file.text());
       setDoc(parsed);
       setSelectedId(null);
@@ -219,10 +176,10 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
             <h3>{t("canvix.title")}</h3>
             <p className="canvix-sub">{title}</p>
           </div>
-          <button type="button" className="btn btn-small btn-ghost" onClick={onClose}>{t("canvix.close")}</button>
+          <button type="button" className="btn btn-small btn-ghost" disabled={saving} onClick={onClose}>{t("canvix.close")}</button>
         </header>
         <div className="canvix-canvas-wrap">
-          {error ? <p className="canvix-error">{error}</p> : doc && (
+          {doc && (
             <canvas
               ref={canvasRef}
               width={doc.width}
@@ -235,13 +192,14 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
           )}
         </div>
         <aside className="canvix-side">
+          {(error || loadFailed) && <p className="canvix-error" role="alert">{error || t("canvix.loadError")}</p>}
           <p className="canvix-hint">{t("canvix.hint")}</p>
           <label>
             {t("canvix.textLabel")}
             <input
               type="text"
               value={selected ? selected.text : draft}
-              disabled={!doc}
+              disabled={!doc || saving}
               onChange={(e) => {
                 if (selected && doc) setDoc(updateLayer(doc, selected.id, { text: e.target.value }));
                 else setDraft(e.target.value);
@@ -253,7 +211,7 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
             <input
               type="range" min={8} max={200} step={1}
               value={selected ? selected.fontSize : fontSize}
-              disabled={!doc}
+              disabled={!doc || saving}
               onChange={(e) => {
                 const v = Number(e.target.value);
                 if (selected && doc) setDoc(updateLayer(doc, selected.id, { fontSize: v }));
@@ -266,7 +224,7 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
             <input
               type="color"
               value={selected ? selected.color : color}
-              disabled={!doc}
+              disabled={!doc || saving}
               onChange={(e) => {
                 if (selected && doc) setDoc(updateLayer(doc, selected.id, { color: e.target.value }));
                 else setColor(e.target.value);
@@ -274,10 +232,11 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
             />
           </label>
           <div className="canvix-row">
-            <button type="button" className="btn btn-small" disabled={!doc} onClick={addLayer}>{t("canvix.addText")}</button>
+            <button type="button" className="btn btn-small" disabled={!doc || saving || doc.layers.length >= 200} onClick={addLayer}>{t("canvix.addText")}</button>
             {selected && (
               <button
                 type="button" className="btn btn-small btn-ghost"
+                disabled={saving}
                 onClick={() => {
                   if (doc) setDoc(removeLayer(doc, selected.id));
                   setSelectedId(null);
@@ -289,26 +248,26 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
           </div>
           <label>
             {t("canvix.brightness")} : {doc?.retouch.brightness ?? 0}
-            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.brightness ?? 0} disabled={!doc} onChange={(e) => doc && setDoc(setRetouch(doc, { brightness: Number(e.target.value) }))} />
+            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.brightness ?? 0} disabled={!doc || saving} onChange={(e) => doc && setDoc(setRetouch(doc, { brightness: Number(e.target.value) }))} />
           </label>
           <label>
             {t("canvix.contrast")} : {doc?.retouch.contrast ?? 0}
-            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.contrast ?? 0} disabled={!doc} onChange={(e) => doc && setDoc(setRetouch(doc, { contrast: Number(e.target.value) }))} />
+            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.contrast ?? 0} disabled={!doc || saving} onChange={(e) => doc && setDoc(setRetouch(doc, { contrast: Number(e.target.value) }))} />
           </label>
           <label>
             {t("canvix.saturation")} : {doc?.retouch.saturation ?? 0}
-            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.saturation ?? 0} disabled={!doc} onChange={(e) => doc && setDoc(setRetouch(doc, { saturation: Number(e.target.value) }))} />
+            <input type="range" min={-100} max={100} step={1} value={doc?.retouch.saturation ?? 0} disabled={!doc || saving} onChange={(e) => doc && setDoc(setRetouch(doc, { saturation: Number(e.target.value) }))} />
           </label>
           <div className="canvix-row">
-            <button type="button" className="btn btn-small" disabled={!doc} onClick={exportPng}>{t("canvix.exportPng")}</button>
+            <button type="button" className="btn btn-small" disabled={!doc} onClick={() => void exportPng()}>{t("canvix.exportPng")}</button>
             <button type="button" className="btn btn-small btn-ghost" disabled={!doc} onClick={exportJson}>{t("canvix.exportJson")}</button>
             <button type="button" className="btn btn-small btn-ghost" disabled={!doc || saving} onClick={() => { void saveVersion(); }}>{t("canvix.save")}</button>
           </div>
-          {saved && <p className="canvix-hint">{t("canvix.saved")}</p>}
+          {savedDoc && savedDoc === doc && <p className="canvix-hint" role="status">{t("canvix.saved")}</p>}
           <label className="canvix-import">
             {t("canvix.importJson")}
             <input
-              type="file" accept="application/json,.json" disabled={!doc}
+              type="file" accept="application/json,.json" disabled={!doc || saving}
               onChange={(e) => { void importJson(e.target.files?.[0]); e.target.value = ""; }}
             />
           </label>

@@ -12,6 +12,7 @@
  */
 import type { BuiltinTool } from "./tools.js";
 import { LaneMap } from "./lanemap.js";
+import { missionConfig } from "../routine-missions.js";
 import { conversationLanguageOf } from "./nodguidance.js";
 import { noteOwnReason } from "./stopreason.js";
 import { languageName } from "../clientshared/locales.js";
@@ -106,6 +107,7 @@ export const routineFrameTools: BuiltinTool[] = [{
     const [{ routines }, { unschedule }, { emit }, { audit }, { tr }] = await Promise.all([import("../routines.js"), import("../scheduler.js"), import("../bus.js"), import("../store.js"), import("../i18n.js")]);
     const r = routines.byId(routineId);
     if (!r || r.botId !== c.bot.id) return { content: "That routine is gone.", isError: true };
+    if(missionConfig(r.id)?.mode==="continuous")return {content:"This is a permanent mission. A successful cycle does not finish it. Save the outcome and continue at the next scheduled cycle; the owner can stop it.",isError:true};
     if (r.trigger === "once") return { content: "This routine runs only once anyway: no need to stop it.", isError: true };
     routines.pauseFor(r.id, GOAL_REACHED_MARK + tr(c.user.locale, "Goal reached — paused: {what}", { what: achieved }));
     unschedule(r.id);

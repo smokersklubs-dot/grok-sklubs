@@ -1,3 +1,5 @@
+import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
+export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
@@ -22,13 +24,14 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
+import { missionRunAllowed, missionIdOfRun, missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -36,7 +39,6 @@ import { videoService } from "../video.js";
 import { nativeToolsFor, runNativeTool, type Risk } from "../native/tools.js";
 import { localTools } from "../localtools.js";
 import { accounts as nativeAccounts } from "../native/accounts.js";
-import { pushLater, pushReplyIfAway } from "../push.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
@@ -56,7 +58,7 @@ import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
-import { createGoal, goalAfterTurn, goalCommand, goalNote, goals, startRound, type GoalRecord } from "./goals.js";
+import { createGoal, goalAfterTurn, goalCommand, goalNote, refreshGoalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
@@ -192,25 +194,6 @@ export interface Turn {
   compactFailed?: boolean;
 }
 
-/** Things other parts of the server want to hear about (e.g. to pass them on to a phone). */
-/** `approvalId`/`tool`: the approval a "waiting" event is about (a phone channel may answer it, except payments and file writes). */
-export type TurnEvent = { type: "reply"; bot: BotRecord; text: string; /** a routine run's result (routinedelivery.ts phonesWanted) */ runId?: string } | { type: "waiting"; bot: BotRecord; text: string; approvalId?: string; tool?: string };
-const listeners: ((e: TurnEvent) => void)[] = [];
-export const onTurnEvent = (fn: (e: TurnEvent) => void) => { listeners.push(fn); };
-export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e); } catch (err) { console.error("[turn event]", err); } } };
-// A bot that needs the user (approval, question, hand on its screen, a secret) also reaches their phone and desktop.
-onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id }); });
-
-/** After a turn: a routine's result always goes out as a push; a reply to the user, or a report passed on to them, only when they are away from the computer. */
-function pushOutcome(bot: BotRecord, user: UserRecord, trigger: Trigger, said: string) {
-  if (!said || paused.get(bot.id)) return;
-  if (trigger.kind === "routine") pushLater(user.id, { kind: "routine", title: `${bot.name} · ${trigger.name}`, body: said, botId: bot.id });
-  else if (trigger.kind === "user" && trigger.channel !== "telegram") pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, getLive(bot.id).startedAt); // L151 (notifyrules.ts)
-  // The end of work handed to a teammate, a helper or a background task: the bot (never a helper itself) passes the
-  // report on to the owner in its main chat. The work was long whatever this last short turn took, so its length is not judged.
-  else if ((trigger.kind === "bot" || trigger.kind === "system") && trigger.report && bot.kind === "agent" && !bot.parentId && !threadOf(trigger)) pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, null);
-}
-
 // ── Per-bot lanes (lanes.ts): up to 3 turns at once, one per thread; each lane's state below is keyed by its lane ──
 const controllers = new LaneMap<AbortController>();
 /** Lanes whose running turn their owner started (origin "user"): only such a turn takes in words the owner types meanwhile. */
@@ -235,6 +218,10 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
 import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
+  if(trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")&&!trigger.missionRoutine){
+    const mission=missionIdOfRun(trigger.spendScope.slice(8));
+    if(mission)trigger={...trigger,missionRoutine:mission};
+  }
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
   scheduleStoredTurn(id, botId, trigger);
 }
@@ -257,6 +244,16 @@ const jobOf = new WeakMap<Trigger, number>();
 const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
+  if(isCancelledJob(id))return;
+  // Fence delayed/recovered managed cycles and automatic continuations.
+  const missionRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
+  const expected=trigger.kind==="routine"||trigger.kind==="system"?trigger.missionRoutine:undefined;
+  if ((expected||missionRun) && (!missionRun||!missionRunAllowed(botId,missionRun,Date.now(),expected))) {
+    if(missionRun&&q.get("SELECT 1 FROM routine_runs WHERE id=? AND status='running'",missionRun))
+      runs.finish(missionRun,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
+    if(id!==null){botQueue.done(id);liveJobs.delete(id);}
+    return;
+  }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
   // the kinds of work that have their own way back: routines, goal rounds, job ends). Checked right before the turn.
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
@@ -419,7 +416,7 @@ function finishEngineTurn(bot: BotRecord, user: UserRecord, trigger: Trigger, tu
   }
   if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
   if (turn.lastText && (trigger.kind === "routine" || trigger.kind === "system" || (trigger.kind === "user" && trigger.channel === "telegram"))) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
-  pushOutcome(bot, user, trigger, turn.lastText); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // routinechecklist.ts
+  pushOutcome(bot, user, trigger, turn.lastText); maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // same completion gate as API
 }
 
 /** A turn that was cut off can leave tool calls without results; close them so the transcript stays valid. */
@@ -558,6 +555,20 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  const managedRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
+  if(managedRun&&missionIdOfRun(managedRun)&&isEngineRef(bot.model)){
+    if(trigger.kind==="routine")runs.finish(managedRun,"skipped","Managed mission requires a guarded API/local model until direct CLI tool authorization is qualified.");
+    rows.append(bot,{kind:"notice",tone:"warn",text:"Choose a guarded API/local model for this recurring mission in its existing model settings. Direct CLI execution is not yet qualified for unattended external actions."},thread);
+    return;
+  }
+  if (trigger.kind === "system" && trigger.endReview) {
+    const { lease, generation, anchor } = trigger.endReview;
+    const latest = rows.recentMessages(bot.id, bot.generation, 1, thread).at(-1)?.seq ?? 0;
+    if (generation !== bot.generation || latest !== anchor || !q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease)) {
+      q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease);
+      return;
+    }
+  }
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
@@ -590,6 +601,9 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const goalRound: GoalRecord | null = activeGoal && !trigger.continuation ? startRound(activeGoal) : activeGoal;
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
+  // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
+  const goalPromptTrigger = (t: Exclude<Trigger, { kind: "resume" }>): Exclude<Trigger, { kind: "resume" }> =>
+    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
   let engineFailed = "";
   let waitingForQuota = false;
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
@@ -654,7 +668,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -690,6 +704,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
           if (controller.signal.aborted || (err as Error)?.name === "ComputersBusyError") throw err;
           thrown = err;
         } finally { if (timer) clearTimeout(timer); }
+        turn.toolsRun = Math.max(turn.toolsRun ?? 0, outcome?.steps.length ?? 0);
         const failure = thrown ? clip(String((thrown as Error)?.message ?? thrown), 300) : outcome?.failure ?? "";
         // The user moved this message to the next model before the tool said anything (watch.ts "Switch AI").
         const switched = !thrown && outcome?.switched ? takeSwitch(botId) : null;
@@ -744,7 +759,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(trigger, reportLanguageFor(trigger.kind, bot, user.locale))}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));
@@ -1185,7 +1200,7 @@ function stepLimitReached(turn: Turn) {
     return;
   }
   if (turn.autoContinue || bot.parentId) ensureUnattended(bot.id, turn.thread); // L72: a routine or a helper's task carries on by itself while it makes progress (autocontinue.ts)
-  const auto = takeAuto(bot.id, turn.thread, { calls: turn.repeats.keys(), loopStopped: !!turn.loopStop }); markAtLimit(turn);
+  const auto = takeAuto(bot.id, turn.thread, { calls: autoObservations(turn), loopStopped: !!turn.loopStop }); markAtLimit(turn);
   if (auto.go) {
     rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
     return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
@@ -1353,6 +1368,10 @@ function setStep(turn: Turn, st: PausedTurn, call: ToolUseBlock, status: "runnin
 export const DECLINED = "The user did not allow this. Do not try it again or look for a way around it — do the job another way, or say what could not be done.";
 
 export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput> {
+  // The tool may have waited on a user approval since authorization. Reapply the
+  // monitoring allowlist at execution, including the resumed-approval path.
+  if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(raw.name)&&turn.remote.get(raw.name)?.native?.risk!=="read")
+    return {content:"MONITOR is read/prepare only. No external action was performed.",isError:true};
   // The bot's quote of the user's words is for the permission layer; the tool itself never receives it.
   const call: ToolUseBlock = { ...raw, input: withoutQuote(raw.input) };
   const signature = `${call.name}:${JSON.stringify(call.input)}`;
@@ -1636,7 +1655,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
-  out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
+  out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); noteAutoObservation(turn, call.name, withoutQuote(call.input), !!out.isError); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
   // A result marked outside by the tool itself (e.g. a command that may have read the team folder) stays outside even when
   // it failed: a failing command still printed what it read.
   if (!(builtin?.outside || remote || out.outside) || (out.isError && !out.outside)) return out;
@@ -1870,11 +1889,6 @@ export function decideApproval(userId: string, approvalId: string, decision: "al
   if (waiting) waiting(status);
   else enqueue(bot.id, parkedResume(approvalId, status) ?? { kind: "resume", ...(held?.thread ? { thread: held.thread } : {}) });
   return true;
-}
-
-function noteCheckinOutcome(userId: string, spoke: boolean) {
-  const cur = settings.checkins(userId);
-  settings.saveCheckins(userId, { ...cur, quietStreak: spoke ? 0 : cur.quietStreak + 1 });
 }
 
 export const liveOf = getLive;

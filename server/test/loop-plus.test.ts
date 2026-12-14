@@ -39,7 +39,7 @@ const { planCommand, readReview, reviewPlan, approves } = await import("../src/a
 const { modeModels, modeModelFor, difficultyOf, setMode, taskModel } = await import("../src/agent/modelmodes.js");
 const { ownerPrices } = await import("../src/usage.js");
 const { deliverableUrls, judgePage, liveCheck } = await import("../src/agent/livecheck.js");
-const { endCheck } = await import("../src/agent/endcheck.js");
+const { endCheck, wantsEndCheck } = await import("../src/agent/endcheck.js");
 const { BlockedAddressError } = await import("../src/net.js");
 const { inheritedBlock } = await import("../src/agent/helperinherit.js");
 const { SUMMARY_SECTIONS } = await import("../src/agent/memory.js");
@@ -306,7 +306,9 @@ test("L79 contract: « /plan » words and approvals", () => {
   assert.deepEqual(planCommand("/plan"), { on: true, text: "" });
   assert.equal(planCommand("plan the trip"), null);
   assert.ok(approves("Approve") && approves("Approuver avec une note : plus court") && !approves("Change it") && !approves("Le modifier"));
-  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":["a"],"note":"fine"}')!.verdict, "ok");
+  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":["a"],"note":"fine"}')!.verdict, "gaps", "unrequested actions are not a clean plan");
+  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":[],"note":"fine"}')!.verdict, "ok");
+  assert.equal(readReview('{"verdict":"ok"}')!.verdict, "gaps", "incomplete reviewer output cannot certify a plan");
   assert.equal(readReview('{"verdict":"ok","missing":["x"]}')!.verdict, "gaps", "a missing point is never ok");
   assert.equal(readReview("no json"), null);
 });
@@ -336,13 +338,14 @@ test("L79: in plan mode a tool that changes something is refused until a plan is
 
 test("L79: « Relire mon plan contre la demande » lists what the plan leaves out, under the card", async () => {
   const b = bots.byId(bot.id)!;
+  rows.append(b, { kind: "message", role: "user", text: "Keep the original design and mobile format." });
   rows.append(b, { kind: "message", role: "user", text: "Build a site with 3 pages and a contact form" });
   const card = rows.append(b, { kind: "card", card: { type: "question", question: "Site plan", options: ["Approve", "Approve with a note", "Change it"], status: "pending", plan: { steps: ["home page", "about page", "prices page"], version: 1 } } });
   let prompt = "";
   const review = await reviewPlan(b, card.seq, async (_b, _s, p) => { prompt = p; return '{"verdict":"gaps","missing":["the contact form"],"extra":[],"note":"One point is missing."}'; });
   assert.equal(review.verdict, "gaps");
   assert.deepEqual(review.missing, ["the contact form"]);
-  assert.match(prompt, /3 pages and a contact form/); assert.match(prompt, /1\. home page/);
+  assert.match(prompt, /3 pages and a contact form/); assert.match(prompt, /Keep the original design and mobile format/); assert.match(prompt, /1\. home page/);
   assert.ok((await notices(bot.id)).some((t) => /Plan review: some points.*Missing: the contact form/.test(t)));
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${card.seq}/plan-review`)).status, 200, "the route");
   assert.equal((await call("POST", `/bots/${bot.id}/rows/1/plan-review`)).status, 400, "not a plan card");
@@ -413,6 +416,55 @@ test("L84: the end check opens the live deliverable; a broken page sends the wor
   assert.equal(relaunched.length, 1);
   assert.ok((await notices(b.id)).some((t) => /invalid verdict; completion is unverified/.test(t)));
   assert.equal(q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = 0", b.id), undefined);
+});
+
+test("L84: tool-driven unattended work and confident relaunch reports are checked", async () => {
+  const b = bots.byId(bot.id)!;
+  const opts = { taskHelper: false, asked: false };
+  const routine = { kind: "routine" as const, name: "Cognitive test", text: "Collect 10 items", runId: "r-cognitive" };
+  const final = { lastText: "Everything is done.", toolsRun: 2 };
+  assert.equal(wantsEndCheck(b, routine, final, opts), true);
+  assert.equal(wantsEndCheck(b, routine, { ...final, toolsRun: 0 }, opts), false);
+  assert.equal(wantsEndCheck(b, routine, final, { ...opts, asked: true }), false);
+  assert.equal(wantsEndCheck(b, routine, { ...final, waitsUser: true }, opts), false);
+  const relaunch = { kind: "system" as const, text: "Continue the original task", resumeOf: "steps" as const };
+  await endCheck(b, routine, "Here are 3 of 10 items.", 0, () => {}, async () => '{"verdict":"continue","reason":"seven missing"}');
+  try { assert.equal(wantsEndCheck(b, relaunch, { lastText: "Everything is done." }, opts), true); }
+  finally { q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id); }
+  assert.equal(wantsEndCheck(b, relaunch, final, opts), false);
+});
+
+test("L84: missing and unverifiable file evidence cannot be overridden by a model", async () => {
+  const b = bots.byId(bot.id)!;
+  const trigger = { kind: "routine" as const, name: "File proof", text: "Produce two files", runId: "r-file-proof" };
+  let calls = 0;
+  const run = async () => { calls++; return '{"verdict":"done","reason":"claimed"}'; };
+  const again: string[] = [];
+  const missing = await endCheck(b, trigger, "Done: [file](files/a.pdf)", 0, (v) => again.push(v), run, undefined,
+    async () => ({ present: [], missing: ["files/a.pdf"], unverified: [] }));
+  assert.equal(missing, "continue");
+  assert.match(again[0], /Missing linked files/);
+  const unknown = await endCheck(b, trigger, "Done: [file](files/a.pdf)", 0, () => assert.fail("unknown state must not replay"), run, undefined,
+    async () => ({ present: [], missing: [], unverified: ["files/a.pdf"] }));
+  assert.equal(unknown, "blocked");
+  assert.equal(calls, 0);
+  const invalid = await endCheck(b, trigger, "Done: [file](files/a.json)", 0, (v) => again.push(v), run, undefined,
+    async () => ({ present: ["files/a.json"], missing: [], unverified: [], formatIssues: ["a.json: invalid JSON or UTF-8"] }));
+  assert.equal(invalid, "continue");
+  assert.match(again.at(-1)!, /Invalid linked file format/);
+  assert.equal(calls, 0);
+  q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id);
+});
+
+test("L84: a cancelled review cannot relaunch obsolete work", async () => {
+  const b = bots.byId(bot.id)!;
+  const trigger = { kind: "routine" as const, name: "Cancel test", text: "Collect items", runId: "r-cancel-proof" };
+  const result = await endCheck(b, trigger, "3 of 10 items", 0, () => assert.fail("cancelled review must not restart"),
+    async () => {
+      q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id);
+      return '{"verdict":"continue","reason":"more items"}';
+    });
+  assert.equal(result, null);
 });
 
 test("L84: a healthy URL with a valid independent verdict can complete", async () => {

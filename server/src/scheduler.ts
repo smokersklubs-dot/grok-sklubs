@@ -28,6 +28,7 @@ import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users } from "./store.js";
 import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
 import { routineOptions } from "./routineoptions.js";
+import { expireMissions, missionAdmission, missionContext, missionRow, missionOutstanding } from "./routine-missions.js";
 import { nightHolds } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
@@ -55,7 +56,7 @@ export function schedule(routineId: string, after = now()) {
   const from = Math.max(now(), after); // after a left-out slot: strictly after it
   due.delete(routineId);
   floorSkips.delete(routineId);
-  if (!r || !r.enabled || config.schedulerOff) return;
+  if (!r || !r.enabled || config.schedulerOff || !missionAdmission(r)) return;
   if (r.trigger === "cron") {
     const next = nextFlooredRun(r, from); // L143: at least 15 minutes after the last scheduled run (routinefloor.ts)
     const plain = belowFloor(r.schedule) ? null : nextRun(r.schedule, r.timezone, Math.max(from, lastScheduled(r.id, null))); // never the slot that already fired
@@ -73,6 +74,7 @@ export const unschedule = (routineId: string) => { due.delete(routineId); };
  * `outside`: the payload came from outside (a webhook call); the turn treats it as outside content.
  */
 export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside?: boolean; label?: string; note?: string; byHand?: boolean; dueAt?: number; missed?: number; /** L143: values typed in « Lancer maintenant » */ params?: Record<string, string> } = {}): "fired" | "busy" | "paused" | "capped" {
+  if (!missionAdmission(r)) { unschedule(r.id); return "paused"; }
   const bot = bots.byId(r.botId);
   if (!bot) return "busy";
   // Hosted mode: a suspended account's routines are paused, and one whose models only the operator's keys pay for waits
@@ -121,7 +123,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), settings.checkins(bot.userId).timezone)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
-  if (runs.active(r.id)) {
+  if (runs.active(r.id) || missionOutstanding(r.id)) {
     runs.skipped(r.id, "Still running from the previous time: skipped.");
     if (r.trigger === "once") due.set(r.id, now() + 60_000);
     emit(bot.userId, { type: "routines", botId: bot.id });
@@ -135,7 +137,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
   if (runWithoutAi(r, runId)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
-  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, tainted: !!opts.outside && payload !== undefined, byHand: opts.byHand || undefined });
+  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, ...(missionRow(r.id)?{missionRoutine:r.id}:{}), tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
   emit(bot.userId, { type: "routines", botId: bot.id });
   return "fired";
 }
@@ -167,6 +169,7 @@ export async function inputsFingerprint(r: RoutineRecord): Promise<string | null
  * failure always happen. Running more than 10 minutes late is said in the instruction.
  */
 export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired" | "skipped" | "busy" | "claimed" | "paused" | "capped"> {
+  if (!missionAdmission(r)) { unschedule(r.id); return "paused"; }
   if (tooSoon(r, slot)) { floorSkipped(r); return "skipped"; } // L143: the 15-minute floor (a made-up run after a restart, an old frequent schedule)
   if (!routines.claimSlot(r.id, String(slot))) return "claimed";
   // L62: a routine that keeps failing is spaced out instead of paused: a due time too soon after its last failure is skipped.
@@ -255,6 +258,7 @@ const accountOfRoutine = (r: RoutineRecord) => bots.byId(r.botId)?.userId ?? r.b
 export const startsWaiting = () => [...starts.values()].reduce((n, l) => n + l.length, 0);
 
 export function tickRoutines(t = now()) {
+  expireMissions(t);
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
   for (const d of takeDue(t)) {
     const r = routines.byId(d.routineId);
@@ -317,6 +321,7 @@ export const MISSED_SKIP_NOTE = "Due while the server was off: skipped, as this 
 export function catchUp() {
   let made = 0; // L62: runs made up after a restart start CATCHUP_STAGGER_MS apart, not all at once
   for (const r of interleaveByAccount(routines.allEnabled(), accountOfRoutine)) { // mission § 7: accounts in turn
+    if (!missionAdmission(r)) { unschedule(r.id); continue; }
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
     if (r.trigger === "cron") {
       const since = r.lastRunAt ?? r.createdAt;

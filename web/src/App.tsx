@@ -296,7 +296,8 @@ function MainApp() {
   }, [boot, unverified]);
   // Back from the Paddle checkout (/?credits=success|cancel, server credits.ts): Settings → Credits says how it went.
   useEffect(() => {
-    const v = new URLSearchParams(location.search).get("credits");
+    const params = new URLSearchParams(location.search);
+    const v = params.get("credits") ?? params.get("subscription");
     if (boot === "ready" && (v === "success" || v === "cancel")) useStore.getState().openAppSettings("subscription");
   }, [boot]);
   useShortcuts();
