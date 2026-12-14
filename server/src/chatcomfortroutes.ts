@@ -15,7 +15,7 @@ import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js"; import 
 import { body as json, fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
 import { bots, pages, publicBot, rows, type BotRecord, type UserRecord } from "./store.js";
-import { exportBot, importBot, BotFileError } from "./botfile.js"; import { registerConvShareRoutes } from "./convshareroutes.js"; import { registerBotShareRoutes } from "./botshareroutes.js"; import { registerWorktreeRoutes } from "./worktreeroutes.js"; import { registerPageKeepRoutes } from "./pagekeeproutes.js"; import { registerModelPlusRoutes } from "./modelplusroutes.js"; // L157, L150
+import { exportBot, importBot, BotFileError } from "./botfile.js"; import { registerConvShareRoutes } from "./convshareroutes.js"; import { registerBotShareRoutes } from "./botshareroutes.js"; import { registerWorktreeRoutes } from "./worktreeroutes.js"; import { registerAnnotationRoutes } from "./annotationsroutes.js"; import { registerPageKeepRoutes } from "./pagekeeproutes.js"; import { registerModelPlusRoutes } from "./modelplusroutes.js"; // L157, L150
 
 type E = { Variables: { user: UserRecord } };
 /** Refusals in the owner's language (French texts in comfort7i18n.ts). */
@@ -34,7 +34,7 @@ const guardIn = (c: Context<E>) => async <T>(run: () => T | Promise<T>): Promise
  * retention, L141 pin / delete a message. Owner only (ownBot / ownAgent), each account sees only its own things.
  */
 export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) => BotRecord, ownAgent: (c: Context<E>) => BotRecord) {
-  registerPageKeepRoutes(api, ownAgent); registerModelPlusRoutes(api); registerConvShareRoutes(api, ownBot, ownAgent); registerBotShareRoutes(api, ownBot); registerWorktreeRoutes(api, ownBot); // conversations by hand + a parallel one (convshareroutes.ts) // L157 « rien de perdu », journal de design ; L150 presets per project, OpenRouter credit alert (modelplusroutes.ts)
+  registerPageKeepRoutes(api, ownAgent); registerModelPlusRoutes(api); registerConvShareRoutes(api, ownBot, ownAgent); registerBotShareRoutes(api, ownBot); registerWorktreeRoutes(api, ownBot); registerAnnotationRoutes(api, ownBot, ownAgent); // conversations by hand + a parallel one (convshareroutes.ts) // L157 « rien de perdu », journal de design ; L150 presets per project, OpenRouter credit alert (modelplusroutes.ts)
   // ── L144: deletion preview, trash, export / import ──
   api.get("/bots/:id/deletion-preview", (c) => c.json(deletionPreview(ownBot(c))));
   api.get("/bot-trash", (c) => c.json({ items: trashList(c.get("user").id) }));
