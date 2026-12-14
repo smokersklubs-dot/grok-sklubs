@@ -162,6 +162,15 @@ export const WORK_FR: Record<string, string> = {
   "Give the set a name.": "Donne un nom au jeu.",
   "Give a model for at least one role.": "Donne un modèle pour au moins un rôle.",
   "That model set does not exist.": "Ce jeu de modèles n'existe pas.",
+  // Workflow Studio ↔ native routines (automations.ts, workroutes.ts)
+  "Pause the routine and wait for its current run to finish before changing its workflow binding.": "Mets la routine en pause et attends la fin de son exécution en cours avant de changer son workflow associé.",
+  "Invalid workflow routine settings.": "Réglages de la routine de workflow invalides.",
+  "Choose a valid timezone and a cron schedule at least 15 minutes apart.": "Choisis un fuseau horaire valide et une planification cron espacée d'au moins 15 minutes.",
+  "Routine limit reached for this agent.": "Limite de routines atteinte pour cet agent.",
+  "Workflow association changed. Reload the routine.": "Le workflow associé a changé. Recharge la routine.",
+  "This one-time routine has already run.": "Cette routine ponctuelle a déjà été exécutée.",
+  "Workflow result unavailable.": "Résultat du workflow indisponible.",
+  "The original workflow version or receipt is unavailable.": "La version d'origine du workflow ou son reçu est indisponible.",
 };
 
 export function wt(locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}): string {
