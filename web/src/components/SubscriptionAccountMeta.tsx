@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { SubscriptionAccountUsage } from "../types";
 import { dateTime } from "../lib/format";
+import "./Comfort7.css";
 
 /** Last attributed observation, not a claim that this account is currently connected. */
 export function SubscriptionAccountMeta({ botId, model }: { botId: string; model: string }) {
@@ -24,8 +25,18 @@ export function SubscriptionAccountMeta({ botId, model }: { botId: string; model
   const u = result?.request === request ? result.usage : null;
   const historical = locale === "fr" ? "Dernier relevé attribué" : "Last attributed observation";
   const unknown = locale === "fr" ? "Compte ou quota non confirmé" : "Account or quota not confirmed";
-  const pct = (v:number|null) => v === null ? t("usage.notReported") : Math.round(v*100) + "%";
-  return <span className="muted small" title={u ? dateTime(u.at) : unknown}>
-    {u ? <>{historical} · {u.plan ? u.plan + " · " : ""}#{u.accountId.slice(0,8)} · {t("usage.fiveHour")} {pct(u.fiveHour)} · {t("usage.sevenDay")} {pct(u.sevenDay)} · {dateTime(u.at)}</> : unknown}
-  </span>;
+  const meter = (label:string, value:number|null) => {
+    const percent = value === null ? null : Math.round(value*100);
+    return <span className="composer-gauge" data-level={percent === null ? "unknown" : percent >= 90 ? "high" : percent >= 70 ? "mid" : "low"}>
+      {label} {percent !== null && <span className="gauge-bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,percent)} aria-valuetext={percent+" %"}><span style={{width:Math.min(100,percent)+"%"}} /></span>}
+      {percent === null ? t("usage.notReported") : percent+" %"}
+    </span>;
+  };
+  if (!u) return <span className="muted small">{unknown}</span>;
+  return <div className="composer-meta muted small">
+    <span>{historical} · {u.plan ? u.plan + " · " : ""}#{u.accountId.slice(0,8)}</span>
+    {meter(t("usage.fiveHour"),u.fiveHour)}
+    {meter(t("usage.sevenDay"),u.sevenDay)}
+    <span>{t("usage.subAt",{when:dateTime(u.at)})}{u.resetsAt !== null ? " · "+t("usage.resets",{when:dateTime(u.resetsAt)}) : ""}</span>
+  </div>;
 }

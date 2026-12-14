@@ -484,9 +484,11 @@ export function ConnectorsSection() {
 /** Share used of each subscription's 5-hour and 7-day windows, as last reported by the provider's tool. */
 function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsage[]; accounts?: NonNullable<UsageSummary["subscriptionAccounts"]> }) {
   const t = useT(), locale = useStore(s => s.locale);
-  const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null}))];
+  // Legacy token totals remain available; never repeat an account-attributed gauge as a second subscription.
+  const attributed = new Set(accounts.map(a => a.engine));
+  const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null, ...(attributed.has(s.engine) ? {fiveHour:null,sevenDay:null,resetsAt:null} : {})}))];
   const meter = (label: string, value: number | null) => {
-    const percent = value === null ? null : Math.max(0, Math.min(100, Math.round(value * 100)));
+    const percent = value === null ? null : Math.max(0, Math.round(value * 100));
     return (
       <div className="meter-box">
         <div className="meter-head">
@@ -494,7 +496,7 @@ function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsa
           <span className={percent === null ? "muted small" : ""}>{percent === null ? t("usage.notReported") : `${percent} %`}</span>
         </div>
         {percent !== null && (
-          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}><span style={{ width: `${percent}%` }} /></div>
+          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,percent)} aria-valuetext={percent+" %"} aria-label={label}><span style={{ width: `${Math.min(100,percent)}%` }} /></div>
         )}
       </div>
     );

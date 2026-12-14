@@ -55,6 +55,7 @@ export async function personalResponses(c: Context) {
   let grant: Awaited<ReturnType<typeof personalGrant>>;
   try { grant = await personalGrant(bot.userId); }
   catch { return c.json({ error: { message: "ChatGPT login required." } }, 401); }
+  const observedAt = Date.now(); // order by the grant used to start the request, not the response arrival
   try {
     const upstream = await fetch(resource + "/responses", { method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: "Bearer " + grant.access, accept: "text/event-stream",
@@ -68,7 +69,7 @@ export async function personalResponses(c: Context) {
         ...(upstream.headers.has("retry-after") ? { "retry-after": upstream.headers.get("retry-after")! } : {}) } });
     }
     // Accepted upstream request, not a reported quota or completed generation.
-    noteAccountSubscription(bot.userId,bot.id,{engine:"codex",fiveHour:null,sevenDay:null,resetsAt:null,at:Date.now()},grant.identity);
+    noteAccountSubscription(bot.userId,bot.id,{engine:"codex",fiveHour:null,sevenDay:null,resetsAt:null,at:observedAt},grant.identity);
     return new Response(upstream.body, { status: upstream.status, headers: {
       "content-type": upstream.headers.get("content-type") ?? "application/json", "cache-control": "no-store",
       ...(upstream.headers.has("retry-after") ? { "retry-after": upstream.headers.get("retry-after")! } : {}),
