@@ -266,7 +266,7 @@ test("L89: 3–7 success criteria, evidence per criterion, then « attend ton ac
   assert.equal((await crit.run({ criteria: ["un", "deux"] }, ctx)).isError, true, "fewer than 3 refused");
   assert.equal((await crit.run({ criteria: ["la page s'ouvre", "le formulaire envoie", "le test passe"] }, ctx)).isError, undefined);
   await update.run({ status: "active", summary: "La page est créée, formulaire restant" }, ctx);
-  rows.append(b, { kind: "message", role: "user", text: "Garde le format mobile. Corrige seulement le prix à 150." });
+  rowStore.append(b, { kind: "message", role: "user", text: "Garde le format mobile. Corrige seulement le prix à 150." });
   const freshGoal = goals.byId(g.id)!;
   const round = goalRoundPrompt(freshGoal, 2);
   assert.match(round, /le formulaire envoie/);
