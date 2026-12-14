@@ -7,13 +7,12 @@
 import { useEffect, useRef, useState } from "react";
 import { tn, useT, type Key } from "../../i18n";
 import { align, distribute, pageOf, reorder, safeColor, setBackground, updateNodes, type Align, type DesignDocData, type DesignNode } from "./designModel.ts";
-import { DesignMagicLayers } from "./DesignMagicLayers";
 import type { DesignSystem } from "./designApi";
 import type { SystemTokens } from "./designTemplates.ts";
 
 interface Props {
   doc: DesignDocData; pageId: string; selection: string[]; tokens: SystemTokens; systems: DesignSystem[]; systemId: string; focusText: number;
-  onChange: (d: DesignDocData, done?: boolean) => void; onAssistSystem: () => void; onSelect?: (ids: string[]) => void;
+  onChange: (d: DesignDocData, done?: boolean) => void; onAssistSystem: () => void;
 }
 
 function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -41,7 +40,7 @@ function Num({ label, value, min, max, step = 1, onChange }: { label: string; va
 const FONTS = ["Inter, system-ui, sans-serif", "Georgia, Times New Roman, serif", "Arial Black, Impact, sans-serif", "Courier New, monospace", "Trebuchet MS, sans-serif"];
 const ALIGNS: Align[] = ["left", "hcenter", "right", "top", "vcenter", "bottom"];
 
-export function DesignProps({ doc, pageId, selection, tokens, systems, systemId, focusText, onChange, onAssistSystem, onSelect }: Props) {
+export function DesignProps({ doc, pageId, selection, tokens, systems, systemId, focusText, onChange, onAssistSystem }: Props) {
   const t = useT();
   const page = pageOf(doc, pageId);
   const sel = page.nodes.filter((n) => selection.includes(n.id));
@@ -111,7 +110,6 @@ export function DesignProps({ doc, pageId, selection, tokens, systems, systemId,
       {n.type !== "line" && <><ColorField label={t("design.props.stroke")} value={n.stroke} onChange={(v) => set({ stroke: v })} /><Num label={t("design.props.strokeWidth")} value={n.strokeWidth} min={0} max={200} onChange={(v) => set({ strokeWidth: v })} /></>}
       {n.type === "line" && <Num label={t("design.props.strokeWidth")} value={n.strokeWidth} min={1} max={200} onChange={(v) => set({ strokeWidth: v })} />}
       {(n.type === "rect" || n.type === "image") && <Num label={t("design.props.radius")} value={n.radius} min={0} onChange={(v) => set({ radius: v })} />}
-      {n.type === "image" && n.src && !n.locked && <DesignMagicLayers doc={doc} pageId={pageId} node={n} onChange={onChange} onSelect={onSelect} />}
       {n.type === "polygon" && <Num label={t("design.props.sides")} value={n.sides ?? 6} min={3} max={12} onChange={(v) => set({ sides: Math.round(v) })} />}
       {n.type === "text" && (
         <>

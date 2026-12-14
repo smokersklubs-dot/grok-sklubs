@@ -47,9 +47,9 @@ Dans les deux cas : supprimer ou remplacer la dépendance AGPL et ne livrer que 
 ## Décision d'intégration (2026-12-14)
 `main` contient déjà un Design Studio d'origine (FIN03, `web/src/components/design/*`, routes `/design/*`). Le second éditeur
 (Konva, `sklubs.graphic.v1`) construit pendant CG01 **n'est pas intégré** : il resterait un chantier concurrent.
-Seul est porté sur le studio de `main` : **Magic Layers** (séparation locale par zones de couleur, code SKLUBS, aucun
-composant Canvix). Conséquence licences : le studio de `main` n'embarque aucun code de Canvix, de Konva ni de react-konva ;
+Aucune fonctionnalité de CG01 n'est portée sur `main` (périmètre FINAL RELEASE : stabilisation de l'existant uniquement).
+Conséquence licences : le studio de `main` n'embarque aucun code de Canvix, de Konva ni de react-konva ;
 aucun avis MIT supplémentaire n'est donc dû pour ce qui est intégré. Si du code de Canvix est ajouté plus tard, l'avis MIT
 (`LICENSE` amont) devra l'accompagner et figurer dans la page des licences/attributions du studio.
 Le patch `patches/canvix/0001-remove-agpl-background-removal.patch` reste valable pour toute reprise ultérieure de Canvix.
-Les deux dépôts d'assets (42 photos générées par IA, 366 modèles, polices) ne sont pas dans `main` : à auditer avant tout import.
+Les assets (42 photos générées par IA, 366 modèles, polices) ne sont pas dans `main` : à auditer avant tout import.
