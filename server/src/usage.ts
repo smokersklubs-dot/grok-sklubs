@@ -23,8 +23,12 @@ const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v 
  * database (subscription_usage, migration 2) so it survives a restart; the token counts of those turns are in `usage`.
  */
 export function noteSubscription(userId: string, u: SubscriptionUsage) {
-  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at",
-    userId, u.engine, u.fiveHour, u.sevenDay, u.resetsAt, u.at);
+  // Ignore malformed timestamps and out-of-order observations from concurrent bots.
+  if (!Number.isSafeInteger(u.at) || u.at <= 0) return;
+  const quota = (v: number | null) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  const reset = typeof u.resetsAt === "number" && Number.isSafeInteger(u.resetsAt) && u.resetsAt > 0 ? u.resetsAt : null;
+  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at WHERE excluded.at > subscription_usage.at",
+    userId, u.engine, quota(u.fiveHour), quota(u.sevenDay), reset, u.at);
   emit(userId, { type: "usage" });
 }
 function subscriptionsOf(userId: string, since: number): SubscriptionUsage[] {
