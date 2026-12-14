@@ -259,7 +259,7 @@ test("L89: 3–7 success criteria, evidence per criterion, then « attend ton ac
   assert.deepEqual(cleanCriteria(["  site en ligne ", "page contact", "test passé"]), ["site en ligne", "page contact", "test passé"]);
   const b = bots.byId((await fresh("Bâtisseur")).id)!;
   const g = createGoal(b, { objective: "Faire le site", thread: 0, origin: "user" });
-  const { goalTools, goalRoundPrompt, goalNote } = await import("../src/agent/goals.js");
+  const { goalTools, goalRoundPrompt, goalNote, refreshGoalRoundPrompt } = await import("../src/agent/goals.js");
   const update = goalTools.find((t) => t.spec.name === "goal_update")!;
   const crit = goalTools.find((t) => t.spec.name === "goal_criteria")!;
   const ctx = { bot: bots.byId(b.id)!, user: users.byId(userId)!, depth: 0, signal: new AbortController().signal, thread: 0 };
@@ -269,6 +269,11 @@ test("L89: 3–7 success criteria, evidence per criterion, then « attend ton ac
   rowStore.append(b, { kind: "message", role: "user", text: "Garde le format mobile. Corrige seulement le prix à 150." });
   const freshGoal = goals.byId(g.id)!;
   const round = goalRoundPrompt(freshGoal, 2);
+  const suffix='\n\n[Board task “Campaign”] Your task "proof" — Attempt 1 of 3; write under "chantiers/test/". Preserve   const round = goalRoundPrompt(freshGoal, 2); and the exact brief.\n';
+  const original=goalRoundPrompt({...freshGoal,summary:"Old checkpoint"},1)+suffix;
+  assert.equal(refreshGoalRoundPrompt(original,freshGoal,2),round+suffix);
+  assert.equal(refreshGoalRoundPrompt("Original owner brief",freshGoal,2),round+"\n\nOriginal owner brief");
+  assert.doesNotMatch(refreshGoalRoundPrompt(original,freshGoal,2),/Old checkpoint/);
   assert.match(round, /le formulaire envoie/);
   assert.match(round, /formulaire restant/);
   assert.match(round, /Corrige seulement le prix à 150/);
