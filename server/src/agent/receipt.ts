@@ -12,11 +12,11 @@ import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
 import { lt } from "./looptext.js";
 import { announcesWork, fileRefs, filePresenceProofs, onComputer, type Claims, type FilePresenceProofs } from "./claims.js";
-import { computerKind, workspaceOf } from "../computer.js";
+import { computerKind, workspaceOf, openLibraryFile } from "../computer.js";
 import { diskScript } from "../linux.js";
 import { jobs } from "../jobs.js";
 import { bgTasks } from "./bgtasks.js";
-import { statSync } from "node:fs";
+import { statSync, closeSync, readSync } from "node:fs";
 import path from "node:path";
 
 export type ActKind = "sent" | "deleted" | "paid" | "published" | "scheduled" | "saved" | "created";
@@ -147,8 +147,50 @@ export const setExistsOnComputer = (f: typeof existsOnComputer) => { existsOnCom
 const safeHomePath = (p: string) => p.startsWith("/root/") && !p.includes("\\") && p.length <= 512 && !/[\x00-\x1f]/.test(p);
 const deliverablePath = (p: string) => safeHomePath(p) && p.startsWith("/root/files/");
 
-export async function deliveryProofs(bot: BotRecord, reply: string): Promise<FilePresenceProofs> {
-  return filePresenceProofs(reply, (paths) => existsOnComputer(bot, paths), deliverablePath);
+export interface DeliveryProofs extends FilePresenceProofs {
+  formatIssues?: string[];
+  formatChecked?: string[];
+  formatUnverified?: string[];
+}
+
+const MAX_JSON_PROOF_BYTES = 256 * 1024;
+
+/** The native library is the bot's own mounted /root/files. Do not inspect a shared computer's current pointer.
+ * Inspect bounded JSON locally; report format only, never raw file content or semantic correctness.
+ */
+export async function deliveryProofs(bot: BotRecord, reply: string): Promise<DeliveryProofs> {
+  const formatIssues: string[] = [], formatChecked: string[] = [], formatUnverified: string[] = [];
+  const presence = await filePresenceProofs(reply, async paths => paths.map(absolute => {
+    const rel = absolute.slice("/root/files/".length);
+    let opened: ReturnType<typeof openLibraryFile>;
+    try { opened = openLibraryFile(bot.id, rel); }
+    catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      return code === "ENOENT" || code === "ENOTDIR" ? false : null;
+    }
+    try {
+      if (/\.json$/i.test(rel)) {
+        if (opened.size > MAX_JSON_PROOF_BYTES) formatUnverified.push(rel);
+        else {
+          const buf = Buffer.alloc(opened.size + 1);
+          let offset = 0;
+          while (offset < buf.length) {
+            const count = readSync(opened.fd, buf, offset, buf.length - offset, null);
+            if (!count) break;
+            offset += count;
+          }
+          if (offset !== opened.size) formatUnverified.push(rel);
+          else {
+            try { JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, offset))); formatChecked.push(rel); }
+            catch { formatIssues.push(rel + ": invalid JSON or UTF-8"); }
+          }
+        }
+      }
+      return true;
+    } catch { formatUnverified.push(rel); return true; }
+    finally { closeSync(opened.fd); }
+  }), deliverablePath);
+  return { ...presence, ...(formatIssues.length ? { formatIssues } : {}), ...(formatChecked.length ? { formatChecked } : {}), ...(formatUnverified.length ? { formatUnverified } : {}) };
 }
 
 /** Compatibility with callers that only need positively missing files. */
