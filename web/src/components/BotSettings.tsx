@@ -4,7 +4,7 @@ import { tabInSimple, useSimpleMode } from "../lib/simplemode";
 import { PortableImport } from "./PortableImport";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
-import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink"; import { BotWorktrees } from "./BotWorktrees"; import { BotAnnotations } from "./BotAnnotations";
+import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink"; import { BotWorktrees } from "./BotWorktrees"; import { BotAnnotations } from "./BotAnnotations"; import { BotSshComputers } from "./BotSshComputers";
 import { BotReachTab } from "./KeysHealthLinks";
 import { BotCapsField } from "./UsageCaps";
 import { LocalToolsTab } from "./LocalTools"; import { PluginsPanel, RemoteAgentsPanel } from "./ExtensionsPanels";
@@ -328,6 +328,7 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
       {!isRoom && !bot.access && <BotShareLink bot={bot} />}
       {!isRoom && !bot.access && <BotWorktrees bot={bot} />}
       {!isRoom && !bot.access && <BotAnnotations bot={bot} />}
+      {!isRoom && !bot.access && <BotSshComputers bot={bot} />}
       <BotDangerZone bot={bot} isRoom={isRoom} onDeleted={() => { onClose(); void loadBots(); }} /> {/* L144: export, what goes, trash (BotLifecycle.tsx) */}
       <ErrorNote>{actionError}</ErrorNote>
     </form>
