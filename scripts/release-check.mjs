@@ -7,6 +7,7 @@
 //   npm run release:check -- https://bots.example.fr --ref v1.2.0     compares with a tag, a branch or a commit
 //   npm run release:check -- http://localhost:3000 --ref HEAD
 //
+// Add --strict for a commercial HTTPS candidate: warnings become release blockers.
 // Prints PASS / WARN / FAIL per item and exits 1 when anything FAILs (WARN does not fail: e.g. HSTS, which the proxy in
 // front of Sklubot — Coolify, Caddy — usually adds, or a server « degraded » that still answers).
 // The commit comes from GET /api/health (server/src/buildinfo.ts): it is « unknown » when the image was built without
@@ -21,14 +22,17 @@ export function parseArgs(argv) {
   const o = { url: "", ref: "origin/main" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--ref") o.ref = argv[++i] ?? "";
+    if (a === "--strict") o.strict = true;
+    else if (a === "--ref") o.ref = argv[++i] ?? "";
     else if (a.startsWith("--ref=")) o.ref = a.slice(6);
     else if (!o.url && !a.startsWith("-")) o.url = a;
     else throw new Error(`unknown argument: ${a}`);
   }
   if (!/^https?:\/\/[^/\s]+/i.test(o.url)) throw new Error("give the address to check, e.g. npm run release:check -- https://bots.example.fr");
   if (!o.ref) throw new Error("--ref needs a value (a tag, a branch or a commit)");
-  o.url = o.url.replace(/\/+$/, "");
+  const target = new URL(o.url);
+  if (target.username || target.password || target.search || target.hash || target.pathname !== "/") throw new Error("give a bare server origin, without credentials, path, query or fragment");
+  o.url = target.origin;
   return o;
 }
 
@@ -104,9 +108,10 @@ export async function checkDownloadFiles(base, list, fetchImpl = globalThis.fetc
  * Runs the checks against `base`. `expected`: the commit the build should be (null: not compared, a FAIL).
  * Returns [{ name, state: "PASS" | "WARN" | "FAIL", detail }].
  */
-export async function runChecks(base, { expected = null, ref = "", fetchImpl = globalThis.fetch } = {}) {
+export async function runChecks(base, { expected = null, ref = "", fetchImpl = globalThis.fetch, strict = false } = {}) {
   const out = [];
-  const add = (name, state, detail = "") => out.push({ name, state, detail });
+  const add = (name, state, detail = "") => out.push({ name, state: strict && state === "WARN" ? "FAIL" : state, detail });
+  if (strict && !base.startsWith("https://")) add("HTTPS", "FAIL", "commercial qualification requires HTTPS");
   const safely = async (name, fn) => { try { await fn(); } catch (e) { add(name, "FAIL", e.name === "AbortError" ? "no answer in time" : String(e.message ?? e).split("\n")[0]); } };
 
   // 1. Health and version
@@ -122,7 +127,8 @@ export async function runChecks(base, { expected = null, ref = "", fetchImpl = g
     if (!("commit" in health)) add("version", "FAIL", "this server does not say its build (older than buildinfo.ts)");
     else if (commit === "unknown") add("version", "FAIL", `version ${version}, commit unknown: the image was built without SOURCE_COMMIT (docs/RECETTE.md)`);
     else if (!expected) add("version", "FAIL", `version ${version}, commit ${commit}, built ${builtAt}; ${ref || "the ref"} is not known here (git fetch?)`);
-    else if (commit !== expected.toLowerCase() && !expected.toLowerCase().startsWith(commit)) add("version", "FAIL", `live ${commit.slice(0, 12)} ≠ ${ref} ${expected.slice(0, 12)} (version ${version}, built ${builtAt})`);
+    else if (typeof commit !== "string" || !/^[a-f0-9]{40}$/i.test(commit) || typeof expected !== "string" || !/^[a-f0-9]{40}$/i.test(expected)) add("version", "FAIL", "full 40-character Git commit required for both live build and expected ref");
+    else if (commit.toLowerCase() !== expected.toLowerCase()) add("version", "FAIL", `live ${commit.slice(0, 12)} ≠ ${ref} ${expected.slice(0, 12)} (version ${version}, built ${builtAt})`);
     else add("version", "PASS", `version ${version}, commit ${commit.slice(0, 12)} = ${ref}, built ${builtAt}`);
   }
 
@@ -188,7 +194,12 @@ export async function runChecks(base, { expected = null, ref = "", fetchImpl = g
     if (!h.get("referrer-policy")) missing.push("referrer-policy");
     if (!/deny/i.test(h.get("x-frame-options") ?? "")) missing.push("x-frame-options");
     add("security headers", missing.length ? "FAIL" : "PASS", missing.length ? `missing: ${missing.join(", ")}` : "CSP, nosniff, referrer-policy, x-frame-options");
-    if (base.startsWith("https://")) add("HSTS", /max-age=\d+/.test(h.get("strict-transport-security") ?? "") ? "PASS" : "WARN", h.get("strict-transport-security") ?? "no Strict-Transport-Security (add it at the proxy)");
+    if (base.startsWith("https://")) {
+      const hsts = h.get("strict-transport-security") ?? "";
+      const ages = [...hsts.matchAll(/(?:^|;)\s*max-age\s*=\s*(\d+)\s*(?=;|$)/gi)];
+      const age = ages.length === 1 ? Number(ages[0][1]) : 0;
+      add("HSTS", Number.isSafeInteger(age) && age > 0 ? "PASS" : "WARN", hsts || "no Strict-Transport-Security (add it at the proxy)");
+    }
   }
   return out;
 }
@@ -198,11 +209,11 @@ async function main() {
   try { o = parseArgs(process.argv.slice(2)); } catch (e) { console.error(String(e.message)); process.exit(2); }
   const expected = resolveRef(o.ref);
   console.log(`Sklubot release check: ${o.url} (expected: ${o.ref}${expected ? ` = ${expected.slice(0, 12)}` : ", unknown here"})`);
-  const results = await runChecks(o.url, { expected, ref: o.ref });
+  const results = await runChecks(o.url, { expected, ref: o.ref, strict: o.strict });
   for (const r of results) console.log(`${r.state.padEnd(4)}  ${r.name.padEnd(17)} ${r.detail}`);
   const fails = results.filter((r) => r.state === "FAIL").length;
   const warns = results.filter((r) => r.state === "WARN").length;
-  console.log(fails ? `\n${fails} FAIL, ${warns} WARN: not accepted.` : `\nAll checks passed${warns ? ` (${warns} WARN)` : ""}.`);
+  console.log(fails ? `\n${fails} FAIL, ${warns} WARN: not accepted.` : `\nRead-only checks passed${warns ? ` (${warns} WARN)` : ""}. This is not a full commercial acceptance.`);
   process.exit(fails ? 1 : 0);
 }
 
