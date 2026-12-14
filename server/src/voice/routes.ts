@@ -62,6 +62,7 @@ const VOICE_FR: Record<string, string> = {
   "OmniVoice is not set up on this server (see docs/INSTALLATION-VPS.md, profile omnivoice).": "OmniVoice n'est pas installé sur ce serveur (voir docs/INSTALLATION-VPS.md, profil omnivoice).",
   "OmniVoice is not available on this server.": "OmniVoice n'est pas disponible sur ce serveur.",
   "Send a reference audio file.": "Envoyez un fichier audio de référence.",
+  "That clone does not exist.": "Ce clone n'existe pas.",
   "Reference audio is too large (25 MB at most).": "L'audio de référence est trop volumineux (25 Mo maximum).",
   "Invalid voice or line.": "Voix ou réplique invalide.",
   "The voice could not be generated.": "La voix n'a pas pu être générée.",
@@ -186,15 +187,19 @@ export function registerVoiceRoutes(api: Hono<Env>) {
 
   api.delete("/voice/omnivoice/clones/:cloneId", async (c) => {
     const user = c.get("user");
-    const e = omnivoiceEndpoint(user.id);
-    if (!e) return err(c, 409, "OmniVoice is not set up on this server.", "no_omnivoice");
     const id = c.req.param("cloneId");
-    if (!/^[a-f0-9]{16}$/.test(id)) return err(c, 400, "This is not an OmniVoice voice.");
+    // Non-revealing: a malformed, unknown or someone else's clone id all answer the same 404.
+    const e = omnivoiceEndpoint(user.id);
+    if (!e || !/^[a-f0-9]{16}$/.test(id)) return err(c, 404, "That clone does not exist.");
     try {
       await omnivoiceDeleteClone(e, id, omniOwnerTag(user.id));
       audit(user.id, "account", `OmniVoice clone removed: ${id}`);
       return c.json({ removed: true });
-    } catch (x) { return err(c, 502, `OmniVoice: ${clip((x as Error).message, 200)}`, "omnivoice"); }
+    } catch (x) {
+      const msg = (x as Error).message;
+      if (msg.includes("403") || msg.includes("404")) return err(c, 404, "That clone does not exist.");
+      return err(c, 502, `OmniVoice: ${clip(msg, 200)}`, "omnivoice");
+    }
   });
 
   api.get("/bots/:id/voice/choice", (c) => {

@@ -141,6 +141,6 @@ test("guards: strangers and anonymous see nothing; bad clone ids refused", async
   assert.ok(!slist.json.voices.some((v: any) => v.id === "clone:aaaaaaaaaaaaaaaa"));
   assert.equal((await call("GET", "/voice/omnivoice/voices", null)).status, 401);
   assert.equal((await call("PUT", `/bots/${bot.id}/voice/choice`, stranger, { provider: "omnivoice", voiceId: "design:x" })).status, 404);
-  assert.equal((await call("DELETE", "/voice/omnivoice/clones/not-a-clone", owner)).status, 400);
+  assert.equal((await call("DELETE", "/voice/omnivoice/clones/not-a-clone", owner)).status, 404, "malformed clone ids get the non-revealing 404");
   assert.equal((await call("POST", `/bots/${bot.id}/voice/studio-take`, owner, { text: "x", voice: "clone:nope", provider: "omnivoice" })).status, 400);
 });
