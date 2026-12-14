@@ -235,7 +235,7 @@ export function OpenRouterCard({ onChanged, onUseShared, signIn = true }: { onCh
 /* ---------- ChatGPT / Claude subscriptions ---------- */
 
 interface ConnectInfo { allowed: boolean; why: string | null; whyText: string | null; personalChatGPT?: boolean; personalConnected?: boolean; bots: { id: string; name: string; primary: boolean }[]; mainBotId: string | null }
-const BRAND: Record<Engine, string> = { codex: "ChatGPT", "claude-code": "Claude" };
+const BRAND: Record<Engine, string> = { codex: "ChatGPT", "claude-code": "Claude", acp: "ACP" };
 const POLL_MS = 5000;
 const WAIT_MAX_MS = 5 * 60_000;
 

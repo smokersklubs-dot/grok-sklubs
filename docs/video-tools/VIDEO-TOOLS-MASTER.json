@@ -1,0 +1,4149 @@
+{
+ "schemaVersion": 1,
+ "name": "VIDEO TOOLS MASTER",
+ "generatedFrom": "audit du dépôt, branche claude/hopeful-knuth-057w9h",
+ "states": {
+  "Q": "existant qualifié",
+  "R": "existant à raccorder",
+  "I": "incomplet",
+  "M": "manquant",
+  "H": "matériel incompatible"
+ },
+ "families": {
+  "1": "Montage vidéo",
+  "2": "Audio et musique",
+  "3": "Texte et typographie",
+  "4": "Légendes et sous-titres",
+  "5": "Effets visuels",
+  "6": "Transitions",
+  "7": "Étalonnage professionnel",
+  "8": "Superposition et compositing",
+  "9": "Animation et images clés",
+  "10": "Vitesse et contrôle temporel",
+  "11": "Filtres",
+  "12": "Stickers",
+  "13": "Dessin",
+  "14": "Format",
+  "15": "Arrière-plan",
+  "16": "Transformation",
+  "17": "Médias IA",
+  "18": "Avatars IA",
+  "19": "Retouche IA",
+  "20": "Amélioration vidéo",
+  "21": "Motion Design",
+  "22": "Montage automatique",
+  "23": "Montage multicaméra",
+  "24": "Montage par transcription",
+  "25": "Bibliothèque",
+  "26": "Identité de marque",
+  "27": "Assistant réalisateur",
+  "28": "Gestion des projets",
+  "29": "Export professionnel",
+  "30": "Réseaux sociaux"
+ },
+ "mapping": [
+  {
+   "illustrative": "clip.split",
+   "contract": "video_studio_edit {op:split}"
+  },
+  {
+   "illustrative": "clip.speed",
+   "contract": "video_studio_edit {op:update, set:{speed}}"
+  },
+  {
+   "illustrative": "color.adjust",
+   "contract": "aucun (étalonnage manquant)"
+  },
+  {
+   "illustrative": "audio.add",
+   "contract": "video_studio_edit {op:add_clip}"
+  },
+  {
+   "illustrative": "captions.generate",
+   "contract": "video_studio_from_rush (Whisper) + video_studio_edit {op:captions}"
+  },
+  {
+   "illustrative": "transition.add",
+   "contract": "video_studio_edit {op:update, set:{transition}}"
+  },
+  {
+   "illustrative": "tracking.run",
+   "contract": "video_studio_reframe (suivi pour recadrage seulement)"
+  },
+  {
+   "illustrative": "keyframe.add",
+   "contract": "video_studio_edit {op:keyframe}"
+  },
+  {
+   "illustrative": "media.generate",
+   "contract": "video_generate / image_generate"
+  },
+  {
+   "illustrative": "project.render",
+   "contract": "video_studio_render"
+  }
+ ],
+ "tools": [
+  {
+   "id": "f01.split",
+   "family": 1,
+   "name": "Scinder à la tête de lecture",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineOps.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx",
+    "web/src/components/StudioPhoneBar.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:split"
+   ],
+   "params": [
+    "id",
+    "at"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.trim",
+   "family": 1,
+   "name": "Rogner (début / fin)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineOps.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:trim"
+   ],
+   "params": [
+    "id",
+    "start",
+    "end",
+    "seconds"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.move",
+   "family": 1,
+   "name": "Déplacer",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineOps.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:move"
+   ],
+   "params": [
+    "id",
+    "start",
+    "index"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.duplicate",
+   "family": 1,
+   "name": "Dupliquer",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioPhoneBar.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:duplicate"
+   ],
+   "params": [
+    "id",
+    "start"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.delete",
+   "family": 1,
+   "name": "Supprimer",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioPhoneBar.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:delete"
+   ],
+   "params": [
+    "id"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.replace-media",
+   "family": 1,
+   "name": "Remplacer le média d'un plan",
+   "state": "R",
+   "engine": [
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioShotPanel.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "media"
+   ],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.ripple-delete",
+   "family": 1,
+   "name": "Suppression avec raccord (ripple)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:delete"
+   ],
+   "params": [
+    "id",
+    "ripple"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Même règle côté éditeur et côté bot (avant reste, dedans se replie, après recule) : calques, sous-titres, mots, repères, musique."
+  },
+  {
+   "id": "f01.magnet",
+   "family": 1,
+   "name": "Magnétisme (aimant sur coupes, tête de lecture, temps forts)",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioTimelineOps.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot",
+    "test"
+   ],
+   "priority": "P0",
+   "note": "Aide de manipulation : pas de commande bot utile."
+  },
+  {
+   "id": "f01.multi-select",
+   "family": 1,
+   "name": "Sélection multiple",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:batch"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f01.group",
+   "family": 1,
+   "name": "Grouper / dégrouper",
+   "state": "Q",
+   "engine": [
+    "server/src/studioops.ts",
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:break_apart"
+   ],
+   "params": [
+    "id"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Calques d'animation uniquement (type group) ; pas de groupe de clips vidéo."
+  },
+  {
+   "id": "f01.markers",
+   "family": 1,
+   "name": "Repères de timeline",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/videostudio.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-layers.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f01.jl-cut",
+   "family": 1,
+   "name": "Montage en J / en L",
+   "state": "I",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "ui",
+    "test"
+   ],
+   "priority": "P1",
+   "note": "Un son indépendant a son propre départ : un J/L se fait à la main, sans paire liée."
+  },
+  {
+   "id": "f01.reverse",
+   "family": 1,
+   "name": "Inverser la lecture",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f01.freeze",
+   "family": 1,
+   "name": "Arrêt sur image",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f01.rolling-edit",
+   "family": 1,
+   "name": "Rolling edit",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f01.slip-slide",
+   "family": 1,
+   "name": "Slip edit / Slide edit",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f01.magnetic-track",
+   "family": 1,
+   "name": "Piste magnétique (remplissage automatique des trous)",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f02.music-import",
+   "family": 2,
+   "name": "Importer une musique",
+   "state": "R",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioLibraryAudio.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [
+    "clip.kind=audio"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.volume",
+   "family": 2,
+   "name": "Volume d'une piste",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts",
+    "web/src/lib/studioAudio.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioClipTools.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "volume"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.volume-curve",
+   "family": 2,
+   "name": "Courbe de volume / fondus",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioLevels.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "levels"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.mix-fade",
+   "family": 2,
+   "name": "Fondu entrant et sortant du mixage général",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioAudio.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSoundSettings.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot",
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.ducking",
+   "family": 2,
+   "name": "Atténuation sous les voix",
+   "state": "Q",
+   "engine": [
+    "server/src/studioducking.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioDucking.tsx"
+   ],
+   "bot": [
+    "video_studio_plan"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.noise-reduction",
+   "family": 2,
+   "name": "Réduction du bruit de la voix",
+   "state": "R",
+   "engine": [
+    "server/src/studioclean.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSoundSettings.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu (FFmpeg, bureau Linux du bot)",
+   "deps": "FFmpeg afftdn",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot",
+    "audio-réel"
+   ],
+   "priority": "P0",
+   "note": "Tâche d'arrière-plan ; aucune commande bot directe."
+  },
+  {
+   "id": "f02.loudness",
+   "family": 2,
+   "name": "Normalisation sonore (LUFS / crête)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioplatforms.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_render"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Passe loudnorm ; export réel TikTok et YouTube rejoué à −14 LUFS (FFmpeg réel, 13 déc. 2026)."
+  },
+  {
+   "id": "f02.multitrack",
+   "family": 2,
+   "name": "Mixage multipiste",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts",
+    "web/src/lib/studioAudio.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTimeline.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.beat-sync",
+   "family": 2,
+   "name": "Synchronisation sur le rythme",
+   "state": "Q",
+   "engine": [
+    "server/src/studiorhythm.ts",
+    "server/src/studiopresets.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_audio_rhythm"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-presets.test.ts",
+    "server/test/studio-pacing.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "librosa (bureau Linux)",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.voice-takes",
+   "family": 2,
+   "name": "Voix off par réplique (prises, solo)",
+   "state": "R",
+   "engine": [
+    "server/src/studioretakes.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSpeech.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f02.score",
+   "family": 2,
+   "name": "Musique de film générée",
+   "state": "R",
+   "engine": [
+    "server/src/studioscore.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioScore.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-series.test.ts"
+   ],
+   "compute": "service ou GPU externe",
+   "deps": "code SKLUBOT",
+   "cost": "payant ou GPU, validation prix requise",
+   "undo": "n/a",
+   "gaps": [
+    "bot",
+    "modèle-réel"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f02.audio-extract",
+   "family": 2,
+   "name": "Extraire le son d'une vidéo en piste",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioTimelineEdit.ts",
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioEditor.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [
+    "clip.kind=audio",
+    "clip.path=vidéo"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Piste sonore sur le même passage et à la même vitesse (calque image conservé). Bouton « Extraire le son » dans la barre mobile ; le bot utilise add_clip avec le chemin de la vidéo."
+  },
+  {
+   "id": "f02.voice-record",
+   "family": 2,
+   "name": "Enregistrement voix off au micro",
+   "state": "Q",
+   "engine": [
+    "web/src/components/StudioEditor.tsx"
+   ],
+   "ui": [
+    "web/src/components/StudioEditor.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [],
+   "tests": [
+    "web/scripts/studio-voice-srt.test.mjs"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt, nouvelle piste au point de lecture). Test navigateur avec micro factice de Chromium (ton de test, pas une voix) ; refus du micro testé. Pas essayé sur un vrai micro de téléphone."
+  },
+  {
+   "id": "f02.pan",
+   "family": 2,
+   "name": "Balance gauche/droite",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f02.eq",
+   "family": 2,
+   "name": "Égaliseur",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f02.compressor-limiter",
+   "family": 2,
+   "name": "Compresseur / limiteur",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f02.echo-removal",
+   "family": 2,
+   "name": "Suppression des échos",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f02.voice-isolation",
+   "family": 2,
+   "name": "Isolation de la voix (séparation neuronale)",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou modèle externe",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Hors adaptation actuelle (docs/STUDIO-VIDEO.md)."
+  },
+  {
+   "id": "f03.add-text",
+   "family": 3,
+   "name": "Ajouter du texte",
+   "state": "Q",
+   "engine": [
+    "server/src/studioops.ts",
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_layer"
+   ],
+   "params": [
+    "text",
+    "font",
+    "size",
+    "color",
+    "align"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f03.text-templates",
+   "family": 3,
+   "name": "Modèles de texte (titres, tiers inférieurs, citations, listes)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiomotionpresets.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioPresetPicker.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:preset",
+    "video_studio_catalog"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "41 préréglages en 10 catégories."
+  },
+  {
+   "id": "f03.text-animation",
+   "family": 3,
+   "name": "Texte animé (mots, masque, lettres, tiers inférieur)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiopresets.ts",
+    "web/src/lib/studioPresets.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioShotPanel.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "textStyle"
+   ],
+   "tests": [
+    "server/test/studio-presets.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f03.text-outline-shadow",
+   "family": 3,
+   "name": "Contours et ombres",
+   "state": "R",
+   "engine": [
+    "server/src/studiolayers.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "stroke",
+    "strokeWidth",
+    "effect shadow"
+   ],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f03.text-align",
+   "family": 3,
+   "name": "Alignement, taille, graisse, majuscules",
+   "state": "Q",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "align",
+    "weight",
+    "size",
+    "upper"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f03.tts",
+   "family": 3,
+   "name": "Texte vers parole (Piper)",
+   "state": "R",
+   "engine": [
+    "server/src/studiomp4.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSpeech.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "Piper (service local du bureau Linux)",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f03.credits",
+   "family": 3,
+   "name": "Génériques / frise animée HyperFrames",
+   "state": "R",
+   "engine": [
+    "server/src/studiomotion.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioCredits.tsx"
+   ],
+   "bot": [
+    "video_studio_from_rush"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "HyperFrames épinglé, Apache-2.0 (THIRD_PARTY_NOTICES.md)",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f03.font-library",
+   "family": 3,
+   "name": "Bibliothèque de polices importables",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Polices fixes du moteur ; aucune importation."
+  },
+  {
+   "id": "f03.text-3d",
+   "family": 3,
+   "name": "Texte 3D",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f03.text-gradient",
+   "family": 3,
+   "name": "Dégradés de texte",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f03.letter-spacing",
+   "family": 3,
+   "name": "Espacement des caractères",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f04.transcribe",
+   "family": 4,
+   "name": "Transcription automatique (Whisper local)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiorush.ts",
+    "server/src/studiocaptions.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_from_rush"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-rush-captions.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "whisper.cpp (bureau Linux)",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f04.word-captions",
+   "family": 4,
+   "name": "Sous-titres mot par mot animés",
+   "state": "R",
+   "engine": [
+    "server/src/studiowords.ts",
+    "web/src/lib/studioWordCaptions.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioWordCaptions.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:captions"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f04.caption-styles",
+   "family": 4,
+   "name": "Styles dynamiques (look, couleur, accent, emplacement, emoji)",
+   "state": "R",
+   "engine": [
+    "server/src/studiowords.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:captions"
+   ],
+   "params": [
+    "look",
+    "ink",
+    "accent",
+    "place",
+    "perLine",
+    "upper",
+    "emoji"
+   ],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f04.caption-edit",
+   "family": 4,
+   "name": "Correction du texte et des repères",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioSubtitles.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSubtitles.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:caption_set",
+    "video_studio_edit:caption_delete"
+   ],
+   "params": [
+    "index",
+    "text",
+    "start",
+    "end"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f04.srt-vtt",
+   "family": 4,
+   "name": "Import / export SRT et VTT",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioSubtitles.ts",
+    "server/src/studiosubtitleparse.ts",
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSubtitles.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:captions_import"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-voice-srt.test.mjs"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Analyseur commun bot et interface ; export relu à l'identique (test serveur) ; import par fichier réel testé dans Chromium (fichier valide, chevauchement et fichier illisible refusés)."
+  },
+  {
+   "id": "f04.burn-in",
+   "family": 4,
+   "name": "Sous-titres incrustés à l'export",
+   "state": "R",
+   "engine": [
+    "server/src/studiomp4.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_render"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f04.translate",
+   "family": 4,
+   "name": "Traduction multilingue des sous-titres",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f04.speaker-id",
+   "family": 4,
+   "name": "Identification des intervenants",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f04.lyrics",
+   "family": 4,
+   "name": "Paroles de chansons synchronisées",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f05.effects",
+   "family": 5,
+   "name": "16 effets (grain, lueur, VHS, mosaïque, flou, ombre…)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioeffects.ts",
+    "web/src/lib/studioEffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioClipTools.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set",
+    "video_studio_edit:effect_remove"
+   ],
+   "params": [
+    "amount",
+    "color",
+    "color2",
+    "speed"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f05.effect-chain",
+   "family": 5,
+   "name": "Combinaison (6 effets par élément) et intensité",
+   "state": "Q",
+   "engine": [
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:effect_add"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f05.adjust-layer",
+   "family": 5,
+   "name": "Calque d'effet global (adjust)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:add_layer"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f05.particles",
+   "family": 5,
+   "name": "Particules, pluie, neige, fumée",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f05.motion-blur",
+   "family": 5,
+   "name": "Flou cinétique réel",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f05.lens",
+   "family": 5,
+   "name": "Reflets et lentilles",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f05.body-effects",
+   "family": 5,
+   "name": "Effets corporels (suivi du corps)",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f06.transitions",
+   "family": 6,
+   "name": "22 transitions classiques et stylisées",
+   "state": "Q",
+   "engine": [
+    "server/src/studiopresets.ts",
+    "server/src/studioeffects.ts",
+    "web/src/lib/studioStylized.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioShotPanel.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "transition"
+   ],
+   "tests": [
+    "server/test/studio-presets.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f06.transition-duration",
+   "family": 6,
+   "name": "Durée et courbe d'une transition",
+   "state": "I",
+   "engine": [
+    "server/src/studiopresets.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "ui",
+    "bot"
+   ],
+   "priority": "P1",
+   "note": "Durée fixe par transition ; aucun réglage de courbe."
+  },
+  {
+   "id": "f06.transition-mask",
+   "family": 6,
+   "name": "Transition par masque personnalisé",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f06.transition-3d",
+   "family": 6,
+   "name": "Transition 3D",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f07.looks",
+   "family": 7,
+   "name": "Looks de film (neutre, chaud, ciné, noir et blanc doux)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiopresets.ts",
+    "web/src/lib/studioPresets.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioFilmPanel.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:film"
+   ],
+   "params": [
+    "look"
+   ],
+   "tests": [
+    "server/test/studio-presets.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f07.exposure-contrast",
+   "family": 7,
+   "name": "Exposition et contraste",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.saturation-brightness",
+   "family": 7,
+   "name": "Luminosité et saturation",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.temperature-tint",
+   "family": 7,
+   "name": "Température et teinte",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.highlights-shadows",
+   "family": 7,
+   "name": "Hautes lumières et ombres",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.blacks-whites",
+   "family": 7,
+   "name": "Blancs et noirs",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "exposure",
+    "contrast",
+    "saturation",
+    "temperature",
+    "tint",
+    "highlights",
+    "shadows",
+    "whites",
+    "blacks"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-phone.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits). Export réel rejoué : écart moyen 2,85/255 avec la prédiction de la fonction (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.rgb-curves",
+   "family": 7,
+   "name": "Courbes RGB",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "curves.master",
+    "curves.r",
+    "curves.g",
+    "curves.b"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.hsl",
+   "family": 7,
+   "name": "HSL (8 bandes de teinte)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "hsl.<bande>.h",
+    "hsl.<bande>.s",
+    "hsl.<bande>.l"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.wheels",
+   "family": 7,
+   "name": "Roues colorimétriques (lift, gamma, gain)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "wheels.lift",
+    "wheels.gamma",
+    "wheels.gain"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Effet « grade » (sRVB 8 bits, tables de 17³ à 33³). Export réel rejoué (Chromium + FFmpeg) : écart moyen 3,08/255 avec la prédiction pour un grade riche déplaçant l'image de 21,2/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.lut-import",
+   "family": 7,
+   "name": "Import de LUT (.cube 3D)",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioGrade.ts",
+    "server/src/studioeffects.ts",
+    "server/src/studiolut.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGradePanel.tsx",
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:effect_add",
+    "video_studio_edit:effect_set"
+   ],
+   "params": [
+    "lut.path",
+    "lut.amount"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-grade.test.mjs",
+    "web/scripts/studio-grade-ui.test.mjs",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Fichier .cube 3D lu dans l'éditeur ou depuis la bibliothèque du bot, rééchantillonné en 17³ et stocké dans le projet ; LUT 1D refusées. Export réel rejoué : écart moyen 3,08/255 (13 déc. 2026). Appareil réel non testé."
+  },
+  {
+   "id": "f07.grade-effects",
+   "family": 7,
+   "name": "Duotone, poster, mono, vignette (pseudo-étalonnage par effets)",
+   "state": "R",
+   "engine": [
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:effect_add"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": "Ne remplace pas un étalonnage."
+  },
+  {
+   "id": "f07.histogram",
+   "family": 7,
+   "name": "Histogramme",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f07.vectorscope",
+   "family": 7,
+   "name": "Vectorscope",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f07.waveform",
+   "family": 7,
+   "name": "Waveform vidéo",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f07.shot-match",
+   "family": 7,
+   "name": "Correspondance colorimétrique entre plans",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f08.video-layers",
+   "family": 8,
+   "name": "Calques vidéo et image indépendants",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioComposite.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_clip"
+   ],
+   "params": [
+    "x",
+    "y",
+    "scale",
+    "opacity",
+    "fit"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f08.pip",
+   "family": 8,
+   "name": "Image dans l'image",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioComposite.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f08.chroma-key",
+   "family": 8,
+   "name": "Incrustation chromatique (fond vert)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts",
+    "web/src/lib/studioComposite.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioComposite.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "chroma.color",
+    "tolerance",
+    "softness",
+    "spill"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Détection du fond par échantillonnage navigateur ; décors complexes hors cadre."
+  },
+  {
+   "id": "f08.blend",
+   "family": 8,
+   "name": "15 modes de fusion",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioComposite.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "blend"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f08.opacity",
+   "family": 8,
+   "name": "Transparence",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "opacity"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f08.shape-masks",
+   "family": 8,
+   "name": "Masques géométriques (cercle, ellipse, losange, coins arrondis)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts",
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "shape",
+    "mask",
+    "maskInvert"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f08.layer-order",
+   "family": 8,
+   "name": "Ordre des calques",
+   "state": "Q",
+   "engine": [
+    "server/src/studioops.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:order"
+   ],
+   "params": [
+    "to"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f08.subject-tracking",
+   "family": 8,
+   "name": "Suivi de sujet (cadrage)",
+   "state": "I",
+   "engine": [
+    "server/src/studioreframe.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_reframe"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-reframe.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "ui"
+   ],
+   "priority": "P1",
+   "note": "Sert au recadrage ; pas de suivi d'objet pour y attacher un calque."
+  },
+  {
+   "id": "f08.custom-masks",
+   "family": 8,
+   "name": "Masques libres animés",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f08.matting",
+   "family": 8,
+   "name": "Détourage automatique",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou modèle externe",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f08.compose-3d",
+   "family": 8,
+   "name": "Composition 3D",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f09.keyframes",
+   "family": 9,
+   "name": "Images clés (position, échelle, rotation, opacité)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioops.ts",
+    "web/src/lib/studioMotionMath.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioKeyframes.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:keyframe",
+    "video_studio_edit:delete_keyframe",
+    "video_studio_edit:move_keyframe"
+   ],
+   "params": [
+    "id",
+    "property",
+    "at",
+    "value",
+    "ease"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f09.easing",
+   "family": 9,
+   "name": "Accélération et décélération (8 courbes nommées)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:keyframe"
+   ],
+   "params": [
+    "ease"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f09.entry-exit-loop",
+   "family": 9,
+   "name": "Animations d'entrée, sortie et boucle (préréglages)",
+   "state": "R",
+   "engine": [
+    "server/src/studiomotionpresets.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:preset"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "ui-mobile"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f09.bezier",
+   "family": 9,
+   "name": "Courbes de Bézier libres",
+   "state": "I",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "ui",
+    "bot"
+   ],
+   "priority": "P1",
+   "note": "Courbes nommées seulement."
+  },
+  {
+   "id": "f09.z-axis",
+   "family": 9,
+   "name": "Position Z",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f09.motion-paths",
+   "family": 9,
+   "name": "Trajectoires personnalisées",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f10.speed",
+   "family": 10,
+   "name": "Ralenti, accélération, vitesse personnalisée (×0,25 à ×4)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts",
+    "web/src/lib/studioSpeed.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioClipTools.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "speed",
+    "pitch"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f10.pitch-keep",
+   "family": 10,
+   "name": "Conservation de la tonalité",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioSpeed.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "pitch"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f10.speed-curve",
+   "family": 10,
+   "name": "Courbes de vitesse",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f10.speed-ramp",
+   "family": 10,
+   "name": "Speed ramping",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f10.time-remap",
+   "family": 10,
+   "name": "Remappage temporel",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f10.frame-interp",
+   "family": 10,
+   "name": "Interpolation d'images",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f11.looks-filters",
+   "family": 11,
+   "name": "Filtres prédéfinis (looks du film)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiopresets.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioFilmPanel.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:film"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-presets.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": "4 looks seulement."
+  },
+  {
+   "id": "f11.effect-presets",
+   "family": 11,
+   "name": "Préréglages d'effets par élément",
+   "state": "R",
+   "engine": [
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:effect_add"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "ui-mobile"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f11.custom-presets",
+   "family": 11,
+   "name": "Préréglages personnalisés enregistrables",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f12.stickers",
+   "family": 12,
+   "name": "Stickers statiques et animés, GIF",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f12.emoji-captions",
+   "family": 12,
+   "name": "Emojis dans les sous-titres",
+   "state": "R",
+   "engine": [
+    "server/src/studiowords.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:captions"
+   ],
+   "params": [
+    "emoji"
+   ],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f12.mascots",
+   "family": 12,
+   "name": "Mascottes / compagnons dans le studio vidéo",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucun raccordement trouvé dans le code du studio."
+  },
+  {
+   "id": "f13.shapes",
+   "family": 13,
+   "name": "Formes et tracés animés (7 formes, contour progressif)",
+   "state": "R",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioGraphics.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:add_layer"
+   ],
+   "params": [
+    "shape",
+    "trim",
+    "stroke"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "ui-mobile"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f13.freehand",
+   "family": 13,
+   "name": "Pinceaux et annotations à main levée",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f14.platforms",
+   "family": 14,
+   "name": "Formats 9:16, 16:9, 1:1 et plateformes (TikTok, Reels, Shorts, YouTube, carré)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioplatforms.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioExportPreset.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:platform"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-reframe.test.ts",
+    "server/test/studio-features.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f14.custom-size",
+   "family": 14,
+   "name": "4:5, 21:9 et dimensions libres",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f15.background-layers",
+   "family": 15,
+   "name": "Fonds animés (dégradé, nuages, vagues, grille, points, étoiles, formes)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiolayers.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:add_layer"
+   ],
+   "params": [
+    "background"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f15.blur-fill",
+   "family": 15,
+   "name": "Fond flou derrière une image (parallaxe)",
+   "state": "R",
+   "engine": [
+    "server/src/studiopresets.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "camera=parallax"
+   ],
+   "tests": [
+    "server/test/studio-presets.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f16.crop",
+   "family": 16,
+   "name": "Recadrage par bord",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioComposite.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "crop"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f16.mirror-rotate",
+   "family": 16,
+   "name": "Miroir et rotation",
+   "state": "Q",
+   "engine": [
+    "server/src/studioclips.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:update"
+   ],
+   "params": [
+    "flipX",
+    "flipY",
+    "rotation"
+   ],
+   "tests": [
+    "server/test/studio-features.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f16.reframe",
+   "family": 16,
+   "name": "Recadrage intelligent vers un autre format",
+   "state": "Q",
+   "engine": [
+    "server/src/studioreframe.ts",
+    "server/src/studioreframetools.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_reframe"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-reframe.test.ts"
+   ],
+   "compute": "cpu (analyse du sujet)",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f16.safe-guides",
+   "family": 16,
+   "name": "Zones de sécurité plateforme",
+   "state": "R",
+   "engine": [
+    "server/src/studioplatforms.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioSafeGuides.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot"
+   ],
+   "priority": "P1",
+   "note": "Zones de sécurité des plateformes ; celles des encoches iOS/Android sont à vérifier sur appareil."
+  },
+  {
+   "id": "f16.perspective",
+   "family": 16,
+   "name": "Perspective",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f17.generate-video",
+   "family": 17,
+   "name": "Génération de vidéo (carte graphique, Higgsfield, service)",
+   "state": "R",
+   "engine": [
+    "server/src/agent/tools-media.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_generate"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/ai-video-label.test.ts"
+   ],
+   "compute": "GPU (Wan2GP) ou service",
+   "deps": "code SKLUBOT",
+   "cost": "gratuit sur GPU ; payant sinon, prix validé avant l'appel",
+   "undo": "une version, annulable",
+   "gaps": [
+    "modèle-réel",
+    "timeline"
+   ],
+   "priority": "P1",
+   "note": "Le résultat se place ensuite par add_clip."
+  },
+  {
+   "id": "f17.generate-image",
+   "family": 17,
+   "name": "Génération d'image / illustration",
+   "state": "R",
+   "engine": [
+    "server/src/agent/tools-media.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "image_generate"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou service",
+   "deps": "code SKLUBOT",
+   "cost": "payant sauf GPU local",
+   "undo": "une version, annulable",
+   "gaps": [
+    "modèle-réel",
+    "test"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f18.talking-avatar",
+   "family": 18,
+   "name": "Avatar parlant, voix, synchronisation labiale",
+   "state": "H",
+   "engine": [
+    "server/src/agent/consent.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou service",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Seul le garde-fou de consentement existe ; aucun moteur."
+  },
+  {
+   "id": "f19.object-removal",
+   "family": 19,
+   "name": "Suppression d'objet",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou modèle externe",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f19.bg-replace",
+   "family": 19,
+   "name": "Remplacement de fond",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou modèle externe",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f19.video-matting",
+   "family": 19,
+   "name": "Détourage vidéo",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU ou modèle externe",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f20.sharpen",
+   "family": 20,
+   "name": "Netteté",
+   "state": "Q",
+   "engine": [
+    "server/src/studioeffects.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit:effect_add"
+   ],
+   "params": [
+    "sharpen"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f20.stabilize",
+   "family": 20,
+   "name": "Stabilisation",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu lourd ou GPU",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Hors adaptation actuelle (docs/STUDIO-VIDEO.md)."
+  },
+  {
+   "id": "f20.video-denoise",
+   "family": 20,
+   "name": "Réduction du bruit vidéo",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu lourd ou GPU",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f20.upscale",
+   "family": 20,
+   "name": "Agrandissement vidéo",
+   "state": "H",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "GPU",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": ""
+  },
+  {
+   "id": "f21.hyperframes",
+   "family": 21,
+   "name": "Calques animés HyperFrames incrustés à l'export",
+   "state": "R",
+   "engine": [
+    "server/src/studiomotion.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioMotionEditor.tsx"
+   ],
+   "bot": [
+    "video_studio_from_rush"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "HyperFrames épinglé",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f21.techniques",
+   "family": 21,
+   "name": "Techniques d'animation (collage rétro, Améthyste, doodle…)",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioTechniques.ts",
+    "web/src/lib/studioAmethyst.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_workflow"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-workflows.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f21.canvas-motion",
+   "family": 21,
+   "name": "Moteur Canvas commun aperçu et export",
+   "state": "R",
+   "engine": [
+    "server/src/studiocanvassource.ts",
+    "web/src/lib/studioMotionMath.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-layers.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "export-réel"
+   ],
+   "priority": "P1",
+   "note": "Même code en aperçu et en export (vérifié par lecture, export réel non rejoué ici)."
+  },
+  {
+   "id": "f21.lottie",
+   "family": 21,
+   "name": "Lottie",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f21.three",
+   "family": 21,
+   "name": "Three.js dans la timeline vidéo",
+   "state": "R",
+   "engine": [
+    "server/src/agent/creative-three-tools.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "timeline"
+   ],
+   "priority": "P2",
+   "note": "Outils Three.js du studio Création, non raccordés à la timeline vidéo."
+  },
+  {
+   "id": "f21.svg",
+   "family": 21,
+   "name": "Calques SVG importés",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f22.rough-cut",
+   "family": 22,
+   "name": "Dérushage : suppression des silences et reprises",
+   "state": "Q",
+   "engine": [
+    "server/src/studioroughcut.ts",
+    "server/src/studioroughanalysis.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioRoughCut.tsx"
+   ],
+   "bot": [
+    "video_studio_from_rush"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-rough-cut.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f22.brief-to-film",
+   "family": 22,
+   "name": "Film à partir d'un brief (plan, révision, suivi)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioplan.ts",
+    "server/src/studioplantools.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioPlanBoard.tsx"
+   ],
+   "bot": [
+    "video_studio_plan",
+    "video_studio_plan_revise",
+    "video_studio_plan_status"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-plan.test.ts",
+    "server/test/studio-paid-guard.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f22.series",
+   "family": 22,
+   "name": "Série de films",
+   "state": "Q",
+   "engine": [
+    "server/src/studioseries.ts",
+    "server/src/studioseriestool.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_series"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-series.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f22.pacing",
+   "family": 22,
+   "name": "Rythme et zooms automatiques",
+   "state": "R",
+   "engine": [
+    "server/src/studiopacing.ts",
+    "web/src/lib/studioClipZoom.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioPacing.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-pacing.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f22.cutaways",
+   "family": 22,
+   "name": "Plans de coupe automatiques",
+   "state": "Q",
+   "engine": [
+    "server/src/studiocutaways.ts",
+    "server/src/studiocutawaytool.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioCutaways.tsx"
+   ],
+   "bot": [
+    "video_studio_cutaways"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-cutaways.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f22.autopilot-check",
+   "family": 22,
+   "name": "Vérification du résultat par image fixe",
+   "state": "R",
+   "engine": [
+    "server/src/studiobottools.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_still"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f23.multicam",
+   "family": 23,
+   "name": "Synchronisation et changement de caméra",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation."
+  },
+  {
+   "id": "f24.transcript-edit",
+   "family": 24,
+   "name": "Montage en éditant le texte prononcé",
+   "state": "I",
+   "engine": [
+    "server/src/studiowords.ts",
+    "server/src/studioroughcut.ts"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "ui",
+    "bot",
+    "test"
+   ],
+   "priority": "P1",
+   "note": "Les mots sont chronométrés ; la coupe par édition du texte n'est pas câblée."
+  },
+  {
+   "id": "f25.media-bin",
+   "family": 25,
+   "name": "Bibliothèque de médias du projet et du bot",
+   "state": "Q",
+   "engine": [
+    "server/src/studiobottools.ts",
+    "server/src/videostudio.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioMediaBin.tsx"
+   ],
+   "bot": [
+    "video_studio_library",
+    "video_studio_edit:add_clip"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f25.templates",
+   "family": 25,
+   "name": "Modèles (41 préréglages)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiomotionpresets.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_catalog"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f25.favorites",
+   "family": 25,
+   "name": "Favoris et ressources personnelles classées",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f26.brand-colors",
+   "family": 26,
+   "name": "Couleurs de marque appliquées à tous les préréglages",
+   "state": "Q",
+   "engine": [
+    "server/src/studioops.ts"
+   ],
+   "ui": [
+    "web/src/components/BrandKit.tsx"
+   ],
+   "bot": [
+    "video_studio_edit:brand"
+   ],
+   "params": [
+    "colors[3]"
+   ],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f26.brand-kit",
+   "family": 26,
+   "name": "Logos, polices, introductions de marque",
+   "state": "I",
+   "engine": [
+    "web/src/components/BrandKit.tsx"
+   ],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "bot",
+    "timeline"
+   ],
+   "priority": "P1",
+   "note": "Kit de marque présent ailleurs ; raccord au studio non constaté."
+  },
+  {
+   "id": "f27.director",
+   "family": 27,
+   "name": "Assistant réalisateur (plan, révision, garde-fou de prix)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioplantools.ts",
+    "server/src/studiopaidguard.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_plan",
+    "video_studio_plan_revise"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-plan.test.ts",
+    "server/test/studio-paid-guard.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f27.quality-check",
+   "family": 27,
+   "name": "Contrôle avant export (noir, gel, trou, accroche, son)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioquality.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioQualityCheck.tsx"
+   ],
+   "bot": [
+    "video_studio_check"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts",
+    "web/scripts/studio-features.test.mjs"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Contrôle de la timeline (couverture, trous, accroche, diaporama, durée, préréglage) lisible par les bots ; noir et gel exigent des images échantillonnées, donc l'éditeur seul."
+  },
+  {
+   "id": "f27.voice-commands",
+   "family": 27,
+   "name": "Commandes vocales de montage",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f28.versions",
+   "family": 28,
+   "name": "Versions, brouillon automatique et retour à une version",
+   "state": "Q",
+   "engine": [
+    "web/src/lib/studioAutosave.ts",
+    "server/src/videostudio.ts",
+    "server/src/studiobottools.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioKeepVersion.tsx"
+   ],
+   "bot": [
+    "video_studio_restore"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-autosave.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f28.stale-guard",
+   "family": 28,
+   "name": "Conflit utilisateur / bot (version périmée refusée)",
+   "state": "Q",
+   "engine": [
+    "server/src/studiobottools.ts"
+   ],
+   "ui": [],
+   "bot": [
+    "video_studio_edit"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f28.undo-redo",
+   "family": 28,
+   "name": "Annuler / rétablir dans l'éditeur",
+   "state": "R",
+   "engine": [
+    "web/src/lib/studioTimelineOps.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioTopBar.tsx"
+   ],
+   "bot": [
+    "video_studio_restore"
+   ],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [
+    "test"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f28.comments",
+   "family": 28,
+   "name": "Commentaires sur le projet",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P2",
+   "note": "Aucune implémentation trouvée dans le studio."
+  },
+  {
+   "id": "f29.mp4-export",
+   "family": 29,
+   "name": "Export MP4 H.264/AAC, file persistante",
+   "state": "Q",
+   "engine": [
+    "server/src/studiomp4.ts",
+    "server/src/studioqueue.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioMp4.tsx"
+   ],
+   "bot": [
+    "video_studio_render",
+    "video_studio_render_status"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-jobs.test.ts",
+    "server/test/studio-pipeline-e2e.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "FFmpeg, Chromium (bureau Linux)",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": "Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil."
+  },
+  {
+   "id": "f29.platform-presets",
+   "family": 29,
+   "name": "Préréglages plateforme (taille, 30 i/s, −14 LUFS)",
+   "state": "Q",
+   "engine": [
+    "server/src/studioplatforms.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioExportPreset.tsx"
+   ],
+   "bot": [
+    "video_studio_catalog",
+    "video_studio_edit:platform"
+   ],
+   "params": [],
+   "tests": [
+    "server/test/studio-pipeline-e2e.test.ts",
+    "server/test/studio-motion.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "une version, annulable",
+   "gaps": [],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f29.multi-export",
+   "family": 29,
+   "name": "Export multi-formats",
+   "state": "R",
+   "engine": [
+    "server/src/studiomultiexport.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioMultiExport.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/studio-jobs.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "export-réel",
+    "bot"
+   ],
+   "priority": "P0",
+   "note": ""
+  },
+  {
+   "id": "f29.custom-encode",
+   "family": 29,
+   "name": "Résolution, FPS, débit, codec libres",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Réglages fixes par plateforme. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts)."
+  },
+  {
+   "id": "f30.social-variants",
+   "family": 30,
+   "name": "Déclinaisons par plateforme",
+   "state": "R",
+   "engine": [
+    "server/src/studiomultiexport.ts"
+   ],
+   "ui": [
+    "web/src/components/StudioMultiExport.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "export-réel",
+    "bot"
+   ],
+   "priority": "P1",
+   "note": ""
+  },
+  {
+   "id": "f30.social-handoff",
+   "family": 30,
+   "name": "Transfert vers Social Studio",
+   "state": "R",
+   "engine": [
+    "server/src/social-http.ts"
+   ],
+   "ui": [
+    "web/src/components/SocialStudio.tsx"
+   ],
+   "bot": [],
+   "params": [],
+   "tests": [
+    "server/test/social-studio.test.ts"
+   ],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [
+    "timeline",
+    "bot"
+   ],
+   "priority": "P1",
+   "note": "Publication = action distincte, sous autorisation."
+  },
+  {
+   "id": "f30.cover-description",
+   "family": 30,
+   "name": "Couverture et description générées",
+   "state": "M",
+   "engine": [],
+   "ui": [],
+   "bot": [],
+   "params": [],
+   "tests": [],
+   "compute": "cpu",
+   "deps": "code SKLUBOT",
+   "cost": "local, sans coût",
+   "undo": "n/a",
+   "gaps": [],
+   "priority": "P1",
+   "note": "Couverture conservée à l'export (test ignoré) ; génération non constatée."
+  }
+ ]
+}

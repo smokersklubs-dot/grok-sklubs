@@ -41,10 +41,10 @@ import type { Irreversible } from "./agent/irreversible.js";
 
 q.run("CREATE TABLE IF NOT EXISTS routine_delivery (routine_id TEXT PRIMARY KEY, dest TEXT NOT NULL DEFAULT 'thread', target TEXT NOT NULL DEFAULT '', read_only INTEGER NOT NULL DEFAULT 0)");
 
-export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "whatsapp", "group", "file", "webhook", "none"] as const;
+export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage", "group", "file", "webhook", "none"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 export interface RoutineDelivery { dest: Destination; target: string; readOnly: boolean }
-export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; whatsapp: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
+export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; whatsapp: boolean; imessage: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
 
 export function deliveryOf(routineId: string): RoutineDelivery {
   const r = q.get<{ dest: string; target: string; read_only: number }>("SELECT dest, target, read_only FROM routine_delivery WHERE routine_id = ?", routineId);
@@ -69,8 +69,9 @@ export function choicesFor(bot: BotRecord): DeliveryChoices {
   const matrix = channelStore.info<{ ownerId?: string | null }>(bot.id, "matrix");
   const signal = channelStore.info<{ ownerDm?: string | null }>(bot.id, "signal");
   const whatsappInfo = channelStore.info<{ ownerJid?: string | null }>(bot.id, "whatsapp");
+  const imessageInfo = channelStore.info<{ ownerAddress?: string | null }>(bot.id, "imessage");
   return {
-    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId, matrix: !!matrix?.ownerId, signal: !!signal?.ownerDm, whatsapp: !!whatsappInfo?.ownerJid,
+    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId, matrix: !!matrix?.ownerId, signal: !!signal?.ownerDm, whatsapp: !!whatsappInfo?.ownerJid, imessage: !!imessageInfo?.ownerAddress,
     groups: groups.list(bot.id).filter((g) => g.status === "allowed").map((g) => ({ id: g.id, label: `${g.name || g.chatId} (${g.channel})` })),
     webhooks: q.all<{ id: string; url: string }>("SELECT id, url FROM bot_webhooks WHERE bot_id = ? AND user_id = ? AND active = 1", bot.id, bot.userId).map((w) => ({ id: w.id, label: hostOf(w.url) })),
   };
@@ -88,7 +89,7 @@ export function setDelivery(r: RoutineRecord, patch: { dest?: unknown; target?: 
   if (!dest) throw new DeliveryError(tr(locale, "Unknown destination."));
   let target = patch.target === undefined && dest === cur.dest ? cur.target : String(patch.target ?? "").trim();
   const c = choicesFor(bot);
-  if ((dest === "telegram" || dest === "slack" || dest === "discord" || dest === "matrix" || dest === "signal" || dest === "whatsapp") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
+  if ((dest === "telegram" || dest === "slack" || dest === "discord" || dest === "matrix" || dest === "signal" || dest === "whatsapp" || dest === "imessage") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
   if (dest === "group" && !c.groups.some((g) => g.id === target)) throw new DeliveryError(tr(locale, "Choose one of the groups you turned on for this bot."));
   if (dest === "webhook" && !c.webhooks.some((w) => w.id === target)) throw new DeliveryError(tr(locale, "Choose one of this bot's outgoing webhooks."));
   if (dest !== "group" && dest !== "webhook") target = "";
@@ -131,6 +132,7 @@ export async function deliverResult(r: RoutineRecord, status: string, note: stri
     else if (d.dest === "matrix") { const { matrix } = await import("./matrix.js"); if (!(await matrix.toOwner(bot, text))) throw new Error("Matrix"); }
     else if (d.dest === "signal") { const { signal } = await import("./signal.js"); if (!(await signal.toOwner(bot, text))) throw new Error("Signal"); }
     else if (d.dest === "whatsapp") { const { whatsapp } = await import("./whatsapp.js"); if (!(await whatsapp.toOwner(bot, text))) throw new Error("WhatsApp"); }
+    else if (d.dest === "imessage") { const { imessage } = await import("./imessage.js"); if (!(await imessage.toOwner(bot, text))) throw new Error("iMessage"); }
     else if (d.dest === "group") {
       const g = groups.byId(bot.id, d.target);
       const sink = g && g.status === "allowed" ? groupSinkFor(bot, g) : null;

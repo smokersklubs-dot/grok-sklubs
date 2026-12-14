@@ -94,7 +94,8 @@ Réponses en JSON ; une erreur est `{ "error": "phrase", "code": "code_stable" }
 |---|---|---|---|---|
 | GET | `/v1/bot` | aucune | – | `{ bot: { id, name, label, description, paused, busy, waitingForOwner }, key: { id, name, scopes } }` |
 | GET | `/v1/bot/messages` | `read` | `?after=<seq>&thread=<seq>&limit=1…200` | `{ thread, messages: [{ seq, thread, role, from, name, text, at }], next, more }` |
-| POST | `/v1/bot/messages` | `write` | `{ text, thread? }` | `202 { seq, thread, status: "queued", wait }` |
+| POST | `/v1/bot/messages` | `write` | `{ text, thread?, attachments?: [{ path }] }` | `202 { seq, thread, status: "queued", wait }` |
+| POST | `/v1/bot/attachments` | `write` | multipart, champ `file` (10 Mo au plus) | `201 { attachment: { path, name, mime, size } }` — le fichier va dans la bibliothèque du bot, à joindre ensuite par son `path` |
 | GET | `/v1/bot/messages/:seq/wait` | `read` | `?timeout=0…120` | `{ status, seq, thread, replies, reply }` |
 | POST | `/v1/bot/tasks` | `tasks` | `{ objective, thread?, maxRounds? }` | `202 { seq, thread, task: { id, objective, status, rounds, maxRounds, summary, reason, thread } }` |
 | GET | `/v1/bot/tasks/:id` | `tasks` | – | `{ task }` (seulement un objectif donné par l'API à ce bot) |
@@ -294,6 +295,16 @@ jeton d'équipe multi-bots). Exemple pour Claude Code ou Codex (commande + envir
 ```
 
 Sur un serveur construit, le pont est `node server/dist/mcpbridge.js` (`npm run mcp:bridge -w server` en développement).
+
+## Extension navigateur (« Demander au bot »)
+
+Le dossier `extension/` contient une extension Chrome/Edge (Manifest V3) qui parle à **un** bot par profil
+(adresse du serveur + clé API du bot, permissions `read` et `write`) : tu écris un message dans le panneau
+latéral, tu peux joindre la capture de l'onglet visible (bouton, ou raccourci `Ctrl+Shift+S` / `⌘⇧S` qui capture
+et ouvre le panneau), et la réponse du bot s'affiche dans le panneau. La capture est téléversée par
+`POST /v1/bot/attachments` puis jointe au message par son chemin de bibliothèque — les chemins sont résolus
+dans la bibliothèque du bot seul, jamais ailleurs. Installation et limites : `extension/README.md`.
+Les outils MCP `send_message` acceptent le même paramètre `attachments` (chemins déjà téléversés).
 
 ## Sécurité, en bref
 

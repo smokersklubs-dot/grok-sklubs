@@ -5,7 +5,7 @@
 import type { ChannelGroup } from "./channelgrouptypes.js";
 
 /** The chat channels where someone other than the owner can ask for access with a short code. */
-export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "whatsapp"] as const;
+export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage"] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** `pending`: asked, waits for the owner (1 h at most); `allowed`: on the allow-list; `blocked`: refused by the owner. */
@@ -103,12 +103,23 @@ export interface WhatsappChannelStatus {
   error: string | null;
 }
 
+export interface ImessageChannelStatus {
+  connected: boolean;
+  /** The BlueBubbles service's address (never its password). */
+  service: string | null;
+  linked: boolean;
+  linkCode: string | null;
+  online: boolean;
+  error: string | null;
+}
+
 export interface BotChannels {
   slack: SlackChannelStatus;
   discord: DiscordChannelStatus;
   matrix: MatrixChannelStatus;
   signal: SignalChannelStatus;
   whatsapp: WhatsappChannelStatus;
+  imessage: ImessageChannelStatus;
   imap: ImapChannelStatus;
   contacts: ChannelContact[];
   /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups, Matrix rooms, Signal groups) where the bot was called. */

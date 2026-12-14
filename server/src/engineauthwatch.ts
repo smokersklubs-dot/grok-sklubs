@@ -27,7 +27,7 @@ let status: (bot: BotRecord, engine: Engine) => Promise<EngineStatus[]> = engine
 export const setStatusCheck = (fn: typeof status) => { status = fn; };
 export const resetEngineWatch = () => { warned.clear(); checked.clear(); };
 
-const PROVIDER: Record<Engine, string> = { "claude-code": "Claude", codex: "ChatGPT" };
+const PROVIDER: Record<Engine, string> = { "claude-code": "Claude", codex: "ChatGPT", acp: "ACP" };
 
 /** One pass over the routines due within LEAD_MIN (scheduler.ts dueEntries). Returns the bots warned. */
 export async function checkEngineSignIns(due: [string, number][], at = Date.now()): Promise<string[]> {

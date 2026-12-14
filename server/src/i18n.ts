@@ -452,6 +452,17 @@ const FR: Record<string, string> = {
   "I am not signed in to ChatGPT on this desktop. Open Settings → Models and check my connection.": "Je ne suis pas encore connecté à ChatGPT sur ce bureau. Ouvre Réglages → Modèles puis clique sur « Vérifier la connexion » à côté de mon nom.",
   // L24 / L27 (agent/engine.ts, engine-failure.ts, failures.ts).
   "My Sklubot tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.": "Mes outils Sklubot (mémoire, coffre, accords) ne se sont pas joints à {engine} (état : {status}), alors je me suis arrêté avant de faire quoi que ce soit sans eux. Réessaie dans un instant ; si ça recommence, redémarre mon ordinateur depuis le panneau du moteur.",
+  "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Mes outils Sklubot (mémoire, coffre, accords) ne peuvent pas rejoindre {agent} (il ne parle pas MCP en HTTP), alors je me suis arrêté avant de faire quoi que ce soit sans eux. Choisis un autre agent ou modèle pour ce bot.",
+  "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "L'agent ACP {agent} n'est pas installé sur mon ordinateur : installe-le là (par exemple : {install}) ou choisis un autre modèle pour ce bot.",
+  "The ACP agent {agent} stopped without answering ({why}).": "L'agent ACP {agent} s'est arrêté sans répondre ({why}).",
+  "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login).": "Les agents ACP se connectent avec leur propre commande dans l'ordinateur du bot (par exemple : opencode auth login).",
+  "ACP agents sign out with their own command in the bot's computer.": "Les agents ACP se déconnectent avec leur propre commande dans l'ordinateur du bot.",
+  "The night window start must be an HH:MM time.": "Le début de la fenêtre de nuit doit être une heure HH:MM.",
+  "The night window end must be an HH:MM time.": "La fin de la fenêtre de nuit doit être une heure HH:MM.",
+  "botIds must be a list of bot ids.": "botIds doit être une liste d'identifiants de bots.",
+  "This computer cannot run an ACP agent yet.": "Cet ordinateur ne peut pas encore exécuter d'agent ACP.",
+  "The ACP agent {agent} stopped ({reason}).": "L'agent ACP {agent} s'est arrêté ({reason}).",
+  "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "L'agent ACP de ce bot n'est pas connu de Sklubot. Choisis un autre agent ACP ou modèle.",
   "Sklubot itself had a problem": "Sklubot lui-même a eu un souci",
   // L23 (agent/craft-run.ts, creative-tools.ts).
   "Craft Anything answered these questions on its own (first choice):": "Craft Anything a répondu seul à ces questions (premier choix) :",
