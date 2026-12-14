@@ -27,6 +27,7 @@ import { accounts as nativeAccounts, labelKey } from "./native/accounts.js";
 import { appsFor } from "./native/vendors.js";
 import { slack } from "./slack.js";
 import { whatsapp } from "./whatsapp.js";
+import { imessage } from "./imessage.js";
 import { bots, users, type BotRecord, type UserRecord } from "./store.js";
 
 type Env = { Variables: { user: UserRecord } };
@@ -76,13 +77,14 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
       log: withLog(a.id) ? journalFor(user.id, [`${a.app}_${labelKey(a.label) || "main"}__`.replace(/[^a-zA-Z0-9_-]/g, "_")], names) : [],
     });
   }
-  // FIN03 has no Twilio account engine. WhatsApp is a bot channel below (whatsapp.ts), never an invented account.
+  // FIN03 has no Twilio account engine. WhatsApp and iMessage are bot channels below (whatsapp.ts, imessage.ts), never invented accounts.
   // The agents' own channels: one page per kind of channel, the agents connected to it and where they answer.
   const channels: { id: string; name: string; on: (b: BotRecord) => { identity: string | null; ok: boolean } | null; service: string }[] = [
     { id: "channel-telegram", name: "Telegram", service: "telegram", on: (b) => (b.telegram ? { identity: `@${b.telegram}`, ok: true } : null) },
     { id: "channel-slack", name: "Slack", service: "slack", on: (b) => { const s = safe(() => slack.status(b), null); return s?.connected ? { identity: s.team, ok: true } : null; } },
     { id: "channel-discord", name: "Discord", service: "discord", on: (b) => { const s = safe(() => discord.status(b), null); return s?.connected ? { identity: s.botUser, ok: s.online } : null; } },
     { id: "channel-whatsapp", name: "WhatsApp", service: "whatsapp", on: (b) => { const s = safe(() => whatsapp.status(b), null); return s?.connected ? { identity: s.number, ok: s.online } : null; } },
+    { id: "channel-imessage", name: "iMessage", service: "imessage", on: (b) => { const s = safe(() => imessage.status(b), null); return s?.connected ? { identity: s.service, ok: s.online } : null; } },
     { id: "channel-email", name: "E-mail", service: "email", on: (b) => { const s = safe(() => imap.status(b), null); return s?.connected ? { identity: s.username, ok: true } : null; } },
   ];
   for (const ch of channels) {

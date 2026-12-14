@@ -9,12 +9,13 @@ import { clientAddress } from "./net.js";
 import { RateWindow } from "./hardening.js";
 import { audit, bots, clip, newId, now, paused, rows, sha256, users, type BotRecord, type UserRecord } from "./store.js";
 import { pauses } from "./pauses.js";
+import { attachmentAt, storeBytes } from "./computer.js"; // extension uploads (2026-12-13): a file into the bot's library, then a message with it
 import { capHolds } from "./usagecaps.js";
 import { hostedMode, suspended } from "./hosted.js";
 import { hostedHoldsBot, isBusy, submitApiMessage, type ApiAuthor } from "./agent/loop.js";
 import { createGoal, goals } from "./agent/goals.js";
 import { screen as screenSecrets } from "./pastedsecrets.js";
-import { BOT_API_SCOPES, type BotApiKeyView, type BotApiKeysView, type BotApiScope, type Locale, type Row } from "./shared.js";
+import { BOT_API_SCOPES, type Attachment, type BotApiKeyView, type BotApiKeysView, type BotApiScope, type Locale, type Row } from "./shared.js";
 
 /**
  * "Accès API" — per-bot API keys, the REST API under /api/v1 and the limited MCP control server (botmcp.ts).
@@ -234,15 +235,44 @@ export function readMessages(c: Caller, o: { after?: unknown; thread?: unknown; 
   return { thread, messages, next: messages.length ? messages[messages.length - 1].seq : after, more: partial || found.length > limit };
 }
 
+/** The largest file a program may upload for a message (the browser extension's screenshots). */
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Stores one uploaded file in the bot's library (folder « uploads ») and returns its attachment, for sendMessage. */
+export function uploadAttachment(c: Caller, file: { name: string; bytes: Buffer }): Attachment {
+  requireScope(c, "write");
+  assertCanWork(c);
+  if (!file.bytes.length) throw new BotApiError(400, "attachment", tr(c.user.locale, "The file is empty."));
+  if (file.bytes.length > ATTACHMENT_MAX_BYTES) throw new BotApiError(413, "too_long", tr(c.user.locale, "The file is too large ({n} MB at most).", { n: ATTACHMENT_MAX_BYTES / (1024 * 1024) }));
+  const att = storeBytes(c.bot.id, "uploads", file.name || "file", file.bytes);
+  audit(c.user.id, "channel", `${c.bot.name}: file uploaded through the API key "${c.key.name}" (${att.name})`, c.bot.id);
+  return att;
+}
+
+/** Resolves the library paths a program attached to a message (this bot's library only, at most five). */
+function resolveAttachments(c: Caller, raw: unknown): Attachment[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > 5) throw new BotApiError(400, "attachment", tr(c.user.locale, "Attachments must be a list of at most five library paths."));
+  const out: Attachment[] = [];
+  for (const item of raw) {
+    const p = typeof item === "string" ? item : (item as { path?: unknown })?.path;
+    const att = typeof p === "string" && p ? attachmentAt(c.bot.id, p) : null;
+    if (!att) throw new BotApiError(400, "attachment", tr(c.user.locale, "No such file in this bot's library: {path}", { path: clip(String(p ?? ""), 120) }));
+    out.push(att);
+  }
+  return out;
+}
+
 /** Sends the bot a message, as an outside program (agent/loop.ts submitApiMessage). */
-export function sendMessage(c: Caller, o: { text?: unknown; thread?: unknown }) {
+export function sendMessage(c: Caller, o: { text?: unknown; thread?: unknown; attachments?: unknown }) {
   requireScope(c, "write");
   const text = cleanText(c, o.text, "text");
   const thread = threadOf(c, o.thread);
+  const attachments = resolveAttachments(c, o.attachments);
   assertCanWork(c);
-  const row = rows.append(c.bot, { kind: "message", role: "user", text, origin: { kind: "api", id: c.key.id, name: c.key.name } }, thread);
+  const row = rows.append(c.bot, { kind: "message", role: "user", text, ...(attachments.length ? { attachments } : {}), origin: { kind: "api", id: c.key.id, name: c.key.name } }, thread);
   bots.bumpUnread(c.bot.id);
-  submitApiMessage(c.bot, text, author(c), thread);
+  submitApiMessage(c.bot, text, author(c), thread, undefined, attachments.length ? attachments : undefined);
   return { seq: row.seq, thread, status: "queued" as const };
 }
 
@@ -458,6 +488,15 @@ export function registerBotApi(api: Hono<any>, mcp: (c: Context, caller: Caller)
     return c.json(out, 202);
   };
   api.post("/v1/bot/messages", handle((c) => once(c, "messages", (caller, b) => { const out = sendMessage(caller, b); return { ...out, wait: `/api/v1/bot/messages/${out.seq}/wait` }; })));
+  // A file for a message (the browser extension's screenshots): multipart field "file", stored in the bot's library.
+  api.post("/v1/bot/attachments", handle(async (c) => {
+    const caller = callerOf(c);
+    const form = await c.req.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof File)) throw new BotApiError(400, "attachment", tr(caller.user.locale, "Send a multipart form with a \"file\" field."));
+    const bytes = Buffer.from(await file.arrayBuffer());
+    return c.json({ attachment: uploadAttachment(caller, { name: file.name || "file", bytes }) }, 201);
+  }));
   api.get("/v1/bot/messages/:seq/wait", handle(async (c) => c.json(await waitReply(callerOf(c), Number(c.req.param("seq")), c.req.query("timeout"), c.req.raw.signal))));
   api.post("/v1/bot/tasks", handle((c) => once(c, "tasks", (caller, b) => createTask(caller, b))));
   api.get("/v1/bot/tasks/:taskId", handle((c) => c.json(readTask(callerOf(c), c.req.param("taskId") ?? ""))));

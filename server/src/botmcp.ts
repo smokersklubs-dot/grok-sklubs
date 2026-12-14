@@ -48,7 +48,7 @@ export const MCP_TOOLS: ToolDef[] = [
   {
     name: "send_message", scope: "write", annotations: STARTS_WORK,
     description: "Send the bot a message, as an outside program (never as its owner: anything irreversible waits for the owner's approval in the app). Returns the message's seq; call wait_reply with it to get the answer.",
-    inputSchema: { type: "object", properties: { text: { type: "string", minLength: 1, maxLength: 20000, description: "The message." }, thread: THREAD, bot_id: BOT_ID }, required: ["text"], additionalProperties: false },
+    inputSchema: { type: "object", properties: { text: { type: "string", minLength: 1, maxLength: 20000, description: "The message." }, thread: THREAD, attachments: { type: "array", maxItems: 5, items: { type: "string" }, description: "Optional: library paths of files already uploaded for this bot (POST /api/v1/bot/attachments), attached to the message." }, bot_id: BOT_ID }, required: ["text"], additionalProperties: false },
   },
   {
     name: "wait_reply", scope: "read", annotations: READ_ONLY,
@@ -105,7 +105,7 @@ export async function callBotTool(caller: Caller, name: string, args: Record<str
   try {
     switch (name) {
       case "list_bots": { const info = botInfo(caller); return result({ bots: [{ ...info.bot, scopes: info.key.scopes }] }); }
-      case "send_message": return result(sendMessage(caller, { text: args.text, thread: args.thread }));
+      case "send_message": return result(sendMessage(caller, { text: args.text, thread: args.thread, attachments: args.attachments }));
       case "wait_reply": return result(await waitReply(caller, Number(args.seq), args.timeout_seconds ?? 30, signal, MCP_WAIT_MAX_S));
       case "read_messages": return result(readMessages(caller, { after: args.after, thread: args.thread, limit: args.limit }));
       case "create_task": return result(createTask(caller, { objective: args.objective, thread: args.thread, maxRounds: args.max_rounds }));

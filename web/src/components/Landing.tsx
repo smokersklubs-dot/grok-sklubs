@@ -25,6 +25,7 @@ import { desktopApp } from "../lib/desktop";
 import { LandingDownloads } from "./LandingDownloads";
 import { LandingLive } from "./LandingLive";
 import { LandingPowers } from "./LandingPowers";
+import { LandingSignature } from "./LandingSignature";
 import { LandingWork } from "./LandingWork";
 import { Facts, HeroStage, Marquee } from "./LandingStage";
 import { AskCard, Bot, FALLBACK, type DeskBot } from "./LandingVisuals";
@@ -234,6 +235,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
         </div>
 
         <LandingPowers team={team} />
+        <LandingSignature templates={data?.templates ?? []} onStart={signup} />
 
         <Marquee />
 

@@ -1,5 +1,16 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "The night window start must be an HH:MM time.": "Der Beginn des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
+  "The night window end must be an HH:MM time.": "Das Ende des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
+  "botIds must be a list of bot ids.": "botIds muss eine Liste von Bot-IDs sein.",
+  "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Meine Sklubot-Tools (Speicher, Tresor, Freigaben) können sich {agent} nicht anschließen (er spricht kein MCP über HTTP), also habe ich gestoppt, bevor ich ohne sie etwas tue. Wähle einen anderen Agenten oder ein anderes Modell für diesen Bot.",
+  "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "Der ACP-Agent {agent} ist auf meinem Computer nicht installiert: Installiere ihn dort (zum Beispiel: {install}) oder wähle ein anderes Modell für diesen Bot.",
+  "The ACP agent {agent} stopped without answering ({why}).": "Der ACP-Agent {agent} hat ohne Antwort gestoppt ({why}).",
+  "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login).": "ACP-Agenten melden sich mit ihrem eigenen Befehl auf dem Computer des Bots an (zum Beispiel: opencode auth login).",
+  "ACP agents sign out with their own command in the bot's computer.": "ACP-Agenten melden sich mit ihrem eigenen Befehl auf dem Computer des Bots ab.",
+  "This computer cannot run an ACP agent yet.": "Dieser Computer kann noch keinen ACP-Agenten ausführen.",
+  "The ACP agent {agent} stopped ({reason}).": "Der ACP-Agent {agent} hat gestoppt ({reason}).",
+  "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "Der ACP-Agent dieses Bots ist Sklubot nicht bekannt. Wähle einen anderen ACP-Agenten oder ein anderes Modell.",
   "Stop the recording before turning this flow into a skill.": "Stoppe die Aufzeichnung, bevor du diesen Ablauf in eine Fähigkeit umwandelst.",
   "Record at least one step before turning this flow into a skill.": "Zeichne mindestens einen Schritt auf, bevor du diesen Ablauf in eine Fähigkeit umwandelst.",
   "Recorded procedure “{name}” ({n} steps).": "Aufgezeichneter Ablauf „{name}“ ({n} Schritte).",

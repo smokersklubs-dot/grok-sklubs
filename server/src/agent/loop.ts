@@ -365,8 +365,8 @@ export function submitMemberMessage(bot: BotRecord, text: string, member: Member
  * own careful turn, after whatever is queued. Its words are never the owner's: the row carries origin "api" (grounding.ts
  * typedByUser leaves it out) and the turn's origin is "api" (authorize.ts asks for every irreversible action).
  */
-export function submitApiMessage(bot: BotRecord, text: string, author: ApiAuthor, thread = 0, goal?: string) {
-  enqueue(bot.id, { kind: "user", text, thread: thread || undefined, api: author, ...(goal ? { goal } : {}) });
+export function submitApiMessage(bot: BotRecord, text: string, author: ApiAuthor, thread = 0, goal?: string, attachments?: Attachment[]) {
+  enqueue(bot.id, { kind: "user", text, thread: thread || undefined, api: author, ...(goal ? { goal } : {}), ...(attachments?.length ? { attachments } : {}) });
 }
 /** Member messages that arrived while the bot waited on its owner's approval: they run once that work is settled. */
 const deferredMember = new LaneMap<Trigger[]>();

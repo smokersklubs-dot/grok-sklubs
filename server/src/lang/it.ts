@@ -1,5 +1,16 @@
 /** Testi in italiano (dare del tu, come in francese). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Record<string, string> = {
+  "The night window start must be an HH:MM time.": "L'inizio della finestra notturna deve essere un orario HH:MM.",
+  "The night window end must be an HH:MM time.": "La fine della finestra notturna deve essere un orario HH:MM.",
+  "botIds must be a list of bot ids.": "botIds deve essere un elenco di ID bot.",
+  "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "I miei strumenti Sklubot (memoria, cassaforte, approvazioni) non possono unirsi a {agent} (non parla MCP su HTTP), quindi mi sono fermato prima di fare qualsiasi cosa senza di essi. Scegli un altro agente o modello per questo bot.",
+  "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "L'agente ACP {agent} non è installato sul mio computer: installalo lì (ad esempio: {install}) o scegli un altro modello per questo bot.",
+  "The ACP agent {agent} stopped without answering ({why}).": "L'agente ACP {agent} si è fermato senza rispondere ({why}).",
+  "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login).": "Gli agenti ACP accedono con il proprio comando sul computer del bot (ad esempio: opencode auth login).",
+  "ACP agents sign out with their own command in the bot's computer.": "Gli agenti ACP escono con il proprio comando sul computer del bot.",
+  "This computer cannot run an ACP agent yet.": "Questo computer non può ancora eseguire un agente ACP.",
+  "The ACP agent {agent} stopped ({reason}).": "L'agente ACP {agent} si è fermato ({reason}).",
+  "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "L'agente ACP di questo bot non è noto a Sklubot. Scegli un altro agente ACP o modello.",
   "Stop the recording before turning this flow into a skill.": "Ferma la registrazione prima di trasformare questo percorso in un'abilità.",
   "Record at least one step before turning this flow into a skill.": "Registra almeno un passaggio prima di trasformare questo percorso in un'abilità.",
   "Recorded procedure “{name}” ({n} steps).": "Procedura registrata «{name}» ({n} passaggi).",
