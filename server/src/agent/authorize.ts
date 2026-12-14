@@ -17,6 +17,7 @@ import { actionHash, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { CARRIES_FURTHER, describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { readOnlyBlock } from "../routinedelivery.js";
+import { missionModeForSpend } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
 import type { RedactionOffer } from "../sharechecktypes.js";
@@ -99,7 +100,13 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
   return shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
 }
 
+// Monitoring uses a deliberately narrow native read/prepare path. Arbitrary code,
+// click/submit, direct payments and third-party tools without trusted native read risk
+// are not a way to get around the monitored-offer purchase boundary.
+const MONITOR_TOOLS=new Set(["tool_search","search_web","web_fetch","reach_read","browser_open","browser_back","browser_wait","screen_view","screen_scroll","element_snapshot","page_read","file_save","file_send","memory_search","routine_mission_checkpoint","routine_mission_record","routine_mission_records","routine_fail","routine_pause","routine_goal_reached","progress_update","stay_quiet","ask_user"]);
 async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> {
+  if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(call.name)&&turn.remote.get(call.name)?.native?.risk!=="read")
+    return {kind:"block",reason:"MONITOR uses guarded read and prepare tools only. Ask the owner in a separate attended conversation for any booking, payment, submission, command or other action."};
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
