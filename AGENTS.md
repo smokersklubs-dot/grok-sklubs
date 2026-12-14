@@ -33,3 +33,4 @@ The owner asked Claude and Codex to work together on the same release. Read this
 - **Claude** (branch `claude/trusting-knuth-awqogb`): web UI defects from the 13 Dec audit (Design / Developer Studio addresses, vocabulary, English strings, capacity gauge), desktop releases, dependency security, iOS store readiness.
 - **Codex**: the open release PRs it already drives (#166 official companions, #169 LIVE01). Claude does not push to those branches; a defect found there is reported as a PR comment.
 - One open PR per agent at a time; no merge without the owner's explicit order.
+- **Navigation crash-resume lot** (13 Dec 2026, feature/reprise-navigation-crash). Claude Code and Codex implemented and tested subscription navigation recovery and bounded link discovery. See docs/AUTONOMIE-NAVIGATION.md. CPU recovery is excluded from this release pending a reliable final report.
