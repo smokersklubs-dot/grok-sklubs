@@ -13,9 +13,9 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 
 const { fileRefs, missingFileRefs, filePresenceProofs, announcesWork, claimsFor, onComputer } = await import("../src/agent/claims.js");
-const { postReceipt, receiptDone, noteToolForReceipt, compareReceipt } = await import("../src/agent/receipt.js");
+const { postReceipt, receiptDone, noteToolForReceipt, compareReceipt, deliveryProofs } = await import("../src/agent/receipt.js");
 const { endsOnPromise } = await import("../src/agent/promises.js");
-const { workspaceOf } = await import("../src/computer.js");
+const { workspaceOf, saveFile } = await import("../src/computer.js");
 const { users, bots, rows } = await import("../src/store.js");
 
 test("only deliberate Markdown file links are file claims (not code, not web links, not folders)", () => {
@@ -46,6 +46,23 @@ test("file presence proof distinguishes present, missing and unknown; never prob
   const limited = await filePresenceProofs(many, async () => assert.fail("over-limit probe"), scoped);
   assert.equal(limited.present.length, 0);
   assert.equal(limited.unverified.length, 32);
+});
+
+test("linked deliverables use the bot's own native library and validate bounded JSON format", async () => {
+  const u = users.create("proof-format@example.com", "Proof", "x", "fr");
+  const a = bots.create(u.id, { name: "First" });
+  const b = bots.create(u.id, { name: "Second" });
+  saveFile(a.id, "good.json", '{"price":150}');
+  saveFile(a.id, "bad.json", '{"price":');
+  saveFile(a.id, "large.json", JSON.stringify({ text: "x".repeat(270000) }));
+  saveFile(b.id, "private.json", '{"secret":"other-bot"}');
+  const proof = await deliveryProofs(a, "[good](files/good.json) [bad](files/bad.json) [large](files/large.json) [other](files/private.json)");
+  assert.deepEqual(proof.present, ["files/good.json", "files/bad.json", "files/large.json"]);
+  assert.deepEqual(proof.missing, ["files/private.json"]);
+  assert.deepEqual(proof.formatChecked, ["good.json"]);
+  assert.deepEqual(proof.formatIssues, ["bad.json: invalid JSON or UTF-8"]);
+  assert.deepEqual(proof.formatUnverified, ["large.json"]);
+  assert.ok(!JSON.stringify(proof).includes("other-bot"));
 });
 
 test("work announced in French, English or Chinese; finished work is not", () => {
