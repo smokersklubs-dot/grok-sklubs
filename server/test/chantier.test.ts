@@ -560,23 +560,24 @@ test("owner gate (workflow approval block): nothing after it runs before « acce
 test("workflow condition: TRUE lets the next task run, FALSE skips it, two outputs pick a branch, an unreadable verdict asks the owner", async () => {
   const task = (key: string, botId: string, file: string, extra = {}) => ({ key, title: key, role: "other" as const, botId, reviewerBotId: "", deliverable: file,
     contract: { input: "Le brief.", output: file, checks: [{ id: "c1", kind: "file_exists" as const, label: `${file} existe`, path: file }], criteria: [], scope: ["Rien d'autre."] }, resources: [], ...extra });
-  const plan = (branched: boolean): ChantierPlan => ({ observations: [], assumptions: [], unknowns: [], requirements: [], maxAttempts: 1,
-    tasks: [task("test", id.ada, "condition.txt", { condition: true, ...(branched ? { branches: { yes: "apres", no: "sinon" } } : {}) }), task("apres", id.bea, "apres.md"), ...(branched ? [task("sinon", id.bea, "sinon.md")] : [])],
-    edges: [{ from: "test", to: "apres", artifact: "le verdict" }, ...(branched ? [{ from: "test", to: "sinon", artifact: "le verdict" }] : [])] });
+  const plan = (branched: boolean, join = false): ChantierPlan => ({ observations: [], assumptions: [], unknowns: [], requirements: [], maxAttempts: 1,
+    tasks: [task("test", id.ada, "condition.txt", { condition: true, ...(branched ? { branches: { yes: "apres", no: "sinon" } } : {}) }), task("apres", id.bea, "apres.md"), ...(branched ? [task("sinon", id.bea, "sinon.md")] : []), ...(join ? [task("fin", id.ada, "fin.md")] : [])],
+    edges: [{ from: "test", to: "apres", artifact: "le verdict" }, ...(branched ? [{ from: "test", to: "sinon", artifact: "le verdict" }] : []), ...(join ? [{ from: "apres", to: "fin", artifact: "a" }, { from: "sinon", to: "fin", artifact: "b" }] : [])] });
   const checked = checkPlan(plan(true), bots.byId(id.ada)!.userId, "fr").plan.tasks[0];
   assert.equal(checked.condition, true);
   assert.deepEqual(checked.branches, { yes: "apres", no: "sinon" });
-  const cases = [
+  const cases: { verdict: string; branched: boolean; join?: boolean; status: string; ran: string[]; skipped: string[] }[] = [
     { verdict: "TRUE\nle stock est bas", branched: false, status: "done", ran: ["apres"], skipped: [] as string[] },
     { verdict: "FALSE\nle stock suffit", branched: false, status: "done", ran: [], skipped: ["apres"] },
     { verdict: "TRUE\noui", branched: true, status: "done", ran: ["apres"], skipped: ["sinon"] },
     { verdict: "FALSE\nnon", branched: true, status: "done", ran: ["sinon"], skipped: ["apres"] },
+    { verdict: "FALSE\nnon", branched: true, join: true, status: "done", ran: ["sinon", "fin"], skipped: ["apres"] },
     { verdict: "PEUT-ÊTRE", branched: false, status: "stopped", ran: [], skipped: ["apres"] },
   ];
   try {
     for (const k of cases) {
-      work = { ...goodWork, test: ({ botId, out }) => write(botId, `${out}/condition.txt`, k.verdict), apres: ({ botId, out }) => write(botId, `${out}/apres.md`, "commande"), sinon: ({ botId, out }) => write(botId, `${out}/sinon.md`, "rien") };
-      const cid = await create(plan(k.branched), `Condition ${k.verdict.slice(0, 5)} ${k.branched}`);
+      work = { ...goodWork, test: ({ botId, out }) => write(botId, `${out}/condition.txt`, k.verdict), apres: ({ botId, out }) => write(botId, `${out}/apres.md`, "commande"), sinon: ({ botId, out }) => write(botId, `${out}/sinon.md`, "rien"), fin: ({ botId, out }) => write(botId, `${out}/fin.md`, "fin") };
+      const cid = await create(plan(k.branched, !!k.join), `Condition ${k.verdict.slice(0, 5)} ${k.branched} ${!!k.join}`);
       assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
       if (k.verdict.startsWith("PEUT")) {
         const v = await until(async () => { const x = await view(cid); return x.decisions.some((d) => d.taskKey === "test" && d.status === "open") ? x : null; }, "the unreadable verdict card", 2400);

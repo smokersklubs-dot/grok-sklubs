@@ -134,7 +134,9 @@ function settle(id: string) {
 
 const hasConditions = (c: ChantierRecord) => planOf(c).tasks.some((t) => t.condition);
 function canStart(c: ChantierRecord, key: string): boolean {
-  return [...upstreamOf(planOf(c), key)].every((up) => tasks.get(c.id, up)?.state === "accepted");
+  // A task where two branches of a condition meet again starts once the chosen branch is accepted: the skipped one is not awaited.
+  const skipped = hasConditions(c) ? skippedByConditions(c) : null;
+  return [...upstreamOf(planOf(c), key)].every((up) => { const st = tasks.get(c.id, up)?.state; return st === "accepted" || (st === "stopped" && !!skipped?.has(up)); });
 }
 
 /** Copies the artifacts of the tasks `t` waits on into its bot's library, for this attempt. Bounded; text and binary. */
@@ -153,8 +155,10 @@ function strictWorkflowInputs(c:ChantierRecord,plan:ChantierPlan,t:PlanTask,n:nu
   const lines:string[]=[];
   const budget=newTransferBudget();
   const receipts:{upstream:string;receipt:TransferReceipt}[]=[];
+  const skipped=hasConditions(c)?skippedByConditions(c):new Set<string>();
   for(const e of plan.edges.filter(x=>x.to===t.key)){
     const up=plan.tasks.find(x=>x.key===e.from);
+    if(up&&skipped.has(up.key)&&tasks.get(c.id,up.key)?.state==="stopped")continue; // a branch a condition skipped hands nothing on
     if(!up||tasks.get(c.id,up.key)?.state!=="accepted")throw Error("Required upstream not accepted");
     if(up.ownerGate)continue; // an approval produces no files; its inputs pass on through the added edges
     const dest=inputDir(c.id,t.key,n)+"/batch-"+batch+"/"+up.key;
@@ -174,7 +178,7 @@ function copyInputs(c: ChantierRecord, plan: ChantierPlan, t: PlanTask, n: numbe
   for (const e of plan.edges.filter((x) => x.to === t.key)) {
     const up = plan.tasks.find((x) => x.key === e.from);
     const from = up && ownBot(c, up.botId);
-    if (!up || !from || up.ownerGate) continue;
+    if (!up || !from || up.ownerGate || tasks.get(c.id, up.key)?.state !== "accepted") continue;
     const dest = `${inputDir(c.id, t.key, n)}/${up.key}`;
     let copied = 0;
     const walk = (rel: string, sub: string, depth: number) => {
