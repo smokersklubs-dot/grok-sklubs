@@ -418,7 +418,7 @@ test("L84: the end check opens the live deliverable; a broken page sends the wor
 test("L84: tool-driven unattended work and confident relaunch reports are checked", async () => {
   const b = bots.byId(bot.id)!;
   const opts = { taskHelper: false, asked: false };
-  const routine = { kind: "routine" as const, text: "Collect 10 items", runId: "r-cognitive" };
+  const routine = { kind: "routine" as const, name: "Cognitive test", text: "Collect 10 items", runId: "r-cognitive" };
   const final = { lastText: "Everything is done.", toolsRun: 2 };
   assert.equal(wantsEndCheck(b, routine, final, opts), true);
   assert.equal(wantsEndCheck(b, routine, { ...final, toolsRun: 0 }, opts), false);
@@ -429,6 +429,33 @@ test("L84: tool-driven unattended work and confident relaunch reports are checke
   try { assert.equal(wantsEndCheck(b, relaunch, { lastText: "Everything is done." }, opts), true); }
   finally { q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id); }
   assert.equal(wantsEndCheck(b, relaunch, final, opts), false);
+});
+
+test("L84: missing and unverifiable file evidence cannot be overridden by a model", async () => {
+  const b = bots.byId(bot.id)!;
+  const trigger = { kind: "routine" as const, name: "File proof", text: "Produce two files", runId: "r-file-proof" };
+  let calls = 0;
+  const run = async () => { calls++; return '{"verdict":"done","reason":"claimed"}'; };
+  const again: string[] = [];
+  const missing = await endCheck(b, trigger, "Done: [file](files/a.pdf)", 0, (v) => again.push(v), run, undefined,
+    async () => ({ present: [], missing: ["files/a.pdf"], unverified: [] }));
+  assert.equal(missing, "continue");
+  assert.match(again[0], /Missing linked files/);
+  const unknown = await endCheck(b, trigger, "Done: [file](files/a.pdf)", 0, () => assert.fail("unknown state must not replay"), run, undefined,
+    async () => ({ present: [], missing: [], unverified: ["files/a.pdf"] }));
+  assert.equal(unknown, "blocked");
+  assert.equal(calls, 0);
+});
+
+test("L84: a cancelled review cannot relaunch obsolete work", async () => {
+  const b = bots.byId(bot.id)!;
+  const trigger = { kind: "routine" as const, name: "Cancel test", text: "Collect items", runId: "r-cancel-proof" };
+  const result = await endCheck(b, trigger, "3 of 10 items", 0, () => assert.fail("cancelled review must not restart"),
+    async () => {
+      q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id);
+      return '{"verdict":"continue","reason":"more items"}';
+    });
+  assert.equal(result, null);
 });
 
 test("L84: a healthy URL with a valid independent verdict can complete", async () => {
