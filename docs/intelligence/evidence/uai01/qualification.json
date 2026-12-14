@@ -1,0 +1,374 @@
+{
+  "kind": "scripted-application-integration",
+  "startedAt": "2026-12-14T22:54:34.676Z",
+  "status": "passed",
+  "source": {
+    "revision": "f37b62c0bce582c228747709a2e19ad0368d3742",
+    "dirty": false,
+    "workingChanges": [],
+    "stagedChanges": [],
+    "dirtyScope": "Tracked source changes in worktree/index; generated qualification evidence is excluded.",
+    "hashes": {
+      "server/src/clientshared/personalplan.ts": "dd99e3a55e2599c3dd5d9bb485c59344ac5cedee2bd88c480ab59935655b4d50",
+      "server/src/personalplans.ts": "c2b61c48c0c2e14a2b479e9efad7930aa78939dcec7ca33f609d5b1a02fe683e",
+      "server/src/personalplan-schema.ts": "db7d4fd8a9a8074e60cb8a9bbd5a3cb44523688b9603b76d872461414d66186e",
+      "server/src/personalplan-schedule.ts": "031dd4a8138b82cddd1f66477225299018fa42bdba8ba8039ac679ab4103ab5b",
+      "server/src/personalplanroutes.ts": "f3b9144b7169e05e5e954863577082cadbbba2a8d9421074e8e14c26b3bf5a18",
+      "server/src/personalplan-trash.ts": "627639d9e6cf3931ad2f47a106be41d53ef2136bcf1377186eb23d6df1c8a999",
+      "server/src/bottrash.ts": "85eb8825ad108c6a6a05da5c1dd415ecbdb36bdd0a55d30d439131e7333405aa",
+      "server/src/agent/tools-personalplan.ts": "7416984e2bdc698323ae88df1ae8518ea1a5ef4a8878f81def2b444fd21ca926",
+      "server/src/agent/personalplan-guidance.ts": "930a90ee2a18c70f010824067bec0a7300275f2fa83915b2d2a05793f3deb885",
+      "server/src/agent/tools.ts": "5106e55a3fbd961d30b27d8deaee1bc731540b26eb3564583b3608dc9eb09617",
+      "server/src/agent/prompt.ts": "1e4a8e5c973a71197e12994ab42d4ee0d94928a43b32bb8659e334e435e8ab01",
+      "server/src/routes.ts": "3c77f7e20ddda04bd0c8e5f59d74bccf6c14ae9e3f790f8798a3d8ef19391d56",
+      "server/src/store.ts": "bd7050c101e254a05a5e46fc8fb004a657ae6aba3a9e140a0ce119329e7b8e96",
+      "server/src/tasktracking.ts": "6502d5dbdfce1fdb0d3748c6a3f1580352b1e4d509a94648592f9c968657ed37",
+      "server/src/agent/receipt.ts": "d3d3c5ec652047117e307ef3bb4ee4087b1c158bcb0a7f23c91061be4b887d87",
+      "server/src/shared.ts": "89fd616eaed1b7b3ee5da5e14f6b60175bfec5dd8afd8394c00979ab7403f420",
+      "server/src/today.ts": "8d420a20f897e29ecae270e84df5e31f3480906be4ef82bfb0bbb7b66c9f888b",
+      "server/src/scheduler.ts": "c6ab4e9a50ce069d0450538133e402c88516d651796e955c177da45d03eba1ef",
+      "server/src/telegram.ts": "f7f7b699af54885ee8a059f7b15b50ab061da9771a8f283f0b45071d8e346ffe",
+      "server/src/command.ts": "1a29f890233c76d35b6ce43ff05388fc851b60aa26eb492229e2ed85c40b6bdb",
+      "web/src/App.tsx": "8e08762500006a0ed803de0ed8a5ec68c3a09a52791043d553265692599e2de3",
+      "web/src/components/MissionsView.tsx": "4478f138b5c1061bf931dc76ac546089d09bdd7abe2e35052f5738151311b603",
+      "web/src/components/PersonalPlans.tsx": "e9dd22779b8e4797552ccffbb8d958ecc8de1953314e510d18df245357d571ea",
+      "web/src/components/PersonalPlans.css": "a2bac1d93dc10c9ba971b8a7c00ba19102906b7ba158cfc263b013b80fa375b0",
+      "web/src/i18n/fr.ts": "ea86082d7945622b61842de248f0133541e95d8db94ace92490ff6e1635bdce2",
+      "web/src/i18n/en.ts": "a8152291a36188d5d2f61f2cd632e131b20c60d290c6c491d96056712782bc7e",
+      "server/test/personal-plans.test.ts": "9f0b094ad838b67599d1ab2137e042266b8b21af0f817e0bc88848f98998cfec",
+      "scripts/intelligence/personal-plan-qualification.mjs": "b159259f00209be6791926e73b73f15bf09e2452c0c61a314104a321bd0648f5"
+    }
+  },
+  "fixture": {
+    "id": "uai01-student-musician-v1",
+    "sha256": "d75c5c7d70af9388d82e249902c2060f344c85d9d1c691308fe4f77c5a53cbcc",
+    "synthetic": true,
+    "timezone": "Europe/Paris",
+    "planningClock": "2026-12-14T08:00:00+01:00"
+  },
+  "model": {
+    "provider": "uai-fixture",
+    "name": "scripted",
+    "realModel": false,
+    "externalModelCalls": 0
+  },
+  "scope": "Real application UI, production API, native tool loop and SQLite; scripted model decisions in an isolated local server. No production deployment, external connector, physical device or general cognition qualification.",
+  "checks": [
+    {
+      "name": "Real composer → native list/save tools → six persistent human tasks",
+      "status": "passed"
+    },
+    {
+      "name": "The actual Missions destination renders both contexts and supports activity filters",
+      "status": "passed"
+    },
+    {
+      "name": "Correction in the real chat removes Wednesday without changing ids or fixed events",
+      "status": "passed"
+    },
+    {
+      "name": "A real checkbox updates the canonical task and survives a page reload",
+      "status": "passed"
+    },
+    {
+      "name": "A separate account cannot list/read/update the plan by its known id",
+      "status": "passed"
+    },
+    {
+      "name": "A server restart and a fresh browser session read the same persistent objects",
+      "status": "passed"
+    },
+    {
+      "name": "390 px touch layout renders the real plan and persists a second human completion",
+      "status": "passed"
+    },
+    {
+      "name": "Availability and source controls use saved state and keep unplaced work visible",
+      "status": "passed"
+    },
+    {
+      "name": "No external model/network, duplicate tasks, autonomous goal or routine was introduced",
+      "status": "passed"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "01-chat-native-plan.png",
+      "sha256": "e7b3e92a462a13fb67d6adfec221122982fd08b885297e1a56bfbaf54c109ee1",
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      }
+    },
+    {
+      "file": "02-desktop-both-contexts.png",
+      "sha256": "1f877e41a14a5ae1104fde06171cf071d9e2b056c6a6fdd3baa913885cd193d7",
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      }
+    },
+    {
+      "file": "03-desktop-corrected-week.png",
+      "sha256": "74ae4bdb70ec8a770b9169d60ff3964234fdc0ab1b1de85cb9032cfc1ef22282",
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      }
+    },
+    {
+      "file": "04-desktop-after-server-restart.png",
+      "sha256": "d173110f765ea051bf3561a2103da6f7d2e2f1542af08112c8a83b4264b04cf4",
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      }
+    },
+    {
+      "file": "05-mobile-real-planning.png",
+      "sha256": "8dd78c04b39dcf0c9f672146a75bafed1fe0a91d5c362089e9cd39be54099c70",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "file": "06-mobile-human-completion.png",
+      "sha256": "fd9460179f3dc79748dee8f85d7787bec1550a9210be890154707a481055ec3c",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  ],
+  "traces": [
+    {
+      "type": "tool_call",
+      "id": "uai-script-1",
+      "name": "personal_plan_list",
+      "input": {}
+    },
+    {
+      "type": "tool_result",
+      "id": "uai-script-1",
+      "name": "personal_plan_list",
+      "isError": false,
+      "content": "{\"plans\":[]}"
+    },
+    {
+      "type": "tool_call",
+      "id": "uai-script-2",
+      "name": "personal_plan_save",
+      "input": {
+        "plan": {
+          "key": "study-music-week-2026-12-14",
+          "title": "Ma semaine : études et musique",
+          "timezone": "Europe/Paris",
+          "contexts": [
+            {
+              "id": "studies",
+              "label": "Études"
+            },
+            {
+              "id": "music",
+              "label": "Musique"
+            }
+          ],
+          "availability": [
+            {
+              "id": "monday",
+              "start": "2026-12-14T18:00:00+01:00",
+              "end": "2026-12-14T20:00:00+01:00"
+            },
+            {
+              "id": "wednesday",
+              "start": "2026-12-16T18:00:00+01:00",
+              "end": "2026-12-16T20:00:00+01:00"
+            },
+            {
+              "id": "thursday",
+              "start": "2026-12-17T18:00:00+01:00",
+              "end": "2026-12-17T20:00:00+01:00"
+            },
+            {
+              "id": "friday",
+              "start": "2026-12-18T16:00:00+01:00",
+              "end": "2026-12-18T18:00:00+01:00"
+            }
+          ],
+          "fixedEvents": [
+            {
+              "id": "class-tuesday",
+              "title": "Cours",
+              "contextId": "studies",
+              "start": "2026-12-15T10:00:00+01:00",
+              "end": "2026-12-15T12:00:00+01:00"
+            },
+            {
+              "id": "class-thursday",
+              "title": "Cours",
+              "contextId": "studies",
+              "start": "2026-12-17T09:00:00+01:00",
+              "end": "2026-12-17T12:00:00+01:00"
+            },
+            {
+              "id": "exam-friday",
+              "title": "Examen",
+              "contextId": "studies",
+              "start": "2026-12-18T09:00:00+01:00",
+              "end": "2026-12-18T11:00:00+01:00"
+            },
+            {
+              "id": "rehearsal-saturday",
+              "title": "Répétition",
+              "contextId": "music",
+              "start": "2026-12-19T15:00:00+01:00",
+              "end": "2026-12-19T17:00:00+01:00"
+            }
+          ],
+          "tasks": [
+            {
+              "key": "study-concepts",
+              "title": "Revoir les notions du cours",
+              "contextId": "studies",
+              "durationMinutes": 60,
+              "deadline": "2026-12-17T20:00:00+01:00"
+            },
+            {
+              "key": "study-exercises",
+              "title": "Faire les exercices",
+              "contextId": "studies",
+              "durationMinutes": 60,
+              "deadline": "2026-12-17T20:00:00+01:00"
+            },
+            {
+              "key": "study-corrections",
+              "title": "Corriger les exercices",
+              "contextId": "studies",
+              "durationMinutes": 60,
+              "deadline": "2026-12-17T20:00:00+01:00"
+            },
+            {
+              "key": "study-mock-exam",
+              "title": "Faire un examen blanc",
+              "contextId": "studies",
+              "durationMinutes": 60,
+              "deadline": "2026-12-17T20:00:00+01:00"
+            },
+            {
+              "key": "music-technique",
+              "title": "Travailler la technique à la guitare",
+              "contextId": "music",
+              "durationMinutes": 60,
+              "deadline": "2026-12-19T14:00:00+01:00"
+            },
+            {
+              "key": "music-repertoire",
+              "title": "Préparer le répertoire",
+              "contextId": "music",
+              "durationMinutes": 60,
+              "deadline": "2026-12-19T14:00:00+01:00"
+            }
+          ]
+        },
+        "expectedRevision": 0
+      }
+    },
+    {
+      "type": "tool_result",
+      "id": "uai-script-2",
+      "name": "personal_plan_save",
+      "isError": false,
+      "content": "{\"plan\":{\"key\":\"study-music-week-2026-12-14\",\"title\":\"Ma semaine : études et musique\",\"timezone\":\"Europe/Paris\",\"contexts\":[{\"id\":\"studies\",\"label\":\"Études\"},{\"id\":\"music\",\"label\":\"Musique\"}],\"availability\":[{\"id\":\"monday\",\"start\":\"2026-12-14T18:00:00+01:00\",\"end\":\"2026-12-14T20:00:00+01:00\"},{\"id\":\"wednesday\",\"start\":\"2026-12-16T18:00:00+01:00\",\"end\":\"2026-12-16T20:00:00+01:00\"},{\"id\":\"thursday\",\"start\":\"2026-12-17T18:00:00+01:00\",\"end\":\"2026-12-17T20:00:00+01:00\"},{\"id\":\"friday\",\"start\":\"2026-12-18T16:00:00+01:00\",\"end\":\"2026-12-18T18:00:00+01:00\"}],\"fixedEvents\":[{\"id\":\"class-tuesday\",\"start\":\"2026-12-15T10:00:00+01:00\",\"end\":\"2026-12-15T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"class-thursday\",\"start\":\"2026-12-17T09:00:00+01:00\",\"end\":\"2026-12-17T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"exam-friday\",\"start\":\"2026-12-18T09:00:00+01:00\",\"end\":\"2026-12-18T11:00:00+01:00\",\"title\":\"Examen\",\"contextId\":\"studies\"},{\"id\":\"rehearsal-saturday\",\"start\":\"2026-12-19T15:00:00+01:00\",\"end\":\"2026-12-19T17:00:00+01:00\",\"title\":\"Répétition\",\"contextId\":\"music\"}],\"tasks\":[{\"id\":\"tsk_c25c2093c7e6449d9b0a\",\"key\":\"study-concepts\",\"title\":\"Revoir les notions du cours\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T17:00:00.000Z\",\"end\":\"2026-12-14T18:00:00.000Z\"},{\"id\":\"tsk_ffee1b1194e74af08817\",\"key\":\"study-exercises\",\"title\":\"Faire les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T18:00:00.000Z\",\"end\":\"2026-12-14T19:00:00.000Z\"},{\"id\":\"tsk_bb88ec9e6e554b3995d4\",\"key\":\"study-corrections\",\"title\":\"Corriger les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-16T17:00:00.000Z\",\"end\":\"2026-12-16T18:00:00.000Z\"},{\"id\":\"tsk_57f33761953c49dba501\",\"key\":\"study-mock-exam\",\"title\":\"Faire un examen blanc\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-16T18:00:00.000Z\",\"end\":\"2026-12-16T19:00:00.000Z\"},{\"id\":\"tsk_fe54b69e25f144018ce9\",\"key\":\"music-technique\",\"title\":\"Travailler la technique à la guitare\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T17:00:00.000Z\",\"end\":\"2026-12-17T18:00:00.000Z\"},{\"id\":\"tsk_c383d542ac7a41a8802d\",\"key\":\"music-repertoire\",\"title\":\"Préparer le répertoire\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T18:00:00.000Z\",\"end\":\"2026-12-17T19:00:00.000Z\"}],\"id\":\"ppl_f0536a89d3c04ad1820b\",\"botId\":\"bot_5df9ea24a18b4408a726\",\"revision\":1,\"source\":{\"thread\":0,\"seq\":1},\"methods\":[{\"id\":\"preserve_fixed\",\"version\":1},{\"id\":\"deadline_first\",\"version\":1},{\"id\":\"human_tasks\",\"version\":1}],\"warnings\":[],\"updatedAt\":1797288888965}}"
+    },
+    {
+      "type": "tool_call",
+      "id": "uai-script-3",
+      "name": "personal_plan_list",
+      "input": {}
+    },
+    {
+      "type": "tool_result",
+      "id": "uai-script-3",
+      "name": "personal_plan_list",
+      "isError": false,
+      "content": "{\"plans\":[{\"key\":\"study-music-week-2026-12-14\",\"title\":\"Ma semaine : études et musique\",\"timezone\":\"Europe/Paris\",\"contexts\":[{\"id\":\"studies\",\"label\":\"Études\"},{\"id\":\"music\",\"label\":\"Musique\"}],\"availability\":[{\"id\":\"monday\",\"start\":\"2026-12-14T18:00:00+01:00\",\"end\":\"2026-12-14T20:00:00+01:00\"},{\"id\":\"wednesday\",\"start\":\"2026-12-16T18:00:00+01:00\",\"end\":\"2026-12-16T20:00:00+01:00\"},{\"id\":\"thursday\",\"start\":\"2026-12-17T18:00:00+01:00\",\"end\":\"2026-12-17T20:00:00+01:00\"},{\"id\":\"friday\",\"start\":\"2026-12-18T16:00:00+01:00\",\"end\":\"2026-12-18T18:00:00+01:00\"}],\"fixedEvents\":[{\"id\":\"class-tuesday\",\"start\":\"2026-12-15T10:00:00+01:00\",\"end\":\"2026-12-15T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"class-thursday\",\"start\":\"2026-12-17T09:00:00+01:00\",\"end\":\"2026-12-17T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"exam-friday\",\"start\":\"2026-12-18T09:00:00+01:00\",\"end\":\"2026-12-18T11:00:00+01:00\",\"title\":\"Examen\",\"contextId\":\"studies\"},{\"id\":\"rehearsal-saturday\",\"start\":\"2026-12-19T15:00:00+01:00\",\"end\":\"2026-12-19T17:00:00+01:00\",\"title\":\"Répétition\",\"contextId\":\"music\"}],\"tasks\":[{\"id\":\"tsk_c25c2093c7e6449d9b0a\",\"key\":\"study-concepts\",\"title\":\"Revoir les notions du cours\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T17:00:00.000Z\",\"end\":\"2026-12-14T18:00:00.000Z\"},{\"id\":\"tsk_ffee1b1194e74af08817\",\"key\":\"study-exercises\",\"title\":\"Faire les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T18:00:00.000Z\",\"end\":\"2026-12-14T19:00:00.000Z\"},{\"id\":\"tsk_bb88ec9e6e554b3995d4\",\"key\":\"study-corrections\",\"title\":\"Corriger les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-16T17:00:00.000Z\",\"end\":\"2026-12-16T18:00:00.000Z\"},{\"id\":\"tsk_57f33761953c49dba501\",\"key\":\"study-mock-exam\",\"title\":\"Faire un examen blanc\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-16T18:00:00.000Z\",\"end\":\"2026-12-16T19:00:00.000Z\"},{\"id\":\"tsk_fe54b69e25f144018ce9\",\"key\":\"music-technique\",\"title\":\"Travailler la technique à la guitare\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T17:00:00.000Z\",\"end\":\"2026-12-17T18:00:00.000Z\"},{\"id\":\"tsk_c383d542ac7a41a8802d\",\"key\":\"music-repertoire\",\"title\":\"Préparer le répertoire\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T18:00:00.000Z\",\"end\":\"2026-12-17T19:00:00.000Z\"}],\"id\":\"ppl_f0536a89d3c04ad1820b\",\"botId\":\"bot_5df9ea24a18b4408a726\",\"revision\":1,\"source\":{\"thread\":0,\"seq\":1},\"methods\":[{\"id\":\"preserve_fixed\",\"version\":1},{\"id\":\"deadline_first\",\"version\":1},{\"id\":\"human_tasks\",\"version\":1}],\"warnings\":[],\"updatedAt\":1797288888965}]}"
+    },
+    {
+      "type": "tool_call",
+      "id": "uai-script-4",
+      "name": "personal_plan_update",
+      "input": {
+        "id": "ppl_f0536a89d3c04ad1820b",
+        "expectedRevision": 1,
+        "availability": [
+          {
+            "id": "monday",
+            "start": "2026-12-14T18:00:00+01:00",
+            "end": "2026-12-14T20:00:00+01:00"
+          },
+          {
+            "id": "thursday",
+            "start": "2026-12-17T18:00:00+01:00",
+            "end": "2026-12-17T20:00:00+01:00"
+          },
+          {
+            "id": "friday",
+            "start": "2026-12-18T16:00:00+01:00",
+            "end": "2026-12-18T18:00:00+01:00"
+          }
+        ]
+      }
+    },
+    {
+      "type": "tool_result",
+      "id": "uai-script-4",
+      "name": "personal_plan_update",
+      "isError": false,
+      "content": "{\"plan\":{\"key\":\"study-music-week-2026-12-14\",\"title\":\"Ma semaine : études et musique\",\"timezone\":\"Europe/Paris\",\"contexts\":[{\"id\":\"studies\",\"label\":\"Études\"},{\"id\":\"music\",\"label\":\"Musique\"}],\"availability\":[{\"id\":\"monday\",\"start\":\"2026-12-14T18:00:00+01:00\",\"end\":\"2026-12-14T20:00:00+01:00\"},{\"id\":\"thursday\",\"start\":\"2026-12-17T18:00:00+01:00\",\"end\":\"2026-12-17T20:00:00+01:00\"},{\"id\":\"friday\",\"start\":\"2026-12-18T16:00:00+01:00\",\"end\":\"2026-12-18T18:00:00+01:00\"}],\"fixedEvents\":[{\"id\":\"class-tuesday\",\"start\":\"2026-12-15T10:00:00+01:00\",\"end\":\"2026-12-15T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"class-thursday\",\"start\":\"2026-12-17T09:00:00+01:00\",\"end\":\"2026-12-17T12:00:00+01:00\",\"title\":\"Cours\",\"contextId\":\"studies\"},{\"id\":\"exam-friday\",\"start\":\"2026-12-18T09:00:00+01:00\",\"end\":\"2026-12-18T11:00:00+01:00\",\"title\":\"Examen\",\"contextId\":\"studies\"},{\"id\":\"rehearsal-saturday\",\"start\":\"2026-12-19T15:00:00+01:00\",\"end\":\"2026-12-19T17:00:00+01:00\",\"title\":\"Répétition\",\"contextId\":\"music\"}],\"tasks\":[{\"id\":\"tsk_c25c2093c7e6449d9b0a\",\"key\":\"study-concepts\",\"title\":\"Revoir les notions du cours\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T17:00:00.000Z\",\"end\":\"2026-12-14T18:00:00.000Z\"},{\"id\":\"tsk_ffee1b1194e74af08817\",\"key\":\"study-exercises\",\"title\":\"Faire les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-14T18:00:00.000Z\",\"end\":\"2026-12-14T19:00:00.000Z\"},{\"id\":\"tsk_bb88ec9e6e554b3995d4\",\"key\":\"study-corrections\",\"title\":\"Corriger les exercices\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T17:00:00.000Z\",\"end\":\"2026-12-17T18:00:00.000Z\"},{\"id\":\"tsk_57f33761953c49dba501\",\"key\":\"study-mock-exam\",\"title\":\"Faire un examen blanc\",\"contextId\":\"studies\",\"durationMinutes\":60,\"deadline\":\"2026-12-17T20:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-17T18:00:00.000Z\",\"end\":\"2026-12-17T19:00:00.000Z\"},{\"id\":\"tsk_fe54b69e25f144018ce9\",\"key\":\"music-technique\",\"title\":\"Travailler la technique à la guitare\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-18T15:00:00.000Z\",\"end\":\"2026-12-18T16:00:00.000Z\"},{\"id\":\"tsk_c383d542ac7a41a8802d\",\"key\":\"music-repertoire\",\"title\":\"Préparer le répertoire\",\"contextId\":\"music\",\"durationMinutes\":60,\"deadline\":\"2026-12-19T14:00:00+01:00\",\"state\":\"todo\",\"start\":\"2026-12-18T16:00:00.000Z\",\"end\":\"2026-12-18T17:00:00.000Z\"}],\"id\":\"ppl_f0536a89d3c04ad1820b\",\"botId\":\"bot_5df9ea24a18b4408a726\",\"revision\":2,\"source\":{\"thread\":0,\"seq\":5},\"methods\":[{\"id\":\"preserve_fixed\",\"version\":1},{\"id\":\"deadline_first\",\"version\":1},{\"id\":\"human_tasks\",\"version\":1}],\"warnings\":[],\"updatedAt\":1797288895439}}"
+    }
+  ],
+  "blockedServerRequests": [],
+  "blockedBrowserRequests": [],
+  "browserErrors": [],
+  "finalDatabase": {
+    "bots": 2,
+    "goals": 0,
+    "routines": 0,
+    "tasks": 6,
+    "plans": 1,
+    "taskMetadata": 6,
+    "outbound": [],
+    "queue": [
+      {
+        "status": "done"
+      },
+      {
+        "status": "done"
+      }
+    ]
+  },
+  "plan": {
+    "id": "ppl_f0536a89d3c04ad1820b",
+    "revision": 5,
+    "taskIds": [
+      "tsk_57f33761953c49dba501",
+      "tsk_bb88ec9e6e554b3995d4",
+      "tsk_c25c2093c7e6449d9b0a",
+      "tsk_c383d542ac7a41a8802d",
+      "tsk_fe54b69e25f144018ce9",
+      "tsk_ffee1b1194e74af08817"
+    ],
+    "completed": 2
+  },
+  "sourceUnchanged": true,
+  "finishedAt": "2026-12-14T22:55:16.245Z",
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "realModelQualification": "not executed",
+    "physicalMobileQualification": "not executed",
+    "productionDeployment": "not executed"
+  },
+  "evidenceHash": "c7fa9f868e6d87e29fb5bc54fedd4eabe3ccb494d4f4bb41b6a85076206b5763"
+}
