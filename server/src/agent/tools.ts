@@ -31,7 +31,7 @@ import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
 import { describeRoutine, routines, type RoutineInput } from "../routines.js";
 import { accounts as nativeAccounts } from "../native/accounts.js";
 import { appOf } from "../native/vendors.js";
-import { schedule, unschedule } from "../scheduler.js";
+import { schedule, unschedule, fireRoutine } from "../scheduler.js";
 import { GEM_KINDS, GEMS_PER_DAY, REACTIONS, TAKEOVER_REASONS, type TakeoverReason, type ActivityKind, type Connector, type Gem, type GemKind, type ReactionEmoji, type Row, type ToolGroup, type SkillExtras, SKILL_EXTRA_KEYS } from "../shared.js";
 import { q } from "../db.js";
 import { searchConfigured, searchWeb } from "../search.js"; import { cleanDay, setMarks } from "./memorymarks.js"; import { roomMemoryTools } from "./roommemory.js";
@@ -744,6 +744,7 @@ const routineTools: BuiltinTool[] = [
       name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself, in the user's language"),
       mission_mode: { type:"string", enum:["monitor","continuous"], description:"Optional owner-authorized durable mission using cron. Monitor reads and prepares only; continuous keeps working until stopped." },
       ends_at: str("For monitor: explicit end timestamp with offset, e.g. 2030-01-31T09:00:00+01:00; do not set for continuous"),
+      run_now: {type:"boolean",description:"For a managed mission only: queue the first cycle immediately when the owner requested an immediate start; otherwise wait for the schedule."},
       kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar"] },
       account: str("For email, slack and calendar: the account's exact name, e.g. \"Gmail — perso\""),
       query: str("For email: which emails (Gmail search syntax; for Outlook words, from: and subject:). Empty: every new email in the inbox"),
@@ -760,13 +761,15 @@ const routineTools: BuiltinTool[] = [
       timezone: str("IANA timezone for cron schedules, e.g. Europe/Paris. Ask the user if you do not know it."),
     }, ["name", "prompt", "kind"]), {
     activity: "planning", label: "Setting up a routine", audited: true,
-    gate: a => a.mission_mode !== undefined || a.ends_at !== undefined ? { key:"routine_mission_create", title:"Allow {bot} to schedule this continuing mission?", reason:"Approve the schedule and scope; external actions still need their own authorization", source:"Routines", vars:{ detail:JSON.stringify({name:a.name,mode:a.mission_mode,ends_at:a.ends_at,schedule:a.schedule,timezone:a.timezone,prompt:a.prompt}).slice(0,3000) }, note:"{detail}", strict:true, once:true } : null,
+    gate: a => a.mission_mode !== undefined || a.ends_at !== undefined ? { key:"routine_mission_create", title:"Allow {bot} to schedule this continuing mission?", reason:"Approve the schedule and scope; external actions still need their own authorization", source:"Routines", vars:{ detail:JSON.stringify({name:a.name,mode:a.mission_mode,ends_at:a.ends_at,run_now:a.run_now,schedule:a.schedule,timezone:a.timezone,prompt:a.prompt}).slice(0,3000) }, note:"{detail}", strict:true, once:true } : null,
     run: async (a, c) => {
       // A routine cannot create routines (spec 07 A7): only work the user started can set one up.
       if (c.origin === "routine") return { content: "A routine cannot create other routines. Tell the user what you would set up, and let them ask for it.", isError: true };
       const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar";
       let mission: ReturnType<typeof parseMissionConfig>;
       try { mission=parseMissionConfig(a.mission_mode,a.ends_at); } catch(err) { return {content:(err as Error).message,isError:true}; }
+      if(a.run_now!==undefined&&!mission)return {content:"run_now applies only to a managed mission.",isError:true};
+      if(mission && /^\s*\/(?:goal|objectif)\b/i.test(String(a.prompt??"")))return {content:"Use an ordinary self-contained mission cycle prompt, not a nested /goal command.",isError:true};
       if(mission && (kind!=="cron" || c.origin!=="user" || !a.timezone || c.signal.aborted || bots.byId(c.bot.id)?.generation!==c.bot.generation)) return {content:"A continuing mission requires the owner's request, cron, an explicit time zone and the current conversation.",isError:true};
       if (kind === "email" || kind === "slack" || kind === "calendar") {
         const all = nativeAccounts.list(c.user.id);
@@ -822,9 +825,10 @@ const routineTools: BuiltinTool[] = [
       const make=()=>routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watch, inputs });
       const r=mission?q.tx(()=>{const made=make();attachMission(made,c.bot.generation,mission);if(mission.mode==="monitor")setDelivery(made,{readOnly:true},c.user.locale);return made;}):make();
       schedule(r.id);
+      const first=mission&&a.run_now===true?fireRoutine(r):undefined;
       const cost = r.projectedMonthlyUsd ? tr(c.user.locale, " · about {usd} $ a month", { usd: r.projectedMonthlyUsd.toFixed(2) }) : "";
       announceRoutine(c, tr(c.user.locale, "Routine created: {name} — {when}", { name: r.name, when: describeRoutine(r, c.user.locale) }) + (r.skipUnchanged ? tr(c.user.locale, " (skipped when nothing is new)") : "") + cost);
-      return { content: JSON.stringify({ id: r.id, when: describeRoutine(r), mission:missionConfig(r.id), webhook_url: r.hookUrl ?? undefined, projected_monthly_usd: r.projectedMonthlyUsd ?? undefined, skips_when_unchanged: r.skipUnchanged || undefined, note: watch && Number(a.every_minutes) > 0 && Number(a.every_minutes) < ROUTINE_FLOOR_MIN ? `Checks were set to every ${ROUTINE_FLOOR_MIN} minutes, the minimum: tell the user.` : undefined }), summary: r.name };
+      return { content: JSON.stringify({ id: r.id, when: describeRoutine(r), mission:missionConfig(r.id), first_cycle:first, webhook_url: r.hookUrl ?? undefined, projected_monthly_usd: r.projectedMonthlyUsd ?? undefined, skips_when_unchanged: r.skipUnchanged || undefined, note: watch && Number(a.every_minutes) > 0 && Number(a.every_minutes) < ROUTINE_FLOOR_MIN ? `Checks were set to every ${ROUTINE_FLOOR_MIN} minutes, the minimum: tell the user.` : undefined }), summary: r.name };
     },
   }),
   tool("routine_list", "List your routines with their ids, schedules and state.", obj({}), {
