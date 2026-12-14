@@ -24,5 +24,19 @@ export function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  checkDataRoutine(r,bot);
  const out=runPinnedRoutineGraph(bot.userId,target,lookup);
  // Reuse the native routine log, not a second run ledger. No raw payload persistence by default.
- return "Workflow JSON completed: "+out.steps+" nodes; result SHA-256 "+out.sha256;
+ return workflowReceiptNote(out,target);
+}
+
+function workflowReceiptNote(out:{steps:number;sha256:string},target:string){
+ return "Workflow JSON completed: "+out.steps+" nodes; result SHA-256 "+out.sha256+"; revision "+target;
+}
+/** Reconstruct only a deterministic local result, and match the original successful run receipt.
+ * No external call, raw payload persistence or replay of side effects. An edited/deleted draft cannot
+ * be substituted for the exact revision that produced the receipt.
+ */
+export function reconstructDataRoutineResult(r:RoutineRecord,bot:BotRecord,target:string,note:string){
+ checkDataRoutine(r,bot);
+ const out=runPinnedRoutineGraph(bot.userId,target,lookup);
+ if(note!==workflowReceiptNote(out,target))throw Error("Workflow result receipt does not match.");
+ return out;
 }
