@@ -17,9 +17,9 @@ import type { Trigger, Turn } from "./loop.js";
  * - needs_user / blocked: a notice says so (and why) instead of a silent "done";
  * - done: nothing more.
  * Never for a turn that asked for an approval, waits for the user, stopped on the loop guard, failed or said nothing, and
- * never for the owner's own chat (only routines and background tasks: "first for unattended tasks"). Only a report that
- * reads as partial (looksUnfinished) or gives live deliverables is checked: the check costs one small model call, not one
- * per routine run. A successful HTTP response alone is not proof of completion.
+ * never for the owner's own chat. Review unattended work when it reports partial work, live deliverables or tool use.
+ * Once the independent reviewer asks for continuation, review the final report again regardless of wording.
+ * A successful HTTP response alone is not proof of completion.
  */
 q.run("CREATE TABLE IF NOT EXISTS end_checks (bot_id TEXT NOT NULL, thread INTEGER NOT NULL DEFAULT 0, task TEXT NOT NULL, relaunches INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (bot_id, thread))");
 
@@ -53,12 +53,12 @@ const TODO = /\bTODO\b/;
 export const looksUnfinished = (report: string) => PARTIAL.test(report) || PARTIAL_MORE.test(report) || TODO.test(report);
 
 /** Whether this finished turn gets an end check. `asked`: the turn put an approval card in front of the owner. */
-export function wantsEndCheck(bot: BotRecord, trigger: Trigger, turn: Pick<Turn, "lastText" | "waitsUser" | "loopStop" | "missingReport">, o: { taskHelper: boolean; asked: boolean }): boolean {
-  if (!turn.lastText.trim() || turn.waitsUser || turn.loopStop || turn.missingReport || o.asked || !(looksUnfinished(turn.lastText) || deliverableUrls(turn.lastText).length)) return false; // L84: or it gives live deliverables (livecheck.ts)
-  if (trigger.kind === "routine") return true;
-  if (trigger.kind === "bot" && o.taskHelper) return true;
-  // A continuation of such work (the step-limit, auto-continue or end-check relaunch): the conversation has a task on file.
-  return trigger.kind === "system" && trigger.resumeOf === "steps" && !!q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ?", bot.id, threadOfTurn(trigger));
+export function wantsEndCheck(bot: BotRecord, trigger: Trigger, turn: Pick<Turn, "lastText" | "waitsUser" | "loopStop" | "missingReport" | "toolsRun">, o: { taskHelper: boolean; asked: boolean }): boolean {
+  if (!turn.lastText.trim() || turn.waitsUser || turn.loopStop || turn.missingReport || o.asked) return false;
+  // A confident final report must not bypass an already-open independent review.
+  if (trigger.kind === "system" && trigger.resumeOf === "steps") return !!q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ?", bot.id, threadOfTurn(trigger));
+  if (!(looksUnfinished(turn.lastText) || deliverableUrls(turn.lastText).length || (turn.toolsRun ?? 0) > 0)) return false;
+  return trigger.kind === "routine" || (trigger.kind === "bot" && o.taskHelper);
 }
 const threadOfTurn = (t: Trigger) => ("thread" in t && typeof t.thread === "number" ? t.thread : 0);
 
