@@ -87,8 +87,10 @@ export function readReview(answer: string): PlanReview | null {
     const j = JSON.parse(m[0]) as Record<string, unknown>;
     const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => clip(String(x ?? "").replace(/\s+/g, " ").trim(), 200)).filter(Boolean).slice(0, 5) : []);
     const missing = list(j.missing);
-    const verdict = j.verdict === "ok" && !missing.length ? "ok" : "gaps";
-    return { verdict, missing, extra: list(j.extra), note: clip(String(j.note ?? "").replace(/\s+/g, " ").trim(), 240) };
+    const extra = list(j.extra);
+    if (j.verdict !== "ok" && j.verdict !== "gaps") return null;
+    const verdict = j.verdict === "ok" && !missing.length && !extra.length && Array.isArray(j.missing) && Array.isArray(j.extra) ? "ok" : "gaps";
+    return { verdict, missing, extra, note: clip(String(j.note ?? "").replace(/\s+/g, " ").trim(), 240) };
   } catch { return null; }
 }
 
