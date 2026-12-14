@@ -23,6 +23,23 @@ Owner direction (2026-12-09): all development, including competitor-inspired imp
 ## Definition of done
 A new capability is not integrated merely because its module, test or design exists. Record the native call site, authorization and data ownership, UI/API path where applicable, migrations and rollback, and tests for success, failure and isolation. Run typecheck, relevant tests and CI; distinguish written from executed tests. Report any live-provider or deployment qualification still missing. Coordinate parallel PRs before merging and never bypass failed checks. Keep incomplete changes in a draft branch. Do not treat this file as proof of integration.
 
+## Contrat de livraison obligatoire — FINAL RELEASE (audit du 14 décembre 2026)
+Demande du propriétaire, pour Claude Code, Codex, DeepSeek et tout autre agent. L'objectif est de terminer, raccorder, fiabiliser et commercialiser le périmètre V1.0, pas d'ajouter des fonctionnalités.
+1. Ne jamais déclarer une fonctionnalité terminée parce que son code, sa maquette, sa dépendance ou sa PR existe.
+2. Vérifier les routes actives, les feature flags, les modes locaux, les restrictions, les boutons désactivés et les fonctions simulées. Exemples relevés dans main par l'audit : `socialRemoteEnabled = () => false` (server/src/social-local-policy.ts), `registerDesignRoutes(api,{localOnly:true})` (server/src/routes.ts), « Les actions externes ne sont pas exécutées depuis ce studio » (web/src/components/WorkflowStudio.tsx).
+3. Distinguer les tests écrits, exécutés, réussis et ignorés.
+4. Une CI verte n'est pas une réception commerciale.
+5. Pour chaque outil, vérifier le parcours utilisateur réel jusqu'au résultat final.
+6. Réutiliser les moteurs existants ; aucun doublon.
+7. Préserver la direction artistique originale et l'exigence Pixel Close.
+8. Ne pas supprimer une protection de sécurité pour débloquer une fonctionnalité.
+9. Ne pas accéder aux données privées SKLUBS Packaging ni les transférer vers une mémoire collective.
+10. Ne déclarer 100 % qu'avec toutes les preuves exigées.
+
+Échelle de maturité : 20 % architecture · 40 % moteur partiel · 60 % moteur et interface raccordés · 80 % tests fonctionnels et intégration validés · 100 % fonctionnement réel, sécurité et réception commerciale. Chaîne de validation : spécifiée → moteur → interface raccordée → action réelle → résultat vérifié → sauvegarde et réouverture → sécurité et isolation → mobile et desktop → production → validation commerciale.
+
+Chaque rapport donne le commit exact, les tests réellement exécutés et leurs résultats, les preuves, les limites et le travail restant. Aucun résultat inventé, aucun pourcentage gonflé, aucun déploiement déclaré sans preuve. Référence de l'audit : maturité estimée 56/100.
+
 ## Reprise multi-agent
 Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGENT-HANDOFF.md) puis le fichier STATUS référencé. Actualiser la tête Git avant chaque lot, exécuter les tests réellement et documenter les preuves. Ce guide n'est pas une certification de production.
 
