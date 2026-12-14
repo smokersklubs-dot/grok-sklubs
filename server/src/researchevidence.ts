@@ -200,6 +200,20 @@ function hasExactQuote(text: string, quote: string): boolean {
   return false;
 }
 
+/** Conservative literal check, not semantic entailment. A claim must not introduce a numeric
+ * observation absent from its own quote. Keep decimal separators, signs and percentage marks;
+ * only normalize whitespace used in grouped digits and before a percentage mark. No guessing
+ * units, rounding or ambiguous locale conversions. Digits inside model names are not quantities.
+ */
+function numericLiterals(value: string): Set<string> {
+  const pattern = /(?<![\p{L}\p{N}])[-+−]?\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3}(?!\p{Nd}))*(?:[.,]\p{Nd}+)*(?:[ \u00a0\u202f]*[%‰])?(?![\p{L}\p{N}.,]\p{Nd}|[\p{L}\p{N}])/gu;
+  return new Set([...value.matchAll(pattern)].map(m => m[0].replace(/[ \u00a0\u202f]/g, "").replace("−", "-")));
+}
+export function hasQuotedNumbers(claim: string, quote: string): boolean {
+  const observed = numericLiterals(quote);
+  return [...numericLiterals(claim)].every(n => observed.has(n));
+}
+
 /** Reject invented source identifiers, unattested quotations and free-standing model text. */
 export function checkedFindings(raw: string, sources: ResearchSource[]): ResearchFinding[] {
   let data: unknown;
@@ -223,7 +237,8 @@ export function checkedFindings(raw: string, sources: ResearchSource[]): Researc
       quote.split(" ").length > 25 ||
       !claim ||
       claim.length > 500 ||
-      !hasExactQuote(source.text, quote)
+      !hasExactQuote(source.text, quote) ||
+      !hasQuotedNumbers(claim, quote)
     )
       continue;
     const url = publicAddress(source.url)!;
