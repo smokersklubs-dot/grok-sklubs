@@ -12,7 +12,11 @@
 //                                                                          chaque fichier de DATA_DIR ; avec --url :
 //                                                                          connexions et pages publiques ; avec <code> :
 //                                                                          valeurs du coffre déchiffrées
-//   node drill-data.mjs compare <avant.json> <après.json> [--allow t1,t2]  écarts ; code 1 s'il y en a
+//   node drill-data.mjs compare <avant.json> <après.json> [--allow t1,t2] [--allow-health-probe-time]
+//                                                                          écarts ; code 1 s'il y en a. Après démarrage
+//                                                                          seulement, la dernière option permet l'heure
+//                                                                          de monitor[key=probe,value=write], mise à jour
+//                                                                          par /api/health ; jamais pour une copie à froid.
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -165,9 +169,15 @@ function validFingerprint(value, count) {
       && row.every((cell) => typeof cell === "string" && /^[a-f0-9]{64}$/.test(cell)));
 }
 
-function projectedRows(fingerprint, columns) {
+function projectedRows(fingerprint, columns, allowHealthProbeTime = false) {
   const indexes = columns.map((column) => fingerprint.columns.indexOf(column));
-  return fingerprint.rows.map((row) => sha(JSON.stringify(indexes.map((i) => row[i])))).sort();
+  const key = fingerprint.columns.indexOf("key"), value = fingerprint.columns.indexOf("value"), at = fingerprint.columns.indexOf("at");
+  // Native /api/health rewrites only this timestamp (server/src/monitor.ts). Match the exact key AND value
+  // on each side, and require a single probe row: no other cell, row, or schema loss is exempted.
+  const probes = allowHealthProbeTime && key >= 0 && value >= 0 && at >= 0
+    ? fingerprint.rows.filter((row) => row[key] === sha("string:probe") && row[value] === sha("string:write")) : [];
+  const probe = probes.length === 1 ? probes[0] : null;
+  return fingerprint.rows.map((row) => sha(JSON.stringify(indexes.map((i) => row === probe && i === at ? null : row[i])))).sort();
 }
 
 async function snapshot(code, seedFile, out, url) {
@@ -212,9 +222,10 @@ async function snapshot(code, seedFile, out, url) {
   console.log(JSON.stringify({ userVersion: snap.userVersion, integrity: snap.integrity, tables: tables.length, rows: Object.values(counts).reduce((a, b) => a + b, 0), files: Object.keys(snap.files).length, vault: snap.vault?.filter((v) => v.opens).length, logins: snap.logins?.filter((l) => l.status === 200).length }));
 }
 
-function compare(aFile, bFile, allow) {
+function compare(aFile, bFile, allow, allowHealthProbeTime = false) {
   const a = JSON.parse(readFileSync(aFile, "utf8")), b = JSON.parse(readFileSync(bFile, "utf8"));
   const diffs = [], allowed = new Set(allow);
+  if (allowHealthProbeTime) console.log("Tolérance après démarrage : seule la cellule monitor[key=probe,value=write].at peut varier");
   if (a.integrity !== "ok") diffs.push(`intégrité du snapshot d'origine : ${a.integrity}`);
   for (const [t, n] of Object.entries(a.counts)) {
     if (!(t in b.counts)) { diffs.push(`table ${t} absente après`); continue; }
@@ -227,7 +238,8 @@ function compare(aFile, bFile, allow) {
       diffs.push(`table ${t} : colonne d'origine absente après`);
       continue;
     }
-    const changed = JSON.stringify(projectedRows(before, before.columns)) !== JSON.stringify(projectedRows(after, before.columns));
+    const allowProbeTime = allowHealthProbeTime && t === "monitor";
+    const changed = JSON.stringify(projectedRows(before, before.columns, allowProbeTime)) !== JSON.stringify(projectedRows(after, before.columns, allowProbeTime));
     if (b.counts[t] !== n || changed) {
       const message = `table ${t} : ${n} avant, ${b.counts[t]} après${changed ? ", contenu des lignes différent" : ""}`;
       if (allowed.has(t)) console.log(`${message} (écart explicitement autorisé)`);
@@ -251,5 +263,5 @@ const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "seed") await seed(rest[0], rest[1], Number(arg("accounts", 3)), process.argv.includes("--light"));
 else if (cmd === "pages") await pages(rest[0], rest[1]);
 else if (cmd === "snapshot") await snapshot(rest[0], rest[1], rest[2], arg("url"));
-else if (cmd === "compare") compare(rest[0], rest[1], (arg("allow", "") || "").split(",").filter(Boolean));
+else if (cmd === "compare") compare(rest[0], rest[1], (arg("allow", "") || "").split(",").filter(Boolean), process.argv.includes("--allow-health-probe-time"));
 else { console.error("usage: drill-data.mjs seed|pages|snapshot|compare …"); process.exit(2); }

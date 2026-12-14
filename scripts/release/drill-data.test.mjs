@@ -36,6 +36,12 @@ function fixture(t) {
   return { dir, data, edit, snapshot };
 }
 
+function monitorFixture(t) {
+  const f = fixture(t);
+  f.edit((db) => db.exec("CREATE TABLE monitor(key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL); INSERT INTO monitor VALUES('probe','write',1000),('scheduler','write',1000)"));
+  return f;
+}
+
 test("real SQLite snapshots preserve row identity, binary values and large integers without exposing values", (t) => {
   const f = fixture(t), before = f.snapshot("before"), after = f.snapshot("after");
   assert.equal(run(["compare", before, after]).status, 0);
@@ -108,6 +114,61 @@ test("allowed SQL changes still cannot conceal a changed file or a corrupt basel
   baseline.integrity = "corrupt";
   writeFileSync(before, JSON.stringify(baseline));
   assert.equal(run(["compare", before, f.snapshot("restored")]).status, 1);
+});
+
+test("health probe time is strict by default and allowed only by an explicit post-start option", (t) => {
+  const f = monitorFixture(t), before = f.snapshot("before");
+  f.edit((db) => db.exec("UPDATE monitor SET at=2000 WHERE key='probe'"));
+  const after = f.snapshot("after");
+  assert.equal(run(["compare", before, after]).status, 1, "cold comparison must reject a changed probe timestamp");
+  const warm = run(["compare", before, after, "--allow-health-probe-time"]);
+  assert.equal(warm.status, 0, warm.stdout + warm.stderr);
+  assert.match(warm.stdout, /seule la cellule monitor\[key=probe,value=write\]\.at peut varier/);
+});
+
+for (const [scenario, mutation] of [
+  ["changed probe value", "UPDATE monitor SET value='changed' WHERE key='probe'"],
+  ["changed probe key", "UPDATE monitor SET key='renamed' WHERE key='probe'"],
+  ["another row's timestamp", "UPDATE monitor SET at=2000 WHERE key='scheduler'"],
+  ["another row's value", "UPDATE monitor SET value='changed' WHERE key='scheduler'"],
+  ["lost probe row", "DELETE FROM monitor WHERE key='probe'"],
+  ["lost other row", "DELETE FROM monitor WHERE key='scheduler'"],
+  ["lost timestamp column", "ALTER TABLE monitor DROP COLUMN at"],
+  ["lost monitor table", "DROP TABLE monitor"],
+]) {
+  test(`health probe allowance still rejects ${scenario}`, (t) => {
+    const f = monitorFixture(t), before = f.snapshot("before");
+    f.edit((db) => { db.exec("UPDATE monitor SET at=2000 WHERE key='probe'"); db.exec(mutation); });
+    const result = run(["compare", before, f.snapshot("after"), "--allow-health-probe-time"]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /ÉCART : table monitor/);
+  });
+}
+
+test("health probe allowance preserves every other original column of the probe row", (t) => {
+  const f = monitorFixture(t);
+  f.edit((db) => db.exec("ALTER TABLE monitor ADD COLUMN detail TEXT NOT NULL DEFAULT 'original'"));
+  const before = f.snapshot("before");
+  f.edit((db) => db.exec("UPDATE monitor SET at=2000,detail='changed' WHERE key='probe'"));
+  assert.equal(run(["compare", before, f.snapshot("after"), "--allow-health-probe-time"]).status, 1);
+});
+
+test("health probe allowance requires the native write value in both snapshots", (t) => {
+  const f = monitorFixture(t);
+  f.edit((db) => db.exec("UPDATE monitor SET value='unexpected' WHERE key='probe'"));
+  const before = f.snapshot("before");
+  f.edit((db) => db.exec("UPDATE monitor SET at=2000 WHERE key='probe'"));
+  assert.equal(run(["compare", before, f.snapshot("after"), "--allow-health-probe-time"]).status, 1);
+});
+
+test("health probe allowance never applies to an identically shaped row in another table", (t) => {
+  const f = monitorFixture(t);
+  f.edit((db) => db.exec("CREATE TABLE monitor_history AS SELECT * FROM monitor"));
+  const before = f.snapshot("before");
+  f.edit((db) => db.exec("UPDATE monitor_history SET at=2000 WHERE key='probe'"));
+  const result = run(["compare", before, f.snapshot("after"), "--allow-health-probe-time"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /ÉCART : table monitor_history/);
 });
 
 for (const scenario of ["success", "memory-failure", "live-http-failure", "live-malformed", "rows-http-failure"]) {

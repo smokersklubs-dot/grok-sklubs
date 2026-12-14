@@ -76,7 +76,8 @@ BACKUP_VERSION="$(uv "$BAK")"
 say "   Copie d'avant migration : $(basename "$BAK") (user_version $BACKUP_VERSION)"
 if [ "$BACKUP_VERSION" != "$OLD_DB_VERSION" ]; then drill_fail "A2. La copie d'avant migration n'a pas la version source $OLD_DB_VERSION"; exit 1; fi
 SESSION_SECRET="$SECRET" DATA_DIR="$W/a" node "$DD" snapshot "$W/new" "$W/seed-a.json" "$W/a-apres.json" --url "$URL" 2>/dev/null | tail -n1 | sed 's/^/   Après migration : /' | tee -a "$REPORT"
-if ! node "$DD" compare "$W/a-avant.json" "$W/a-apres.json" 2>&1 | grep -v Experimental | sed 's/^/   /' | tee -a "$REPORT"; then
+# Le démarrage vérifié par /api/health actualise monitor.probe.at ; toutes les autres cellules restent strictes.
+if ! node "$DD" compare "$W/a-avant.json" "$W/a-apres.json" --allow-health-probe-time 2>&1 | grep -v Experimental | sed 's/^/   /' | tee -a "$REPORT"; then
   drill_fail "A2. Les données après migration ne correspondent pas à la source"
 fi
 # Un message écrit APRÈS la migration : il mesure ce que perd un retour arrière par la copie d'avant migration.
@@ -127,7 +128,7 @@ if [ "$OLD_IMAGE" != "-" ] && docker image inspect "$OLD_IMAGE" >/dev/null 2>&1;
   if start "$W/new" "$W/c" "$W/c-new.log"; then
     say "   Code actuel : démarre en $(( $(date +%s%3N) - t0 )) ms ; $(grep -c 'migration [0-9]* .*applied' "$W/c-new.log") migrations appliquées ; copie : $(ls "$W"/c/*.pre-v*.bak 2>/dev/null | xargs -r -n1 basename)"
     SESSION_SECRET="$SECRET" DATA_DIR="$W/c" node "$DD" snapshot "$W/new" "$W/seed-c.json" "$W/c-apres.json" --url "$URL" 2>/dev/null | tail -n1 | sed 's/^/   Après : /' | tee -a "$REPORT"
-    if ! node "$DD" compare "$W/c-avant.json" "$W/c-apres.json" 2>&1 | grep -v Experimental | sed 's/^/   /' | tee -a "$REPORT"; then
+    if ! node "$DD" compare "$W/c-avant.json" "$W/c-apres.json" --allow-health-probe-time 2>&1 | grep -v Experimental | sed 's/^/   /' | tee -a "$REPORT"; then
       drill_fail "B. Les données après migration ne correspondent pas à l'ancienne image"
     fi
   else drill_fail "B. Le code actuel ne démarre pas sur ces données"; tail -10 "$W/c-new.log" | tee -a "$REPORT"; fi
