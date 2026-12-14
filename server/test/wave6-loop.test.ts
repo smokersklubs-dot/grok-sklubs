@@ -452,3 +452,40 @@ test("OBT-030: a note waiting in the main chat moves to a thread of its own; one
   assert.equal((await call("POST", `/bots/${b.id}/notes/999999/thread`)).status, 404);
   await drainSteering(b);
 });
+
+
+test("continuing mission: deadline is durable, scoped, and prevents scheduled, manual and queued new cycles", async () => {
+  const {parseMissionConfig,attachMission,missionConfig,missionAdmission,missionRunAllowed,missionContext,saveMissionCheckpoint,expireMissions}=await import("../src/routine-missions.js");
+  const {readOnlyRoutine}=await import("../src/routinedelivery.js");
+  const a=bots.byId((await fresh("Mission owner")).id)!;
+  const b=bots.byId((await fresh("Other mission")).id)!;
+  const at=Date.now(), end=at+10*86400000;
+  const monitor=parseMissionConfig("monitor",new Date(end).toISOString(),at)!;
+  assert.equal(monitor.endsAt,end);
+  assert.throws(()=>parseMissionConfig("monitor",undefined,at));
+  assert.throws(()=>parseMissionConfig("monitor","2030-02-30T09:00:00Z",at));
+  assert.throws(()=>parseMissionConfig("continuous",new Date(end).toISOString(),at));
+  const r=routines.create(a.id,{name:"Flight monitor",prompt:"Compare flight prices with the same bags",trigger:"cron",schedule:"0 */4 * * *",timezone:"Europe/Paris"});
+  const other=routines.create(b.id,{name:"Other",prompt:"Different mission",trigger:"cron",schedule:"0 */4 * * *",timezone:"Europe/Paris"});
+  attachMission(r,a.generation,monitor);attachMission(other,b.generation,parseMissionConfig("continuous",undefined,at)!);
+  assert.equal(readOnlyRoutine(r.id),true);
+  assert.equal(missionConfig(r.id)!.endsAt,end);
+  assert.equal(missionAdmission(r,end-1),true);
+  const run=runs.start(r.id);
+  assert.equal(saveMissionCheckpoint(a.id,a.generation,run,"Best comparable fare 489 EUR; verify next cycle."),true);
+  assert.equal(saveMissionCheckpoint(b.id,b.generation,run,"not mine"),false);
+  assert.match(missionContext(r),/489 EUR/);
+  assert.doesNotMatch(missionContext(other),/489 EUR/);
+  runs.finish(run,"done","reported comparison");
+  assert.match(missionContext(r),/reported comparison/);
+  const queued=runs.start(r.id);
+  expireMissions(end);
+  assert.equal(routines.byId(r.id)!.enabled,false);
+  assert.equal(missionRunAllowed(a.id,queued,end),false);
+  assert.equal(missionAdmission(other,end),true);
+  assert.equal(missionConfig(other.id)!.endsAt,null);
+  // A manual fire cannot bypass a stopped managed mission.
+  assert.equal(fireRoutine(routines.byId(r.id)!,undefined,{byHand:true}),"paused");
+  assert.equal(await dueRoutine(routines.byId(r.id)!,end),"paused");
+  routines.pauseFor(other.id,"owner stopped");
+});
