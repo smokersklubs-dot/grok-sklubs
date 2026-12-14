@@ -259,8 +259,15 @@ test("checkout: only the owner's packs, the amount set by the server, the docume
   assert.deepEqual([bad.status, bad.json.code], [502, "paddle"]);
   answer = () => new Response(JSON.stringify({ data: { id: id26("txn", 900), status: "draft", checkout: { url: `https://evil.example/pay?_ptxn=${id26("txn", 900)}` } } }), { status: 201 });
   assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "never sends the browser to another site");
+  const unexpected = id26("txn", 901);
+  for (const suffix of ["", "?_ptxn=" + firstTxn, "?_ptxn=" + unexpected + "&_ptxn=" + unexpected]) {
+    answer = () => new Response(JSON.stringify({ data: { id: unexpected, status: "draft", checkout: { url: "https://bots.example.test/paiement" + suffix } } }), { status: 201 });
+    assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "checkout must name exactly the returned transaction");
+  }
+  answer = () => new Response(JSON.stringify({ data: { id: firstTxn, status: "draft", checkout: { url: "https://bots.example.test/paiement?_ptxn=" + firstTxn } } }), { status: 201 });
+  assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "an already-recorded transaction cannot be reused");
   answer = null;
-  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM credit_checkouts")!.n, n, "neither was recorded");
+  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM credit_checkouts")!.n, n, "no rejected checkout was recorded");
   // The operator has nothing to buy.
   assert.equal((await owner("POST", "/billing/credits/checkout", { pack: "pack-1000" })).status, 409);
 });
