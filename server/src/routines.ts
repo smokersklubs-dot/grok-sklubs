@@ -21,6 +21,8 @@ const STALE_RUN_MS = 2 * 3600_000;
 // A subscription can be limited longer than the timeout for abandoned runs; so can a run that waits behind an approval (deferred).
 // L142: when each run ended, so the routine's history shows how long it took (a table of its own, created at load).
 q.run("CREATE TABLE IF NOT EXISTS routine_run_ends (run_id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL)");
+// What a workflow-JSON run observed per node (ids and states only, never data). Pruned with the run it belongs to.
+q.run("CREATE TABLE IF NOT EXISTS routine_run_nodes (run_id TEXT NOT NULL, node_id TEXT NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run_id, node_id))");
 const queuedRun = `EXISTS (SELECT 1 FROM bot_queue b
   WHERE b.bot_id = (SELECT bot_id FROM routines WHERE id = routine_runs.routine_id)
     AND b.status IN ('pending', 'running', 'limited', 'held', 'deferred')
@@ -214,6 +216,7 @@ export const runs = {
     // Keep the newest 30 per routine.
     q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND (status != 'running' OR NOT ${queuedRun})`, routineId, routineId);
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
+    q.run("DELETE FROM routine_run_nodes WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
   },
   finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void) {

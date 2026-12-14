@@ -14,6 +14,7 @@ const exact=(value:Record<string,unknown>|undefined,key:string)=>!!value&&Object
 /** Thrown only while collecting reads: an active connector_read node needs its (single, pinned) native read. */
 export class NeedRead extends Error{constructor(readonly node:ConnectorReadNode){super("Connector read required.");}}
 export type ConnectorReadNode={nodeId:string;capabilityId:string;schemaHash:string;input:Record<string,unknown>};
+export type NodeTrace={nodeId:string;state:"done"|"read"|"skipped"|"failed"};
 export type GraphOptions={reads?:Map<string,Json>;dry?:boolean};
 const READ_KEYS=["kind","capability_id","schema_hash","input"];
 function readSpec(nodeId:string,op:Record<string,unknown>):ConnectorReadNode{
@@ -27,7 +28,7 @@ export function connectorReadsOf(draft:WorkflowDraft):ConnectorReadNode[]{
  return draft.nodes.filter(n=>n.kind==="action"&&(n.config?.operation as Record<string,unknown>|undefined)?.kind==="connector_read")
   .map(n=>readSpec(n.id,(n.config!.operation as Record<string,unknown>)));
 }
-export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string,opts:GraphOptions={}):{steps:number;result:Json;sha256:string}{
+export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string,opts:GraphOptions={}):{steps:number;result:Json;sha256:string;trace:NodeTrace[]}{
  assertWorkflowOwner(draft,ownerId);
  const v=validateWorkflowDraft(draft);
  if(!v.ok||draft.nodes.length>25||draft.edges.length>60)return reject();
@@ -116,7 +117,14 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string,opts:Gra
  }
  if(!results.has(sinks[0]!.id))return reject();
  const result=results.get(sinks[0]!.id)!;
- return {steps:results.size,result,sha256:createHash("sha256").update(JSON.stringify(result)).digest("hex")};
+ // What this evaluation observed, in execution order. A node on a branch that was not chosen is "skipped", never "done".
+ const trace:NodeTrace[]=v.order.map(id=>{
+  const node=byId.get(id)!;
+  const ran=results.has(id);
+  const isRead=node.kind==="action"&&(node.config?.operation as Record<string,unknown>|undefined)?.kind==="connector_read";
+  return {nodeId:id,state:!ran?"skipped":isRead?"read":"done"};
+ });
+ return {steps:results.size,result,sha256:createHash("sha256").update(JSON.stringify(result)).digest("hex"),trace};
 }
 function load(ownerId:string,target:string,lookup:Lookup){
  const m=/^([A-Za-z0-9_-]{1,80})@([1-9][0-9]{0,9})(?:@([a-f0-9]{64}))?$/.exec(target);
@@ -156,7 +164,12 @@ export async function runPinnedRoutineGraphLive(ownerId:string,target:string,loo
   catch(e){
    if(!(e instanceof NeedRead))throw e;
    if(reads.size>=MAX_GRAPH_READS)return reject();
-   reads.set(e.node.nodeId,boundedJson(await read(e.node)));
+   try{reads.set(e.node.nodeId,boundedJson(await read(e.node)));}
+   catch(err){
+    // Honest partial observation: the reads that finished, then the one that did not.
+    const partial:NodeTrace[]=[...[...reads.keys()].map((nodeId):NodeTrace=>({nodeId,state:"read"})),{nodeId:e.node.nodeId,state:"failed"}];
+    throw Object.assign(err instanceof Error?err:Error("Connector read failed."),{trace:partial});
+   }
   }
  }
 }

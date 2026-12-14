@@ -37,7 +37,7 @@ import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js"
 import { publicRoutine, routines, runs } from "./routines.js";
 import { schedule } from "./scheduler.js";
 import { emit } from "./bus.js";
-import { pinDataRoutine, reconstructDataRoutineResult } from "./workflow-routine-runtime.js";
+import { pinDataRoutine, reconstructDataRoutineResult, runNodeTrace } from "./workflow-routine-runtime.js";
 import { isValidTimezone, nextRun, parseCron } from "./cron.js";
 import { belowFloor } from "./routinefloor.js";
 import { bots, rows, type UserRecord } from "./store.js";
@@ -143,6 +143,17 @@ export function registerWorkRoutes(api: Hono<Env>) {
       const result = reconstructDataRoutineResult(r, bot, binding.target, run.note);
       return c.json({ runId: run.id, target: binding.target, reconstructed: true, ...result });
     } catch { throw new AutomationError(409, "The original workflow version or receipt is unavailable."); }
+  }));
+  api.get("/routines/:id/runs/:runId/nodes", (c) => guard(c, () => {
+    c.header("Cache-Control", "private, no-store");
+    const r = routines.owned(uid(c), c.req.param("id"));
+    if (!r) throw new AutomationError(404, "That routine does not exist.");
+    const run = runs.list(r.id).find(x => x.id === c.req.param("runId"));
+    if (!run) throw new AutomationError(404, "Workflow result unavailable.");
+    // After-the-fact observation of that run: states and times, no data. Only for a workflow-bound routine.
+    const binding = automationOf(r.id);
+    if (binding.mode !== "workflow") throw new AutomationError(404, "Workflow result unavailable.");
+    return c.json({ runId: run.id, status: run.status, observed: "after-the-fact", target: binding.target, nodes: runNodeTrace(run.id) });
   }));
   api.get("/triggers", (c) => guard(c, () => c.json({ triggers: triggers.list(uid(c)) })));
   api.post("/triggers", (c) => guard(c, async () => c.json({ trigger: triggers.create(uid(c), await body(c)) })));

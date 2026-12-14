@@ -259,7 +259,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],
     "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
-    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
+    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "runs:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
     "pages:token": ids[`page_${b}`], "shots:name": "shot-1.png", "shared:sid": "a_shared", "vault:id": "a_vault",
     "reach:channel": "telegram", "public-links:id": ids[`link_${b}`], "local-tools:id": ids[`ltool_${b}`],
     "connectors:id": "a_conn", "installed:id": "a_conn", "clients:vendor": "google", "accounts:id": "a_native", "policies:tool": "web_fetch",

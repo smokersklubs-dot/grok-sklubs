@@ -120,7 +120,7 @@ export function runWithoutAi(r: RoutineRecord, runId: string): boolean {
   if (a.mode === "ai") return false;
   const bot = bots.byId(r.botId);
   if (!bot) { runs.finish(runId, "error", "its bot is gone"); return true; }
-  void doAction(bot, a.mode, a.target, { label: r.name, routineId: r.id, fromTrigger: triggerStarted.has(r.id) }).then(
+  void doAction(bot, a.mode, a.target, { label: r.name, routineId: r.id, runId, fromTrigger: triggerStarted.has(r.id) }).then(
     (note) => runs.finish(runId, "done", note, () => routines.succeeded(r.id)),
     (err) => { routines.failed(r.id); runs.finish(runId, "error", clip((err as Error).message || "?", 300)); },
   ).finally(() => emit(bot.userId, { type: "routines", botId: bot.id }));
@@ -128,13 +128,13 @@ export function runWithoutAi(r: RoutineRecord, runId: string): boolean {
 }
 
 /** One action, done without a model turn. Returns a short note for the run log. */
-async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean }): Promise<string> {
+async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; runId?: string; event?: InternalEvent; fromTrigger?: boolean }): Promise<string> {
   const loc = users.localeOf(bot.userId);
   switch (mode) {
     case "workflow": {
       const r=ctx.routineId?routines.owned(bot.userId,ctx.routineId):null;
       if(!r||!r.enabled)throw Error("Workflow routine unavailable.");
-      return runDataRoutine(r,bot,target);
+      return runDataRoutine(r,bot,target,undefined,ctx.runId);
     }
     case "flow": { const run = startReplay(bot.userId, target, ctx.event || ctx.fromTrigger ? "trigger" : "routine"); return `flow run ${run.id} started`; }
     case "webhook": {

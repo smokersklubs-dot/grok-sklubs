@@ -5,6 +5,7 @@ import { preflightOperation } from "./universal-operation-contract.js";
 import { capabilityProjection } from "./universal-capabilities.js";
 import { boundedJson,type Json } from "./workflow-data.js";
 import { users } from "./store.js";
+import type { NodeTrace } from "./workflow-routine-data.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 import type { RoutineRecord } from "./routines.js";
 import type { BotRecord } from "./store.js";
@@ -57,9 +58,21 @@ export async function nativeConnectorRead(bot:BotRecord,routineName:string,n:Con
   return boundedJson(value);
  }finally{clearTimeout(timer);}
 }
-export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,read=(n:ConnectorReadNode)=>nativeConnectorRead(bot,r.name,n)){
+/** Ids, states and times only: no value, payload or connector answer is ever stored here. */
+function recordTrace(runId:string|undefined,trace:NodeTrace[]|undefined){
+ if(!runId||!trace?.length)return;
+ const at=Date.now();
+ q.tx(()=>{for(const t of trace)q.run("INSERT OR REPLACE INTO routine_run_nodes (run_id, node_id, state, at) VALUES (?, ?, ?, ?)",runId,t.nodeId,t.state,at);});
+}
+export function runNodeTrace(runId:string){
+ return q.all<{node_id:string;state:string;at:number}>("SELECT node_id, state, at FROM routine_run_nodes WHERE run_id = ? ORDER BY rowid",runId).map(x=>({nodeId:x.node_id,state:x.state,at:x.at}));
+}
+export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string,read=(n:ConnectorReadNode)=>nativeConnectorRead(bot,r.name,n),runId?:string){
  checkDataRoutine(r,bot);
- const out=await runPinnedRoutineGraphLive(bot.userId,target,lookup,read);
+ let out;
+ try{out=await runPinnedRoutineGraphLive(bot.userId,target,lookup,read);}
+ catch(e){recordTrace(runId,(e as {trace?:NodeTrace[]}).trace);throw e;}
+ recordTrace(runId,out.trace);
  // Reuse the native routine log, not a second run ledger. No raw payload persistence by default.
  return workflowReceiptNote(out,target);
 }

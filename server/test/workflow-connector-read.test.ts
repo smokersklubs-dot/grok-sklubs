@@ -19,8 +19,8 @@ const { seal }=await import("../src/auth.js");
 const { apiConnectors,approveConnector }=await import("../src/apiconnectors.js");
 const { httpReadSchema }=await import("../src/universal-read-binding.js");
 const { capabilityProjection }=await import("../src/universal-capabilities.js");
-const { routines }=await import("../src/routines.js");
-const { runDataRoutine,pinDataRoutine,reconstructDataRoutineResult,nativeConnectorRead }=await import("../src/workflow-routine-runtime.js");
+const { routines,runs }=await import("../src/routines.js");
+const { runDataRoutine,pinDataRoutine,reconstructDataRoutineResult,nativeConnectorRead,runNodeTrace }=await import("../src/workflow-routine-runtime.js");
 const { q,db }=await import("../src/db.js");
 const { createWorkflowDraftStore }=await import("../src/workflow-draft-store.js");
 const store=createWorkflowDraftStore(db);
@@ -181,4 +181,29 @@ test("WF read: a read that exceeds its time limit aborts the run and is not a su
   await assert.rejects(()=>runDataRoutine(r,bot,pinned,n=>nativeConnectorRead(bot,r.name,n,300)),/refused, unavailable or failed/);
   assert.ok(Date.now()-started<3500,"aborted by the limit, not by the slow answer");
  }finally{mode="ok";}
+});
+
+test("WF trace: per-node observation records executed, skipped and failed nodes, and never any data",async()=>{
+ // Executed, with one branch not chosen.
+ const t1=saveGraph("t1",{go:false},{condition:true});const r1=routineFor(t1);const p1=pinDataRoutine(r1,bot,t1);
+ const run1=runs.start(r1.id);
+ await runDataRoutine(r1,bot,p1,undefined,run1);
+ const states=Object.fromEntries(runNodeTrace(run1).map(n=>[n.nodeId,n.state]));
+ assert.equal(states.start,"done");assert.equal(states.gate,"done");assert.equal(states.skip,"done");
+ assert.equal(states.read,"skipped");assert.equal(states.pick,"skipped");
+ // A read that ran.
+ const t2=saveGraph("t2",{});const r2=routineFor(t2);const p2=pinDataRoutine(r2,bot,t2);
+ const run2=runs.start(r2.id);
+ await runDataRoutine(r2,bot,p2,undefined,run2);
+ assert.equal(runNodeTrace(run2).find(n=>n.nodeId==="read")?.state,"read");
+ // A failing read: partial, honest, still no data.
+ const t3=saveGraph("t3",{});const r3=routineFor(t3);const p3=pinDataRoutine(r3,bot,t3);
+ const run3=runs.start(r3.id);mode="fail";
+ try{await assert.rejects(()=>runDataRoutine(r3,bot,p3,undefined,run3));}finally{mode="ok";}
+ assert.deepEqual(runNodeTrace(run3).map(n=>[n.nodeId,n.state]),[["read","failed"]]);
+ // Nothing from the connector answer or the graph input reached the table.
+ const dump=JSON.stringify(q.all("SELECT * FROM routine_run_nodes"));
+ assert.ok(!/A_42|IGNORE PREVIOUS|count/.test(dump),"no data in the trace table");
+ // Pruned with its run is covered by runs.start; a run with no trace reads as empty.
+ assert.deepEqual(runNodeTrace("run_missing"),[]);
 });
