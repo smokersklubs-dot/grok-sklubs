@@ -18,6 +18,7 @@ export const LOOP_FR: Record<string, string> = {
   "sent": "envoyé", "saved": "enregistré", "scheduled": "programmé", "created": "créé", "deleted": "supprimé", "paid": "payé", "published": "publié",
   // Audit DS-Bot #63 claims (claims.ts, receipt.ts).
   "links a file that is not there: {list}": "lien vers un fichier absent : {list}",
+  "file presence could not be verified: {list}": "présence du fichier non vérifiable : {list}",
   "says work is under way, but nothing is running": "annonce un travail en cours, mais rien ne tourne",
   // Audit DS-Bot #81–#84 memory (memorymarks.ts, memorytidy.ts, roommemory.ts).
   "Memory updated: “{old}” is now “{text}”.": "Mémoire mise à jour : « {old} » devient « {text} ».",
