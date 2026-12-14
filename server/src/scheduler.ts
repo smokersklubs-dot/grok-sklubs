@@ -28,7 +28,7 @@ import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users } from "./store.js";
 import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
 import { routineOptions } from "./routineoptions.js";
-import { expireMissions, missionAdmission, missionContext, missionRow } from "./routine-missions.js";
+import { expireMissions, missionAdmission, missionContext, missionRow, missionOutstanding } from "./routine-missions.js";
 import { nightHolds } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
@@ -123,7 +123,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), settings.checkins(bot.userId).timezone)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
-  if (runs.active(r.id)) {
+  if (runs.active(r.id) || missionOutstanding(r.id)) {
     runs.skipped(r.id, "Still running from the previous time: skipped.");
     if (r.trigger === "once") due.set(r.id, now() + 60_000);
     emit(bot.userId, { type: "routines", botId: bot.id });
@@ -137,7 +137,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
   if (runWithoutAi(r, runId)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
-  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
+  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, ...(missionRow(r.id)?{missionRoutine:r.id}:{}), tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
   emit(bot.userId, { type: "routines", botId: bot.id });
   return "fired";
 }
