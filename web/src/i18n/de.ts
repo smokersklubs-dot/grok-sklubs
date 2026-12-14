@@ -8698,6 +8698,8 @@ export const de: PartialDict = {
   "botwt.dirty": "nicht committete Änderungen",
   "botwt.truncated": "Diff gekürzt (zu groß für die vollständige Anzeige).",
   "botwt.nodiff": "Keine Änderungen gegenüber dem HEAD des Klons.",
+  "botwt.commentHint": "Klicken Sie eine Zeile des Diffs, um einen Kommentar daran zu heften — der Bot liest sie mit seinem Annotations-Werkzeug.",
+  "botwt.commentAdd": "An Zeile {line} heften",
   "botann.title": "Annotationen",
   "botann.hint": "Heften Sie eine Notiz an eine Datei, Seite oder einen Screenshot dieses Bots, mit einem Anker (Zeile, Bereich, Selektor). Der Bot liest sie vor dem Handeln erneut. Geheimnisse werden automatisch entfernt.",
   "botann.kind": "Ziel",

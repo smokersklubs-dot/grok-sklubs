@@ -9806,6 +9806,8 @@ export const fr: Dict = {
   "botwt.dirty": "modifications non commitées",
   "botwt.truncated": "Diff tronqué (trop volumineux pour être montré en entier).",
   "botwt.nodiff": "Aucun changement par rapport au HEAD du clone.",
+  "botwt.commentHint": "Cliquez une ligne du diff pour y épingler un commentaire — le bot les lit avec son outil annotations.",
+  "botwt.commentAdd": "Épingler sur la ligne {line}",
   "botann.title": "Annotations",
   "botann.hint": "Épinglez une note sur un fichier, une page ou une capture de ce bot, avec un ancrage (une ligne, une zone, un sélecteur). Le bot les relit avant d'agir. Les secrets sont retirés automatiquement.",
   "botann.kind": "Cible",

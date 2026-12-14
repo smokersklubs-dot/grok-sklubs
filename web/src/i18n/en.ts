@@ -9804,6 +9804,8 @@ export const en = {
   "botwt.dirty": "uncommitted changes",
   "botwt.truncated": "Diff truncated (too large to show fully).",
   "botwt.nodiff": "No changes against the clone's HEAD.",
+  "botwt.commentHint": "Click a line of the diff to pin a comment on it — the bot reads them with its annotations tool.",
+  "botwt.commentAdd": "Pin on line {line}",
   "botann.title": "Annotations",
   "botann.hint": "Pin a note on a file, a page or a screenshot of this bot, with an anchor (a line, a zone, a selector). The bot rereads them before acting. Secrets are removed automatically.",
   "botann.kind": "Target",

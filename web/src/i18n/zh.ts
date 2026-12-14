@@ -8642,6 +8642,8 @@ export const zh: PartialDict = {
   "botwt.dirty": "未提交的更改",
   "botwt.truncated": "差异已截断（过大，无法完整显示）。",
   "botwt.nodiff": "与克隆的 HEAD 相比没有任何更改。",
+  "botwt.commentHint": "点击差异中的一行在其上固定评论——机器人会通过其批注工具读取它们。",
+  "botwt.commentAdd": "固定到第 {line} 行",
   "botann.title": "批注",
   "botann.hint": "将一条备注固定到此机器人的文件、页面或截图上，并带上锚点（行、区域、选择器）。机器人会在行动前重读它们。密钥会自动移除。",
   "botann.kind": "目标",

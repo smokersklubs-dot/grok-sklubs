@@ -8698,6 +8698,8 @@ export const it: PartialDict = {
   "botwt.dirty": "modifiche non confermate",
   "botwt.truncated": "Diff troncato (troppo grande per essere mostrato per intero).",
   "botwt.nodiff": "Nessuna modifica rispetto all'HEAD del clone.",
+  "botwt.commentHint": "Fai clic su una riga del diff per fissarvi un commento: il bot li legge con il suo strumento di annotazioni.",
+  "botwt.commentAdd": "Fissa sulla riga {line}",
   "botann.title": "Annotazioni",
   "botann.hint": "Fissa una nota su un file, una pagina o uno screenshot di questo bot, con un'ancora (una riga, una zona, un selettore). Il bot le rilegge prima di agire. I segreti vengono rimossi automaticamente.",
   "botann.kind": "Destinazione",

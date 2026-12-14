@@ -789,6 +789,9 @@ a.btn { text-decoration: none; }
 .goal-chip > span { flex: 1; min-width: 0; }
 .goal-chip > svg { flex: none; color: var(--accent); }
 .goal-chip-x { flex: none; width: 26px; height: 26px; }
+.diff-line-btn { display: block; width: 100%; text-align: left; font: inherit; white-space: pre; background: none; border: 0; padding: 1px 6px; cursor: pointer; color: inherit; }
+.diff-line-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.diff-line-btn.is-static { cursor: default; }
 
 /* ---------- Background jobs in the computer panel ---------- */
 .jobs { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
