@@ -5,7 +5,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-plan-payments-"));
-Object.assign(process.env, { DATA_DIR: dir, DB_PATH: path.join(dir, "test.db"), SESSION_SECRET: "subscription-test-not-production",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { DB_PATH: path.join(dir, "test.db"), SESSION_SECRET: "subscription-test-not-production",
   NO_SCHEDULER: "1", COMPUTER: "browser", EMAIL_VERIFICATION: "0", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test",
   PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret",
   PADDLE_CLIENT_TOKEN: "test_fixture", PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002" });
