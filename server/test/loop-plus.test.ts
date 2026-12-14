@@ -39,7 +39,7 @@ const { planCommand, readReview, reviewPlan, approves } = await import("../src/a
 const { modeModels, modeModelFor, difficultyOf, setMode, taskModel } = await import("../src/agent/modelmodes.js");
 const { ownerPrices } = await import("../src/usage.js");
 const { deliverableUrls, judgePage, liveCheck } = await import("../src/agent/livecheck.js");
-const { endCheck } = await import("../src/agent/endcheck.js");
+const { endCheck, wantsEndCheck } = await import("../src/agent/endcheck.js");
 const { BlockedAddressError } = await import("../src/net.js");
 const { inheritedBlock } = await import("../src/agent/helperinherit.js");
 const { SUMMARY_SECTIONS } = await import("../src/agent/memory.js");
@@ -413,6 +413,22 @@ test("L84: the end check opens the live deliverable; a broken page sends the wor
   assert.equal(relaunched.length, 1);
   assert.ok((await notices(b.id)).some((t) => /invalid verdict; completion is unverified/.test(t)));
   assert.equal(q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = 0", b.id), undefined);
+});
+
+test("L84: tool-driven unattended work and confident relaunch reports are checked", async () => {
+  const b = bots.byId(bot.id)!;
+  const opts = { taskHelper: false, asked: false };
+  const routine = { kind: "routine" as const, text: "Collect 10 items", runId: "r-cognitive" };
+  const final = { lastText: "Everything is done.", toolsRun: 2 };
+  assert.equal(wantsEndCheck(b, routine, final, opts), true);
+  assert.equal(wantsEndCheck(b, routine, { ...final, toolsRun: 0 }, opts), false);
+  assert.equal(wantsEndCheck(b, routine, final, { ...opts, asked: true }), false);
+  assert.equal(wantsEndCheck(b, routine, { ...final, waitsUser: true }, opts), false);
+  const relaunch = { kind: "system" as const, text: "Continue the original task", resumeOf: "steps" as const };
+  await endCheck(b, routine, "Here are 3 of 10 items.", 0, () => {}, async () => '{"verdict":"continue","reason":"seven missing"}');
+  try { assert.equal(wantsEndCheck(b, relaunch, { lastText: "Everything is done." }, opts), true); }
+  finally { q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id); }
+  assert.equal(wantsEndCheck(b, relaunch, final, opts), false);
 });
 
 test("L84: a healthy URL with a valid independent verdict can complete", async () => {
