@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
-import { apiUpload, enc } from "../api";
+import { api, apiUpload, enc } from "../api";
 import { saveCreationVersion } from "../lib/workApi";
 import {
   addTextLayer,
@@ -25,6 +25,17 @@ import "./CanvixEditor.css";
  * Sklubot » téléverse le PNG aplati (rendu propre, sans guides) dans la bibliothèque du bot et l'ajoute
  * comme nouvelle version de la création (409 si la création a changé entre-temps).
  */
+interface ImageGenStatus { configured: boolean; model: string | null; ownKey: boolean; cost: { usd: number; known: boolean; free: boolean } }
+
+function loadImageEl(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image load"));
+    img.src = src;
+  });
+}
+
 export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId, onClose, onSaved }: { imageUrl: string; title: string; botId: string; creationId: string; baseVersionId: string | null; onClose: () => void; onSaved?: () => void }) {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -39,6 +50,10 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
   const [color, setColor] = useState("#ffffff");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [genPrompt, setGenPrompt] = useState("");
+  const [genBusy, setGenBusy] = useState(false);
+  const [genConfirm, setGenConfirm] = useState(false);
+  const [genStatus, setGenStatus] = useState<ImageGenStatus | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -57,6 +72,12 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
       live = false;
     };
   }, [imageUrl, t]);
+
+  useEffect(() => {
+    let live = true;
+    api<ImageGenStatus>("GET", "/design/image/status").then((s) => { if (live) setGenStatus(s); }).catch(() => { if (live) setGenStatus(null); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -204,6 +225,38 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
     }
   };
 
+  const generate = async () => {
+    if (genBusy || !genStatus?.configured) return;
+    const cost = genStatus.cost;
+    if (cost.known && cost.usd > 0 && !genConfirm) {
+      setGenConfirm(true);
+      return;
+    }
+    setGenBusy(true);
+    setError(null);
+    try {
+      const r = await api<{ src: string }>("POST", "/design/image", {
+        prompt: genPrompt.trim() || t("canvix.genPrompt"),
+        botId,
+        confirm: true,
+        acceptUsd: cost.usd,
+        nonce: crypto.randomUUID(),
+      });
+      const img = await loadImageEl(r.src);
+      imgRef.current = img;
+      const scale = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+      setDoc(createDoc(Math.max(1, Math.round(img.naturalWidth * scale)), Math.max(1, Math.round(img.naturalHeight * scale))));
+      setSelectedId(null);
+      setGuides([]);
+      setGenConfirm(false);
+    } catch {
+      setError(t("canvix.genFailed"));
+      setGenConfirm(false);
+    } finally {
+      setGenBusy(false);
+    }
+  };
+
   const addLayer = () => {
     if (!doc) return;
     const next = addTextLayer(doc, draft.trim() || t("canvix.textLabel"), { fontSize, color });
@@ -235,6 +288,20 @@ export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId
           )}
         </div>
         <aside className="canvix-side">
+          <div className="canvix-gen">
+            <label>
+              {t("canvix.genPrompt")}
+              <textarea rows={3} value={genPrompt} disabled={!genStatus?.configured || genBusy} placeholder={t("canvix.genPrompt")} onChange={(e) => setGenPrompt(e.target.value)} />
+            </label>
+            <p className="canvix-hint">{t("canvix.genHint")}</p>
+            {genStatus && !genStatus.configured ? (
+              <p className="canvix-hint">{t("canvix.genUnavailable")}</p>
+            ) : (
+              <button type="button" className="btn btn-small" disabled={!genStatus?.configured || genBusy} onClick={() => { void generate(); }}>
+                {genBusy ? t("canvix.generating") : genConfirm && genStatus ? `${t("canvix.genConfirm")} (${genStatus.cost.usd} $)` : t("canvix.generate")}
+              </button>
+            )}
+          </div>
           <p className="canvix-hint">{t("canvix.hint")}</p>
           <label>
             {t("canvix.textLabel")}
