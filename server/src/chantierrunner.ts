@@ -114,7 +114,8 @@ function settle(id: string) {
   if (!c || (c.status !== "running" && c.status !== "waiting_owner")) return;
   const ts = tasks.of(id);
   const loc = locOf(c);
-  if (ts.length && ts.every((t) => t.state === "accepted")) {
+  const skipped = hasConditions(c) ? skippedByConditions(c) : new Set<string>();
+  if (ts.length && ts.every((t) => t.state === "accepted" || (t.state === "stopped" && skipped.has(t.key)))) {
     chantiers.set(id, { status: "done", endedAt: now() });
     const planner = ownBot(c, c.plannerBotId);
     if (planner) tell({ type: "reply", bot: planner, text: ct(loc, "Chantier “{title}”: finished, every task accepted.", { title: clip(c.title, 80) }) });
@@ -131,6 +132,7 @@ function settle(id: string) {
   if (status !== c.status) chantiers.set(id, { status });
 }
 
+const hasConditions = (c: ChantierRecord) => planOf(c).tasks.some((t) => t.condition);
 function canStart(c: ChantierRecord, key: string): boolean {
   return [...upstreamOf(planOf(c), key)].every((up) => tasks.get(c.id, up)?.state === "accepted");
 }
@@ -402,6 +404,15 @@ function escalate(c: ChantierRecord, t: PlanTask, report: FailureReport) {
 function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   const loc = locOf(c);
   const st = tasks.get(c.id, t.key)!;
+  // A workflow condition: FALSE stops the tasks after it; an unreadable verdict is never taken as TRUE (the owner decides).
+  const verdict = t.condition && !byOwner ? conditionVerdict(c, t) : null;
+  if (verdict === "unreadable") {
+    tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "condition verdict unreadable") });
+    askOwner(c, t, "review", ct(loc, "Task “{task}”: its verdict is unreadable (condition.txt must start with TRUE or FALSE). Accept to continue, or stop this branch.", { task: t.title }), ["accept", "stop_branch"]);
+    settle(c.id);
+    return;
+  }
+  if (verdict === "true" || verdict === "false") skipAfterCondition(c, t, verdict);
   tasks.set(c.id, t.key, { state: "accepted", endedAt: now(), note: byOwner ? ct(loc, "accepted by you") : "" });
   decisions.closeFor(c.id, t.key);
   if (!byOwner && !isStrategicChantier(c)) learn(c, t);
@@ -410,6 +421,46 @@ function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   if (bot && parent && parent.body.kind === "message") rows.rewrite(bot, parent.generation, parent.seq, { ...parent.body, text: ct(loc, "Chantier “{title}” — task “{task}”: accepted after {n} attempt(s).", { title: c.title, task: t.title, n: st.attempts }) });
   // Integration tasks waiting to recheck after this repair go back to « waiting »: advance runs them.
   advance(c.id);
+}
+
+function conditionVerdict(c: ChantierRecord, t: PlanTask): "true" | "false" | "unreadable" {
+  try {
+    const first = readLibraryFile(t.botId, `${outputDir(c.id, t.key)}/condition.txt`).toString("utf8").replace(/^\uFEFF/, "").trim().split(/\r?\n/)[0].trim().toUpperCase();
+    if (/^TRUE\b/.test(first)) return "true";
+    if (/^FALSE\b/.test(first)) return "false";
+  } catch { /* missing file */ }
+  return "unreadable";
+}
+/** The tasks a condition's verdict leaves out. Without branches, FALSE leaves out every task after the condition. With
+ * two branches, the branch not chosen is left out, except tasks the chosen branch also leads to. */
+function conditionSkips(plan: ChantierPlan, t: PlanTask, verdict: "true" | "false"): string[] {
+  const b = t.branches && plan.edges.some((e) => e.from === t.key && e.to === t.branches!.yes) && plan.edges.some((e) => e.from === t.key && e.to === t.branches!.no) ? t.branches : null;
+  if (!b) return verdict === "false" ? [...downstreamOf(plan, t.key)] : [];
+  const [lose, win] = verdict === "true" ? [b.no, b.yes] : [b.yes, b.no];
+  const kept = new Set([win, ...downstreamOf(plan, win)]);
+  return [lose, ...downstreamOf(plan, lose)].filter((k) => !kept.has(k));
+}
+/** Stops the tasks the verdict leaves out; they are kept, with the reason. */
+function skipAfterCondition(c: ChantierRecord, t: PlanTask, verdict: "true" | "false") {
+  const loc = locOf(c);
+  const note = ct(loc, verdict === "false" ? "skipped: condition “{task}” is FALSE" : "skipped: condition “{task}” is TRUE", { task: t.title });
+  for (const k of conditionSkips(planOf(c), t, verdict)) {
+    const cur = tasks.get(c.id, k);
+    if (!cur || cur.state !== "waiting") continue;
+    tasks.set(c.id, k, { state: "stopped", endedAt: now(), note });
+    decisions.closeFor(c.id, k);
+  }
+}
+/** Tasks left out by an accepted condition: a chantier whose other tasks are all accepted is done, not stopped. */
+function skippedByConditions(c: ChantierRecord): Set<string> {
+  const plan = planOf(c);
+  const out = new Set<string>();
+  for (const t of plan.tasks) {
+    if (!t.condition || tasks.get(c.id, t.key)?.state !== "accepted") continue;
+    const v = conditionVerdict(c, t);
+    if (v !== "unreadable") for (const k of conditionSkips(plan, t, v)) out.add(k);
+  }
+  return out;
 }
 
 /** Principle 7: each code check that failed in an earlier attempt of this task and passes now becomes a lesson. */

@@ -314,7 +314,10 @@ export function checkPlan(raw: unknown, userId: string, loc: Locale): { plan: Ch
       resources: list(t?.resources, 10, 200).map((x) => x.toLowerCase()),
       ...(t?.integration ? { integration: true } : {}),
       ...(t?.ownerGate ? { ownerGate: true } : {}),
+      ...(t?.condition ? { condition: true } : {}),
     };
+    const yes = String(t?.branches?.yes ?? "").trim().toLowerCase(), no = String(t?.branches?.no ?? "").trim().toLowerCase();
+    if (task.condition && yes && no && yes !== no && keys.has(yes) && keys.has(no)) task.branches = { yes, no };
     const name = task.title;
     const bot = bots.byId(task.botId);
     if (!bot || bot.userId !== userId || bot.kind !== "agent" || bot.hidden) problems.push(ct(loc, "Task “{task}”: choose one of your bots to do it.", { task: name }));

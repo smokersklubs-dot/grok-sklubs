@@ -35,6 +35,8 @@ test("WF03 (owner decision 14 Dec 2026): actions, reports, conditions, approvals
  assert.equal(p.plannerBotId,"aa");
  assert.equal(by("c").botId,"aa","a condition is evaluated by the planner agent");
  assert.match(by("c").contract.input,/condition\.txt/);
+ assert.equal(by("c").condition,true,"a condition task stops its branch on FALSE");
+ assert.equal(by("c").contract.checks[0]?.path,"condition.txt");
  assert.equal(by("g").ownerGate,true);assert.equal(by("g").botId,"aa");
  assert.equal(by("x").botId,"bb");assert.match(by("x").contract.input,/external action[\s\S]*"connector":"facebook"[\s\S]*asking the owner/);
  assert.match(by("a").contract.input,/"tone":"short"/);
@@ -43,4 +45,16 @@ test("WF03 (owner decision 14 Dec 2026): actions, reports, conditions, approvals
  assert.ok(edges.includes(p.nodeKeys.c+">"+p.nodeKeys.x),"what reaches an approval passes on to the task after it");
  assert.ok(edges.includes(p.nodeKeys.g+">"+p.nodeKeys.x),"the approval still orders what follows");
  assert.equal(p.plan.tasks.filter(t=>t.ownerGate).length,1);
+});
+test("WF03: a condition with two outputs keeps its TRUE and FALSE branches",()=>{
+ const d:WorkflowDraft={id:"wf",ownerId:"owner",version:1,status:"draft",nodes:[
+  {id:"start",kind:"trigger",label:"Manual"},
+  {id:"a",kind:"agent",label:"Count the stock",agentId:"aa"},
+  {id:"c",kind:"condition",label:"Stock is low",config:{test:{path:"/stock",op:"lt",value:10},branches:{yes:"buy",no:"wait"}}},
+  {id:"buy",kind:"action",label:"Order more"},
+  {id:"wait",kind:"report",label:"Nothing to order"}],edges:[
+  {id:"e0",source:"start",target:"a"},{id:"e1",source:"a",target:"c"},{id:"e2",source:"c",target:"buy"},{id:"e3",source:"c",target:"wait"}]};
+ const p=workflowChantierProposal(d,"owner",()=>true);
+ const c=p.plan.tasks.find(t=>t.key===p.nodeKeys.c)!;
+ assert.deepEqual(c.branches,{yes:p.nodeKeys.buy,no:p.nodeKeys.wait});
 });

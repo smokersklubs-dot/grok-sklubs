@@ -4,7 +4,8 @@ import type { ChantierPlan, PlanEdge, PlanTask } from "./chantiertypes.js";
 /** Maps every block of a saved workflow onto the native chantier engine (no second engine):
  * - agent / action / report: a task done by the assigned agent with its own tools and connectors. External actions run
  *   through those existing tools, under their existing approvals (publishing, paying, deleting ask the owner).
- * - condition: a task of the planner agent that evaluates the condition and writes its verdict; the next tasks receive it.
+ * - condition: a task (PlanTask.condition) that writes its verdict in condition.txt. With two outputs (config.branches),
+ *   TRUE runs `yes` and FALSE runs `no`; without them, FALSE stops the tasks after it.
  * - approval: an owner gate (PlanTask.ownerGate): the chantier waits for the owner's « accept » or « stop branch ».
  * - trigger: not a task (a manual start, or the routine binding for a schedule).
  * A proposal is not an execution authorization: the owner completes and approves the plan before anything runs.
@@ -39,7 +40,15 @@ export function workflowChantierProposal(draft:WorkflowDraft, ownerId:string, el
   const keyOf=new Map(nodes.map((n,i)=>[n.id,"wf-"+(i+1)]));
   const gates=new Set(nodes.filter(n=>n.kind==="approval").map(n=>keyOf.get(n.id)!));
   const tasks:PlanTask[]=nodes.map(n=>({key:keyOf.get(n.id)!,title:n.kind==="approval"?`Approval: ${n.label}`:n.label,role:"other",botId:agentOf(n),reviewerBotId:"",
-    deliverable:"",contract:{input:inputOf(n),output:"",checks:[],criteria:[],scope:[]},resources:[],...(n.kind==="approval"?{ownerGate:true}:{})}));
+    deliverable:"",contract:{input:inputOf(n),output:"",checks:[],criteria:[],scope:[]},resources:[],...(n.kind==="approval"?{ownerGate:true}:{}),
+    ...(n.kind==="condition"?{condition:true,contract:{input:inputOf(n),output:"condition.txt (TRUE or FALSE on its first line, then the reason)",checks:[{id:"c1",kind:"file_exists" as const,label:"condition.txt written",path:"condition.txt"}],criteria:[],scope:[]}}:{})}));
+  // A condition with two outputs (config.branches, set in the condition editor): TRUE runs `yes`, FALSE runs `no`.
+  for(const n of nodes){
+    if(n.kind!=="condition")continue;
+    const br=n.config?.branches as {yes?:unknown;no?:unknown}|undefined;
+    const yes=typeof br?.yes==="string"?keyOf.get(br.yes):undefined,no=typeof br?.no==="string"?keyOf.get(br.no):undefined;
+    if(yes&&no&&yes!==no)tasks.find(t=>t.key===keyOf.get(n.id))!.branches={yes,no};
+  }
   const edges:PlanEdge[]=draft.edges.filter(e=>keyOf.has(e.source)&&keyOf.has(e.target)).map(e=>({from:keyOf.get(e.source)!,to:keyOf.get(e.target)!,artifact:""}));
   // An owner gate produces no files: what reaches it passes on to the tasks after it.
   const seen=new Set(edges.map(e=>e.from+">"+e.to));

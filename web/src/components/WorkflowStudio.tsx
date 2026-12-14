@@ -275,7 +275,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
           </section>
           <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy}/>
-          <p>Préparer un chantier importe tous les blocs : agents, actions, rapports, conditions et approbations. Une action ou un rapport sans agent revient à l’agent qui le précède. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
+          <p>Préparer un chantier importe tous les blocs : agents, actions, rapports, conditions et approbations. Une action ou un rapport sans agent revient à l’agent qui le précède. Une condition FAUSSE arrête ce qui la suit ; avec deux sorties, seule la branche choisie s’exécute. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
             <h3>Suivi natif</h3>
             <p>{runtimeError?"Suivi indisponible : aucune progression supposée.":!runtime?"Lecture de l’état…":runtime.state==="unlinked"?"Aucun chantier associé à cette version.":runtime.state==="plan-changed"?"Le plan natif a changé : la carte ne peut plus représenter ses tâches.":runtime.state==="unavailable"?"Chantier ou agent indisponible.":"État du chantier : "+runtime.chantierStatus+" · observation à "+new Date(runtime.observedAt).toLocaleTimeString()}</p>
