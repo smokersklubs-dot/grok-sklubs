@@ -21,23 +21,24 @@ export function CreationVersionView({ creationId, botId, versionId }: { creation
   const t = useT();
   const [version, setVersion] = useState<CreationVersion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let live = true;
     setVersion(null); setError(null);
     getCreationVersion(creationId, versionId).then((v) => { if (live) setVersion(v); }, (e: unknown) => { if (live) setError(errText(e)); });
     return () => { live = false; };
-  }, [creationId, versionId]);
+  }, [creationId, versionId, reloadKey]);
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!version) return <Loading label={t("creation.version.loading")} />;
   if (!version.files.length) return <p className="muted">{t("creation.version.noFiles")}</p>;
   return (
     <ul className="version-files">
-      {version.files.map((f, i) => <li key={`${f.kind}:${f.path}:${i}`}><VersionFileView botId={botId} creationId={creationId} f={f} /></li>)}
+      {version.files.map((f, i) => <li key={`${f.kind}:${f.path}:${i}`}><VersionFileView botId={botId} creationId={creationId} versionId={version.id} f={f} onSaved={() => setReloadKey((k) => k + 1)} /></li>)}
     </ul>
   );
 }
 
-export function VersionFileView({ botId, creationId, f }: { botId: string; creationId: string; f: VersionFile }) {
+export function VersionFileView({ botId, creationId, versionId, f, onSaved }: { botId: string; creationId: string; versionId?: string; f: VersionFile; onSaved?: () => void }) {
   const t = useT();
   const shape = fileShape(f);
   const src = fileSource(botId, creationId, f);
@@ -62,7 +63,7 @@ export function VersionFileView({ botId, creationId, f }: { botId: string; creat
         : shape === "page" ? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
         : null
       )}
-      {canvixOpen && src && <CanvixEditor imageUrl={src} title={f.name || f.path} onClose={() => setCanvixOpen(false)} />}
+      {canvixOpen && src && <CanvixEditor imageUrl={src} title={f.name || f.path} botId={botId} creationId={creationId} baseVersionId={versionId ?? null} onClose={() => setCanvixOpen(false)} onSaved={onSaved} />}
     </figure>
   );
 }
