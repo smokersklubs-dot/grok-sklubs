@@ -1,3 +1,4 @@
+import { commercialProviderCatalog, commercialPricePreview } from "./commercial-provider-catalog.js";
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { apiProviders } from "./apimodels.js";
@@ -111,6 +112,12 @@ export function registerHostedPrivate(api: Hono<any>) {
     owner: ownerAccountId() === u.id, me: u.id, payments: paymentsOn(), paymentsInfo: paymentsInfo(),
   });
   api.get("/admin/overview", admin((c) => c.json(overview(userOf(c)))));
+  // Discovery only: these endpoints do not enable a provider or authorize expenditure.
+  api.get("/admin/provider-catalog", admin((c) => c.json(commercialProviderCatalog(), 200, { "cache-control": "no-store" })));
+  api.post("/admin/provider-catalog/price-preview", admin(async (c) => {
+    try { return c.json(commercialPricePreview(await c.req.json()), 200, { "cache-control": "no-store" }); }
+    catch { return c.json({ error: "Invalid price preview." }, 400); }
+  }));
   api.get("/admin/customers", admin((c) => c.json({ customers: customers() })));
   api.get("/admin/customers/:uid/audit", admin((c) => c.json({ audit: adminLogList(200, c.req.param("uid")) })));
   const onCustomer = (fn: (actor: { id: string; label: string }, uid: string, b: Record<string, any>) => void) => admin(async (c) => {
