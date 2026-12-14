@@ -492,7 +492,7 @@ test("continuing mission: deadline is durable, scoped, and prevents scheduled, m
 
 
 test("continuing mission ledger deduplicates leads, retains opt-outs and separates comparable offer prices", async () => {
-  const {parseMissionConfig,attachMission,recordMissionItem,readMissionRecords,missionOutstanding}=await import("../src/routine-missions.js");
+  const {parseMissionConfig,attachMission,recordMissionItem,readMissionRecords,missionOutstanding,missionFinalDigest}=await import("../src/routine-missions.js");
   const b=bots.byId((await fresh("Ledger test")).id)!;
   const r=routines.create(b.id,{name:"Business and monitoring fixtures",prompt:"Synthetic records",trigger:"cron",schedule:"0 */4 * * *",timezone:"Europe/Paris"});
   attachMission(r,b.generation,parseMissionConfig("continuous",undefined)!);
@@ -511,6 +511,10 @@ test("continuing mission ledger deduplicates leads, retains opt-outs and separat
   const priced=readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR");
   assert.equal(priced.bestLatest?.price_minor,52500);
   assert.equal(priced.historicalLow?.best_minor,48900);
+  const digest=missionFinalDigest(r.id,b.generation,true);
+  assert.match(digest,/48900/);
+  assert.match(digest,/52500/);
+  assert.match(digest,/disponibilité et prix à revérifier/);
   write({...offer,key:"flight-b",state:"unavailable"});
   assert.equal(readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR").bestLatest?.price_minor,78000);
   assert.throws(()=>write({...offer,key:"flight-a",currency:"USD",price_minor:30000}));
