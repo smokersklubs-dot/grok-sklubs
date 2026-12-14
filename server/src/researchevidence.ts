@@ -167,6 +167,39 @@ export function extractEvidence(question: string, sources: ResearchSource[]): Re
     .slice(0, MAX_FINDINGS)
     .map((x) => x.item);
 }
+/** Exactly the same bounded source objects must feed both the model and citation checker. */
+export function synthesisSources(sources: readonly ResearchSource[]): ResearchSource[] {
+  return sources.slice(0, 12).map(s => ({ ...s, text: s.text.slice(0, 4200) }));
+}
+
+/** Distinct read pages, not search hits or independent publishers. Keep ranked order. */
+export function uniqueResearchSources(sources: readonly ResearchSource[]): ResearchSource[] {
+  const seen = new Set<string>();
+  return sources.flatMap(s => {
+    const url = publicAddress(s.url);
+    if (!url || seen.has(url)) return [];
+    seen.add(url);
+    return [{ ...s, url }];
+  });
+}
+
+/** A literal quote must not begin or end inside a longer Latin-script word or number. */
+function hasExactQuote(text: string, quote: string): boolean {
+  const hay = compact(text);
+  const word = /[\p{Script=Latin}\p{N}]/u;
+  let from = 0;
+  while (from <= hay.length) {
+    const at = hay.indexOf(quote, from);
+    if (at < 0) return false;
+    const end = at + quote.length;
+    const left = at > 0 && word.test(hay[at - 1]) && word.test(quote[0]);
+    const right = end < hay.length && word.test(hay[end]) && word.test(quote[quote.length - 1]);
+    if (!left && !right) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
 /** Reject invented source identifiers, unattested quotations and free-standing model text. */
 export function checkedFindings(raw: string, sources: ResearchSource[]): ResearchFinding[] {
   let data: unknown;
@@ -190,11 +223,12 @@ export function checkedFindings(raw: string, sources: ResearchSource[]): Researc
       quote.split(" ").length > 25 ||
       !claim ||
       claim.length > 500 ||
-      !compact(source.text).includes(quote)
+      !hasExactQuote(source.text, quote)
     )
       continue;
-    if (!items.some((i) => i.quote === quote && i.url === source.url))
-      items.push({ claim, quote, url: source.url, title: source.title });
+    const url = publicAddress(source.url)!;
+    if (!items.some((i) => i.quote === quote && (i.url === url || i.claim === claim)))
+      items.push({ claim, quote, url, title: source.title });
     if (items.length === MAX_FINDINGS) break;
   }
   return items;
