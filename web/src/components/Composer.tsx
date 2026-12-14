@@ -78,6 +78,64 @@ function useSkillCommand(botId: string, draft: string, enabled: boolean) {
   return { open: open && !done, loading: open && !skills, matches, active, setActive };
 }
 
+interface PillGoal { id: string; objective: string; status: string; rounds: number; maxRounds: number; summary: string; reason: string }
+
+/**
+ * Goal pill (idée Rune « goal pill », code natif): the conversation's open goal stays visible above the composer —
+ * its objective, its state (active/paused/proposed/limit/blocked) and round count — with the same actions as the
+ * goal card in the chat. Refreshed on mount/thread change and every 20 s; actions go through the existing
+ * POST /bots/:id/goals/:goalId route (agent/goals.ts), never a parallel path.
+ */
+function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
+  const t = useT();
+  const own = useStore((s) => !s.bots[bot.id]?.access);
+  const [goal, setGoal] = useState<PillGoal | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let dead = false;
+    const load = () => api<{ goal: PillGoal | null }>("GET", `/bots/${bot.id}/goals?thread=${thread}&open=1`)
+      .then((r) => { if (!dead) setGoal(r.goal); }, () => undefined);
+    load();
+    const timer = setInterval(load, 20_000);
+    return () => { dead = true; clearInterval(timer); };
+  }, [bot.id, thread]);
+  if (!goal) return null;
+  if (error) return <p className="card-error" role="alert">{error}</p>;
+  const act = async (action: "pause" | "resume" | "stop" | "accept" | "decline") => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ goal: PillGoal }>("POST", `/bots/${bot.id}/goals/${goal.id}`, { action });
+      setGoal(["proposed", "active", "paused", "limit", "blocked"].includes(r.goal.status) ? r.goal : null);
+    } catch (e) { setError(errText(e)); }
+    finally { setBusy(false); }
+  };
+  const resumable = goal.status === "paused" || goal.status === "limit" || goal.status === "blocked";
+  return (
+    <div className={`goal-chip goal-pill is-${goal.status}`} role="status">
+      <Icon name="target" size={15} />
+      <span>
+        <strong>{goal.objective}</strong>{" "}
+        <span className="muted">· {t(`goal.status.${goal.status}` as never)} · {t("goal.rounds", { n: goal.rounds, max: goal.maxRounds })}</span>
+        {goal.reason && goal.status !== "active" && <span className="muted"> · {goal.reason}</span>}
+      </span>
+      {own && goal.status === "proposed" && (
+        <>
+          <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void act("decline")}>{t("goal.decline")}</button>
+          <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("accept")}><Icon name="play" size={12} /> {t("goal.accept")}</button>
+        </>
+      )}
+      {own && (goal.status === "active" || resumable) && (
+        <>
+          <button type="button" className="btn btn-small btn-ghost-danger" disabled={busy} onClick={() => void act("stop")}><Icon name="stop" size={12} /> {t("goal.stop")}</button>
+          {goal.status === "active" && <button type="button" className="btn btn-small" disabled={busy} onClick={() => void act("pause")}><Icon name="pause" size={12} /> {t("goal.pause")}</button>}
+          {resumable && <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("resume")}><Icon name="play" size={12} /> {t(goal.status === "limit" ? "goal.resumeMore" : "goal.resume")}</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const userId = useStore((s) => s.user?.id);
   const draft = useStore((s) => s.drafts[bot.id] ?? "");
@@ -382,6 +440,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           <button type="button" className="btn btn-small btn-ghost" onClick={() => openAppSettings("vault")}>{t("composer.secretVault")}</button>
         </div>
       )}
+      {!goalOn && bot.kind === "agent" && <GoalPill bot={bot} thread={live.thread ?? 0} />}
       {goalOn && (
         <div className="goal-chip" role="status">
           <Icon name="target" size={15} />

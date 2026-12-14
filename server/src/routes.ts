@@ -930,7 +930,16 @@ api.post("/bots/:id/goals/:goalId", async (c) => {
   try { return c.json({ goal: goalCardOf(goalAction(bot, c.req.param("goalId"), action as "pause")) }); }
   catch (err) { if (err instanceof GoalError) return fail(err.status, err.message); throw err; }
 });
-api.get("/bots/:id/goals", (c) => c.json({ goals: goals.forBot(ownAgent(c).id).map(goalCardOf) }));
+api.get("/bots/:id/goals", (c) => {
+  const bot = ownAgent(c);
+  const threadParam = c.req.query("thread");
+  const thread = threadParam === undefined ? null : Math.max(0, Math.floor(Number(threadParam) || 0));
+  const all = (thread === null ? goals.forBot(bot.id) : goals.forThread(bot.id, thread)).map(goalCardOf);
+  // ?open=1: only what a goal pill may show — a proposed/active/paused goal, or one waiting on the user (limit/blocked).
+  const pillWorthy = ["proposed", "active", "paused", "limit", "blocked"];
+  const open = c.req.query("open") === "1" ? all.filter((g) => pillWorthy.includes(g.status)) : all;
+  return c.json({ goals: open, goal: open[0] ?? null });
+});
 const goalCardOf = (g: NonNullable<ReturnType<typeof goals.byId>>) => ({ id: g.id, objective: g.objective, status: g.status, rounds: g.rounds, maxRounds: g.maxRounds, thread: g.thread, summary: g.summary, reason: g.reason });
 
 registerComputerJobRoutes(api, ownAgent);

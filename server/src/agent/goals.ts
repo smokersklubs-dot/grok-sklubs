@@ -60,6 +60,8 @@ export const goals = {
   },
   activeOf: (botId: string) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? AND status = 'active' ORDER BY created_at", botId).map(toGoal),
   forBot: (botId: string, limit = 20) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? ORDER BY created_at DESC LIMIT ?", botId, limit).map(toGoal),
+  /** The goals of one conversation of the bot (main chat or one thread), newest first. */
+  forThread: (botId: string, thread: number, limit = 20) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? AND thread = ? ORDER BY created_at DESC LIMIT ?", botId, thread, limit).map(toGoal),
   /** Changes a goal and its card in the chat. */
   set(g: GoalRecord, patch: Patch): GoalRecord {
     const sets: string[] = [];
