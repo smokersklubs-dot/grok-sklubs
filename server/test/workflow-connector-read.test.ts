@@ -94,6 +94,7 @@ test("WF read: a pinned GET read runs through the native chain and the result is
  const note=await runDataRoutine(r,bot,pinned);
  assert.equal(reads,1);
  assert.match(note,/result SHA-256 [a-f0-9]{64}/);
+ assert.match(note,/; connector reads: 1; result SHA-256/,"the receipt says an external read happened");
  // History is never rebuilt by replaying a connector.
  assert.throws(()=>reconstructDataRoutineResult(r,bot,pinned,note),/unavailable/);
  assert.equal(reads,1);

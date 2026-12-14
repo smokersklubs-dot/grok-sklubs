@@ -72,6 +72,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
    setHistory(r.runs);
   }catch(e){setError(errText(e));}finally{setBusy(false);}
  }
+ const withReads=(run:Run)=>!!run.note?.includes("; connector reads: ");
  function exactReceipt(run:Run){return run.status==="done"&&!!binding&&!!run.note?.startsWith("Workflow JSON completed: ")&&run.note.endsWith("; revision "+binding.target);}
  async function loadResult(run:Run){
   if(disabled||busy||!bound||!exactReceipt(run))return;
@@ -99,7 +100,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,reference,disabled}:{
   {bound&&<p role="status">Version associée à la routine native.</p>}
   {bound&&routine&&<><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void toggle(!routine.enabled)}>{routine.enabled?"Mettre en pause":"Activer la routine"}</button><button type="button" className="btn" disabled={disabled||busy} onClick={()=>void loadHistory()}>Historique des exécutions</button></>}
   {routine?.enabled&&!bound&&<p>Routine active non associée à cette version : utilise les automatisations natives.</p>}
-  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.at==="number"?new Date(run.at).toLocaleString():""} {run.note??""} · {exactReceipt(run)?"Version confirmée":"Version non attribuée"} {exactReceipt(run)&&<button type="button" className="btn btn-small" disabled={disabled||busy} onClick={()=>void loadResult(run)}>Afficher le résultat</button>}</li>)}</ul>}</section>}
+  {history!==null&&<section aria-label="Historique de la routine"><h4>Historique natif de la routine</h4><p>Peut inclure des exécutions de configurations antérieures.</p>{history.length===0?<p>Aucune exécution enregistrée.</p>:<ul>{history.map(run=><li key={run.id}>{run.status} · {typeof run.at==="number"?new Date(run.at).toLocaleString():""} {run.note??""} · {exactReceipt(run)?"Version confirmée":"Version non attribuée"} {exactReceipt(run)&&withReads(run)&&<span>Lecture de connecteur : reçu et empreinte seulement, le résultat n’est pas reconstruit (aucun rappel du service).</span>}{exactReceipt(run)&&!withReads(run)&&<button type="button" className="btn btn-small" disabled={disabled||busy} onClick={()=>void loadResult(run)}>Afficher le résultat</button>}</li>)}</ul>}</section>}
   {result&&<section aria-label="Résultat déterministe vérifié"><h4>Résultat reconstruit et vérifié</h4><p>Le calcul local a été reproduit à partir de la version originale et son empreinte correspond à celle du reçu. Aucun appel externe.</p><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:320,overflow:"auto"}}>{JSON.stringify(result.result,null,2)}</pre><small>SHA-256 : {result.sha256}</small></section>}
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  </div>;

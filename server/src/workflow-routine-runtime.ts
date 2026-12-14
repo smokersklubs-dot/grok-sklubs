@@ -64,8 +64,9 @@ export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string
  return workflowReceiptNote(out,target);
 }
 
-function workflowReceiptNote(out:{steps:number;sha256:string},target:string){
- return "Workflow JSON completed: "+out.steps+" nodes; result SHA-256 "+out.sha256+"; revision "+target;
+function workflowReceiptNote(out:{steps:number;sha256:string;reads?:number},target:string){
+ // A graph that read a connector says so: its result is the receipt only, never rebuilt by replaying the connector.
+ return "Workflow JSON completed: "+out.steps+" nodes"+(out.reads?"; connector reads: "+out.reads:"")+"; result SHA-256 "+out.sha256+"; revision "+target;
 }
 /** Reconstruct only a deterministic local result, and match the original successful run receipt.
  * No external call, raw payload persistence or replay of side effects. An edited/deleted draft cannot
