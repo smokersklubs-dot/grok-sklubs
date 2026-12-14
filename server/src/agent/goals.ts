@@ -10,6 +10,8 @@ import type { BuiltinTool } from "./tools.js";
 import { enqueue, hostedHoldsBot, interrupt, isPaused, queuedBehind, runningThreads, tell } from "./loop.js";
 import { cleanCriteria, criteriaCard, criteriaOf, criteriaTool, endReview, recordEvidence, reviewOf, setCriteria, startReview } from "./goalcriteria.js";
 import { lt } from "./looptext.js";
+import { deliveryProofs } from "./receipt.js";
+import { fileRefs } from "./claims.js";
 
 /**
  * Goal mode ("Objectif" in the composer, "/objectif …", a routine whose text starts with "/objectif", or a goal the bot
@@ -336,7 +338,22 @@ export const goalTools: BuiltinTool[] = [
       const summary = clip(String(a.summary ?? "").trim(), 600);
       const status = String(a.status);
       if (status === "complete") {
-        const evidence = clip(String(a.evidence ?? "").trim(), 2000);
+        const evidence = clip(typeof a.evidence === "string" ? a.evidence.trim() : "", 2000);
+        // Check linked files before recording worker assertions or changing the goal's state.
+        const claimText = [summary, evidence, ...(Array.isArray(a.criteria_evidence) ? a.criteria_evidence.filter((v): v is string => typeof v === "string").slice(0, 7).map(v => clip(v, 600)) : [])].join("\n");
+        if (fileRefs(claimText).length) {
+          const criteriaBefore = JSON.stringify(criteriaOf(g.id));
+          const proof = await deliveryProofs(c.bot, claimText).catch(() => null);
+          const current = goals.activeFor(c.bot, c.thread ?? 0);
+          const latestBot = bots.byId(c.bot.id);
+          if (c.signal.aborted || latestBot?.generation !== g.generation || !current || current.id !== g.id ||
+              current.rounds !== g.rounds || current.updatedAt !== g.updatedAt || JSON.stringify(criteriaOf(g.id)) !== criteriaBefore)
+            return { content: "Goal changed or stopped during verification. Do not close an obsolete goal.", isError: true };
+          if (!proof || proof.unverified.length)
+            return { content: "The linked files could not be verified. Completion remains unconfirmed; do not replay uncertain actions.", isError: true };
+          if (proof.missing.length)
+            return { content: "Missing linked files: " + proof.missing.join(", ") + ". Inspect and correct the deliverables before completion.", isError: true };
+        }
         if (!evidence && !criteriaOf(g.id).length) return { content: "To mark the goal complete, give the evidence: what you checked and what it showed. If you have not verified it yet, verify it first.", isError: true };
         // L89: with success criteria, evidence for each one, then « attend ton accord » instead of closing on its own.
         const missing = recordEvidence(g.id, a.criteria_evidence);
@@ -346,7 +363,7 @@ export const goalTools: BuiltinTool[] = [
           startReview(g.id, summary, clip(evidence || all, 2000));
           goals.set(g, { status: "blocked", reason: lt(c.user.locale, "waiting for your approval"), summary, evidence: clip(evidence || all, 2000), waiting: "", queued: false });
           tell({ type: "waiting", bot: c.bot, text: lt(c.user.locale, "Goal done, waiting for your approval: {objective}", { objective: clip(g.objective, 120) }) });
-          return { content: "Every criterion has its evidence. The goal now waits for the user's approval on its card; no more rounds start. Tell the user the result and the evidence in your final message.", summary: lt(c.user.locale, "waiting for your approval") };
+          return { content: "Every criterion has a reported observation. The goal now waits for the user's approval on its card; no more rounds start. Distinguish observed file presence from content correctness and any remaining unverified claims in your final message.", summary: lt(c.user.locale, "waiting for your approval") };
         }
         goals.set(g, { status: "complete", summary, evidence, waiting: "", queued: false });
         audit(c.bot.userId, "system", `${c.bot.name}: goal complete — ${clip(g.objective, 160)}`, c.bot.id);
