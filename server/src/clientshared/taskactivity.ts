@@ -21,6 +21,12 @@ export interface TaskActivityState {
   startedAt: number;
   /** The bot waits for the user (an approval, a question). */
   awaiting: boolean;
+  /** Optional for older iOS builds. Canonical official portrait id, never a URL or image bytes. */
+  companionId?: string;
+  /** Optional grouped activity; only canonical portrait keys and state labels, no conversation details. */
+  teamPortraits?: string;
+  teamRunning?: number;
+  teamWaiting?: number;
 }
 
 /** The part of the server's `Live` (shared.ts) this needs; structural so the mobile app can pass its own copy. */
@@ -60,7 +66,7 @@ export function taskActivityState(live: LiveLike, thread = 0, label: (kind: stri
 }
 
 export const sameState = (a: TaskActivityState | null, b: TaskActivityState | null) =>
-  !!a && !!b && a.step === b.step && a.steps === b.steps && a.startedAt === b.startedAt && a.awaiting === b.awaiting;
+  !!a && !!b && a.step === b.step && a.steps === b.steps && a.startedAt === b.startedAt && a.awaiting === b.awaiting && a.companionId === b.companionId && a.teamPortraits === b.teamPortraits && a.teamRunning === b.teamRunning && a.teamWaiting === b.teamWaiting;
 
 /** The "Stop" link of the Live Activity: opens the app, which asks before stopping (App.tsx). */
 export const stopUrl = (botId: string, thread = 0) => `sklubot://stop/${encodeURIComponent(botId)}?thread=${Math.max(0, Math.floor(thread))}`;
@@ -73,4 +79,47 @@ export function parseStopUrl(url: string): { botId: string; thread: number } | n
   try { botId = decodeURIComponent(m[1]); } catch { return null; }
   if (!/^[\w-]{1,64}$/.test(botId)) return null;
   return { botId, thread: m[2] ? Number(m[2]) : 0 };
+}
+
+/** A single grouped activity. The caller supplies only visible agents belonging to the signed-in account. */
+export const TEAM_ACTIVITY_ID = "__team__";
+export type TeamExpression = "think" | "surprised";
+export interface TeamActivityAgent { id: string; companionId: string; live: LiveLike }
+
+export function teamActivityState(agents: readonly TeamActivityAgent[]): TaskActivityState | null {
+  let running = 0, waiting = 0, oldest = Infinity;
+  const seen = new Set<string>();
+  const portraits: { id: string; expression: TeamExpression; rank: number; since: number; botId: string }[] = [];
+  for (const agent of agents) {
+    if (!agent.id || seen.has(agent.id)) continue;
+    seen.add(agent.id);
+    const live = agent.live;
+    const source = live.tasks?.length ? live.tasks : [{ ...live, thread: live.thread ?? 0 }];
+    const lanes = new Map<number, (typeof source)[number]>();
+    for (const lane of source) {
+      if (!Number.isSafeInteger(lane.thread) || lane.thread < 0 || (!lane.running && !lane.awaiting)) continue;
+      const prev = lanes.get(lane.thread);
+      if (!prev || (!prev.awaiting && lane.awaiting)) lanes.set(lane.thread, lane);
+    }
+    let rank = 0, since = 0;
+    for (const lane of lanes.values()) {
+      if (lane.awaiting) { waiting++; rank = 2; }
+      else { running++; rank = Math.max(rank, 1); }
+      const at = lane.startedAt ?? lane.activity?.since ?? lane.awaiting?.since ?? 0;
+      if (Number.isFinite(at) && at > 0) { oldest = Math.min(oldest, at); since = Math.max(since, at); }
+    }
+    if (rank && /^[a-z]+-[a-z-]+$/.test(agent.companionId) && agent.companionId.length <= 64)
+      portraits.push({id:agent.companionId,expression:rank===2?"surprised":"think",rank,since,botId:agent.id});
+  }
+  if (!running && !waiting) return null;
+  portraits.sort((a,b)=>b.rank-a.rank || b.since-a.since || a.botId.localeCompare(b.botId));
+  const shown=portraits.slice(0,3);
+  return {step:"",steps:0,startedAt:Number.isFinite(oldest)?Math.floor(oldest/1000):0,awaiting:waiting>0,
+    ...(shown[0]?{companionId:shown[0].id}:{}),teamPortraits:shown.map(p=>p.id+":"+p.expression).join("|"),
+    teamRunning:running,teamWaiting:waiting};
+}
+export function endedActivityState(state: TaskActivityState): TaskActivityState {
+  return state.teamRunning !== undefined || state.teamWaiting !== undefined
+    ? {step:"",steps:0,startedAt:state.startedAt,awaiting:false,teamPortraits:"",teamRunning:0,teamWaiting:0}
+    : {...state,awaiting:false};
 }

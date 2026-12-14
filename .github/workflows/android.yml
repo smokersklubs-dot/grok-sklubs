@@ -53,9 +53,15 @@ env:
 jobs:
   emulator:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -73,6 +79,18 @@ jobs:
 
       # https://github.com/gradle/actions/blob/main/docs/setup-gradle.md (caches Gradle dependencies between runs)
       - uses: gradle/actions/setup-gradle@v5
+
+      # Only the trusted LIVE01 PR restores private archives. No download from a fork and no deploy.
+      - name: Restore and verify complete companion matrix for LIVE01
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/live01-native-companion-activity' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --fund=false
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-native-originals" --apply-in-ci
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-native-inventory.json"
+          echo "SKLUBOT_REQUIRE_FULL_COMPANIONS=1" >> "$GITHUB_ENV"
 
       # ---------- 1. Build ----------
       - name: Mobile dependencies
@@ -133,6 +151,9 @@ jobs:
         run: |
           npm ci
           npm run build -w server
+          if [ "${SKLUBOT_REQUIRE_FULL_COMPANIONS:-0}" = "1" ]; then
+            node --experimental-strip-types web/scripts/companion-catalogue-audit.test.mjs
+          fi
 
       - id: server
         name: Start a test server (demo mode, no AI model) and create the account
