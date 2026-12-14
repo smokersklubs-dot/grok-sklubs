@@ -7,8 +7,8 @@
 //   node drill-data.mjs pages <code> <seed.json>                           publie 2 pages par le code du serveur
 //                                                                          (serveur ARRÊTÉ ; DATA_DIR et SESSION_SECRET
 //                                                                          dans l'environnement)
-//   node drill-data.mjs snapshot <code|-> <seed.json> <out.json> [--url U] état mesurable : nombre de lignes de chaque
-//                                                                          table, user_version, intégrité, empreinte de
+//   node drill-data.mjs snapshot <code|-> <seed.json> <out.json> [--url U] état mesurable : nombre et empreintes des lignes
+//                                                                          de chaque table, user_version, intégrité, empreinte de
 //                                                                          chaque fichier de DATA_DIR ; avec --url :
 //                                                                          connexions et pages publiques ; avec <code> :
 //                                                                          valeurs du coffre déchiffrées
@@ -23,12 +23,12 @@ const sha = (buf) => createHash("sha256").update(buf).digest("hex");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 
-async function call(base, cookie, method, path, body, headers = {}) {
+async function call(base, cookie, method, path, body, headers = {}, timeoutMs = 15_000) {
   const h = { ...headers };
   if (cookie) h.cookie = cookie;
   let payload = body;
   if (body !== undefined && !(body instanceof Uint8Array)) { h["content-type"] = "application/json"; payload = JSON.stringify(body); }
-  const res = await fetch(base + path, { method, headers: h, body: payload, redirect: "manual" });
+  const res = await fetch(base + path, { method, headers: h, body: payload, redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
   const set = res.headers.getSetCookie?.() ?? [];
   const session = set.map((c) => c.split(";")[0]).find((c) => c.startsWith("sklubot_session="));
   const text = await res.text();
@@ -51,6 +51,7 @@ async function seed(base, out, nAccounts, light) {
     }
     const list = await call(base, cookie, "GET", "/api/bots");
     const bots = list.json?.bots ?? [];
+    if (list.status !== 200 || !Array.isArray(bots) || !bots.length) throw new Error(`bots ${email}: liste absente ou vide (${list.status})`);
     for (const bot of bots) {
       acc.bots.push({ id: bot.id, name: bot.name });
       const msgs = light ? ["Bonjour, premier message d'essai."] : ["Bonjour, premier message d'essai.", "Peux-tu résumer la semaine ?", "Merci, c'est noté."];
@@ -81,18 +82,30 @@ async function seed(base, out, nAccounts, light) {
   }
   writeFileSync(out, JSON.stringify(data, null, 2), { mode: 0o600 });
   console.log(JSON.stringify({ accounts: data.accounts.length, bots: data.accounts.reduce((n, a) => n + a.bots.length, 0), files: data.files.length, vault: data.vault.length, warnings: data.warnings }));
+  if (data.warnings.length) process.exitCode = 1;
 }
 
 /** Waits until the bot's last row is an assistant reply (the demo model answers in a second or two), at most 20 s. */
 async function waitIdle(base, cookie, botId) {
-  for (let i = 0; i < 40; i++) {
-    await sleep(500);
-    const r = await call(base, cookie, "GET", `/api/bots/${botId}/rows?limit=5`);
-    const rows = r.json?.rows ?? [];
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    await sleep(Math.min(500, deadline - Date.now()));
+    const remaining = Math.min(15_000, deadline - Date.now());
+    if (remaining <= 0) break;
+    const [r, state] = await Promise.all([
+      call(base, cookie, "GET", `/api/bots/${botId}/rows?limit=5`, undefined, {}, remaining),
+      call(base, cookie, "GET", "/api/bots", undefined, {}, remaining),
+    ]);
+    const rows = r.json?.rows, live = state.json?.live?.[botId];
+    if (r.status !== 200 || !Array.isArray(rows) || state.status !== 200
+      || !Array.isArray(state.json?.bots) || !state.json.bots.some((bot) => bot.id === botId)
+      || !live || typeof live.running !== "boolean" || !Number.isInteger(live.queued) || live.queued < 0) {
+      throw new Error(`État de fin du bot ${botId} non vérifiable (rows ${r.status}, bots ${state.status})`);
+    }
     const last = rows[rows.length - 1]?.body;
-    const live = (await call(base, cookie, "GET", "/api/bots")).json?.live?.[botId];
-    if (last && last.role === "assistant" && (!live || !live.running)) return;
+    if (Date.now() < deadline && last?.role === "assistant" && !live.running && live.queued === 0 && !live.awaiting) return;
   }
+  throw new Error(`Le bot ${botId} n'a pas terminé dans le délai de qualification de 20 secondes`);
 }
 
 async function pages(code, seedFile) {
@@ -116,7 +129,7 @@ async function pages(code, seedFile) {
 
 const SKIP_FILE = /(^|\/)(sklubot\.db(-wal|-shm)?|sklubot\.db\.pre-v.*\.bak|backup-status\.json|restore-drill-status\.json|\.backup-tmp|db-snapshots|\.backup-app-tmp|\.lock|server\.lock)(\/|$)/;
 function hashTree(dir) {
-  const out = {};
+  const out = Object.create(null);
   const walk = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const p = join(d, e.name), rel = relative(dir, p);
@@ -129,6 +142,34 @@ function hashTree(dir) {
   return out;
 }
 
+const sqlName = (name) => `"${name.replaceAll('"', '""')}"`;
+// Only hashes leave the database. Per-cell hashes let comparison project a newer schema onto the original
+// columns without accepting changed row contents or mistaking an additive migration for data loss.
+function fingerprintRows(db, table) {
+  const columns = db.prepare(`PRAGMA table_info(${sqlName(table)})`).all().map((c) => c.name);
+  const statement = db.prepare(`SELECT ${columns.map(sqlName).join(",")} FROM ${sqlName(table)}`);
+  statement.setReadBigInts(true);
+  const rows = statement.all().map((row) => columns.map((column) => {
+    const value = row[column];
+    if (value instanceof Uint8Array) return sha(Buffer.concat([Buffer.from("blob:"), value]));
+    return sha(value === null ? "null:" : `${typeof value}:${String(value)}`);
+  }));
+  return { format: "sha256-cell-v1", columns, rows };
+}
+
+function validFingerprint(value, count) {
+  return value?.format === "sha256-cell-v1" && Array.isArray(value.columns) && value.columns.length > 0
+    && value.columns.every((column) => typeof column === "string") && new Set(value.columns).size === value.columns.length
+    && Array.isArray(value.rows) && value.rows.length === count
+    && value.rows.every((row) => Array.isArray(row) && row.length === value.columns.length
+      && row.every((cell) => typeof cell === "string" && /^[a-f0-9]{64}$/.test(cell)));
+}
+
+function projectedRows(fingerprint, columns) {
+  const indexes = columns.map((column) => fingerprint.columns.indexOf(column));
+  return fingerprint.rows.map((row) => sha(JSON.stringify(indexes.map((i) => row[i])))).sort();
+}
+
 async function snapshot(code, seedFile, out, url) {
   const dataDir = process.env.DATA_DIR, dbPath = process.env.DB_PATH ?? join(dataDir, "sklubot.db");
   const data = JSON.parse(readFileSync(seedFile, "utf8"));
@@ -137,9 +178,12 @@ async function snapshot(code, seedFile, out, url) {
   for (const s of ["", "-wal"]) if (existsSync(dbPath + s)) copyFileSync(dbPath + s, join(tmp, "db" + s));
   const db = new DatabaseSync(join(tmp, "db"));
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
-  const counts = {};
-  for (const t of tables) counts[t] = db.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get().n;
-  const snap = { at: new Date().toISOString(), userVersion: db.prepare("PRAGMA user_version").get().user_version, integrity: db.prepare("PRAGMA integrity_check").get().integrity_check, counts, files: hashTree(dataDir) };
+  const counts = Object.create(null), rowFingerprints = Object.create(null);
+  for (const t of tables) {
+    counts[t] = db.prepare(`SELECT COUNT(*) AS n FROM ${sqlName(t)}`).get().n;
+    rowFingerprints[t] = fingerprintRows(db, t);
+  }
+  const snap = { at: new Date().toISOString(), userVersion: db.prepare("PRAGMA user_version").get().user_version, integrity: db.prepare("PRAGMA integrity_check").get().integrity_check, counts, rowFingerprints, files: hashTree(dataDir) };
   if (code !== "-") {
     const { unsealValue } = await import(join(code, "server/dist/datakey.js"));
     snap.vault = data.vault.map((v) => {
@@ -171,9 +215,24 @@ async function snapshot(code, seedFile, out, url) {
 function compare(aFile, bFile, allow) {
   const a = JSON.parse(readFileSync(aFile, "utf8")), b = JSON.parse(readFileSync(bFile, "utf8"));
   const diffs = [], allowed = new Set(allow);
+  if (a.integrity !== "ok") diffs.push(`intégrité du snapshot d'origine : ${a.integrity}`);
   for (const [t, n] of Object.entries(a.counts)) {
-    if (!(t in b.counts)) diffs.push(`table ${t} absente après`);
-    else if (b.counts[t] !== n) (allowed.has(t) ? console.log : (m) => diffs.push(m))(`table ${t} : ${n} avant, ${b.counts[t]} après${allowed.has(t) ? " (attendu : les 3 connexions de contrôle écrivent session, journal, appareil, alerte)" : ""}`);
+    if (!(t in b.counts)) { diffs.push(`table ${t} absente après`); continue; }
+    const before = a.rowFingerprints?.[t], after = b.rowFingerprints?.[t];
+    if (!validFingerprint(before, n) || !validFingerprint(after, b.counts[t])) {
+      diffs.push(`table ${t} : empreintes de contenu absentes ou invalides ; refaire les snapshots`);
+      continue;
+    }
+    if (before.columns.some((column) => !after.columns.includes(column))) {
+      diffs.push(`table ${t} : colonne d'origine absente après`);
+      continue;
+    }
+    const changed = JSON.stringify(projectedRows(before, before.columns)) !== JSON.stringify(projectedRows(after, before.columns));
+    if (b.counts[t] !== n || changed) {
+      const message = `table ${t} : ${n} avant, ${b.counts[t]} après${changed ? ", contenu des lignes différent" : ""}`;
+      if (allowed.has(t)) console.log(`${message} (écart explicitement autorisé)`);
+      else diffs.push(message);
+    }
   }
   let same = 0;
   for (const [f, h] of Object.entries(a.files)) { if (b.files[f] === h) same++; else diffs.push(`fichier ${f} : ${b.files[f] ? "contenu différent" : "absent"}`); }

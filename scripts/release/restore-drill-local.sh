@@ -30,6 +30,7 @@ export RELQ_TMP="$W" TMPDIR="$W"
 DD="$ROOT/scripts/release/drill-data.mjs"
 SRV_PID=""
 say() { printf '%s\n' "$*" | tee -a "$REPORT"; }
+source "$ROOT/scripts/release/drill-result.sh"
 ms() { date +%s%3N; }
 
 cleanup() {
@@ -69,9 +70,13 @@ SECRET="relq-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 printf 'SESSION_SECRET=%s\nSKLUBOT_SESSION_SECRET=%s\n' "$SECRET" "$SECRET" > "$W/secrets.env"; chmod 600 "$W/secrets.env"
 bind_volume relq_src_data "$W/src"
 start_server "$W/src" "$SECRET" "$W/src.log"
-say "Données d'essai : $(node "$DD" seed "$URL" "$W/seed.json" 2>/dev/null | tail -n1)"
+if SEED_SUMMARY="$(node "$DD" seed "$URL" "$W/seed.json" 2>/dev/null | tail -n1)"; then
+  say "Données d'essai : $SEED_SUMMARY"
+else drill_fail "Création des données synthétiques impossible"; exit 1; fi
 stop_server
-say "Pages : $( (cd "$W/code" && DATA_DIR="$W/src" PUBLIC_URL="$URL" SESSION_SECRET="$SECRET" NO_SCHEDULER=1 COMPUTER=browser node "$DD" pages "$W/code" "$W/seed.json" 2>/dev/null) | tail -n1)"
+if PAGES_SUMMARY="$( (cd "$W/code" && DATA_DIR="$W/src" PUBLIC_URL="$URL" SESSION_SECRET="$SECRET" NO_SCHEDULER=1 COMPUTER=browser node "$DD" pages "$W/code" "$W/seed.json" 2>/dev/null) | tail -n1)"; then
+  say "Pages : $PAGES_SUMMARY"
+else drill_fail "Publication des pages synthétiques impossible"; exit 1; fi
 BOT1="$(node -e 'const s=require(process.argv[1]);console.log(s.accounts[0].bots[0].id, s.accounts[1].bots[0].id)' "$W/seed.json")"
 for b in $BOT1; do
   docker volume create "relq-home-$b" >/dev/null
@@ -93,11 +98,12 @@ age-keygen -o "$W/cle-age.txt" 2>/dev/null; RCPT="$(age-keygen -y "$W/cle-age.tx
 printf 'SESSION_SECRET=%s\n' "$SECRET" > "$W/app.env"
 t0=$(ms)
 SKLUBOT_ENV_FILE="$W/app.env" SKLUBOT_DATA_VOLUME=relq_src_data SKLUBOT_HOME_PREFIX=relq-home- SKLUBOT_APP_IMAGE="$TOOL" \
-  SKLUBOT_BACKUP_AGE_RECIPIENT="$RCPT" bash "$ROOT/deploy/backup.sh" "$W/backups" >"$W/backup.log" 2>&1 || { cat "$W/backup.log" >&2; exit 1; }
+  SKLUBOT_BACKUP_AGE_RECIPIENT="$RCPT" bash "$ROOT/deploy/backup.sh" "$W/backups" >"$W/backup.log" 2>&1 || { drill_fail "Le script de sauvegarde a échoué"; cat "$W/backup.log" >&2; exit 1; }
 t1=$(ms)
 ARCH="$(ls -1 "$W"/backups/sklubot-sauvegarde-*.tar | tail -n1)"
 say "Sauvegarde : $(basename "$ARCH"), $(du -h "$ARCH" | cut -f1), en $(( (t1 - t0) )) ms — $(tail -n2 "$W/backup.log" | head -n1)"
-grep -q '"ok":true' "$W/src/backup-status.json" && say "  backup-status.json : ok (lu par /api/health)"
+if grep -q '"ok":true' "$W/src/backup-status.json"; then say "  backup-status.json : ok (lu par /api/health)"
+else drill_fail "backup-status.json ne confirme pas une sauvegarde réussie"; fi
 stop_server
 
 # ── 4. Perte simulée, restauration dans une installation vide ────────────────────────────────────────────────────
@@ -111,37 +117,54 @@ say "Script : deploy/restore.sh tel quel (SKLUBOT_DATA_VOLUME=relq_dst_data, SKL
 for v in "${!HOMES[@]}"; do docker volume rm -f "$v" >/dev/null; done   # perte des ordinateurs aussi
 bind_volume relq_dst_data "$W/dst"
 t2=$(ms)
-restore relq_dst_data "$ARCH" >"$W/restore.log" 2>&1 || { cat "$W/restore.log" >&2; exit 1; }
+restore relq_dst_data "$ARCH" >"$W/restore.log" 2>&1 || { drill_fail "La restauration dans l'installation vide a échoué"; cat "$W/restore.log" >&2; exit 1; }
 t3=$(ms)
 RSECRET="$(tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/cle-age.txt" | sed -n 's/^SESSION_SECRET=//p' | tail -n1)"
-[ "$RSECRET" = "$SECRET" ] && say "Secrets : SESSION_SECRET relu dans l'archive (age) = celui d'origine"
+if [ "$RSECRET" = "$SECRET" ]; then say "Secrets : SESSION_SECRET relu dans l'archive (age) = celui d'origine"
+else drill_fail "Le secret relu dans l'archive ne correspond pas à celui d'origine"; fi
 DATA_DIR="$W/dst" node "$DD" snapshot - "$W/seed.json" "$W/restaure-froid.json" | tail -n1 | sed 's/^/Restauré (avant démarrage) : /' | tee -a "$REPORT"
 start_server "$W/dst" "$RSECRET" "$W/dst.log"
 t4=$(ms)
 say "Restauration : script $(( t3 - t2 )) ms ; jusqu'à /api/health ok : $(( t4 - t2 )) ms"
 DATA_DIR="$W/dst" SESSION_SECRET="$RSECRET" node "$DD" snapshot "$W/code" "$W/seed.json" "$W/apres.json" --url "$URL" | tail -n1 | sed 's/^/Après : /' | tee -a "$REPORT"
 say "Comparaison avant / restauré (avant démarrage) :"
-node "$DD" compare "$W/avant.json" "$W/restaure-froid.json" 2>&1 | sed 's/^/  /' | tee -a "$REPORT" || true
+if ! node "$DD" compare "$W/avant.json" "$W/restaure-froid.json" 2>&1 | sed 's/^/  /' | tee -a "$REPORT"; then
+  drill_fail "Les données restaurées à froid diffèrent de la sauvegarde"
+fi
 say "Comparaison avant / après démarrage et connexions :"
-node "$DD" compare "$W/avant.json" "$W/apres.json" --allow sessions,audit,known_devices,notify_log,sign_in_alerts 2>&1 | sed 's/^/  /' | tee -a "$REPORT" || true
+if ! node "$DD" compare "$W/avant.json" "$W/apres.json" --allow sessions,audit,known_devices,notify_log,sign_in_alerts 2>&1 | sed 's/^/  /' | tee -a "$REPORT"; then
+  drill_fail "Les données restaurées après reconnexion présentent un écart non autorisé"
+fi
 for v in "${!HOMES[@]}"; do
   now="$(docker volume inspect "$v" >/dev/null 2>&1 && home_hash "$v" || echo absent)"
-  [ "$now" = "${HOMES[$v]}" ] && say "  ordinateur $v : identique (${HOMES[$v]})" || say "  ÉCART ordinateur $v : ${HOMES[$v]} → $now"
+  if [ "$now" = "${HOMES[$v]}" ]; then say "  ordinateur $v : identique (${HOMES[$v]})"
+  else drill_fail "Ordinateur $v différent : ${HOMES[$v]} → $now"; fi
 done
 stop_server
 
 # ── 6. Essais négatifs ───────────────────────────────────────────────────────────────────────────────────────────
-cp "$ARCH" "$W/abimee.tar"
-SIZE=$(stat -c %s "$W/abimee.tar"); OFF=$(( SIZE / 2 ))
-printf '\x00' | dd of="$W/abimee.tar" bs=1 seek="$OFF" conv=notrunc 2>/dev/null
+CORRUPT_DIR="$W/corrupted-archive"
+mkdir -p "$CORRUPT_DIR"
+tar xf "$ARCH" -C "$CORRUPT_DIR"
+if [ ! -f "$CORRUPT_DIR/db.sqlite" ] || ! grep -Eq '^[[:xdigit:]]{64} [ *](\./)?db\.sqlite$' "$CORRUPT_DIR/SHA256SUMS"; then
+  drill_fail "L'archive synthétique ne contient pas db.sqlite couvert par SHA256SUMS"; exit 1
+fi
+SIZE=$(stat -c %s "$CORRUPT_DIR/db.sqlite"); OFF=$(( SIZE / 2 ))
+node -e 'const fs=require("node:fs"),f=fs.openSync(process.argv[1],"r+"),b=Buffer.alloc(1),off=Number(process.argv[2]);
+if(fs.readSync(f,b,0,1,off)!==1)throw Error("No archive byte to corrupt");b[0]^=1;
+if(fs.writeSync(f,b,0,1,off)!==1)throw Error("Archive byte was not changed");fs.closeSync(f)' "$CORRUPT_DIR/db.sqlite" "$OFF"
+# Keep the original SHA256SUMS: only a checksummed database byte changes, never TAR padding.
+tar cf "$W/abimee.tar" -C "$CORRUPT_DIR" .
 bind_volume relq_neg_data "$W/neg"; echo témoin > "$W/neg/temoin.txt"
+NEGATIVE_BEFORE="$(home_hash relq_neg_data)"
 if restore relq_neg_data "$W/abimee.tar" >"$W/neg.log" 2>&1; then
-  say "ÉCHEC : l'archive abîmée a été acceptée"
+  drill_fail "L'archive abîmée a été acceptée"
 else
-  [ "$(cat "$W/neg/temoin.txt" 2>/dev/null)" = "témoin" ] && say "Archive abîmée (1 octet) : refusée, données en place intactes — « $(tail -n1 "$W/neg.log") »"
+  if [ "$(cat "$W/neg/temoin.txt" 2>/dev/null)" = "témoin" ] && [ "$(home_hash relq_neg_data)" = "$NEGATIVE_BEFORE" ]; then say "Archive abîmée (1 octet) : refusée, données en place intactes — « $(tail -n1 "$W/neg.log") »"
+  else drill_fail "Le refus de l'archive abîmée a altéré les données déjà présentes"; fi
 fi
 age-keygen -o "$W/autre-cle.txt" 2>/dev/null
-if tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/autre-cle.txt" >/dev/null 2>&1; then say "ÉCHEC : une autre clé age ouvre les secrets"
+if tar xOf "$ARCH" ./secrets.env.age | age -d -i "$W/autre-cle.txt" >/dev/null 2>&1; then drill_fail "Une autre clé age ouvre les secrets"
 else say "Mauvaise clé age : les secrets ne s'ouvrent pas (attendu)"; fi
 
 # ── 7. Restauration par-dessus une installation en place : l'ancien contenu est gardé de côté ───────────────────────
@@ -150,17 +173,21 @@ declare -A HB=(); for v in "${!HOMES[@]}"; do HB[$v]="$(home_hash "$v")"; done
 if restore relq_dst_data "$ARCH" >"$W/restore2.log" 2>&1; then
   ok7=1
   aside="$(docker volume ls -q --filter 'name=^avant-restauration-.*-relq_dst_data$' | head -n1)"
-  [ -n "$aside" ] && [ "$(home_hash "$aside")" = "$before" ] && say "Par-dessus une installation en place : ancien contenu des données gardé dans $aside, identique ($before)" || { ok7=0; say "ÉCART : ancien contenu des données non gardé ($aside)"; }
+  [ -n "$aside" ] && [ "$(home_hash "$aside")" = "$before" ] && say "Par-dessus une installation en place : ancien contenu des données gardé dans $aside, identique ($before)" || { ok7=0; drill_fail "Ancien contenu des données non gardé ($aside)"; }
   for v in "${!HOMES[@]}"; do
     a="$(docker volume ls -q --filter "name=^avant-restauration-.*-$v\$" | head -n1)"
-    [ -n "$a" ] && [ "$(home_hash "$a")" = "${HB[$v]}" ] || { ok7=0; say "ÉCART : ancien contenu de $v non gardé"; }
+    [ -n "$a" ] && [ "$(home_hash "$a")" = "${HB[$v]}" ] || { ok7=0; drill_fail "Ancien contenu de $v non gardé"; }
   done
-  [ "$ok7" = 1 ] && say "  ordinateurs : ${#HOMES[@]}/${#HOMES[@]} anciens contenus gardés de côté, identiques ; message : « $(tail -n1 "$W/restore2.log") »"
-else say "ÉCHEC : restauration par-dessus une installation en place — $(tail -n3 "$W/restore2.log" | tr '\n' ' ')"; fi
+  if [ "$ok7" = 1 ]; then say "  ordinateurs : ${#HOMES[@]}/${#HOMES[@]} anciens contenus gardés de côté, identiques ; message : « $(tail -n1 "$W/restore2.log") »"; fi
+else drill_fail "Restauration par-dessus une installation en place — $(tail -n3 "$W/restore2.log" | tr '\n' ' ')"; fi
 NOW_HOMES="$(docker volume ls -q --filter name=^sklubot-home- | sort | sha256sum | cut -c1-16) ($(docker volume ls -q --filter name=^sklubot-home- | wc -l) volumes)"
-[ "$NOW_HOMES" = "$MACHINE_HOMES" ] && say "Volumes sklubot-home-* de la machine (autres travaux) : inchangés, $NOW_HOMES" || say "ÉCART : volumes sklubot-home-* de la machine changés : $MACHINE_HOMES → $NOW_HOMES"
+if [ "$NOW_HOMES" = "$MACHINE_HOMES" ]; then say "Inventaire des volumes sklubot-home-* de la machine (autres travaux) : inchangé, $NOW_HOMES"
+else drill_fail "Volumes sklubot-home-* de la machine changés : $MACHINE_HOMES → $NOW_HOMES"; fi
 
 say "RPO (perte possible) : celle de l'intervalle entre deux sauvegardes — 24 h avec la tâche cron conseillée (docs/SAUVEGARDE.md) ;"
 say "  /api/health ne signale « backup_old » qu'après 26 h."
 say "Fin : $(date '+%H:%M:%S')"
+DRILL_STATUS=0
+drill_finish || DRILL_STATUS=$?
 cp "$REPORT" "$W/../rapport-restauration-$(date +%Y%m%d-%H%M%S).txt" 2>/dev/null || true
+exit "$DRILL_STATUS"
