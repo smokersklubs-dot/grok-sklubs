@@ -105,12 +105,22 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
 // are not a way to get around the monitored-offer purchase boundary.
 const MONITOR_TOOLS=new Set(["tool_search","search_web","web_fetch","reach_read","browser_open","browser_back","browser_wait","screen_view","screen_scroll","element_snapshot","page_read","file_save","file_send","memory_search","routine_mission_checkpoint","routine_mission_record","routine_mission_records","routine_fail","routine_pause","routine_goal_reached","progress_update","stay_quiet","ask_user"]);
 async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> {
-  if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(call.name)&&turn.remote.get(call.name)?.native?.risk!=="read")
+  const managedMode=missionModeForSpend(turn.spendKey);
+  if(managedMode==="monitor"&&!MONITOR_TOOLS.has(call.name)&&turn.remote.get(call.name)?.native?.risk!=="read")
     return {kind:"block",reason:"MONITOR uses guarded read and prepare tools only. Ask the owner in a separate attended conversation for any booking, payment, submission, command or other action."};
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
   const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly;
+  // A persistent business objective does not authorize an arbitrary external action.
+  // Unattended irreversible actions, raw execution, and non-read connector calls
+  // retain per-action owner approval even when the ordinary bot is trusted.
+  const remoteWrite=turn.remote.get(call.name);
+  const directAction=/^(?:shell_run|code_run|api_send|element_(?:click|type|fill|select|upload)|screen_(?:click|type|key|drag)|my_(?:command|click|type|key|drag|ui_act)|phone_(?:tap|type|key|swipe))$/.test(call.name);
+  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&!remoteWrite.readOnly))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
+    const base=d.kind==="ask"?d:floorAsk(turn,call);
+    return {...base,once:true,fixed:true,why:"A continuing mission is not permission for this external action. Review the exact action before authorizing it."};
+  }
   // Remote execute_code (including Penpot) can run arbitrary plugin code. Never rely on a remote read-only hint or standing trust.
   const codeTool = turn.remote.get(call.name);
   if (codeTool && !codeTool.native && /^execute_code$/i.test(codeTool.remoteName) && d.kind !== "block" && !(d.kind === "allow" && d.grant?.by === "retry")) {
