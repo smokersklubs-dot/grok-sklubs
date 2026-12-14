@@ -288,7 +288,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
-                <span>{LABELS[node.kind]} {node.kind === "action" ? "· Validation obligatoire" : ""}</span>
+                <span>{LABELS[node.kind]} {node.kind === "action" ? ((node.config?.operation as {kind?:string}|undefined)?.kind==="connector_read" ? "· Lecture épinglée (aucune écriture)" : "· Validation obligatoire") : ""}</span>
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>

@@ -19,7 +19,7 @@ export function WorkflowDataEditor({kind,config,disabled,onApply}:Props){
  const op=config?.operation as Record<string,unknown>|undefined;
  if(kind==="action"&&op?.kind==="connector_read")return <fieldset className="wf-agent-picker wf-connections" disabled={disabled}>
   <legend>Lecture de connecteur · épinglée</legend>
-  <p>Capacité {String(op.capability_id)} · contrat {String(op.schema_hash).slice(0,12)}… Lecture seule, exécutée par la routine native avec revérification du contrat ; les données lues sont non fiables.</p>
+  <p>Capacité {String(op.capability_id).slice(0,12)}… · contrat {String(op.schema_hash).slice(0,12)}… Lecture seule, exécutée par la routine native avec revérification du contrat ; les données lues sont non fiables.</p>
   <button type="button" className="btn btn-small" onClick={()=>onApply({operation:{kind:"select",path:""}})}>Retirer la lecture</button>
  </fieldset>;
  return <fieldset className="wf-agent-picker wf-connections" disabled={disabled}>
