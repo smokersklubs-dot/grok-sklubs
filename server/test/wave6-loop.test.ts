@@ -482,6 +482,8 @@ test("continuing mission: deadline is durable, scoped, and prevents scheduled, m
   expireMissions(end);
   assert.equal(routines.byId(r.id)!.enabled,false);
   assert.equal(missionRunAllowed(a.id,queued,end),false);
+  assert.equal(missionRunAllowed(b.id,queued,end-1,r.id),false);
+  assert.equal(missionRunAllowed(a.id,"deleted-run",end-1,r.id),false);
   assert.equal(missionAdmission(other,end),true);
   assert.equal(missionConfig(other.id)!.endsAt,null);
   // A manual fire cannot bypass a stopped managed mission.
@@ -503,6 +505,8 @@ test("continuing mission ledger deduplicates leads, retains opt-outs and separat
   write({kind:"lead",key:"crm:acme",state:"opted_out",summary:"No outreach"});
   assert.throws(()=>write({kind:"lead",key:"crm:acme",state:"draft",summary:"Draft again"}));
   assert.equal(readMissionRecords(b.id,b.generation,r.id,"lead",undefined).entries.length,1);
+  write({kind:"lead",key:"crm:beta",state:"uncertain",summary:"Prior send outcome unknown"});
+  assert.throws(()=>write({kind:"lead",key:"crm:beta",state:"draft",summary:"Retry blindly"}));
   const offer={kind:"offer",comparison:"paris-shenzhen-economy-bag",currency:"EUR",state:"observed",source:"https://example.com/fixture",summary:"Synthetic comparable fare"};
   assert.equal(write({...offer,key:"flight-a",price_minor:78000}).newHistoricalLow,true);
   assert.equal(write({...offer,key:"flight-b",price_minor:48900}).newHistoricalLow,true);
