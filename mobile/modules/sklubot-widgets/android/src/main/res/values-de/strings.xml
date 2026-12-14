@@ -1,0 +1,8 @@
+<resources>
+  <string name="sk_widget_title">SKLUBOT-Aktivität</string>
+  <string name="sk_widget_refresh">SKLUBOT zum Aktualisieren öffnen</string>
+  <string name="sk_widget_metrics">%1$d aktiv · %2$d wartend</string>
+  <string name="sk_widget_sync">Letzte Synchronisierung: %1$s</string>
+  <string name="sk_widget_tasks">Aufgaben</string>
+  <string name="sk_widget_notifications">Hinweise</string>
+</resources>

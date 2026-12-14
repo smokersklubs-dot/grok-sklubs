@@ -86,10 +86,18 @@
 .wf-canvas-node[data-runtime="blocked"] { border-color:var(--danger); }
 
 .wf-canvas-edges g[data-verified="true"] { stroke:var(--ok); }
-.wf-canvas-edges .wf-transfer-pulse { animation:wf-transfer-confirmed 1.2s ease-out 1; }
-@keyframes wf-transfer-confirmed { 0% { opacity:.5; stroke-width:2; } 45% { opacity:1; stroke-width:5; } 100% { opacity:1; stroke-width:2; } }
+/* Animate the receipt, never an inferred transfer. pathLength normalizes the curve. */
+.wf-canvas-edges .wf-edge-packet { stroke:var(--ok); stroke-width:4; stroke-dasharray:3 97; stroke-dashoffset:3; opacity:0; animation:wf-receipt-travel 1.4s var(--ease-out) 1 both; }
+@keyframes wf-receipt-travel { 0% { stroke-dashoffset:3; opacity:0; } 12% { opacity:1; } 85% { opacity:1; } 100% { stroke-dashoffset:-97; opacity:0; } }
+.wf-canvas-node[data-runtime="running"], .wf-canvas-node[data-runtime="checking"] { box-shadow:var(--e-1), 0 0 0 3px var(--highlight-soft); }
+.wf-canvas-node[data-runtime="repairing"], .wf-canvas-node[data-runtime="planned"] { border-style:dashed; }
+.wf-canvas-node[data-runtime="stopped"] { border-style:dotted; }
+.wf-canvas-node[data-kind="trigger"] { border-inline-start-width:3px; }
+.wf-canvas-node[data-kind="approval"] { border-inline-start-width:3px; }
+.wf-canvas-node:not(:disabled):hover { box-shadow:var(--e-1), 0 0 0 2px var(--highlight-soft); }
+@media (forced-colors:active) { .wf-canvas-edges .wf-edge-packet { display:none; } .wf-canvas-edges g[data-verified="true"] { stroke:Highlight; } }
 .wf-transfer-list { color:var(--text-2); overflow-wrap:anywhere; }
-@media (prefers-reduced-motion:reduce) { .wf-canvas-edges .wf-transfer-pulse { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .wf-canvas-edges .wf-edge-packet { display:none; animation:none; } }
 
 .wf-result-list { max-height:280px; overflow:auto; overflow-wrap:anywhere; padding-left:var(--sp-6); }
 .wf-result-list li { margin-bottom:var(--sp-3); }

@@ -82,9 +82,13 @@ test("shared Web and Android manifest: bundled loops exact, every other loop cov
   // Bundled in web/public: coeur-menthe's full set + the 16 key loops of the three other pilots.
   const bundled = { "coeur-menthe": COMPANION_MOODS, "boule-violet": KEY_MOODS, "flamme-orange": KEY_MOODS, "etoile-jaune": KEY_MOODS };
   const expectedBundled = Object.entries(bundled).flatMap(([id, moods]) => moods.map(mood => id + "-" + mood + ".webp")).sort();
+  const expectedRelease = Object.entries(ANIMATED_COMPANIONS).flatMap(([id,moods]) => moods.map(mood => id + "-" + mood + ".webp")).sort();
+  // Only two exact layouts are accepted: the existing R2-backed development bundle
+  // or the complete offline restoration. Partial release assembly is not accepted.
+  const layout = readdirSync(new URL("anim/96/", base)).filter(x => x.endsWith(".webp")).length === expectedRelease.length ? expectedRelease : expectedBundled;
   for (const px of [96, 256]) {
     const actual = readdirSync(new URL("anim/" + px + "/", base)).filter(x => x.endsWith(".webp")).sort();
-    assert.deepEqual(actual, expectedBundled);
+    assert.deepEqual(actual, layout);
   }
   // Declared: every companion plays the key loops (coeur-menthe its full set); each declared
   // loop is either bundled or carried by that companion's R2 archive (companions-r2.ts).

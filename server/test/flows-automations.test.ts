@@ -258,11 +258,14 @@ test("scheduled one-off JSON workflow fires through the native due queue exactly
   assert.equal((await call("a", "POST", "/workflow-drafts", draft)).status, 201);
   const id = "rJsonOnce";
   const slot = Date.now() + 1000;
-  q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, schedule, timezone, run_at, created_at) VALUES (?, ?, ?, 'x', 'once', '', 'UTC', ?, ?)", id, botA.id, "Scheduled JSON", slot, Date.now());
+  // A workflow binding is only changed on a paused routine (automations.ts); activation then goes through the guarded route.
+  q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, schedule, timezone, run_at, enabled, created_at) VALUES (?, ?, ?, 'x', 'once', '', 'UTC', ?, 0, ?)", id, botA.id, "Scheduled JSON", slot, Date.now());
   const original = config.schedulerOff;
   try {
     const set = await call("a", "PUT", "/routines/" + id + "/automation", { mode: "workflow", target: draft.id + "@1" });
     assert.equal(set.status, 200, JSON.stringify(set.json));
+    const on = await call("a", "PATCH", "/routines/" + id + "/automation/enabled", { enabled: true, expectedTarget: set.json.automation.target });
+    assert.equal(on.status, 200, JSON.stringify(on.json));
     const before = modelCalls;
     config.schedulerOff = false;
     schedule(id);
@@ -290,11 +293,13 @@ test("owner-pinned JSON workflow runs through existing scheduler without a model
  const draft={id:"routine-json",ownerId:owner,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"Input",config:{input:[1,2,3]}},{id:"step",kind:"action",label:"Select",config:{operation:{kind:"select",path:"/1"}}},{id:"report",kind:"report",label:"Report"}],edges:[{id:"e1",source:"start",target:"step"},{id:"e2",source:"step",target:"report"}]};
  assert.equal((await call("a","POST","/workflow-drafts",draft)).status,201);
  mkRoutine("rJson","JSON workflow");
+ const {routines,runs}=await import("../src/routines.js");
+ routines.update("rJson",{enabled:false}); // the binding is only changed on a paused routine (automations.ts)
  const set=await call("a","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"});
  assert.equal(set.status,200,JSON.stringify(set.json));
  assert.match(set.json.automation.target,/^routine-json@1@[a-f0-9]{64}$/);
  assert.equal((await call("b","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"})).status,404);
- const {routines,runs}=await import("../src/routines.js");
+ assert.equal((await call("a","PATCH","/routines/rJson/automation/enabled",{enabled:true,expectedTarget:set.json.automation.target})).status,200);
  const before=modelCalls;
  assert.equal(fireRoutine(routines.byId("rJson")!),"fired");
  await wait(()=>runs.list("rJson")[0]?.status==="done");

@@ -33,3 +33,68 @@ jobs:
           path: ${{ runner.temp }}/fin03-companion-inventory.json
           if-no-files-found: error
           retention-days: 7
+
+  # A separate release proof: the ordinary inventory is not proof of full restoration.
+  # Only the existing same-repository LIVE01 qualification candidate may fetch the originals.
+  live01-release-inventory:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/live01-native-companion-activity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Restore only the 40 verified original archives to a disposable checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-original-assembly" --apply-in-ci
+      - name: Require the complete official matrix, then verify every native expression derivative
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-release-inventory.json"
+          node --experimental-strip-types --test web/scripts/companion-catalogue-audit.test.mjs
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { mkdir, writeFile } from 'node:fs/promises';
+          import { join } from 'node:path';
+          import { createRequire } from 'node:module';
+          import { COMPANION_IDS } from './server/src/companions.ts';
+          const require = createRequire(import.meta.url);
+          const { expressionPlan, extractExpressions } = require('./mobile/scripts/live-companion-assets.cjs');
+          const root = process.cwd();
+          const sharp = createRequire(join(root,'server/package.json'))('sharp');
+          const stage = join(process.env.RUNNER_TEMP, 'live01-expression-proof');
+          await mkdir(stage);
+          const rows = expressionPlan([...COMPANION_IDS], join(root,'web/public/companions/anim/96'),stage,root);
+          assert.equal(rows.length,177*2*2);
+          assert.equal(new Set(rows.map(r=>r.name)).size,rows.length);
+          extractExpressions(rows,root,root);
+          for (const row of rows) {
+            const m = await sharp(row.output).metadata();
+            assert.equal(m.format,'png'); assert.equal(m.width,row.px); assert.equal(m.height,row.px); assert.ok(m.hasAlpha);
+          }
+          await writeFile(join(process.env.RUNNER_TEMP,'live01-expressions.json'),JSON.stringify({
+            companions:177,expressions:['think','surprised'],sizes:[54,96],
+            derivedPngs:rows.length,checks:'decode, dimensions, alpha; visual and physical approval still required'
+          },null,2));
+          console.log('Verified',rows.length,'native expression derivatives from the recovered originals');
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live01-full-restoration-proof
+          path: |
+            ${{ runner.temp }}/live01-original-assembly/assembly-report.json
+            ${{ runner.temp }}/live01-release-inventory.json
+            ${{ runner.temp }}/live01-expressions.json
+          if-no-files-found: error
+          retention-days: 7

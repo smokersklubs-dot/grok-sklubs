@@ -86,6 +86,11 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
   const bot = bots.byId(r.botId)!;
   const cur = automationOf(r.id);
   const mode = o.mode === undefined ? cur.mode : (ROUTINE_MODES as readonly string[]).includes(String(o.mode)) ? (o.mode as RoutineMode) : bad("Unknown way of running.");
+  // A workflow binding changes what the scheduler executes. Enforce pause on the server,
+  // not only in the Workflow Studio, and do not replace an in-flight workflow binding.
+  if((mode==="workflow"||cur.mode==="workflow")&&(o.mode!==undefined||o.target!==undefined||o.afterRoutineId!==undefined||o.afterWhen!==undefined)){
+    if(r.enabled||runs.active(r.id))throw new AutomationError(409,"Pause the routine and wait for its current run to finish before changing its workflow binding.");
+  }
   let target:string;
   if(mode==="workflow"){
     try{target=pinDataRoutine(r,bot,String(o.target??cur.target).trim());}

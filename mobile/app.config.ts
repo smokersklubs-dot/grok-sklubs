@@ -21,7 +21,7 @@ const store = variant === "store";
  */
 const IOS_BUNDLE_ID = process.env.SKLUBOT_IOS_BUNDLE_ID?.trim() || "fr.sklubot.app";
 const ANDROID_PACKAGE = process.env.SKLUBOT_ANDROID_PACKAGE?.trim() || "fr.sklubot.app";
-const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "";
+const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "91e11f6f-22c3-48e0-aa53-abfd1b4d13d6";
 /**
  * L177 iPhone Live Activity (a bot's running task on the Lock Screen / Dynamic Island): OFF by default. With
  * SKLUBOT_LIVE_ACTIVITY=1 (and `npx expo install @bacons/apple-targets@5.0.0`, MIT, https://github.com/EvanBacon/expo-apple-targets)
@@ -33,6 +33,10 @@ const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env
  */
 const LIVE_ACTIVITY = process.env.SKLUBOT_LIVE_ACTIVITY === "1";
 const APS_ENV = process.env.SKLUBOT_APS_ENV === "production" ? "production" : "development";
+const NATIVE_APNS = process.env.SKLUBOT_NATIVE_APNS === "1";
+const NATIVE_FCM = process.env.SKLUBOT_NATIVE_FCM === "1";
+const GOOGLE_SERVICES_FILE = process.env.SKLUBOT_GOOGLE_SERVICES_FILE?.trim();
+if (NATIVE_FCM && !GOOGLE_SERVICES_FILE) throw new Error("SKLUBOT_NATIVE_FCM=1 requires SKLUBOT_GOOGLE_SERVICES_FILE.");
 if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
   catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
@@ -70,7 +74,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: !store,
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
-    ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true }, entitlements: { "aps-environment": APS_ENV } } : {}),
+    ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true } } : {}),
+    ...(LIVE_ACTIVITY || NATIVE_APNS ? { entitlements: { "aps-environment": APS_ENV, ...(LIVE_ACTIVITY ? { "com.apple.security.application-groups": [`group.${IOS_BUNDLE_ID}.live`] } : {}) } } : {}),
     // L160: the app's privacy manifest (written to PrivacyInfo.xcprivacy at prebuild; https://docs.expo.dev/guides/apple-privacy/).
     // One source, store/privacy-manifest.json, also copied to store/PrivacyInfo.xcprivacy; `npm run store:check` keeps them
     // equal and checks every required-reason API declared by the installed libraries is covered.
@@ -80,6 +85,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     softwareKeyboardLayoutMode: "resize",
     package: store ? ANDROID_PACKAGE : `${ANDROID_PACKAGE}.complet`,
+    ...(NATIVE_FCM ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     versionCode: VERSION_CODE,
     adaptiveIcon: {
       backgroundColor: "#1d5bff",
@@ -90,8 +96,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Only what the app uses; the store build adds nothing else (checked with aapt2, see README).
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE",
-      // No push service yet (local notifications only), no biometric unlock, no launcher badge counters.
-      "com.google.android.c2dm.permission.RECEIVE", "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
+      // Allow Firebase registration only in the explicitly configured push build.
+      ...(!NATIVE_FCM ? ["com.google.android.c2dm.permission.RECEIVE"] : []), "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
       ...BADGE_PERMISSIONS,
     ],
     predictiveBackGestureEnabled: false,
@@ -116,5 +122,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["./plugins/withRelayVariant", { variant }],
     ...(LIVE_ACTIVITY ? ["@bacons/apple-targets"] : []),
   ],
-  extra: { variant, liveActivity: LIVE_ACTIVITY, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
+  extra: { variant, liveActivity: LIVE_ACTIVITY, nativePushIos: NATIVE_APNS, nativePushAndroid: NATIVE_FCM, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
 });

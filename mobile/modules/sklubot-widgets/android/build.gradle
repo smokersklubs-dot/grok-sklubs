@@ -1,0 +1,34 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.sklubot'
+version = '1.0.0'
+
+def officialPortraits = file('../../../../web/public/companions/96')
+def widgetAssets = layout.buildDirectory.dir('generated/sklubotWidgetAssets')
+def prepareWidgetAssets = tasks.register('prepareSklubotWidgetAssets', Sync) {
+  from(officialPortraits) {
+    include '*.webp'
+    into 'sklubot_widget_portraits'
+  }
+  into widgetAssets
+  doFirst {
+    if (!officialPortraits.isDirectory() || fileTree(officialPortraits) { include '*.webp' }.files.size() != 177) {
+      throw new GradleException('Restore the exact FIN03 official portrait catalogue before building Android widgets.')
+    }
+  }
+}
+
+android {
+  namespace "app.sklubot.widgets"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  // Android SourceSet requires a concrete File, not a Gradle Provider.
+  sourceSets.main.assets.srcDir(widgetAssets.get().asFile)
+}
+
+tasks.named('preBuild').configure { dependsOn(prepareWidgetAssets) }

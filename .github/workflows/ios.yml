@@ -15,15 +15,23 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 60
     env:
       SKLUBOT_VARIANT: store
+      SKLUBOT_LIVE_ACTIVITY: '1'
+      SKLUBOT_NATIVE_APNS: '1'
       MAESTRO_VERSION: '2.12.1'
       # A cold iPhone simulator can take over two minutes to start the XCTest driver.
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '360000'
       APP_ID: fr.sklubot.app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,12 +41,25 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Only the trusted LIVE01 PR restores private archives. No download from a fork and no deploy.
+      - name: Restore and verify complete companion matrix for LIVE01
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/live01-native-companion-activity' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --fund=false
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --stage "$RUNNER_TEMP/live01-native-originals" --apply-in-ci
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/live01-native-inventory.json"
+          echo "SKLUBOT_REQUIRE_FULL_COMPANIONS=1" >> "$GITHUB_ENV"
       - name: Build Sklubot for the iOS simulator
         working-directory: mobile
         run: |
           xcodebuild -version
           npm ci
           npm run store:check
+          # Dynamic app.config.ts already declares the plugin; do not ask Expo to rewrite it.
+          npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0 sharp@0.35.5
           npx expo prebuild -p ios --clean --no-install
           pod install --project-directory=ios
           xcodebuild -workspace ios/Sklubot.xcworkspace -scheme Sklubot -configuration Release \
@@ -49,6 +70,14 @@ jobs:
             }
           APP="$RUNNER_TEMP/sklubot-build/Build/Products/Release-iphonesimulator/Sklubot.app"
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = "$APP_ID"
+          test "$(plutil -extract NSSupportsLiveActivities raw "$APP/Info.plist")" = true
+          EXT="$APP/PlugIns/SklubotLive.appex"
+          test -d "$EXT"
+          test "$(plutil -extract CFBundleIdentifier raw "$EXT/Info.plist")" = "$APP_ID.live"
+          test -s "$EXT/Assets.car"
+          if [ "${SKLUBOT_REQUIRE_FULL_COMPANIONS:-0}" = "1" ]; then
+            node scripts/check-live01-native-assets.cjs "$PWD/.live-companions-generated" "$RUNNER_TEMP/live01-ios-assets.json"
+          fi
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/Sklubot-iOS-Simulator.zip"
           echo "IOS_APP=$APP" >> "$GITHUB_ENV"
       - name: Boot an iPhone, install the app and check the first screen
@@ -73,5 +102,7 @@ jobs:
             ${{ runner.temp }}/Sklubot-iOS-Simulator.zip
             ${{ runner.temp }}/ios-test/
             ${{ runner.temp }}/xcode.log
+            ${{ runner.temp }}/live01-native-inventory.json
+            ${{ runner.temp }}/live01-ios-assets.json
           if-no-files-found: warn
           retention-days: 30

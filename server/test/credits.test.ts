@@ -259,8 +259,15 @@ test("checkout: only the owner's packs, the amount set by the server, the docume
   assert.deepEqual([bad.status, bad.json.code], [502, "paddle"]);
   answer = () => new Response(JSON.stringify({ data: { id: id26("txn", 900), status: "draft", checkout: { url: `https://evil.example/pay?_ptxn=${id26("txn", 900)}` } } }), { status: 201 });
   assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "never sends the browser to another site");
+  const unexpected = id26("txn", 901);
+  for (const suffix of ["", "?_ptxn=" + firstTxn, "?_ptxn=" + unexpected + "&_ptxn=" + unexpected]) {
+    answer = () => new Response(JSON.stringify({ data: { id: unexpected, status: "draft", checkout: { url: "https://bots.example.test/paiement" + suffix } } }), { status: 201 });
+    assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "checkout must name exactly the returned transaction");
+  }
+  answer = () => new Response(JSON.stringify({ data: { id: firstTxn, status: "draft", checkout: { url: "https://bots.example.test/paiement?_ptxn=" + firstTxn } } }), { status: 201 });
+  assert.equal((await bob("POST", "/billing/credits/checkout", { pack: "pack-500" })).status, 502, "an already-recorded transaction cannot be reused");
   answer = null;
-  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM credit_checkouts")!.n, n, "neither was recorded");
+  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM credit_checkouts")!.n, n, "no rejected checkout was recorded");
   // The operator has nothing to buy.
   assert.equal((await owner("POST", "/billing/credits/checkout", { pack: "pack-1000" })).status, 409);
 });
@@ -392,6 +399,34 @@ test("refunds: credits already spent cannot be taken back — the balance stays 
   const log = hosted.adminLogList(50).find((e) => e.action === "refund-unrecovered" && e.detail.includes("adj_10"));
   assert.ok(log, "the owner is told what was already spent");
   assert.equal(log!.targetId, ids.alice);
+});
+
+test("refund ordering: retry before payment, reject malformed amounts, then settle once", async () => {
+  const before = await bal(bob);
+  const checkout = await bob("POST", "/billing/credits/checkout", { pack: "pack-500" });
+  assert.equal(checkout.status, 200, checkout.text);
+  const tid = new URL(checkout.json.url).searchParams.get("_ptxn")!;
+  const raw = adjEvent("evt_early_refund", "adj_early", tid, { total: "200" });
+  const early = await hook(raw);
+  assert.equal(early.status, 503);
+  assert.equal(early.json.received, false);
+  assert.equal(q.get("SELECT 1 FROM billing_events WHERE provider = 'paddle' AND event_id = ?", "evt_early_refund"), undefined);
+  assert.ok(close(await bal(bob), before));
+  assert.equal((await hook(txnEvent("evt_late_payment", tid, { pack: "pack-500", total: "500" }))).json.result, "credited");
+  assert.ok(close(await bal(bob), before + 5));
+  for (const [i, patch] of [{ currency_code: "USD" }, { totals: { total: "200", currency_code: "USD" } }, { totals: { total: "bad", currency_code: "EUR" } }, { totals: { total: "0", currency_code: "EUR" } }].entries()) {
+    const event = JSON.parse(adjEvent("evt_bad_refund_" + i, "adj_bad_" + i, tid, { total: "200" }));
+    Object.assign(event.data, patch);
+    assert.equal((await hook(JSON.stringify(event))).status, 503);
+    assert.ok(close(await bal(bob), before + 5));
+    assert.equal(q.get("SELECT 1 FROM billing_events WHERE provider = 'paddle' AND event_id = ?", event.event_id), undefined);
+  }
+  assert.equal((await hook(raw)).json.result, "removed");
+  assert.ok(close(await bal(bob), before + 3));
+  assert.equal((await hook(raw)).json.duplicate, true);
+  assert.ok(close(await bal(bob), before + 3));
+  assert.equal((await hook(adjEvent("evt_early_cleanup", "adj_early_cleanup", tid, { total: "300" }))).json.result, "removed");
+  assert.ok(close(await bal(bob), before));
 });
 
 test("the older webhook address is the same handler once Paddle is configured; without the variables again, payment is off", async () => {

@@ -32,6 +32,7 @@ export const KNOWN_SEALED: Record<string, string> = {
   "vault.password_enc": "vault: passwords, API secrets, two-factor seeds, payment cards",
   "server_keys.private_enc": "Web Push (VAPID) private key",
   "push_subscriptions.auth_enc": "Web Push subscription secret",
+  "native_push_devices.token_enc": "Native device registration token",
   "mail_relays.pass_enc": "bots' outgoing SMTP password",
   "mail_relays.dkim_key_enc": "DKIM private key",
   "instance_smtp.pass_enc": "server e-mail (SMTP) password",

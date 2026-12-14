@@ -73,7 +73,10 @@ def main():
         require(not any(r.get("expired") for r in rows), "expired original archive; use --archive-dir")
     if args.apply_in_ci:
         require(os.environ.get("GITHUB_ACTIONS") == "true", "apply is CI-only")
-        require(os.environ.get("GITHUB_REF") in {
+        live01_pr = (os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+                     and os.environ.get("GITHUB_HEAD_REF") == "feature/live01-native-companion-activity"
+                     and os.environ.get("GITHUB_REPOSITORY") == REPO)
+        require(live01_pr or os.environ.get("GITHUB_REF") in {
             "refs/heads/qualification/fin03-higgsfield-original-loops",
             "refs/heads/fix/fin03-official-177-offline-release",
         }, "wrong qualification branch")
@@ -152,10 +155,25 @@ def main():
     manifest = {v: sorted(m for vv, m in seen if vv == v) for v in sorted(mapping)}
     manifest_path = ROOT / "server/src/clientshared/companionAnimation.ts"
     old = manifest_path.read_text()
-    start = old.index("const COMMITTED = ")
-    end = old.index("export const isAnimatedCompanion", start)
-    replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\n"
-    generated = old[:start] + replacement + old[end:]
+    # LIVE01 already declares every official animation, with an R2 fallback.
+    # Preserve the shared runtime declaration byte-for-byte if its matrix agrees.
+    if "const COMMITTED = " in old:
+        start = old.index("const COMMITTED = ")
+        end = old.index("export const isAnimatedCompanion", start)
+        replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\n"
+        generated = old[:start] + replacement + old[end:]
+    else:
+        script = ('import {pathToFileURL} from "node:url";'
+                  'const m=await import(pathToFileURL(process.argv[1]).href);'
+                  'const c=await import(pathToFileURL(process.argv[2]).href);'
+                  'console.log(JSON.stringify({manifest:m.ANIMATED_COMPANIONS,ids:c.COMPANION_IDS}));')
+        actual = json.loads(subprocess.check_output(
+            ["node", "--experimental-strip-types", "--input-type=module", "-e", script,
+             str(manifest_path), str(ROOT / "server/src/companions.ts")], cwd=ROOT, text=True))
+        require(len(actual["ids"]) == 177 and set(actual["ids"]) == set(mapping), "catalogue mismatch")
+        require({v: sorted(moods) for v, moods in actual["manifest"].items()} == manifest,
+                "shared runtime animation manifest differs from verified originals")
+        generated = old
     (stage / "companionAnimation.ts").write_text(generated)
     report = {"scope": "177 official originals only; not artistic approval or deployment",
               "essentialLoops": len(expected), "bonusLoops": len(bonus), "animatedWebps": len(seen)*2,
