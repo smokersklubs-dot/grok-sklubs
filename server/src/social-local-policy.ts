@@ -13,12 +13,11 @@ export function isLocalSocialMime(mime:string):boolean{
 
 /**
  * Remote publishing (provider calls, OAuth, the publisher worker, the public media route) stays OFF by default.
- * It turns on only on a private qualification server: SOCIAL_REMOTE_NETWORKS lists the networks allowed (e.g.
- * "facebook,instagram_login") AND the server is closed to sign-ups (OPEN_SIGNUP not "1"), so the public service can
- * never open it by a stray variable. Unknown names are ignored; an empty list keeps everything local.
+ * It turns on when SOCIAL_REMOTE_NETWORKS lists the networks allowed (e.g. "facebook,instagram_login"), on a private
+ * or a public server alike (owner decision, 14 Dec 2026: the sign-up guard was lifted). Unknown names are ignored; an
+ * empty list keeps everything local.
  */
 export function socialRemoteNetworks(env: Record<string, string | undefined> = process.env): string[] {
- if ((env.OPEN_SIGNUP ?? "").trim() === "1") return [];
  return [...new Set((env.SOCIAL_REMOTE_NETWORKS ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{2,32}$/.test(x)))];
 }
 export const socialRemoteEnabled = (env: Record<string, string | undefined> = process.env): boolean => socialRemoteNetworks(env).length > 0;

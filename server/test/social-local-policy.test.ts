@@ -14,7 +14,7 @@ test("remote execution remains disabled while local-only routes are enforced",()
 test("remote publishing opens only on a closed qualification server, for the listed networks",()=>{
  assert.equal(socialRemoteEnabled({}),false);
  assert.equal(socialRemoteEnabled({SOCIAL_REMOTE_NETWORKS:""}),false);
- assert.equal(socialRemoteEnabled({SOCIAL_REMOTE_NETWORKS:"facebook",OPEN_SIGNUP:"1"}),false,"never on a server open to sign-ups");
+ assert.equal(socialRemoteEnabled({SOCIAL_REMOTE_NETWORKS:"facebook",OPEN_SIGNUP:"1"}),true,"also on a public server once listed (owner decision 14 Dec 2026)");
  const env={SOCIAL_REMOTE_NETWORKS:" facebook , instagram_login,Bad Name "};
  assert.deepEqual(socialRemoteNetworks(env),["facebook","instagram_login"]);
  assert.equal(remoteSocialAllowed("PUT","/api/social/apps/facebook",env),true);

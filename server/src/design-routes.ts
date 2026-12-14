@@ -57,10 +57,13 @@ function withPreview(userId: string, p: ProposalView) {
   return { ...p, diff: diffOps(d.doc, p.pageId, p.ops), preview };
 }
 
-export function registerDesignRoutes(api: Hono<E>, {localOnly = false}: {localOnly?:boolean} = {}) {
+/** localOnly: strict version checks on design writes (expected revision required).
+ * images: the optional paid picture. Off only when asked; every call still needs the user's own confirmation at the
+ * price shown, the image cap and a budget reservation (below), so the local mode no longer blocks it by itself. */
+export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = true}: {localOnly?:boolean; images?:boolean} = {}) {
   api.use("/design/*",async(c,next)=>{
     c.header("Cache-Control","private, no-store");
-    if(localOnly && c.req.method==="POST" && c.req.path.replace(/^\/api(?=\/)/,"")==="/design/image")return err(c,403,"design.err.image_unconfigured");
+    if(!images && c.req.method==="POST" && c.req.path.replace(/^\/api(?=\/)/,"")==="/design/image")return err(c,403,"design.err.image_unconfigured");
     await next();
   });
   const user = (c: Context<E>) => c.get("user");
@@ -154,7 +157,7 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false}: {localOn
 
   // ── Optional paid picture ──
   api.get("/design/image/status", (c) => {
-    if(localOnly)return c.json({configured:false,model:null,ownKey:false,cost:{usd:0,known:false,free:false},higgsfield:false,localOnly:true});
+    if(!images)return c.json({configured:false,model:null,ownKey:false,cost:{usd:0,known:false,free:false},higgsfield:false,localOnly});
     const svc = imageServiceFor(user(c).id);
     return c.json({ configured: !!svc, model: svc?.model ?? null, ownKey: !!svc?.ownKey, cost: imageCost(), higgsfield: !!higgsfieldFor(user(c).id) });
   });
