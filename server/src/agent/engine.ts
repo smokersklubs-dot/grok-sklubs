@@ -1,4 +1,4 @@
-import { missingDeliveries, receiptText } from "./receipt.js";
+import { deliveryProofs, receiptText } from "./receipt.js";
 import { checkReadReport, exploring, readInstructions, remainingPages } from "./navigation.js";
 import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
@@ -838,8 +838,15 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
   if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
-    const absent = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
-      ? await missingDeliveries(bot, turn.lastText) : [];
+    const proofs = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
+      ? await deliveryProofs(bot, turn.lastText) : { present: [], missing: [], unverified: [] };
+    const absent = proofs.missing;
+    if (proofs.unverified.length && !waitingOrBlocked(turn.lastText)) {
+      turn.missingReport = true;
+      rows.append(bot, { kind: "notice", tone: "warn", text: receiptText(turn.user.locale, { saidNotDone: [], doneNotSaid: [] }, { unverifiedFiles: proofs.unverified }) }, turn.thread);
+      // A failed observation is not permission to replay an uncertain action.
+      return { failure: "", steps: t.steps.map(s => s.seq) };
+    }
     const missingPages = remainingPages(turn).length > 0;
     const missingEvidence = (absent.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
     const unfinished = missingEvidence || t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
