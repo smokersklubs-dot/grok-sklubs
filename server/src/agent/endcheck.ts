@@ -88,13 +88,15 @@ export async function endCheck(bot: BotRecord, trigger: Trigger, report: string,
   const proofs = await files(bot, report).catch(() => null);
   if (!current()) return discard();
   const urls = deliverableUrls(report);
-  const tested = urls.length && proofs && !proofs.missing.length && !proofs.unverified.length ? await live(urls).catch(() => null) : null;
+  const tested = urls.length && proofs && !proofs.missing.length && !proofs.unverified.length && !proofs.formatIssues?.length && !proofs.formatUnverified?.length ? await live(urls).catch(() => null) : null;
   if (!current()) return discard();
   if (!proofs || proofs.unverified.length) found = { verdict: "blocked", reason: "Some reported files could not be verified; completion is unverified." };
   else if (proofs.missing.length) found = { verdict: "continue", reason: clip("Missing linked files: " + proofs.missing.join(", "), 240) };
+  else if (proofs.formatIssues?.length) found = { verdict: "continue", reason: clip("Invalid linked file format: " + proofs.formatIssues.join(", "), 240) };
+  else if (proofs.formatUnverified?.length) found = { verdict: "blocked", reason: "Some reported file formats could not be verified within the bounded check." };
   else if (tested?.problems.length) found = { verdict: "continue", reason: clip("live check: " + tested.problems.join("; "), 240) };
   else if (urls.length && (!tested || tested.tested.length < urls.length)) found = { verdict: "blocked", reason: "Some reported URLs could not be checked; completion is unverified." };
-  else try { found = readVerdict(await run(bot, CHECK_SYSTEM, "Task:\n" + clip(task, 6000) + "\n\nFinal report:\n" + clip(report, 6000) + "\n\nObserved file presence ONLY (not contents or correctness): " + (clip(proofs.present.join(", "), 1000) || "none checked"))); } catch (err) { console.error("[end check " + bot.name + "]", (err as Error)?.message ?? err); }
+  else try { found = readVerdict(await run(bot, CHECK_SYSTEM, "Task:\n" + clip(task, 6000) + "\n\nFinal report:\n" + clip(report, 6000) + "\n\nObserved file presence ONLY (not contents or correctness): " + (clip(proofs.present.join(", "), 1000) || "none checked") + "\nLocally parsed JSON formats (not semantic correctness): " + (clip((proofs.formatChecked ?? []).join(", "), 1000) || "none checked"))); } catch (err) { console.error("[end check " + bot.name + "]", (err as Error)?.message ?? err); }
   if (!current()) return discard();
   if (!found) found = { verdict: "blocked", reason: "The independent completion check failed or returned an invalid verdict; completion is unverified." };
   const loc = users.localeOf(bot.userId);
