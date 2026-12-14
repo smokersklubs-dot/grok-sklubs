@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-12-12",
+  "scope": "SKLUBOT V1.0 FINAL RELEASE; original catalogue only",
+  "handoff": "docs/release/CODEX-FINAL-RELEASE-HANDOFF.md",
+  "master": "docs/release/FINAL-RELEASE-V1-MASTER.md",
+  "repository": "smokersklubs-dot/grok-sklubs",
+  "candidate": {
+    "pullRequest": 166,
+    "branch": "fix/fin03-official-177-offline-release",
+    "qualifiedHistoricalCommit": "13690e60bc9ccbbe3df4581d327642384eaa553a",
+    "mainObserved": "b6afc4ea4b202b6360cdf8bc0eec2e502b868e87",
+    "nativeR2PullRequest": 167,
+    "productionApproved": false
+  },
+  "expected": {
+    "shapes": 18,
+    "colors": 16,
+    "variants": 177,
+    "pastelVariants": 81,
+    "vividVariants": 48,
+    "contrastVariants": 48,
+    "essentialMoodsPerVariant": 16,
+    "essentialLoops": 2832,
+    "heartMintBonusLoops": 18,
+    "totalLoops": 2850,
+    "staticWebps": 354,
+    "animatedWebps": 5700,
+    "resolutions": [
+      96,
+      256
+    ],
+    "originalPayloadArchives": 40,
+    "originalPayloadBytes": 4510587224
+  },
+  "evidence": {
+    "historicalRecovery": {
+      "status": "PASS",
+      "source": "scripts/companions/higgsfield-recovery/recovery-ledger.json",
+      "verifiedVariants": 177,
+      "essentialLoops": 2832,
+      "bonusLoops": 18
+    },
+    "offlineQualification": {
+      "status": "PASS",
+      "commit": "13690e60bc9ccbbe3df4581d327642384eaa553a",
+      "url": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49016532023",
+      "limits": "Isolated CI, no R2 writes, no artistic or physical device approval; revalidate after reconciliation."
+    },
+    "archiveBackups": {
+      "status": "LOCATED",
+      "driveVerifiedAccordingToReceipt": 59,
+      "privateLibraryLocated": 14,
+      "expectedAllHistoricalArchives": 73,
+      "source": "scripts/companions/higgsfield-recovery/drive-backup-receipt.json",
+      "limits": "40 payload ZIPs must be restored and verified together. Other historical archives include reviews. No automatic backup promotion."
+    },
+    "nativeR2Code": {
+      "status": "MERGED_CODE_ONLY",
+      "url": "https://github.com/smokersklubs-dot/grok-sklubs/pull/167",
+      "declaredVariants": 177,
+      "mappedArchiveKeys": 39,
+      "bonusArchive": "fin03-original-coeur-menthe-bonus",
+      "limits": "Runtime access not verified; do not infer availability from map."
+    },
+    "r2Observed": {
+      "status": "BLOCKED_RECONCILIATION",
+      "bucket": "sklubot-assets",
+      "publicManagedDomain": false,
+      "customDomains": 0,
+      "originalPayloadArchivesListed": 0,
+      "otherManifestObjects": 2,
+      "pilotDistributionWebpsVerified": 2,
+      "limits": "PR #167 claims 40 uploaded; direct connected-account listing contradicts it. Verify operator account/bucket and server config."
+    }
+  },
+  "gates": [
+    {
+      "id": "P0",
+      "title": "Reconcile latest main / PR 166 with merged native R2 implementation and operator access",
+      "status": "REMAINING",
+      "requires": [
+        "Preserve #167 and resolve candidate conflicts",
+        "Reconcile old COMMITTED marker with current shared manifest",
+        "Separate bundle+vault tests from full snapshot tests",
+        "Confirm actual staging/server/bucket identity, capacity, credentials and no additional cost",
+        "Restore backup of service config/data in isolated staging"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P1",
+      "title": "Secure and restore private originals",
+      "status": "REMAINING",
+      "requires": [
+        "40/40 verified ZIPs in actual private R2 bucket",
+        "4510587224 exact bytes; SHA256 readback per archive",
+        "Restore from R2 into empty private directories",
+        "No public originals or overwrite"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P2",
+      "title": "Activate original companions using native routes",
+      "status": "REMAINING",
+      "requires": [
+        "Use existing 177-ID shared manifest and R2 route",
+        "Configure server-only token; no client leakage",
+        "Verify all 6054 WebP URLs and hashes on actual staging",
+        "Verify cache, failure recovery, bounds and workload isolation",
+        "177/177 actual availability"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P3",
+      "title": "Artistic and functional acceptance",
+      "status": "REMAINING",
+      "requires": [
+        "177 portraits, 2850 loops visually reviewed and playback verified",
+        "All native UI destinations and selectors share official catalogue",
+        "No silent substitutions; preserve bot preferences and pixel-close identity",
+        "Resolve documented reserves from existing originals only"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P4",
+      "title": "Multiplatform qualification",
+      "status": "REMAINING",
+      "requires": [
+        "Web Chromium/Firefox/Safari, PWA",
+        "Android emulator + physical device, iOS/iPadOS simulator + physical device",
+        "Windows/macOS/Linux native clients",
+        "Actual tests and release artifacts on exact candidate; report all skips"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P5",
+      "title": "Consolidate remaining existing product release blockers",
+      "status": "REMAINING",
+      "requires": [
+        "Reuse master P0-P7, merged PRs and existing test suites",
+        "Validate security, migrations, backup/rollback, Qwen and compute isolation, native studios and commercial compliance",
+        "No feature expansion"
+      ],
+      "proof": []
+    },
+    {
+      "id": "P6",
+      "title": "Final acceptance and owner authorization",
+      "status": "REMAINING",
+      "requires": [
+        "All required gates evidenced on candidate",
+        "No open blocking issues",
+        "Owner authorization separately required for main merge, production and stores"
+      ],
+      "proof": []
+    }
+  ],
+  "verdict": "NOT_READY",
+  "reporting": {
+    "allowedStates": [
+      "REMAINING",
+      "BLOCKED",
+      "CODED_NOT_TESTED",
+      "PASS_LOCAL",
+      "PASS_STAGING",
+      "PASS_PHYSICAL",
+      "PASS_PRODUCTION",
+      "FAIL",
+      "SKIP"
+    ],
+    "recordFields": [
+      "gateId",
+      "commit",
+      "environment",
+      "date",
+      "command",
+      "result",
+      "proofUrl",
+      "limitations"
+    ],
+    "rule": "Historical PASS never validates a newer commit automatically. No fabricated completion or secrets in logs."
+  }
+}

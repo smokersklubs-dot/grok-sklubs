@@ -26,6 +26,11 @@ A new capability is not integrated merely because its module, test or design exi
 ## Reprise multi-agent
 Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGENT-HANDOFF.md) puis le fichier STATUS référencé. Actualiser la tête Git avant chaque lot, exécuter les tests réellement et documenter les preuves. Ce guide n'est pas une certification de production.
 
+
+## Reprise prioritaire — SKLUBOT V1.0 FINAL RELEASE
+
+Mandat de reprise du 12 décembre 2026 : avant toute modification FIN03, lire [le handoff Codex complet](docs/release/CODEX-FINAL-RELEASE-HANDOFF.md), [le registre des gates](docs/release/CODEX-FINAL-RELEASE-STATUS.json) et [le dossier maître](docs/release/FINAL-RELEASE-V1-MASTER.md). Réconcilier la PR #166 avec le main courant et la PR #167 déjà fusionnée. Le catalogue de livraison est celui des 177 identifiants historiques, avec 2 832 boucles essentielles et 18 bonus du Cœur menthe. Les autres variantes ne sont pas un objectif V1.0. Ne rien régénérer, redessiner ou dupliquer. Vérifier les fichiers et les environnements réels, exécuter les gates autorisés et publier les preuves, sans fusion main ni production implicite. Ne pas traiter les états historiques comme une preuve du commit courant. En cas d'accès indisponible, poursuivre les travaux indépendants et consigner le blocage exact.
+
 ## Claude ↔ Codex coordination (owner request, 13 Dec 2026)
 The owner asked Claude and Codex to work together on the same release. Read this before starting a task; update it when you take or finish one.
 - **Pixel Close screens are the release screens.** Since PR « Écrans finis », `App.tsx` mounts KnowledgeView, AgentsView and AppsView with no build flag, `destinations.css` loads in every build, and mission / création cards open MissionPage / CreationPage. Do not reintroduce `VITE_FIN03_PIXEL_CLOSE_CANDIDATE`.
