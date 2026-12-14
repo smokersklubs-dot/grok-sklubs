@@ -1015,6 +1015,7 @@ export const en = {
   "design.order.up": "Bring forward",
   "design.order.down": "Send backward",
   "social.pill": "Production",
+  "social.pill.local": "Local mode",
   "social.lead": "Plan, write and publish on all your networks. Nothing goes out without your approval.",
   "social.stats": "Social Studio figures",
   "social.stat.scheduled": "Scheduled",

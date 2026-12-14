@@ -18,8 +18,12 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
 - Preuves locales, image `sklubot-desktop` construite depuis `docker/desktop` (Docker 29.9.3, Chromium Playwright) :
   test réel 4/4 réussis en 12,5–14,3 s ; sous charge CPU ×2 : 20,0 et 21,0 s ; fichier complet `touch-screen.test.mjs` 21/21.
   Démarrage à froid mesuré : X prêt 0,24 s, bannière RFB 0,32 s. Aucun timeout relevé, test non désactivé, précision inchangée.
-- **Limite** : la cause exacte sur le runner CI chargé n'est pas reproduite ici (ni X, ni x11vnc, ni le relais ne sont lents).
-  À confirmer par une CI sur le SHA exact du candidat ; ne pas déclarer ce point clos avant.
+- **Correction du diagnostic ci-dessus** : la CI du SHA `8c3a1f1` (run 49175575171) a échoué sur ce test avec le test à jour
+  (120 s, bannière RFB déjà obtenue) : le blocage est donc dans la page (canvas noVNC jamais à 1280), pas dans X/x11vnc/relais, et
+  ce n'était pas seulement l'ancien test du #203.
+- Sur `68067c3` (seul ajout : traces de diagnostic en cas d'échec, timeouts et assertions inchangés) : run 49192507071, tentatives
+  1 et 2 vertes, `android` (lancé à la main) vert. **Instabilité intermittente, cause inconnue, non corrigée** : 2 succès ne prouvent
+  rien. Au prochain échec, la sortie `[touch-diag]` donnera l'état du canvas, les octets du relais et les journaux x11vnc.
 - Notes d'environnement (hors dépôt) : Docker Hub renvoie 429 depuis ce réseau ; `mirror.gcr.io` + sources apt en HTTPS ont
   servi à construire l'image sans modifier le Dockerfile.
 
@@ -46,10 +50,18 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   3. Incohérences dans les références : « 2.345 abonnés » et métriques inventées (impossibles sans compte connecté),
      date « 12 déc. 2024 » alors que nous sommes en 2026, entrée « Agents » surlignée sur un écran de composer,
      bandeau de maintenance fictif. Ce sont des cibles candidates, pas des preuves de fonctionnalité.
-  4. L'étiquette « Production » du bandeau Social Studio s'affiche alors que le mode local interdit toute publication distante :
-     libellé potentiellement trompeur, à revoir.
+  4. L'étiquette « Production » du bandeau s'affichait alors que le mode local interdit toute publication distante :
+     **corrigé** (« Mode local » tant que la publication distante est désactivée, 7 langues ; typecheck et i18n verts).
   5. Les écrans SS13/SS15/SS16/SS17 n'ont pas d'équivalent exact (programmation, erreurs, OAuth, approbation) sans compte
      connecté ; captures = états réels les plus proches (voir `capture-report.json`, champ `state`).
+
+## CI (résumé)
+| SHA | Run | Résultat |
+|---|---|---|
+| `8c3a1f1` | ci 49175575171 | échec : `server` (test tactile Docker, 648/649) ; autres jobs verts |
+| `8c3a1f1` | android 49175575156 | échec d'infrastructure (téléchargement de l'image émulateur expiré) |
+| `68067c3` | ci 49192507071, tentatives 1 et 2 | vert |
+| `68067c3` | android (workflow_dispatch) | vert |
 
 ## Phase 04 — fonctionnalités (qualifié via API réelle, compte synthétique)
 Création campagne, création/modification de brouillon, verrou de révision (modification périmée refusée : « stale »),

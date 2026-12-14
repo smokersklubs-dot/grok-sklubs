@@ -281,6 +281,7 @@ export const pt: PartialDict = {
   "design.order.up": "Trazer para a frente",
   "design.order.down": "Enviar para trás",
   "social.pill": "Produção",
+  "social.pill.local": "Modo local",
   "social.lead": "Planeja, escreve e publica em todas as tuas redes. Nada sai sem a tua aprovação.",
   "social.stats": "Números do Social Studio",
   "social.stat.scheduled": "Agendadas",

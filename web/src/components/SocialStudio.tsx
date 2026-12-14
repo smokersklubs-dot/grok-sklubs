@@ -68,7 +68,7 @@ function AccountSocialStudio() {
 
   return (
     <section className="main dest-page sx-studio" aria-labelledby="sx-title">
-      <SocialHeader stats={overview?.stats ?? null} onStat={(s) => setTab(s)} actions={<>
+      <SocialHeader remoteEnabled={overview?.remoteEnabled ?? true} stats={overview?.stats ?? null} onStat={(s) => setTab(s)} actions={<>
         <button type="button" className="btn btn-small sx-with-agent" disabled={!overview?.agentToolsEnabled} title={!overview?.agentToolsEnabled?t("social.localAgentUnavailable"):undefined} onClick={() => { setWriter(true); setEditing(null); }}>
           {nova ? <BotAvatar bot={nova} size={26} interactive named /> : <Icon name="sparkle" size={15} />}
           {nova ? t("social.agent.with", { name: nova.name }) : t("social.agent.title")}

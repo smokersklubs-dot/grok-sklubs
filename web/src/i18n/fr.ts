@@ -1017,6 +1017,7 @@ export const fr: Dict = {
   "design.order.up": "Vers l’avant",
   "design.order.down": "Vers l’arrière",
   "social.pill": "Production",
+  "social.pill.local": "Mode local",
   "social.lead": "Planifie, rédige et publie sur tous tes réseaux. Rien ne part sans ta validation.",
   "social.stats": "Chiffres du Social Studio",
   "social.stat.scheduled": "Programmées",

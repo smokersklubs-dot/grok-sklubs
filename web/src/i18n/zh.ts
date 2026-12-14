@@ -275,6 +275,7 @@ export const zh: PartialDict = {
   "design.order.up": "上移一层",
   "design.order.down": "下移一层",
   "social.pill": "制作",
+  "social.pill.local": "本地模式",
   "social.lead": "在你所有的社交网络上规划、撰写和发布。未经你批准，任何内容都不会发出。",
   "social.stats": "Social Studio 数据",
   "social.stat.scheduled": "已排期",
