@@ -175,7 +175,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
           </div>
           <div className="ds-panel" role="tabpanel" id={`ds-panel-${panel}`} aria-labelledby={`ds-tab-${panel}`}>
             {panel === "props"
-              ? <DesignProps doc={doc} pageId={page.id} selection={selection} tokens={tokens} systems={systems} systemId={design.systemId} focusText={focusText} onChange={change} onAssistSystem={() => setPanel("agent")} />
+              ? <DesignProps doc={doc} pageId={page.id} selection={selection} tokens={tokens} systems={systems} systemId={design.systemId} focusText={focusText} onChange={change} onAssistSystem={() => setPanel("agent")} onSelect={setSelection} />
               : <DesignPanels panel={panel} design={design} doc={doc} pageId={page.id} dirty={dirty} studio={studio} tokens={tokens} onSave={save} onAdd={add} onReplaced={(d) => { setDesign(d); setHist(historyOf(d.doc)); setSavedDoc(d.doc); setLive(null); }} onBot={(botId) => setDesign({ ...design, botId })} />}
           </div>
         </aside>

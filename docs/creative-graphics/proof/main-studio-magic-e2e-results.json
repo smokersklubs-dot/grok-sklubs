@@ -1,0 +1,40 @@
+{
+ "date": "2026-12-14T01:39:53.734Z",
+ "results": [
+  {
+   "name": "design created through the studio's own API",
+   "ok": true,
+   "extra": "200"
+  },
+  {
+   "name": "image selected: Magic Layers panel visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "split created 3 zone layers in the layers panel",
+   "ok": true,
+   "extra": "3"
+  },
+  {
+   "name": "the original image layer is gone",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "saved on the server: text kept, 3 image zones with PNG data",
+   "ok": true,
+   "extra": "4 nodes, v2"
+  },
+  {
+   "name": "zones keep the image's place (first zone box inside the source box)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "one undo brings the image back",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}
