@@ -489,3 +489,32 @@ test("continuing mission: deadline is durable, scoped, and prevents scheduled, m
   assert.equal(await dueRoutine(routines.byId(r.id)!,end),"paused");
   routines.pauseFor(other.id,"owner stopped");
 });
+
+
+test("continuing mission ledger deduplicates leads, retains opt-outs and separates comparable offer prices", async () => {
+  const {parseMissionConfig,attachMission,recordMissionItem,readMissionRecords,missionOutstanding}=await import("../src/routine-missions.js");
+  const b=bots.byId((await fresh("Ledger test")).id)!;
+  const r=routines.create(b.id,{name:"Business and monitoring fixtures",prompt:"Synthetic records",trigger:"cron",schedule:"0 */4 * * *",timezone:"Europe/Paris"});
+  attachMission(r,b.generation,parseMissionConfig("continuous",undefined)!);
+  const run=runs.start(r.id);
+  const write=(a:Record<string,unknown>)=>recordMissionItem(b.id,b.generation,run,a);
+  assert.equal(write({kind:"lead",key:"crm:acme",state:"found",summary:"Synthetic lead"}).alreadyKnown,false);
+  assert.equal(write({kind:"lead",key:"CRM:ACME",state:"qualified",summary:"Qualified"}).alreadyKnown,true);
+  write({kind:"lead",key:"crm:acme",state:"opted_out",summary:"No outreach"});
+  assert.throws(()=>write({kind:"lead",key:"crm:acme",state:"draft",summary:"Draft again"}));
+  assert.equal(readMissionRecords(b.id,b.generation,r.id,"lead",undefined).entries.length,1);
+  const offer={kind:"offer",comparison:"paris-shenzhen-economy-bag",currency:"EUR",state:"observed",source:"https://example.com/fixture",summary:"Synthetic comparable fare"};
+  assert.equal(write({...offer,key:"flight-a",price_minor:78000}).newHistoricalLow,true);
+  assert.equal(write({...offer,key:"flight-b",price_minor:48900}).newHistoricalLow,true);
+  assert.equal(write({...offer,key:"flight-b",price_minor:52500}).newHistoricalLow,false);
+  write({...offer,key:"flight-c",comparison:"different-baggage",price_minor:30000});
+  const priced=readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR");
+  assert.equal(priced.bestLatest?.price_minor,52500);
+  assert.equal(priced.historicalLow?.best_minor,48900);
+  write({...offer,key:"flight-b",state:"unavailable"});
+  assert.equal(readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR").bestLatest?.price_minor,78000);
+  assert.throws(()=>write({...offer,key:"flight-a",currency:"USD",price_minor:30000}));
+  runs.finish(run,"done","fixture");
+  assert.equal(missionOutstanding(r.id),false);
+  routines.pauseFor(r.id,"owner stopped");
+});
