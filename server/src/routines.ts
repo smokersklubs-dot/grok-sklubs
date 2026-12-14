@@ -23,8 +23,8 @@ const STALE_RUN_MS = 2 * 3600_000;
 q.run("CREATE TABLE IF NOT EXISTS routine_run_ends (run_id TEXT PRIMARY KEY, ended_at INTEGER NOT NULL)");
 const queuedRun = `EXISTS (SELECT 1 FROM bot_queue b
   WHERE b.bot_id = (SELECT bot_id FROM routines WHERE id = routine_runs.routine_id)
-    AND b.status IN ('pending', 'running', 'limited', 'held', 'deferred')
-    AND CASE WHEN json_valid(b.trigger) THEN json_extract(b.trigger, '$.runId') END = routine_runs.id)`;
+    AND b.status IN ('pending', 'running', 'limited', 'held', 'deferred', 'review')
+    AND CASE WHEN json_valid(b.trigger) THEN (json_extract(b.trigger, '$.runId')=routine_runs.id OR json_extract(b.trigger,'$.spendScope')='routine:'||routine_runs.id) ELSE 0 END)`;
 function hasActiveRun(id: string): boolean {
   return !!q.get(`SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running' AND (at > ? OR ${queuedRun})`, id, now() - STALE_RUN_MS);
 }
@@ -212,7 +212,7 @@ export const runs = {
     const id = newId("run");
     q.run("INSERT INTO routine_runs (id, routine_id, at) VALUES (?, ?, ?)", id, routineId, now());
     // Keep the newest 30 per routine.
-    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND (status != 'running' OR NOT ${queuedRun})`, routineId, routineId);
+    q.run(`DELETE FROM routine_runs WHERE routine_id = ? AND id NOT IN (SELECT id FROM routine_runs WHERE routine_id = ? ORDER BY at DESC, rowid DESC LIMIT 30) AND NOT ${queuedRun} AND NOT EXISTS (SELECT 1 FROM lane_paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END) AND NOT EXISTS (SELECT 1 FROM paused p JOIN routines r ON r.bot_id=p.bot_id WHERE r.id=routine_runs.routine_id AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||routine_runs.id ELSE 0 END)`, routineId, routineId);
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
   },
