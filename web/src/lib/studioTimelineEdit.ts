@@ -225,3 +225,18 @@ export function removeKey(s: Story, id: string, t: number): Story {
     return { ...rest, x: last.x ?? rest.x, y: last.y ?? rest.y, scale: last.scale ?? rest.scale, opacity: last.opacity ?? rest.opacity, rotation: last.rotation ?? rest.rotation };
   }) };
 }
+
+const VIDEO_FILE = /\.(?:mp4|webm|mov)$/i;
+/**
+ * « Extract the sound »: a sound track that plays the same passage of the video file of a picture layer, at the same
+ * place on the timeline and at the same speed. The picture layer stays as it is. Returns null when the layer is not a
+ * video, or when the film cannot take another layer.
+ */
+export function extractSound(s: Story, id: string): { story: Story; id: string } | null {
+  const source = s.clips?.find(c => c.id === id);
+  if (!source || source.kind !== "visual" || !VIDEO_FILE.test(source.path)) return null;
+  const copy: StudioClip = { id: crypto.randomUUID(), kind: "audio", name: source.name.slice(0, 100), path: source.path, start: source.start,
+    inPoint: source.inPoint, outPoint: source.outPoint, ...(source.speed ? { speed: source.speed } : {}) };
+  const next = { ...s, clips: [...(s.clips ?? []), copy] };
+  return validStory(next) ? { story: next, id: copy.id } : null;
+}
