@@ -21,6 +21,7 @@ const { api } = await import("../src/routes.js");
 const { bots, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { resolveInWorkspace } = await import("../src/computer.js");
+const { annotationsText } = await import("../src/annotations.js");
 
 const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
 const stranger = users.create("moi@ailleurs.fr", "Moi", hashPassword("password123"), "fr");
@@ -70,6 +71,18 @@ test("worktree lifecycle: create, edit, diff, dirty removal refused, clean remov
   assert.equal(diff.json.diff.dirty, true);
   assert.match(diff.json.diff.diff, /\+modif essai/);
   assert.match(diff.json.diff.stat, /a\.txt/);
+
+  // Diff review: a comment pinned on a diff line is an annotation on the worktree file at that line.
+  const wtRel = listed.json.worktrees.find((w: any) => w.name === "essai")?.path;
+  assert.equal(wtRel, "developer-workspaces/projet-test-essai");
+  const pinned = await call("POST", `/bots/${bot.id}/annotations`, owner,
+    { targetKind: "file", targetRef: `${wtRel}/a.txt`, anchor: "line 2", body: "Garder « modif essai »" });
+  assert.equal(pinned.status, 200, pinned.text);
+  assert.equal(pinned.json.annotation.anchor, "line 2");
+  const byRef = await call("GET", `/bots/${bot.id}/annotations?kind=file&ref=${encodeURIComponent(`${wtRel}/a.txt`)}`, owner);
+  assert.equal(byRef.json.annotations.length, 1);
+  assert.match(annotationsText(bots.byId(bot.id)!), /Garder « modif essai »/);
+  assert.equal((await call("DELETE", `/bots/${bot.id}/annotations/${pinned.json.annotation.id}`, owner)).status, 200);
 
   const refused = await call("DELETE", `/bots/${bot.id}/worktrees/essai?folder=projet-test`, owner);
   assert.equal(refused.status, 409, "dirty worktree removal refused");
