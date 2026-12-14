@@ -22,6 +22,7 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
+import { missionRunAllowed } from "../routine-missions.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
@@ -257,6 +258,12 @@ const jobOf = new WeakMap<Trigger, number>();
 const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
+  // Recheck the deadline at the actual queue boundary, including delayed/recovered runs.
+  if (trigger.kind==="routine" && trigger.runId && !missionRunAllowed(botId,trigger.runId)) {
+    runs.finish(trigger.runId,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
+    if(id!==null){botQueue.done(id);liveJobs.delete(id);}
+    return;
+  }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
   // the kinds of work that have their own way back: routines, goal rounds, job ends). Checked right before the turn.
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
