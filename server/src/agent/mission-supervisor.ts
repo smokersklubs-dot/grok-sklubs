@@ -34,8 +34,22 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
   const result:Row[]=[];for(const r of all){if(r.state==="planned"&&!busy.has(r.bot)&&(JSON.parse(r.dependencies) as string[]).every(d=>accepted.has(d))){result.push(r);busy.add(r.bot);}}
   return result.slice(0,8);
  };
+ const reviewCandidate=(board:string,task:string,evidence:number,accept:boolean)=>{
+   const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="queued"||queue(r)!=="done"||!Number.isSafeInteger(evidence)||evidence<1||typeof accept!=="boolean")return fail();
+   const e=db.prepare("SELECT author,kind,text,created FROM ma03_entries WHERE board=? AND seq=?").get(board,evidence);
+   if(!e||e.author!==r.bot||e.kind!=="result"||typeof e.created!=="number"||r.dispatched===null||e.created<=r.dispatched||missionResultTask(e.text)!==r.task)return fail();
+   // An older result must not unlock dependencies after the same worker posted a newer result or blocker for this assignment.
+   if(db.prepare("SELECT 1 FROM ma03_tasks WHERE board=? AND evidence=?").get(board,evidence))return fail();
+   if(accept){
+    const newer=db.prepare("SELECT text FROM ma03_entries WHERE board=? AND author=? AND seq>? AND kind IN ('result','blocker') ORDER BY seq").all(board,r.bot,evidence);
+    if(newer.some(x=>missionResultTask(x.text)===r.task))return fail();
+   }
+   if(typeof e.text!=="string")return fail();
+   return {bot:r.bot,text:e.text};
+ };
  return {
   has,
+  reviewCandidate,
   create(board:string,raw:unknown,participants:readonly string[],lead:string){
    const tasks=validateMissionPlan(raw,participants,lead);
    return tx(()=>{if(has(board))return fail();db.prepare("INSERT INTO ma03_plan VALUES(?,?)").run(board,clock());for(const t of tasks)db.prepare("INSERT INTO ma03_tasks(board,task,bot,message,dependencies,state) VALUES(?,?,?,?,?,'planned')").run(board,t.id,t.bot,t.message,JSON.stringify(t.dependsOn));return tasks.length;});
@@ -49,15 +63,7 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
   holdLinked(board:string,task:string,bot:string,queueId:number){return Number(db.prepare("UPDATE ma03_tasks SET state='uncertain' WHERE board=? AND task=? AND bot=? AND queue_id=? AND state='queued'").run(board,task,bot,queueId).changes)===1;},
   uncertain(board:string,task:string){db.prepare("UPDATE ma03_tasks SET state='uncertain' WHERE board=? AND task=? AND state='dispatching'").run(board,task);},
   review(board:string,task:string,evidence:number,accept:boolean){return tx(()=>{
-   const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="queued"||queue(r)!=="done"||!Number.isSafeInteger(evidence)||evidence<1||typeof accept!=="boolean")return fail();
-   const e=db.prepare("SELECT author,kind,text,created FROM ma03_entries WHERE board=? AND seq=?").get(board,evidence);
-   if(!e||e.author!==r.bot||e.kind!=="result"||typeof e.created!=="number"||r.dispatched===null||e.created<=r.dispatched||missionResultTask(e.text)!==r.task)return fail();
-   // An older result must not unlock dependencies after the same worker posted a newer result or blocker for this assignment.
-   if(db.prepare("SELECT 1 FROM ma03_tasks WHERE board=? AND evidence=?").get(board,evidence))return fail();
-   if(accept){
-    const newer=db.prepare("SELECT text FROM ma03_entries WHERE board=? AND author=? AND seq>? AND kind IN ('result','blocker') ORDER BY seq").all(board,r.bot,evidence);
-    if(newer.some(x=>missionResultTask(x.text)===r.task))return fail();
-   }
+   reviewCandidate(board,task,evidence,accept);
    db.prepare("UPDATE ma03_tasks SET state=?,evidence=? WHERE board=? AND task=?").run(accept?"accepted":"rejected",evidence,board,task);
    return {id:task,state:accept?"accepted":"rejected",evidence};
   });}
