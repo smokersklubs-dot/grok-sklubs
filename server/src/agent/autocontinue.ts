@@ -10,9 +10,10 @@ import { q } from "../db.js";
  * Now:
  * - « Continuer seul jusqu'au bout » under the notice (or a routine / background task) grants up to N automatic
  *   continuations for that conversation (AUTO_DEFAULT; a routine or task gets AUTO_UNATTENDED by itself);
- * - each one is used only if the turn that just stopped made PROGRESS: at least two different tool calls, no loop-guard
- *   stop, and a set of calls different from the previous stretch (a bot doing exactly the same thing again is not making
- *   progress). No progress, or none left: the usual notice with « Continuer » — never a silent stop, never an endless run.
+ * - each continuation requires at least two distinct successful substantive tool calls and at least one new call
+ *   identity across the current grant, with no loop-guard stop. This is a conservative progress signal, not proof of
+ *   deliverable quality. Repeating earlier stretches in a different order does not renew the allowance.
+ *   No progress, or none left: the usual notice with « Continuer » — never a silent stop, never an endless run.
  * The grant lives on disk (auto_continue), so it survives a restart, and ends when the conversation's work ends.
  */
 q.run("CREATE TABLE IF NOT EXISTS auto_continue (bot_id TEXT NOT NULL, thread INTEGER NOT NULL DEFAULT 0, remaining INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, last_mark TEXT NOT NULL DEFAULT '', granted_at INTEGER NOT NULL, PRIMARY KEY (bot_id, thread))");
@@ -33,11 +34,41 @@ export function ensureUnattended(botId: string, thread: number): void {
 export function endAuto(botId: string, thread: number): void { q.run("DELETE FROM auto_continue WHERE bot_id = ? AND thread = ?", botId, thread); }
 export const autoLeft = (botId: string, thread: number) => q.get<{ remaining: number }>("SELECT remaining FROM auto_continue WHERE bot_id = ? AND thread = ?", botId, thread)?.remaining ?? 0;
 
-/** What a turn did, for the progress test: the distinct tool calls it made (Turn.repeats keys) and whether the guard stopped it. */
+/** What a turn did, for the progress test: successful substantive call identities and whether the guard stopped it. */
 export interface Stretch { calls: Iterable<string>; loopStopped: boolean }
 
-/** A mark of the calls of a stretch: the same set twice in a row is no progress. */
+/** Only hashes, never raw arguments or outputs, are persisted in the existing last_mark column. */
 const markOf = (calls: string[]) => createHash("sha256").update(calls.slice().sort().join("\n")).digest("hex").slice(0, 16);
+const MAX_CALL_MARKS = 2048;
+type Marks = { calls: string[]; legacy: string };
+function readMarks(raw: string): Marks | null {
+  if (!raw) return { calls: [], legacy: "" };
+  if (/^[a-f0-9]{16}$/.test(raw)) return { calls: [], legacy: raw }; // previous release
+  try {
+    const v = JSON.parse(raw) as Marks;
+    if (!Array.isArray(v.calls) || v.calls.length > MAX_CALL_MARKS || !v.calls.every(x => typeof x === "string" && /^[a-f0-9]{16}$/.test(x)) ||
+        typeof v.legacy !== "string" || (v.legacy !== "" && !/^[a-f0-9]{16}$/.test(v.legacy))) return null;
+    return v;
+  } catch { return null; }
+}
+
+const bookkeeping = new Set(["progress_update", "goal_update", "goal_criteria", "task_update", "stay_quiet", "ask_user"]);
+const observedCalls = new WeakMap<object, Set<string>>();
+const callIdentity = (tool: string, args: Record<string, unknown>) => {
+  // Object key order alone is not progress. JSON arrays retain their order.
+  const sorted = JSON.stringify(args, (_key, value) => value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]])) : value);
+  return tool + ":" + sorted;
+};
+
+/** Failed calls and status-only chatter cannot support automatic continuation. */
+export function noteAutoObservation(turn: object, tool: string, args: Record<string, unknown>, failed: boolean): void {
+  if (failed || bookkeeping.has(tool.toLowerCase())) return;
+  const calls = observedCalls.get(turn) ?? new Set<string>();
+  calls.add(callIdentity(tool, args));
+  observedCalls.set(turn, calls);
+}
+export const autoObservations = (turn: object): Iterable<string> => observedCalls.get(turn) ?? [];
 
 /**
  * At the step (or time) limit: whether to carry on by itself now. Uses one continuation when it does. `why` says, for the
@@ -47,9 +78,15 @@ export function takeAuto(botId: string, thread: number, s: Stretch): { go: true;
   const row = q.get<{ remaining: number; used: number; last_mark: string }>("SELECT remaining, used, last_mark FROM auto_continue WHERE bot_id = ? AND thread = ?", botId, thread);
   if (!row || row.remaining <= 0) return { go: false, why: "none" };
   const calls = [...new Set(s.calls)];
-  const mark = markOf(calls);
-  if (s.loopStopped || calls.length < 2 || mark === row.last_mark) { endAuto(botId, thread); return { go: false, why: "progress" }; }
-  q.run("UPDATE auto_continue SET remaining = remaining - 1, used = used + 1, last_mark = ? WHERE bot_id = ? AND thread = ?", mark, botId, thread);
+  const previous = readMarks(row.last_mark);
+  const seen = new Set(previous?.calls ?? []);
+  const marks = calls.map(call => markOf([call]));
+  const novel = marks.some(mark => !seen.has(mark));
+  const next = new Set([...seen, ...marks]);
+  if (s.loopStopped || calls.length < 2 || !previous || !novel || markOf(calls) === previous.legacy || next.size > MAX_CALL_MARKS) {
+    endAuto(botId, thread); return { go: false, why: "progress" };
+  }
+  q.run("UPDATE auto_continue SET remaining = remaining - 1, used = used + 1, last_mark = ? WHERE bot_id = ? AND thread = ?", JSON.stringify({ calls: [...next], legacy: previous.legacy }), botId, thread);
   return { go: true, left: row.remaining - 1, used: row.used + 1 };
 }
 
@@ -65,7 +102,7 @@ export const wasAtLimit = (turn: object) => atLimit.has(turn);
  * progress test is the same, on the steps the chat shows for that turn (tool and arguments, as Turn.repeats has them for
  * an API turn). Returns the decision (a continuation is used when it says go).
  */
-export function autoAfterTimeout(bot: { id: string; parentId: string | null }, unattended: boolean, thread: number, steps: { tool: string; args?: Record<string, unknown> }[]): ReturnType<typeof takeAuto> {
+export function autoAfterTimeout(bot: { id: string; parentId: string | null }, unattended: boolean, thread: number, steps: { tool: string; args?: Record<string, unknown>; status?: string }[]): ReturnType<typeof takeAuto> {
   if (unattended || bot.parentId) ensureUnattended(bot.id, thread);
-  return takeAuto(bot.id, thread, { calls: steps.map((s) => `${s.tool}:${JSON.stringify(s.args ?? {})}`), loopStopped: false });
+  return takeAuto(bot.id, thread, { calls: steps.filter(s => s.status === "done" && !bookkeeping.has(s.tool.toLowerCase())).map(s => callIdentity(s.tool, s.args ?? {})), loopStopped: false });
 }
