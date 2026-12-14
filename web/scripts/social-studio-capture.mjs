@@ -9,7 +9,7 @@ import { join, resolve } from "node:path";
 const REF_DIR = resolve(import.meta.dirname, "../../docs/product/social-studio-references");
 // reference → [real state]. "tab" is the studio tab, "act" the real UI action that reaches the state.
 const STATES = {
-  SS01: { tab: "calendar", label: "Tableau de bord / accueil Social Studio" },
+  SS01: { tab: "dashboard", label: "Tableau de bord / accueil Social Studio" },
   SS02: { tab: "calendar", act: "month", label: "Calendrier (vue mois)" },
   SS03: { tab: "calendar", act: "composer", label: "Composer" },
   SS04: { tab: "campaigns", label: "Campagnes" },

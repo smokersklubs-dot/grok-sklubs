@@ -55,6 +55,17 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   5. Les écrans SS13/SS15/SS16/SS17 n'ont pas d'équivalent exact (programmation, erreurs, OAuth, approbation) sans compte
      connecté ; captures = états réels les plus proches (voir `capture-report.json`, champ `state`).
 
+## Adaptation de l'interface aux cibles (décision du propriétaire : « adapter l'interface aux cibles »)
+- **SS01/SS07 — fait** : onglet « Tableau de bord » (par défaut), `SocialDashboard.tsx` : 4 cartes (Portée, Engagement, Abonnés, Vues :
+  « — » avec la raison, jamais de chiffre inventé), comptes connectés, prochains posts, agent assistant (bouton désactivé avec
+  raison en mode local), semaine, file d'approbation ; 7 langues ; typecheck, i18n et 648 tests web verts ; captures 18/18 et
+  390 px 6/6 sans erreur ni débordement. Pixel Close toujours **non identique** (SS01 mae 22,1/255) : le reste de la coque
+  (barre latérale, bandeau, en-tête) diffère aussi des cibles et n'a pas été touché.
+- **SS03/SS09 (composer riche) — non fait** : éditeur de texte riche, onglets Composer/Variantes/Aperçu, bloc planification. À
+  cadrer avant : la mise en forme riche n'est pas supportée par tous les réseaux.
+- Non fait : l'accès SSH Contabo n'a pas été trouvé (dossier du PC non servi aux sessions cloud) ; OAuth Facebook Pages,
+  Instagram pro et LinkedIn autorisés comme comptes de test, mais aucun identifiant ni application développeur n'est disponible ici.
+
 ## CI (résumé)
 | SHA | Run | Résultat |
 |---|---|---|

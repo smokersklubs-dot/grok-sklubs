@@ -15,15 +15,16 @@ import { SocialApprovals } from "./social/SocialApprovals";
 import { SocialCalendar } from "./social/SocialCalendar";
 import { SocialCampaigns } from "./social/SocialCampaigns";
 import { SocialComposer } from "./social/SocialComposer";
+import { SocialDashboard } from "./social/SocialDashboard";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
 import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
 import "./social/social.css";
 
-const TABS = ["calendar", "approvals", "queue", "campaigns", "accounts", "analytics"] as const;
+const TABS = ["dashboard", "calendar", "approvals", "queue", "campaigns", "accounts", "analytics"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_ICON = { calendar: "calendar", approvals: "hand", queue: "send", campaigns: "target", accounts: "plug", analytics: "chart" } as const;
+const TAB_ICON = { dashboard: "home", calendar: "calendar", approvals: "hand", queue: "send", campaigns: "target", accounts: "plug", analytics: "chart" } as const;
 
 export function SocialStudio() {
   const owner=useStore(s=>s.user?.id);
@@ -34,7 +35,7 @@ function AccountSocialStudio() {
   const api=useSocialApi();
   const { overview, posts, campaigns, error, reload } = useSocialData();
   const agents = useSocialAgents();
-  const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(q ?? "") ? q as Tab : "calendar"; });
+  const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(location.search).get("tab"); return (TABS as readonly string[]).includes(q ?? "") ? q as Tab : "dashboard"; });
   const [editing, setEditing] = useState<{ post: Post | null; day: Date | null } | null>(null);
   const [writer, setWriter] = useState(false);
   const [notice, setNotice] = useState("");
@@ -97,6 +98,7 @@ function AccountSocialStudio() {
         </nav>
         {!overview || !posts ? (!error?<p className="muted" role="status">{t("social.loading")}</p>:null) : (
           <>
+            {tab === "dashboard" && <SocialDashboard overview={overview} posts={posts} agentName={nova?.name ?? null} onTab={setTab} onOpen={openPost} onNew={() => newPost()} onWriter={() => { setEditing(null); setWriter(true); }} />}
             {tab === "calendar" && <SocialCalendar posts={posts} campaigns={campaigns} onOpen={openPost} onMove={(p, d) => void move(p, d)} onNew={(d) => newPost(d)} />}
             {tab === "approvals" && <SocialApprovals posts={posts} overview={overview} onChanged={changed} onOpen={openPost} />}
             {tab === "queue" && <SocialQueue posts={posts} onChanged={changed} onOpen={openPost} remoteEnabled={overview.remoteEnabled} />}
