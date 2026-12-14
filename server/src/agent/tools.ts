@@ -93,7 +93,7 @@ import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
 import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
-import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, parseMissionConfig, routineMissionTools } from "../routine-missions.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
+import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, routineMissionTools } from "../routine-missions.js"; import { missionForCreate, missionTwinResult } from "../routine-mission-create.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
   bot: BotRecord; user: UserRecord; depth: number; signal: AbortSignal;
@@ -766,11 +766,9 @@ const routineTools: BuiltinTool[] = [
       // A routine cannot create routines (spec 07 A7): only work the user started can set one up.
       if (c.origin === "routine") return { content: "A routine cannot create other routines. Tell the user what you would set up, and let them ask for it.", isError: true };
       const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar";
-      let mission: ReturnType<typeof parseMissionConfig>;
-      try { mission=parseMissionConfig(a.mission_mode,a.ends_at); } catch(err) { return {content:(err as Error).message,isError:true}; }
-      if(a.run_now!==undefined&&!mission)return {content:"run_now applies only to a managed mission.",isError:true};
-      if(mission && /^\s*\/(?:goal|objectif)\b/i.test(String(a.prompt??"")))return {content:"Use an ordinary self-contained mission cycle prompt, not a nested /goal command.",isError:true};
-      if(mission && (kind!=="cron" || c.origin!=="user" || !a.timezone || c.signal.aborted || bots.byId(c.bot.id)?.generation!==c.bot.generation)) return {content:"A continuing mission requires the owner's request, cron, an explicit time zone and the current conversation.",isError:true};
+      const checked = missionForCreate(a, c, kind);
+      if ("error" in checked) return { content: checked.error, isError: true };
+      const mission = checked.mission;
       if (kind === "email" || kind === "slack" || kind === "calendar") {
         const all = nativeAccounts.list(c.user.id);
         const acc = all.find((x) => x.name.toLowerCase() === String(a.account ?? "").trim().toLowerCase());
@@ -816,12 +814,7 @@ const routineTools: BuiltinTool[] = [
       }
       // No duplicates: an identical routine already set up is kept instead of a copy.
       const twin = routines.twin(c.bot.id, { prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watchTarget: watch?.target });
-      if (twin) {
-        const existing=missionConfig(twin.id);
-        if((mission||existing) && (mission?.mode!==existing?.mode || mission?.endsAt!==existing?.endsAt))
-          return {content:"An identical routine already exists with different mission settings. Review it with the owner rather than creating a duplicate.",isError:true};
-        return { content: JSON.stringify({ id: twin.id, mission:existing, note: "An identical routine already exists; it was kept and no copy was made." }), summary: twin.name };
-      }
+      if (twin) return missionTwinResult(twin, mission);
       const make=()=>routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watch, inputs });
       const r=mission?q.tx(()=>{const made=make();attachMission(made,c.bot.generation,mission);if(mission.mode==="monitor")setDelivery(made,{readOnly:true},c.user.locale);return made;}):make();
       schedule(r.id);
