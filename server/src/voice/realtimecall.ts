@@ -1,3 +1,4 @@
+import { voiceBudgetBlock } from "./budget.js";
 import { subscribe } from "../bus.js";
 import type { BotRecord, UserRecord } from "../store.js";
 import { openUpstream, RealtimeBridge, realtimeKey, realtimeSettings, recordRealtimeCost, type Upstream } from "./realtime.js";
@@ -19,6 +20,7 @@ export function startRealtimeCall(o: {
   /** Tests: a fake upstream instead of OpenAI's socket. */
   upstream?: Upstream;
 }): RealtimeCall | null {
+  if (voiceBudgetBlock(o.bot.userId, o.bot.id)) return null;
   const s = realtimeSettings.get(o.bot.userId);
   const key = realtimeKey(o.bot.userId);
   if (!key && !o.upstream) return null;

@@ -135,6 +135,17 @@ services:
       # celles de Piper. SKLUBOT_KOKORO=0 le met en veille (Piper seul) ; une autre adresse le remplace.
       VOICE_KOKORO_URL: "${SKLUBOT_VOICE_KOKORO_URL:-http://kokoro:8880}"
       VOICE_KOKORO: "${SKLUBOT_KOKORO:-1}"
+      # OmniVoice : laboratoire NON commercial, OFF par défaut ; poids CC-BY-NC.
+      # CPU et WAV complet uniquement. Deux drapeaux et un secret interne sont requis.
+      # URL réservée à l'opérateur ; voir docker/omnivoice/NOTICE.md avant toute provision.
+      VOICE_OMNIVOICE_URL: "${SKLUBOT_VOICE_OMNIVOICE_URL:-http://omnivoice:8000}"
+      VOICE_OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      VOICE_OMNIVOICE_API_KEY: "${SKLUBOT_OMNIVOICE_API_KEY:-}"
+      VOICE_OMNIVOICE_NONCOMMERCIAL_LAB: "${SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB:-0}"
+      # Pocket TTS : worker CPU privé, vrai streaming, profil pocket et poids locaux autorisés requis.
+      VOICE_POCKET_URL: "${SKLUBOT_VOICE_POCKET_URL:-http://pocket:8000}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-0}"
+      VOICE_POCKET_API_KEY: "${SKLUBOT_POCKET_API_KEY:-}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
       MAIL_DOMAIN: "${SKLUBOT_MAIL_DOMAIN:-}"
@@ -335,6 +346,72 @@ services:
     networks:
       - voice
 
+  # OmniVoice: laboratoire non commercial OFF par défaut (poids CC-BY-NC).
+  # Voir docker/omnivoice/NOTICE.md. Image CPU, génération WAV complète, aucun streaming.
+  # Poids provisionnés séparément et montés en lecture seule ; aucun téléchargement.
+  # Deux drapeaux d'activation, secret interne obligatoire, quota CPU et un seul worker.
+  omnivoice:
+    build:
+      context: ./docker/omnivoice
+    image: "${OMNIVOICE_IMAGE:-sklubot-omnivoice:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      OMNIVOICE_NONCOMMERCIAL_LAB: "${SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB:-0}"
+      OMNIVOICE_API_KEY: "${SKLUBOT_OMNIVOICE_API_KEY:-}"
+      OMNIVOICE_NUM_STEP: "${OMNIVOICE_NUM_STEP:-16}"
+      OMNIVOICE_THREADS: "${OMNIVOICE_THREADS:-2}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$OMNIVOICE\" = 0 ]; then echo 'OmniVoice en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 16 --timeout-keep-alive 5"]
+    volumes:
+      - sklubot_omnivoice_data:/data
+      - "${OMNIVOICE_MODEL_DIR:-./models/omnivoice}:/models/omnivoice:ro"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: "${OMNIVOICE_MEM_LIMIT:-6g}"
+    cpus: "${OMNIVOICE_CPUS:-2.0}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
+  # Pocket TTS reste absent sans le profil pocket et désactivé sans SKLUBOT_POCKET=1.
+  # Aucun poids ni preset téléchargé. Voir docker/pocket/NOTICE.md pour le gate HF.
+  pocket:
+    profiles: [pocket]
+    build:
+      context: ./docker/pocket
+    image: "${POCKET_IMAGE:-sklubot-pocket:4.0.1}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      POCKET_ENABLED: "${SKLUBOT_POCKET:-0}"
+      POCKET_API_KEY: "${SKLUBOT_POCKET_API_KEY:-}"
+      POCKET_MODEL_CONFIG: /models/pocket/config.yaml
+      POCKET_MODELS_DIR: /models/pocket
+      POCKET_DATA: /data
+      POCKET_LANGUAGE: "${POCKET_LANGUAGE:-fr}"
+      POCKET_THREADS: "${POCKET_THREADS:-2}"
+      POCKET_PRESETS_FILE: "${POCKET_PRESETS_FILE:-}"
+    volumes:
+      - sklubot_pocket_data:/data
+      - "${POCKET_MODEL_DIR:-./models/pocket}:/models/pocket:ro"
+      - "${POCKET_PRESETS_DIR:-./models/pocket-presets}:/presets:ro"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: "${POCKET_MEM_LIMIT:-4g}"
+    cpus: "${POCKET_CPUS:-2.0}"
+    cpu_shares: 256
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
 networks:
   # Qwen privé (docs/intelligence/QWEN-PRIVE.md) : réseau interne partagé avec la seule passerelle Qwen (alias qwen-gateway).
   qwen-private:
@@ -353,8 +430,12 @@ networks:
     internal: true
 
 volumes:
+  sklubot_pocket_data:
+    name: sklubot_pocket_data
   sklubot_data:
     name: sklubot_data
+  sklubot_omnivoice_data:
+    name: sklubot_omnivoice_data
   sklubot_crm:
     name: sklubot_crm
   whisper_models:

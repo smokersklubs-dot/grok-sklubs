@@ -30,7 +30,7 @@ const { messageEffort } = await import("../src/agent/messageeffort.js");
 const { conversationEffortFor } = await import("../src/agent/workmodel.js");
 const { skillPlus, missingPrereqs } = await import("../src/skillplus.js");
 const { skillsPromptBlock } = await import("../src/skillhealth.js");
-const { proposeSkillFromWork } = await import("../src/agent/skillpass.js");
+const { proposeSkillFromWork, latestWork } = await import("../src/agent/skillpass.js");
 import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, BotRecord } from "../src/shared.js";
 
@@ -187,9 +187,12 @@ test("OBT-167: before a shared skill is deleted, the bots that follow it are nam
 test("item 9: after finished work, a background pass PROPOSES a skill card (the owner accepts); « Apprendre maintenant » runs it on demand", async () => {
   const bot = bots.byId((await fresh("Appr")).id)!;
   const calls = ["browser_open:{\"url\":\"https://shop.example\"}", "element_click:{\"ref\":\"a.1\"}", "element_fill:{}", "element_click:{\"ref\":\"b.2\"}", "file_save:{}"];
+  rowStore.append(bot, { kind: "message", role: "user", text: "Recommande mon café chez Shop pour Zoé" });
+  for (const [i, call] of calls.entries()) rowStore.append(bot, { kind: "step", callId: `work-${i}`, tool: call.split(":")[0], label: "Action", status: "done", args: {} });
+  const work = latestWork(bot)!;
   passAnswer = JSON.stringify({ worth: true, name: "Commander du café", when: "pour recommander du café", steps: "1. Ouvrir la boutique\n2. Ajouter au panier\n3. Vérifier le total", example: "Recommande mon café habituel" });
   const before = rowStore.all(bot.id, bot.generation).length;
-  const r = await proposeSkillFromWork(bot, { request: "Recommande mon café chez Shop pour Zoé", calls, toolsRun: 5 });
+  const r = await proposeSkillFromWork(bot, work);
   assert.equal(r.proposed, true);
   const card = rowStore.all(bot.id, bot.generation).slice(before).find((x) => x.body.kind === "card" && x.body.card.type === "skill");
   assert.ok(card, "a skill card is posted");
@@ -201,9 +204,11 @@ test("item 9: after finished work, a background pass PROPOSES a skill card (the 
   const used = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM usage WHERE bot_id = ?", bot.id)!.n;
   assert.ok(used >= 1, "the pass's model call is counted");
   // Once a day per bot at most, and never for small work.
-  assert.equal((await proposeSkillFromWork(bot, { request: "x", calls, toolsRun: 5 })).proposed, false);
+  assert.equal((await proposeSkillFromWork(bot, work)).proposed, false);
   const other = bots.byId((await fresh("Petit")).id)!;
-  assert.equal((await proposeSkillFromWork(other, { request: "x", calls: calls.slice(0, 2), toolsRun: 2 })).reason, "small");
+  const small = rowStore.append(other, { kind: "message", role: "user", text: "x" });
+  assert.equal((await proposeSkillFromWork(other, { request: "x", calls: [], toolsRun: 0,
+    source: { botId: other.id, generation: other.generation, thread: 0, firstSeq: small.seq, lastSeq: small.seq } })).reason, "small");
   passAnswer = JSON.stringify({ worth: false });
   const n = await call("POST", `/bots/${other.id}/skills/learn-now`, {});
   assert.equal(n.status, 200);

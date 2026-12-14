@@ -11,12 +11,13 @@ import { holdAndOffer, screen as screenSecrets } from "../pastedsecrets.js";
 import { audit, bots, laneKey, rows, type BotRecord, type UserRecord } from "../store.js";
 import { botAccess } from "../workspaces.js";
 import { Vad, wavDurationMs, wavOf } from "./vad.js";
-import { sttFor, ttsFor, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
+import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
 import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
+import { voiceBudgetBlock } from "./budget.js";
 
 /**
  * Server-mediated voice calls (wave 6). The browser streams the microphone as 16 kHz 16-bit mono PCM (from an
@@ -328,6 +329,7 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   const access = botAccess(user.id, m[1]);
   if (!access || !access.canTalk || access.bot.kind !== "agent") { refuse(socket, 404, "Not Found"); return true; }
   if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
+  if (voiceBudgetBlock(access.bot.userId, access.bot.id)) { refuse(socket, 429, "Voice Budget Reached"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
   wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
   return true;
@@ -375,7 +377,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     warn: () => { send(JSON.stringify({ type: "notice", key: "call.silenceWarn" })); if (session) session.announce(callPhrases(user.locale).say("stillThere")); else rt?.bridge.tell("The line has been silent for a long time. Ask the user, in one short sentence, whether they are still there, and say the call ends in 30 seconds otherwise."); },
     hangUp: (why) => ws.close(why === "silence" ? CLOSE_SILENCE : CLOSE_NO_AUDIO, why),
   });
-  const ticker = setInterval(() => { if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
+  const ticker = setInterval(() => { if (voiceBudgetBlock(bot.userId, bot.id)) { session?.close(); rt?.close(); ws.close(4029, "voice budget reached"); return; } if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
   const finish = () => {
     clearTimeout(limit);
     clearInterval(ticker);
@@ -428,7 +430,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
       if (Number(msg.sampleRate) !== SAMPLE_RATE) { ws.close(4400, "16 kHz PCM only"); return; }
       // L167: the real-time voice model, when the owner turned it on and has a key for it (voice/realtime.ts).
       const live = realtimeStatus(bot.userId);
-      if (live.available) {
+      if (live.available && !usesPrivateVoice(bot.userId, bot.id)) {
         rt = startRealtimeCall({ bot, user, send, post });
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
@@ -437,9 +439,9 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
           return;
         }
       }
-      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined);
+      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined, bot.id);
       // The bot speaks with its own voice when it has one (voice/botvoice.ts), else the account's.
-      tts = ttsFor(bot.userId, { botId: bot.id });
+      tts = ttsFor(bot.userId, { botId: bot.id, attended: true });
       if (!stt || !tts) { ws.close(4409, "voice services unavailable"); return; }
       const current = bots.byId(bot.id)!;
       session = new VoiceSession({

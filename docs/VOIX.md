@@ -5,7 +5,7 @@ Sklubot, leurs licences, la mémoire qu'elles prennent, et comment donner des vo
 
 ## Comment un bot reçoit sa voix
 
-1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro ou une voix gratuite Piper) : c'est elle.
+1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro, Pocket TTS, OmniVoice laboratoire ou une voix gratuite Piper) : c'est elle.
 2. Sinon, **voix automatique gratuite** (`server/src/voice/autovoice.ts`) : une voix de **Kokoro** d'abord (meilleure
    qualité, quand le Kokoro du serveur répond), puis de **Piper**, différente pour chaque bot du compte :
    - **stable** : tirée de l'identifiant du bot (empreinte FNV-1a), les bots étant pris dans l'ordre de création, donc un
@@ -42,6 +42,54 @@ pour `/tmp` (mélanges de voix), `/app/api/temp_files` (lecteur web de l'image) 
 Internet). Veille : `SKLUBOT_KOKORO=0` (Kokoro seul) ou `SKLUBOT_VOICE_LOCAL=0` (toute la voix locale) — le conteneur
 dort au lieu de charger le modèle, et l'application n'utilise plus son adresse. `deploy/install.sh` et
 `deploy/update.sh` mettent `SKLUBOT_KOKORO=0` sous 3,5 Go de mémoire.
+
+## Outil vocal interne : profils personnels et conversation progressive
+
+Le moteur interne réutilise le sélecteur de voix des compagnons, les réglages, la session audio et le Centre
+d’évaluation. Son [dossier de réalisation](voice/INTERNAL-VOICE-ENGINE.md) contient les contrats, les étapes
+d’installation, les preuves et les points restant à qualifier. Le [plan complet](voice/INTERNAL-VOICE-MASTER-PLAN.md)
+décrit la création de plusieurs voix à partir d’un master personnel puis l’extension aux langues.
+
+### Pocket TTS : candidat CPU avec clonage et flux natif
+
+Le service privé `docker/pocket/` utilise l’API officielle `generate_audio_stream` : fragments PCM 16 bits mono
+24 kHz pendant l’inférence, transmis à la file de lecture existante. Il accepte aussi les prises WAV complètes.
+Le premier worker est configuré en français. Aucune équivalence avec Grok, aucune latence physique et aucune
+qualité vocale réelle ne sont certifiées par les tests avec modèles simulés.
+
+Le code Pocket TTS est MIT et les poids officiels sont CC-BY-4.0, avec attribution et conditions d’accès :
+[dépôt](https://github.com/kyutai-labs/pocket-tts), [fiche modèle](https://huggingface.co/kyutai/pocket-tts).
+Les poids ne sont ni inclus ni téléchargés automatiquement. Voir `docker/pocket/NOTICE.md`.
+Profil Compose `pocket`, désactivé par défaut ; secret interne et modèle local requis. L’adresse et le secret
+appartiennent à la configuration serveur, jamais aux champs URL/clé de compte du sélecteur.
+
+Dans Réglages du compagnon → Voix → Pocket TTS : importer une référence de 2 à 30 secondes (10 Mio maximum),
+saisir le nom et la transcription, confirmer les droits, puis créer, écouter et choisir le profil. Le worker
+conserve le master, son empreinte et les dérivés dans un volume privé ; aucune voix personnelle n’est publiée
+sur GitHub. La suppression retire le profil privé et efface les choix du propriétaire qui le désignaient.
+
+### OmniVoice : laboratoire non commercial désactivé
+
+Le code [OmniVoice](https://github.com/k2-fsa/OmniVoice) est Apache-2.0, mais la
+[fiche des poids](https://huggingface.co/k2-fsa/OmniVoice#license) indique **CC-BY-NC**. Il ne constitue donc
+pas le moteur retenu pour vendre ce service. Le tokenizer possède également ses conditions propres ; voir
+`docker/omnivoice/NOTICE.md`. Aucun code de l’application AGPL « OmniVoice Studio » n’a été repris.
+
+Le laboratoire demande `SKLUBOT_OMNIVOICE=1`, `SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB=1`, une clé interne
+et des poids locaux montés en lecture seule. Il est CPU et renvoie un WAV **après génération complète**.
+L’installer sur un hôte GPU ne le rend pas automatiquement accéléré. Sa transcription de référence est
+obligatoire : aucun Whisper implicite ni téléchargement de modèle. Ses presets par description ne constituent
+pas une conversion garantie du timbre personnel en voix masculine ou féminine. Les performances réelles sont
+à mesurer sur l’installation visée ; les anciennes estimations CPU ne sont pas une preuve de réception.
+
+### Préparation et variantes (`voice_prep`)
+
+L’outil natif travaille dans l’ordinateur Linux du compagnon. `clean` prépare un nouveau WAV 24 kHz ; `measure`
+rapporte les niveaux ; `variant` prépare des candidats avec hauteur, résonance et tempo bornés. Six profils
+sont proposés pour l’audition, pas certifiés comme identités naturelles. Le filtre Rubber Band est requis pour
+les variantes ; son absence produit une erreur explicite. Aucun original n’est écrasé et un manifeste privé
+relie source, réglages, versions et résultat. Les sorties doivent être écoutées avant de servir de référence
+au clonage. Voir le dossier technique et les tests FFmpeg synthétiques.
 
 ## Voix gratuites livrées (Piper, `docker/piper`)
 

@@ -9,9 +9,12 @@ import { ELEVEN_HINTS, ElevenError, elevenVoices } from "./elevenlabs.js";
 import { localize } from "../lang/index.js";
 import { fishBulkProposals } from "./fishbulk.js";
 import { kokoroVoices } from "./kokoro.js";
+import { validOmniVoice } from "./omnivoice.js";
+import { validPocketVoice } from "./pocket.js";
+import { registerInternalVoiceRoutes, internalVoiceOwned } from "./internalroutes.js";
 import { availablePiperVoices, PIPER_MODELS, piperModelsNow, piperVoice } from "./piper.js";
 import { REALTIME_MODELS, REALTIME_VOICES, realtimeSettings, realtimeStatus } from "./realtime.js";
-import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoint, piperEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
+import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoint, omnivoiceEndpoint, pocketEndpoint, piperEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
 
 /**
  * Routes of the voice per bot and of the voice pickers (Fish Audio's library, the self-hosted Kokoro's voices). All
@@ -33,7 +36,7 @@ import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoin
  *    (the caller's own agent bots only; any other id is skipped, never an error that would tell it exists)
  *  GET  /voice/realtime                                          → L167 { realtime: RealtimeStatus, models, voices }
  *  PUT  /voice/realtime { enabled?, model?, voice? }              → the same (the caller's own setting; off by default)
- * `provider` is "fish" | "kokoro" | "piper" wherever a voice is named.
+ * `provider` is "fish" | "kokoro" | "piper" | "omnivoice" wherever a voice is named.
  */
 
 type Env = { Variables: { user: UserRecord } };
@@ -56,6 +59,15 @@ const VOICE_FR: Record<string, string> = {
   "Kokoro is not set up on this server (see docs/INSTALLATION-VPS.md, profile kokoro).": "Kokoro n'est pas installé sur ce serveur (voir docs/INSTALLATION-VPS.md, profil kokoro).",
   "The free voices (Piper) are not running on this server.": "Les voix gratuites (Piper) ne tournent pas sur ce serveur.",
   "Piper is not available on this server.": "Piper n'est pas disponible sur ce serveur.",
+  "This is not an OmniVoice voice.": "Ce n'est pas une voix OmniVoice.",
+  "OmniVoice is not set up on this server.": "OmniVoice n'est pas installé sur ce serveur.",
+  "OmniVoice is not set up on this server (see docs/INSTALLATION-VPS.md, profile omnivoice).": "OmniVoice n'est pas installé sur ce serveur (voir docs/INSTALLATION-VPS.md, profil omnivoice).",
+  "OmniVoice is not available on this server.": "OmniVoice n'est pas disponible sur ce serveur.",
+  "Send a reference audio file.": "Envoyez un fichier audio de référence.",
+  "Reference audio is too large (25 MB at most).": "L'audio de référence est trop volumineux (25 Mo maximum).",
+  "This voice is unavailable for this account.": "Cette voix n’est pas disponible pour ce compte.",
+  "The voice catalogue is unavailable.": "Le catalogue vocal est indisponible.",
+  "Pocket TTS is not available on this server.": "Pocket TTS n’est pas disponible sur ce serveur.",
   "Invalid voice or line.": "Voix ou réplique invalide.",
   "The voice could not be generated.": "La voix n'a pas pu être générée.",
   "enabled must be true or false.": "enabled doit valoir true ou false.",
@@ -73,7 +85,7 @@ const elevenProblem = (c: Context, e: ElevenError) => {
 const json = async (c: Context): Promise<Record<string, any>> => { const b = await c.req.json().catch(() => ({})); return b && typeof b === "object" ? b : {}; };
 const ownAgent = (c: Context<Env>): BotRecord | null => { const b = bots.owned(c.get("user").id, c.req.param("id") ?? ""); return b && b.kind === "agent" ? b : null; };
 const NOT_FOUND = "That bot does not exist.";
-const providerOf = (p: unknown): "fish" | "kokoro" | "piper" => (p === "kokoro" ? "kokoro" : p === "piper" ? "piper" : "fish");
+const providerOf = (p: unknown): "fish" | "kokoro" | "piper" | "omnivoice" | "pocket" => (p === "kokoro" ? "kokoro" : p === "piper" ? "piper" : p === "omnivoice" ? "omnivoice" : p === "pocket" ? "pocket" : "fish");
 /** At most this many bots in one "give a Fish Audio voice to all my bots". */
 const BULK_MAX = 50;
 const fishProblem = (c: Context, e: unknown) => (e instanceof FishError ? err(c, e.status === 400 || e.status === 404 ? e.status : 502, e.message, "fish") : err(c, 502, `Fish Audio: ${clip((e as Error).message, 200)}`, "fish"));
@@ -145,6 +157,8 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     try { return c.json({ voices: await kokoroVoices(e) }); } catch (x) { return err(c, 502, `Kokoro: ${clip((x as Error).message, 200)}`, "kokoro"); }
   });
 
+  registerInternalVoiceRoutes(api);
+
   api.get("/bots/:id/voice/choice", (c) => {
     const bot = ownAgent(c);
     if (!bot) return err(c, 404, NOT_FOUND);
@@ -155,6 +169,8 @@ export function registerVoiceRoutes(api: Hono<Env>) {
       account: { provider: s.tts.provider, voice: s.tts.voice },
       fish: { hasKey: !!fishKey(userId) },
       kokoro: { available: !!kokoroEndpoint(userId) },
+      omnivoice: { available: !!omnivoiceEndpoint(userId), streaming: false, commercialUse: false },
+      pocket: { available: !!pocketEndpoint(userId), streaming: true, commercialUse: true },
       piper: { available: !!piperEndpoint(userId) },
       current: botVoiceRow(userId, bot),
       status: voiceStatus(userId, bot.id),
@@ -170,7 +186,12 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     else {
       const provider = providerOf(b.provider);
       const voiceId = typeof b.voiceId === "string" ? b.voiceId.trim() : "";
-      if (!validBotVoice(provider, voiceId)) return err(c, 400, provider === "fish" ? "This is not a Fish Audio voice id." : provider === "piper" ? "This is not a Piper voice." : "This is not a Kokoro voice.");
+      if (!validBotVoice(provider, voiceId)) return err(c, 400, provider === "fish" ? "This is not a Fish Audio voice id." : provider === "piper" ? "This is not a Piper voice." : provider === "omnivoice" ? "This is not an OmniVoice voice." : "This is not a Kokoro voice.");
+      if (provider === "pocket" || provider === "omnivoice") {
+        try {
+          if (!await internalVoiceOwned(c.get("user").id, provider, voiceId)) return err(c, 409, "This voice is unavailable for this account.");
+        } catch { return err(c, 502, "The voice catalogue is unavailable."); }
+      }
       const p = provider === "piper" ? piperVoice(voiceId) : null;
       choice = botVoices.set(bot.id, { provider, voiceId, name: p ? p.name : b.name, author: p ? `Piper · ${p.licence}` : b.author, language: p ? p.language : b.language });
     }
@@ -182,13 +203,18 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     const bot = ownAgent(c);
     if (!bot || bot.hidden) return err(c, 404, NOT_FOUND);
     const user = c.get("user"), b = await json(c);
-    if (typeof b.text !== "string" || !b.text.trim() || b.text.length > 300 || typeof b.voice !== "string" || !piperVoice(b.voice))
+    // Video-studio voice-over take: Piper by default, or an OmniVoice design/clone voice (provider "omnivoice").
+    const provider = b.provider === "omnivoice" ? "omnivoice" : b.provider === "pocket" ? "pocket" : "piper";
+    const voiceOk = typeof b.voice === "string" && (provider === "piper" ? !!piperVoice(b.voice) : provider === "pocket" ? validPocketVoice(b.voice) : validOmniVoice(b.voice));
+    if (typeof b.text !== "string" || !b.text.trim() || b.text.length > 300 || !voiceOk)
       return err(c, 400, "Invalid voice or line.");
-    if (!piperEndpoint(user.id)) return err(c, 409, "Piper is not available on this server.");
-    const synth = ttsFor(user.id, {botId:bot.id, voiceId:b.voice, provider:"piper"});
-    if (!synth) return err(c, 409, "Piper is not available on this server.");
+    if (provider === "piper" && !piperEndpoint(user.id)) return err(c, 409, "Piper is not available on this server.");
+    if (provider === "omnivoice" && !omnivoiceEndpoint(user.id)) return err(c, 409, "OmniVoice is not available on this server.", "no_omnivoice");
+    if (provider === "pocket" && !pocketEndpoint(user.id)) return err(c, 409, "Pocket TTS is not available on this server.");
+    const synth = ttsFor(user.id, {botId:bot.id, voiceId:b.voice, provider, attended:true});
+    if (!synth) return err(c, 409, provider === "piper" ? "Piper is not available on this server." : "OmniVoice is not available on this server.", "no_omnivoice");
     try {
-      const wav = await synth(b.text.trim(), AbortSignal.timeout(45_000));
+      const wav = await synth(b.text.trim(), AbortSignal.timeout(provider === "omnivoice" ? 180_000 : 45_000));
       if (!bots.owned(user.id,bot.id)) return err(c,404,NOT_FOUND);
       return c.json({path:storeBytes(bot.id,"audio","studio-"+randomUUID()+".wav",wav).path});
     } catch { return err(c, 502, "The voice could not be generated."); }
@@ -204,10 +230,12 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (voiceId && !validBotVoice(provider, voiceId)) return err(c, 400, "This is not a voice id.");
     if (voiceId && provider === "fish" && !fishKey(user.id)) return err(c, 409, "Add your Fish Audio API key in Settings → Voice first.", "no_key");
     if (voiceId && provider === "kokoro" && !kokoroEndpoint(user.id)) return err(c, 409, "Kokoro is not set up on this server.", "no_kokoro");
+    if (voiceId && provider === "omnivoice" && !omnivoiceEndpoint(user.id)) return err(c, 409, "OmniVoice is not set up on this server.", "no_omnivoice");
+    if (voiceId && provider === "pocket" && !pocketEndpoint(user.id)) return err(c, 409, "Pocket TTS is not available on this server.", "no_pocket");
     if (voiceId && provider === "piper" && !piperEndpoint(user.id)) return err(c, 409, "The free voices (Piper) are not running on this server.", "no_piper");
     const lang = (typeof b.language === "string" && b.language) || (bot.voice.lang !== "auto" ? bot.voice.lang : "") || user.locale;
     const text = typeof b.text === "string" && b.text.trim() ? b.text.trim().slice(0, 200) : sampleText(lang, bot.name);
-    const tts = voiceId ? ttsFor(user.id, { botId: bot.id, voiceId, provider }) : ttsFor(user.id, { botId: bot.id });
+    const tts = voiceId ? ttsFor(user.id, { botId: bot.id, voiceId, provider, attended: true }) : ttsFor(user.id, { botId: bot.id, attended: true });
     if (!tts) return err(c, 409, "No speech service is configured.");
     try {
       const wav = await tts(text);

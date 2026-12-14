@@ -154,6 +154,16 @@ d'abord pour sa qualité, puis Piper ; détails, licences et mémoire : [VOIX.md
   Kokoro n'est que sur le réseau interne `sklubot_voice` (sans Internet, rien n'est téléchargé au démarrage), que seule
   l'application rejoint : il n'est ni publié, ni joignable par les ordinateurs des bots. Système de fichiers en
   lecture seule, aucun privilège. **Coolify** : rien à faire (pas de profil) ; ne lui donne pas de domaine.
+- **Pocket TTS interne** : candidat CPU pour la voix personnelle et le flux audio progressif, français en première
+  phase. Profil `pocket` optionnel, secret interne obligatoire, poids locaux montés en lecture seule et aucune
+  récupération automatique. Les conditions du modèle officiel CC-BY-4.0 et son accès doivent être respectés.
+  Voir [installation, qualification et retour arrière](voice/INTERNAL-VOICE-ENGINE.md) et
+  `docker/pocket/NOTICE.md`. Aucun enregistrement personnel dans GitHub.
+- **OmniVoice laboratoire** : code Apache-2.0, **poids CC-BY-NC non commerciaux**. Désactivé par défaut,
+  réservé aux essais non commerciaux explicitement configurés (`SKLUBOT_OMNIVOICE=1` et
+  `SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB=1`). Secret requis, poids locaux en lecture seule, worker CPU,
+  WAV complet sans streaming, transcription de référence obligatoire. Le GPU n’est pas activé par ce conteneur.
+  Voir `docker/omnivoice/NOTICE.md`. Il n’est pas la base de l’offre vendue.
 - **Fish Audio** (payant, facultatif) : chaque compte crée une clé d'API sur
   [fish.audio](https://fish.audio/app/api-keys/) et la colle dans Réglages → Voix (scellée sur le serveur, jamais
   renvoyée au navigateur). Seule l'API officielle est utilisée ; les voix sont désignées par leur identifiant public,
