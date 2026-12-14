@@ -141,11 +141,16 @@ export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ 
   // The link Paddle composed (our page + ?_ptxn=txn_…). Only ever our own page: never send the browser elsewhere.
   const url = URL.canParse(txn.checkout!.url!) ? new URL(txn.checkout!.url!) : null;
   const ours = new URL(`${config.publicUrl}${PAY_PATH}`);
-  if (!url || url.origin !== ours.origin || url.pathname !== ours.pathname) {
-    console.error(`[credits] Paddle returned a checkout link outside ${ours.origin}${PAY_PATH}: check the default payment link`);
+  if (!url || url.origin !== ours.origin || url.pathname !== ours.pathname || url.username || url.password || url.hash ||
+      url.searchParams.getAll("_ptxn").length !== 1 || url.searchParams.get("_ptxn") !== txn.id) {
+    console.error(`[credits] Paddle returned a checkout link not bound to the expected page and transaction: check the default payment link`);
     throw new CreditsError(502, "The payment page could not be opened right now. Try again in a minute.", "paddle");
   }
-  q.run("INSERT OR IGNORE INTO credit_checkouts (session_id, user_id, pack_id, amount_eur, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)", txn.id, user.id, chosen.id, chosen.amountEur, now());
+  const inserted = q.run("INSERT OR IGNORE INTO credit_checkouts (session_id, user_id, pack_id, amount_eur, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)", txn.id, user.id, chosen.id, chosen.amountEur, now());
+  if (inserted.changes !== 1) {
+    console.error("[credits] Paddle returned an already recorded checkout ID");
+    throw new CreditsError(502, "The payment page could not be opened right now. Try again in a minute.", "paddle");
+  }
   adminLog({ id: user.id, label: user.email }, user.id, "checkout", `credit pack ${chosen.amountEur} € — ${txn.id}`);
   return { url: url.toString() };
 }
