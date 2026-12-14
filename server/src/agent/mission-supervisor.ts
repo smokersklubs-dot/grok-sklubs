@@ -4,6 +4,13 @@ export type MissionTask={id:string;bot:string;message:string;dependsOn:string[]}
 type State="planned"|"dispatching"|"queued"|"uncertain"|"accepted"|"rejected";
 type Row={task:string;bot:string;message:string;dependencies:string;state:State;queue_id:number|null;dispatched:number|null;evidence:number|null};
 const fail=():never=>{throw Error("Mission plan unavailable");};
+/** One result refers to exactly one assignment. A marker alone is not a report. */
+export function missionResultTask(text:unknown):string|null {
+ if(typeof text!=="string")return null;
+ const matches=[...text.matchAll(/\[Task ID: ([A-Za-z0-9_-]{1,80})\]/g)];
+ if(matches.length!==1||!text.replace(matches[0][0],"").trim())return null;
+ return matches[0][1];
+}
 const key=(x:unknown):x is string=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(x);
 export function validateMissionPlan(raw:unknown,participants:readonly string[],lead:string):MissionTask[]{
  if(!Array.isArray(raw)||raw.length<1||raw.length>24)return fail();
@@ -44,7 +51,13 @@ export function createMissionPlanStore(db:DatabaseSync,clock=Date.now){
   review(board:string,task:string,evidence:number,accept:boolean){return tx(()=>{
    const r=rows(board).find(x=>x.task===task);if(!r||r.state!=="queued"||queue(r)!=="done"||!Number.isSafeInteger(evidence)||evidence<1||typeof accept!=="boolean")return fail();
    const e=db.prepare("SELECT author,kind,text,created FROM ma03_entries WHERE board=? AND seq=?").get(board,evidence);
-   if(!e||e.author!==r.bot||e.kind!=="result"||typeof e.created!=="number"||r.dispatched===null||e.created<r.dispatched||typeof e.text!=="string"||!e.text.includes("[Task ID: "+r.task+"]"))return fail();
+   if(!e||e.author!==r.bot||e.kind!=="result"||typeof e.created!=="number"||r.dispatched===null||e.created<=r.dispatched||missionResultTask(e.text)!==r.task)return fail();
+   // An older result must not unlock dependencies after the same worker posted a newer result or blocker for this assignment.
+   if(db.prepare("SELECT 1 FROM ma03_tasks WHERE board=? AND evidence=?").get(board,evidence))return fail();
+   if(accept){
+    const newer=db.prepare("SELECT text FROM ma03_entries WHERE board=? AND author=? AND seq>? AND kind IN ('result','blocker') ORDER BY seq").all(board,r.bot,evidence);
+    if(newer.some(x=>missionResultTask(x.text)===r.task))return fail();
+   }
    db.prepare("UPDATE ma03_tasks SET state=?,evidence=? WHERE board=? AND task=?").run(accept?"accepted":"rejected",evidence,board,task);
    return {id:task,state:accept?"accepted":"rejected",evidence};
   });}
