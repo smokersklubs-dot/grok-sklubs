@@ -80,8 +80,9 @@ export function missionRunAllowed(botId: string, runId: string, at = Date.now(),
 export function missionOutstanding(id:string):boolean {
   if(!missionRow(id)) return false;
   return !!q.get("SELECT 1 FROM routine_runs x JOIN routines r ON r.id=x.routine_id JOIN bot_queue b ON b.bot_id=r.bot_id WHERE r.id=? AND b.status IN ('pending','running','limited','held','deferred','review') AND CASE WHEN json_valid(b.trigger) THEN (json_extract(b.trigger,'$.runId')=x.id OR json_extract(b.trigger,'$.spendScope')='routine:'||x.id) ELSE 0 END LIMIT 1",id)
-    || !!q.get("SELECT 1 FROM routine_runs x JOIN routines r ON r.id=x.routine_id JOIN lane_paused p ON p.bot_id=r.bot_id WHERE r.id=? AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||x.id ELSE 0 END LIMIT 1",id);
+    || ["lane_paused","paused"].some(table=>!!q.get("SELECT 1 FROM routine_runs x JOIN routines r ON r.id=x.routine_id JOIN "+table+" p ON p.bot_id=r.bot_id WHERE r.id=? AND CASE WHEN json_valid(p.state) THEN json_extract(p.state,'$.spendKey')='routine:'||x.id ELSE 0 END LIMIT 1",id));
 }
+export const MONITOR_TOOLS=new Set(["tool_search","search_web","web_fetch","reach_read","browser_open","browser_back","browser_wait","screen_view","screen_scroll","element_snapshot","page_read","file_save","file_send","memory_search","routine_mission_checkpoint","routine_mission_record","routine_mission_records","routine_fail","routine_pause","routine_goal_reached","progress_update","stay_quiet","ask_user"]);
 export function missionModeForSpend(spendKey?:string):MissionConfig["mode"]|null {
   const id=spendKey?.startsWith("routine:")?missionIdOfRun(spendKey.slice(8)):undefined;
   return id?missionConfig(id)?.mode??null:null;
@@ -161,7 +162,7 @@ export function recordMissionItem(botId:string,generation:number,runId:string,a:
     if(source&&scrubHandoff(bot.userId,source)!==source)throw Error("Source contains private credentials.");
     const old=q.get<LedgerRow>("SELECT * FROM routine_mission_records WHERE routine_id=? AND generation=? AND kind=? AND item_key=?",id,generation,kind,key);
     if(old&&kind==="lead"&&old.state==="opted_out"&&state!=="opted_out")throw Error("Opt-out retained. Do not contact this lead.");
-    if(old&&kind==="lead"&&["contacted","replied","closed"].includes(old.state)&&["found","qualified","draft"].includes(state))throw Error("Previously contacted lead retained. Verify CRM status before another contact.");
+    if(old&&kind==="lead"&&["contacted","replied","closed","uncertain"].includes(old.state)&&["found","qualified","draft"].includes(state))throw Error("Previously contacted lead retained. Verify CRM status before another contact.");
     if(old&&kind==="offer"&&(old.comparison!==comparison||old.currency!==currency))throw Error("An offer key cannot change its comparison criteria or currency.");
     if(!old&&Number(q.get<{n:number}>("SELECT count(*) n FROM routine_mission_records WHERE routine_id=? AND generation=?",id,generation)?.n??0)>=MAX_RECORDS)throw Error("Mission ledger limit reached; keep the full ledger in the approved CRM.");
     const prev=kind==="offer"?bestFor(id,generation,comparison,currency).historicalLow:null;
@@ -169,7 +170,7 @@ export function recordMissionItem(botId:string,generation:number,runId:string,a:
     const best=better?price:old?.best_minor??null,bestAt=better?at:old?.best_at??null;
     q.run("INSERT INTO routine_mission_records(routine_id,generation,kind,item_key,state,summary,comparison,currency,price_minor,best_minor,best_at,observed_at,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(routine_id,generation,kind,item_key) DO UPDATE SET state=excluded.state,summary=excluded.summary,price_minor=excluded.price_minor,best_minor=excluded.best_minor,best_at=excluded.best_at,observed_at=excluded.observed_at,source=excluded.source",
       id,generation,kind,key,state,summary,comparison,currency,price,best,bestAt,at,source);
-    return {key,alreadyKnown:!!old,state,newHistoricalLow:price!==null&&(!prev||price<prev.best_minor),...(kind==="offer"?bestFor(id,generation,comparison,currency):{}),note:"Worker-reported observations only. Check availability and total again before booking or sending."};
+    return {key,alreadyKnown:!!old,previousState:old?.state??null,state,newHistoricalLow:price!==null&&(!prev||price<prev.best_minor),...(kind==="offer"?bestFor(id,generation,comparison,currency):{}),note:"Worker-reported observations only. Check availability and total again before booking or sending."};
   });
 }
 export function readMissionRecords(botId:string,generation:number,id:string,kind:unknown,after:unknown,comparison?:unknown,currency?:unknown) {
