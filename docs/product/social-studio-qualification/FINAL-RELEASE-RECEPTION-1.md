@@ -70,7 +70,21 @@ avec message explicite (`social_local_only`), bouton agent désactivé avec rais
 modification (révision 2), suppression, ouverture des onglets File, Statistiques, Campagnes, À valider : 10/10, 0 erreur JS/API.
 Non vérifiés ici : glisser-déposer, médias, historique, statistiques non vides, file d'attente avec données, rédaction agent (désactivée en local).
 
-## Phases 05–08 — bloquées (autorisations / accès réels requis)
+## Phase 05 — audit du code des connecteurs (lecture seule ; aucune plateforme qualifiée)
+Relu : `server/src/social-oauth.ts`, `social-store.ts`, `social-publisher.ts`, `social-net-postiz.ts`, `social-registry.ts`. Aucun appel externe.
+- **OAuth** : code d'autorisation avec PKCE S256 lorsque la plateforme le prévoit ; état aléatoire (24 octets), stocké haché, lié au
+  propriétaire connecté, valable 10 min, **supprimé à la lecture** (usage unique) ; vérificateur PKCE stocké chiffré.
+- **Secrets** : clés d'application, identifiants de compte et vérificateur passent par `sealValue` / `openValue` ; si la clé de données a
+  changé, le compte demande une reconnexion (message `sealed`) ; à la révocation les identifiants sont remplacés par un objet vide.
+- **Expiration** : le publisher rafraîchit le jeton lorsque l'expiration est à moins de 5 min.
+- **Postiz** : déjà isolé. Provider optionnel, instance séparée de l'utilisateur, appels HTTPS uniquement (https imposé), aucun code
+  AGPL dans le dépôt, limiteur de débit dédié. Le retrait « fonctionnel » dans la distribution commerciale est donc une décision
+  de produit (masquer le provider), pas un risque de licence constaté ici. Les données historiques ne sont pas touchées.
+- **Bac à sable** : n'existe que si `SOCIAL_SANDBOX=1`.
+- **Non vérifié, car exige un compte réel** : permissions effectivement accordées, identité distante, reconnexion/révocation réelles,
+  quotas et coûts, isolation entre clients sur un déploiement. Les tests `social-*` couvrent les garde-fous hors ligne seulement.
+
+## Phases 06–08 — bloquées (autorisations / accès réels requis)
 Aucun compte de test OAuth, aucun connecteur activé, aucune publication réelle, aucun iPhone/Android/iPad/macOS/Windows
 physique, aucune sauvegarde/restauration testée sur serveur. Les suites unitaires sociales (47) couvrent les garde-fous
 hors ligne ; elles ne qualifient aucune plateforme. Le retrait de la dépendance Postiz dans la distribution commerciale n'est pas traité.
