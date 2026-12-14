@@ -419,7 +419,7 @@ function finishEngineTurn(bot: BotRecord, user: UserRecord, trigger: Trigger, tu
   }
   if (trigger.kind === "system" && bot.primary) noteCheckinOutcome(user.id, turn.spoke);
   if (turn.lastText && (trigger.kind === "routine" || trigger.kind === "system" || (trigger.kind === "user" && trigger.channel === "telegram"))) tell({ type: "reply", bot, text: turn.lastText, runId: trigger.kind === "routine" ? trigger.runId : undefined });
-  pushOutcome(bot, user, trigger, turn.lastText); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // routinechecklist.ts
+  pushOutcome(bot, user, trigger, turn.lastText); maybeEndCheck(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); maybeChecklist(bot, trigger, turn, { taskHelper: bgTaskHooks.isTaskHelper(bot.id), asked: !!paused.get(bot.id) }, enqueue); // same completion gate as API
 }
 
 /** A turn that was cut off can leave tool calls without results; close them so the transcript stays valid. */
@@ -558,6 +558,14 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  if (trigger.kind === "system" && trigger.endReview) {
+    const { lease, generation, anchor } = trigger.endReview;
+    const latest = rows.recentMessages(bot.id, bot.generation, 1, thread).at(-1)?.seq ?? 0;
+    if (generation !== bot.generation || latest !== anchor || !q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease)) {
+      q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease);
+      return;
+    }
+  }
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
@@ -693,6 +701,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
           if (controller.signal.aborted || (err as Error)?.name === "ComputersBusyError") throw err;
           thrown = err;
         } finally { if (timer) clearTimeout(timer); }
+        turn.toolsRun = Math.max(turn.toolsRun ?? 0, outcome?.steps.length ?? 0);
         const failure = thrown ? clip(String((thrown as Error)?.message ?? thrown), 300) : outcome?.failure ?? "";
         // The user moved this message to the next model before the tool said anything (watch.ts "Switch AI").
         const switched = !thrown && outcome?.switched ? takeSwitch(botId) : null;
