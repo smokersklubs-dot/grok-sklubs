@@ -22,7 +22,7 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
-import { missionRunAllowed, missionIdOfRun } from "../routine-missions.js";
+import { missionRunAllowed, missionIdOfRun, missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
@@ -236,6 +236,10 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
 import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
+  if(trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")&&!trigger.missionRoutine){
+    const mission=missionIdOfRun(trigger.spendScope.slice(8));
+    if(mission)trigger={...trigger,missionRoutine:mission};
+  }
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
   scheduleStoredTurn(id, botId, trigger);
 }
@@ -261,9 +265,9 @@ async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if(isCancelledJob(id))return;
   // Fence delayed/recovered managed cycles and automatic continuations.
   const missionRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
-  const expected=trigger.kind==="routine"?trigger.missionRoutine:undefined;
+  const expected=trigger.kind==="routine"||trigger.kind==="system"?trigger.missionRoutine:undefined;
   if ((expected||missionRun) && (!missionRun||!missionRunAllowed(botId,missionRun,Date.now(),expected))) {
-    if(trigger.kind==="routine"&&missionRun&&q.get("SELECT 1 FROM routine_runs WHERE id=?",missionRun))
+    if(missionRun&&q.get("SELECT 1 FROM routine_runs WHERE id=? AND status='running'",missionRun))
       runs.finish(missionRun,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
     if(id!==null){botQueue.done(id);liveJobs.delete(id);}
     return;
@@ -1382,6 +1386,10 @@ function setStep(turn: Turn, st: PausedTurn, call: ToolUseBlock, status: "runnin
 export const DECLINED = "The user did not allow this. Do not try it again or look for a way around it — do the job another way, or say what could not be done.";
 
 export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput> {
+  // The tool may have waited on a user approval since authorization. Reapply the
+  // monitoring allowlist at execution, including the resumed-approval path.
+  if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(raw.name)&&turn.remote.get(raw.name)?.native?.risk!=="read")
+    return {content:"MONITOR is read/prepare only. No external action was performed.",isError:true};
   // The bot's quote of the user's words is for the permission layer; the tool itself never receives it.
   const call: ToolUseBlock = { ...raw, input: withoutQuote(raw.input) };
   const signature = `${call.name}:${JSON.stringify(call.input)}`;
