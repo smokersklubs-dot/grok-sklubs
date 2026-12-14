@@ -5,7 +5,7 @@
  * no Bot API key can reach them.
  */
 import type { Context, Hono } from "hono";
-import { localSocialAllowed, remoteSocialAllowed, socialRemoteEnabled, socialRemoteNetworkAllowed } from "./social-local-policy.js";
+import { localSocialAllowed, remoteSocialAllowed, socialAgentToolsEnabled, socialRemoteEnabled, socialRemoteNetworkAllowed } from "./social-local-policy.js";
 import { NETWORKS, available, describe } from "./social-registry.js";
 import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
 import { socialHttp } from "./social-http.js";
@@ -56,7 +56,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   api.get("/social/overview", wrap((c) => {
     const owner = uid(c);
     const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
-    return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:false });
+    return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:socialAgentToolsEnabled() });
   }));
 
   // Developer apps (keys of the owner's own app at each network).
@@ -133,7 +133,11 @@ export function registerSocialRoutes(api: Hono<E>) {
   api.get("/social/media", wrap((c) => c.json({ media: social.media.list(uid(c)).map((m) => ({ id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) })) })));
   api.post("/social/media", wrap(async (c) => {
     const b = await body(c), owner = uid(c);
-    if(typeof b.url === "string")throw new SocialError(400,"External media URLs are not enabled.","social_local_only");
+    if(typeof b.url === "string"){
+      if(!socialRemoteEnabled())throw new SocialError(400,"External media URLs are not enabled.","social_local_only");
+      const m=addUrlMedia(owner,b.url,typeof b.alt==="string"?b.alt:undefined);
+      return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) } }, 201);
+    }
     const m = addLibraryMedia(owner, String(b.botId ?? ""), String(b.path ?? ""));
     return c.json({ media: { id: m.id, name: m.name, mime: m.mime, kind: m.kind, bytes: m.bytes, source: m.source, url: social.mediaUrl(m) } }, 201);
   }));
