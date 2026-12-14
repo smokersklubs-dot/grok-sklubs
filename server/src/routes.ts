@@ -42,7 +42,7 @@ import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, se
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
-import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
+import { registerContinuity } from "./continuity.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
 import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
@@ -65,7 +65,7 @@ import { deskRun, deskShot, startDeskTest } from "./desktest.js";
 import { sendPush } from "./push.js";
 import { registerPushRoutes } from "./pushroutes.js";
 import { parseTotp } from "./totp.js";
-import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js";
+import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js"; import { registerBotSharePublic } from "./botshareroutes.js";
 import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
 import { registerDataKeyRoutes } from "./datakeyrotate.js";
 import { detectMapping, loginsFrom, parseCsv, type Mapping } from "./vault-import.js";
@@ -413,7 +413,7 @@ api.post("/auth/logout", (c) => {
   return c.json({ ok: true });
 });
 
-registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
+registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); registerBotSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
 
 /**
  * "Accès API" (botapi.ts, docs/API-BOT.md): the Bot API and its MCP control server, under /api/v1, authenticated by a
@@ -518,7 +518,7 @@ api.use("*", async (c, next) => {
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
-registerConnectorCatalog(api);
+registerConnectorCatalog(api); registerContinuity(api);
 registerAppsRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);

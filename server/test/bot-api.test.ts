@@ -338,7 +338,7 @@ test("approval safety: a program's words never count as the owner's, and every i
   assert.notEqual((await authorize(turn, { type: "tool_use", id: "c2", name: "mail__mail_search", input: { q: "x" } })).kind, "block");
 });
 
-test("MCP: exactly five tools (fewer for a narrower key), called through the official SDK client", async () => {
+test("MCP: ten tools (fewer for a narrower key), called through the official SDK client", async () => {
   resetLimits();
   const connect = async (secret: string) => {
     const client = new Client({ name: "test", version: "1.0.0" });
@@ -353,7 +353,7 @@ test("MCP: exactly five tools (fewer for a narrower key), called through the off
   const full = await newKey("a", botM, ["read", "write", "tasks"], "Claude Code");
   const client = await connect(full.secret);
   const names = (await client.listTools()).tools.map((t) => t.name);
-  assert.deepEqual(names, ["list_bots", "send_message", "wait_reply", "read_messages", "create_task"]);
+  assert.deepEqual(names, ["list_bots", "send_message", "wait_reply", "read_messages", "create_task", "list_board_tasks", "create_board_task", "list_missions", "pause_bot", "resume_bot"]);
   const listed = await client.callTool({ name: "list_bots", arguments: {} });
   const bots0 = JSON.parse((listed.content as any)[0].text).bots;
   assert.deepEqual(bots0.map((b: any) => b.id), [botM], "only the key's own bot");
@@ -374,7 +374,7 @@ test("MCP: exactly five tools (fewer for a narrower key), called through the off
   // A read-only key: the tools it may use, and a refusal for the rest.
   const ro = await newKey("a", botM, ["read"], "Lecteur MCP");
   const roClient = await connect(ro.secret);
-  assert.deepEqual((await roClient.listTools()).tools.map((t) => t.name), ["list_bots", "wait_reply", "read_messages"]);
+  assert.deepEqual((await roClient.listTools()).tools.map((t) => t.name), ["list_bots", "wait_reply", "read_messages", "list_board_tasks", "list_missions"]);
   const refused = await roClient.callTool({ name: "send_message", arguments: { text: "x" } });
   assert.equal(refused.isError, true);
   assert.match((refused.content as any)[0].text, /write/);

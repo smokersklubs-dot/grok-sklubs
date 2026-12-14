@@ -11,6 +11,7 @@ import { Atelier } from "./Atelier";
 import { Icon } from "./Icon";
 import { BotName, CreationStatusChip, KindLabel, WorkPageHead, WorkSection } from "./WorkParts";
 import { ErrorNote, Loading } from "./ui";
+import "./Work.css"; // also when a création is opened straight from its address (no list loaded before)
 
 /**
  * A création's page (`?view=creations&creation=<id>[&version=<id>]`, resolver `/creations/<id>[/versions/<id>]`): its

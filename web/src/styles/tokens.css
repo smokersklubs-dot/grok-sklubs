@@ -10,7 +10,8 @@
    `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
    Every text/background pair is measured by `npm run check:contrast -w web` (web/scripts/check-contrast.mjs): change a
    colour in both themes, then run it. */
-:root {
+/* `.ui-light`: the app's light look on one part of a dark page (the landing shows the app as it is, light, on its dark page). */
+.ui-light, :root {
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-display: "Bricolage Grotesque", var(--font);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -121,6 +122,11 @@
   --fs-ui: 13.5px;    --lh-ui: 19px;
   --fs-meta: 12.5px;  --lh-meta: 17px;
   --tracking-display: -0.03em;
+  /* Page titles and section headings (Work.css, destinations.css, AgentProfile.css, Atelier.css): they were only
+     defined inside the Social studio, so a création, a mission or an agent profile fell back to body text. */
+  --fs-h1: 28px; /* = --fs-display, written out: the server reads var() tokens as theme colours (botthemes.ts) */
+  --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
+  --fs-h2: 17px; --lh-h2: 23px;
 
   /* Spacing: the multiples of 2 already in use, named. */
   --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;

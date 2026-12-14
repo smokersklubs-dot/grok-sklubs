@@ -14,6 +14,7 @@ import { StudioQualityCheck } from "./StudioQualityCheck";
 import { StudioCutaways } from "./StudioCutaways";
 import { StudioPacing } from "./StudioPacing";
 import { StudioMultiExport } from "./StudioMultiExport";
+import { StudioUnavailable } from "./StudioUnavailable";
 import type { PlayerControl } from "./StudioPlayback";
 
 const formats = ["vertical", "square", "wide"] as const;
@@ -48,6 +49,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
           const { platform, ...rest } = story;
           onChange(platform && platformSpecs[platform].aspect !== aspect ? { ...rest, aspect } : { ...story, aspect });
         }} />
+      <StudioUnavailable id="ratio-4-5" />
       <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
         labelOf={id => tr(`studio.preset.look.${id}`)}
         onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />
@@ -55,7 +57,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     <fieldset className="studio-panel-group" disabled={busy || !editable}>
       <legend>{tr("studio.film.music")}</legend>
       {story.audio ? <p className="studio-music-name">♪ {story.audio.split("/").pop()!.replace(/\.[a-z0-9]{2,4}$/i, "")}</p>
-        : <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
+        : !editable && <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
       {editable && <div className="studio-actions">
         <label className="btn btn-small studio-file-pick">
           {tr("studio.film.importMusic")}

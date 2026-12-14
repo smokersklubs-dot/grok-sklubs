@@ -103,7 +103,7 @@ test("the sections are separate, the big companion is on the profile only, BotSe
   assert.match(profile, /BotAvatar bot=\{bot\} size=\{96\}/, "the large image on the profile header");
   assert.match(profile, /openBotSettings\(bot\.id\)/, "« Réglages avancés »");
   const card = read("../src/components/TeamCards.tsx");
-  assert.doesNotMatch(card, /team-card-details/, "the temporary « Détails » are gone");
+  assert.match(card, /<details className="team-card-details"><summary>\{t\("agents\.details"\)\}<\/summary>/, "« Détails » folds today's use and the capabilities, as on the reference (docs/product/pixel-close-references/05-agents.png)");
   assert.match(card, /openAgent\(c\.botId\)/);
   assert.match(card, /size=\{compact \? 44 : 64\}/, "a small mark on the cards");
   const sections = read("../src/components/AgentProfileSections.tsx");

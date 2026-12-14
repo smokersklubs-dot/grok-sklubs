@@ -11,7 +11,7 @@ import { rows, type BotRecord, type UserRecord } from "../store.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
 import { lt } from "./looptext.js";
-import { announcesWork, fileRefs, missingFileRefs, type Claims } from "./claims.js";
+import { announcesWork, fileRefs, missingFileRefs, onComputer, type Claims } from "./claims.js";
 import { computerKind, workspaceOf } from "../computer.js";
 import { diskScript } from "../linux.js";
 import { jobs } from "../jobs.js";
@@ -130,6 +130,20 @@ let existsOnComputer = async (bot: BotRecord, paths: string[]): Promise<boolean[
 };
 /** For the tests. */
 export const setExistsOnComputer = (f: typeof existsOnComputer) => { existsOnComputer = f; };
+
+// Subscription tools can publish a link in chat without going through the
+// native file writer. Only check links in the bot's own deliverables folder.
+// Never probe arbitrary machine paths or treat the link as a shell command.
+export async function missingDeliveries(bot: BotRecord, reply: string): Promise<string[]> {
+  const relevant = (p: string) => p.startsWith("/root/files/") && !p.includes("\\") && p.length <= 512 && !/[\x00-\x1f]/.test(p);
+  const links = fileRefs(reply);
+  if (!links.some(p => relevant(onComputer(p))) || links.length > 32) return [];
+  return missingFileRefs(reply, async paths => {
+    const checked = await existsOnComputer(bot, paths.filter(relevant));
+    let i = 0;
+    return paths.map(p => !relevant(p) || checked[i++]);
+  }).catch(() => []);
+}
 
 /** Work still running for the bot when its turn ended: background jobs and background tasks. */
 const stillRunning = (botId: string) => { try { return jobs.countRunning(botId) + bgTasks.active(botId); } catch { return 0; } };

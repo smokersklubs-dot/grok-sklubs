@@ -5,7 +5,7 @@ import { q } from "./db.js";
 import { bots, type BotRecord } from "./store.js";
 import { framingFor, platformSpecs, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
 import { drainStudioExports, exportableStory } from "./studiomp4.js";
-import { cancelExport, enqueueExport, ownedExportRow, setExportCover, versionExports } from "./studioqueue.js";
+import { cancelExport, enqueueExport, exportStatus, ownedExportRow, setExportCover, versionExports } from "./studioqueue.js";
 import type { StudioStory } from "./videostudio.js";
 
 /**
@@ -79,7 +79,7 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
   api.post("/bots/:id/studio-mp4/:job/cover", async c => {
     const bot = botOf(c), job = bot && ownedExportRow(bot, c.req.param("job") ?? "");
     if (!job) return c.notFound();
-    if (job.state !== "ready" || !job.file) return c.json({ error: "Attends que la vidéo soit prête pour ranger sa couverture." }, 409);
+    if (exportStatus(job).state !== "ready" || !job.file) return c.json({ error: "Attends que la vidéo soit prête pour ranger sa couverture." }, 409);
     if (Number(c.req.header("content-length")) > COVER_BYTES) return c.json({ error: "Cette image est trop lourde (8 Mo au plus)." }, 413);
     const bytes = Buffer.from(await c.req.arrayBuffer());
     if (bytes.length < 64 || bytes.length > COVER_BYTES || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)

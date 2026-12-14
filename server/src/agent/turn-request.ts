@@ -3,6 +3,7 @@ import type { AskRoute } from "./team.js";
 import type { Attachment } from "../shared.js";
 import { rows } from "../store.js";
 import { tr } from "../i18n.js";
+import { checkedCalculation } from "./calculation.js";
 import { routineOpening } from "./routineframe.js";
 
 /**
@@ -22,7 +23,7 @@ type WorkTrigger =
    * `resumeOf`: "steps" when it picks up work stopped at the step limit (a routine does that once, by itself); "spend"
    * when the user chose to continue at a spend checkpoint. `spendScope`: the piece of work it goes on billing to.
    */
-  | { kind: "system"; text: string; missionReport?: {board:string;batch:string;generation:number}; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
+  | { kind: "system"; text: string; scheduledTask?: string; missionReport?: {board:string;batch:string;generation:number}; depth?: number; tainted?: boolean; thread?: number; resumeOf?: "steps" | "spend"; spendScope?: string; /** The origin of the work it continues (see Turn.origin). */ origin?: string;
       /** Goal mode: a round of that goal (goals.ts); skipped if the goal was paused or stopped meanwhile. */ goalRound?: string;
       /** The background jobs this message reports the end of (jobs.ts); sent again later if the bot waits on the user. */ jobIds?: string[];
       /** Usage caps (usagecaps.ts): no person started this (a check-in, mail to the bot, a bot's post or report). */ unattended?: boolean;
@@ -31,7 +32,7 @@ type WorkTrigger =
   | { kind: "resume"; /** Lanes (lanes.ts): the thread whose approval was answered (absent: the main chat). */ thread?: number };
 
 /** The thread a trigger belongs to (0: the main chat). */
-export const threadOf = (t: Trigger) => (t.kind === "user" || t.kind === "system" || t.kind === "routine" || t.kind === "bot" ? t.thread ?? 0 : 0);
+export const threadOf = (t: Trigger) => t.thread ?? 0;
 
 // A workspace member's message is not the owner's word: the turn it starts is careful from its first step (wave 6). Nor is
 // a message an outside program sent through the Bot API (botapi.ts): it is outside content too.
@@ -46,7 +47,8 @@ const notes = {
 
 /** `language`: a routine's report language (routineframe.ts reportLanguageFor), put at the end of its opening. */
 export function triggerMessage(trigger: Exclude<Trigger, { kind: "resume" }>, language?: string): string {
-  const request = originalRequest(trigger, language);
+  const result = trigger.kind === "user" ? checkedCalculation(trigger.text) : undefined;
+  const request = originalRequest(trigger, language) + (result ? `\n[Sklubot calculator · exact result = ${result}]` : "");
   if (!trigger.continuation) return request;
   return `[Continuation: ${notes[trigger.continuation]} ${restartAdvice}]\n[Original request for context]\n${request}`;
 }
@@ -82,7 +84,7 @@ function originalRequest(trigger: Exclude<Trigger, { kind: "resume" }>, language
 
 export const missingReportText = "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.";
 export function needsWorkReport(turn: Turn): boolean {
-  return !turn.goalId && !turn.waitsUser && (!!turn.ask || ["user", "api", "member"].includes(turn.origin ?? ""));
+  return !turn.goalId && !turn.waitsUser && (!!turn.ask || !!turn.scheduledWork || ["user", "api", "member", "routine", "resume"].includes(turn.origin ?? ""));
 }
 
 export function noteMissingReport(turn: Turn) {

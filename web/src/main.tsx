@@ -11,8 +11,10 @@ import "./styles/panels.css";
 import "./styles/today.css";
 import "./styles/signature.css";
 import "./styles/xfield-unified.css";
-// Historical destination styling is scoped to the explicit Pixel Close qualification build.
-const pixelStylesReady = import.meta.env.VITE_FIN03_PIXEL_CLOSE_CANDIDATE === "1" ? import("./styles/destinations.css") : Promise.resolve();
+import "./styles/adaptive.css";
+import "./styles/phone-bar.css";
+// The finished Pixel Close destination styling ships in every build (App.tsx mounts those screens).
+import "./styles/destinations.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
@@ -35,6 +37,9 @@ const root = document.getElementById("root");
 // production build, so this branch and the gallery's code are left out of it (npm run check:bundle -w web checks).
 if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "characters") {
   void import("./dev/CharacterReview").then((m) => m.mountCharacterReview(root));
+} else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "companion") {
+  // An animated companion to touch, click and leave alone (web/src/dev/CompanionPlayground.tsx).
+  void import("./dev/CompanionPlayground").then((m) => m.mountCompanionPlayground(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "promo") {
   // The promo film, made in code (web/src/dev/promo/, rendered by scripts/promo/render.mjs).
   void import("./dev/promo/PromoFilm").then((m) => m.mountPromo(root));
@@ -42,7 +47,7 @@ if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev
   void import("./dev/Gallery").then((m) => m.mountGallery(root));
 } else if (root) {
   // A language other than French or English is its own file: wait for its texts before the first render (i18n/index.ts).
-  void Promise.all([localeReady, pixelStylesReady]).then(() => createRoot(root).render(
+  void Promise.all([localeReady]).then(() => createRoot(root).render(
     <StrictMode>
       <ErrorBoundary area="app"><App /></ErrorBoundary>
     </StrictMode>,

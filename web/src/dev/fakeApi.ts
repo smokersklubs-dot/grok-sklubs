@@ -116,6 +116,8 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/memories\/[^/]+\/history$/.test(path)) return json(200, { history: s.empty ? [] : memoryHistoryFixture(s) });
     // Mémoire L71–L138 (GalleryMemory.tsx): « Voir le résumé », « Ce que reçoit ce bot », « Mémoire par le sens ».
     if (/^\/bots\/[^/]+\/summary$/.test(path)) return json(200, summaryFixture(s, s.empty));
+    if (/^\/bots\/[^/]+\/work-context$/.test(path)) return json(200, { engine: "codex", label: "codex:default", target: "own", state: "connected", limited: false });
+    if (path === "/connect-subscription/status") return json(200, { signedIn: !s.fail, personal: true });
     if (/^\/bots\/[^/]+\/prompt-view$/.test(path)) return json(200, promptViewFixture(s, s.empty));
     if (path === "/memory/semantic") return json(200, semanticFixture(s.empty));
     // « Qui répond » in a group chat (GalleryRooms.tsx): the room's settings and its quick model.

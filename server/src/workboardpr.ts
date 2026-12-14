@@ -248,7 +248,7 @@ const SAFE_KEYS = [
   /^pull\.(rebase|ff)$/, /^extensions\.objectformat$/, /^gc\.auto$/, /^push\.(autosetupremote|default)$/, /^advice\.[a-z]+$/, /^safe\.bareRepository$/i,
 ];
 let emptyHome = "";
-function gitEnv(token: string, remote: string): NodeJS.ProcessEnv {
+export function gitEnv(token: string, remote: string): NodeJS.ProcessEnv {
   emptyHome ||= mkdtempSync(path.join(tmpdir(), "sklubot-git-home-"));
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: emptyHome, LANG: "C", LC_ALL: "C", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "/bin/false", SSH_ASKPASS: "/bin/false", GIT_SSH_COMMAND: "/bin/false" };
   if (token && /^https:\/\//.test(remote)) {
@@ -271,7 +271,7 @@ function git(dir: string, args: string[], token = "", remote = ""): Promise<stri
 const SHA = /^[0-9a-f]{40}$/;
 
 /** The clone in the bot's files: a real folder with a real .git folder (no link, no "gitdir:" pointer elsewhere). */
-function projectDir(botId: string, folder: string): string {
+export function projectDir(botId: string, folder: string): string {
   let dir: string;
   try { dir = resolveInWorkspace(botId, folder); } catch { throw new DeliveryError(400, "The project folder “{folder}” is not a git clone in the bot's files: nothing was sent.", { folder }); }
   const st = (p: string) => { try { return lstatSync(p); } catch { return null; } };
@@ -280,7 +280,7 @@ function projectDir(botId: string, folder: string): string {
   return dir;
 }
 /** The clone's own settings, read as a file (nothing runs); refused when one is not on the safe list. */
-async function localConfig(dir: string): Promise<Record<string, string>> {
+export async function localConfig(dir: string): Promise<Record<string, string>> {
   const out = await new Promise<string>((resolve, reject) => execFile("git", ["config", "--file", path.join(dir, ".git", "config"), "--no-includes", "--list", "-z"], { env: gitEnv("", ""), timeout: 20_000 }, (e, so) => (e ? reject(e) : resolve(String(so)))));
   const cfg: Record<string, string> = {};
   for (const item of out.split("\0").filter(Boolean)) {

@@ -2,6 +2,7 @@
 // operator — dead zone, speed limit, eased glides, cuts for big jumps, the user's frames kept — and the analysis
 // script finds a moving subject in a real (synthetic) video.
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -122,7 +123,7 @@ test("analysis: a skin-toned face that moves across a 16:9 rush is found on each
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=640x360:d=6:r=25", "-f", "lavfi", "-i", "color=c=0xd99a78:s=70x90:d=6:r=25",
     "-filter_complex", "[1]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(pow((X-35)/35,2)+pow((Y-45)/45,2),1),255,0)'[f];[0][f]overlay=x='if(lt(t,3),120,470)':y=90",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
-  const script = new URL("../templates/moneyprinter/reframe.py", import.meta.url).pathname;
+  const script = fileURLToPath(new URL("../templates/moneyprinter/reframe.py", import.meta.url));
   const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,6);print(json.dumps(m.report(f,h,0)))`, script, file], { encoding: "utf8" });
   const report = JSON.parse(out) as { aspect: number; seen: [number, number, number][] };
   assert.ok(Math.abs(report.aspect - 16 / 9) < 0.01);
@@ -154,7 +155,7 @@ test("analysis: with two people, each one is followed in its own half", { skip: 
   execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x2a3d55:s=640x360:d=4:r=25", "-f", "lavfi", "-i", "color=c=0xd99a78:s=70x90:d=4:r=25",
     "-filter_complex", "[1]format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(pow((X-35)/35,2)+pow((Y-45)/45,2),1),255,0)',split[f1][f2];[0][f1]overlay=x='100+t*10':y=90[a];[a][f2]overlay=x=470:y=150",
     "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
-  const script = new URL("../templates/moneyprinter/reframe.py", import.meta.url).pathname;
+  const script = fileURLToPath(new URL("../templates/moneyprinter/reframe.py", import.meta.url));
   const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("r",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);f,h=m.decode(sys.argv[2],0,4);print(json.dumps(m.report_two(f,h,0)))`, script, file], { encoding: "utf8" });
   const report = JSON.parse(out) as { seen: [number, number, number][]; second: [number, number, number][] };
   assert.ok(report.seen.length >= 22 && report.second.length === report.seen.length);

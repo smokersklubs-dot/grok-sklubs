@@ -55,7 +55,7 @@ export function connectBlock(userId: string): Why | null {
   return null;
 }
 /** The model a bot gets when it switches to the subscription: Claude Code's first configured model, Codex's "default". */
-export const defaultEngineRef = (engine: Engine) => (engine === "codex" ? "codex:default" : `claude-code:${config.claudeCodeModels[0] ?? "sonnet"}`);
+export const defaultEngineRef = (engine: Engine) => (engine === "codex" ? "codex:default" : engine === "acp" ? "acp:opencode" : `claude-code:${config.claudeCodeModels[0] ?? "sonnet"}`);
 const engineOf = (v: unknown): Engine => (v === "codex" ? "codex" : "claude-code");
 
 export function registerSubscriptionConnectRoutes(api: Hono<any>) {

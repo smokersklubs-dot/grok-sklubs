@@ -1,18 +1,19 @@
 import { useStore } from "../store";
-import { tn, useT } from "../i18n";
-import { useAnnouncements } from "../lib/announcements";
+import { tn } from "../i18n";
 import { CORE_DESTINATIONS, coreDestination, destinationLabel, type NativeView } from "../lib/nativeDestinations";
 import { Icon, type IconName } from "./Icon";
-import { InboxNavRow } from "./InboxView";
 import { openApp, openSource, openAgent } from "../lib/workRoute";
 
-/** A single navigation spine, on desktop, collapsed rail and mobile drawer. */
+/**
+ * A single navigation spine, on desktop, collapsed rail and mobile drawer: the seven destinations of the owner's
+ * Pixel Close mockups, and nothing else. The studios (Automatisations, Social, Design, Developer) and À valider,
+ * Surveillance and Annonces stay one step away: the search (⌘K, CommandPalette.tsx), the Accueil tabs and the
+ * phone's « Plus » sheet.
+ */
 export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
- const t=useT(),locale=useStore(s=>s.locale),view=useStore(s=>s.view);
+ const locale=useStore(s=>s.locale),view=useStore(s=>s.view);
  const report=useStore(s=>s.today),tasks=useStore(s=>s.tasks);
- const sentinel=useStore(s=>s.sentinel),author=useAnnouncements(s=>!!s.state?.canAuthor);
  const needs=report?.needs.length??0,waiting=tasks?.filter(x=>x.state==="needs_input").length??0;
- const critical=report?.needs.filter(n=>n.kind==="incident").length??0;
  const current=coreDestination(view);
  const go=(target:NativeView)=>{
   if(target==="apps")return openApp(null);
@@ -29,15 +30,5 @@ export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
  }
  return <div className="fin-dest-nav">
    {CORE_DESTINATIONS.map(d=>row(d.id,destinationLabel(locale,d.id),d.icon,d.view,current===d.id,d.id==="home"&&needs?{n:needs,label:tn("sidebar.todayNeeds",needs)}:d.id==="missions"&&waiting?{n:waiting,label:tn("sidebar.tasksWaiting",waiting)}:undefined))}
-   {!collapsed&&<h2 className="sidebar-heading">{destinationLabel(locale,"production")}</h2>}
-   {row("workflow",t("finStudio.auto"),"hook","workflow",view==="workflow")}
-   {row("social","Social Studio","send","social",view==="social")}
-   {row("design",t("design.home.title"),"layers","design",view==="design")}
-   {row("developer",t("finStudio.dev"),"terminal","developer",view==="developer")}
-   <div className="fin-dest-secondary" aria-label={t("sidebar.today")}>
-     <InboxNavRow collapsed={collapsed}/>
-     {sentinel&&row("surveillance",t("sidebar.surveillance"),"shield","surveillance",view==="surveillance",critical?{n:critical,label:t("sidebar.surveillanceCritical",{n:critical})}:undefined)}
-     {author&&row("announcements",t("sidebar.announcements"),"send","announcements",view==="announcements")}
-   </div>
  </div>;
 }

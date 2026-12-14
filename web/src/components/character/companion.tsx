@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
 import { usePageVisible } from "../../lib/usePageVisible";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
+import { ANIMATED_COMPANIONS, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
@@ -24,6 +24,16 @@ export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, c
 export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
+
+/** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104). */
+const warmed = new Set<string>();
+export function warmCompanionLoops(id: string, size: number) {
+  const px = size * (window.devicePixelRatio || 1) > 120 ? 256 : 96;
+  const key = `${id}@${px}`;
+  if (warmed.has(key) || !ANIMATED_COMPANIONS[id]) return;
+  warmed.add(key);
+  for (const m of ANIMATED_COMPANIONS[id]) { const img = new Image(); img.decoding = "async"; img.src = animSrc(id, m, px); }
+}
 
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
 export const companionIdOf = companionFor;

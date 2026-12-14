@@ -1,3 +1,6 @@
+import { missingDeliveries, receiptText } from "./receipt.js";
+import { checkReadReport, readInstructions, remainingPages } from "./navigation.js";
+import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
 import { spawn } from "node:child_process";
@@ -10,7 +13,7 @@ import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import { botBaseUrl, containerName, docker, machineOf, mayControlProcesses } from "../linux.js";
 import type { Attachment, Engine, EngineRuntime, EngineStatus } from "../shared.js";
-import { bots, clip, rows, type BotRecord } from "../store.js";
+import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { noteSubscription, record } from "../usage.js";
 import { activity, Caption, expireEngineApprovals, interrupt, StreamingRow, type Turn } from "./loop.js";
 import { sessionLost } from "./session-rebuild.js";
@@ -25,6 +28,7 @@ import { claudeLimitFrom, claudeLimitFromText, codexLimitFrom, noteEngineLimit, 
 import { CODEX_TOOLS_MISSING, claudeErrorText, claudeFailureClass, claudeSessionMissing, claudeTurnTokens, sklubotToolsMissing } from "./engine-failure.js";
 import type { FailureClass } from "../failuretypes.js";
 import { prepareMeaningRecall } from "./semanticrecall.js";
+import { acpTurn, ACP_AGENTS, type AcpLaunch } from "./acpengine.js"; // external ACP agents (acpengine.ts)
 import { callSignal, EngineGone, setEngineSampler, SwitchModel, watchExec, watchOutput, watchProgress, watchTool, watchToolsDone, watchWait, type EngineSample } from "./watch.js";
 
 /**
@@ -38,8 +42,8 @@ import { callSignal, EngineGone, setEngineSampler, SwitchModel, watchExec, watch
  * Codex 0.169.0) and their documentation: code.claude.com/docs/en/cli-reference and
  * developers.openai.com/codex/noninteractive.
  */
-export const isEngineRef = (ref: string | null | undefined): boolean => !!ref && /^(claude-code|codex):/.test(ref);
-export const engineOf = (ref: string): Engine => (ref.startsWith("codex:") ? "codex" : "claude-code");
+export const isEngineRef = (ref: string | null | undefined): boolean => !!ref && /^(claude-code|codex|acp):/.test(ref);
+export const engineOf = (ref: string): Engine => (ref.startsWith("codex:") ? "codex" : ref.startsWith("acp:") ? "acp" : "claude-code");
 const modelOf = (ref: string) => ref.slice(ref.indexOf(":") + 1);
 
 /**
@@ -72,7 +76,8 @@ export function engineModels() {
   if (computerKind() !== "linux") return [];
   const codex = new Set(config.codexModels);
   for (const c of codexCatalogs.values()) for (const m of c.models) codex.add(m);
-  return [...config.claudeCodeModels.map(claudeOption), ...[...codex].map(codexOption)];
+  const acp = Object.entries(ACP_AGENTS).map(([id, a]) => ({ ref: `acp:${id}`, provider: a.provider, model: id, kind: "subscription" as const, engine: "acp" as const }));
+  return [...config.claudeCodeModels.map(claudeOption), ...[...codex].map(codexOption), ...acp];
 }
 
 // ── The real model list of the subscription tools ───────────────────────────
@@ -199,12 +204,16 @@ function sessionScope(turn: Turn, engine: Engine): string {
   const caller = turn.engineCaller ?? (turn.origin === "api" || turn.origin === "member" ? turn.origin : "");
   return [engine, caller, turn.thread || ""].filter(Boolean).join(":");
 }
-const sessionOf = (botId: string, generation: number, engine: string) =>
+export const sessionOf = (botId: string, generation: number, engine: string) =>
   q.get<{ session_id: string }>("SELECT session_id FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine)?.session_id ?? null;
-const saveSession = (botId: string, generation: number, engine: string, id: string) =>
+export const saveSession = (botId: string, generation: number, engine: string, id: string) =>
   q.run("INSERT INTO engine_sessions (bot_id, generation, engine, session_id) VALUES (?, ?, ?, ?) ON CONFLICT(bot_id, generation, engine) DO UPDATE SET session_id = excluded.session_id", botId, generation, engine, id);
-const dropSession = (botId: string, generation: number, engine: string) =>
+export const dropSession = (botId: string, generation: number, engine: string) =>
   q.run("DELETE FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine);
+/** The session scope of an ACP agent (acpengine.ts): per agent, so two agents never share a saved session id. */
+export function acpSessionScope(turn: Turn, agentId: string): string {
+  return `${sessionScope(turn, "acp")}:${agentId}`;
+}
 
 // ── Talking to the bot's computer ────────────────────────────────────────────
 /**
@@ -216,6 +225,8 @@ export interface EngineHost {
   ensure(bot: BotRecord): Promise<void>;
   writeFile(botId: string, path: string, content: string, encoding?: "base64"): Promise<void>;
   exec(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, input: string, signal: AbortSignal, onLine: (line: string) => void): Promise<{ code: number | null; stderr: string }>;
+  /** An interactive process in the computer (ACP agents): stdin stays open, lines are written and read back. Optional: a host without it cannot run ACP agents. */
+  spawnInteractive?(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): { write(text: string): void; close(): void; done: Promise<{ code: number | null; stderr: string }> };
   /** Stops every engine process on the computer (a stuck tool, a helper it left behind). */
   kill(botId: string): Promise<void>;
   /** The screen check before a turn (B-2). Errors are the caller's to log. */
@@ -262,6 +273,7 @@ const dockerHost: EngineHost = {
     if (r.code !== 0) throw new Error(`could not prepare the bot's computer: ${r.stderr.trim().slice(0, 200)}`);
   },
   exec: (bot, args, env, cwd, input, signal, onLine) => runInComputer(bot, args, env, cwd, input, signal, onLine),
+  spawnInteractive: (bot, args, env, cwd, signal, onLine) => spawnInteractiveInComputer(bot, args, env, cwd, signal, onLine),
   kill: (botId) => killEngineProcesses(botId),
   ready: (bot) => screen.ready(bot.id, bot.userId),
   awake: (botId) => screen.isOpen(botId),
@@ -300,7 +312,7 @@ export function parseEngineSample(out: string): EngineSample | null {
 async function killEngineProcesses(botId: string) {
   // A shared computer driven by another bot right now: its tool is that bot's, not this one's (Part B).
   if (!mayControlProcesses(botId)) return;
-  await docker(["exec", containerName(botId), "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
+  await docker(["exec", containerName(botId), "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; pkill -TERM -f '^(node .*)?(opencode|gemini|copilot)( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; pkill -KILL -f '^(node .*)?(opencode|gemini|copilot)( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
 }
 let host: EngineHost = dockerHost;
 /** How the turn watch looks at a running tool's process: through the computer this file talks to. */
@@ -420,6 +432,7 @@ function activityOf(name: string, server: string | null, turn: Turn) {
 type StepStatus = "running" | "done" | "error" | "waiting" | "denied";
 /** A tool row of the running engine turn, waiting to be matched with the call our tool endpoint receives (B-3). */
 export interface EngineStep {
+  waited?: boolean;
   seq: number; callId: string; name: string; claimed: boolean; done: boolean;
   /** What our side knew about the call when it ended (status and summary); it wins over a guess from the raw output. */
   declared: { status: StepStatus; summary?: string } | null;
@@ -451,6 +464,7 @@ export function markStep(botId: string, step: EngineStep | null, status: StepSta
   if (!step) return;
   const turn = runningTurns.get(botId);
   if (!turn) return;
+  if (status === "waiting") step.waited = true;
   if (status === "done" || status === "error" || status === "denied") step.declared = { status, summary };
   const row = rows.get(turn.bot.id, turn.generation, step.seq);
   if (row?.body.kind === "step") rows.rewrite(turn.bot, turn.generation, step.seq, { ...row.body, status, summary: summary !== undefined ? clip(summary, 200) : row.body.summary });
@@ -483,6 +497,8 @@ const TOOL_NOISE: RegExp[] = [/skills? context budget/i, /^falling back from web
 /** Turns the tool's own events into chat rows: streamed replies, steps, the thinking caption and the step counter. */
 class Transcript {
   awaitingReport = false;
+  sessionSeen = "";
+  foreignTool = false;
   readonly stream: StreamingRow;
   readonly caption: Caption;
   readonly steps: EngineStep[] = [];
@@ -512,6 +528,7 @@ class Transcript {
     if (this.steps.some((x) => x.callId === id)) return;
     this.endMessage();
     const { name, server } = normalizeToolName(this.turn, raw);
+    if (server) this.foreignTool = true;
     this.awaitingReport = name !== "stay_quiet";
     const short: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(args ?? {})) short[k] = typeof v === "string" ? clip(v, 400) : v;
@@ -641,6 +658,48 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
   return new Promise((resolve) => child.on("close", (code) => { signal.removeEventListener("abort", stop); if (escalate) clearTimeout(escalate); if (buffer.trim()) { try { onLine(buffer.trim()); } catch { /* ignore */ } } resolve({ code, stderr }); }));
 }
 
+/**
+ * The interactive sibling of runInComputer (ACP agents): same docker exec, same stop escalation, but
+ * stdin stays open so the caller can hold a JSON-RPC conversation (write lines, read lines back) until
+ * it closes the process itself. The secret env file mechanism is not needed here (no per-turn secret is
+ * passed by environment; the MCP token travels inside the session/new params, over the bot's own socket).
+ */
+function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): AcpLaunch {
+  const name = containerName(bot.id);
+  const envArgs = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
+  const child = spawn("docker", ["exec", "-i", "-w", cwd, ...envArgs, name, "sh", "-c", ENGINE_WRAPPER, "sh", ...args], { stdio: ["pipe", "pipe", "pipe"] });
+  let escalate: NodeJS.Timeout | null = null;
+  const stop = () => {
+    void docker(["exec", name, "sh", "-c", "kill -INT $(cat /tmp/sklubot-engine.pid) 2>/dev/null"], { timeoutMs: 10_000 });
+    const quick = signal.reason instanceof EngineGone || signal.reason instanceof SwitchModel || signal.reason instanceof EngineFinished || signal.reason instanceof EngineToolsMissing;
+    escalate = setTimeout(() => { void killEngineProcesses(bot.id).finally(() => { if (child.exitCode === null) child.kill("SIGKILL"); }); }, quick ? 1000 : ENGINE_KILL_GRACE_MS);
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  let buffer = "", stderr = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    buffer += chunk.toString("utf8");
+    let nl: number;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (line) { try { onLine(line); } catch (err) { console.error("[acp line]", err); } }
+    }
+  });
+  child.stderr.on("data", (c: Buffer) => { stderr = (stderr + c.toString("utf8")).slice(-4000); });
+  child.stdin.on("error", () => {});
+  const done = new Promise<{ code: number | null; stderr: string }>((resolve) => child.on("close", (code) => {
+    signal.removeEventListener("abort", stop);
+    if (escalate) clearTimeout(escalate);
+    if (buffer.trim()) { try { onLine(buffer.trim()); } catch { /* ignore */ } }
+    resolve({ code, stderr });
+  }));
+  return {
+    write: (text) => { try { child.stdin.write(text); } catch { /* the process is gone */ } },
+    close: () => { try { child.stdin.end(); } catch { /* already closed */ } },
+    done,
+  };
+}
+
 /** Where a turn's secret variables wait for the wrapper (mode 600, removed as soon as read). */
 export const SECRET_ENV_FILE = "/root/.sklubot/turn-secrets.env";
 /** Writes the pid down (for "stop"), loads and deletes the secret variables if any, then runs the tool. */
@@ -733,7 +792,7 @@ export async function withEngineLock<T>(bot: BotRecord, waitMs: number, fn: () =
   }
 }
 
-async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void): Promise<EngineOutcome> {
+async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[], ready: () => void, follow = ""): Promise<EngineOutcome> {
   const { bot } = turn;
   // B-2: before the message goes to the engine, the screen must be ready (computer up, look applied, the bot's own
   // browser answering). Otherwise a tool that finds no browser may start one of its own, out of the user's sight.
@@ -745,7 +804,7 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   const noFetch = engine === "claude-code" && await browserReadyFor(browserAvailable(), host.browserAnswers ? () => host.browserAnswers!(bot) : undefined);
   const files = await desktopAttachmentNotes(bot.id, attachments, (dest, data) => host.writeFile(bot.id, dest, data, "base64"));
   await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
-  const system = buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
+  const system = buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine: engine === "acp" ? undefined : engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
   await writeFile(bot.id, "/root/.sklubot/engine-prompt.md", system);
   const t = new Transcript(turn);
   runningTurns.set(bot.id, turn);
@@ -754,8 +813,17 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   let threw = false;
   ready();
   try {
-    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch));
-    else await codexTurn(turn, t, prompt + files, system, token);
+    if (follow && (sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) !== follow || !canFollowThrough(turn, []))) {
+      noteMissingReport(turn);
+      return { failure: "", steps: [] };
+    }
+    if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch), !!follow);
+    else if (engine === "acp") await acpTurn(turn, t, prompt + files, system, token, acpLaunchFor(turn), {
+      of: () => sessionOf(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+      save: (id) => saveSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model)), id),
+      drop: () => dropSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+    });
+    else await codexTurn(turn, t, prompt + files, system, token, !!follow);
   } catch (err) { threw = true; throw err; } finally {
     revokeEngineToken(bot.id);
     runningTurns.delete(bot.id);
@@ -769,8 +837,29 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
     else noteRuntime(bot.id, "ready");
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
-  if (!t.fatal && !t.switched && !turn.signal.aborted && t.awaitingReport && needsWorkReport(turn)) {
-    noteMissingReport(turn);
+  if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
+    const absent = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
+      ? await missingDeliveries(bot, turn.lastText) : [];
+    const missingPages = remainingPages(turn).length > 0;
+    const missingEvidence = (absent.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
+    const unfinished = missingEvidence || t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
+      unfinishedReply(turn.lastText, !!t.steps.length);
+    if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
+        t.sessionSeen === sessionOf(bot.id, turn.generation, sessionScope(turn, engine)) && canFollowThrough(turn, t.steps)) {
+      // The lock, cancellation signal, budget and original queue entry stay in force.
+      // A fresh transcript avoids collisions when a CLI reuses its item IDs.
+      turn.lastText = "";
+      turn.spoke = false;
+      const delivery = absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "";
+      const next = await engineTurnOn(turn, finishWorkPrompt + readInstructions(turn) + delivery, [], () => {}, t.sessionSeen);
+      return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
+    }
+    if (absent.length && !turn.signal.aborted) {
+      turn.missingReport = true;
+      turn.lastText = "";
+      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent }) }, turn.thread);
+    } else if (missingPages) checkReadReport(turn);
+    else if (unfinished) noteMissingReport(turn);
   }
   return { failure: t.fatal ? t.lastFailure || "the tool failed" : "", steps: t.steps.map((s) => s.seq), ...(t.switched ? { switched: true } : {}), ...(t.limited ? { limited: t.limited } : {}), ...(t.fatal && t.failureClass ? { failureClass: t.failureClass } : {}) };
 }
@@ -799,6 +888,17 @@ async function watchedExec(turn: Turn, t: Transcript, args: string[], env: Recor
     watchExec(bot.id, false);
     if (!turn.signal.aborted && signal.aborted && signal.reason instanceof SwitchModel) t.switched = true;
   }
+}
+
+/** The launcher an ACP turn uses: the host's interactive spawn, watched like any engine process. */
+function acpLaunchFor(turn: Turn): (args: string[], env: Record<string, string>, onLine: (line: string) => void) => AcpLaunch | null {
+  return (args, env, onLine) => {
+    if (!host.spawnInteractive) return null;
+    setEngineSampler(sampleEngine);
+    watchExec(turn.bot.id, true);
+    const h = host.spawnInteractive(turn.bot, args, env, "/root/files", callSignal(turn.bot.id, turn.signal), onLine);
+    return { write: h.write, close: h.close, done: h.done.finally(() => watchExec(turn.bot.id, false)) };
+  };
 }
 
 /**
@@ -852,7 +952,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
         t.stopRun?.();
         return;
       }
-      if (e.session_id) saveSession(bot.id, turn.generation, scope, e.session_id);
+      if (e.session_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.session_id);
     } else if (e.type === "stream_event") {
       const d = e.event?.delta;
       if (e.parent_tool_use_id) return; // a helper's own words stay inside its step
@@ -962,7 +1062,7 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     if (typeof e.type === "string" && e.type.startsWith("item.")) watchOutput(bot.id);
     // Anything beyond the thread's start means the turn already did or said something: it is never run a second time.
     if (e.type !== "thread.started" && e.type !== "turn.started" && e.type !== "turn.failed" && e.type !== "error") produced = true;
-    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, e.thread_id);
+    if (e.type === "thread.started" && e.thread_id) saveSession(bot.id, turn.generation, scope, t.sessionSeen = e.thread_id);
     else if (e.type === "item.started" && it) {
       if (it.type === "command_execution") t.stepStart(it.id, "command_execution", { command: it.command });
       else if (it.type === "mcp_tool_call") t.stepStart(it.id, `mcp__${it.server}__${it.tool}`, it.arguments ?? {});
@@ -1082,6 +1182,7 @@ export async function engineStatus(bot: BotRecord, only?: Engine): Promise<Engin
 
 /** Opens a terminal on the bot's screen running the provider's sign-in; its page opens in the bot's browser. */
 export async function engineLogin(bot: BotRecord, engine: Engine) {
+  if (engine === "acp") throw new Error(tr(users.localeOf(bot.userId), "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login)."));
   if (engine === "codex" && personalEnabled(bot.userId)) {
     (await import("../personalsignin.js")).startPersonalLogin(bot);
     return;
@@ -1095,6 +1196,7 @@ export async function engineLogin(bot: BotRecord, engine: Engine) {
 }
 
 export async function engineLogout(bot: BotRecord, engine: Engine) {
+  if (engine === "acp") throw new Error(tr(users.localeOf(bot.userId), "ACP agents sign out with their own command in the bot's computer."));
   if (engine === "codex" && personalActive(bot.userId)) throw new Error("Manage the shared ChatGPT connection in Settings → Models.");
   await ensureComputer(bot);
   await docker(["exec", containerName(bot.id), "sh", "-c", engine === "codex" ? "codex logout" : "claude auth logout"], { timeoutMs: 30_000 });

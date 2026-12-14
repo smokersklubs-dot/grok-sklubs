@@ -18,6 +18,8 @@ export function channelsFixture(o: FixtureOptions, empty: boolean): BotChannels 
       discord: { connected: false, botUser: null, linked: false, linkCode: null, online: false, error: null, inviteUrl: null },
       matrix: { connected: false, homeserver: null, botUser: null, linked: false, linkCode: null, online: false, error: null },
       signal: { connected: false, service: null, number: null, linked: false, linkCode: null, online: false, error: null },
+      whatsapp: { connected: false, number: null, linked: false, linkCode: null, online: false, qrSvg: null, error: null },
+      imessage: { connected: false, service: null, linked: false, linkCode: null, online: false, error: null },
       imap: { connected: false, host: null, port: null, username: null, mailbox: null, allowedSenders: [], autoReply: false, everyMinutes: 5, lastCheckAt: null, error: null, held: [] },
       contacts: [],
       groups: [],
@@ -29,6 +31,8 @@ export function channelsFixture(o: FixtureOptions, empty: boolean): BotChannels 
     discord: { connected: true, botUser: "Juno#4821", linked: false, linkCode: "K7PX3MQA", online: true, error: null, inviteUrl: "https://discord.com/oauth2/authorize?client_id=800000000000000001&scope=bot" },
     matrix: { connected: true, homeserver: "https://matrix-client.matrix.org", botUser: "@juno-bot:matrix.org", linked: true, linkCode: null, online: true, error: null },
     signal: { connected: true, service: "http://signal-api:8080", number: "+33600000001", linked: false, linkCode: "R6TW2HNQ", online: true, error: null },
+    whatsapp: { connected: true, number: "33600000001", linked: true, linkCode: null, online: true, qrSvg: null, error: null },
+    imessage: { connected: true, service: "https://my-mac.example.com", linked: true, linkCode: null, online: true, error: null },
     imap: {
       connected: true, host: "imap.exemple.fr", port: 993, username: "contact@atelier.example", mailbox: "INBOX", allowedSenders: ["camille@atelier.example", "@partenaire.example"], autoReply: true, everyMinutes: 5,
       lastCheckAt: NOW - 3 * MIN, error: null, held: [{ from: long("Nadia Benali <nadia@fournisseur.example>"), subject: fr ? "Devis pour la commande de mars" : "Quote for the March order", at: NOW - 40 * MIN }],

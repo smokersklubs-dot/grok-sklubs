@@ -4,6 +4,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Linking, Modal, ScrollView, Switch, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { checkHealth, serverBuildLabel } from "../api/client";
 import { Logo } from "../components/Character";
@@ -58,6 +60,7 @@ export function SettingsScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const user = useStore((s) => s.user);
   const origin = useStore((s) => s.origin);
   const prefs = usePrefs();
@@ -106,7 +109,7 @@ export function SettingsScreen() {
   const [serverBuild, setServerBuild] = useState<string | null>(null);
   useEffect(() => { if (origin) void checkHealth(origin).then((r) => setServerBuild(r.ok && r.build ? serverBuildLabel(r.build) : null)); }, [origin]);
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 10, paddingHorizontal: 16, paddingBottom: 32 }}>
       <Text accessibilityRole="header" style={[text.h1, { color: c.text, marginBottom: 4 }]}>{t("settings.title")}</Text>
 

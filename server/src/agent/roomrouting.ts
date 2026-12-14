@@ -1,3 +1,4 @@
+import { conceptIndex } from "./workterms.js";
 import { apiProviders } from "../apimodels.js"; import { localize } from "../lang/index.js"; import { languageName } from "../clientshared/locales.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
@@ -105,17 +106,31 @@ export function namedIn(text: string, list: BotRecord[]): BotRecord | null {
   return hit.length === 1 ? hit[0] : null;
 }
 
+// Distinct professional concepts only. No credit for repetition, translations
+// of one term, or two weak prefixes. Short acronyms count only in this pass.
+const workIndex = conceptIndex(w => w);
+const topics = (s: string) => new Set(fold(s).split(/[^a-z0-9]+/).flatMap(w => workIndex.get(w) ?? []));
+
 /** The keyword pass: a role word counts 3, a description or skill word 1; a clear winner needs ≥ 3 and a 2-point lead. */
 export function keywordPick(text: string, list: BotRecord[]): BotRecord | null {
   const msg = words(text);
   if (!msg.length || list.length < 2) return null;
+  const concepts = topics(text);
   const scored = list.map((b) => {
-    const role = words(b.label), rest = words(skillLine(b));
+    const line = skillLine(b);
+    const role = words(b.label), rest = words(line);
     let n = 0;
     for (const w of msg) n += role.some((k) => close(w, k)) ? 3 : rest.some((k) => close(w, k)) ? 1 : 0;
-    return { b, n };
+    const expertise = topics(b.label + " " + line);
+    const overlap = [...concepts].filter(k => expertise.has(k)).length;
+    return { b, n, overlap };
   }).sort((x, y) => y.n - x.n);
-  return scored[0].n >= 3 && scored[0].n - (scored[1]?.n ?? 0) >= 2 ? scored[0].b : null;
+  if (scored[0].n >= 3 && scored[0].n - scored[1].n >= 2) return scored[0].b;
+  if (scored[0].n >= 3 || concepts.size < 2) return null;
+  scored.sort((x, y) => y.overlap - x.overlap);
+  const [best, runnerUp] = scored;
+  return best.overlap >= 2 && best.overlap - runnerUp.overlap >= 2 &&
+    scored.every(other => other.n <= best.n) ? best.b : null;
 }
 
 const TASK = /\b(peux[- ]tu|pourrais[- ]tu|tu peux|fais|fait|prepare|prepares|ecris|redige|envoie|cree|organise|calcule|analyse|planifie|trouve|verifie|corrige|resume|traduis|can you|could you|please|prepare|write|draft|send|create|make|build|organi[sz]e|calculate|analy[sz]e|plan|find|check|fix|summari[sz]e|translate)\b/;

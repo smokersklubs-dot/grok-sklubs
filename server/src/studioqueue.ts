@@ -58,9 +58,16 @@ const coverOf = (item: RenderJob) => {
   const cover = item.cover ? (JSON.parse(item.cover) as Attachment) : undefined;
   return cover && attachmentAt(item.bot, cover.path) ? cover : undefined;
 };
+// Do not return a stale success after a desktop cleanup or a truncated copy.
+// Check metadata here, never read up to a gigabyte on the event loop.
+function exportStillPresent(bot: string, file?: Attachment): file is Attachment {
+  if (!file || !file.size) return false;
+  const current = attachmentAt(bot, file.path);
+  return current?.path === file.path && current.size === file.size && current.mime === file.mime;
+}
 export function exportStatus(item: RenderJob) {
   const file = item.file ? (JSON.parse(item.file) as Attachment) : undefined;
-  if (item.state === "ready" && file && !attachmentAt(item.bot, file.path)) {
+  if (item.state === "ready" && !exportStillPresent(item.bot, file)) {
     return {
       id: item.id,
       narration: !!item.narration,
@@ -69,7 +76,7 @@ export function exportStatus(item: RenderJob) {
       file: undefined,
       cover: undefined,
       error:
-        tr(item.locale, "The file was removed. You can render it again."),
+        tr(item.locale, "The export is missing or has changed. You can render it again."),
       ...progressOf(item),
     };
   }
@@ -133,7 +140,7 @@ export function enqueueExport(
       old &&
       (old.state === "queued" ||
         old.state === "working" ||
-        (old.state === "ready" && old.file && attachmentAt(bot.id, JSON.parse(old.file).path)))
+        (old.state === "ready" && old.file && exportStillPresent(bot.id, JSON.parse(old.file))))
     )
       return exportStatus(old);
     const count = q.get<{ n: number }>(

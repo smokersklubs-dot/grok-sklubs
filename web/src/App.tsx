@@ -3,11 +3,11 @@ import { WorkflowStudio } from "./components/WorkflowStudio";
 import { SocialStudio } from "./components/SocialStudio";
 import { DesignStudio } from "./components/design/DesignStudio";
 import { DeveloperStudio } from "./components/DeveloperStudio";
-import { KnowledgeDestination, AppsDestination } from "./components/NativeResourceDestinations";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useWorkRoute } from "./lib/workRoute";
 import { useT } from "./i18n";
 import { api, errText } from "./api";
 import { applyTheme, useStore, type Toast } from "./store";
@@ -29,7 +29,7 @@ import { Sidebar } from "./components/Sidebar";
 import { PhoneBar } from "./components/DestinationNav";
 import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
-import { TasksView } from "./components/TasksView"; import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
+import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
 import { TodayView } from "./components/TodayView";
 import { HomeView } from "./components/HomeView";
 import { SurveillanceView } from "./components/SurveillanceView";
@@ -135,15 +135,22 @@ function ToastView({ toast }: { toast: Toast | null }) {
   );
 }
 
-// Explicit build-time qualification switch. Off in the existing release build until owner receipts pass.
-// This never enables fixture data, and does not change server authorization.
-const PIXEL_CLOSE_CANDIDATE = import.meta.env.VITE_FIN03_PIXEL_CLOSE_CANDIDATE === "1";
+// The finished Pixel Close screens are the release screens (owner's decision, 13 Dec 2026). They used to need a
+// build flag that no release build set: Connaissances and Applications then showed placeholder panels and Agents
+// showed the Centre de commandement.
 const PixelAppsView = lazy(() => import("./components/AppsView").then(m => ({ default: m.AppsView })));
 const PixelKnowledgeView = lazy(() => import("./components/KnowledgeView").then(m => ({ default: m.KnowledgeView })));
+// Missions is the full screen of the owner's mockup 04 (KPIs, state tabs, overview, load per agent, deadlines); it opens a
+// mission's page itself. The agents' long jobs stay in Accueil → Pilotage (CommandView).
+const PixelMissionsView = lazy(() => import("./components/MissionsView").then(m => ({ default: m.MissionsView })));
+const CreationPage = lazy(() => import("./components/CreationPage").then(m => ({ default: m.CreationPage })));
 const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => ({ default: m.AgentsView })));
 
 function Shell() {
   const view = useStore((s) => s.view);
+  // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
+  const openCreationId = useWorkRoute((w) => w.creation);
+  const openVersionId = useWorkRoute((w) => w.version);
   const hasBot = useStore((s) => !!(s.selectedId && s.bots[s.selectedId]));
   const detailsOpen = useStore((s) => s.detailsOpen);
   const modal = useStore((s) => s.modal);
@@ -180,7 +187,7 @@ function Shell() {
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : <KnowledgeDestination />) : view === "apps" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : <AppsDestination />) : view === "agents" ? (PIXEL_CLOSE_CANDIDATE ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : <CommandView />) : view === "tasks" ? <TasksView /> : view === "inbox" ? <InboxView /> : view === "docs" ? <LiveDocsView /> : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <LiveDocsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />

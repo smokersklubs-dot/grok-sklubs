@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { studioCollection } from "./studiocollection.js";
 import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
 import { randomUUID } from "node:crypto";
@@ -9,7 +11,7 @@ import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
-import { clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
+import { clipBlends, clipShapes, clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
@@ -187,8 +189,12 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captions ? { captions: input.captions.map(({ start, end, text }: StudioCaption) => ({ start, end, text: text.trim() })) } : {}),
     ...(input.clips?.length ? { clips: input.clips.map((c: StudioClip) => ({
       id: c.id, kind: c.kind, name: c.name.trim(), path: c.path, start: c.start, inPoint: c.inPoint, outPoint: c.outPoint,
-      ...(c.kind === "audio" ? {volume: c.volume ?? 1} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
-        ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity }) => ({ t, ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
+      ...(c.kind === "audio" ? {volume: c.volume ?? 1,
+        ...(c.levels ? { levels: c.levels.map(({ t, gain }) => ({ t, gain })) } : {})} : {x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, ...(c.fit ? { fit: c.fit } : {}), ...(c.shape ? { shape: c.shape } : {}),
+        ...(c.blend ? { blend: c.blend } : {}), ...(c.rotation !== undefined ? { rotation: c.rotation } : {}),
+        ...(c.flipX ? { flipX: true as const } : {}), ...(c.flipY ? { flipY: true as const } : {}),
+        ...(c.crop ? { crop: { ...c.crop } } : {}), ...(c.chroma ? { chroma: { ...c.chroma } } : {}),
+        ...(c.keys ? { keys: c.keys.map(({ t, x, y, scale, opacity, rotation }) => ({ t, ...(rotation !== undefined ? { rotation } : {}), ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}),
           ...(scale !== undefined ? { scale } : {}), ...(opacity !== undefined ? { opacity } : {}) })) } : {})}),
       ...(c.off ? { off: true as const } : {}),
       ...(c.speed !== undefined ? { speed: c.speed } : {}),
@@ -279,6 +285,7 @@ export function storedStory(botId: string, path: string): StudioStory | null {
 }
 
 export function registerVideoStudio(api: Hono<any>) {
+  api.route("/studio-collection", studioCollection(join(config.dataDir, "studio-collection")));
   // Generate a preview only. Applying it is an ordinary undoable edit with versioned autosave.
   api.post("/bots/:id/video-studio/score", async c => {
     const user = c.get("user");
@@ -435,6 +442,14 @@ export const videoStudioTool: BuiltinTool = {
         clips: {type:"array", maxItems: MAX_CLIPS, description:"Independent overlapping tracks in back-to-front order. Visual clips use images or silent video. Use audio clips for music or overlapping recorded voices.", items:{
           type:"object", properties:{id:{type:"string"},kind:{enum:["visual","audio"]},name:{type:"string"},path:{type:"string"},
           start:{type:"number",description:"Timeline placement in seconds."},inPoint:{type:"number",description:"Source trim start in seconds."},outPoint:{type:"number",description:"Source trim end in seconds."},
+          levels:{type:"array", description:"Audio only. Linear volume automation at increasing source seconds t, gain 0 to 1 times the clip volume.",maxItems:32,
+            items:{type:"object",properties:{t:{type:"number"},gain:{type:"number"}},required:["t","gain"]}},
+          shape:{enum:[...clipShapes]},blend:{enum:[...clipBlends]},fit:{enum:["contain","cover"]},
+          rotation:{type:"number", minimum:-360, maximum:360},flipX:{enum:[true]},flipY:{enum:[true]},
+          crop:{type:"object", description:"Fractions to remove on the four edges before fitting. Leave at least 5% per axis.",
+            properties:{left:{type:"number"},top:{type:"number"},right:{type:"number"},bottom:{type:"number"}}, required:["left","top","right","bottom"]},
+          chroma:{type:"object",description:"Remove a background on a visual track. Color in #rrggbb, controls 0 to 1.",properties:{
+            color:{type:"string"},tolerance:{type:"number"},softness:{type:"number"},spill:{type:"number"}},required:["color","tolerance","softness","spill"]},
           x:{type:"number"},y:{type:"number"},scale:{type:"number"},opacity:{type:"number"},volume:{type:"number"}},
           required:["id","kind","name","path","start","inPoint","outPoint"]}},
         scenes: {
@@ -445,7 +460,7 @@ export const videoStudioTool: BuiltinTool = {
               text: { type: "string" },
               seconds: { type: "number" },
               style: { type: "string", enum: ["editorial", "draw", "diagram", "type", "capture"] },
-              technique: { type: "string", enum: [...studioTechniques], description: "Optional animation for this shot. The Studio renders it locally with the same timing in preview and export. Preserve it when revising other fields." },
+              technique: { type: "string", enum: [...studioTechniques], description: "Optional animation for this shot. For Amethyst or Améthyste shorts use amethyst, one short phrase per scene, aspect vertical unless specified. The Studio renders it locally with the same timing in preview and export. Preserve it when revising other fields." },
               speech: { type:"object", description:"A recorded line on the named speaker's own track, starting at the shot boundary.", properties:{speaker:{type:"string"}, text:{type:"string"}, voice:{type:"string"}, path:{type:"string",description:"Existing audio/ or uploads/ clip in this bot's library."}}, required:["speaker","text","voice","path"] },
               media: { type: "string", description: "Optional existing uploads/ image or clip." },
               ...montageSceneProperties,
@@ -474,7 +489,7 @@ export const videoStudioTool: BuiltinTool = {
       captionStyle: a.captionStyle ?? "editorial",
       mix: a.mix,
       motion: a.motion,
-      aspect: a.aspect || "wide",
+      aspect: a.aspect || (Array.isArray(montage.scenes) && montage.scenes[0]?.technique === "amethyst" ? "vertical" : "wide"),
       audio: a.audio ?? "",
       offset: 0,
       muted: false,

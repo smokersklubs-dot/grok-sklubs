@@ -6,9 +6,9 @@
 .wd-win {
   position: absolute; top: 84px; bottom: 20px; left: 0; right: 0; width: min(1360px, calc(100% - 48px)); margin: 0 auto;
   display: grid; grid-template-columns: 248px minmax(0, 1fr) 276px; isolation: isolate; overflow: hidden; border-radius: 22px;
-  transform: translateY(calc((1 - var(--rise)) * 74vh)) scale(calc(0.9 + 0.1 * var(--rise)));
+  transform: translateY(calc((1 - var(--rise)) * 50vh)) scale(calc(0.92 + 0.08 * var(--rise)));
   transform-origin: 50% 100%;
-  opacity: calc(min(1, var(--rise) * 1.6) * (1 - var(--fade)));
+  opacity: calc(min(1, 0.55 + var(--rise) * 1.6) * (1 - var(--fade)));
   clip-path: inset(calc(var(--fold) * (100% - 78px)) 0 0 0 round 22px);
   will-change: transform, opacity;
 }

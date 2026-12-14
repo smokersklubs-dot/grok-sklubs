@@ -153,7 +153,7 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 @keyframes studio-fade { from { opacity: 0; } }
 
 /* Phone: top bar, preview (about 42 % of the height), the timeline (scrolls under a fixed playhead), the bottom bar. */
-.studio-room.is-phone { position: relative; height: 100dvh; max-height: 100%; min-height: 30rem; overflow: hidden; }
+.studio-room.is-phone { position: relative; height: 100dvh; max-height: 100%; min-height: min(30rem, 100dvh); overflow: hidden; }
 .studio-room.is-phone > * { flex: none; }
 .studio-room.is-phone .studio-topbar { min-height: 3.25rem; padding: .3rem .35rem .3rem .4rem; gap: .25rem; }
 .studio-room.is-phone .studio-topbar-title { max-width: 100%; padding: 0 .4rem; font-size: .92rem; }
@@ -193,11 +193,11 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
   display: flex; align-items: stretch; gap: .1rem; padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--studio-line); background: #14181d;
 }
-.studio-phone-actions { flex: 1; min-width: 0; display: flex; mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent); gap: .1rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.studio-phone-actions { flex: 1; min-width: 0; display: flex; scroll-padding-inline: .5rem; gap: .1rem; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
 .studio-phone-actions::-webkit-scrollbar { display: none; }
 .studio-phone-actions button, .studio-phone-done {
   flex: 1 0 auto; min-width: 3.9rem; display: grid; justify-items: center; align-content: center; gap: .25rem; min-height: 3.5rem; padding: .25rem .45rem; border: 0;
-  border-radius: .65rem; background: transparent; color: var(--studio-ink); font: 600 .68rem/1.1 inherit; cursor: pointer; text-align: center; white-space: nowrap;
+  border-radius: .65rem; background: transparent; color: var(--studio-ink); font: inherit; font-size: .8125rem; font-weight: 550; line-height: 1.2; cursor: pointer; text-align: center; white-space: nowrap;
   transition: background-color .15s ease, transform .1s ease;
 }
 .studio-phone-actions button svg { color: #d7dde3; }
@@ -206,6 +206,10 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-phone-actions button.is-danger svg, .studio-phone-actions button.is-danger { color: #ff9fb3; }
 .studio-phone-actions button:focus-visible, .studio-phone-done:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
 .studio-phone-done { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; background: var(--studio-accent); color: var(--studio-accent-ink); }
+.studio-phone-back { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; border: 0; border-radius: .65rem; background: var(--studio-softer); color: var(--studio-ink); display: grid; place-items: center; cursor: pointer; }
+.studio-phone-back svg { transform: rotate(90deg); }
+.studio-phone-back:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.studio-phone-bar.is-group { animation: studio-rise .18s var(--studio-ease); }
 .studio-phone-bar.is-context { animation: studio-rise .18s var(--studio-ease); }
 @keyframes studio-rise { from { transform: translateY(8px); opacity: .4; } }
 
@@ -245,3 +249,58 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
   position: absolute; top: calc(100% + .35rem); right: 0; z-index: 60; display: flex; align-items: center; gap: .5rem; width: max-content; max-width: 16rem;
   padding: .7rem .8rem; border: 1px solid var(--studio-line); border-radius: .75rem; background: #1d232b; box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
 }
+
+/* Short viewports use the phone controls, including when the window is wider
+   than a portrait tablet. Keep the two scrollable surfaces independent. */
+.studio-room.is-phone.is-landscape {
+  display: grid;
+  grid-template-columns: minmax(312px, 41%) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  min-height: 0;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.studio-room.is-phone.is-max {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.studio-room.is-landscape > * { grid-column: 1 / -1; min-width: 0; }
+.studio-room.is-landscape > .studio-topbar { grid-row: 1; }
+.studio-room.is-landscape > .studio-viewer { grid-area: 3 / 1; align-self: stretch; }
+.studio-room.is-landscape > .studio-timeline { grid-area: 3 / 2; border-inline-start: 1px solid var(--studio-line); }
+.studio-room.is-landscape > .studio-phone-bar { grid-row: 4; }
+.studio-room.is-landscape > .studio-sheet { grid-column: 2; top: 0; border-radius: 0; }
+.studio-room.is-landscape .studio-phone-actions button {
+  min-height: 44px;
+  padding-block: 4px;
+  gap: 2px;
+}
+.studio-room.is-landscape .studio-menu-list { max-height: 55dvh; overflow-y: auto; }
+.studio-room .studio-phone-actions button:last-child { padding-inline-end: 1rem; }
+.studio-room .studio-sheet-body { overscroll-behavior: contain; }
+.studio-room :is(.studio-sheet, .studio-pane, .studio-bin-pane[role=tabpanel]) .studio-bin-head h3 { display: none; }
+.studio-room :is(.studio-sheet, .studio-pane, .studio-bin-pane[role=tabpanel]) .studio-bin-head:has(h3:only-child) { display: none; }
+.studio-room .studio-inspector .studio-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.studio-room .studio-inspector .studio-tabs button { white-space: normal; padding-inline: .3rem; overflow-wrap: anywhere; }
+.studio-room .studio-inspector .studio-tabs:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.studio-room .studio-inspector .studio-tabs:has(> :nth-child(5):last-child) button { grid-column: span 2; }
+.studio-room .studio-inspector .studio-tabs:has(> :nth-child(5):last-child) button:nth-child(n+4) { grid-column: span 3; }
+@media (any-pointer: coarse) {
+  .studio-room .studio-sheet-body :is(input:not([type=range],[type=checkbox],[type=radio]), textarea, select) { font-size: 16px; }
+  .studio-room .studio-inspector .studio-tabs button { padding-inline: .55rem; }
+}
+@media (max-height: 470px) {
+  .studio-room.is-phone:not(.is-landscape) .studio-sheet { top: 0; }
+}
+
+/* Ghost lanes of the phone timeline: « Add a sound » / « Add text » where a track does not exist yet. */
+.studio-lane-ghost { display: flex; align-items: center; background-image: none; }
+.studio-lane-label.is-ghost { opacity: .55; }
+.studio-ghost-add { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }
+
+/* A capability the studio does not have: plain text with its reason, never a button. */
+.studio-unavailable { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,.28); font-size: .74rem; line-height: 1.35; opacity: .8; }
+.studio-unavailable strong { font-weight: 600; }

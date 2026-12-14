@@ -8,11 +8,13 @@ import { drawLayers } from "./studioLayers.ts";
 import { applyEffects } from "./studioEffects.ts";
 import { compositeStylized, isStylized } from "./studioStylized.ts";
 import { drawWordCaptions } from "./studioWordCaptions.ts";
+import { frameClip, keyBackground } from "./studioComposite.ts";
 import { zoomAt } from "./studioClipZoom.ts";
 import type { StudioTechnique } from "../../../server/src/studiotechniques";
 import type { StudioCaption } from "../../../server/src/studiocaptions";
 import type { StudioMotion } from "../../../server/src/studiomotion";
 import type { StudioShotPresets, StudioLook } from "../../../server/src/studiopresets";
+import { posterTitle } from "./studioAmethyst.ts";
 import { drawTechnique, kineticTitle, techniqueColors, techniqueLabels } from "./studioTechniques.ts";
 import { applyLook, compositeTransition, drawCamera, drawKineticTitle, ease, exitAlpha, scrim, seedOf, surface, trackAt, transitionAt, validBeatList, validLookId, validPresets } from "./studioPresets.ts";
 
@@ -232,37 +234,47 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
     if (c.kind !== "visual" || c.off || time < c.start || time >= c.start + clipLength(c)) continue;
     const el = assets.get("clip:" + c.id);
     if (!el) continue;
-    const iw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
-    const ih = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
-    if (!iw || !ih) continue;
+    const sw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
+    const sh = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
+    if (!sw || !sh) continue;
+    const sx = sw * (c.crop?.left ?? 0), sy = sh * (c.crop?.top ?? 0);
+    const iw = sw - sx - sw * (c.crop?.right ?? 0), ih = sh - sy - sh * (c.crop?.bottom ?? 0);
     const at = sourceAt(c, time);
     const pose = clipPose(c, at);
     const fit = (c.fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih)) * pose.scale;
     const dw = iw * fit, dh = ih * fit, dx = (w - dw) * pose.x, dy = (h - dh) * pose.y;
     // A layer with looks is drawn on its own surface first, then changed, then laid on the picture.
-    const own = c.effects?.length ? surface("clip-fx", w, h) : null;
+    const own = c.effects?.length || c.chroma ? surface("clip-fx", w, h) : null;
     const target = own ? own.ctx : ctx;
     target.save();
-    if (!own) target.globalAlpha = pose.opacity;
-    const zoom = c.zoom ? zoomAt(c.zoom, at) : null;
-    if (c.shape === "circle") {
-      // A round layer: the largest circle in its rectangle (the picture keeps its size and is cut around).
-      target.beginPath();
-      target.arc(dx + dw / 2, dy + dh / 2, Math.min(dw, dh) / 2, 0, Math.PI * 2);
-      target.clip();
+    if (!own) {
+      target.globalAlpha = pose.opacity;
+      if (c.blend) target.globalCompositeOperation = c.blend;
     }
+    frameClip(target, c, pose.rotation, dx, dy, dw, dh);
+    const zoom = c.zoom ? zoomAt(c.zoom, at) : null;
     if (zoom && zoom.scale > 1.0001) {
       // A punch-in stays inside the layer's own rectangle and keeps its centre point where it was.
-      const vx = Math.max(0, dx), vy = Math.max(0, dy);
       target.beginPath();
-      target.rect(vx, vy, Math.min(w, dx + dw) - vx, Math.min(h, dy + dh) - vy);
+      target.rect(dx, dy, dw, dh);
       target.clip();
-      target.drawImage(el, dx + dw * zoom.x * (1 - zoom.scale), dy + dh * zoom.y * (1 - zoom.scale), dw * zoom.scale, dh * zoom.scale);
-    } else target.drawImage(el, dx, dy, dw, dh);
+      target.drawImage(el, sx, sy, iw, ih, dx + dw * zoom.x * (1 - zoom.scale), dy + dh * zoom.y * (1 - zoom.scale), dw * zoom.scale, dh * zoom.scale);
+    } else target.drawImage(el, sx, sy, iw, ih, dx, dy, dw, dh);
     target.restore();
     if (own) {
+      if (c.chroma) keyBackground(own.ctx, c.chroma, pose.rotation, dx, dy, dw, dh);
+      // A film-wide texture on the isolated layer must not fill a keyed hole.
+      const matte = c.effects?.length && (c.chroma || c.shape) ? surface("clip-matte", w, h) : null;
+      if (matte) matte.ctx.drawImage(own.canvas, 0, 0);
       applyEffects(own.ctx, c.effects, w, h, time);
+      if (matte) {
+        own.ctx.save();
+        own.ctx.globalCompositeOperation = "destination-in";
+        own.ctx.drawImage(matte.canvas, 0, 0);
+        own.ctx.restore();
+      }
       ctx.save();
+      if (c.blend) ctx.globalCompositeOperation = c.blend;
       ctx.globalAlpha = pose.opacity;
       ctx.drawImage(own.canvas, 0, 0);
       ctx.restore();
@@ -289,9 +301,9 @@ export function drawFrame(canvas: HTMLCanvasElement, story: Story, assets: Map<s
  * animation steps, a smooth glide between the steps around `t` (before the first and after the last, they hold).
  */
 export function clipPose(c: StudioClip, t: number) {
-  const pose = { x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1 };
+  const pose = { x: c.x ?? .5, y: c.y ?? .5, scale: c.scale ?? .5, opacity: c.opacity ?? 1, rotation: c.rotation ?? 0 };
   if (!c.keys?.length) return pose;
-  for (const p of ["x", "y", "scale", "opacity"] as const) {
+  for (const p of ["x", "y", "scale", "opacity", "rotation"] as const) {
     const keys = c.keys.filter(k => k[p] !== undefined);
     if (!keys.length) continue;
     const after = keys.findIndex(k => k.t > t);
@@ -320,7 +332,7 @@ function drawPicture(ctx: CanvasRenderingContext2D, story: Story, assets: Map<st
   ctx.fillRect(0, 0, w, h);
   const image = assets.get(scene.media);
   if (scene.technique) {
-    drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text);
+    drawTechnique(ctx, scene.technique, w, h, p, story.title + "/" + index + "/" + scene.text, image, !!scene.text, index);
   } else if (image && fullBleed(scene, image)) {
     const at = (scene.mediaIn ?? 0) + Math.min(local, scene.seconds), seed = seedOf(story.title + "/" + index);
     const split = followed(scene) ? scene.track!.split : undefined;
@@ -394,6 +406,10 @@ function drawTitle(ctx: CanvasRenderingContext2D, story: Story, assets: Map<stri
     p = Math.min(1, local / scene.seconds),
     pad = Math.round(w * 0.065);
   const font = Math.floor(Math.min(w * 0.07, h * 0.098));
+  if (scene.technique === "amethyst" && !scene.textStyle) {
+    posterTitle(ctx, scene.text, w, h, p, index, scene.seconds, fade, index === story.scenes.length - 1);
+    return;
+  }
   const photo = fullBleed(scene, assets.get(scene.media));
   if (photo && scene.text.trim() && scene.textStyle !== "lower-third") scrim(ctx, w, h, fade * exitAlpha(local, scene.seconds), story.captions?.length ? 0.35 : 0.5);
   if (scene.textStyle) {

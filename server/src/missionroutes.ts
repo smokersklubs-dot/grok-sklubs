@@ -15,8 +15,10 @@ import { tr } from "./i18n.js";
 import { fail, body, HttpError } from "./routeinput.js";
 import { emit } from "./bus.js";
 import { botAccess } from "./workspaces.js";
+import { pickCoordinatorBot } from "./workboardroles.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
+import { textAtDigest } from "./botfileops.js";
 import {
   CREATION_KINDS, CREATION_STATUSES, LINK_KINDS, MISSION_STATUSES, OPEN_MISSION_STATUSES, SOURCE_KINDS,
   type ConversationTarget, type CreationDetail, type CreationKind, type CreationStatus, type CreationSummary,
@@ -24,7 +26,7 @@ import {
   type VersionFile, type WorkEvent, type WorkLink,
 } from "./missiontypes.js";
 
-interface MissionRow {
+export interface MissionRow {
   id: string; user_id: string; created_by: string; title: string; goal: string; status: string;
   status_source: string; progress: number | null; progress_note: string; bot_id: string | null;
   helpers: string; budget_usd: number | null; deadline: number | null; approvals: string;
@@ -32,7 +34,7 @@ interface MissionRow {
   origin_thread: number | null; origin_seq: number | null; origin_ref: string;
   rev: number; created_at: number; updated_at: number; ended_at: number | null;
 }
-interface CreationRow {
+export interface CreationRow {
   id: string; bot_id: string; slug: string; title: string; stage: string; generation: number | null;
   seq: number | null; kind: string | null; status: string | null; mission_id: string | null;
   current_version_id: string | null; rev: number; created_by: string | null;
@@ -102,20 +104,20 @@ function talkableBot(user: UserRecord, botId: unknown): string {
 
 // ── Events (§6) ────────────────────────────────────────────────────────────────────────────────
 type WorkChange = "created" | "updated" | "status" | "progress" | "linked" | "decision" | "version";
-function emitWork(userIds: string[], object: "mission" | "creation", id: string, rev: number, change: WorkChange, versionId?: string): void {
+export function emitWork(userIds: string[], object: "mission" | "creation", id: string, rev: number, change: WorkChange, versionId?: string): void {
   const ev = { type: "work", object, id, rev, change, ...(versionId ? { versionId } : {}) };
   for (const u of new Set(userIds)) emit(u, ev as unknown as Parameters<typeof emit>[1]);
 }
-function recordEvent(objectKind: "mission" | "creation", objectId: string, rev: number, actor: UserRecord, kind: string, text: string, data: Record<string, unknown>, readers: string[]): void {
+export function recordEvent(objectKind: "mission" | "creation", objectId: string, rev: number, actor: { id: string; name: string; kind?: string }, kind: string, text: string, data: Record<string, unknown>, readers: string[]): void {
   q.run(
-    "INSERT INTO work_events (object_kind, object_id, rev, actor_kind, actor_id, actor_name, kind, text, data, at) VALUES (?, ?, ?, 'user', ?, ?, ?, ?, ?, ?)",
-    objectKind, objectId, rev, actor.id, actor.name, kind, text, JSON.stringify(data), now(),
+    "INSERT INTO work_events (object_kind, object_id, rev, actor_kind, actor_id, actor_name, kind, text, data, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    objectKind, objectId, rev, actor.kind ?? "user", actor.id, actor.name, kind, text, JSON.stringify(data), now(),
   );
   const change = (["created", "updated", "status", "progress", "linked", "decision", "version"] as const).find((x) => x === kind) ?? "updated";
   emitWork(readers, objectKind, objectId, rev, change, typeof data.versionId === "string" ? data.versionId : undefined);
 }
-const missionReaders = (m: MissionRow): string[] => [m.user_id, m.created_by];
-const creationReaders = (c: CreationRow): string[] => {
+export const missionReaders = (m: MissionRow): string[] => [m.user_id, m.created_by];
+export const creationReaders = (c: CreationRow): string[] => {
   const owner = bots.byId(c.bot_id)?.userId;
   return [owner ?? "", c.created_by ?? ""].filter(Boolean);
 };
@@ -155,7 +157,7 @@ function renderVersionFile(r: RenderRow): VersionFile {
 }
 const RENDER_KIND_TO_CREATION: Record<string, CreationKind> = { page: "page", image: "image", video: "video", file: "other" };
 
-function ensureCreationVersions(c: CreationRow): CreationRow {
+export function ensureCreationVersions(c: CreationRow): CreationRow {
   const renders = creations.renders(c.id);
   let current = c.current_version_id;
   let prev: string | null = null;
@@ -198,7 +200,7 @@ function decisionLinks(missionId: string): { link: LinkRow; status: string; tool
   }
   return out;
 }
-function missionSummary(m: MissionRow): MissionSummary {
+export function missionSummary(m: MissionRow): MissionSummary {
   const status = liveBoardStatus(m) ?? (m.status as MissionStatus);
   const decisions = decisionLinks(m.id);
   const pending = decisions.filter((d) => d.status === "pending").length;
@@ -241,7 +243,7 @@ function fileAvailable(c: CreationRow, f: VersionFile): boolean {
     return false;
   }
 }
-function versionOut(c: CreationRow, v: VersionRow): CreationVersion {
+export function versionOut(c: CreationRow, v: VersionRow): CreationVersion {
   const files = jsonArr<VersionFile>(v.files).map((f) => ({ ...f, available: fileAvailable(c, f) }));
   return {
     id: v.id, creationId: v.creation_id, n: v.n, baseVersionId: v.base_version_id,
@@ -251,7 +253,7 @@ function versionOut(c: CreationRow, v: VersionRow): CreationVersion {
     createdAt: v.created_at,
   };
 }
-function creationSummary(c: CreationRow): CreationSummary {
+export function creationSummary(c: CreationRow): CreationSummary {
   const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n", c.id);
   const current = versions.find((v) => v.id === c.current_version_id) ?? versions[versions.length - 1] ?? null;
   let cover: CreationSummary["cover"] = null;
@@ -270,7 +272,7 @@ function creationSummary(c: CreationRow): CreationSummary {
     stage: c.stage, cover, rev: c.rev, createdAt: c.created_at, updatedAt: c.updated_at,
   };
 }
-function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
+export function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
   const access = missionAccess(user.id, m);
   const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'mission' AND object_id = ? ORDER BY id", m.id).map(linkOut);
   const decisions = decisionLinks(m.id).map((d) => ({
@@ -282,7 +284,7 @@ function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
     .map((c) => creationSummary(ensureCreationVersions(c)));
   return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner } };
 }
-function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
+export function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
   const c = ensureCreationVersions(cIn);
   const access = creationAccess(user.id, c);
   const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", c.id).map((v) => versionOut(c, v));
@@ -293,7 +295,7 @@ function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
 
 // ── Validation helpers ─────────────────────────────────────────────────────────────────────────
 const str = (v: unknown, max: number): string => clip(typeof v === "string" ? v : "", max);
-function parseConstraints(user: UserRecord, v: unknown, base?: MissionRow): MissionSummary["constraints"] {
+export function parseConstraints(user: UserRecord, v: unknown, base?: MissionRow): MissionSummary["constraints"] {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const prev = base ? { budgetUsd: base.budget_usd, deadline: base.deadline, approvals: base.approvals === "ask_first" ? "ask_first" as const : "default" as const } : { budgetUsd: null, deadline: null, approvals: "default" as const };
   let budgetUsd = prev.budgetUsd;
@@ -338,6 +340,83 @@ function editableMission(user: UserRecord, id: string): MissionRow {
 }
 const TERMINAL: readonly MissionStatus[] = ["done", "failed", "cancelled"];
 
+export function insertMissionRow(m: MissionRow): void {
+  q.run(
+    `INSERT INTO missions (id, user_id, created_by, title, goal, status, status_source, progress, progress_note, bot_id, helpers, budget_usd, deadline, approvals, origin_kind, origin_bot_id, origin_generation, origin_thread, origin_seq, origin_ref, rev, created_at, updated_at, ended_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    m.id, m.user_id, m.created_by, m.title, m.goal, m.status, m.status_source, m.progress, m.progress_note, m.bot_id, m.helpers, m.budget_usd, m.deadline, m.approvals, m.origin_kind, m.origin_bot_id, m.origin_generation, m.origin_thread, m.origin_seq, m.origin_ref, m.rev, m.created_at, m.updated_at, m.ended_at,
+  );
+}
+
+export function updateMissionRow(m: MissionRow): void {
+  q.run(
+    `UPDATE missions SET title=?, goal=?, status=?, status_source=?, progress=?, progress_note=?,
+     bot_id=?, helpers=?, budget_usd=?, deadline=?, approvals=?, rev=?, updated_at=?, ended_at=? WHERE id=?`,
+    m.title, m.goal, m.status, m.status_source, m.progress, m.progress_note, m.bot_id, m.helpers, m.budget_usd, m.deadline, m.approvals, m.rev, m.updated_at, m.ended_at, m.id,
+  );
+}
+
+export function normalizeVersionFiles(raw: unknown): VersionFile[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((f): VersionFile => {
+    if (typeof f === "string") return { kind: "library", path: f, name: f.split("/").pop() ?? f, bytes: 0, digest: null };
+    const o = f as Record<string, unknown>;
+    const pth = typeof o.path === "string" ? o.path : "";
+    return {
+      kind: (["library", "page", "render"] as const).find((k) => k === o.kind) ?? "library",
+      path: pth, name: typeof o.name === "string" ? o.name : pth.split("/").pop() ?? pth,
+      bytes: Number(o.bytes) || 0, digest: typeof o.digest === "string" ? o.digest : null,
+      ...(typeof o.pageToken === "string" ? { pageToken: o.pageToken } : {}),
+      ...(o.pageVersion != null ? { pageVersion: Number(o.pageVersion) } : {}),
+      ...(o.renderId != null ? { renderId: Number(o.renderId) } : {}),
+    };
+  }).filter((f) => f.path);
+}
+
+export function normalizeCreationSources(raw: unknown): CreationVersion["sources"] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
+    .filter((s) => (SOURCE_KINDS as readonly string[]).includes(String(s.kind)) && typeof s.ref === "string")
+    .map((s) => ({ kind: s.kind as CreationVersion["sources"][number]["kind"], ref: String(s.ref), title: typeof s.title === "string" ? s.title : "" }));
+}
+
+export type InsertVersionResult =
+  | { ok: true; version: VersionRow; creation: CreationRow }
+  | { conflict: true; creation: CreationRow }
+  | { missing: true };
+
+/** One immutable version appended in a single transaction (routes and bot tools share this). */
+export function insertCreationVersion(a: {
+  creationId: string; baseVersionId: string | null; summary: string;
+  files: VersionFile[]; sources: CreationVersion["sources"];
+  author: { kind: "user" | "bot"; id: string; name: string };
+}): InsertVersionResult {
+  return q.tx((): InsertVersionResult => {
+    const row = creationRow(a.creationId);
+    if (!row) return { missing: true };
+    const ensured = ensureCreationVersions(row);
+    if (a.baseVersionId !== ensured.current_version_id) return { conflict: true, creation: ensured };
+    const at = now();
+    const v: VersionRow = {
+      id: newId("crv"), creation_id: ensured.id,
+      n: (q.get<{ n: number }>("SELECT COALESCE(MAX(n), 0) AS n FROM creation_versions WHERE creation_id = ?", ensured.id)?.n ?? 0) + 1,
+      base_version_id: a.baseVersionId, author_kind: a.author.kind, author_id: a.author.id, author_name: a.author.name,
+      summary: a.summary, files: JSON.stringify(a.files), sources: JSON.stringify(a.sources),
+      mission_id: ensured.mission_id, origin_bot_id: null, origin_generation: null, origin_thread: null,
+      origin_seq: null, render_id: null, created_at: at,
+    };
+    q.run(
+      "INSERT INTO creation_versions (id, creation_id, n, base_version_id, author_kind, author_id, author_name, summary, files, sources, mission_id, origin_bot_id, origin_generation, origin_thread, origin_seq, render_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      v.id, v.creation_id, v.n, v.base_version_id, v.author_kind, v.author_id, v.author_name, v.summary, v.files, v.sources, v.mission_id, v.origin_bot_id, v.origin_generation, v.origin_thread, v.origin_seq, v.render_id, v.created_at,
+    );
+    const rev = ensured.rev + 1;
+    q.run("UPDATE creations SET current_version_id = ?, rev = ?, updated_at = ? WHERE id = ?", v.id, rev, at, ensured.id);
+    return { ok: true, version: v, creation: { ...ensured, current_version_id: v.id, rev, updated_at: at } };
+  });
+}
+
+
 export function registerMissionRoutes(api: Hono<any>): void {
   const userOf = (c: Context): UserRecord => c.get("user") as UserRecord;
 
@@ -376,7 +455,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const b = await body(c);
     const title = str(b.title, 200);
     if (!title) fail(400, tr(user.locale, "Give the mission a title."));
-    const botId = talkableBot(user, b.botId);
+    const botId = b.botId === undefined || b.botId === null || b.botId === "" ? pickCoordinatorBot(user.id) ?? fail(400, tr(user.locale, "Give the mission a bot: this account has no agent bot to take it.")) : talkableBot(user, b.botId);
     const helpers = [...new Set((Array.isArray(b.helpers) ? b.helpers : []).filter((h): h is string => typeof h === "string" && h !== botId && !!botAccess(user.id, h)?.canView))];
     const status = (MISSION_STATUSES as readonly string[]).includes(String(b.status)) ? (b.status as MissionStatus) : "draft";
     const constraints = parseConstraints(user, b.constraints);
@@ -401,11 +480,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
       origin_thread: origin?.thread ?? null, origin_seq: origin?.seq ?? null, origin_ref: originRef,
       rev: 1, created_at: at, updated_at: at, ended_at: TERMINAL.includes(status) ? at : null,
     };
-    q.run(
-      `INSERT INTO missions (id, user_id, created_by, title, goal, status, status_source, progress, progress_note, bot_id, helpers, budget_usd, deadline, approvals, origin_kind, origin_bot_id, origin_generation, origin_thread, origin_seq, origin_ref, rev, created_at, updated_at, ended_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      m.id, m.user_id, m.created_by, m.title, m.goal, m.status, m.status_source, m.progress, m.progress_note, m.bot_id, m.helpers, m.budget_usd, m.deadline, m.approvals, m.origin_kind, m.origin_bot_id, m.origin_generation, m.origin_thread, m.origin_seq, m.origin_ref, m.rev, m.created_at, m.updated_at, m.ended_at,
-    );
+    insertMissionRow(m);
     recordEvent("mission", m.id, 1, user, "created", title, {}, missionReaders(m));
     return c.json({ mission: missionDetail(user, m) }, 201);
   });
@@ -441,11 +516,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
       const cc = parseConstraints(user, b.constraints, m);
       next.budget_usd = cc.budgetUsd; next.deadline = cc.deadline; next.approvals = cc.approvals;
     }
-    q.run(
-      `UPDATE missions SET title=?, goal=?, status=?, status_source=?, progress=?, progress_note=?,
-       bot_id=?, helpers=?, budget_usd=?, deadline=?, approvals=?, rev=?, updated_at=?, ended_at=? WHERE id=?`,
-      next.title, next.goal, next.status, next.status_source, next.progress, next.progress_note, next.bot_id, next.helpers, next.budget_usd, next.deadline, next.approvals, next.rev, next.updated_at, next.ended_at, next.id,
-    );
+    updateMissionRow(next);
     recordEvent("mission", m.id, next.rev, user, change, next.title, {}, missionReaders(next));
     return c.json({ mission: missionDetail(user, next) });
   });
@@ -590,51 +661,22 @@ export function registerMissionRoutes(api: Hono<any>): void {
   api.post("/creations/:creationId/versions", async (c) => {
     const user = userOf(c);
     const b = await body(c);
-    const outcome = q.tx(() => {
-      const cur = editableCreation(user, c.req.param("creationId"));
-      const ensured = ensureCreationVersions(cur);
-      const base = b.baseVersionId === undefined ? null : (b.baseVersionId as string | null);
-      if (base !== ensured.current_version_id) return { conflict: ensured };
-      const filesRaw = Array.isArray(b.files) ? b.files : [];
-      const files: VersionFile[] = filesRaw.map((f): VersionFile => {
-        if (typeof f === "string") return { kind: "library", path: f, name: f.split("/").pop() ?? f, bytes: 0, digest: null };
-        const o = f as Record<string, unknown>;
-        const p = typeof o.path === "string" ? o.path : "";
-        return {
-          kind: (["library", "page", "render"] as const).find((k) => k === o.kind) ?? "library",
-          path: p, name: typeof o.name === "string" ? o.name : p.split("/").pop() ?? p,
-          bytes: Number(o.bytes) || 0, digest: typeof o.digest === "string" ? o.digest : null,
-          ...(typeof o.pageToken === "string" ? { pageToken: o.pageToken } : {}),
-          ...(o.pageVersion != null ? { pageVersion: Number(o.pageVersion) } : {}),
-          ...(o.renderId != null ? { renderId: Number(o.renderId) } : {}),
-        };
-      }).filter((f) => f.path);
-      const sources = (Array.isArray(b.sources) ? b.sources : [])
-        .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
-        .filter((s) => (SOURCE_KINDS as readonly string[]).includes(String(s.kind)) && typeof s.ref === "string")
-        .map((s) => ({ kind: s.kind as CreationVersion["sources"][number]["kind"], ref: String(s.ref), title: typeof s.title === "string" ? s.title : "" }));
-      const n = (q.get<{ n: number }>("SELECT COALESCE(MAX(n), 0) AS n FROM creation_versions WHERE creation_id = ?", cur.id)?.n ?? 0) + 1;
-      const at = now();
-      const v: VersionRow = {
-        id: newId("crv"), creation_id: ensured.id, n, base_version_id: base,
-        author_kind: "user", author_id: user.id, author_name: user.name, summary: str(b.summary, 500),
-        files: JSON.stringify(files), sources: JSON.stringify(sources), mission_id: ensured.mission_id,
-        origin_bot_id: null, origin_generation: null, origin_thread: null, origin_seq: null, render_id: null, created_at: at,
-      };
-      q.run(
-        "INSERT INTO creation_versions (id, creation_id, n, base_version_id, author_kind, author_id, author_name, summary, files, sources, mission_id, origin_bot_id, origin_generation, origin_thread, origin_seq, render_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        v.id, v.creation_id, v.n, v.base_version_id, v.author_kind, v.author_id, v.author_name, v.summary, v.files, v.sources, v.mission_id, v.origin_bot_id, v.origin_generation, v.origin_thread, v.origin_seq, v.render_id, v.created_at,
-      );
-      const rev = ensured.rev + 1;
-      q.run("UPDATE creations SET current_version_id = ?, rev = ?, updated_at = ? WHERE id = ?", v.id, rev, at, ensured.id);
-      return { version: v, creation: { ...ensured, current_version_id: v.id, rev, updated_at: at } };
+    const cur = editableCreation(user, c.req.param("creationId"));
+    ensureCreationVersions(cur);
+    const r = insertCreationVersion({
+      creationId: cur.id,
+      baseVersionId: b.baseVersionId === undefined ? null : (b.baseVersionId as string | null),
+      summary: str(b.summary, 500),
+      files: normalizeVersionFiles(b.files),
+      sources: normalizeCreationSources(b.sources),
+      author: { kind: "user", id: user.id, name: user.name },
     });
-    if ("conflict" in outcome) return conflictVersion(c, user, outcome.conflict as CreationRow);
-    const ok = outcome as { version: VersionRow; creation: CreationRow };
-    const v = ok.version;
-    recordEvent("creation", v.creation_id, ok.creation.rev, user, "version", v.summary, { versionId: v.id }, creationReaders(ok.creation));
-    return c.json({ version: versionOut(ok.creation, v), creation: creationDetail(user, ok.creation) }, 201);
+    if ("missing" in r) return fail(404, tr(user.locale, "That creation does not exist."));
+    if ("conflict" in r) return conflictVersion(c, user, r.creation);
+    recordEvent("creation", r.version.creation_id, r.creation.rev, user, "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
+    return c.json({ version: versionOut(r.creation, r.version), creation: creationDetail(user, r.creation) }, 201);
   });
+
 
   api.get("/creations/:creationId/versions/:versionId", (c) => {
     const user = userOf(c);
@@ -645,37 +687,39 @@ export function registerMissionRoutes(api: Hono<any>): void {
     return c.json({ version: versionOut(ensured, v) });
   });
 
+  // The Atelier's preview and code tabs: one text file of a version as that version recorded it (web lib/atelierApi.ts).
+  api.get("/creations/:creationId/versions/:versionId/text", (c) => {
+    const user = userOf(c);
+    const cur = readableCreation(user, c.req.param("creationId"));
+    const ensured = ensureCreationVersions(cur);
+    const v = q.get<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? AND id = ?", ensured.id, c.req.param("versionId"));
+    if (!v) return fail(404, tr(user.locale, "That version does not exist."));
+    const want = String(c.req.query("path") ?? "");
+    const file = jsonArr<VersionFile>(v.files).find((f) => f.path === want);
+    if (!file) return fail(404, tr(user.locale, "That file does not exist."));
+    if (file.kind !== "library") return c.json({ path: file.path, text: null, exact: false, libraryVersion: null });
+    try { return c.json(textAtDigest(ensured.bot_id, file.path, file.digest)); } catch { return fail(404, tr(user.locale, "That file does not exist.")); }
+  });
   api.post("/creations/:creationId/versions/:versionId/restore", async (c) => {
     const user = userOf(c);
     const b = await body(c);
-    const outcome = q.tx(() => {
-      const cur = editableCreation(user, c.req.param("creationId"));
-      const ensured = ensureCreationVersions(cur);
-      const target = q.get<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? AND id = ?", ensured.id, c.req.param("versionId"));
-      if (!target) return { missing: true as const };
-      const base = b.baseVersionId === undefined ? null : (b.baseVersionId as string | null);
-      if (base !== ensured.current_version_id) return { conflict: ensured };
-      const n = (q.get<{ mx: number }>("SELECT COALESCE(MAX(n), 0) AS mx FROM creation_versions WHERE creation_id = ?", ensured.id)?.mx ?? 0) + 1;
-      const at = now();
-      const v: VersionRow = {
-        ...target, id: newId("crv"), n, base_version_id: base,
-        author_kind: "user", author_id: user.id, author_name: user.name, created_at: at,
-      };
-      q.run(
-        "INSERT INTO creation_versions (id, creation_id, n, base_version_id, author_kind, author_id, author_name, summary, files, sources, mission_id, origin_bot_id, origin_generation, origin_thread, origin_seq, render_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        v.id, v.creation_id, v.n, v.base_version_id, v.author_kind, v.author_id, v.author_name, v.summary, v.files, v.sources, v.mission_id, v.origin_bot_id, v.origin_generation, v.origin_thread, v.origin_seq, v.render_id, v.created_at,
-      );
-      const rev = ensured.rev + 1;
-      q.run("UPDATE creations SET current_version_id = ?, rev = ?, updated_at = ? WHERE id = ?", v.id, rev, at, ensured.id);
-      return { version: v, targetSummary: target.summary, creation: { ...ensured, current_version_id: v.id, rev, updated_at: at } };
+    const cur = editableCreation(user, c.req.param("creationId"));
+    const ensured = ensureCreationVersions(cur);
+    const target = getCreationVersionRow(c.req.param("versionId"));
+    if (!target || target.creation_id !== ensured.id) return fail(404, tr(user.locale, "That version does not exist."));
+    const r = insertCreationVersion({
+      creationId: ensured.id,
+      baseVersionId: b.baseVersionId === undefined ? null : (b.baseVersionId as string | null),
+      summary: target.summary,
+      files: jsonArr<VersionFile>(target.files).map(({ available: _drop, ...f }) => f),
+      sources: jsonArr<CreationVersion["sources"][number]>(target.sources),
+      author: { kind: "user", id: user.id, name: user.name },
     });
-    if ("missing" in outcome) return fail(404, tr(user.locale, "That version does not exist."));
-    if ("conflict" in outcome) return conflictVersion(c, user, outcome.conflict as CreationRow);
-    const ok = outcome as { version: VersionRow; creation: CreationRow; targetSummary: string };
-    recordEvent("creation", ok.version.creation_id, ok.creation.rev, user, "version", ok.targetSummary, { versionId: ok.version.id }, creationReaders(ok.creation));
-    return c.json({ version: versionOut(ok.creation, ok.version), creation: creationDetail(user, ok.creation) }, 201);
+    if ("missing" in r) return fail(404, tr(user.locale, "That version does not exist."));
+    if ("conflict" in r) return conflictVersion(c, user, r.creation);
+    recordEvent("creation", r.version.creation_id, r.creation.rev, user, "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
+    return c.json({ version: versionOut(r.creation, r.version), creation: creationDetail(user, r.creation) }, 201);
   });
-
 
 }
 

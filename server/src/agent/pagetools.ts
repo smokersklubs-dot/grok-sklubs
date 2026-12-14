@@ -10,6 +10,7 @@ import { bots, pages, randomToken, rows } from "../store.js";
 import { withPageCheck } from "../pagecheck.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
+import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a published page/artifact joins the turn's mission
 
 /**
  * page_publish / page_edit: a bot publishes a web page (HTML, plus text files next to it) and changes it with exact
@@ -69,6 +70,7 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
     bots.bumpUnread(c.bot.id);
   }
   emit(c.user.id, { type: "pages", token: page.token });
+  linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "page", page.token, page.title);
   const vis = visibility ?? existing?.visibility ?? "link";
   return { content: `${existing ? "Updated" : "Published"} at ${page.url}${existing ? "" : " — the link is in the chat"}${files.length ? `, with ${files.length} file${files.length > 1 ? "s" : ""}` : ""}. ${vis === "private" ? "Private: only the user, signed in, can open it." : "Anyone with the link can open it."} The previous version is kept in its history.${cdnWarning(html)}${blockedSourcesNote(c.bot.id, rel, html, files)}${kept ? `\n\n${kept}` : ""}${journal}`, summary: String(a.title) };
 }
@@ -187,6 +189,7 @@ export const pageTools: BuiltinTool[] = [
       if (file) pageFiles.put(c.bot.id, rel, file, text); else { saveFile(c.bot.id, rel, text); html = text; }
       pageVersions.record(c.user.id, c.bot.id, rel, html, file ? `edited ${file}` : "edited");
       emit(c.user.id, { type: "pages", token: page.token });
+      linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "page", page.token, page.title);
       const kept = file ? "" : checkNothingLost(c, { token: page.token, title: page.title, path: rel }, before, html); // L157 (pagekeep.ts)
       return withPageCheck({ content: `Applied ${edits.length} edit${edits.length > 1 ? "s" : ""} to ${file ? `${file} of ` : ""}${page.url}. The previous version is kept (${pageLimits(c.user.id).versions} versions at most).${file ? "" : cdnWarning(html)}${blockedSourcesNote(c.bot.id, rel, html, pageFiles.list(c.bot.id, rel))}${credits ? creditsNote(credits) : ""}${kept ? `\n\n${kept}` : ""}`, summary: `${page.title} · ${edits.length}` }, c, html, filesOf(c.bot.id, rel)); // L56
     },

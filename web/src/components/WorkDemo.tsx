@@ -171,7 +171,7 @@ export default function WorkDemo({ stage, section, still }: { stage: RefObject<H
 
   return (
     <div className={`wd ${phone ? "is-phone" : ""} ${still ? "is-still" : ""}`} aria-hidden="true">
-      <div className="wd-win">
+      <div className="wd-win ui-light">
         {!phone && (
           <aside className="wd-side">
             <div className="wd-brand"><img src="/icon.svg" width={22} height={22} alt="" />Sklubot<span className="wd-brand-icons"><Icon name="bell" size={16} /><Icon name="search" size={16} /><Icon name="plus" size={16} /><Icon name="sidebar" size={16} /></span></div>

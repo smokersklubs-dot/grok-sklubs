@@ -3,11 +3,9 @@ import { errText } from "../api";
 import { intlLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useAnnouncements } from "../lib/announcements";
-import { buildHome, HOME_WORK_SHOWN, homeWork, type HomeIncident } from "../lib/home";
+import { buildHome, HOME_WORK_SHOWN, homeWork, openMissionCount, type HomeIncident } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
-import { MissionCard } from "./MissionsView";
-import { openDestination } from "./DestinationNav";
-import { CreationCard } from "./CreationsView";
+import { openCreation } from "../lib/workRoute";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
 import { relTime } from "../lib/format";
@@ -55,7 +53,9 @@ export function HomeView() {
   const paused = model.team.filter(c => c.state === "paused").length;
   const idle = model.team.filter(c => c.state === "idle").length;
   const other = total - working - paused - idle;
-  const missionCount = model.team.reduce((n, c) => n + c.missions, 0);
+  // « Missions actives » counts the same missions as the Missions screen; the team's board tasks only while that list is unknown.
+  const listed = openMissionCount(openMissions.data);
+  const missionCount = listed ?? model.team.reduce((n, c) => n + c.missions, 0);
   const capacity = knownTeam && total > 0 ? Math.round(100 * working / total) : null;
   const dateTitle = report ? new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: report.timezone }).format(new Date(report.start + 3600000)) : "—";
   const tabs: { view: NativeView; label: string; icon: IconName }[] = [
@@ -90,7 +90,7 @@ export function HomeView() {
       {(todayError || commandError) && <ErrorNote>{todayError ?? commandError}</ErrorNote>}
       {!online && <p role="status" className="final-home-empty">{t("finalHome.unknown")}</p>}
       <div className="final-home-kpis">
-        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(knownTeam,missionCount)} run={()=>setView("tasks")}/>
+        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(listed!==null||knownTeam,missionCount)} run={()=>setView("tasks")}/>
         <Kpi icon="layers" tone="warn" label={t("finalHome.needed")} value={display(knownDay,model.decisions.length)} run={()=>setView("inbox")}/>
         <Kpi icon="alert" tone="ok" label={t("finalHome.incidents")} value={display(knownDay&&knownTeam,model.incidents.length)} run={()=>sentinel?setView("surveillance"):setView("today")}/>
         <Kpi icon="users" tone="violet" label={t("finalHome.operating")} value={display(knownTeam,working+" / "+total)} run={()=>setView("command")}/>
@@ -103,12 +103,9 @@ export function HomeView() {
           <Panel icon="alert" title={t("finalHome.incidents")} count={knownDay&&knownTeam?model.incidents.length:undefined} className="is-incidents">
             {knownDay && knownTeam && model.incidents.length ? <ul className="today-list">{model.incidents.map((i,n)=><Incident key={n} incident={i} now={now}/>)}</ul>:empty(knownDay&&knownTeam)}
           </Panel>
-          <Panel icon="target" title={t("home.missions")} count={work.missions ? work.missions.length : knownTeam ? model.missions.length : undefined} more={()=>openDestination("missions")}>
-            {work.missions ? (work.missions.length ? <ul className="work-list is-compact">{work.missions.map((m)=><li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul> : openMissions.error||!online ? <p className="muted" role="status">{t(!online ? "cap.reason.offline" : "cap.reason.loadFailed")}</p> : empty(true))
-            : knownTeam && model.missions.length ? <ul className="final-home-results">{model.missions.map((m,i)=><li key={m.botId+":"+m.since+":"+i}><LinkRow link={m.link} title={m.title} meta={`${m.botName} · ${relTime(m.since, now)}`}/></li>)}</ul> : empty(knownTeam)}
-          </Panel>
+          {/* The open missions are the Missions screen (« Missions actives » opens it): the reference shows no list here. */}
           <Panel icon="chart" title={t("finalHome.recent")} more={()=>setView("today")}>
-            {work.results?.length ? <ul className="creation-grid is-compact">{work.results.map((c)=><li key={c.id}><CreationCard c={c} now={now}/></li>)}</ul>
+            {work.results?.length ? <ul className="final-home-results">{work.results.map((c)=><li key={c.id}><button className="final-home-linkrow" type="button" onClick={()=>openCreation(c.id)}><Icon name="check" size={15}/><span>{c.title}</span><small>{relTime(c.updatedAt,now)}</small><Icon name="chevronRight" size={14}/></button></li>)}</ul>
             : knownDay && model.results.length ? <ul className="final-home-results">{model.results.map((r,i)=><li key={r.botId+":"+r.at+":"+i}><LinkRow link={r.link} title={r.title} meta={relTime(r.at,now)}/></li>)}</ul>:empty(knownDay)}
           </Panel>
         </div>
