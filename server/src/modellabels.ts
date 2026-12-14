@@ -22,7 +22,7 @@ export function engineConnected(userId: string, engine: Engine): boolean {
   const known = seen.get(`${userId}:${engine}`);
   if (known !== undefined) return known;
   if (engine === "codex" && personalActive(userId)) return true;
-  const prefix = engine === "codex" ? "codex:" : "claude-code:";
+  const prefix = engine === "codex" ? "codex:" : engine === "acp" ? "acp:" : "claude-code:";
   return bots.list(userId, true).some((b) => b.kind === "agent" && (b.model.startsWith(prefix) || (b.fallbackModels ?? []).some((m) => m.startsWith(prefix))));
 }
 

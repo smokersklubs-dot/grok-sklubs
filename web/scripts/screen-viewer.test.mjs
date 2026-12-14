@@ -2,12 +2,14 @@
 // and the numbered control lease (web/src/lib/reconnect.ts, web/src/lib/controlLease.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BACKOFF_MS, captureName, pasteInto, reconnectDelay, reconnectView } from "../src/lib/reconnect.ts";
+import { BACKOFF_MS, captureName, firstOpenDelay, pasteInto, reconnectDelay, reconnectView } from "../src/lib/reconnect.ts";
 import { createControlLease } from "../src/lib/controlLease.ts";
 
 test("a dropped stream is retried after 1, 2, 4, 8 and 15 s, then the view gives up and offers the button", () => {
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(reconnectDelay), [1000, 2000, 4000, 8000, 15000, null]);
   assert.equal(BACKOFF_MS.length, 5);
+  // A stream that never opened: two more tries (1 s, 3 s) before the screenshots.
+  assert.deepEqual([0, 1, 2, -1].map(firstOpenDelay), [1000, 3000, null, null]);
   assert.deepEqual(reconnectView(1, 999), { kind: "wait", attempt: 1, of: 5, seconds: 1 });
   assert.deepEqual(reconnectView(5, 15000), { kind: "wait", attempt: 5, of: 5, seconds: 15 });
   assert.deepEqual(reconnectView(6, 0), { kind: "gave-up" });

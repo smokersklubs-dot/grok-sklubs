@@ -1,14 +1,15 @@
 import type { Engine, ModelOption } from "../types";
 
 /** The provider tool behind each subscription engine (official names). */
-export const ENGINE_TOOL: Record<Engine, string> = { "claude-code": "Claude Code", codex: "Codex" };
+export const ENGINE_TOOL: Record<Engine, string> = { "claude-code": "Claude Code", codex: "Codex", acp: "ACP agents" };
 /** The brand the user knows their plan by. */
-export const ENGINE_BRAND: Record<Engine, string> = { "claude-code": "Claude", codex: "ChatGPT" };
+export const ENGINE_BRAND: Record<Engine, string> = { "claude-code": "Claude", codex: "ChatGPT", acp: "ACP" };
 
 /** The subscription engine a model ref runs on, or null for an API model / the server default. */
 export function engineOfRef(ref: string): Engine | null {
   if (ref.startsWith("claude-code:")) return "claude-code";
   if (ref.startsWith("codex:")) return "codex";
+  if (ref.startsWith("acp:")) return "acp";
   return null;
 }
 

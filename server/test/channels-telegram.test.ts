@@ -169,7 +169,8 @@ test("refuse, block and revoke: a blocked person gets nothing; a revoked one has
 
 test("the owner adds someone by id (allow-list); ids are checked per service; other accounts cannot see or change it", async () => {
   assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "slack", externalId: "not-an-id" })).status, 400);
-  assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "whatsapp", externalId: "1" })).status, 400);
+  assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "icq", externalId: "1" })).status, 400, "unknown channel refused");
+  assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "whatsapp", externalId: "pas-un-id" })).status, 400, "whatsapp ids are checked too");
   const ok = await call("POST", `/bots/${botId}/contacts`, { channel: "telegram", externalId: "555", name: "Léa" });
   assert.equal(ok.json.contacts.find((c: any) => c.externalId === "555").status, "allowed");
   push({ message: { message_id: 30, text: "Coucou", chat: { id: 555, type: "private" }, from: { id: 555, first_name: "Léa" } } });

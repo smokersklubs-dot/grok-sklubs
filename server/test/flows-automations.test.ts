@@ -89,6 +89,26 @@ test("recording: the bot's own browser tools write the steps; nothing is recorde
   assert.deepEqual(f.steps.map((s: any) => s.kind), ["open", "click", "read"]);
 });
 
+test("to-skill: a recorded flow becomes a draft skill; a second conversion is suffixed; empty or recording flows are refused", async () => {
+  const made = await call("a", "POST", `/flows/${flowId}/to-skill`);
+  assert.equal(made.status, 201, made.text);
+  assert.equal(made.json.skill.draft, true, "a draft until the owner activates it");
+  assert.equal(made.json.skill.name, "Surveiller le prix");
+  assert.match(made.json.skill.body, /1\..*shop\.example/);
+  assert.match(made.json.skill.body, /2\..*(Voir les prix|Click)/);
+  assert.match(made.json.skill.body, /3\./);
+  const again = await call("a", "POST", `/flows/${flowId}/to-skill`);
+  assert.equal(again.json.skill.name, "Surveiller le prix (2)", "a name clash is suffixed, never overwritten");
+  assert.notEqual(again.json.skill.id, made.json.skill.id);
+
+  const empty = await call("a", "POST", "/flows/record", { botId: botA.id, name: "Vide" });
+  const emptyId = empty.json.flow.id;
+  assert.equal((await call("a", "POST", `/flows/${emptyId}/to-skill`)).status, 409, "still recording");
+  await call("a", "POST", `/flows/${emptyId}/stop`);
+  assert.equal((await call("a", "POST", `/flows/${emptyId}/to-skill`)).status, 400, "no step to convert");
+  assert.equal((await call("b", "POST", `/flows/${flowId}/to-skill`)).status, 404, "another account cannot convert it");
+});
+
 test("replay without the model: evidence for each step (address, title, excerpt, fingerprint, screenshot)", async () => {
   const before = modelCalls;
   const r = await call("a", "POST", `/flows/${flowId}/replay`);

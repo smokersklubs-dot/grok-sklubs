@@ -11,6 +11,7 @@
  *  DELETE /flows/:id
  *  GET    /flows/:id/runs                      the last 10 runs with their evidence
  *  POST   /flows/:id/replay                    a replay now (no model call)
+ *  POST   /flows/:id/to-skill                  turns the recording into a skill draft for the same bot
  *  POST   /flow-runs/:rid/approve { step }     allows the one committing step this run waits on
  *  POST   /flow-runs/:rid/stop
  *  GET    /flow-runs/:rid/shots/:n             a step's screenshot
@@ -37,6 +38,7 @@ import { routines } from "./routines.js";
 import { bots, rows, type UserRecord } from "./store.js";
 import { cleanScope, guests, teamMemoryBots, TeamMemoryError, teamNotes } from "./teammemory.js";
 import { registerBoardRoutes } from "./workboardroutes.js"; import { registerBoardPlanRoutes } from "./boardplan.js";
+import { registerNightShiftRoutes } from "./nightshiftroutes.js"; // night window settings (nightshift.ts)
 import { startBoard } from "./workboard.js";
 import { wt } from "./worki18n.js";
 
@@ -52,6 +54,7 @@ function guard(c: Context<Env>, fn: () => Response | Promise<Response>) {
 
 export function registerWorkRoutes(api: Hono<Env>) {
   registerBoardRoutes(api); registerBoardPlanRoutes(api); // L163 plan → tableau, bot pour un rôle (boardplan.ts)
+  registerNightShiftRoutes(api);
   startBoard();
   const uid = (c: Context<Env>) => c.get("user").id;
   const ownBot = (c: Context<Env>) => { const b = bots.owned(uid(c), c.req.param("id") ?? ""); if (!b) throw new FlowError(404, "That bot is not one of yours."); return b; };
@@ -67,6 +70,7 @@ export function registerWorkRoutes(api: Hono<Env>) {
   api.delete("/flows/:id", (c) => guard(c, () => { flows.remove(uid(c), c.req.param("id")); return c.json({ ok: true }); }));
   api.get("/flows/:id/runs", (c) => guard(c, () => { const f = flows.owned(uid(c), c.req.param("id")); if (!f) throw new FlowError(404, "That flow does not exist."); return c.json({ flow: f, runs: flows.runs(f.id) }); }));
   api.post("/flows/:id/replay", (c) => guard(c, () => c.json({ run: startReplay(uid(c), c.req.param("id"), "owner") })));
+  api.post("/flows/:id/to-skill", (c) => guard(c, () => c.json({ skill: flows.toSkill(uid(c), c.req.param("id")) }, 201)));
   api.post("/flow-runs/:rid/approve", (c) => guard(c, async () => c.json({ run: approveStep(uid(c), c.req.param("rid"), Number((await body(c)).step)) })));
   api.post("/flow-runs/:rid/stop", (c) => guard(c, () => c.json({ run: stopRun(uid(c), c.req.param("rid")) })));
   api.get("/flow-runs/:rid/shots/:n", (c) => {
