@@ -63,6 +63,16 @@ adresse) vers votre propre sidecar. Mémoire : modèle ≈ 2,4 Go + PyTorch CPU,
 (6 Go par défaut) ; clones persistés dans le volume `sklubot_omnivoice_data`. Ne clone jamais la voix de quelqu'un
 sans son accord explicite.
 
+## Préparation interne des voix (`voice_prep`)
+
+Un outil interne tourne dans l'ordinateur de chaque bot (ffmpeg de l'image desktop, même patron que les outils
+Office) : `voice_prep` nettoie un fichier audio (silences de tête/fin retirés, grondement coupé, loudnorm
+−16 LUFS, limiteur) en un nouveau WAV 24 kHz, ou mesure seulement ses niveaux (durée, LUFS) sans rien écrire.
+L'original n'est jamais touché. Usages : préparer l'échantillon d'un clone, égaliser une voix off du studio,
+contrôler le niveau d'une prise générée. Comme tout tour d'agent, il peut être lancé en arrière-plan (réglage
+ou routine) : le résultat attend dans les fichiers du bot. Le sidecar OmniVoice applique la même chaîne à chaque
+référence de clone dès sa création.
+
 ## Voix gratuites livrées (Piper, `docker/piper`)
 
 Licences relues sur chaque fiche `MODEL_CARD` de <https://huggingface.co/rhasspy/piper-voices> le 17/11/2026. Seules

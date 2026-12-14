@@ -22,6 +22,7 @@ under $OMNIVOICE_DATA/clones plus a small JSON registry (owner-checked here too)
 import io
 import json
 import os
+import subprocess
 import threading
 import time
 import uuid
@@ -199,6 +200,27 @@ def speech(payload: dict):
     )
 
 
+def _normalize_ref(src: Path) -> tuple[Path, bool]:
+    """Voice preparation (internal tool, same chain as the bots' voice_prep): trim silence at both ends,
+    high-pass rumble, single-pass loudnorm — a clone reference at a consistent level clones cleaner.
+    Falls back to the original file when ffmpeg is unavailable or fails."""
+    dst = src.with_suffix(".clean.wav")
+    try:
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(src),
+             "-af", "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse,"
+                    "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse,"
+                    "highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.95",
+             "-ar", "24000", "-ac", "1", str(dst)],
+            capture_output=True, timeout=180, check=False,
+        )
+        if r.returncode == 0 and dst.exists() and dst.stat().st_size > 1000:
+            return dst, True
+    except Exception:
+        pass
+    return src, False
+
+
 @app.post("/v1/voices/clone")
 async def create_clone(audio: UploadFile = File(...), name: str = Form(""), owner: str = Form(""), text: str = Form("")):
     if _model is None:
@@ -212,17 +234,20 @@ async def create_clone(audio: UploadFile = File(...), name: str = Form(""), owne
     clone_id = uuid.uuid4().hex[:16]
     ref_path = CLONES_DIR / f"{clone_id}.ref"
     ref_path.write_bytes(data)
+    cleaned, normalized = _normalize_ref(ref_path)
     try:
         with _gen_lock:
-            prompt = _model.create_voice_clone_prompt(ref_audio=str(ref_path), ref_text=text.strip() or None)
+            prompt = _model.create_voice_clone_prompt(ref_audio=str(cleaned), ref_text=text.strip() or None)
         prompt.save(str(CLONES_DIR / f"{clone_id}.pt"))
     finally:
         ref_path.unlink(missing_ok=True)
+        if normalized:
+            cleaned.unlink(missing_ok=True)
     _prompts[clone_id] = prompt
     reg = _registry()
-    reg[clone_id] = {"name": (name or "Clone")[:120], "owner": owner[:120], "created_at": int(time.time() * 1000), "has_text": bool(text.strip())}
+    reg[clone_id] = {"name": (name or "Clone")[:120], "owner": owner[:120], "created_at": int(time.time() * 1000), "has_text": bool(text.strip()), "normalized": normalized}
     _save_registry(reg)
-    return {"id": clone_id, "name": reg[clone_id]["name"], "owner": owner}
+    return {"id": clone_id, "name": reg[clone_id]["name"], "owner": owner, "normalized": normalized}
 
 
 @app.delete("/v1/voices/clone/{clone_id}")
