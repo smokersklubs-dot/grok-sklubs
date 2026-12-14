@@ -200,7 +200,7 @@ export function fulfillTransaction(txn: any): "credited" | "duplicate" | "ignore
  * transaction credited, all its refunds together) from the credits not spent yet. What was already spent stays spent:
  * the owner sees it in the Administration log ("refund-unrecovered"). Reversals are only logged: the owner decides.
  */
-export function handleAdjustment(adj: any): "removed" | "logged" | "duplicate" | "ignored" {
+export function handleAdjustment(adj: any): "removed" | "logged" | "duplicate" | "ignored" | "retry" {
   const id = typeof adj?.id === "string" ? adj.id.slice(0, 100) : "";
   const txnId = typeof adj?.transaction_id === "string" ? adj.transaction_id : "";
   if (!id || !txnId) return "ignored";
@@ -219,13 +219,23 @@ export function handleAdjustment(adj: any): "removed" | "logged" | "duplicate" |
     if (status === "pending_approval") adminLog(PADDLE_ACTOR, row.user_id, "refund-pending", `${action} ${id} on ${txnId} waits for Paddle's approval: the credits stay until it is approved`);
     return "logged";
   }
+  // Paddle guarantees at-least-once delivery, not arrival order:
+  // https://developer.paddle.com/webhooks/about/how-webhooks-work/
+  // Do not acknowledge an approved refund before its payment was processed.
+  if (row.status === "open") return "retry";
   if (row.status !== "paid" && row.status !== "refunded") return "ignored";
+  // https://developer.paddle.com/webhooks/adjustments/adjustment-updated/
+  // Never silently substitute the full pack value for malformed or foreign-currency totals.
+  if (adj.currency_code !== "EUR" || adj.totals?.currency_code !== "EUR" || total === null || total <= 0) {
+    adminLog(PADDLE_ACTOR, row.user_id, "refund-refused", `adjustment ${id} on ${txnId}: invalid amount or currency, reconcile in Paddle`);
+    return "retry";
+  }
   if (!firstTime("paddle:adjustment", id)) return "duplicate";
   // What earlier refunds of this transaction already accounted for (removed or already spent), in cents: kept as
   // billing_events rows "<adjustment id>:<cents>" under provider "paddle:refund:<transaction id>".
   const already = q.all<{ event_id: string }>("SELECT event_id FROM billing_events WHERE provider = ?", `paddle:refund:${txnId}`)
     .reduce((n, r) => n + (Number(r.event_id.split(":").pop()) || 0), 0) / 100;
-  const refundedEur = adj.currency_code === "EUR" && total !== null && total > 0 ? total / 100 : row.amount_eur;
+  const refundedEur = total / 100;
   const due = round2(Math.max(0, Math.min(refundedEur, row.amount_eur - already)));
   firstTime(`paddle:refund:${txnId}`, `${id}:${Math.round(due * 100)}`);
   const removed = due > 0 ? removePrepaid(row.user_id, due, { source: "paddle", ref: id, note: `refund ${txnId}`, actor: PADDLE_ACTOR }) : 0;
@@ -251,6 +261,7 @@ async function paddleWebhook(c: Context): Promise<Response> {
   let result: string = "ignored";
   if (PAID_EVENTS.has(event.event_type)) result = fulfillTransaction(event.data);
   else if (ADJUST_EVENTS.has(event.event_type)) result = handleAdjustment(event.data);
+  if (result === "retry") return c.json({ received: false, code: "adjustment_reconciliation_required" }, 503);
   // Recorded after the work: if it failed, Paddle retries, and the transaction / adjustment id still keeps a retry from
   // counting twice.
   q.run("INSERT OR IGNORE INTO billing_events (provider, event_id, received_at) VALUES ('paddle', ?, ?)", eventId, now());
