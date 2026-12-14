@@ -166,6 +166,18 @@ export function goalRoundPrompt(g: GoalPromptState, round: number): string {
   ].join("\n");
 }
 
+/** Refresh only the generated goal envelope. Board and chantier workers append task
+ * briefs, inputs, paths, acceptance checks and owner notes after it. Those instructions
+ * belong to this exact queue entry and must survive the refresh byte for byte.
+ */
+export function refreshGoalRoundPrompt(text:string,g:GoalPromptState,round:number):string {
+  const opening="<goal_round>\n",closing="\n</goal_round>";
+  const end=text.startsWith(opening)?text.indexOf(closing,opening.length):-1;
+  const fresh=goalRoundPrompt(g,round);
+  if(end<0)return fresh+"\n\n"+text;
+  return fresh+text.slice(end+closing.length);
+}
+
 /** A short line for a turn in a conversation whose goal is active (the first round, or the user's message meanwhile). */
 export function goalNote(g: GoalRecord, round: number, first: boolean): string {
   return first
