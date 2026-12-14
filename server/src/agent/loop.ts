@@ -22,7 +22,7 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
-import { missionRunAllowed } from "../routine-missions.js";
+import { missionRunAllowed, missionIdOfRun } from "../routine-missions.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
@@ -258,9 +258,13 @@ const jobOf = new WeakMap<Trigger, number>();
 const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
-  // Recheck the deadline at the actual queue boundary, including delayed/recovered runs.
-  if (trigger.kind==="routine" && trigger.runId && !missionRunAllowed(botId,trigger.runId)) {
-    runs.finish(trigger.runId,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
+  if(isCancelledJob(id))return;
+  // Fence delayed/recovered managed cycles and automatic continuations.
+  const missionRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
+  const expected=trigger.kind==="routine"?trigger.missionRoutine:undefined;
+  if ((expected||missionRun) && (!missionRun||!missionRunAllowed(botId,missionRun,Date.now(),expected))) {
+    if(trigger.kind==="routine"&&missionRun&&q.get("SELECT 1 FROM routine_runs WHERE id=?",missionRun))
+      runs.finish(missionRun,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
     if(id!==null){botQueue.done(id);liveJobs.delete(id);}
     return;
   }
@@ -565,6 +569,12 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
+  const managedRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
+  if(managedRun&&missionIdOfRun(managedRun)&&isEngineRef(bot.model)){
+    if(trigger.kind==="routine")runs.finish(managedRun,"skipped","Managed mission requires a guarded API/local model until direct CLI tool authorization is qualified.");
+    rows.append(bot,{kind:"notice",tone:"warn",text:"Choose a guarded API/local model for this recurring mission in its existing model settings. Direct CLI execution is not yet qualified for unattended external actions."},thread);
+    return;
+  }
   if (trigger.kind === "system" && trigger.endReview) {
     const { lease, generation, anchor } = trigger.endReview;
     const latest = rows.recentMessages(bot.id, bot.generation, 1, thread).at(-1)?.seq ?? 0;
