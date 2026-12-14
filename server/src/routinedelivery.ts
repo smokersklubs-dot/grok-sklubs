@@ -27,6 +27,7 @@
  */
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
+import { missionConfig } from "./routine-missions.js";
 import { emit } from "./bus.js";
 import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
@@ -93,7 +94,7 @@ export function setDelivery(r: RoutineRecord, patch: { dest?: unknown; target?: 
   if (dest === "group" && !c.groups.some((g) => g.id === target)) throw new DeliveryError(tr(locale, "Choose one of the groups you turned on for this bot."));
   if (dest === "webhook" && !c.webhooks.some((w) => w.id === target)) throw new DeliveryError(tr(locale, "Choose one of this bot's outgoing webhooks."));
   if (dest !== "group" && dest !== "webhook") target = "";
-  const readOnly = typeof patch.readOnly === "boolean" ? patch.readOnly : cur.readOnly;
+  const readOnly = missionConfig(r.id)?.mode === "monitor" || (typeof patch.readOnly === "boolean" ? patch.readOnly : cur.readOnly);
   // The run works in the main chat only for « chat »; every other destination keeps it in its own thread.
   setRoutineOptions(r.id, { announce: dest === "chat" ? "chat" : "thread" });
   q.run("INSERT INTO routine_delivery (routine_id, dest, target, read_only) VALUES (?, ?, ?, ?) ON CONFLICT(routine_id) DO UPDATE SET dest = excluded.dest, target = excluded.target, read_only = excluded.read_only", r.id, dest, target, readOnly ? 1 : 0);
@@ -160,7 +161,7 @@ function routineOfScope(spendKey: string | undefined): string | null {
   const m = /^routine:(.+)$/.exec(spendKey ?? "");
   return m ? routineOfRun(m[1]) : null;
 }
-export const readOnlyRoutine = (routineId: string) => deliveryOf(routineId).readOnly;
+export const readOnlyRoutine = (routineId: string) => missionConfig(routineId)?.mode === "monitor" || deliveryOf(routineId).readOnly;
 
 /** The tools gate (agent/authorize.ts): an action that cannot be undone, in a « read and prepare only » routine → refused. */
 export function readOnlyBlock(turn: { spendKey?: string; user: { locale: UserRecord["locale"] } }, irr: Irreversible | null): { kind: "block"; reason: string } | null {
