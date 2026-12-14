@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { closeSync, readSync } from "node:fs";
-import { isLocalSocialMime, SOCIAL_LOCAL_MEDIA_MAX } from "./social-local-policy.js";
+import { isLocalSocialMime, SOCIAL_LOCAL_MEDIA_MAX, socialRemoteEnabled } from "./social-local-policy.js";
 import { config } from "./config.js";
 import { openValue } from "./datakey.js";
 import { db } from "./db.js";
@@ -115,7 +115,7 @@ export function importSm01Drafts(ownerId: string): number {
   return n;
 }
 
-export function startSocial() { startSocialPublisher(publisher); }
+export function startSocial() { if (socialRemoteEnabled()) startSocialPublisher(publisher); }
 
 /** Owner-scoped local preview. Bound reads to the actual verified file size and never expose the public token. */
 export function privateSocialMedia(ownerId:string,id:string):{bytes:Buffer;type:string}|null {
