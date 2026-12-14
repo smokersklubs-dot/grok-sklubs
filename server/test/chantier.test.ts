@@ -518,3 +518,41 @@ test("mission reconciliation recovers a missed completion event without rerunnin
     work = goodWork;
   }
 });
+
+test("owner gate (workflow approval block): nothing after it runs before « accept »; inputs pass through; « stop branch » stops what follows", async () => {
+  const task = (key: string, botId: string, file: string) => ({ key, title: key, role: "other" as const, botId, reviewerBotId: "", deliverable: file,
+    contract: { input: "Le brief.", output: file, checks: [{ id: "c1", kind: "file_exists" as const, label: `${file} existe`, path: file }], criteria: [], scope: ["Rien d'autre."] }, resources: [] });
+  const plan = (): ChantierPlan => ({ observations: [], assumptions: [], unknowns: [], requirements: [], maxAttempts: 1,
+    tasks: [task("avant", id.ada, "avant.md"),
+      { key: "accord", title: "Approval: publier", role: "other", botId: id.ada, reviewerBotId: "", deliverable: "", contract: { input: "Owner approval: publier.", output: "", checks: [], criteria: [], scope: [] }, resources: [], ownerGate: true },
+      task("apres", id.bea, "apres.md")],
+    edges: [{ from: "avant", to: "accord", artifact: "le texte" }, { from: "accord", to: "apres", artifact: "l'accord" }, { from: "avant", to: "apres", artifact: "le texte" }] });
+  const checked = checkPlan(plan(), bots.byId(id.ada)!.userId, "fr");
+  assert.equal(checked.plan.tasks.find((t) => t.key === "accord")?.ownerGate, true);
+  assert.deepEqual(checked.problems, [], "an approval needs no contract of its own");
+  work = { ...goodWork, avant: ({ botId, out }) => write(botId, `${out}/avant.md`, "texte"), apres: ({ botId, out }) => write(botId, `${out}/apres.md`, "publié") };
+  try {
+    for (const answer of ["accept", "stop_branch"] as const) {
+      const cid = await create(plan(), `Gate ${answer}`);
+      assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+      const v = await until(async () => { const x = await view(cid); return x.decisions.some((d) => d.taskKey === "accord" && d.status === "open") ? x : null; }, "the approval card", 2400);
+      assert.equal(v.tasks.find((t) => t.key === "avant")!.state, "accepted");
+      assert.equal(v.tasks.find((t) => t.key === "apres")!.state, "waiting", "nothing after the gate runs before the owner answers");
+      assert.equal(v.chantier.status, "waiting_owner");
+      assert.ok(!v.attempts.some((a) => a.taskKey === "accord"), "no bot runs for an approval");
+      const d = v.decisions.find((x) => x.taskKey === "accord" && x.status === "open")!;
+      assert.deepEqual(d.options, ["accept", "stop_branch"]);
+      assert.equal((await call("a", "POST", `/chantiers/${cid}/decisions/${d.id}`, { answer })).status, 200);
+      const end = await until(async () => { const x = await view(cid); return ["done", "stopped"].includes(x.chantier.status) ? x : null; }, "the gated chantier ends", 2400);
+      if (answer === "accept") {
+        assert.equal(end.chantier.status, "done");
+        assert.equal(end.tasks.find((t) => t.key === "apres")!.state, "accepted");
+      } else {
+        assert.equal(end.chantier.status, "stopped");
+        assert.equal(end.tasks.find((t) => t.key === "apres")!.state, "stopped");
+        assert.ok(!end.attempts.some((a) => a.taskKey === "apres"), "the stopped branch never ran");
+      }
+      await quiet();
+    }
+  } finally { work = goodWork; }
+});

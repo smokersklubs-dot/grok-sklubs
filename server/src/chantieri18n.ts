@@ -9,6 +9,8 @@ export const CHANTIER_FR: Record<string, string> = {
   "{n} claim(s), all backed": "{n} allégation(s), toutes appuyées",
   "every claim backed by a validated fact": "chaque allégation appuyée par un fait validé",
   "(accepted by you)": "(accepté par toi)",
+  "waiting for your approval": "attend ton accord",
+  "Task “{task}”: do you approve? Accept to continue, or stop this branch.": "Tâche « {task} » : tu valides ? Accepte pour continuer, ou arrête cette branche.",
   "(same model as the author: weaker evidence)": "(même modèle que l'auteur : preuve plus faible)",
   "A link joins tasks that do not exist: {from} → {to}.": "Un lien relie des tâches qui n'existent pas : {from} → {to}.",
   "A task needs a short key (letters, digits, dashes): “{key}”.": "Une tâche a besoin d'un nom court (lettres, chiffres, tirets) : « {key} ».",

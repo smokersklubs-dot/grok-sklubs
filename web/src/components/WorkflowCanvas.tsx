@@ -72,7 +72,7 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
         {draft.nodes.map(n=>{
           const p=positions.get(n.id)!;
           const state=states.get(n.id);
-          const bot=n.kind==="agent"&&n.agentId?agents.find(b=>b.id===n.agentId):undefined;
+          const bot=n.agentId?agents.find(b=>b.id===n.agentId):undefined;
           return <button type="button" className="wf-canvas-node" data-runtime={state} data-kind={n.kind} key={n.id} style={{left:p.x,top:p.y,width:NODE_W,height:NODE_H}} disabled={disabled}
             aria-label={labels[n.kind]+": "+n.label+(state?" · "+statusLabels[state]:"")} aria-pressed={selected===n.id}
             onClick={()=>onSelect(n.id)} onPointerDown={e=>begin(e,n.id)} onPointerMove={moving}

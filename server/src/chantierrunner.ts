@@ -101,7 +101,8 @@ export function advance(id: string) {
     // Shared resources: one task at a time on the same file or screen (principle 3).
     const busy = tasks.of(id).filter((x) => ACTIVE.has(x.state)).map((x) => plan.tasks.find((p) => p.key === x.key)).filter((x): x is PlanTask => !!x);
     if (t.resources.some((r) => busy.some((b) => b.resources.includes(r)))) continue;
-    if (t.integration) void recheck(c, t);
+    if (t.ownerGate) openGate(c, t);
+    else if (t.integration) void recheck(c, t);
     else dispatch(c, t);
   }
   settle(id);
@@ -153,6 +154,7 @@ function strictWorkflowInputs(c:ChantierRecord,plan:ChantierPlan,t:PlanTask,n:nu
   for(const e of plan.edges.filter(x=>x.to===t.key)){
     const up=plan.tasks.find(x=>x.key===e.from);
     if(!up||tasks.get(c.id,up.key)?.state!=="accepted")throw Error("Required upstream not accepted");
+    if(up.ownerGate)continue; // an approval produces no files; its inputs pass on through the added edges
     const dest=inputDir(c.id,t.key,n)+"/batch-"+batch+"/"+up.key;
     const receipt=verifiedInputCopy({list:listFiles,read:readLibraryFile,write:storeBytes},up.botId,outputDir(c.id,up.key),t.botId,dest,budget);
     receipts.push({upstream:up.key,receipt});
@@ -170,7 +172,7 @@ function copyInputs(c: ChantierRecord, plan: ChantierPlan, t: PlanTask, n: numbe
   for (const e of plan.edges.filter((x) => x.to === t.key)) {
     const up = plan.tasks.find((x) => x.key === e.from);
     const from = up && ownBot(c, up.botId);
-    if (!up || !from) continue;
+    if (!up || !from || up.ownerGate) continue;
     const dest = `${inputDir(c.id, t.key, n)}/${up.key}`;
     let copied = 0;
     const walk = (rel: string, sub: string, depth: number) => {
@@ -315,6 +317,13 @@ export async function onGoalEnd(goalId: string) {
     tasks.set(c.id, t.key, { note: ct(loc, "paused: {reason} — resume its goal in the thread", { reason: clip(g.reason, 200) }) });
   }
   settle(c.id);
+}
+
+/** A workflow approval block: no bot runs, the owner accepts (the next tasks start) or stops the branch. */
+function openGate(c: ChantierRecord, t: PlanTask) {
+  const loc = locOf(c);
+  tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "waiting for your approval") });
+  askOwner(c, t, "review", ct(loc, "Task “{task}”: do you approve? Accept to continue, or stop this branch.", { task: t.title }), ["accept", "stop_branch"]);
 }
 
 function askOwner(c: ChantierRecord, t: PlanTask, kind: "escalation" | "blocked" | "review", question: string, options: DecisionAnswer[]) {

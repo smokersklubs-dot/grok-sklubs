@@ -85,6 +85,8 @@ export interface PlanTask {
   resources: string[];
   /** Runs no production of its own: only its checks, over the outputs of the tasks it depends on. */
   integration?: boolean;
+  /** An owner approval step (a workflow « approval » block): no bot runs; the chantier waits for « accept » or « stop branch ». */
+  ownerGate?: boolean;
 }
 
 /** An edge of the graph: `to` waits for `from`, and gets its artifact (requirements, sources, code, failure report…). */
