@@ -2,6 +2,7 @@ import { q } from "./db.js";
 import { pinRoutineGraph,pinnedReads,runPinnedRoutineGraph,runPinnedRoutineGraphLive,type ConnectorReadNode,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
 import { universalCapabilitySources } from "./universal-capability-source.js";
 import { preflightOperation } from "./universal-operation-contract.js";
+import { capabilityProjection } from "./universal-capabilities.js";
 import { boundedJson,type Json } from "./workflow-data.js";
 import { users } from "./store.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
@@ -31,7 +32,12 @@ function preflightReads(bot:BotRecord,target:string){
  const reads=pinnedReads(bot.userId,target,lookup);
  if(!reads.length)return;
  const sources=universalCapabilitySources(bot.userId,bot.id);
- for(const n of reads)preflightOperation(sources,n.capabilityId,n.schemaHash,n.input);
+ const effects=new Map(capabilityProjection(sources).map(c=>[c.id,c.effect]));
+ for(const n of reads){
+  // Refused at activation, not only at the first run: a write or unknown effect is never a pinned read.
+  if(effects.get(n.capabilityId)!=="read-declared")throw Error("Only a declared read-only operation can be pinned.");
+  preflightOperation(sources,n.capabilityId,n.schemaHash,n.input);
+ }
 }
 /** One real read, through the native chain only (authorize → bindCall → runReserved) on an authentic turn built
  * by the engine for this bot. A refusal, approval request, timeout or any error is a failure, never a success. */
