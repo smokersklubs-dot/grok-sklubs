@@ -110,6 +110,8 @@ export function receiptText(locale: UserRecord["locale"], r: Receipt, claims?: C
   const parts: string[] = [];
   if (claims?.missingFiles?.length) parts.push(lt(locale, "links a file that is not there: {list}", { list: claims.missingFiles.join(", ") }));
   if (claims?.unverifiedFiles?.length) parts.push(lt(locale, "file presence could not be verified: {list}", { list: claims.unverifiedFiles.join(", ") }));
+  if (claims?.invalidFormats?.length) parts.push(lt(locale, "invalid linked file format: {list}", { list: claims.invalidFormats.join(", ") }));
+  if (claims?.unverifiedFormats?.length) parts.push(lt(locale, "file format could not be verified: {list}", { list: claims.unverifiedFormats.join(", ") }));
   if (claims?.inProgress) parts.push(lt(locale, "says work is under way, but nothing is running"));
   if (r.saidNotDone.length) parts.push(lt(locale, "said but not done: {list}", { list: r.saidNotDone.map((k) => lt(locale, k)).join(", ") }));
   if (r.doneNotSaid.length) parts.push(lt(locale, "done but not said: {list}", { list: r.doneNotSaid.map((d) => `${lt(locale, d.kind)} (${d.tools.join(", ")})`).join(", ") }));
