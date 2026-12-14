@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { apiUpload, enc } from "../api";
+import { saveCreationVersion } from "../lib/workApi";
 import {
   addTextLayer,
   createDoc,
@@ -19,11 +21,11 @@ import "./CanvixEditor.css";
  * Canvix editor (CG01 branché ; REA-CG08 retouche, REA-CG15 export) : l'image générée ouverte depuis
  * l'Atelier reste immuable — textes déplaçables (avec le snapping CG01) et retouche vivent dans un
  * document typé (lib/creative-graphics/editor.ts) rendu sur canvas. L'export télécharge le PNG aplati
- * (ce que l'on voit) et le JSON du projet (ids stables + révision, ré-importable). Ré-enregistrer dans
- * Sklubot comme nouvelle version de création viendra ensuite (upload binaire vers la bibliothèque du
- * bot) ; cette première version reste dans le navigateur, par conception.
+ * (ce que l'on voit) et le JSON du projet (ids stables + révision, ré-importable). « Enregistrer dans
+ * Sklubot » téléverse le PNG aplati (rendu propre, sans guides) dans la bibliothèque du bot et l'ajoute
+ * comme nouvelle version de la création (409 si la création a changé entre-temps).
  */
-export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; title: string; onClose: () => void }) {
+export function CanvixEditor({ imageUrl, title, botId, creationId, baseVersionId, onClose, onSaved }: { imageUrl: string; title: string; botId: string; creationId: string; baseVersionId: string | null; onClose: () => void; onSaved?: () => void }) {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -35,6 +37,8 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
   const [draft, setDraft] = useState("");
   const [fontSize, setFontSize] = useState(36);
   const [color, setColor] = useState("#ffffff");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -62,7 +66,7 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
 
-  const draw = useCallback(() => {
+  const draw = useCallback((clean = false) => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img || !doc) return;
@@ -78,14 +82,14 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
       ctx.font = `600 ${l.fontSize}px system-ui, sans-serif`;
       ctx.fillStyle = l.color;
       ctx.fillText(l.text, l.x, l.y);
-      if (l.id === selectedId) {
+      if (l.id === selectedId && !clean) {
         const bb = layerBounds(l);
         ctx.strokeStyle = "#e91e63";
         ctx.lineWidth = lw;
         ctx.strokeRect(bb.x, bb.y, bb.width, bb.height);
       }
     }
-    if (guides.length) {
+    if (guides.length && !clean) {
       ctx.save();
       ctx.setLineDash([6, 4]);
       ctx.strokeStyle = "#e91e63";
@@ -108,6 +112,10 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
   useEffect(() => {
     draw();
   }, [draw]);
+
+  useEffect(() => {
+    setSaved(false);
+  }, [doc]);
 
   const point = (e: React.PointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
     const canvas = canvasRef.current as HTMLCanvasElement;
@@ -157,9 +165,32 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
-  const exportPng = () => canvasRef.current?.toBlob((b) => { if (b) download(b, `${base}-canvix.png`); }, "image/png");
+  const exportPng = () => {
+    draw(true);
+    canvasRef.current?.toBlob((b) => { if (b) download(b, `${base}-canvix.png`); draw(); }, "image/png");
+  };
   const exportJson = () => {
     if (doc) download(new Blob([serializeDoc(doc)], { type: "application/json" }), `${base}.canvix.json`);
+  };
+  const saveVersion = async () => {
+    if (!doc || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      draw(true);
+      const blob = await new Promise<Blob | null>((ok) => canvasRef.current?.toBlob(ok, "image/png"));
+      draw();
+      if (!blob) throw new Error("png");
+      const file = new File([blob], `${base}-canvix.png`, { type: "image/png" });
+      const { attachment } = await apiUpload<{ attachment: { path: string } }>(`/bots/${enc(botId)}/uploads`, file);
+      await saveCreationVersion(creationId, { baseVersionId, summary: t("canvix.saveSummary"), files: [{ path: attachment.path }], sources: [] });
+      setSaved(true);
+      onSaved?.();
+    } catch {
+      setError(t("canvix.saveError"));
+    } finally {
+      setSaving(false);
+    }
   };
   const importJson = async (file: File | undefined) => {
     if (!file) return;
@@ -271,7 +302,9 @@ export function CanvixEditor({ imageUrl, title, onClose }: { imageUrl: string; t
           <div className="canvix-row">
             <button type="button" className="btn btn-small" disabled={!doc} onClick={exportPng}>{t("canvix.exportPng")}</button>
             <button type="button" className="btn btn-small btn-ghost" disabled={!doc} onClick={exportJson}>{t("canvix.exportJson")}</button>
+            <button type="button" className="btn btn-small btn-ghost" disabled={!doc || saving} onClick={() => { void saveVersion(); }}>{t("canvix.save")}</button>
           </div>
+          {saved && <p className="canvix-hint">{t("canvix.saved")}</p>}
           <label className="canvix-import">
             {t("canvix.importJson")}
             <input
