@@ -252,6 +252,9 @@ test("L86: a condition is checked by a small model before the bot is woken", asy
 
 test("L89: 3–7 success criteria, evidence per criterion, then « attend ton accord » and « Valider »", async () => {
   assert.equal(typeof cleanCriteria(["a", "b"]), "string");
+  assert.equal(typeof cleanCriteria(["a", {}, "c"]), "string");
+  assert.equal(typeof cleanCriteria(["a", "A", "c"]), "string");
+  assert.equal(typeof cleanCriteria(["a", "b", "c", ""]), "string");
   assert.equal(typeof cleanCriteria(["1", "2", "3", "4", "5", "6", "7", "8"]), "string");
   assert.deepEqual(cleanCriteria(["  site en ligne ", "page contact", "test passé"]), ["site en ligne", "page contact", "test passé"]);
   const b = bots.byId((await fresh("Bâtisseur")).id)!;
@@ -265,6 +268,11 @@ test("L89: 3–7 success criteria, evidence per criterion, then « attend ton ac
   const refused = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["ok", ""] }, ctx);
   assert.equal(refused.isError, true);
   assert.match(String(refused.content), /le formulaire envoie/);
+  const invalid = await update.run({ status: "complete", summary: "fini", criteria_evidence: [{}, true, 12] }, ctx);
+  assert.equal(invalid.isError, true);
+  const duplicate = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["ok", "OK", "ok"] }, ctx);
+  assert.equal(duplicate.isError, true);
+  assert.equal(goals.byId(g.id)!.status, "active");
   const done = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["capture ouverte", "mail reçu", "12/12"] }, ctx);
   assert.equal(done.isError, undefined);
   let now = goals.byId(g.id)!;
