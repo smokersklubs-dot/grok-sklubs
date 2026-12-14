@@ -57,7 +57,7 @@ import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
-import { createGoal, goalAfterTurn, goalCommand, goalNote, goalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
+import { createGoal, goalAfterTurn, goalCommand, goalNote, refreshGoalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
@@ -621,7 +621,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
   // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
   const goalPromptTrigger = (t: Exclude<Trigger, { kind: "resume" }>): Exclude<Trigger, { kind: "resume" }> =>
-    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: goalRoundPrompt(goalRound, goalRound.rounds) } : t;
+    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
   let engineFailed = "";
   let waitingForQuota = false;
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
