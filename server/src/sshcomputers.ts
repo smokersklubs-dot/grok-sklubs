@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { config } from "./config.js";
 import { ConvError } from "./convs.js";
@@ -99,6 +99,12 @@ export async function runSsh(row: Row, command: string, timeoutSec = 60): Promis
   try {
     const keyFile = path.join(dir, "key");
     writeFileSync(keyFile, key.endsWith("\n") ? key : `${key}\n`, { mode: 0o600 });
+    if (process.platform === "win32") {
+      // Windows ignores POSIX modes: OpenSSH demands an ACL only the owner can read (found by the real-machine
+      // qualification: "Bad permissions … UNPROTECTED PRIVATE KEY FILE"). Restrict the file to this user only.
+      const who = userInfo().username;
+      await new Promise<void>((resolve) => execFile("icacls", [keyFile, "/inheritance:r", "/grant:r", `${who}:R`], { windowsHide: true }, () => resolve()));
+    }
     const knownDir = path.join(config.dataDir, "ssh-known");
     mkdirSync(knownDir, { recursive: true, mode: 0o700 });
     const knownHosts = path.join(knownDir, `${row.id}.known_hosts`);
