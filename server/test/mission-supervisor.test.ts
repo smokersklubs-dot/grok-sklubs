@@ -23,3 +23,18 @@ test("supervisor rejects stale, ambiguous, empty and superseded assignment repor
  assert.equal(s.review("m","a",6,true).state,"accepted");
  assert.throws(()=>s.review("m","a",6,true));
 });
+
+
+test("review candidate is read-only and rechecked at commit time",t=>{
+ const {db,s}=setup();t.after(()=>db.close());
+ s.create("m",tasks,["lead","x","y"],"lead");
+ s.claim("m","a");db.exec("INSERT INTO bot_queue VALUES(1,'x','pending')");s.queued("m","a",1);
+ db.exec("INSERT INTO ma03_entries VALUES(1,'m','x','result','[Task ID: a] [report](files/output.json)',101)");
+ assert.throws(()=>s.reviewCandidate("m","a",1,true),"queue not finished");
+ db.exec("UPDATE bot_queue SET status='done'");
+ assert.deepEqual(s.reviewCandidate("m","a",1,true),{bot:"x",text:"[Task ID: a] [report](files/output.json)"});
+ assert.equal(s.status("m").tasks[0].state,"queued");
+ db.exec("INSERT INTO ma03_entries VALUES(2,'m','x','blocker','[Task ID: a] file changed',102)");
+ assert.throws(()=>s.review("m","a",1,true),"late blocker keeps dependencies locked");
+ assert.equal(s.status("m").tasks[0].state,"queued");
+});
