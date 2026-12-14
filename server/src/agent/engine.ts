@@ -1,5 +1,5 @@
 import { missingDeliveries, receiptText } from "./receipt.js";
-import { checkReadReport, readInstructions, remainingPages } from "./navigation.js";
+import { checkReadReport, exploring, readInstructions, remainingPages } from "./navigation.js";
 import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
@@ -204,12 +204,16 @@ function sessionScope(turn: Turn, engine: Engine): string {
   const caller = turn.engineCaller ?? (turn.origin === "api" || turn.origin === "member" ? turn.origin : "");
   return [engine, caller, turn.thread || ""].filter(Boolean).join(":");
 }
-const sessionOf = (botId: string, generation: number, engine: string) =>
+export const sessionOf = (botId: string, generation: number, engine: string) =>
   q.get<{ session_id: string }>("SELECT session_id FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine)?.session_id ?? null;
-const saveSession = (botId: string, generation: number, engine: string, id: string) =>
+export const saveSession = (botId: string, generation: number, engine: string, id: string) =>
   q.run("INSERT INTO engine_sessions (bot_id, generation, engine, session_id) VALUES (?, ?, ?, ?) ON CONFLICT(bot_id, generation, engine) DO UPDATE SET session_id = excluded.session_id", botId, generation, engine, id);
-const dropSession = (botId: string, generation: number, engine: string) =>
+export const dropSession = (botId: string, generation: number, engine: string) =>
   q.run("DELETE FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine);
+/** The session scope of an ACP agent (acpengine.ts): per agent, so two agents never share a saved session id. */
+export function acpSessionScope(turn: Turn, agentId: string): string {
+  return `${sessionScope(turn, "acp")}:${agentId}`;
+}
 
 // ── Talking to the bot's computer ────────────────────────────────────────────
 /**
@@ -814,7 +818,11 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
       return { failure: "", steps: [] };
     }
     if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch), !!follow);
-    else if (engine === "acp") await acpTurn(turn, t, prompt + files, system, token, acpLaunchFor(turn));
+    else if (engine === "acp") await acpTurn(turn, t, prompt + files, system, token, acpLaunchFor(turn), {
+      of: () => sessionOf(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+      save: (id) => saveSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model)), id),
+      drop: () => dropSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+    });
     else await codexTurn(turn, t, prompt + files, system, token, !!follow);
   } catch (err) { threw = true; throw err; } finally {
     revokeEngineToken(bot.id);
@@ -914,7 +922,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
-    "--tools", tools, // L64: without WebFetch once the bot's browser is ready (enginetools.ts)
+    "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
     "--strict-mcp-config", "--mcp-config", "/root/.sklubot/mcp.json",
     "--append-system-prompt-file", "/root/.sklubot/engine-prompt.md",
     ...(model && model !== "default" ? ["--model", model] : []),
@@ -1029,7 +1037,12 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     "--json", "--skip-git-repo-check",
     ...personalCodexArgs(bot),
     // As above: the computer itself is the sandbox.
-    "--dangerously-bypass-approvals-and-sandbox",
+    ...(exploring(turn) ? [
+      "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
+      "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
+      "-c", 'web_search="disabled"', "-c", 'mcp_servers.sklubot.tools.browser_open.approval_mode="approve"',
+      "-c", 'mcp_servers.sklubot.tools.page_read.approval_mode="approve"',
+    ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,
     "-c", 'mcp_servers.sklubot.bearer_token_env_var="SKLUBOT_MCP_TOKEN"',
     "-c", `mcp_servers.sklubot.tool_timeout_sec=${TOOL_TIMEOUT_MS / 1000}`,

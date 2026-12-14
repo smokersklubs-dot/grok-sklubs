@@ -57,6 +57,28 @@ Identifiant d'un compagnon : `<forme>-<couleur>` sans accents (`coeur-corail`, `
 - **Mobile** : `mobile/src/components/Character.tsx` charge la même image depuis le serveur du compte (`expo-image`, en cache sur le téléphone).
 - **Fichiers d'équipe** : la ligne `look` porte `companion=<forme>-<couleur>` (`none` pour les types classiques).
 
+
+### Réception hors ligne de la V1.0
+
+Le catalogue officiel reste celui de `COMPANION_IDS` : 177 identifiants, 18 formes, 16 couleurs réparties par forme. Les 111 autres combinaisons théoriques et leurs candidats de production ne sont pas un critère de livraison et restent hors catalogue. Aucune régénération ni substitution de couleur.
+
+La récupération historique contient 2 832 boucles essentielles (16 par identifiant) et les 18 bonus originaux du Cœur menthe. Les sauvegardes sources et les WebP 96/256 px doivent rester dans un stockage privé autorisé ; les archives de preuve et les planches de revue ne sont pas des archives de production.
+
+Depuis un **worktree jetable, propre et non déployé**, avec les dépendances existantes installées et les 40 ZIP originaux reconstitués dans un répertoire privé hors dépôt, sous leur nom exact `<artifactId>-<name>.zip` :
+
+```bash
+python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --list-original-archives > /chemin/prive/original-ledger.json
+python3 scripts/companions/higgsfield-recovery/backup-archives.py --ledger /chemin/prive/original-ledger.json --destination /chemin/prive/archives --verify-only
+python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --archive-dir /chemin/prive/archives --stage /chemin/prive/stage-v1-neuf --apply-release
+node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report=/chemin/prive/inventory-v1.json
+npm run typecheck
+npm run build
+```
+
+Le mode hors ligne ne dépend plus des archives temporaires GitHub Actions. L'assemblage contrôle les SHA-256, l'identité des références, les GIF historiques, les WebP et la matrice complète avant d'appliquer le manifeste et les fichiers au worktree. Le contrôle `--release` refuse tout catalogue incomplet, tout bonus manquant ou non officiel et toute animation déclarée sans ses deux tailles. Il exige 177 paires statiques et 2 850 paires animées, soit 354 WebP statiques et 5 700 WebP animés.
+
+Ne pas publier le contenu brut des archives, ne pas committer automatiquement le worktree généré, ne pas déployer sur la seule foi d'un registre. Vérifier la réception artistique sur fonds clair/sombre et la lecture réelle dans tous les espaces Web et natifs ; tester les gestes et les états sur appareils physiques. Une compilation ou un inventaire réussi ne vaut pas validation visuelle ni production.
+
 ## Compagnons animés (8 décembre 2026)
 
 Un compagnon peut avoir des boucles animées, une par humeur, pour que son visage vive comme celui de la mascotte (il respire, cligne des yeux, salue, rit, réfléchit, dort).

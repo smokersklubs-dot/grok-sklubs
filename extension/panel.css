@@ -16,5 +16,6 @@ button.ghost { margin-left: auto; }
 .who { font-weight: 600; color: inherit; }
 .check { display: flex; gap: 6px; align-items: center; }
 #shot { width: 100%; border: 1px solid #8886; border-radius: 8px; }
-#reply { white-space: pre-wrap; margin: 0; padding: 8px; border: 1px solid #8886; border-radius: 8px; max-height: 300px; overflow: auto; }
+#reply, .seltext { white-space: pre-wrap; margin: 0; padding: 8px; border: 1px solid #8886; border-radius: 8px; max-height: 300px; overflow: auto; }
+.seltext { max-height: 120px; font-size: 12px; }
 .error { color: #dc2626; margin: 0; white-space: pre-wrap; }

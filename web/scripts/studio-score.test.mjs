@@ -20,7 +20,7 @@ test("video music: listen first, then apply to the existing editor on desktop an
     const page = await browser.newPage({ viewport: { width, height: 860 } });
     const base=server.resolvedUrls.local[0];
     await page.goto(base+"?dev=gallery&embed=1&section=studio&lang=fr"+(width>500?"&tab=film":""));
-    if(width<500) await page.locator('[data-action="music"]').first().click();
+    if(width<500) { await page.locator('[data-action="sound-group"]').first().click(); await page.locator('[data-action="music"]').first().click(); }
     await page.getByText(/Composer pour cette vidéo/).first().click();
     await page.getByLabel("Style et instruments").fill("Piano soul");
     await page.getByRole("button",{name:"Composer une instru"}).click();

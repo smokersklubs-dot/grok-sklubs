@@ -206,6 +206,10 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-phone-actions button.is-danger svg, .studio-phone-actions button.is-danger { color: #ff9fb3; }
 .studio-phone-actions button:focus-visible, .studio-phone-done:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
 .studio-phone-done { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; background: var(--studio-accent); color: var(--studio-accent-ink); }
+.studio-phone-back { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; border: 0; border-radius: .65rem; background: var(--studio-softer); color: var(--studio-ink); display: grid; place-items: center; cursor: pointer; }
+.studio-phone-back svg { transform: rotate(90deg); }
+.studio-phone-back:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.studio-phone-bar.is-group { animation: studio-rise .18s var(--studio-ease); }
 .studio-phone-bar.is-context { animation: studio-rise .18s var(--studio-ease); }
 @keyframes studio-rise { from { transform: translateY(8px); opacity: .4; } }
 
@@ -290,3 +294,13 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 @media (max-height: 470px) {
   .studio-room.is-phone:not(.is-landscape) .studio-sheet { top: 0; }
 }
+
+/* Ghost lanes of the phone timeline: « Add a sound » / « Add text » where a track does not exist yet. */
+.studio-lane-ghost { display: flex; align-items: center; background-image: none; }
+.studio-lane-label.is-ghost { opacity: .55; }
+.studio-ghost-add { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }
+
+/* A capability the studio does not have: plain text with its reason, never a button. */
+.studio-unavailable { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,.28); font-size: .74rem; line-height: 1.35; opacity: .8; }
+.studio-unavailable strong { font-weight: 600; }

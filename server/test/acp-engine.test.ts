@@ -33,10 +33,12 @@ registerProvider({
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ── The fake ACP agent ──────────────────────────────────────────────────────────────────────────────────────
-type Mode = "normal" | "no-http-mcp" | "missing";
+type Mode = "normal" | "no-http-mcp" | "missing" | "resumable";
 let mode: Mode = "normal";
 const spawns: { args: string[] }[] = [];
 const sessionNews: any[] = [];
+const loadCalls: any[] = [];
+const promptTexts: string[] = [];
 const permissionOutcomes = new Map<number, any>();
 
 setEngineHost({
@@ -98,12 +100,18 @@ setEngineHost({
         if (m.method === "initialize") {
           emit({
             jsonrpc: "2.0", id: m.id,
-            result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: mode !== "no-http-mcp" } }, authMethods: [] },
+            result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: mode !== "no-http-mcp" }, loadSession: mode === "resumable" }, authMethods: [] },
           });
         } else if (m.method === "session/new") {
           sessionNews.push(m.params);
           emit({ jsonrpc: "2.0", id: m.id, result: { sessionId: "sess-acp-1" } });
+        } else if (m.method === "session/load") {
+          loadCalls.push(m.params);
+          upd({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "ancienne question" } });
+          upd({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ancienne réponse" } });
+          emit({ jsonrpc: "2.0", id: m.id, result: {} });
         } else if (m.method === "session/prompt") {
+          promptTexts.push(String(m.params?.prompt?.[0]?.text ?? ""));
           void runPrompt(m.id);
         }
         // session/cancel and anything else: noted, ignored.
@@ -180,6 +188,32 @@ test("without MCP over HTTP the turn stops before any work (tools-missing rule)"
     await until(async () => (await notices(bot.id)).some((t) => t.includes("ne peuvent pas rejoindre")), "the tools-missing notice");
     await idle(bot.id);
     assert.deepEqual(await replies(bot.id), [], "the agent never spoke");
+  } finally {
+    mode = "normal";
+  }
+});
+
+test("resumable agent: the second turn loads the saved session, replay never reaches the chat, no history re-sent", async () => {
+  mode = "resumable";
+  try {
+    const bot = await acpBot("Reprenable");
+    loadCalls.length = 0;
+    promptTexts.length = 0;
+    const newsBefore = sessionNews.length;
+    await say(bot.id, "premier tour");
+    await until(async () => (await replies(bot.id)).filter((t) => t.includes("Réponse ACP.")).length >= 1, "first reply");
+    await idle(bot.id);
+    assert.equal(sessionNews.length, newsBefore + 1, "the first turn created a session");
+    await say(bot.id, "deuxième tour");
+    await until(async () => (await replies(bot.id)).filter((t) => t.includes("Réponse ACP.")).length >= 2, "second reply");
+    await idle(bot.id);
+    assert.equal(loadCalls.length, 1, "the second turn loaded the saved session");
+    assert.equal(loadCalls[0].sessionId, "sess-acp-1");
+    assert.equal(sessionNews.length, newsBefore + 1, "no new session was created");
+    const all = await replies(bot.id);
+    assert.ok(!all.some((t) => t.includes("ancienne réponse")), "the load replay never reached the transcript");
+    assert.ok(!promptTexts.at(-1)?.includes("Conversation so far"), "a resumed turn does not re-send history");
+    assert.ok(promptTexts.at(-1)?.includes("deuxième tour"));
   } finally {
     mode = "normal";
   }
