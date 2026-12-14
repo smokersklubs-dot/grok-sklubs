@@ -11,3 +11,15 @@ test("uncertain dispatch never retries or frees a same-bot dependency; immutable
 
 
 test("linked assignment verifies exact receipt and quarantines only the matching task",t=>{const {db,s}=setup();t.after(()=>db.close());s.create("m",tasks,["lead","x","y"],"lead");assert.equal(s.claim("m","a"),true);db.exec("INSERT INTO bot_queue VALUES(1,'x','pending'),(2,'x','pending')");s.queued("m","a",1);assert.equal(s.linked("m","a","x",1),true);assert.equal(s.linked("m","a","x",2),false);assert.equal(s.linked("m","a","y",1),false);assert.equal(s.holdLinked("m","a","x",2),false);assert.equal(s.status("m").tasks[0].state,"queued");assert.equal(s.holdLinked("m","a","x",1),true);assert.equal(s.linked("m","a","x",1),false);assert.equal(s.status("m").tasks[0].state,"uncertain");assert.deepEqual(s.ready("m").map(x=>x.id),["b"]);});
+
+test("supervisor rejects stale, ambiguous, empty and superseded assignment reports",t=>{
+ const {db,s}=setup();t.after(()=>db.close());
+ s.create("m",tasks,["lead","x","y"],"lead");
+ s.claim("m","a");db.exec("INSERT INTO bot_queue VALUES(1,'x','pending')");s.queued("m","a",1);
+ db.exec("UPDATE bot_queue SET status='done'; INSERT INTO ma03_entries VALUES(1,'m','x','result','[Task ID: a] stale',100),(2,'m','x','result','[Task ID: a] [Task ID: b] ambiguous',101),(3,'m','x','result','[Task ID: a]',102),(4,'m','x','result','[Task ID: a] old result',103),(5,'m','x','blocker','[Task ID: a] missing access',104)");
+ for(const seq of [1,2,3,4,5])assert.throws(()=>s.review("m","a",seq,true));
+ assert.equal(s.status("m").tasks[0].state,"queued");
+ db.exec("INSERT INTO ma03_entries VALUES(6,'m','x','result','[Task ID: a] access restored, checks recorded',105)");
+ assert.equal(s.review("m","a",6,true).state,"accepted");
+ assert.throws(()=>s.review("m","a",6,true));
+});
