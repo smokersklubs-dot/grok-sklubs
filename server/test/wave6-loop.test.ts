@@ -283,6 +283,10 @@ test("L89: 3–7 success criteria, evidence per criterion, then « attend ton ac
   const duplicate = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["ok", "OK", "ok"] }, ctx);
   assert.equal(duplicate.isError, true);
   assert.equal(goals.byId(g.id)!.status, "active");
+  const missingFile = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["[missing](files/cognitive-missing-test.pdf)", "mail reçu", "12/12"] }, ctx);
+  assert.equal(missingFile.isError, true);
+  assert.match(String(missingFile.content), /Missing linked files/);
+  assert.equal(goals.byId(g.id)!.status, "active");
   const done = await update.run({ status: "complete", summary: "fini", criteria_evidence: ["capture ouverte", "mail reçu", "12/12"] }, ctx);
   assert.equal(done.isError, undefined);
   let now = goals.byId(g.id)!;
