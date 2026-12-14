@@ -21,7 +21,7 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
     const ids=new Set(runtime.transfers.map(t=>t.receiptId));
     const previous=prior.current;
     prior.current={scope,ids};
-    const fresh=previous?.scope===scope?runtime.transfers.filter(t=>!previous.ids.has(t.receiptId)&&runtime.observedAt-t.verifiedAt<=15000).map(t=>t.edgeId):[];
+    const fresh=previous?.scope===scope?runtime.transfers.filter(t=>!previous.ids.has(t.receiptId)&&runtime.observedAt-t.verifiedAt>=0&&runtime.observedAt-t.verifiedAt<=15000).slice(0,12).map(t=>t.edgeId):[];
     setPulses(new Set(fresh));
     const timer=window.setTimeout(()=>setPulses(new Set()),1800);
     return()=>window.clearTimeout(timer);
@@ -60,14 +60,20 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
             const x1=a.x+NODE_W,y1=a.y+NODE_H/2,x2=b.x,y2=b.y+NODE_H/2;
             const bend=Math.max(36,Math.abs(x2-x1)/2);
             const receipt=transfers.get(edge.id);
-            return <g key={edge.id} data-verified={receipt?"true":undefined} className={receipt&&pulses.has(edge.id)?"wf-transfer-pulse":undefined}><path d={`M${x1} ${y1} C${x1+bend} ${y1} ${x2-bend} ${y2} ${x2} ${y2}`}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/></g>;
+            const curve=`M${x1} ${y1} C${x1+bend} ${y1} ${x2-bend} ${y2} ${x2} ${y2}`;
+            const fresh=!!receipt&&pulses.has(edge.id);
+            const sourceNode=draft.nodes.find(n=>n.id===edge.source);
+            const rawBranches=sourceNode?.kind==="condition"?sourceNode.config?.branches:null;
+            const branches=rawBranches&&typeof rawBranches==="object"&&!Array.isArray(rawBranches)?rawBranches as Record<string,unknown>:null;
+            const branch=branches?.yes===edge.target?"VRAI":branches?.no===edge.target?"FAUX":null;
+            return <g key={edge.id} data-verified={receipt?"true":undefined}><path className="wf-edge-base" d={curve}/><path d={`M${x2-7} ${y2-4} L${x2} ${y2} L${x2-7} ${y2+4}`}/>{fresh&&<path key={receipt.receiptId} className="wf-edge-packet" d={curve} pathLength={100}/>} {branch&&<text x={(x1+x2)/2} y={(y1+y2)/2-7} textAnchor="middle" fontSize={10} style={{fill:"var(--text-2)",stroke:"none"}}>{branch}</text>}</g>;
           })}
         </svg>
         {draft.nodes.map(n=>{
           const p=positions.get(n.id)!;
           const state=states.get(n.id);
           const bot=n.kind==="agent"&&n.agentId?agents.find(b=>b.id===n.agentId):undefined;
-          return <button type="button" className="wf-canvas-node" data-runtime={state} key={n.id} style={{left:p.x,top:p.y,width:NODE_W,height:NODE_H}} disabled={disabled}
+          return <button type="button" className="wf-canvas-node" data-runtime={state} data-kind={n.kind} key={n.id} style={{left:p.x,top:p.y,width:NODE_W,height:NODE_H}} disabled={disabled}
             aria-label={labels[n.kind]+": "+n.label+(state?" · "+statusLabels[state]:"")} aria-pressed={selected===n.id}
             onClick={()=>onSelect(n.id)} onPointerDown={e=>begin(e,n.id)} onPointerMove={moving}
             onPointerUp={e=>end(e,true)} onPointerCancel={e=>end(e,false)} onLostPointerCapture={e=>end(e,false)}
@@ -81,7 +87,7 @@ export function WorkflowCanvas({draft,selected,disabled,labels,agents,runtime,on
         })}
       </div>
     </div>
-    <p className="wf-canvas-hint">Les avatars reflètent l’état général des agents. Les liens verts signalent une copie vérifiée enregistrée, et non une lecture confirmée par le destinataire.</p>
+    <p className="wf-canvas-hint">Les avatars reflètent l’état général des agents. Les liens verts signalent une copie vérifiée enregistrée, et non une lecture confirmée par le destinataire. Une impulsion représente une nouvelle preuve de copie observée, pas un transfert en direct.</p>
     {!!runtime?.transfers.length&&<ul className="wf-transfer-list" aria-label="Copies vérifiées">{runtime.transfers.map(t=>{
       const edge=draft.edges.find(e=>e.id===t.edgeId);
       const label=(id:string|undefined)=>draft.nodes.find(n=>n.id===id)?.label??"Étape";

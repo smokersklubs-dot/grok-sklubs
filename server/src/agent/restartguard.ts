@@ -6,6 +6,7 @@ import { runs } from "../routines.js";
 import { activeTurns, audit, clip, laneDbKey, now, rows, turnKey, users, type BotRecord, type QueuedWork } from "../store.js";
 import { external } from "./authorize.js";
 import { gt } from "./guardtext.js";
+import { forgetPagesFor } from "./navigation.js";
 import type { Turn } from "./loop.js";
 import type { Trigger } from "./turn-request.js";
 
@@ -69,6 +70,7 @@ export const RESTART_CHECK_TEXT = "Your last turn was cut off by a server restar
 export function holdAfterRestart(bot: BotRecord | null | undefined, botId: string, row: QueuedWork | undefined): boolean {
   const marks = unprotectedOf(botId);
   const [id, t] = botId.split("~");
+  if (marks.length) forgetPagesFor(botId); // held for the owner: its navigation is not resumed on its own (navigation.ts)
   if (t === undefined) q.run("DELETE FROM turn_unprotected WHERE bot_id = ?", id); else q.run("DELETE FROM turn_unprotected WHERE bot_id = ? AND thread = ?", id, Number(t) || 0);
   if (!marks.length || !bot || bot.kind !== "agent") return false;
   // The action cut off in the middle if there is one, else the last one this turn had done.

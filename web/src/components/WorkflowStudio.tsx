@@ -3,6 +3,10 @@ import { api, errText } from "../api";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { WorkflowCanvas } from "./WorkflowCanvas";
+import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
+import { WorkflowDataEditor } from "./WorkflowDataEditor";
+import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
+import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
@@ -128,6 +132,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     setEdited({ ...edited, nodes: edited.nodes.map(n => n.id === nodeId ? { ...n, label } : n) });
     setDirty(true); setPreview(null); setNotice("");
   }
+  function changeConfig(nodeId:string,config:Record<string,unknown>){
+    if(!edited||busy)return;
+    setEdited({...edited,nodes:edited.nodes.map(n=>n.id===nodeId?{...n,config}:n)});
+    setDirty(true);setPreview(null);setNotice("");
+  }
   function addNode(kind: WorkflowNodeKind) {
     if (!edited || !source || busy || edited.nodes.length >= 100 || edited.edges.length >= 300) return;
     const id = "node_" + uuid();
@@ -218,7 +227,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       <div>
         <p className="wf-kicker"><Icon name="bolt" size={16}/> PRODUCTION · WF01</p>
         <h1 id="wf-title">Automatisations</h1>
-        <p>Construis des workflows avec tes agents. Cette version enregistre et simule, elle ne publie rien.</p>
+        <p>Construis des workflows avec tes agents. Enregistre, simule et programme les traitements JSON locaux. Les actions externes ne sont pas exécutées depuis ce studio.</p>
       </div>
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
@@ -257,6 +266,15 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Annuler les modifications</button>}
             </div>
           </div>
+          <section className="wf-runtime" aria-label="Programmation native">
+            <h3>Programmation horaire · Workflow JSON</h3>
+            <p>Dans les automatisations natives, associe une routine horaire ou ponctuelle de ton agent au mode Workflow JSON. Le serveur vérifie la version et le graphe avant association. Les agents et actions externes ne sont pas pris en charge par ce mode.</p>
+            <label>Référence de la version enregistrée<input className="input" readOnly value={current.draft.id+"@"+current.revision} onFocus={e=>e.currentTarget.select()}/></label>
+            <WorkflowRoutineBinding key={accountId+":"+current.draft.id+":"+current.revision} accountId={accountId} agentIds={eligibleBots.map(b=>b.id)} reference={current.draft.id+"@"+current.revision} disabled={dirty||busy}/>
+            <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>Configurer dans les automatisations natives</button>
+            {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
+          </section>
+          <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy}/>
           <p>Préparer un chantier importe uniquement les graphes manuels de blocs agents attribués. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
             <h3>Suivi natif</h3>
@@ -274,6 +292,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
+              {(node.kind==="trigger"||node.kind==="action")&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {node.kind==="condition"&&<WorkflowConditionEditor key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
               {node.kind==="agent"&&<label className="wf-agent-picker">Agent associé<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">Non attribué</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>Agent indisponible</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
           </ol>
@@ -306,6 +326,6 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
         </>}
       </div>
     </div>
-    <p className="wf-disclaimer"><Icon name="shield" size={16}/> Accès réservé à ton compte. La programmation et les actions externes seront activées uniquement après qualification et autorisations explicites.</p>
+    <p className="wf-disclaimer"><Icon name="shield" size={16}/> Accès réservé à ton compte. Les routines JSON exigent une activation explicite. Les actions externes restent soumises aux autorisations natives et ne sont pas exécutées depuis cet éditeur.</p>
   </section>;
 }

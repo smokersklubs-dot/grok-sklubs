@@ -5,7 +5,7 @@
  * no Bot API key can reach them.
  */
 import type { Context, Hono } from "hono";
-import { localSocialAllowed } from "./social-local-policy.js";
+import { localSocialAllowed, socialRemoteEnabled } from "./social-local-policy.js";
 import { NETWORKS, available, describe } from "./social-registry.js";
 import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
 import { socialHttp } from "./social-http.js";
@@ -55,7 +55,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   api.get("/social/overview", wrap((c) => {
     const owner = uid(c);
     const networks = NETWORK_IDS.filter(available).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
-    return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:false, agentToolsEnabled:false });
+    return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:false });
   }));
 
   // Developer apps (keys of the owner's own app at each network).

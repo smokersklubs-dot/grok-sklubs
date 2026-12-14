@@ -11,7 +11,7 @@ import type { Attachment, Bot, BotBundle, Live, MeResponse, Row, ServerEvent, Ta
 import { errText, getLocale, setLocale, t } from "../i18n";
 import { cardReq } from "../lib/cardActions";
 import { jsShouldNotify, liveClearBot, liveDisable, liveInFront, liveResume, liveSession, useLive } from "../live";
-import { clearBot, notifyBot, rememberSeen } from "../notify";
+import { clearBot, notifyBot, rememberSeen, clearNativeAlerts } from "../notify";
 import { relayResume, relaySetServer } from "../relay";
 import { usePrefs } from "./prefs";
 import { applyEvent, applyRowsPage, emptyThread, firstWords, PAGE, type Thread } from "./reducers";
@@ -89,6 +89,8 @@ function makeClient(origin: string, token: string | null): ApiClient {
 async function sessionLost() {
   const s = useStore.getState();
   if (s.boot !== "ready") return;
+  usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+  void clearNativeAlerts();
   stopStream();
   liveDisable();
   s.client?.setToken(null);
@@ -192,6 +194,8 @@ export const useStore = create<State>((set, get) => ({
     const health = await checkHealth(origin);
     if (!health.ok) return health;
     if (get().origin !== origin) {
+      usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+      void clearNativeAlerts();
       stopStream();
       await saveOrigin(origin);
       relaySetServer(origin);
@@ -207,6 +211,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async forgetServer() {
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     get().client?.setToken(null);
@@ -245,6 +251,8 @@ export const useStore = create<State>((set, get) => ({
 
   async signOut() {
     const { client, origin } = get();
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
@@ -257,6 +265,8 @@ export const useStore = create<State>((set, get) => ({
   async deleteAccount(password) {
     const { client, origin } = get();
     await needClient().request("DELETE", "/account", { password });
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     if (origin) await saveToken(origin, null);
@@ -266,13 +276,18 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async loadBots() {
+    const clientAtStart = get().client;
+    const owner = get().user?.id;
+    const origin = get().origin;
     try {
-      const r = await needClient().get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
+      const client = needClient();
+      const r = await client.get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
+      if (get().boot !== "ready" || get().client !== client || get().user?.id !== owner || get().origin !== origin) return;
       const bots: Record<string, Bot> = {};
       for (const b of r.bots) bots[b.id] = b;
       set({ bots, live: r.live ?? {}, botsError: null, online: true });
     } catch (e) {
-      set({ botsError: errText(e) });
+      if (get().boot === "ready" && get().client === clientAtStart && get().user?.id === owner && get().origin === origin) set({ botsError: errText(e) });
     }
   },
 
@@ -370,7 +385,7 @@ export const useStore = create<State>((set, get) => ({
     if (r.bundleOf && (s.bundles[r.bundleOf] || s.openBotId === r.bundleOf)) void s.loadBundle(r.bundleOf);
     // Opened chat in front: it is read as it comes.
     if (ev.type === "bot" && ev.bot.id === s.openBotId && appActive && ev.bot.unread > 0) void s.markRead(ev.bot.id);
-    if (!usePrefs.getState().notify) return;
+    if (!usePrefs.getState().notify || usePrefs.getState().nativeNotify) return;
     // The background connection notifies while the app is not in front: not twice.
     if (!jsShouldNotify(appActive, useLive.getState().enabled)) return;
     for (const a of r.alerts) {

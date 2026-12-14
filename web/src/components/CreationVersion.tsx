@@ -7,6 +7,7 @@ import { fileSize } from "../lib/format";
 import { getCreationVersion } from "../lib/workApi";
 import type { CreationVersion, VersionFile } from "../types";
 import { Icon } from "./Icon";
+import { CanvixEditor } from "./CanvixEditor";
 import { ErrorNote, Loading } from "./ui";
 
 /**
@@ -42,6 +43,7 @@ export function VersionFileView({ botId, creationId, f }: { botId: string; creat
   const src = fileSource(botId, creationId, f);
   const download = fileDownload(botId, f);
   const gone = f.available === false;
+  const [canvixOpen, setCanvixOpen] = useState(false);
   return (
     <figure className={`version-file is-${shape}${gone ? " is-gone" : ""}`}>
       <figcaption className="version-file-head">
@@ -51,6 +53,7 @@ export function VersionFileView({ botId, creationId, f }: { botId: string; creat
         {gone ? <span className="status-chip is-danger"><Icon name="alert" size={13} />{t("creation.file.gone")}</span>
           : <span className="status-chip is-ok"><Icon name="check" size={13} />{t("creation.file.available")}</span>}
         {download && !gone && <a className="btn btn-small btn-ghost" href={download} download><Icon name="download" size={14} />{t("creation.file.download")}</a>}
+        {shape === "image" && src && !gone && <button type="button" className="btn btn-small btn-ghost" onClick={() => setCanvixOpen(true)}><Icon name="image" size={14} />{t("canvix.open")}</button>}
       </figcaption>
       {gone ? <p className="muted">{t("creation.file.goneText")}</p> : shape === "text" ? <VersionText botId={botId} f={f} /> : src && (
         shape === "image" ? <img className="version-media" src={src} alt={f.name || f.path} loading="lazy" decoding="async" />
@@ -59,6 +62,7 @@ export function VersionFileView({ botId, creationId, f }: { botId: string; creat
         : shape === "page" ? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
         : null
       )}
+      {canvixOpen && src && <CanvixEditor imageUrl={src} title={f.name || f.path} onClose={() => setCanvixOpen(false)} />}
     </figure>
   );
 }
