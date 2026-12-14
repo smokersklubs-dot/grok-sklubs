@@ -202,6 +202,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const pic=storeBytes(ids.bot1,"isolation","fixture.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"));
   const media=social.media.add(userA,{source:"library",ref:ids.bot1+":"+pic.path,name:"ALPHASECRET fixture.png",mime:"image/png",kind:"image"});
   ids.socialMedia=media.id;
+  ids.socialMediaToken=(media as unknown as {token?:string}).token ?? "";
   assert.equal((await A("GET","/social/media/"+media.id+"/preview")).status,200);
   ids.socialCampaign=social.campaigns.save(userA,{name:"ALPHASECRET campaign"});
   const acct=social.accounts.upsert(userA,"sandbox",{externalId:"sb_iso",handle:"@alpha",displayName:"ALPHASECRET",creds:{token:"fixture"}});
@@ -360,6 +361,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
+  if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
   if(routePath.startsWith("/social/")){
     const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
     return socialValues[param];
@@ -396,7 +398,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file"]);
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file", "GET /social-media/:token/:name"]);
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**

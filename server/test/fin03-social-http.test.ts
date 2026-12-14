@@ -76,6 +76,20 @@ test("FIN03 native Social Studio: authenticated local CRUD, ownership, stale edi
   }
   await json("POST", "/social/media", ta, 400, { url: "https://foreign.invalid/image.png" });
   assert.equal((await req("GET", "/social/media/missing/preview", ta)).status, 404);
+  // Opt-in remote (SOCIAL_REMOTE_NETWORKS=postiz): admission opens for the listed network only;
+  // field validation still applies (400, no longer the local-only 403), other networks stay closed.
+  process.env.SOCIAL_REMOTE_NETWORKS = "postiz";
+  try {
+    const on = await json("GET", "/social/overview", ta, 200);
+    assert.equal(on.remoteEnabled, true);
+    assert.equal(on.agentToolsEnabled, true);
+    assert.equal(on.networks.length, 1);
+    assert.equal(on.networks[0].id, "postiz");
+    const conn = await json("POST", "/social/connect/postiz", ta, 400, {});
+    assert.notEqual(conn.code, "social_local_only");
+    const other = await json("POST", "/social/connect/facebook", ta, 403);
+    assert.equal(other.code, "social_local_only");
+  } finally { delete process.env.SOCIAL_REMOTE_NETWORKS; }
   assert.equal((await json("GET", "/social/audit", tb, 200)).audit.length, 0);
   const audit = (await json("GET", "/social/audit", ta, 200)).audit;
   assert.ok(audit.some((e: { action: string; target: string }) => e.action === "post.update" && e.target === created.id));
