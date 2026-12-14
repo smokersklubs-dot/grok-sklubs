@@ -180,7 +180,11 @@ Paddle prélève la TVA et ses frais sur ce montant.
    pour la recréer : cela change la clé.
 7. **Coolify** (ou le `.env` du VPS) — les cinq, sinon le paiement reste éteint :
    `SKLUBOT_PADDLE_ENV=sandbox` (puis `production`), `SKLUBOT_PADDLE_API_KEY`, `SKLUBOT_PADDLE_WEBHOOK_SECRET`,
-   `SKLUBOT_PADDLE_CLIENT_TOKEN`, `SKLUBOT_PADDLE_PRODUCT_ID`, puis **Redeploy**. Administration → Réglages → Crédits
+   `SKLUBOT_PADDLE_CLIENT_TOKEN`, `SKLUBOT_PADDLE_PRODUCT_ID`, puis **Redeploy**. Les fichiers compose
+   (`docker-compose.coolify.yml`, `docker-compose.vps.yml`) transmettent ces variables au conteneur sous les
+   noms `PADDLE_ENV`, `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`, `PADDLE_PRODUCT_ID` —
+   ce sont ces noms-là (sans préfixe) que le serveur lit directement et que la liste des variables manquantes
+   affiche. Administration → Réglages → Crédits
    affiche « Fournisseur : Paddle », le mode (test ou réel) et « Branché » — ou la liste des variables qui manquent
    (une clé de test avec `production`, ou l'inverse, est refusée).
 8. **Teste un achat** (sandbox) avec la carte **`4242 4242 4242 4242`** (sans 3-D Secure ; `4000 0038 0000 0446` avec),
