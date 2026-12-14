@@ -351,6 +351,10 @@ export const goalTools: BuiltinTool[] = [
             return { content: "The linked files could not be verified. Completion remains unconfirmed; do not replay uncertain actions.", isError: true };
           if (proof.missing.length)
             return { content: "Missing linked files: " + proof.missing.join(", ") + ". Inspect and correct the deliverables before completion.", isError: true };
+          if (proof.formatIssues?.length)
+            return { content: "Invalid linked file format: " + proof.formatIssues.join(", ") + ". Correct and recheck before completion.", isError: true };
+          if (proof.formatUnverified?.length)
+            return { content: "File format could not be verified within the bounded check: " + proof.formatUnverified.join(", ") + ". Completion remains unconfirmed.", isError: true };
         }
         if (!evidence && !criteriaOf(g.id).length) return { content: "To mark the goal complete, give the evidence: what you checked and what it showed. If you have not verified it yet, verify it first.", isError: true };
         // L89: with success criteria, evidence for each one, then « attend ton accord » instead of closing on its own.
