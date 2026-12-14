@@ -896,7 +896,7 @@ export interface MailRelay { host: string; port: number; secure: boolean; userna
 
 /** Server-mediated voice (wave 6). "browser": the browser's own speech recognition and synthesis (the old mode). */
 export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish", "elevenlabs"] as const;
-export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs"] as const;
+export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs", "omnivoice"] as const;
 export type SttProvider = (typeof STT_PROVIDERS)[number];
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 /** `url`: the service's base address ("" = the server's own setting); `hasKey`: an API key is saved (sealed) for it. */
@@ -914,11 +914,13 @@ export interface VoiceSettings {
  * id there, sent as `reference_id`) or the self-hosted Kokoro (`voiceId` = a Kokoro voice such as "ff_siwis", or a
  * weighted mix); `name`/`author` as listed; `language` "" = the bot's language.
  */
-export interface BotVoiceChoice { provider: "fish" | "kokoro" | "piper"; voiceId: string; name: string; author: string; language: string }
+export interface BotVoiceChoice { provider: "fish" | "kokoro" | "piper" | "omnivoice"; voiceId: string; name: string; author: string; language: string }
 /** Free Piper voices, bots' voices as listed, Fish Audio proposals (voice/piper.ts, autovoice.ts, fishbulk.ts). */
 export type { PiperVoiceInfo, BotVoiceRow, FishBulkProposal } from "./voicetypes.js";
 /** One voice of the self-hosted Kokoro (GET /voice/kokoro/voices): language and gender read from the id's prefix. */
 export interface KokoroVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; grade: string }
+/** One voice of the self-hosted OmniVoice (GET /voice/omnivoice/voices): a design preset (`design:<instruct>`) or an account clone (`clone:<id>`). */
+export interface OmniVoiceVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "design" | "clone" }
 /** One voice of Fish Audio's library as the picker shows it (GET /voice/fish/voices). */
 export interface FishVoice { id: string; title: string; description: string; languages: string[]; tags: string[]; likes: number; uses: number; author: string; licensed: boolean; visibility: string; state: string }
 /** What a call will use: "server" when speech-to-text and text-to-speech are both reachable, else "browser". */
