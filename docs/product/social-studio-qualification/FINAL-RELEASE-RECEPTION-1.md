@@ -66,8 +66,9 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
 ## Phase 04 — fonctionnalités (qualifié via API réelle, compte synthétique)
 Création campagne, création/modification de brouillon, verrou de révision (modification périmée refusée : « stale »),
 persistance, validation du fuseau horaire (heure sans fuseau refusée). Approbation et outils d'agents : fermés en mode local
-avec message explicite (`social_local_only`), bouton agent désactivé avec raison. Non vérifiés ici : suppression via l'UI,
-glisser-déposer, médias, historique, statistiques non vides, file d'attente avec données, rédaction agent (désactivée en local).
+avec message explicite (`social_local_only`), bouton agent désactivé avec raison. Par l'interface réelle (Playwright, compte fictif, SHA `22ff596`) : création, persistance après rechargement, réouverture,
+modification (révision 2), suppression, ouverture des onglets File, Statistiques, Campagnes, À valider : 10/10, 0 erreur JS/API.
+Non vérifiés ici : glisser-déposer, médias, historique, statistiques non vides, file d'attente avec données, rédaction agent (désactivée en local).
 
 ## Phases 05–08 — bloquées (autorisations / accès réels requis)
 Aucun compte de test OAuth, aucun connecteur activé, aucune publication réelle, aucun iPhone/Android/iPad/macOS/Windows
