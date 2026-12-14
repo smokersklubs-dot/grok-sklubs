@@ -306,7 +306,9 @@ test("L79 contract: « /plan » words and approvals", () => {
   assert.deepEqual(planCommand("/plan"), { on: true, text: "" });
   assert.equal(planCommand("plan the trip"), null);
   assert.ok(approves("Approve") && approves("Approuver avec une note : plus court") && !approves("Change it") && !approves("Le modifier"));
-  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":["a"],"note":"fine"}')!.verdict, "ok");
+  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":["a"],"note":"fine"}')!.verdict, "gaps", "unrequested actions are not a clean plan");
+  assert.equal(readReview('{"verdict":"ok","missing":[],"extra":[],"note":"fine"}')!.verdict, "ok");
+  assert.equal(readReview('{"verdict":"ok"}')!.verdict, "gaps", "incomplete reviewer output cannot certify a plan");
   assert.equal(readReview('{"verdict":"ok","missing":["x"]}')!.verdict, "gaps", "a missing point is never ok");
   assert.equal(readReview("no json"), null);
 });
@@ -446,6 +448,12 @@ test("L84: missing and unverifiable file evidence cannot be overridden by a mode
     async () => ({ present: [], missing: [], unverified: ["files/a.pdf"] }));
   assert.equal(unknown, "blocked");
   assert.equal(calls, 0);
+  const invalid = await endCheck(b, trigger, "Done: [file](files/a.json)", 0, (v) => again.push(v), run, undefined,
+    async () => ({ present: ["files/a.json"], missing: [], unverified: [], formatIssues: ["a.json: invalid JSON or UTF-8"] }));
+  assert.equal(invalid, "continue");
+  assert.match(again.at(-1)!, /Invalid linked file format/);
+  assert.equal(calls, 0);
+  q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = 0", b.id);
 });
 
 test("L84: a cancelled review cannot relaunch obsolete work", async () => {
