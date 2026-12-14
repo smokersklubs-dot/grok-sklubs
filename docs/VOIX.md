@@ -192,3 +192,19 @@ Pendant un appel, si ton ordinateur a plusieurs micros, un menu « Micro de l'ap
 ## Étiquette « généré par IA » sur les voix de synthèse (29/11/2026)
 
 Une note vocale du bot (`voice_note_send`) et une prise VoiceStudio portent la mention « généré par IA » dans leurs métadonnées (WAV : blocs `_PMX` et `LIST/INFO` ; MP3 : étiquette ID3) et, dans le chat, la ligne « 🔊 Voix générée par IA » sous le lecteur. Une étiquette déjà présente n'est jamais effacée (`server/src/aiaudio.ts`).
+
+## Candidat streaming et qualification française (14/12/2026)
+
+Les appels du pipeline serveur peuvent consommer le PCM progressif d'ElevenLabs et de Kokoro sous forme de courts WAV
+autonomes. Les notes/prévisualisations et les autres fournisseurs conservent leur chemin fichier. La file native attend
+les acquittements de lecture, borne les octets en attente et annule les morceaux d'une réponse interrompue ; le lecteur
+Web décode dans l'ordre et conserve un seul sous-titre par phrase. Cela ne constitue pas une mesure de latence d'un
+fournisseur réel ni une validation acoustique.
+
+- [Protocole français et sélection des voix sans redevance](voice/FR-VOICE-QUALIFICATION.md) : corpus de 30 textes,
+  mesures acoustiques, traces Web facultatives, licences, distinction sélection/référence/fine-tuning. Aucun résultat
+  français ni entraînement n'est déclaré exécuté par ce protocole.
+- [Parcours iPhone natif](../mobile/modules/sklubot-voice/IOS-QUALIFICATION.md) : adaptateur Apple de qualification,
+  désactivé par défaut et dans les builds store ; compilation Swift et recette sur iPhone exigées avant ouverture.
+
+Conserver le choix définitif des modèles, le budget de calcul et les tarifs de vente ouverts jusqu'aux mesures réelles.

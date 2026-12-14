@@ -9,9 +9,11 @@ import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, ty
 import { assignVoices, type AutoVoice } from "./autovoice.js";
 import { botVoices } from "./botvoice.js";
 import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fishTtsModel } from "./fish.js";
-import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
-import { kokoroEnvUrl, kokoroTts, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
+import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsStream, elevenTtsModel, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
+import { kokoroEnvUrl, kokoroTts, kokoroTtsStream, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
+import type { Tts } from "./speechqueue.js";
+export type { Tts } from "./speechqueue.js";
 
 /**
  * Speech services for server-mediated calls (wave 6). Two of each, documented interfaces only:
@@ -260,7 +262,6 @@ function multipart(fields: Record<string, string>, file: { name: string; field: 
 }
 
 export type Stt = (wav: Buffer, signal?: AbortSignal) => Promise<string>;
-export type Tts = (text: string, signal?: AbortSignal) => Promise<Buffer>;
 
 /** Length of a WAV recording in seconds, from its header (byte rate at offset 28); 0 when it is not a WAV. */
 function wavSeconds(wav: Buffer): number {
@@ -321,7 +322,10 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
       return wav;
     };
   };
-  const kokoro = (e: KokoroEndpoint, voice: string): Tts => (text, signal) => kokoroTts(e, { text, voice, speed }, signal);
+  const kokoro = (e: KokoroEndpoint, voice: string, rate = speed): Tts => Object.assign(
+    (text: string, signal?: AbortSignal) => kokoroTts(e, { text, voice, speed: rate }, signal),
+    { stream: (text: string, signal?: AbortSignal) => kokoroTtsStream(e, { text, voice, speed: rate }, signal) },
+  );
   const piper = (e: PiperEndpoint, voiceId: string, variant = 0): Tts => (text, signal) => piperTts(e, { text, voiceId, rate: speed, variant }, signal);
   // A voice being tried, or the bot's own voice: its provider, whatever the account's default one.
   const own = opts.voiceId ? { provider: opts.provider ?? "fish", voiceId: opts.voiceId, language: "" } : botVoiceFor(userId, opts.botId);
@@ -336,7 +340,7 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
   if (auto?.voice.provider === "kokoro") {
     const e = kokoroEndpoint(userId);
     // The pace variant (voice/piper.ts PIPER_VARIANTS) as Kokoro's speed: a longer phoneme is a slower voice.
-    if (e) return (text, signal) => kokoroTts(e, { text, voice: auto.voice.id, speed: speed / PIPER_VARIANTS[auto.variant][0] }, signal);
+    if (e) return kokoro(e, auto.voice.id, speed / PIPER_VARIANTS[auto.variant][0]);
   } else if (auto) { const e = piperEndpoint(userId); if (e) return piper(e, auto.voice.id, auto.variant); }
   const e = endpoint(userId, "tts");
   if (!e) return null;
@@ -344,10 +348,16 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
   if (s.tts.provider === "elevenlabs") {
     // The account's chosen ElevenLabs voice, else the first voice of its ElevenLabs list. Billed on its plan's characters.
     const key = e.key!; const model = elevenTtsModel(s.tts.model);
-    return async (text, signal) => {
-      const voiceId = validElevenVoiceId(s.tts.voice) ? s.tts.voice : (await elevenVoices(key, userId))[0]?.id ?? "";
-      return elevenTts(key, { text, voiceId, model, language: botLang, speed }, signal);
+    const voice = async (signal?: AbortSignal) => {
+      signal?.throwIfAborted();
+      return validElevenVoiceId(s.tts.voice) ? s.tts.voice : (await elevenVoices(key, userId, signal))[0]?.id ?? "";
     };
+    return Object.assign(
+      async (text: string, signal?: AbortSignal) => elevenTts(key, { text, voiceId: await voice(signal), model, language: botLang, speed }, signal),
+      { stream: async function* (text: string, signal?: AbortSignal) {
+        yield* elevenTtsStream(key, { text, voiceId: await voice(signal), model, language: botLang, speed }, signal);
+      } },
+    );
   }
   if (s.tts.provider === "kokoro") return kokoro({ url: e.url, trusted: e.trusted }, s.tts.voice);
   if (s.tts.provider === "piper") return piper({ url: e.url, trusted: e.trusted }, s.tts.voice);
