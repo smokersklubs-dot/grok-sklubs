@@ -41,11 +41,11 @@ function preflightReads(bot:BotRecord,target:string){
 }
 /** One real read, through the native chain only (authorize → bindCall → runReserved) on an authentic turn built
  * by the engine for this bot. A refusal, approval request, timeout or any error is a failure, never a success. */
-export async function nativeConnectorRead(bot:BotRecord,routineName:string,n:ConnectorReadNode):Promise<Json>{
+export async function nativeConnectorRead(bot:BotRecord,routineName:string,n:ConnectorReadNode,timeoutMs=20_000):Promise<Json>{
  const user=users.byId(bot.userId);
  if(!user)throw Error("Connector read unavailable.");
  const ctl=new AbortController();
- const timer=setTimeout(()=>ctl.abort(),20_000);
+ const timer=setTimeout(()=>ctl.abort(),timeoutMs);
  try{
   const [{newTurn},{dispatchUniversalRead}]=await Promise.all([import("./agent/loop.js"),import("./agent/universal-read-dispatch.js")]);
   const turn=await newTurn(bot,user,0,ctl.signal,false,{kind:"routine",name:routineName,text:"",tainted:true});
