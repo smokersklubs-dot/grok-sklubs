@@ -64,7 +64,7 @@ export function criteriaCard(goalId: string): { criteria?: Criterion[]; review?:
 }
 
 /** The tool that sets the criteria of the conversation's goal (proposed or active). `find` is goals.openFor. */
-export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string } | null, onSet: (goalId: string) => void): BuiltinTool {
+export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string; generation?: number } | null, onSet: (goalId: string) => void): BuiltinTool {
   return {
     spec: {
       name: "goal_criteria",
@@ -74,9 +74,15 @@ export function criteriaTool(find: (botId: string, thread: number) => { id: stri
     activity: "planning", label: "Setting the goal's criteria", group: "tasks",
     run: async (a, c) => {
       const g = find(c.bot.id, c.thread ?? 0);
-      if (!g || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
+      if (!g || (g.generation !== undefined && g.generation !== c.bot.generation) || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
       const list = cleanCriteria(a.criteria);
       if (typeof list === "string") return { content: list, isError: true };
+      const existing = criteriaOf(g.id);
+      if (existing.length && JSON.stringify(existing.map(x => x.text)) === JSON.stringify(list))
+        return { content: "The criteria are unchanged. Existing observations are preserved.", summary: "criteria unchanged" };
+      // Do not let a worker silently relax an already evaluated criterion.
+      if (existing.some(x => x.evidence))
+        return { content: "Criteria already have reported evidence. Keep them intact; ask the owner to start a revised goal if the requirements have changed.", isError: true };
       setCriteria(g.id, list);
       onSet(g.id);
       return { content: `Saved ${list.length} success criteria. Close the goal only with evidence for each one (goal_update complete with criteria_evidence).`, summary: `${list.length} criteria` };
