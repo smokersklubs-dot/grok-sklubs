@@ -51,7 +51,7 @@ export function deliveryOf(routineId: string): RoutineDelivery {
   const r = q.get<{ dest: string; target: string; read_only: number }>("SELECT dest, target, read_only FROM routine_delivery WHERE routine_id = ?", routineId);
   const announce = routineOptions(routineId).announce;
   const dest = r && (DESTINATIONS as readonly string[]).includes(r.dest) && r.dest !== "thread" && r.dest !== "chat" ? (r.dest as Destination) : announce;
-  return { dest, target: r?.target ?? "", readOnly: !!r?.read_only };
+  return { dest, target: r?.target ?? "", readOnly: missionConfig(routineId)?.mode==="monitor" || !!r?.read_only };
 }
 
 const routineOfRun = (runId: string) => q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", runId)?.routine_id ?? null;
