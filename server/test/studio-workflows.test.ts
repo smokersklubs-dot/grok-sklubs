@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, truncateSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
@@ -14,7 +14,7 @@ process.env.DEFAULT_MODEL = "workflow-test:review";
 const { users, bots, rows } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { claimExport, enqueueExport, drainExports, ownedExport } = await import("../src/studioqueue.js");
-const { storeBytes } = await import("../src/computer.js");
+const { storeBytes, resolveInWorkspace } = await import("../src/computer.js");
 const { storyFor, videoStudioTool, updateVideoStudio } = await import("../src/videostudio.js");
 const { studioTechniques } = await import("../src/studiotechniques.js");
 const { timelineComposition } = await import("../src/studiomotion.js");
@@ -62,7 +62,7 @@ registerProvider({
 test("all supplied production skills open in two accounts without installing them into individual bots", async () => {
   const unrelated = bots.create(other.id, { name: "Video user", model: "workflow-test:review" });
   const ids = [...Object.values(productionPhases).flatMap(phase => phase.skills)];
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 25);
   assert.ok(ids.includes("skill-distill"));
   for (const [user, accountBot] of [[owner, bot], [other, unrelated]] as const) {
     const context = { bot: accountBot, user, depth: 0, signal: new AbortController().signal };
@@ -77,6 +77,10 @@ test("all supplied production skills open in two accounts without installing the
       const skill = await videoWorkflowTool.run({ skill_id }, context);
       assert.equal(skill.isError, undefined, skill_id);
       assert.ok(skill.content.length > 300, skill_id);
+    }
+    for (const skill_file of ["media.py.txt","workflow.md","grille.mjs","edit.py.txt","composition.md","samples.py.txt","orchestra.py.txt"]) {
+      const file = await videoWorkflowTool.run({skill_id:"montage-usine", skill_file}, context);
+      assert.ok(!file.isError && file.content.length > 300, skill_file);
     }
     const helper = await videoWorkflowTool.run({ skill_id: "skill-distill", skill_file: "verifier-export.mjs" }, context);
     assert.equal(helper.isError, undefined);
@@ -127,6 +131,47 @@ test("interrupted exports are reclaimed, deduplicated and delivered once", async
       .length,
     1,
   );
+});
+test("Amethyst has an offline guide and creates an editable portrait project without installing a bot skill", async () => {
+  const context = { bot, user: owner, depth: 0, signal: new AbortController().signal, origin: "user" };
+  const args = { id: "amethyst", source_page: 1 };
+  const guide = await videoWorkflowTool.run(args, context);
+  assert.match(String(guide.content), /Final Phase/);
+  assert.equal((await videoWorkflowTool.run({ ...args, source_page: 2 }, context)).isError, true);
+  const scenes = [{ text: "Notre studio", seconds: 2, technique: "amethyst", style: "editorial" }];
+  const created = await videoStudioTool.run({ title: "Affiche", scenes }, context);
+  const name = String(created.content).match(/artifact-video-[a-f0-9-]{36}/)?.[0];
+  assert.ok(name);
+  const file = "artifacts/" + name + ".html";
+  const data = JSON.parse(pageFiles.get(bot.id, file, "studio.json")!);
+  assert.equal(data.aspect, "vertical");
+  assert.equal(data.scenes[0].technique, "amethyst");
+  assert.equal(pageFiles.get(peer.id, file, "studio.json"), null);
+});
+test("a truncated export is not delivered as a cached success and can be rebuilt once", async () => {
+  const put = () => enqueueExport(bot, "recovery", 3, 0, false, "fr", "fr", story);
+  const { id } = put();
+  let calls = 0;
+  const render = async () => {
+    drainExports(async () => storeBytes(bot.id, "exports", "sample-" + ++calls + ".mp4", Buffer.alloc(96)));
+    for (let i = 0; i < 100 && ownedExport(bot, id)?.state !== "ready"; i++)
+      await new Promise(resolve => setTimeout(resolve, 10));
+    const status = ownedExport(bot, id);
+    assert.ok(status?.file);
+    return status.file.path;
+  };
+  const path = await render();
+  assert.equal(put().state, "ready");
+  truncateSync(resolveInWorkspace(bot.id, path), 7);
+  const broken = ownedExport(bot, id);
+  assert.equal(broken?.state, "failed");
+  assert.equal(broken?.file, undefined);
+  assert.equal(ownedExport(peer, id), null);
+  assert.equal(put().state, "queued");
+  assert.equal(put().id, id);
+  assert.notEqual(await render(), path);
+  assert.equal(put().state, "ready");
+  assert.equal(calls, 2);
 });
 test("a replaced line belongs only to its speaker and its desktop", () => {
   const line = (speaker: string) => ({

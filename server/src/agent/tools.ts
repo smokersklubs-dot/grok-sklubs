@@ -1,3 +1,5 @@
+import { recordPage } from "./navigation.js";
+import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a saved file joins the turn's mission
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { creativeGameProductionTools } from "./creative-game-production-tools.js";
 import { creativeExplorationTools } from "./creative-exploration-tools.js";
@@ -90,7 +92,7 @@ import { goalTools } from "./goals.js";
 import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
-import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { creationTools } from "./creations.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
+import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
@@ -181,6 +183,7 @@ const screenTools: BuiltinTool[] = [
     activity: "reading", label: "Reading the page", outside: true, parallel: true,
     run: async (_a, c) => {
       const p = await screen.read(c.bot.id, c.user.id);
+      recordPage(c.turn, p.url, p.text);
       return { content: `${p.title}\n${p.url}${tabLine(p)}\n\n${await spillIfLong(c, p.text, 40_000)}`, summary: clip(p.title || p.url, 80) };
     },
   }),
@@ -254,7 +257,7 @@ const workTools: BuiltinTool[] = [
       catch (err) { const why = exitProblem(err) ?? fetchProblem(err); if (why) return { content: `Could not fetch ${url}: ${why}`, isError: true, summary: "not fetched" }; throw err; }
       const type = res.headers.get("content-type") ?? "";
       if (!/text|json|xml|javascript/.test(type)) return { content: `Fetched ${url} (status ${res.status}) but it is ${type || "binary"} content, not text.`, isError: !res.ok };
-      const body = await decodedText(res); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
+      const body = await decodedText(res); if (res.ok) recordPage(c.turn, res.url || url, body); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
       const tags = a.tags === true && /html/.test(type) ? `${seoTagsReport(extractSeoTags(body, res.url || url))}\n\n` : ""; // L117 (seotags.ts)
       return { content: `Status ${res.status}${isMarkdown(type, res.url || url) ? " (the site served Markdown)" : ""}\n\n${extra.prefix}${tags}${await spillIfLong(c, /html/.test(type) ? htmlToMarkdown(body, res.url || url) : body, 40_000)}`, summary: `${res.status} · ${hostOf(url) ?? ""}`, isError: !res.ok };
     },
@@ -298,6 +301,7 @@ const workTools: BuiltinTool[] = [
     activity: "saving", label: "Saving a file", audited: true, detail: (a) => String(a.filename ?? ""),
     run: async (a, c) => {
       const saved = saveFile(c.bot.id, String(a.filename), String(a.content));
+      linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "file", saved, saved);
       return { content: `Saved as ${saved}.`, summary: saved };
     },
   }),
@@ -856,21 +860,27 @@ const routineTools: BuiltinTool[] = [
   }),
 ];
 
+import { recordTask, canUpdateTask } from "../tasktracking.js";
 const taskTools: BuiltinTool[] = [
-  tool("task_add", "Start tracking a piece of work so the user can follow it. Returns the task id.", obj({ title: str("What is being done") }, ["title"]), {
+  tool("task_add", "Start tracking a piece of work so the user can follow it. Returns the task id.", obj({ title: str("What is being done"), next: str("Next concrete step or missing input") }, ["title"]), {
     activity: "planning", label: "Tracking a task",
     run: async (a, c) => {
-      const t = tasks.create(c.bot.id, String(a.title));
+      const t = q.tx(()=>{ const task=tasks.create(c.bot.id, String(a.title)); recordTask(task,c.bot,c.thread??0,a); return task; });
       emit(c.user.id, { type: "tasks", botId: c.bot.id });
       return { content: JSON.stringify({ id: t.id }), summary: t.title };
     },
   }),
   tool("task_update", "Update a tracked task: still working, waiting on the user, or done.",
-    obj({ id: str("Task id"), state: { type: "string", enum: ["working", "needs_input", "done"] }, note: str("One line on where it stands") }, ["id", "state"]), {
+    obj({ id: str("Task id"), state: { type: "string", enum: ["working", "needs_input", "done"] }, note: str("One line on where it stands"), next: str("Remaining work"), blocker: str("What is missing or failed and what you tried"), evidence: str("Checked result, file or link, never a secret") }, ["id", "state"]), {
     activity: "planning", label: "Updating a task",
     run: async (a, c) => {
       if (!["working", "needs_input", "done"].includes(a.state)) return { content: "state must be working, needs_input or done.", isError: true };
-      const t = tasks.update(c.bot.id, String(a.id), a.state, typeof a.note === "string" ? clip(a.note, 500) : undefined);
+      const t = q.tx(()=>{
+        if(!canUpdateTask(String(a.id),c.bot,c.thread??0))return null;
+        const task=tasks.update(c.bot.id, String(a.id), a.state, typeof a.note === "string" ? clip(a.note, 500) : undefined);
+        if(task) recordTask(task,c.bot,c.thread??0,a);
+        return task;
+      });
       if (!t) return { content: "No task of yours has that id.", isError: true };
       emit(c.user.id, { type: "tasks", botId: c.bot.id });
       return { content: "Updated.", summary: `${t.title} → ${t.state.replace("_", " ")}` };
@@ -1204,6 +1214,6 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
     ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools]), ...inGroup("tasks", [...taskTools, ...missionTools]), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

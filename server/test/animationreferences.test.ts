@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { animationSources, animationSourceUrl, createAnimationGuideReader, describeAnimationSource } from "../src/animationreferences.js";
+import { animationSources, localAnimationSources, animationSourceUrl, createAnimationGuideReader, describeAnimationSource } from "../src/animationreferences.js";
 import { studioTechniques } from "../src/studiotechniques.js";
 
-test("each Studio technique points to one immutable guide and an upstream license", () => {
-  assert.deepEqual(animationSources.map(source => source.id).sort(), [...studioTechniques].sort());
+test("each Studio technique has one bundled or pinned guide with its license", () => {
+  for (const source of localAnimationSources) {
+    assert.ok(source.guide.includes('technique to "' + source.id + '"'));
+    assert.match(source.guide, /MIT/);
+  }
+  assert.deepEqual([...animationSources, ...localAnimationSources].map(source => source.id).sort(), [...studioTechniques].sort());
   for (const source of animationSources) {
     assert.match(source.rev, /^[a-f\d]{40}$/);
     assert.match(source.blob, /^[a-f\d]{40}$/);

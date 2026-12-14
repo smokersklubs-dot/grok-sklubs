@@ -47,14 +47,15 @@ let runner: WarmRunner = dockerRunner;
 export const setWarmRunner = (fn: WarmRunner | null) => { runner = fn ?? dockerRunner; };
 export const resetWarmups = () => { state.clear(); flying.clear(); };
 
-const engineBot = (bot: Pick<BotRecord, "kind" | "model">) => bot.kind === "agent" && isEngineRef(bot.model);
+/** ACP agents are spawned per turn with no warm-up program to prime: they stay "off" here. */
+const engineBot = (bot: Pick<BotRecord, "kind" | "model">) => bot.kind === "agent" && isEngineRef(bot.model) && !bot.model.startsWith("acp:");
 
 /** The bot's warm-up state now. */
 export function warmupOf(botId: string): EngineWarmup {
   const bot = bots.byId(botId);
   if (!bot || !engineBot(bot)) return { botId, engine: null, state: "off", ms: null, at: null, reason: null };
   const s = state.get(botId);
-  const engine = engineOf(bot.model);
+  const engine = engineOf(bot.model) as "claude-code" | "codex"; // engineBot above excludes ACP refs
   // A model changed since (another engine): what was primed no longer counts.
   return s && s.engine === engine ? s : { botId, engine, state: "cold", ms: null, at: null, reason: null };
 }
@@ -64,7 +65,7 @@ export function warmBot(bot: BotRecord): Promise<EngineWarmup> {
   if (!engineBot(bot)) return Promise.resolve(warmupOf(bot.id));
   const running = flying.get(bot.id);
   if (running) return running;
-  const engine = engineOf(bot.model);
+  const engine = engineOf(bot.model) as "claude-code" | "codex"; // engineBot above excludes ACP refs
   const started = Date.now();
   state.set(bot.id, { botId: bot.id, engine, state: "warming", ms: null, at: started, reason: null });
   const job = runner(bot)

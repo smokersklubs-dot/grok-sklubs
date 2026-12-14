@@ -28,6 +28,7 @@ import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users } from "./store.js";
 import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
 import { routineOptions } from "./routineoptions.js";
+import { nightHolds } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
@@ -116,6 +117,8 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   // The demo model cannot do a routine's work: skipped without a word in the chat (routinemodelguard.ts).
   if (skipForDemoModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
+  // Night shift: a heavy routine of a chosen bot waits, quietly, for the night window (manual runs bypass it).
+  if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), settings.checkins(bot.userId).timezone)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
   if (runs.active(r.id)) {
@@ -446,6 +449,7 @@ export function startScheduler() {
   setInterval(guard(() => { remindStuck(); }), 60_000).unref();
   // Reconcile missed mission events; do not restart or duplicate agent turns.
   setInterval(guard(async () => (await import("./chantierrunner.js")).reconcileChantierGoals()), 60_000).unref();
+  setInterval(guard(async () => (await import("./continuity.js")).checkContinuity()), 60_000).unref();
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
   setInterval(guard(nudgeSweep), 5 * 60_000).unref();
   // Hosted mode: subscription statuses move by date (trial → active / past_due → suspended); nothing when it is off.

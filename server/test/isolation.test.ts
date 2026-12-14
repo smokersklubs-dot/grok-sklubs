@@ -95,6 +95,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`archive_${b}`] = imported.json.ids[0];
     ins("INSERT INTO memories (id, bot_id, text, created_at) VALUES (?, ?, 'ALPHASECRET memory', ?)", ids[`mem_${b}`] = `a_mem_${b}`, bot, t);
     ins("INSERT INTO skills (id, bot_id, name, body, created_at, updated_at) VALUES (?, ?, 'alphasecret-skill', 'ALPHASECRET body', ?, ?)", ids[`skill_${b}`] = `a_skill_${b}`, bot, t, t);
+    ids[`queue_${b}`] = String(ins("INSERT INTO bot_queue (bot_id,trigger,status,created_at) VALUES (?,?,'review',?)",bot,JSON.stringify({kind:"user",text:"ALPHASECRET waiting"}),t).lastInsertRowid);
     ins("INSERT INTO tasks (id, bot_id, title, created_at, updated_at) VALUES (?, ?, 'ALPHASECRET task', ?, ?)", `a_task_${b}`, bot, t, t);
     ins("INSERT INTO routines (id, bot_id, name, prompt, trigger, hook_token, created_at) VALUES (?, ?, 'ALPHASECRET routine', 'ALPHASECRET prompt', 'webhook', ?, ?)", ids[`routine_${b}`] = `a_routine_${b}`, bot, `hooktoken_${b}`, t);
     ins("INSERT INTO routine_runs (id, routine_id, at, note) VALUES (?, ?, ?, 'ALPHASECRET run')", `a_run_${b}`, `a_routine_${b}`, t);
@@ -124,6 +125,15 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`apikey_${b}`] = made.json.key.id;
     ids[`apisecret_${b}`] = made.json.secret;
   }
+  // Missions et Créations (missionroutes.ts): A's mission on the shared bot1 (with a file link) and a creation with one version.
+  ids.workMission = (await A("POST", "/missions", { title: "ALPHASECRET mission", goal: "ALPHASECRET goal", botId: ids.bot1 })).json.mission.id;
+  const mlink = await A("POST", `/missions/${ids.workMission}/links`, { kind: "file", ref: "ALPHA.txt", label: "ALPHASECRET link" });
+  assert.equal(mlink.status, 201, mlink.text);
+  ids.missionLink = String(mlink.json.mission.links.find((l: any) => l.kind === "file").id);
+  ids.workCreation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
+  const cver = await A("POST", `/creations/${ids.workCreation}/versions`, { baseVersionId: null, summary: "ALPHASECRET version", files: [{ path: "ALPHA.txt" }] });
+  assert.equal(cver.status, 201, cver.text);
+  ids.workVersion = cver.json.version.id;
   // "Surveillance" (sentinel/): an incident about A's bot1 — only the server's owner (A) may see or acknowledge it.
   ins("INSERT INTO sentinel_incidents (id, fingerprint, kind, severity, status, params, user_id, bot_id, count, peak, seen, first_at, last_at) VALUES ('a_incident', ?, 'tool_errors', 'critical', 'open', ?, ?, ?, 25, 25, 1, ?, ?)",
     `tool_errors:${ids.bot1}:alphasecret_tool`, JSON.stringify({ tool: "alphasecret_tool", failed: 25, total: 25 }), userA, ids.bot1, t, t);
@@ -236,6 +246,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "terminals:terminalId": "pty-" + "a".repeat(32),
     "objectives:id": "a_chief_objective", "departments:id": "a_section",
     "mission-boards:id": ids.mission,
+    "tasks:task": `a_task_${b}`, "queue:job": ids[`queue_${b}`], "project:bot": ids[b],
     "research:report": "alpha-report",
     // Format is a public enum, not a resource ID. Invalid body must not expose another account.
     "export:format": "docx",
@@ -319,8 +330,10 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "audience-holds:hid": "aud_alpha",
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
+    // Bot share link (botshareroutes.ts): a bot of A's shared by link; the page is public, the import needs a session.
+    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
-    "links:id": "0".repeat(32), "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
+    "links:id": "0".repeat(32), "studio-collection:file": "a_private.mp4", "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
     "qr-sign-ins:qrId": "qr_alpha", "elicitations:eid": "eli_alpha",
     // Model groups (modelgrouproutes.ts): a group name (changing or removing one is the operator's alone).
@@ -344,6 +357,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
     "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
+    // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
+    "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
   if(routePath.startsWith("/social/")){
     const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
@@ -381,7 +396,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /runtime/:lib/:file"]);
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file"]);
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**
@@ -424,7 +439,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
+const BODY: Record<string, unknown> = { "POST /continuity/queue/:job": { action: "dismiss" }, "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the
@@ -440,6 +455,16 @@ const VIEWER_SHARED: Record<string, number> = {
   // Capabilities projection (capabilityprojection.ts): a member viewing a shared bot gets its filtered
   // member view (memberAgentCapabilities), never the owner's full projection.
   "GET /bots/:id/capabilities": 200,
+};
+/**
+ * Mission/creation reads (§5 of MISSIONS-CREATIONS.md): a viewer who may view the shared bot reads its mission and
+ * creation (detail, activity, one version) but may not change them — writes answer 404 like everything unlisted.
+ * The fixture objects belong to bot1 in both bot iterations (these routes carry no bot parameter), hence no leak
+ * check on the bot2 pass for these keys.
+ */
+const VIEWER_WORK: Record<string, number> = {
+  "GET /missions/:missionId": 200, "GET /missions/:missionId/activity": 200,
+  "GET /creations/:creationId": 200, "GET /creations/:creationId/versions/:versionId": 200, "GET /creations/:creationId/versions/:versionId/text": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
@@ -540,7 +565,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
     for (const r of discover().filter((x) => x.app === api && x.path.includes(":") && !PUBLIC.has(x.key))) {
       const res = await call(api, "v", methodOf(r.method), fill(r.path, bot), BODY[r.key] ?? {});
       const onBot = r.path.startsWith("/bots/:id");
-      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : undefined;
+      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : VIEWER_WORK[r.key];
       if (expected !== undefined) {
         if (res.status !== expected) problems.push(`${r.key} (${bot}) allowed for a viewer: expected ${expected}, got ${res.status}`);
         continue;
@@ -549,7 +574,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
       const nr = NOT_REVEALING[r.key];
       if (nr ? res.status !== nr.status || (nr.body && !nr.body.test(res.text)) : ![403, 404].includes(res.status)) problems.push(`${r.key} (${bot}) → ${res.status} ${res.text.slice(0, 120)}`);
       // On the unshared bot, nothing at all may come back, not even its name.
-      if (bot === "bot2" && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
+      if (bot === "bot2" && VIEWER_WORK[r.key] === undefined && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
     }
   }
   assert.deepEqual(problems, []);
@@ -645,7 +670,7 @@ test("Annonces (announcements.ts): authors' routes are the owner's only (404 for
 
 test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and section, and 'everything' pauses only their own", async () => {
   const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path)).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume"]);
+  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume", "POST /v1/bot/pause", "POST /v1/bot/resume"]);
   for (const who of ["b", "v"] as const) {
     for (const bot of ["bot1", "bot2"] as const) {
       for (const action of ["pause", "resume"]) {
@@ -669,7 +694,7 @@ test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and sec
 test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reaches nothing of A; every /v1 route is covered", async () => {
   // "ALL /v1/*": the Deprecation / Sunset header middleware (botopenai.ts, L170), not a route.
   const v1 = discover().filter((r) => r.app === api && r.path.startsWith("/v1/") && r.method !== "ALL");
-  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/messages", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
+  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/board-tasks", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/missions", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/attachments", "POST /v1/bot/board-tasks", "POST /v1/bot/messages", "POST /v1/bot/pause", "POST /v1/bot/resume", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
   const withKey = (secret: string, method: string, url: string, body?: unknown) =>
     api.request(url, { method, headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, accept: "application/json, text/event-stream" }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   // B makes a key of B's own bot.

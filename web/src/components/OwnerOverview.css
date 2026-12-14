@@ -6,8 +6,8 @@
 .owner-kpi-icon.tone-warn{background:var(--warn-soft);color:var(--warn);}
 .owner-kpi-icon.tone-ok{background:var(--ok-soft);color:var(--ok);}
 .owner-kpi-text{display:flex;flex-direction:column;min-width:0;gap:3px;}
-.owner-kpi-label{font-size:12px;font-weight:600;line-height:1.2;}
-.owner-kpi-text strong{font-family:var(--font-display);font-size:28px;line-height:1.08;font-variant-numeric:tabular-nums;}
+.owner-kpi-label{font-size:13px;font-weight:500;line-height:1.2;color:var(--text-2);}
+.owner-kpi-text strong{order:-1;font-family:var(--font-display);font-size:24px;line-height:1.08;font-variant-numeric:tabular-nums;}
 .owner-panel{min-width:0;}
 .owner-panel .home-section-head h2>.icon{color:var(--highlight);}
 .owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid{display:grid;gap:14px;align-content:start;align-items:start;}
@@ -40,10 +40,15 @@
 .owner-note-row{display:flex;align-items:center;gap:8px;width:100%;text-align:start;background:var(--surface-2);border-radius:11px;padding:9px;min-width:0;}
 .owner-note-row>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
 .owner-note-row strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* Source rows keep their full label next to the state chip: wrap a proper name instead of ellipsizing it. */
+.owner-file-row strong{white-space:normal;overflow-wrap:anywhere;}
 .owner-note-row small{color:var(--text-3);font-size:11px;}
 .owner-missions-grid{grid-template-columns:minmax(0,2.55fr) minmax(0,1fr);}
 .owner-missions-grid>.owner-kpis{grid-column:1/-1;}
 .owner-mission-list{display:flex;flex-direction:column;gap:14px;min-width:0;}
+.owner-mission-tabs{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0;}
+.owner-mission-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.owner-missions-grid .work-card-when .work-card-note{color:var(--text-2);}
 .owner-mission-side{display:flex;flex-direction:column;gap:12px;min-width:0;}
 .owner-mission-side .home-section{padding:12px;gap:12px;}
 .owner-donut-wrap{display:flex;align-items:center;gap:12px;min-width:0;}
@@ -63,10 +68,18 @@
 .owner-missions-grid .work-progress-fill{background:linear-gradient(to right,var(--bot-lilas),var(--highlight));}
 .owner-agents-grid{grid-template-columns:1fr;}
 .owner-agents-grid .team-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;}
-.owner-agents-grid .team-card{padding:12px;gap:5px;}
+.owner-agents-grid .team-card{padding:10px 12px;gap:5px;}
+.owner-agents-grid .team-card-head{gap:10px;}
+.owner-agents-grid .team-card-id{gap:1px;}
+.owner-agents-grid .team-card-actions .btn{min-height:28px;padding-block:3px;}
 .owner-agents-grid .team-card-now{padding:4px 8px;background:var(--highlight-soft);border-radius:9px;}
 .owner-agents-grid .team-card.is-error .team-card-now{background:var(--danger-soft);}
 .owner-agents-grid .team-card-actions{align-items:center;}
+.owner-agents-grid .team-card.is-primary{box-shadow:var(--shadow-card),inset 0 0 0 1.5px color-mix(in srgb,var(--bot-rose) 70%,transparent);}
+.team-card-name{display:inline-flex;align-items:center;gap:6px;}
+.team-card-star{flex:none;color:var(--warn);fill:currentColor;}
+.owner-agents-grid .team-card-details summary{min-height:20px;font-weight:500;font-size:12px;}
+.owner-agents-grid .team-card-details[open]{display:flex;flex-direction:column;gap:4px;}
 .owner-agents-grid .team-card-actions>.btn:first-child{background:var(--highlight-soft);}
 .owner-skill-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
 .owner-skill{display:flex;align-items:center;gap:8px;padding:9px;min-width:0;text-align:start;border-radius:12px;background:var(--surface-2);}
@@ -96,7 +109,9 @@
 .owner-atelier-inspector{min-width:0;display:flex;flex-direction:column;gap:10px;}
 .owner-atelier-inspector .home-section{padding:12px;gap:10px;}
 .owner-atelier-inspector .home-section-head h2{font-size:15px;}
-.owner-atelier-inspector .input{width:100%;min-width:0;}
+.owner-atelier-inspector .input{width:100%;min-width:0;max-width:none;}
+.owner-atelier-inspector .field{align-self:stretch;}
+.owner-atelier-inspector .field :is(input,textarea){width:100%;box-sizing:border-box;}
 @media(max-width:1150px){.owner-app-grid>[aria-labelledby="apps-connected"] .app-grid{grid-template-columns:repeat(3,minmax(0,1fr));}.owner-skill-grid{grid-template-columns:repeat(3,minmax(0,1fr));}.owner-missions-grid{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);}.owner-donut-wrap{flex-direction:column;align-items:stretch;}.owner-donut{margin:auto;}}
 @media(max-width:900px){.owner-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-knowledge-grid,.owner-knowledge-top,.owner-missions-grid{grid-template-columns:1fr;}.owner-knowledge-sources{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-agents-grid .team-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-atelier-grid{grid-template-columns:1fr;}}
 @media(max-width:720px){.owner-app-grid,.owner-knowledge-sources{grid-template-columns:1fr;}.owner-app-grid>[aria-labelledby="apps-connected"] .app-grid,.owner-agents-grid .team-grid,.owner-source-memory .app-grid{grid-template-columns:1fr;}.owner-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.owner-kpi{padding:10px;gap:8px;}.owner-kpi-icon{width:31px;height:31px;}.owner-kpi-text strong{font-size:23px;}.owner-browser-bar{flex-wrap:wrap;}}
@@ -130,11 +145,16 @@
   .shell:has(.owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid,.creation-page:not(.is-embedded))>.sidebar:not(.is-collapsed) .sidebar-brand{font-size:15px;gap:7px;}
   :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page){--gutter:12px;--xfield-art-width:min(63%,720px);}
   :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head{padding-block:14px 12px;}
-  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head h1{font-size:30px;line-height:35px;}
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view)>.dest-head h1{font-size:32px;line-height:36px;font-weight:750;}
   .owner-app-grid,.owner-knowledge-grid,.owner-missions-grid,.owner-agents-grid{padding-block-start:5px;}
   .owner-app-grid .home-section,.owner-knowledge-grid .home-section{padding:12px;gap:9px;}
   .owner-app-grid .app-card{min-height:132px;}
-  .owner-kpi{padding:12px;min-height:70px;}
-  .owner-agents-grid .team-card{min-height:150px;}
+  .owner-kpi{padding:9px 12px;min-height:60px;}
+  .owner-kpi-icon{width:38px;height:38px;border-radius:12px;}
 }
 @media(max-width:720px){.owner-missions-grid .mission-card{grid-template-columns:32px minmax(0,1fr);column-gap:7px;}.owner-mission-icon{width:30px;height:30px;}}
+.owner-mission-tabs .work-groups{flex-wrap:nowrap;padding:2px;gap:0;background:transparent;}
+.owner-mission-tabs .work-groups button{padding:0 8px;gap:5px;font-size:12px;}
+.owner-mission-tabs .work-groups button.is-active{background:var(--highlight-soft);color:var(--highlight);box-shadow:none;}
+.owner-mission-tabs .work-group-n{min-width:0;padding:0 3px;font-size:11px;background:transparent;}
+.owner-mission-actions .btn{min-height:30px;padding-inline:10px;}

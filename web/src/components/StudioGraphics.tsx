@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
+import { StudioGradePanel } from "./StudioGradePanel";
 import { duration, validStory, type Story } from "../lib/studioStory";
 import { drawLayers, colorOf } from "../lib/studioLayers";
 import { applyEffect } from "../lib/studioEffects";
@@ -87,6 +88,7 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
           <span>{tr(`studio.gfx.effect.${fx.id}`)} · {tr("studio.gfx.strength")}</span>
           <input type="range" min="0" max="1" step="0.05" value={fx.amount} onChange={e => set(i, { amount: e.target.valueAsNumber }, "amount")} />
         </label>
+        {fx.id === "grade" && <StudioGradePanel grade={fx.grade} onChange={(grade, tag) => set(i, { grade }, tag)} />}
         {effectControls[fx.id].map(c => c === "speed"
           ? <label key={c}><span>{tr("studio.gfx.speed")}</span>
             <input type="range" min="0" max="3" step="0.1" value={fx.speed ?? 1} onChange={e => set(i, { speed: e.target.valueAsNumber }, "speed")} /></label>
@@ -283,14 +285,13 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
     {editable && <EffectsEditor legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply(withEffects(story, list), tag && "filmfx:" + tag)} />}
     {editable && <fieldset className="studio-panel-group" disabled={disabled}>
-      <legend>{tr("studio.gfx.brand")}</legend>
+      <legend title={tr("studio.gfx.brandHint")}>{tr("studio.gfx.brand")}</legend>
       <div className="studio-gfx-brand">
         {brand.colors.map((c, i) => <label key={i}><input type="color" value={c} onChange={e => {
           const colors = [...brand.colors] as StudioBrand["colors"]; colors[i] = e.target.value;
           apply({ ...story, brand: { colors } }, "brand:" + i);
         }} /><span>{say(`studio.gfx.brand.${i + 1}`)}</span></label>)}
       </div>
-      <p className="studio-picker-hint">{tr("studio.gfx.brandHint")}</p>
     </fieldset>}
   </div>;
 }

@@ -34,7 +34,7 @@ export function openCreation(id: string | null, version: string | null = null): 
 export function openAgent(id: string | null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, agent: id });
   const s = useStore.getState();
-  if (s.view !== "command") s.setView(nativeForHistorical("agents"));
+  if (s.view !== "agents") s.setView(nativeForHistorical("agents"));
 }
 
 /** Show an app's page in Applications (lot D, `?view=apps&app=<id>`; null: the catalogue). */
@@ -69,13 +69,16 @@ export function openConversationTarget(t: ConversationTarget): boolean {
 /** Open what a stable reference names (`decision:…`, `message:…`, `mission:…`): asks the server's resolver. */
 export async function openRef(ref: string): Promise<void> {
   const s = useStore.getState();
+  const account = s.user?.id;
+  if (!account) return;
   try {
-    const r = await resolveRef(ref);
+    const r = await resolveRef(ref, account);
+    if (useStore.getState().user?.id !== account) return;
     if (r.kind === "mission" && r.missionId) return openMission(r.missionId);
     if ((r.kind === "creation" || r.kind === "version") && r.creationId) return openCreation(r.creationId, r.kind === "version" ? r.versionId : null);
     if (r.conversation && openConversationTarget(r.conversation)) return;
     s.showToast(t("work.cannotOpen"));
-  } catch (e) { s.showToast(errText(e)); }
+  } catch (e) { if (useStore.getState().user?.id === account) s.showToast(errText(e)); }
 }
 
 /** Open a resolver path (`/missions/<id>`, `/creations/<id>/versions/<vid>`, `/decisions/<id>`, `/conversations/…`). */
@@ -83,7 +86,7 @@ export function openWorkPath(w: WorkPath): void {
   if (w.kind === "mission") return openMission(w.missionId);
   if (w.kind === "creation") return openCreation(w.creationId, w.versionId);
   if (w.kind === "decision") { void openRef(`decision:${w.approvalId}`); return; }
-  if (!openConversationTarget({ botId: w.botId, generation: w.generation, thread: 0, seq: w.seq })) void openRef(`message:${w.botId}:${w.generation}:${w.seq}`);
+  void openRef(`message:${w.botId}:${w.generation}:${w.seq}`);
 }
 
 /** The resolver path the page was opened on, read once before the app rewrites the address (null: none). */

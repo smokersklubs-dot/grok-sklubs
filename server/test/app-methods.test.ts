@@ -113,3 +113,12 @@ test("only the owner's outcomes adjust the checks and no private text is reused"
   assert.doesNotMatch(appMethodBrief(text, "fr", other.id), /objectifs similaires|PRIVATE/);
   assert.doesNotMatch(methodForTurn({ kind: "routine", name: "run", text }, owner), /objectifs similaires/);
 });
+
+test("Amethyst editing guidance reaches text-only models without tool access or a per-bot install", () => {
+  const hint = textMethodBrief(appMethodBrief("Améthyste", "fr"));
+  assert.match(hint, /affiche verticale/);
+  assert.doesNotMatch(hint, /skill_read|guide_read/);
+  const input = toGatewayMessages("Assistant", [{ role: "user", content: [{ type: "text", text: "Améthyste" }] }], true, 12000, hint);
+  assert.match(input[0].content, /affiche verticale/);
+  assert.match(input[0].content, /no tools/);
+});

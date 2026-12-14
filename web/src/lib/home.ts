@@ -97,6 +97,10 @@ const OPEN_MISSION_STATUSES: readonly MissionSummary["status"][] = ["draft", "wa
 
 export interface HomeWork { missions: MissionSummary[] | null; results: CreationSummary[] | null }
 export const HOME_WORK_SHOWN = 6;
+/** How many missions are still under way (the « Missions actives » figure); null while the list is unknown. */
+export const openMissionCount = (missions: MissionSummary[] | null): number | null =>
+  missions ? missions.filter((m) => OPEN_MISSION_STATUSES.includes(m.status)).length : null;
+
 export function homeWork(missions: MissionSummary[] | null, creations: CreationSummary[] | null): HomeWork {
   return {
     missions: missions ? missions.filter((m) => OPEN_MISSION_STATUSES.includes(m.status)).sort((a, b) => MISSION_STATE_RANK[a.state] - MISSION_STATE_RANK[b.state] || b.updatedAt - a.updatedAt).slice(0, HOME_WORK_SHOWN) : null,

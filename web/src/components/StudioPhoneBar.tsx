@@ -9,10 +9,12 @@ export interface BarAction { id: string; icon: IconName; label: string; run: () 
  * music, subtitles, format); with an item selected, what can be done to it (cut at the playhead, delete, duplicate,
  * volume, animation, edit the text), with big labelled buttons, and « ✓ » to let go of the selection.
  */
-export function StudioPhoneBar({ label, actions, onDone }: { label: string; actions: BarAction[]; onDone?: () => void }) {
-  return <nav className={"studio-phone-bar" + (onDone ? " is-context" : "")} aria-label={label}>
+export function StudioPhoneBar({ label, actions, onDone, onBack }: { label: string; actions: BarAction[]; onDone?: () => void; onBack?: () => void }) {
+  return <nav className={"studio-phone-bar" + (onDone ? " is-context" : "") + (onBack ? " is-group" : "")} aria-label={label}>
     {onDone && <button type="button" className="studio-phone-done" onClick={onDone} aria-label={tr("studio.phone.done")} title={tr("studio.phone.done")}>
       <Icon name="check" size={22} /></button>}
+    {onBack && <button type="button" className="studio-phone-back" onClick={onBack} aria-label={tr("studio.phone.back")} title={tr("studio.phone.back")}>
+      <Icon name="chevronDown" size={22} /></button>}
     <div className="studio-phone-actions">
       {actions.map(a => <button key={a.id} type="button" data-action={a.id} className={a.danger ? "is-danger" : undefined} disabled={a.disabled} onClick={a.run}>
         <Icon name={a.icon} size={22} /><span>{a.label}</span>

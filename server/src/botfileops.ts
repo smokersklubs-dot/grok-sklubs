@@ -79,6 +79,30 @@ export function readText(botId: string, relIn: unknown): { path: string; text: s
   if (text.includes("\u0000")) throw new OpError(415, "This is not a text file: it can only be downloaded.");
   return { path: rel, text, version: sha(buf), size: st.size };
 }
+/**
+ * A text file of the library as a creation's version recorded it (`digest`: the file's SHA-256 then). The current file
+ * when it still has that digest (or the version recorded none), else the kept copy with that digest (file-versions),
+ * else the current text marked not exact. `text` is null when the file is gone or is not text.
+ */
+export function textAtDigest(botId: string, relIn: unknown, digest: string | null): { path: string; text: string | null; exact: boolean; libraryVersion: string | null } {
+  const { rel, full } = inLib(botId, relIn);
+  const decode = (buf: Buffer): string | null => {
+    try { const t = new TextDecoder("utf-8", { fatal: true }).decode(buf); return t.includes("\u0000") ? null : t; } catch { return null; }
+  };
+  const st = lst(full);
+  const cur = st?.isFile() && st.size <= LIMITS.textBytes ? readFileSync(full) : null;
+  const libraryVersion = cur ? sha(cur) : null;
+  if (cur && (!digest || libraryVersion === digest)) return { path: rel, text: decode(cur), exact: true, libraryVersion };
+  if (digest) {
+    const dir = versionsDir(botId, rel);
+    for (const v of listVersions(botId, rel)) {
+      if (v.size > LIMITS.textBytes) continue;
+      const buf = readFileSync(path.join(dir, v.id));
+      if (sha(buf) === digest) return { path: rel, text: decode(buf), exact: true, libraryVersion };
+    }
+  }
+  return { path: rel, text: cur ? decode(cur) : null, exact: false, libraryVersion };
+}
 export function saveText(botId: string, relIn: unknown, text: unknown, base: unknown) {
   if (typeof text !== "string") throw new OpError(400, "text must be a string.");
   if (Buffer.byteLength(text) > LIMITS.textBytes) throw new OpError(413, "This text is too long to save here (more than 1 MB).");

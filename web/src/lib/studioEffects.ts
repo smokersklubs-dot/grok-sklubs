@@ -9,6 +9,7 @@
  */
 import type { StudioEffect } from "../../../server/src/studioeffects.ts";
 import { surface } from "./studioPresets.ts";
+import { gradePixels, isNeutralGrade } from "./studioGrade.ts";
 
 type Ctx = CanvasRenderingContext2D;
 const clamp01 = (n: number) => (n <= 0 ? 0 : n >= 1 ? 1 : n);
@@ -266,6 +267,13 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
         const l = luma(r, g, b), v = Math.max(0, Math.min(255, (l - 128) * k + 128));
         out[0] = r + (v - r) * Math.min(1, a * 1.25); out[1] = g + (v - g) * Math.min(1, a * 1.25); out[2] = b + (v - b) * Math.min(1, a * 1.25);
       });
+      break;
+    }
+    case "grade": {
+      if (isNeutralGrade(fx.grade)) break;
+      const img = ctx.getImageData(0, 0, w, h);
+      gradePixels(img.data, fx.grade, a);
+      ctx.putImageData(img, 0, 0);
       break;
     }
     case "sharpen": {

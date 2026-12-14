@@ -24,6 +24,7 @@ import { pageVersions } from "../pagefiles.js";
 import { clip, newId, now, pages, rows, type BotRecord } from "../store.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { botQuestions, budgetOf, budgetState, openQuestions, ownerTicks, spentOn } from "./creationplus.js";
+import { assignCreationToTurnMission } from "./missionlinks.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS creations (
   id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, slug TEXT NOT NULL, title TEXT NOT NULL,
@@ -198,6 +199,7 @@ export const creationTools: BuiltinTool[] = [{
   async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
     const r = recordRender(c.bot, { title: a.title, stage: a.stage, path: a.path, note: a.note, questions: a.questions, resolved: a.resolved });
     if ("error" in r) return { content: `${r.error} Nothing was recorded.`, isError: true, summary: "not recorded" };
+    assignCreationToTurnMission(r.creation.id, c.bot.id, c.bot.generation, c.thread ?? 0);
     showTrajectory(c.bot, r.creation, r.card, c.thread);
     return { content: renderReply(r), summary: clip(`${r.creation.title} · ${r.render.n}`, 60) };
   },

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { mustRun } from "./require-env.js";
 import { execFileSync } from "node:child_process";
@@ -102,7 +103,7 @@ test("pacing.py finds the cuts (even between shots of the same brightness) and t
     "-f", "lavfi", "-i", "color=c=0x5f8f4a:s=320x568:d=2.5:r=25", "-f", "lavfi", "-i", "color=c=black:s=220x24:d=6:r=25", "-filter_complex",
     "[3]format=gray,geq=lum='if(lt(mod(X\\,12)\\,6)*lt(mod(Y\\,12)\\,9)\\,255\\,0)',format=yuv420p,split[t1][t2];[0][1][2]concat=n=3:v=1:a=0[v];" +
     "[v][t1]overlay=x=50:y=400:enable='between(t,1,3.9)'[a];[a][t2]overlay=x=50:y=150:enable='gte(t,4.6)'", "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
-  const script = new URL("../templates/moneyprinter/pacing.py", import.meta.url).pathname;
+  const script = fileURLToPath(new URL("../templates/moneyprinter/pacing.py", import.meta.url));
   const out = execFileSync(python, ["-I", "-B", "-c", `import sys,json,importlib.util as u;s=u.spec_from_file_location("p",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);print(json.dumps(m.report(m.frames_of(sys.argv[2],(),60),None)))`, script, file], { encoding: "utf8" });
   const measured = JSON.parse(out);
   assert.equal(measured.duration, 6);

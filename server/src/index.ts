@@ -54,6 +54,7 @@ import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
+import { registerCompanionAnimRoute } from "./companions-r2.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
 installErrorCounter();
@@ -70,11 +71,15 @@ const app = new Hono();
 app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the pages and their libraries, nothing of the app
 app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
+import { scoreWorker } from "./scoreworker.js";
+app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
 
 registerWebBotAuthDirectory(app);
 app.route("/", site);
+// Companion loops not bundled in the web build come from the private R2 vault (404 = still picture).
+registerCompanionAnimRoute(app);
 
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {

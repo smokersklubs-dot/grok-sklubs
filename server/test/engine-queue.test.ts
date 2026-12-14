@@ -74,6 +74,33 @@ setEngineHost({
   async exec(_bot, args, _env, _cwd, input, signal, onLine) {
     execs.push({ args, input });
     const emit = (e: unknown) => onLine(JSON.stringify(e));
+    if (args[0] === "codex" && (input.includes("fixture codex promise") || input.includes("Continue the same request in this session."))) {
+      emit({type:"thread.started", thread_id:"same-codex"});
+      emit({type:"item.completed",item:{type:"agent_message", text:input.includes("fixture codex promise") ? "I'll search for the sources." : "Sources verified.", id:"item_0"}});
+      emit({type:"turn.completed",usage:{}});
+      return {code:0,stderr:""};
+    }
+    if (input.includes("fixture unfulfilled") || input.includes("Continue the same request in this session.")) {
+      const follow = input.includes("Continue the same request in this session.");
+      const session = follow ? args[args.indexOf("--resume")+1] : input.includes("twice") ? "twice" : "same-session";
+      emit({ type: "system", subtype: "init", session_id: session });
+      if (input.includes("after command") || input.includes("after read")) {
+        emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "fixture-step", name: input.includes("after read") ? "Read" : "Bash", input: {} }] } });
+        emit({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "fixture-step", content: "4" }] } });
+      }
+      emit({ type: "result", is_error: false, result: follow && session !== "twice" ? "Verified the requested result." :
+        input.includes("waiting") ? "Je vais vérifier si tu me donnes ton accord ?" : "Je vais relire le guide puis chercher les créateurs.", usage: {} });
+      return {code: 0, stderr: ""};
+    }
+    if (input.includes("fixture missing delivery")) {
+      emit({type:"system", subtype:"init", session_id:"no-delivery"});
+      if (input.includes("after command")) {
+        emit({type:"assistant",message:{content:[{type:"tool_use",id:"cmd",name:"Bash",input:{command:"pwd"}}]}});
+        emit({type:"user",message:{content:[{type:"tool_result",tool_use_id:"cmd",content:"/root/files"}]}});
+      }
+      emit({type:"result",is_error:false,result:"[Report](/root/files/missing-output.pdf)",usage:{}});
+      return {code:0,stderr:""};
+    }
     if (input.includes("fixture final report")) {
       emit({ type: "assistant", message: { content: [{ type: "text", text: "Checking the fixture." }] } });
       emit({ type: "assistant", message: { content: [{ type: "tool_use", id: "read-fixture", name: "Read", input: {} }] } });
@@ -280,8 +307,16 @@ test("an interrupted reply stays in its thread, and one original routine run fin
     return id;
   };
   const id = makeRunning({ kind: "user", thread: parent.seq, text: "Report in this thread." });
+  const fixture = bots.byId(plain.id)!;
+  const step = {kind:"step", tool:"web_fetch", callId:"interrupted", status:"running", label:"Reading", args:{}} as const;
+  const orphan = rows.append(fixture, step, parent.seq);
+  const waiting = rows.append(fixture, {...step, callId:"approval", status:"waiting"}, parent.seq);
   recoverInterruptedTurns();
   await until(() => botQueue.status(id) === "done", "thread recovery");
+  for (const [seq, status] of [[orphan.seq,"error"],[waiting.seq,"waiting"]] as const) {
+    const body = rows.get(plain.id, fixture.generation, seq)?.body;
+    assert.ok(body?.kind === "step" && body.status === status);
+  }
   const inThread = q.all<{thread: number}>("SELECT thread FROM rows WHERE bot_id = ? AND seq > ?", plain.id, parent.seq);
   assert.ok(inThread.length >= 2);
   assert.ok(inThread.every((row) => row.thread === parent.seq));
@@ -301,6 +336,50 @@ test("a subscription failure after progress is an error in the routine history",
   await until(() => runs.list(r.id)[0]?.status !== "running", "routine ended");
   assert.equal(runs.list(r.id)[0].status, "error");
   assert.match(runs.list(r.id)[0].note, /fixture failed/);
+});
+
+test("one same-session follow-through on a promise, including after a read, never after a command or a question", async () => {
+  for (const [label, expected] of [["no step",2],["after read",2],["after command",1],["waiting",1],["twice",2]] as const) {
+    const before = execs.length;
+    const seq = (await rowsOf(sub.id)).at(-1)?.seq ?? 0;
+    await call("POST", "/bots/"+sub.id+"/messages", {text: "fixture unfulfilled "+label});
+    await until(() => execs.length > before && !holds, "released computer");
+    const calls = execs.slice(before);
+    assert.equal(calls.length, expected, label);
+    const added = (await rowsOf(sub.id)).filter(r => r.seq > seq);
+    if (expected === 2) {
+      assert.ok(calls[1].args.includes("--resume") && calls[1].args.includes(label === "twice" ? "twice" : "same-session"));
+      assert.ok(!calls[1].input.includes("fixture unfulfilled"));
+      assert.equal(added.filter(r => r.body.kind === "message" && r.body.text === "Verified the requested result.").length, label === "twice" ? 0 : 1);
+    }
+    assert.equal(added.some(r => r.body.kind === "notice" && /Completion is unconfirmed/.test(r.body.text)), label === "twice" || label === "after command");
+  }
+});
+
+test("a missing delivery prompts one same-session verification but never repeats a command",async()=>{
+  for (const kind of ["no action","after command"]) {
+    const before=execs.length;
+    const seq=(await rowsOf(sub.id)).at(-1)?.seq??0;
+    await call("POST","/bots/"+sub.id+"/messages",{text:"fixture missing delivery "+kind});
+    await until(()=>execs.length>before && !holds,"delivery checked");
+    const calls=execs.slice(before);
+    assert.equal(calls.length,kind==="no action"?2:1);
+    if(kind==="no action")assert.ok(calls[1].input.includes("linked file is missing") && calls[1].args.includes("no-delivery"));
+    else assert.ok((await rowsOf(sub.id)).some(r=>r.seq>seq&&r.body.kind==="notice"&&r.body.tone==="warn"&&r.body.text.includes("missing-output.pdf")));
+  }
+});
+
+test("Codex uses the session announced by this turn for one automatic follow-through", async () => {
+  await call("PATCH", "/bots/"+sub.id, {model:"codex:default"});
+  const before = execs.length;
+  try {
+    await call("POST", "/bots/"+sub.id+"/messages", {text:"fixture codex promise"});
+    await until(() => execs.length > before && !holds, "released computer");
+    const calls = execs.slice(before);
+    assert.equal(calls.length, 2);
+    assert.ok(calls[1].args.includes("resume") && calls[1].args.includes("same-codex"));
+    assert.equal((await rowsOf(sub.id)).filter(r => r.body.kind === "message" && r.body.text === "Sources verified.").length, 1);
+  } finally { await call("PATCH", "/bots/"+sub.id, {model:"claude-code:sonnet"}); }
 });
 
 test("a subscription that stops after its tool gives the user an explicit missing report", async () => {

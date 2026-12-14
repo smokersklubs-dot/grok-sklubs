@@ -1,0 +1,2 @@
+# Serve the exact pinned bytes checked by runtimeFile on every platform.
+**/*.min.js -text

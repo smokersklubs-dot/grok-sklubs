@@ -81,6 +81,7 @@ function ensureMedia() {
     return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
   };
   media["uploads/soleil-ete.wav"] = song(14, t => Math.sin(t * 2 * Math.PI * 110) * Math.exp(-((t % 0.5) * 9)) * (0.55 + 0.45 * Math.sin(t / 2)));
+  media["audio/score-test.wav"] = media["uploads/soleil-ete.wav"];
   media["uploads/vagues.wav"] = song(6, t => Math.sin(t * 2 * Math.PI * 180 + Math.sin(t * 7) * 3) * (0.25 + 0.2 * Math.sin(t * 1.7) ** 2));
 }
 
@@ -185,10 +186,19 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
     const saves: unknown[] = [];
+    const uploads: unknown[] = [];
+    (window as unknown as { __studioUploads: unknown[] }).__studioUploads = uploads;
     (window as unknown as { __studioSaves: unknown[] }).__studioSaves = saves;
     const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
     window.fetch = (input, init) => {
       const url = String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.endsWith("/bots/gallery-bot/uploads") && init?.method === "POST" && init.body instanceof FormData) {
+        // A file dropped, imported or recorded (voice-over): kept for web/scripts/studio-voice-srt.test.mjs, answered with a known sound.
+        const file = init.body.get("file") as File;
+        uploads.push({ name: file.name, type: file.type, size: file.size });
+        return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
+      }
+      if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
       const answer = cutaways && (filesFetch(url) ?? pacingFetch(url, init));
       if (answer) return json(answer);

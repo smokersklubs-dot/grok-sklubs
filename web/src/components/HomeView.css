@@ -37,7 +37,7 @@
 .final-home-capacity-value {display:block;text-align:end;color:var(--ok);font-size:17px;}
 .final-home-capacity {display:flex;overflow:hidden;height:13px;border-radius:999px;background:var(--surface-3);margin:8px 0 12px;}
 .final-home-capacity .capacity-0 {background:linear-gradient(to right,var(--bot-lilas),var(--bot-violet));}
-.final-home-capacity .capacity-1 {background:var(--bot-lilas);}
+.final-home-capacity .capacity-1 {background:color-mix(in srgb,var(--bot-lilas) 28%,var(--surface-2));}
 .final-home-capacity .capacity-2 {background:var(--surface-3);}
 .final-home-capacity .capacity-3 {background:var(--warn-soft);}
 .final-home-legend {display:flex;flex-wrap:wrap;gap:10px;font-size:10px;color:var(--text-2);}
@@ -53,3 +53,16 @@
 @media(max-width:1050px){.final-home-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}.final-home-grid{grid-template-columns:1fr;}}
 @media(max-width:720px){.final-home-scroll{padding:10px;}.final-home-header{margin:-10px -10px 0;padding:10px;background-image:none;}.final-home-tabs{width:100%;border-radius:var(--r-md);}.final-home-heading{align-items:flex-start;flex-wrap:wrap;}.final-home-kpi{padding:10px;gap:7px;}.final-home-kpi-icon{width:30px;height:30px;}.final-home-kpi strong{font-size:23px;}.final-home-actions{grid-template-columns:1fr;}}
 @media(forced-colors:active){.final-home-header{background-image:none;}.final-home-kpi,.final-home-panel{box-shadow:none;}}
+
+/* Same shell as the other finished screens (the 1320×826 references): no frame around the page, the narrower
+   sidebar with its ink accent, light theme only. */
+:root .main.final-home { background:transparent; border-color:transparent; box-shadow:none; }
+:root:not([data-theme="dark"]) .shell:has(.final-home) { --ink:color-mix(in srgb,var(--text) 90%,var(--bot-violet) 10%); --accent:var(--ink); --ink-accent:var(--bot-lilas); --accent-hover:color-mix(in srgb,var(--ink) 88%,var(--bot-lilas)); }
+@media(min-width:1180px){
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed){width:262px;}
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed) .nav-row{height:31px;}
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-top{padding-inline:4px 0;}
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-top-actions{gap:0;}
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn{width:26px;height:30px;}
+  .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-brand{font-size:15px;gap:7px;}
+}

@@ -326,3 +326,20 @@ test("performance: ranking 5,000 notes", () => {
   assert.equal(top[0].note.text, "La société Zéphyr livre les cartons le mardi.");
   assert.ok(times[2] < 150, `ranking 5,000 notes took ${times[2].toFixed(1)} ms`);
 });
+
+test("local equivalents are a fallback, respect filters and do not claim a literal match", () => {
+  const alt = note("Prochaine livraison vendredi", { status: "contested" });
+  const exact = note("Next delivery Friday");
+  const old = note("Entrega lunes", { status: "archived" });
+  assert.deepEqual(rankNotes([alt, exact, old], "delivery").map(r => r.note.id), [exact.id]);
+  const result = rankNotes([alt, old], "delivery", { now: NOW });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].note.id, alt.id);
+  assert.deepEqual(result[0].matched, []);
+  assert.ok(result[0].uncertain);
+  assert.deepEqual(rankNotes([alt, old], "delivery refrigerator", { minRelevance: 0.9 }), []);
+  assert.deepEqual(rankNotes([alt, old], "deli"), []);
+  assert.equal(rankNotes([note("Nächste Besprechung am Freitag")], "réunion").length, 1);
+  assert.equal(rankNotes([note("El reembolso llegará pronto")], "refund").length, 1);
+  assert.deepEqual(rankNotes([note("Rendez-vous chez le dentiste")], "docteur"), []);
+});

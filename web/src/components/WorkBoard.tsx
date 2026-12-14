@@ -300,6 +300,7 @@ export function FlowsPanel({ data }: { data?: { flows: FlowView[]; runs: Record<
               <div className="chantier-actions">
                 {f.recording ? <button type="button" className="btn btn-small btn-primary" onClick={() => act(() => api("POST", `/flows/${f.id}/stop`))}>{t("flows.stop")}</button>
                   : <button type="button" className="btn btn-small btn-primary" disabled={!f.steps.length} onClick={() => act(() => api("POST", `/flows/${f.id}/replay`))}><Icon name="play" size={13} />{t("flows.replay")}</button>}
+                {!f.recording && <button type="button" className="btn btn-small btn-ghost" disabled={!f.steps.length} onClick={() => act(() => api("POST", `/flows/${f.id}/to-skill`))}><Icon name="star" size={13} />{t("flows.toSkill")}</button>}
                 <button type="button" className="btn btn-small btn-ghost" aria-label={t("flows.delete")} onClick={() => act(() => api("DELETE", `/flows/${f.id}`))}><Icon name="trash" size={13} /></button>
               </div>
             </div>

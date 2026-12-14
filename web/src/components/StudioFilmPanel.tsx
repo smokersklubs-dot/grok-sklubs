@@ -3,6 +3,7 @@ import { duration, type Story } from "../lib/studioStory";
 import { studioLooks } from "../../../server/src/studiopresets";
 import { MAX_PROJECT_SECONDS } from "../../../server/src/studioclips";
 import { StudioPresetPicker } from "./StudioPresetPicker";
+import { StudioScore, type ScoreProject } from "./StudioScore";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { StudioSoundSettings } from "./StudioSoundSettings";
 import { StudioCredits } from "./StudioCredits";
@@ -13,14 +14,16 @@ import { StudioQualityCheck } from "./StudioQualityCheck";
 import { StudioCutaways } from "./StudioCutaways";
 import { StudioPacing } from "./StudioPacing";
 import { StudioMultiExport } from "./StudioMultiExport";
+import { StudioUnavailable } from "./StudioUnavailable";
 import type { PlayerControl } from "./StudioPlayback";
 
 const formats = ["vertical", "square", "wide"] as const;
 
 /** Settings of the whole film: format, colour look, music, sound, the « Généré par IA » mention and the credits. */
-export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile, player, time, onSeek, exportTo }: {
+export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile, player, time, onSeek, exportTo, scoreProject }: {
   bot: string; story: Story; fr: boolean; editable: boolean; busy: boolean; solo: string;
   /** The saved project, for « Toutes les plateformes » (MP4 exports on the bot's desktop). */
+  scoreProject?: ScoreProject;
   exportTo?: { name: string; version: number; thread?: number; dirty: boolean };
   onSolo: (speaker: string) => void; onChange: (story: Story) => void; onMusicFile: (file: File) => void;
   player: { current: PlayerControl | null }; time: number; onSeek: (time: number) => void;
@@ -46,6 +49,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
           const { platform, ...rest } = story;
           onChange(platform && platformSpecs[platform].aspect !== aspect ? { ...rest, aspect } : { ...story, aspect });
         }} />
+      <StudioUnavailable id="ratio-4-5" />
       <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
         labelOf={id => tr(`studio.preset.look.${id}`)}
         onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />
@@ -53,7 +57,7 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     <fieldset className="studio-panel-group" disabled={busy || !editable}>
       <legend>{tr("studio.film.music")}</legend>
       {story.audio ? <p className="studio-music-name">♪ {story.audio.split("/").pop()!.replace(/\.[a-z0-9]{2,4}$/i, "")}</p>
-        : <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
+        : !editable && <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
       {editable && <div className="studio-actions">
         <label className="btn btn-small studio-file-pick">
           {tr("studio.film.importMusic")}
@@ -61,6 +65,8 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
             onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onMusicFile(f); }} />
         </label>
       </div>}
+      {editable && scoreProject && <StudioScore key={bot + scoreProject.name + scoreProject.version} bot={bot}
+        project={scoreProject} story={story} onChange={onChange} />}
       {editable && <StudioLibraryAudio key={bot} bot={bot} value={story.audio} fr={fr} onPick={audio => onChange({ ...story, audio })} />}
       {story.audio && editable && <div className="studio-pair">
         <label>

@@ -5,6 +5,32 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  * English is the key; French is looked up here. Anything missing falls back to English.
  */
 const FR: Record<string, string> = {
+  "Invalid action.": "Action invalide.",
+  "Task unavailable.": "Tâche indisponible.",
+  "Invalid text.": "Texte invalide.",
+  "Project unavailable.": "Projet indisponible.",
+  "Choose a note type.": "Choisis un type de note.",
+  "Review this bot’s pending decisions in Today before scheduling it.": "Traite les décisions en attente de ce bot dans Aujourd’hui avant de programmer sa reprise.",
+  "Next step · ": "Suite prévue · ",
+  "Unavailable files": "Fichiers indisponibles",
+  "Bot busy. Retrying in one minute.": "Bot occupé. Nouvel essai dans une minute.",
+  "Review the missed schedule or pending decision.": "Vérifie l’heure de reprise dépassée ou la décision en attente.",
+  "Empty files": "Fichiers vides",
+  "Check before delivery · inputs, latest file, acceptance criteria and approval.": "À contrôler avant livraison · sources disponibles, dernière version du fichier, critères demandés et validation.",
+  "Preparation brief available in Tasks.": "Fiche de préparation prête dans Tâches.",
+  "Bot paused at scheduled time.": "Bot en pause à l’heure prévue.",
+  "Resume held. Check decisions, bot availability and schedule.": "Reprise suspendue. Vérifie les décisions, la disponibilité du bot et l’heure prévue.",
+  "Queue unavailable.": "File indisponible.",
+  "Decision and reason": "Décision et motif",
+  "Expertise": "Expertise",
+  "Preference": "Préférence",
+  "Task changed. Refresh first.": "Cette tâche a changé. Actualise la page.",
+  "Resolve pending decisions and check the bot, schedule and next step first.": "Vérifie les décisions en attente, la disponibilité du bot, l’heure et la prochaine action.",
+  "Check the date.": "Vérifie la date.",
+  "Check the result first.": "Vérifie le résultat et attends la fin de l’activité du bot.",
+  "Store credentials in the vault.": "Place tes identifiants dans le coffre.",
+  "Request unavailable.": "Demande indisponible.",
+  "Check the pending decisions or the conversation first.": "Vérifie les décisions en attente et la discussion.",
   "CRM access is unavailable for this session.": "L’accès au CRM est indisponible pour cette session.",
   "Enter /crm followed by the client reference.": "Saisis /crm suivi de la référence du client.",
   "Check a private CRM record.": "Vérifie une fiche CRM privée.",
@@ -426,6 +452,17 @@ const FR: Record<string, string> = {
   "I am not signed in to ChatGPT on this desktop. Open Settings → Models and check my connection.": "Je ne suis pas encore connecté à ChatGPT sur ce bureau. Ouvre Réglages → Modèles puis clique sur « Vérifier la connexion » à côté de mon nom.",
   // L24 / L27 (agent/engine.ts, engine-failure.ts, failures.ts).
   "My Sklubot tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.": "Mes outils Sklubot (mémoire, coffre, accords) ne se sont pas joints à {engine} (état : {status}), alors je me suis arrêté avant de faire quoi que ce soit sans eux. Réessaie dans un instant ; si ça recommence, redémarre mon ordinateur depuis le panneau du moteur.",
+  "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Mes outils Sklubot (mémoire, coffre, accords) ne peuvent pas rejoindre {agent} (il ne parle pas MCP en HTTP), alors je me suis arrêté avant de faire quoi que ce soit sans eux. Choisis un autre agent ou modèle pour ce bot.",
+  "The ACP agent {agent} is not installed on my computer: install it there (for example: {install}) or pick another model for this bot.": "L'agent ACP {agent} n'est pas installé sur mon ordinateur : installe-le là (par exemple : {install}) ou choisis un autre modèle pour ce bot.",
+  "The ACP agent {agent} stopped without answering ({why}).": "L'agent ACP {agent} s'est arrêté sans répondre ({why}).",
+  "ACP agents sign in with their own command in the bot's computer (for example: opencode auth login).": "Les agents ACP se connectent avec leur propre commande dans l'ordinateur du bot (par exemple : opencode auth login).",
+  "ACP agents sign out with their own command in the bot's computer.": "Les agents ACP se déconnectent avec leur propre commande dans l'ordinateur du bot.",
+  "The night window start must be an HH:MM time.": "Le début de la fenêtre de nuit doit être une heure HH:MM.",
+  "The night window end must be an HH:MM time.": "La fin de la fenêtre de nuit doit être une heure HH:MM.",
+  "botIds must be a list of bot ids.": "botIds doit être une liste d'identifiants de bots.",
+  "This computer cannot run an ACP agent yet.": "Cet ordinateur ne peut pas encore exécuter d'agent ACP.",
+  "The ACP agent {agent} stopped ({reason}).": "L'agent ACP {agent} s'est arrêté ({reason}).",
+  "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.": "L'agent ACP de ce bot n'est pas connu de Sklubot. Choisis un autre agent ACP ou modèle.",
   "Sklubot itself had a problem": "Sklubot lui-même a eu un souci",
   // L23 (agent/craft-run.ts, creative-tools.ts).
   "Craft Anything answered these questions on its own (first choice):": "Craft Anything a répondu seul à ces questions (premier choix) :",
@@ -600,6 +637,7 @@ const FR: Record<string, string> = {
   "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} est temporairement indisponible. Je continue avec {next}.",
   "There is little context left in {model}. I am continuing with {next} to keep the conversation.": "Il reste peu de place dans le contexte de {model}. Je continue avec {next} pour garder le fil de la conversation.",
+  "I could not confirm reading every page. Check these links in your message before relying on the result: {pages}.": "Lecture incomplète. Les liens n° {pages} de ton message restent à vérifier.",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "Le modèle s’est arrêté après une étape sans rendre son bilan. La fin du travail reste à vérifier. Demande-moi de vérifier le résultat et de te dire ce qui reste à faire.",
   "Interrupted while resuming. Check the last action and tell me what to continue.": "La reprise a été interrompue. Vérifie la dernière action et indique-moi où reprendre.",
   "The model sent back an empty reply, twice. Try asking again, maybe in other words.": "Le modèle a renvoyé une réponse vide, deux fois. Redemande-moi, peut-être autrement.",
@@ -769,6 +807,7 @@ const FR: Record<string, string> = {
   "This page is for the people the bot is shared with: as its owner, you manage its memory in its settings.": "Cette page est pour les personnes avec qui le bot est partagé : comme tu en es le propriétaire, tu gères sa mémoire dans ses réglages.",
   "That person has no preference with this bot.": "Cette personne n'a aucune préférence avec ce bot.",
 };
+
 
 Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {

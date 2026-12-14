@@ -4,12 +4,14 @@ import { t as tr } from "../i18n";
 import { duration, type Story } from "../lib/studioStory";
 import { MAX_STUDIO_CAPTIONS, validCaptions, type StudioCaption } from "../../../server/src/studiocaptions";
 import { studioSubtitles } from "../lib/studioSubtitles";
+import { parseSubtitleText } from "../../../server/src/studiosubtitleparse";
 
 export function StudioSubtitles({ story, onSeek, onEdit, onStyle }: {
   story: Story; onSeek: (time: number) => void; onEdit?: (captions: StudioCaption[]) => void;
   onStyle?: (style: StudioCaptionStyle) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [importError, setImportError] = useState("");
   const [links, setLinks] = useState<{ srt: string; vtt: string } | null>(null);
   useEffect(() => {
     if (!open || !validCaptions(story.captions, duration(story))) return;
@@ -50,6 +52,19 @@ export function StudioSubtitles({ story, onSeek, onEdit, onStyle }: {
     </div>)}
     {open && captions && onEdit && captions.length < MAX_STUDIO_CAPTIONS && lastEnd < total &&
       <button type="button" className="btn btn-small" onClick={() => onEdit([...captions, { start: lastEnd, end: Math.min(total, lastEnd + 2), text: "" }])}>{tr("studio.subtitleAdd")}</button>}
+    {open && onEdit && <div className="studio-actions">
+      <label className="btn btn-small">{tr("studio.subtitleImport")}
+        <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip,text/plain" hidden onChange={async event => {
+          const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
+          try {
+            const cues = parseSubtitleText(await file.text());
+            if (!validCaptions(cues, total)) { setImportError(tr("studio.subtitleImportInvalid")); return; }
+            setImportError(""); onEdit(cues);
+          } catch { setImportError(tr("studio.subtitleImportInvalid")); }
+        }} />
+      </label>
+      {importError && <span role="alert" className="studio-note">{importError}</span>}
+    </div>}
     {open && links && validCaptions(captions, total) && <div className="studio-actions">
       {(["srt", "vtt"] as const).map(format => <a className="btn btn-small" key={format}
         href={links[format]} download={name + "." + format}>

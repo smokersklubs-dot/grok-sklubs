@@ -307,7 +307,7 @@ export function Sidebar() {
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
       <nav ref={nav} className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
         <div className="sidebar-top">
-          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" />Sklubot</span>}
+          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" /><span>Sklubot</span></span>}
           <span className="sidebar-top-actions">
             {!collapsed && (
               <>
@@ -418,7 +418,6 @@ export function Sidebar() {
               </span>
               <span className="bot-row-text">
                 <span className="bot-row-name">{t("sidebar.createBot")}</span>
-                <span className="bot-row-preview">{t("sidebar.createBotHint")}</span>
               </span>
             </button>
           )}
@@ -429,7 +428,6 @@ export function Sidebar() {
               </span>
               <span className="bot-row-text">
                 <span className="bot-row-name">{t("tpl.open")}</span>
-                <span className="bot-row-preview">{t("tpl.openHint")}</span>
               </span>
             </button>
           )}

@@ -2,6 +2,32 @@
 
 Le studio est un produit de Sklubot disponible dans chaque compte. Une demande de création dans le chat peut appeler `video_studio_create`. Le menu **+ → Créer une vidéo** lance aussi le montage directement, y compris avec le modèle démo. Chaque projet est un artefact privé dans le bureau du bot choisi. Le panneau de droite peut conserver plusieurs créations ouvertes.
 
+## Superposer, recadrer et mixer
+
+Sélectionner une piste visuelle dans **Calques et sons**, puis **Incrustation et fusion**. Sur téléphone, toucher le clip superposé et choisir **Animation**. Sur un plan principal, importer le média en piste indépendante pour accéder à ces commandes.
+
+- Choisir une fusion parmi 15 modes, un masque (cercle, ellipse, losange ou coins arrondis), un miroir et un recadrage par bord. Le recadrage conserve au moins 5 % de chaque dimension. Le fichier d’origine reste intact.
+- Pour une incrustation, placer la tête de lecture dans le clip. **Détecter le fond** échantillonne les bords de la source dans le navigateur. Si moins de 72 des 124 points concordent, choisir la couleur à la main. Ajuster tolérance, douceur et reflets. Vérifier les contours sur plusieurs images. Un décor complexe demande un autre traitement.
+- Régler la rotation fixe ou l’animer dans les étapes du calque. La réinitialisation de la composition conserve les étapes animées.
+- Sur une piste sonore indépendante, **Courbe de volume** ajoute un fondu ou jusqu’à 32 points. Le niveau relatif multiplie le volume de la piste. Un point à 50 % sur une piste à 80 % donne 40 % avant atténuation sous les voix et mixage général. Les points suivent la source même après une coupe ou un changement de vitesse.
+
+Pour retirer un plan et refermer le trou, `delete` accepte `"ripple":true` : calques, sous-titres, mots, repères et musique placés après lui reculent. Les sous-titres classiques se corrigent avec `caption_set` et `caption_delete`, ou se remplacent par un texte SRT/VTT avec `captions_import`, `platform` (préréglage d'export et format d'image) et l'outil `video_studio_check` (contrôle de la timeline avant export). Audit des outils : [matrice](video-tools/MATRICE-OUTILS-VIDEO.md).
+
+Les bots trouvent les réglages dans `video_studio_catalog`. Pour `video_studio_edit`, utiliser `update` sur l’identifiant du clip et `keyframe` pour la rotation. Les temps des opérations sont en secondes du montage. Les valeurs `levels[].t` de la courbe sont en secondes du fichier d’origine. Exemple pour deux pistes déjà ajoutées au projet.
+
+```json
+[
+  {"op":"update","id":"invite","set":{"shape":"rounded","chroma":{"color":"#00ff00","tolerance":0.22,"softness":0.15,"spill":0.5}}},
+  {"op":"update","id":"musique","set":{"levels":[{"t":0,"gain":1},{"t":2,"gain":0.3},{"t":6,"gain":0.3},{"t":7,"gain":1}]}}
+]
+```
+
+### Compatibilité avec Concat
+
+Les fonctions ci-dessus sont des implémentations Sklubot, disponibles sans logiciel supplémentaire. [Concat](https://github.com/jub0t/Concat/tree/1fe16cc335555518fa70e2954cc6adb39f2d7833) a servi de référence fonctionnelle. Le préréglage facultatif **Concat** des outils locaux prépare la [commande MCP](https://github.com/jub0t/Concat/blob/1fe16cc335555518fa70e2954cc6adb39f2d7833/docs/MCP.md) `/usr/bin/concat --mcp headless` pour un bureau Linux déjà équipé. L’utilisateur valide l’ajout. Vérifier avec `concat_version` avant tout travail. Aucun transfert automatique entre formats de projet. Le préréglage ne télécharge aucun programme ni modèle.
+
+Les masques libres animés, la séparation neuronale des voix et des objets, la stabilisation, les courbes de vitesse et les sorties 4K à 60 images/s de Concat ne font pas partie de cette adaptation. Les limites d’export et les autorisations du bureau restent celles de Sklubot.
+
 ## Montage et rendu
 
 Chaque image, clip et bande-son importés peut peser jusqu’à 1 Go. Les aperçus envoyés au modèle sont indépendants des médias utilisés pour le rendu.
@@ -42,6 +68,16 @@ Le catalogue propose aussi les sources de Spark, React Three Rapier et React Pos
 
 Demande par exemple « Crée une vidéo de 15 secondes, ouvre sur un collage rétro et termine par un dessin au trait ». Le bot peut choisir une technique par plan. Dans le Studio, la technique est enregistrée avec le montage. Les effets utilisent le moteur de Sklubot et se règlent dans le même projet que les médias et les pistes audio.
 
+### Améthyste
+
+Pour créer un nouveau montage, demande « Crée une vidéo Améthyste en trois plans avec les phrases Une idée brillante, Prend vie et Dans ton studio ». Pour modifier un montage, sélectionne **Améthyste · Affiches lavande** dans l’animation du plan. Si les autres plans ont un autre style, **Appliquer Améthyste à tous les plans** les modifie en une opération annulable. L’audio, le cadrage du projet, les médias et les durées sont conservés. Une photo ou vidéo de plan remplace l’objet en verre. Un style de titre personnalisé prime sur la typographie du modèle.
+
+Le moteur dessine les facettes, les anneaux, les mots et les transitions à partir du temps du montage. La position reste reproductible après un déplacement dans la frise. La technique fonctionne dans le lecteur local et dans le module de rendu hors ligne. La méthode fait partie de la bibliothèque commune Animation vidéo et de la fiche locale `video_workflow({id:"amethyst"})`. Cette adaptation de Final Phase utilise le moteur natif. Elle n’installe ni le programme externe ni ses modèles de détourage. Aucun contenu privé n’est intégré à la bibliothèque.
+
+Lorsqu’un export existe déjà, le serveur compare son chemin, sa taille et son type avec la référence enregistrée avant de le réutiliser. Si le fichier est absent ou tronqué, une nouvelle demande peut le reconstruire. Le contrôle des métadonnées ne détecte pas un remplacement de même taille. Le rendu neuf contrôle déjà la durée, la résolution et les pistes H.264 et AAC avec FFprobe. Pour revenir à un client antérieur, conserver le montage privé et enregistrer une copie sans la technique Améthyste. Aucun changement de schéma.
+
+### Guides externes
+
 Pour consulter la méthode d’un auteur, demande par exemple « Lis le guide LottieFiles sur le rythme et donne-moi sa source ». Le bot peut lire le fichier original par pages avec `video_workflow({id:"motion-timing",source_page:1})`. Chaque page indique la révision via son lien, la licence et le numéro de page suivant lorsqu’il existe. La lecture fonctionne également sur les bureaux sans Linux. Le serveur contrôle l’empreinte Git du fichier à la première lecture et conserve le résultat en mémoire pour les demandes suivantes.
 
 | Technique | Identifiant du plan | Guide amont à la révision vérifiée | Licence du dépôt |
@@ -54,6 +90,7 @@ Pour consulter la méthode d’un auteur, demande par exemple « Lis le guide Lo
 | Flux de particules | `canvas-animation` | [iart-ai/javascript-animation-skills](https://github.com/iart-ai/javascript-animation-skills/blob/060f7467a6e5ae5b57c90c9cb1b3508c13b88e49/skills/javascript-animation/SKILL.md) | [MIT](https://github.com/iart-ai/javascript-animation-skills/blob/060f7467a6e5ae5b57c90c9cb1b3508c13b88e49/LICENSE) |
 | Personnage expressif | `expressive-character` | [JohnHeibel/ClaudeAnimationBase](https://github.com/JohnHeibel/ClaudeAnimationBase/blob/0ac8bf2b31942376cb6b8c4074715595d512acd2/ANIMATION_GUIDE.md) | [MIT](https://github.com/JohnHeibel/ClaudeAnimationBase/blob/0ac8bf2b31942376cb6b8c4074715595d512acd2/LICENSE) |
 | Peinture en mouvement | `moving-paint` | [alchaincyf/huashu-art-motion](https://github.com/alchaincyf/huashu-art-motion/blob/a97c45018d46e950d56d61981138e08f4e092909/SKILL.md) | [MIT](https://github.com/alchaincyf/huashu-art-motion/blob/a97c45018d46e950d56d61981138e08f4e092909/LICENSE) |
+| Améthyste | `amethyst` | Guide local, Final Phase | [MIT](AMETHYST-LICENSE.txt) |
 | Doodle accéléré | `doodle-timelapse` | [alexgreensh/anidoodle](https://github.com/alexgreensh/anidoodle/blob/4ae27d2c281fcfd01bce87ab13dc5ad4df81a795/skills/anidoodle/SKILL.md) | [Apache-2.0](https://github.com/alexgreensh/anidoodle/blob/4ae27d2c281fcfd01bce87ab13dc5ad4df81a795/LICENSE) |
 
 Les neuf entrées et leurs fichiers de licence ont été vérifiés sur GitHub le 19 novembre 2026. Le dépôt Manim contient un guide principal. Celui de JohnHeibel s’appelle `ANIMATION_GUIDE.md`. iart propose également un guide de bande-son. Anidoodle fournit un fichier de mentions d’attribution. [Guide de bande-son iart](https://github.com/iart-ai/javascript-animation-skills/blob/060f7467a6e5ae5b57c90c9cb1b3508c13b88e49/skills/soundtrack/SKILL.md) · [Mentions Anidoodle](https://github.com/alexgreensh/anidoodle/blob/4ae27d2c281fcfd01bce87ab13dc5ad4df81a795/NOTICE)
@@ -149,7 +186,7 @@ Dans le chat, **+ → Naviguer sur le web** ouvre un onglet indépendant du bure
 - `server/src/videostudio.ts` valide la propriété des médias, les scènes et la version, puis écrit un artefact. Le point d’entrée du bot et celui de l’interface utilisent le même enregistrement.
 - `web/src/lib/studioStory.ts` décrit les scènes, les repères LRC, les styles et le dessin des images ; `studioPresets.ts` dessine transitions, caméras, titres animés et étalonnages ; `studioTimelineOps.ts` contient les opérations de la timeline (déplacer, rogner, couper, supprimer, annuler). `StudioEditor.tsx` gère l’état et les révisions, `StudioTimeline.tsx` les pistes. Galerie : `?dev=gallery&section=studio`. `StudioPlayback.tsx` synchronise l’image et la musique et encode le fichier.
 - `WorkspaceDock.tsx` conserve les panneaux montés pendant le changement d’onglet. La lecture de pages publiques passe par `webreading.ts`. La connexion interactive à un site reprend le navigateur isolé du bot.
-- `server/src/videoworkflows.ts` propose neuf techniques natives et conserve les huit ateliers spécialisés historiques pour les bureaux Linux. `server/src/animationreferences.ts` associe chaque technique à la révision, au guide et à la licence de son auteur.
+- `server/src/videoworkflows.ts` propose dix techniques natives et conserve les huit ateliers spécialisés historiques pour les bureaux Linux. `server/src/animationreferences.ts` associe les neuf références GitHub à leurs révisions et licences et distribue la fiche locale Améthyste.
 - `web/src/lib/studioMotionMath.ts` regroupe les outils de mouvement (courbes, interpolation, ressort, couleurs, taille de texte, valeurs d’un modèle) pour les futurs modèles de composition. Tests des nouveaux outils : `server/test/studio-features.test.ts`, `web/scripts/studio-features.test.mjs`.
 - `server/test/studio-pipeline-e2e.test.ts` essaie toute la chaîne sur la machine avec le vrai ffmpeg et les vrais modèles Python : rush généré (voix espeak-ng si présente, sinon sons proches de la voix, avec « euh », longue pause et phrase recommencée) → lecture du rush → coupes proposées → coupes appliquées, mots animés, musique accélérée et baissée sous la voix → nettoyage → export TikTok et YouTube par `render.py` dans Chrome sans écran → couverture, vérifiés avec ffprobe (taille, 30 i/s, durée, −14 LUFS). Seuls le bureau Linux (remplacé par `setStudioExecForTests` de `server/src/studioexec.ts`, qui lance les mêmes modèles ici) et Whisper (réponse simulée avec le moment exact des mots) ne sont pas ceux de la production. Sans ffmpeg, le test est sauté ; sans Chrome ou le module Python `websocket`, seul l’export est sauté (`STUDIO_E2E_PYTHON` peut désigner un Python qui l’a). Tests des travaux de fond : `server/test/studio-jobs.test.ts`.
 - `scripts/test-studio-export.py` vérifie le résultat du rendu sur des pixels et des fréquences connus. Il s’exécute depuis la racine dans un conteneur jetable de l’image `sklubot-desktop`.

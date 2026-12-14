@@ -8,6 +8,11 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     fr: "Ouvre sur le besoin, montre le produit en action, démontre le bénéfice puis propose une action. Vérifie la fidélité au produit, les chiffres et le dernier écran du film.",
     en: "Open with the need, show the product in use, demonstrate the benefit and close with one action. Check product fidelity, claims and the last frame.",
   },
+  "montage-usine": {
+    keywords: "instrumentale instrumental soundtrack bande-son orchestration usine atelier factory vlog",
+    fr: "Monte les gestes et garde les paroles entières. Pour une musique originale demandée, décris les instruments et les changements au Studio vidéo. Préécoute la proposition avant de remplacer une piste. Baisse la musique sous les voix et vérifie le dernier accord dans le MP4.",
+    en: "Cut on movement and preserve complete phrases. If original music was requested, describe its instruments and changes in the video editor. Preview the take before replacing a track. Duck music under speech and check the final chord in the exported MP4.",
+  },
   "video-github": {
     keywords: "montage monteur rush rushes découpage reel reels tiktok mp4 timeline clip clips shorts editing video edit",
     fr: "Garde l’ordre indiqué. Note le point d’entrée et la sortie source (entrée + durée). Sur la timeline sans transition, cumule les durées depuis zéro. Vérifie les raccords sur les deux images voisines. Sépare voix et musique, cale les sous-titres après les coupes, puis décode le MP4 jusqu’à la fin et livre aussi le projet éditable.",
@@ -24,9 +29,9 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     en: "Time cues to speech in the final edit. Split on phrases, check for overlapping cues and watch at delivery size.",
   },
   "studio-animation": {
-    keywords: "animation animer motion keyframes easing animated",
-    fr: "Fixe les poses clés et la trajectoire, puis ajuste l’accélération. Compare le départ, les transitions et la dernière image au rythme demandé.",
-    en: "Set key poses and trajectories before tuning easing. Check the first frame, transitions and final pose against the requested timing.",
+    keywords: "animation animer motion keyframes easing animated amethyst amethyste",
+    fr: "Pour Améthyste, propose une affiche verticale par phrase de 3 à 6 mots et conserve les voix existantes. Fixe les poses clés et la trajectoire, puis ajuste l’accélération. Compare le départ, les transitions et la dernière image au rythme demandé.",
+    en: "For Amethyst, plan a portrait poster per 3–6 word phrase and preserve existing voices. Set key poses and trajectories before tuning easing. Check the first frame, transitions and final pose against the requested timing.",
   },
   "tdd-et-debogage": {
     keywords: "bug débogage debugger erreur exception panne crash régression reproduire debug failing regression",

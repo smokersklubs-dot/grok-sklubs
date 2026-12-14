@@ -266,7 +266,7 @@ class RelayConnection extends EventEmitter {
     this.ws = null;
     this.authenticated = false;
     this.pairing = null;
-    const permanent = !this.wanted || [CLOSE.UNAUTHORIZED, CLOSE.REVOKED, CLOSE.VERSION_UNSUPPORTED, CLOSE.REPLACED].includes(code);
+    const permanent = !this.wanted || /** @type {number[]} */ ([CLOSE.UNAUTHORIZED, CLOSE.REVOKED, CLOSE.VERSION_UNSUPPORTED, CLOSE.REPLACED]).includes(code);
     this.o.core.onDisconnected(permanent ? 'authorization_ended' : 'disconnected');
     this.o.log({ kind: 'conn.closed', code, reason: reason.slice(0, 100) });
     if (!this.wanted) return;
