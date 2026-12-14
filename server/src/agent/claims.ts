@@ -142,7 +142,7 @@ export function announcesWork(text: string): boolean {
   });
 }
 
-export interface Claims { missingFiles?: string[]; unverifiedFiles?: string[]; inProgress?: true }
+export interface Claims { missingFiles?: string[]; unverifiedFiles?: string[]; inProgress?: true ; invalidFormats?: string[]; unverifiedFormats?: string[] }
 
 /**
  * The claim marks of one final reply, or undefined. `worked`: the turn used a tool; `running`: background jobs or tasks
