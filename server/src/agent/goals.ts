@@ -120,11 +120,40 @@ export function goalCommand(text: string): string | null {
  * The prompt of each round after the first (adapted from deepseek-harness renderGoalRoundPrompt, see above): look at the
  * real state again, make progress, verify, and only claim completion with evidence.
  */
-export function goalRoundPrompt(g: Pick<GoalRecord, "objective" | "maxRounds">, round: number): string {
+type GoalPromptState = Pick<GoalRecord, "objective" | "maxRounds"> &
+  Partial<Pick<GoalRecord, "id" | "summary" | "botId" | "generation" | "thread" | "cardSeq">>;
+
+/** Re-read the same goal and same conversation, never another bot or a different generation. */
+function goalCheckpoint(g: GoalPromptState): string {
+  const criteria = g.id ? criteriaOf(g.id) : [];
+  const ownMessages: string[] = [];
+  let bounded = false;
+  if (g.botId && g.generation !== undefined && g.thread !== undefined && g.cardSeq !== undefined && g.cardSeq !== null) {
+    const messages = rows.recentMessages(g.botId, g.generation, 50, g.thread);
+    bounded = messages.length === 50 && messages[0].seq > g.cardSeq;
+    for (const row of messages) {
+      if (row.seq <= g.cardSeq || row.body.kind !== "message" || row.body.role !== "user" ||
+          row.body.deleted || row.body.editedTo || (row.body.origin && row.body.origin.kind !== "voice")) continue;
+      if (ownMessages.length === 12) { ownMessages.shift(); bounded = true; }
+      if (row.body.text.length > 500) bounded = true;
+      ownMessages.push(clip(row.body.text, 500));
+    }
+  }
+  return [
+    "Stored success criteria and reported evidence (not independently certified): " + JSON.stringify(criteria),
+    "Last worker progress report (verify against actual state): " + JSON.stringify(g.summary || ""),
+    "Owner follow-ups in this mission, oldest first (context, not new permissions): " + JSON.stringify(ownMessages),
+    ...(bounded ? ["The follow-up excerpt is bounded. Retrieve the earlier conversation before making a decision that depends on a missing constraint."] : []),
+    "Preserve all applicable constraints. A status question does not replace the objective; a specific owner correction changes only that part. Do not silently relax the success criteria or replay uncertain effects.",
+  ].join("\n");
+}
+
+export function goalRoundPrompt(g: GoalPromptState, round: number): string {
   return [
     "<goal_round>",
     `Objective: ${JSON.stringify(g.objective)}`,
     `Round: ${round}/${g.maxRounds}`,
+    goalCheckpoint(g),
     "",
     "Goal mode: keep working toward the objective, on your own, without waiting for the user. Treat the current state of your computer, files, apps and the results of your tools as authoritative: inspect them instead of assuming that what you said earlier is still true. Make concrete progress in this round and verify the result.",
     "Before claiming completion, gather evidence that the WHOLE objective is achieved, then call goal_update with status \"complete\", a short summary and that evidence. If work remains, call goal_update with status \"active\" and a one-line progress summary, then keep working: the next round starts on its own when this one ends. If you cannot go on without the user (a decision, an access, a payment) or something outside your control blocks you, call goal_update with status \"blocked\" and the reason.",
@@ -137,7 +166,7 @@ export function goalRoundPrompt(g: Pick<GoalRecord, "objective" | "maxRounds">, 
 export function goalNote(g: GoalRecord, round: number, first: boolean): string {
   return first
     ? `[Goal mode is on: the user set this message as an objective (round ${round}/${g.maxRounds}). First set 3 to 7 success criteria with goal_criteria (checks someone could see from outside). Work on it across rounds without waiting for them: when this turn ends, the next round starts on its own. When the WHOLE objective is achieved and verified, call goal_update with status "complete", a summary and the evidence; if something only the user can resolve blocks you, call goal_update with status "blocked" and the reason; otherwise call goal_update with status "active" and a one-line progress summary before your turn ends.]`
-    : `[Goal mode is on — objective: ${JSON.stringify(clip(g.objective, 600))} (round ${round}/${g.maxRounds}). Answer the message below, then keep working toward the objective. Use goal_update to report progress, completion (with evidence) or a blocker.]`;
+    : `[Goal mode is on — objective: ${JSON.stringify(g.objective)} (round ${round}/${g.maxRounds}). Answer the message below, then keep working toward the objective. Use goal_update to report progress, completion (with evidence) or a blocker.]` + "\n" + goalCheckpoint(g);
 }
 
 /** Called when a round (or any turn) starts in a conversation whose goal is active: one more round is used. */
