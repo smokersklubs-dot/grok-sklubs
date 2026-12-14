@@ -336,13 +336,14 @@ test("L79: in plan mode a tool that changes something is refused until a plan is
 
 test("L79: « Relire mon plan contre la demande » lists what the plan leaves out, under the card", async () => {
   const b = bots.byId(bot.id)!;
+  rows.append(b, { kind: "message", role: "user", text: "Keep the original design and mobile format." });
   rows.append(b, { kind: "message", role: "user", text: "Build a site with 3 pages and a contact form" });
   const card = rows.append(b, { kind: "card", card: { type: "question", question: "Site plan", options: ["Approve", "Approve with a note", "Change it"], status: "pending", plan: { steps: ["home page", "about page", "prices page"], version: 1 } } });
   let prompt = "";
   const review = await reviewPlan(b, card.seq, async (_b, _s, p) => { prompt = p; return '{"verdict":"gaps","missing":["the contact form"],"extra":[],"note":"One point is missing."}'; });
   assert.equal(review.verdict, "gaps");
   assert.deepEqual(review.missing, ["the contact form"]);
-  assert.match(prompt, /3 pages and a contact form/); assert.match(prompt, /1\. home page/);
+  assert.match(prompt, /3 pages and a contact form/); assert.match(prompt, /Keep the original design and mobile format/); assert.match(prompt, /1\. home page/);
   assert.ok((await notices(bot.id)).some((t) => /Plan review: some points.*Missing: the contact form/.test(t)));
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${card.seq}/plan-review`)).status, 200, "the route");
   assert.equal((await call("POST", `/bots/${bot.id}/rows/1/plan-review`)).status, 400, "not a plan card");
