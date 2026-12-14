@@ -28,7 +28,7 @@ import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { endAuto, ensureUnattended, markAtLimit, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -1197,7 +1197,7 @@ function stepLimitReached(turn: Turn) {
     return;
   }
   if (turn.autoContinue || bot.parentId) ensureUnattended(bot.id, turn.thread); // L72: a routine or a helper's task carries on by itself while it makes progress (autocontinue.ts)
-  const auto = takeAuto(bot.id, turn.thread, { calls: turn.repeats.keys(), loopStopped: !!turn.loopStop }); markAtLimit(turn);
+  const auto = takeAuto(bot.id, turn.thread, { calls: autoObservations(turn), loopStopped: !!turn.loopStop }); markAtLimit(turn);
   if (auto.go) {
     rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
     return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
@@ -1648,7 +1648,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
-  out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
+  out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); noteAutoObservation(turn, call.name, withoutQuote(call.input), !!out.isError); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
   // A result marked outside by the tool itself (e.g. a command that may have read the team folder) stays outside even when
   // it failed: a failing command still printed what it read.
   if (!(builtin?.outside || remote || out.outside) || (out.isError && !out.outside)) return out;
