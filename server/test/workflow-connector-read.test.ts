@@ -160,6 +160,8 @@ test("WF read: the owner's 'needs approval' or 'blocked' rule on a read stops th
  store.create(owner.id,{id:"p1",ownerId:owner.id,version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"In",config:{input:{}}},{id:"x",kind:"action",label:"Read",config:{operation:{kind:"connector_read",capability_id:cap2.id,schema_hash:cap2.schemaHash,input:{}}}},{id:"r",kind:"report",label:"Out"}],edges:[{id:"e1",source:"s",target:"x"},{id:"e2",source:"x",target:"r"}]});
  const r=routineFor("p1@1");const pinned=pinDataRoutine(r,bot,"p1@1");
  const key="Fixture MCP: list_items";const calls=mcpCalls;
+ const pending=()=>q.get<{c:number}>("SELECT COUNT(*) AS c FROM approvals")!.c;
+ const approvalsBefore=pending();
  try{
   for(const mode of ["needs_approval","blocked"] as const){
    policies.set(owner.id,key,mode);
@@ -167,6 +169,7 @@ test("WF read: the owner's 'needs approval' or 'blocked' rule on a read stops th
    assert.equal(mcpCalls,calls,mode+": no call while approval is pending or the tool is blocked");
   }
  }finally{policies.remove(owner.id,key);}
+ assert.equal(pending(),approvalsBefore,"a refused scheduled read leaves no approval card behind");
  await runDataRoutine(r,bot,pinned); // rule removed: runs again
  assert.equal(mcpCalls,calls+1);
 });
