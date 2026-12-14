@@ -482,8 +482,9 @@ export function ConnectorsSection() {
 /* ---------- Usage ---------- */
 
 /** Share used of each subscription's 5-hour and 7-day windows, as last reported by the provider's tool. */
-function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
-  const t = useT();
+function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsage[]; accounts?: NonNullable<UsageSummary["subscriptionAccounts"]> }) {
+  const t = useT(), locale = useStore(s => s.locale);
+  const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null}))];
   const meter = (label: string, value: number | null) => {
     const percent = value === null ? null : Math.max(0, Math.min(100, Math.round(value * 100)));
     return (
@@ -503,12 +504,15 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
       <h3 className="pane-heading">{t("usage.subscriptions")}</h3>
       <p className="muted small">{t("usage.subIntro")}</p>
       <div className="sub-usage">
-        {subs.map((s) => (
-          <div key={s.engine} className="sub-usage-card">
+        {entries.map((s) => (
+          <div key={s.engine + ":" + (s.accountId ?? "legacy")} className="sub-usage-card">
             <div className="sub-usage-head">
               <span className="choice-title">{ENGINE_BRAND[s.engine]} <span className="muted small">· {ENGINE_TOOL[s.engine]}</span></span>
               {s.at > 0 && <span className="muted small">{t("usage.subAt", { when: relTime(s.at) })}</span>}
             </div>
+            <p className="field-hint">{s.accountId
+              ? (locale === "fr" ? "Dernier relevé attribué" : "Last attributed observation") + " · #" + s.accountId.slice(0,8) + (s.plan ? " · " + s.plan : "")
+              : (locale === "fr" ? "Historique agrégé par fournisseur — non attribué" : "Provider-level history — not account-attributed")}</p>
             {(s.turns ?? 0) > 0 && <p className="field-hint">{t("usage.subTokens", { turns: compactNumber(s.turns ?? 0), input: compactNumber(s.inputTokens ?? 0), output: compactNumber(s.outputTokens ?? 0) })}</p>}
             {meter(t("usage.fiveHour"), s.fiveHour)}
             {meter(t("usage.sevenDay"), s.sevenDay)}
@@ -613,7 +617,7 @@ function UsageSection() {
           )}
           <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
           <UsageCapsBlock /><ComputerHoursBlock />
-          {(usage.subscriptions ?? []).length > 0 && <SubscriptionUsageBlock subs={usage.subscriptions} />}
+          {((usage.subscriptions ?? []).length > 0 || (usage.subscriptionAccounts ?? []).length > 0) && <SubscriptionUsageBlock subs={usage.subscriptions ?? []} accounts={usage.subscriptionAccounts} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
           {usage.byBot.length === 0 ? (
             <p className="muted small">{t("usage.none")}</p>

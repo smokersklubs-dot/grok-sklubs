@@ -7,6 +7,7 @@ import { orderModels, retiredRefs } from "../lib/modelfavs";
 import type { ModelOption } from "../types";
 import { Icon } from "./Icon";
 import { modelOptionGroups } from "./ModelOptions";
+import { SubscriptionAccountMeta } from "./SubscriptionAccountMeta";
 import { ErrorNote, Loading, Modal } from "./ui";
 
 type Props = {
@@ -49,6 +50,7 @@ export function ConversationModelPicker({ botId, defaultModel, chosen, favorites
           aria-label={t("c7.model.search")} placeholder={t("c7.model.search")} />
       </div>
       <div className="modal-body conversation-model-list">
+        <SubscriptionAccountMeta botId={botId} model={chosen || defaultModel} />
         {!terms.length && <button type="button" className="menu-item" data-autofocus aria-pressed={!chosen} onClick={() => onPick("")}>
           <Icon name={chosen ? "refresh" : "check"} size={16} />
           <span>{t("c7.model.botDefault", { model: defaultModel ? modelLabel(defaultModel) : t("c7.model.default") })}</span>

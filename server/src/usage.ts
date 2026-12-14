@@ -1,4 +1,5 @@
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { accountUsage, lastBotAccountUsage, observeAccount, type AccountIdentity } from "./subscriptionaccounts.js";
 import { emit } from "./bus.js";
 import { tr } from "./i18n.js";
 import { audit, bots, now, rows, settings, users } from "./store.js";
@@ -31,6 +32,12 @@ export function noteSubscription(userId: string, u: SubscriptionUsage) {
     userId, u.engine, quota(u.fiveHour), quota(u.sevenDay), reset, u.at);
   emit(userId, { type: "usage" });
 }
+/** Attribution extends the existing usage engine; failure never interrupts the model turn. */
+export function noteAccountSubscription(userId: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null) {
+  try { observeAccount(db,userId,botId,u,identity); emit(userId,{type:"usage"}); }
+  catch { console.error("[subscription usage] could not save account observation"); }
+}
+export const lastSubscriptionForBot = (userId: string, botId: string, engine: Engine) => lastBotAccountUsage(db,userId,botId,engine);
 function subscriptionsOf(userId: string, since: number): SubscriptionUsage[] {
   const tokens = new Map(q.all<{ e: string; i: number; o: number; n: number }>(
     "SELECT CASE WHEN model LIKE 'codex:%' THEN 'codex' ELSE 'claude-code' END AS e, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS n FROM usage WHERE user_id = ? AND at >= ? AND (model LIKE 'claude-code:%' OR model LIKE 'codex:%') GROUP BY e",
@@ -307,7 +314,7 @@ export function summary(userId: string): UsageSummary {
   const budgetUsd = settings.budget(userId);
   // The budget meter counts the conservative estimate of unknown prices too (see UNKNOWN_ESTIMATE).
   const counted = totals.costUsd + totals.estimatedUsd;
-  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
+  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), subscriptionAccounts: accountUsage(db,userId), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
 }
 
 /** Returns true exactly once per month: the first time spending passes 80% of the budget. */

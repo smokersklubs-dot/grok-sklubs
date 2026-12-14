@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { engineBlock, subscriptionEnginesFor } from "./hosted.js";
 import type { Engine, EngineStatus, Locale } from "./shared.js";
 import { audit, bots, type BotRecord, type UserRecord } from "./store.js";
+import { lastSubscriptionForBot } from "./usage.js";
 
 /**
  * « Connecter mon compte ChatGPT / Claude » (onboarding, Settings → Mes comptes IA): one click to use one's own
@@ -69,6 +70,13 @@ export function registerSubscriptionConnectRoutes(api: Hono<any>) {
     return own && own.kind === "agent" ? own : null;
   };
 
+  // Database-only, owner-only historical observation. Never wakes a desktop or probes a provider.
+  api.get("/connect-subscription/last-usage", (c) => {
+    const u = user(c), id = c.req.query("bot"), engine = c.req.query("engine");
+    if (!id || !bots.owned(u.id,id)) return err(c,404,"That bot does not exist.");
+    if (engine !== "claude-code" && engine !== "codex") return c.json({usage:null});
+    return c.json({usage:lastSubscriptionForBot(u.id,id,engine)});
+  });
   api.get("/connect-subscription", (c) => {
     const u = user(c);
     const why = connectBlock(u.id);
