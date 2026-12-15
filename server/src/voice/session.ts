@@ -18,9 +18,9 @@ import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance,
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
 import { voiceBudgetBlock } from "./budget.js";
-import { listDevices, stopSession } from "../relay.js";
+import { cancelPendingStarts, listDevices, stopSession } from "../relay.js";
 import { stopCommand } from "../agent/stopcommand.js";
-import { stopVoiceControl } from "./control-stop.js";
+import { stopVoiceControl, trackOwnerSpeech } from "./control-stop.js";
 import { previewSpokenTarget } from "../relay-scene.js";
 
 /**
@@ -115,7 +115,7 @@ export interface SessionDeps {
 }
 
 /** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. */
-interface PendingApproval { id: string; voice: boolean; tries: number }
+interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string }
 
 export interface TranscriptLine { role: "user" | "assistant"; text: string }
 
@@ -152,6 +152,7 @@ export class VoiceSession {
   /** Per assistant row: sentences and characters already read (a long answer stops after SPOKEN_SENTENCES). */
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
+  private approvalAtStart: PendingApproval | null = null;
 
   constructor(private d: SessionDeps) {
     this.speech = new SpeechQueue(d.tts, {
@@ -172,6 +173,15 @@ export class VoiceSession {
   /** The bot is talking (audio queued or playing). */
   get speaking() { return this.speech.speaking; }
 
+  get speechPending() {
+    return !this.closed && !this.muted && (this.vad.isSpeaking || this.pendingFinals.size > 0);
+  }
+
+  /** While the owner has the floor, work continues in chat but old speech must not restart. */
+  private get callerTalking() {
+    return this.d.steerOnSpeech && this.d.bargeIn.enabled && this.speechPending;
+  }
+
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
 
   onAudio(pcm: Int16Array) {
@@ -181,6 +191,8 @@ export class VoiceSession {
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") {
         this.utterance++;
+        // A spoken answer must refer to the same question from speech onset through final STT.
+        this.approvalAtStart = this.approval?.announcement ? null : this.approval;
         this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
         if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) this.bargeIn(!this.d.steerOnSpeech);
@@ -188,7 +200,8 @@ export class VoiceSession {
       } else {
         this.stopPartials();
         this.json({ type: "vad", speaking: false });
-        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio);
+        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio, this.approvalAtStart);
+        this.approvalAtStart = null;
       }
     }
   }
@@ -200,6 +213,7 @@ export class VoiceSession {
     this.bargeIns++;
     this.speech.interrupt();
     for (const seq of this.cursor.keys()) this.silenced.add(seq);
+    this.cursor.clear(); this.buffers.clear(); this.spoken.clear();
     this.json({ type: "barge_in" });
     if (interrupt && this.d.botBusy()) this.d.interrupt();
     this.awaitingReply = false;
@@ -211,6 +225,7 @@ export class VoiceSession {
     this.stopPartials();
     this.detector = new Vad({ sampleRate: SAMPLE_RATE });
     this.approval = null;
+    this.approvalAtStart = null;
     this.bargeIn(false);
     this.json({ type: "vad", speaking: false });
   }
@@ -219,7 +234,7 @@ export class VoiceSession {
 
   setMuted(on: boolean) {
     this.muted = on;
-    if (on) { this.discardFinals(); this.utterance++; this.detector = new Vad({ sampleRate: SAMPLE_RATE }); this.stopPartials(); }
+    if (on) { this.discardFinals(); this.approvalAtStart = null; this.utterance++; this.detector = new Vad({ sampleRate: SAMPLE_RATE }); this.stopPartials(); }
   }
 
   private startPartials() {
@@ -228,6 +243,10 @@ export class VoiceSession {
       if (this.previewRequest || this.pendingFinals.size || !this.vad.isSpeaking) return;
       const audio = this.vad.current();
       if (audio.length < SAMPLE_RATE * 0.8) return;
+      // Aborting HTTP cannot preempt a decode already running in whisper.cpp.
+      // During a pause reserve that worker for the final instead of queuing a duplicate.
+      if (process.env.SKLUBOT_FAST_VOICE_STT === "1" &&
+          (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 4)) return;
       const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
       this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
@@ -259,8 +278,8 @@ export class VoiceSession {
     this.json({ type: "error", message: "speech-to-text: overlapping speech could not be verified" });
   }
 
-  private async transcribe(audio: Int16Array) {
-    const epoch = this.epoch, utterance = this.utterance, approval = this.approval;
+  private async transcribe(audio: Int16Array, approval: PendingApproval | null) {
+    const epoch = this.epoch, utterance = this.utterance;
     const current = () => !this.closed && !this.muted && epoch === this.epoch && utterance === this.utterance;
     const owner = this.d.steerOnSpeech && !!this.d.onUserTranscript;
     if (owner) {
@@ -305,8 +324,9 @@ export class VoiceSession {
     this.json({ type: "final", text });
     if (this.d.onUserTranscript?.(text)) { this.stopTurn(); return; }
     // A card can change while the transcription is running. An old yes/no cannot authorize another request.
-    if (approval !== this.approval && clearYesNo(text)) return;
-    if (this.answerApproval(text)) return;
+    if (approval !== this.approval) {
+      if (clearYesNo(text)) return;
+    } else if (this.answerApproval(text)) return;
     this.awaitingReply = true;
     this.askedAt = Date.now();
     this.answered = false;
@@ -340,7 +360,14 @@ export class VoiceSession {
     this.approval = { id, voice: voice && !!this.d.decide, tries: 0 };
     this.answered = true; // the bot waits for the user: no « je travaille encore » meanwhile
     const t = speakableText(title).slice(0, 160);
-    this.say(this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t }));
+    this.approval.announcement = this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t });
+    this.announceApproval();
+  }
+  private announceApproval() {
+    if (this.closed || this.callerTalking || !this.approval?.announcement) return;
+    const text = this.approval.announcement;
+    delete this.approval.announcement;
+    this.say(text);
   }
   approvalGone(id: string) {
     if (this.approval?.id !== id) return;
@@ -354,7 +381,9 @@ export class VoiceSession {
    */
   tick(now = Date.now()) {
     const p = this.d.phrases;
-    if (!p || this.closed || this.approval || !this.awaitingReply || this.speaking) return;
+    if (!p || this.closed || this.callerTalking) return;
+    if (this.approval) { this.announceApproval(); return; }
+    if (!this.awaitingReply || this.speaking) return;
     if (!this.answered && now - this.askedAt >= ACK_AFTER_MS) { this.answered = true; this.say(p.ack(this.said)); return; }
     if (this.answered && this.d.botBusy() && now - Math.max(this.lastSpokeAt, this.askedAt) >= STILL_WORKING_MS) this.say(p.waiting(this.said));
   }
@@ -366,6 +395,12 @@ export class VoiceSession {
   /** A bot reply row was written or grew. Complete sentences go to speech as they appear. */
   botText(seq: number, text: string, streaming: boolean) {
     if (this.closed || this.silenced.has(seq)) return;
+    if (this.callerTalking) {
+      // Old rows remain visible in chat. Their later chunks must not resume over a correction.
+      this.silenced.add(seq);
+      this.buffers.delete(seq); this.cursor.delete(seq); this.spoken.delete(seq);
+      return;
+    }
     const done = this.cursor.get(seq) ?? 0;
     if (text.length < done) return;
     const fresh = (this.buffers.get(seq) ?? "") + text.slice(done);
@@ -402,6 +437,7 @@ export class VoiceSession {
 
   close() {
     this.closed = true;
+    this.approvalAtStart = this.approval = null;
     this.discardFinals();
     this.speech.close();
     this.stopPartials();
@@ -439,6 +475,9 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
   let session: VoiceSession | null = null;
   let rt: RealtimeCall | null = null;
   let rtMuted = false;
+  const untrack = !member && user.id === bot.userId
+    ? trackOwnerSpeech(user.id, bot.id, () => !!(session?.speechPending || rt?.bridge.speechPending))
+    : undefined;
   // Authorization can be withdrawn or changed during a long call, including while transcription is running.
   const currentAccess = () => {
     if (ws.readyState !== ws.OPEN || !authenticated()) return null;
@@ -460,11 +499,14 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
   const stopOwnerControl = () => {
     const current = currentAccess()?.bot; if (member || !current || current.userId !== user.id) return false;
     clearPreview();
+    cancelPendingStarts(user.id, bot.id);
     return stopVoiceControl({ actorId: user.id, ownerId: current.userId, botId: bot.id, devices: () => listDevices(user.id), interrupt: () => interrupt(laneKey(bot.id, 0)), stopDevice: (id) => stopSession(user.id, id) }).accepted;
   };
   const spokenStop = (said: string): boolean => {
     // Stop a live interaction even for "stop all". Clearing queued work requires the existing explicit UI control.
-    if (!stopCommand(said)) return false;
+    // Short commands can reach final STT without a partial. Offer only the matched
+    // on-screen word to the same owner's existing, consented live reader.
+    if (!stopCommand(said)) { preview(said); return false; }
     stopOwnerControl();
     rt?.cancelDelegations();
     return true;
@@ -511,6 +553,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
     if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []);
   }, 400); // L154: kept across a restart (calls.ts)
   const finish = () => {
+    untrack?.();
     clearTimeout(limit);
     clearInterval(ticker);
     off();
@@ -574,7 +617,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
           return;
         }
       }
-      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined, bot.id);
+      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined, bot.id, "call");
       // The bot speaks with its own voice when it has one (voice/botvoice.ts), else the account's.
       tts = ttsFor(bot.userId, { botId: bot.id, attended: true });
       if (!stt || !tts) { ws.close(4409, "voice services unavailable"); return; }

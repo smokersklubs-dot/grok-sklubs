@@ -83,6 +83,21 @@ test('unchanged active session still dispatches ordinary authorized input', asyn
   assert.equal(k.calls.filter((c) => c.name === 'mouseClick').length, 1);
 });
 
+test('pointer moves keep the expected window and never reach a changed or excluded foreground', async () => {
+  const k = makeCore({ answers: { session: 'once' } });
+  assert.ok((await k.req('session.start')).ok);
+  const { app, pid, windowId } = k.fg.current;
+  const point = { x: 20, y: 30, expect: { app, pid, windowId } };
+  assert.ok((await k.req('mouse.move', point)).ok);
+  k.fg.current = { ...k.fg.current, windowId: '0x2' };
+  assert.equal((await k.req('mouse.move', point)).error?.code, 'window_changed');
+  assert.ok((await k.req('guard.set', { keepApps: [app] })).ok);
+  assert.equal((await k.req('mouse.move', { x: 20, y: 30 })).error?.code, 'keep_out');
+  k.fg.current = null;
+  assert.equal((await k.req('mouse.move', point)).error?.code, 'foreground_unknown');
+  assert.deepEqual(k.calls.filter(c => c.name === 'mouseMove').map(c => c.args), [point]);
+});
+
 // Drive frameTick directly, so the tests need neither OS permissions nor wall-clock sleeps.
 async function watching(options = {}) {
   const k = makeCore({ answers: { session: 'once' }, ...options });

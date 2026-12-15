@@ -189,6 +189,8 @@ const REFUSALS: Record<string, { model: string; user?: string; summary: string }
   offline: { model: "That computer is not connected right now (the Sklubot Relais app is closed, paused, or the computer is off). Do not retry in a loop: tell the user.", summary: "computer offline" },
   timeout: { model: "The computer did not answer in time. Check its state (look again) before doing anything else; do not repeat an action that may have gone through.", summary: "no answer in time" },
   stopped: { model: "Stopped.", summary: "stopped" },
+  voice_pending: { model: "The owner is speaking. No action was sent. Wait for the confirmed words, then recheck the screen. Do not retry this request.", summary: "waiting for voice" },
+  fresh_screenshot_required: { model: "Take a full my_screen before pointing or clicking. The previous picture is read-only. No pointer input was sent.", summary: "full screenshot required" },
   // Files (protocol 1.1): refusals decided by the relay on the computer, from the folders the user shared there.
   forbidden: { model: "The relay refused: that file or folder is not in a folder the user shared with Sklubot, or it is hidden, a system or backup folder, a file that typically holds secrets, or a program. Do not try another path to it.", summary: "refused by the computer" },
   read_only: { model: "The user shared that folder for reading only, on their computer. Do not try to write there: tell them, or save the file in your own library instead.", summary: "read-only folder" },
@@ -707,9 +709,11 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
       if (a.window === true && t.kind === "computer") { // platform item 11: one window (companion relay-core.js screen.capture window)
         const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth: 1280, quality: 70, window: true });
         if (!r.ok) return failed(c, t, r);
-        if (!currentControl(c, t)) return SESSION_ENDED;
+        const session = currentControl(c, t);
+        if (!session) return SESSION_ENDED;
         const w = r.result as { width?: number; height?: number; data?: string; window?: string };
         if (typeof w.data !== "string" || !w.data) return failed(c, t, { ok: false, code: "internal", message: "empty capture" });
+        requireDirectPicture(session);
         return { content: [{ type: "text", text: `Picture of one window of ${t.label} (${clip(String(w.window ?? ""), 120)}): ${w.width}×${w.height} pixels. For reading only: take a full my_screen before giving coordinates to my_click.` }, { type: "image", mediaType: "image/jpeg", data: w.data }], summary: t.name };
       }
       const shot = await capture(c, t);
@@ -725,7 +729,14 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
       const shot = liveDevice(c.user.id, t.id)?.lastCapture;
       if (!shot || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.y < 0 || a.x >= shot.width || a.y >= shot.height)
         return { content: "Use my_screen and choose a point inside that picture.", isError: true };
-      const r = await act(c, t, "mouse.move", toScreen(c, t, a.x, a.y));
+      const session = currentControl(c, t);
+      if (!session) return SESSION_ENDED;
+      const stale = () => failed(c, t, { ok: false, code: "fresh_screenshot_required", message: "Full screenshot required" });
+      if (pointerLock(session)) return stale();
+      const g = await guarded(c, t, "click");
+      if (refused(g)) return g;
+      if (currentControl(c, t) !== session || liveDevice(c.user.id, t.id)?.lastCapture !== shot) return stale();
+      const r = await act(c, t, "mouse.move", { ...toScreen(c, t, a.x, a.y), ...withExpect(g) });
       if (!r.ok) return failed(c, t, r);
       return { content: `Pointed at (${a.x}, ${a.y}) on ${t.label}. No click was sent.`, summary: `${a.x}, ${a.y}` };
     }),

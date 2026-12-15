@@ -153,6 +153,69 @@ test("classic call: correction steers the same owner lane instead of aborting it
   } finally { session.close(); }
 });
 
+test("classic owner: a card appearing or changing mid-utterance cannot use an earlier yes or no", async () => {
+  for (const replace of [false, true]) {
+    const { session, calls, decisions, finish, stops } = classic(true);
+    try {
+      if (replace) session.approvalAsked("old", "Première question", true);
+      session.onAudio(new Int16Array(8000).fill(4000));
+      session.approvalAsked("next", "Nouvelle question", true);
+      session.onAudio(new Int16Array(16000));
+      finish[0](replace ? "non" : "oui"); await settle();
+      assert.deepEqual(decisions, []);
+      assert.deepEqual(stops, []);
+      assert.deepEqual(calls, []);
+      assert.equal(session.approval?.id, "next");
+      session.tick(); await session.idle();
+      assert.ok(session.transcript.at(-1)?.text.includes("Nouvelle question"));
+      session.onAudio(new Int16Array(8000).fill(4000));
+      session.onAudio(new Int16Array(16000));
+      finish[1]("oui"); await settle();
+      assert.deepEqual(decisions, ["next"]);
+    } finally { session.close(); }
+  }
+});
+
+test("classic owner: free speech steers work without talking over the mic or resuming superseded speech", async () => {
+  const { session, calls, finish, stops, speak } = classic(true);
+  try {
+    speak(); finish[0]("Cherche mes projets"); await settle();
+    session.botText(1, "Je regarde. ", true);
+    await session.idle();
+    assert.ok(session.speaking);
+    session.onAudio(new Int16Array(8000).fill(4000));
+    session.botText(2, "Ancienne réponse. ", true);
+    await session.idle();
+    assert.equal(session.speaking, false, "no new speech during microphone input");
+    session.onAudio(new Int16Array(16000));
+    session.botText(3, "Réponse périmée. ", true);
+    await session.idle();
+    assert.equal(session.speaking, false, "the current final may still be a Stop");
+    finish[1]("N’arrête pas, continue avec le deuxième"); await settle();
+    session.botText(2, "Ancienne réponse. Suite ancienne.", false);
+    session.botText(3, "Réponse périmée. Suite périmée.", false);
+    session.botText(4, "Deuxième projet sélectionné.", false);
+    await session.idle();
+    assert.deepEqual(stops, []);
+    assert.deepEqual(calls, ["Cherche mes projets", "N’arrête pas, continue avec le deuxième"]);
+    assert.deepEqual(session.transcript.filter(t => t.role === "assistant").map(t => t.text),
+      ["Je regarde.", "Deuxième projet sélectionné."]);
+  } finally { session.close(); }
+});
+
+test("classic owner: a negated or quoted Stop remains ordinary speech; an explicit Stop still works", async () => {
+  const { session, calls, stops, finish, speak } = classic(true);
+  const words = ["N’arrête pas.", "Ne t'arrête surtout pas.", "Ne dis pas « stop ».", "À quoi sert le bouton Stop ?"];
+  try {
+    for (const [i, text] of words.entries()) { speak(); finish[i](text); await settle(); }
+    assert.deepEqual(calls, words);
+    assert.deepEqual(stops, []);
+    speak(); finish[words.length]("Arrête-toi !"); await settle();
+    assert.deepEqual(stops, ["spoken"]);
+    assert.deepEqual(calls, words);
+  } finally { session.close(); }
+});
+
 test("classic call: preview before speech ends, no preview from a delayed partial after mute", async t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const preview: string[] = [];
@@ -236,4 +299,34 @@ test("classic call: cancel speculative STT before the final and keep the decoder
     session.close();
     assert.equal(signals[2]?.aborted, true);
   } finally { session.close(); }
+});
+
+test("owner speech blocks new device input at onset and throughout transcription without queuing gestures", async () => {
+  const { trackOwnerSpeech, awaitingOwnerSpeech } = await import("../src/voice/control-stop.js");
+  const x = classic(true);
+  const a = trackOwnerSpeech("owner", "bot", () => x.session.speechPending);
+  const b = trackOwnerSpeech("owner", "bot", () => true);
+  try {
+    assert.equal(awaitingOwnerSpeech("member", "bot"), false);
+    assert.equal(awaitingOwnerSpeech("owner", "other"), false);
+    assert.ok(awaitingOwnerSpeech("owner", "bot"));
+    b();
+    assert.equal(awaitingOwnerSpeech("owner", "bot"), false);
+    x.session.onAudio(new Int16Array(1600).fill(4000)); // 100 ms of speech
+    assert.ok(awaitingOwnerSpeech("owner", "bot"));
+    x.session.onAudio(new Int16Array(16000));
+    assert.ok(awaitingOwnerSpeech("owner", "bot"));
+    x.speak();
+    x.finish[1]("Ouvre le premier projet"); await settle();
+    assert.ok(awaitingOwnerSpeech("owner", "bot"));
+    x.finish[0]("Arrête !"); await settle();
+    assert.deepEqual(x.calls, []);
+    assert.deepEqual(x.stops, ["spoken"]);
+    assert.equal(awaitingOwnerSpeech("owner", "bot"), false);
+    x.speak();
+    assert.ok(awaitingOwnerSpeech("owner", "bot"));
+    x.session.setMuted(true);
+    assert.equal(awaitingOwnerSpeech("owner", "bot"), false);
+  } finally { a(); b(); x.session.close(); }
+  assert.equal(awaitingOwnerSpeech("owner", "bot"), false);
 });

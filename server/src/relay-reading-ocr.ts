@@ -4,6 +4,10 @@ import sharp from "sharp";
 import type { WordBox } from "./relay-reading-core.js";
 import type { LivePicture } from "./relay-live-observation.js";
 
+// Gently darken midtones for gray placeholders on light panels against a dark desktop.
+// The lookup avoids per-pixel exponentiation and a second OCR pass.
+const ocrLevels = Uint8Array.from({ length: 256 }, (_, value) => Math.round(255 * (value / 255) ** 1.2));
+
 /** Only word boxes with credible confidence and coordinates fully inside the original frame. */
 export function textBoxes(tsv: string, width: number, height: number): WordBox[] {
   const boxes: WordBox[] = [];
@@ -31,6 +35,8 @@ export async function readScreen(frame: LivePicture, signal: AbortSignal, langua
   const pixels = await pic.removeAlpha().greyscale().raw().toBuffer();
   signal.throwIfAborted();
   if (pixels.length !== width * height) throw Error("Invalid bitmap");
+  const grid = visualGrid(pixels, width, height); // Scene changes always use unmodified luminance.
+  for (let i = 0; i < pixels.length; i++) pixels[i] = ocrLevels[pixels[i]];
   const words = await new Promise<WordBox[]>((resolve, reject) => {
     const child = execFile("/usr/bin/tesseract", ["stdin", "stdout", "-l", language, "--psm", "11", "tsv"], {
       signal, timeout: 3500, killSignal: "SIGKILL", maxBuffer: 256 * 1024, encoding: "utf8",
@@ -42,7 +48,7 @@ export async function readScreen(frame: LivePicture, signal: AbortSignal, langua
     child.stdin?.on("error", () => { /* handled on process exit */ });
     child.stdin?.end(Buffer.concat([Buffer.from(`P5\n${width} ${height}\n255\n`), pixels]));
   });
-  return { words, grid: visualGrid(pixels, width, height) };
+  return { words, grid };
 }
 
 export async function readWords(frame: LivePicture, signal: AbortSignal, language: "fra+eng" | "eng" = "fra+eng") {

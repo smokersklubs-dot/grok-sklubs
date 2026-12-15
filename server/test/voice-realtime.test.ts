@@ -244,14 +244,14 @@ test("realtime: completed arguments wait for success, then interrupted late resp
   bridge.close();
 });
 
-function voiceTurn(requireUserSpeech = false) {
+function voiceTurn(requireUserSpeech = false, atDelegation?: () => void) {
   const handlers: Record<string, (d: any) => void> = {};
   const outgoing: any[] = [], client: any[] = [], delegated: string[] = [], transcribed: string[] = [];
   const previews: string[] = [];
   const upstream = { send: (d: string) => outgoing.push(JSON.parse(d)), close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
   const b = new RealtimeBridge({
     upstream: upstream as never, send: (d) => { if (typeof d === "string") client.push(JSON.parse(d)); },
-    delegate: async (request) => { delegated.push(request); return "Answer"; },
+    delegate: async (request) => { atDelegation?.(); delegated.push(request); return "Answer"; },
     onUserTranscript: (text) => { transcribed.push(text); return text === "Stop"; },
     requireUserSpeech, onPartial: text => previews.push(text),
     model: "gpt-realtime-mini", voice: "marin", botName: "Nova", locale: "fr",
@@ -262,6 +262,109 @@ function voiceTurn(requireUserSpeech = false) {
   const done = (id: string, status = "completed", item = call(id)) => ev("response.done", { response: { id, status, output: [item] } });
   return { b, outgoing, client, delegated, transcribed, previews, ev, start, done, call };
 }
+
+test("realtime: owner speech blocks the relay through routing, never the delegated request itself", async () => {
+  const { trackOwnerSpeech, awaitingOwnerSpeech } = await import("../src/voice/control-stop.js");
+  for (const order of ["early-final", "final-first", "proposal-first"]) {
+    const pending = () => awaitingOwnerSpeech("owner", "bot");
+    const duringDispatch: boolean[] = [];
+    const { b, ev, start, done, delegated } = voiceTurn(true, () => duringDispatch.push(pending()));
+    const untrack = trackOwnerSpeech("owner", "bot", () => b.speechPending);
+    try {
+      b.start();
+      const item_id = "one", transcript = "Prends plutôt le deuxième dossier.";
+      const final = () => ev("conversation.item.input_audio_transcription.completed", { item_id, transcript });
+      ev("input_audio_buffer.speech_started", { item_id });
+      if (order === "early-final") {
+        final();
+        ev("input_audio_buffer.speech_stopped", { item_id: "other" });
+        start("unrelated"); done("unrelated");
+        assert.deepEqual(delegated, [], "another utterance cannot end this speaker's turn");
+      }
+      assert.equal(pending(), true);
+      assert.equal(awaitingOwnerSpeech("owner", "other"), false);
+      assert.equal(awaitingOwnerSpeech("other", "bot"), false);
+      ev("input_audio_buffer.speech_stopped", { item_id });
+      if (order === "final-first") final();
+      assert.equal(pending(), true);
+      start("r");
+      assert.equal(pending(), true);
+      done("r");
+      if (order === "proposal-first") {
+        assert.equal(pending(), true);
+        final();
+      }
+      assert.deepEqual(delegated, [transcript]);
+      assert.deepEqual(duringDispatch, [false]);
+      assert.equal(pending(), false);
+    } finally { b.close(); untrack(); }
+  }
+});
+
+test("realtime: active audio keeps a long reply alive until its own terminal event", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { b, ev, start, client } = voiceTurn(true);
+  b.start();
+  ev("input_audio_buffer.speech_started", { item_id: "one" });
+  ev("input_audio_buffer.speech_stopped", { item_id: "one" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "one", transcript: "Explique-moi." });
+  start("r");
+  t.mock.timers.tick(10000);
+  ev("response.output_audio.delta", { response_id: "r", delta: "AAAA" });
+  t.mock.timers.tick(5000);
+  assert.equal(b.speechPending, true);
+  ev("response.done", { response: { id: "r", status: "completed", output: [] } });
+  assert.equal(b.speechPending, false);
+  assert.equal(client.some(m => m.type === "error"), false);
+  b.close();
+});
+
+test("realtime: a reply without a tool, cancellation, Stop, mute and close release the speech gate", () => {
+  for (const reason of ["completed", "cancelled", "stop", "mute", "close"]) {
+    const { b, ev, start, done, delegated } = voiceTurn(true);
+    b.start();
+    ev("input_audio_buffer.speech_started", { item_id: "one" });
+    ev("input_audio_buffer.speech_stopped", { item_id: "one" });
+    ev("conversation.item.input_audio_transcription.completed", { item_id: "one", transcript: "Tu en es où ?" });
+    start("r");
+    assert.equal(b.speechPending, true);
+    if (reason === "stop") b.stopTurn();
+    else if (reason === "mute") { b.setMuted(true); b.setMuted(false); }
+    else if (reason === "close") b.close();
+    else ev("response.done", { response: { id: "r", status: reason, output: [] } });
+    assert.equal(b.speechPending, false);
+    done("r"); start("another"); done("another");
+    assert.deepEqual(delegated, []);
+    b.close();
+  }
+});
+
+test("realtime: a missing transcript or provider response expires without replaying a stale proposal", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const missing of ["transcript", "response"]) {
+    const { b, ev, start, done, delegated, client } = voiceTurn(true);
+    b.start();
+    const final = (item_id: string) => ev("conversation.item.input_audio_transcription.completed", { item_id, transcript: item_id });
+    ev("input_audio_buffer.speech_started", { item_id: "old" });
+    t.mock.timers.tick(15000);
+    assert.equal(b.speechPending, true, "ordinary long speech must not time out");
+    ev("input_audio_buffer.speech_stopped", { item_id: "old" });
+    start("old");
+    if (missing === "response") final("old"); else done("old");
+    assert.equal(b.speechPending, true);
+    t.mock.timers.tick(15000);
+    assert.equal(b.speechPending, false);
+    assert.equal(client.filter(m => m.type === "error").length, 1);
+    final("old"); done("old");
+    ev("input_audio_buffer.speech_started", { item_id: "fresh" });
+    ev("input_audio_buffer.speech_stopped", { item_id: "fresh" });
+    final("fresh"); start("fresh"); done("fresh");
+    assert.deepEqual(delegated, ["fresh"]);
+    t.mock.timers.tick(15000);
+    assert.equal(client.filter(m => m.type === "error").length, 1);
+    b.close();
+  }
+});
 
 test("owner correction: partials preview only, then one confirmed instruction for all proposals", async () => {
   const { b, ev, start, call, outgoing, delegated, previews } = voiceTurn(true);

@@ -926,11 +926,11 @@ class RelayCore {
   }
 }
 
-/** Operations that act on the window in front: re-read and checked right before (guard.js). */
 const MAX_JOBS = 5;
 const JOB_KEEP = 256 * 1024;
 const STREAM_MAX = 64 * 1024;
-const INPUT_OPS = new Set(['mouse.click', 'mouse.drag', 'mouse.scroll', 'keyboard.type', 'keyboard.press']);
+/** Hover can change the UI too. Re-read the foreground right before every pointer or keyboard action. */
+const INPUT_OPS = new Set(['mouse.move', 'mouse.click', 'mouse.drag', 'mouse.scroll', 'keyboard.type', 'keyboard.press']);
 /** Keys that only move around (allowed while a password field has focus, to leave it). */
 const NAV_KEYS = new Set(['tab', 'escape', 'up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown']);
 

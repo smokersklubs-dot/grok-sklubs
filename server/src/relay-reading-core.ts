@@ -67,7 +67,8 @@ export function createReading(source: ReadingSource) {
   function preview(s: Run, text: string) {
     if (s !== run || !s.sample || !s.scene) return;
     try {
-      const target = spokenTarget(s.sample.words, text);
+      // Do not save an old spoken target and publish it if these pixels later return.
+      const target = text && currentFrame(s, s.last) ? spokenTarget(s.sample.words, text) : undefined;
       if (target === s.scene.target) return;
       clearTimeout(s.clearTarget);
       s.scene.target = target;

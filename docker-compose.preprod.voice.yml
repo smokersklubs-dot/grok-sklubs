@@ -1,5 +1,8 @@
 # Option de préproduction uniquement. Vérifier la configuration sans afficher les secrets.
 # docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml config --quiet
+# Dans la préproduction autorisée, vérifier le SHA attendu, les langues OCR et un aller-retour
+# vocal synthétique sans utiliser un compte ou un micro. SOURCE_COMMIT doit contenir le SHA complet.
+# docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml exec -T sklubot node --input-type=module - "$SOURCE_COMMIT" < scripts/intelligence/preprod-voice.mjs
 # Utiliser le même projet Compose que la préproduction privée, jamais celui de production.
 # Charger hors ligne les images Whisper et sklubot-piper du projet, avec les voix françaises
 # déjà intégrées à Piper. SKLUBOT_PREPROD_WHISPER_FILE désigne le fichier multilingue
@@ -30,6 +33,11 @@ services:
       piper:
         condition: service_healthy
     environment:
+      # L'activation de ce profil privé laisse les autorisations du Relais et de l'OCR à l'utilisateur.
+      SKLUBOT_PREPROD_VOICE: "1"
+      SKLUBOT_FAST_VOICE_STT: "1"
+      SKLUBOT_FAST_COMPUTER_OBSERVATION: "1"
+      SKLUBOT_LIVE_TEXT: "1"
       VOICE_LOCAL: "1"
       VOICE_STT_PROVIDER: "whisper-cpp"
       VOICE_STT_URL: "http://whisper:8080"
@@ -52,10 +60,19 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    entrypoint: ["whisper-server"]
-    command: ["--host", "0.0.0.0", "--port", "8080", "-t", "2", "-m", "/models/ggml-small.bin", "-l", "auto"]
+    # 1.8.2 réutilise le contexte sans --no-context. Les versions qui imposent
+    # déjà l'isolation ont retiré cette option. Dans les deux cas, zéro jeton repris.
+    entrypoint:
+      - bash
+      - -ec
+      - >-
+        if whisper-server --help 2>&1 | grep -Fq -- --no-context;
+        then set -- "$$@" --no-context; fi;
+        exec whisper-server "$$@"
+      - whisper
+    command: ["--host", "0.0.0.0", "--port", "8080", "-t", "2", "-m", "/models/ggml-small.bin", "-l", "auto", "--max-context", "0"]
     healthcheck:
-      test: ["CMD", "curl", "--max-time", "3", "-fsS", "http://127.0.0.1:8080/health"]
+      test: ["CMD", "curl", "--noproxy", "*", "--max-time", "3", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -75,9 +92,11 @@ services:
         - python3
         - -c
         - >-
-          import json, sys, urllib.request;
-          voices = json.load(urllib.request.urlopen("http://127.0.0.1:5000/voices", timeout=3));
-          sys.exit(0 if "fr_FR-siwis-medium" in voices else 1)
+          import json, sys, http.client;
+          c = http.client.HTTPConnection("127.0.0.1", 5000, timeout=3);
+          c.request("GET", "/voices");
+          r = c.getresponse();
+          sys.exit(0 if r.status == 200 and "fr_FR-siwis-medium" in json.load(r) else 1)
       interval: 10s
       timeout: 5s
       retries: 5

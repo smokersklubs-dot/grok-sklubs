@@ -1,3 +1,23 @@
+// Inspect the live call state at dispatch time, before sending a device request.
+// No transcript, audio or deferred action is stored. Each call deregisters only itself.
+type Probe = { owner: string; pending: () => boolean };
+const speech = new Map<string, Set<Probe>>();
+export function trackOwnerSpeech(owner: string, botId: string, pending: () => boolean) {
+  const entry = { owner, pending };
+  const calls = speech.get(botId) ?? new Set<Probe>();
+  calls.add(entry);
+  speech.set(botId, calls);
+  return () => {
+    calls.delete(entry);
+    if (!calls.size && speech.get(botId) === calls) speech.delete(botId);
+  };
+}
+export function awaitingOwnerSpeech(owner: string, botId: string): boolean {
+  const calls = speech.get(botId);
+  if (calls) for (const call of calls) if (call.owner === owner && call.pending()) return true;
+  return false;
+}
+
 /** Only the authenticated bot owner may end that bot's own paired-device control from a call. */
 export function stopVoiceControl(o: {
   actorId: string; ownerId: string; botId: string;

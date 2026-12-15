@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { attachReading } from "./relay-reading.js";
+import { awaitingOwnerSpeech } from "./voice/control-stop.js";
 import { freshLiveFrame, markLiveFrame, validLivePacket, type FrameToken } from "./relay-live-observation.js";
 import { readdirSync, statSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
@@ -457,6 +458,11 @@ export function relayRequest(deviceId: string, bot: RelayBot, op: string, args: 
   const conn = online.get(deviceId);
   if (!conn || conn.phase !== "online" || conn.ws.readyState !== conn.ws.OPEN) return Promise.resolve({ ok: false, code: "offline", message: "the computer is not connected" });
   if (!BOT_ID.test(bot.id)) return Promise.resolve({ ok: false, code: "invalid_args", message: "invalid bot id" });
+  // The next words might be a correction or Stop. Never enqueue or replay an old gesture.
+  // Session/view termination and the owner's own controls must always get through.
+  if (bot.id !== "sklubot" && op !== "session.end" && op !== "view.stop" && op !== "view.start" && awaitingOwnerSpeech(conn.userId, bot.id)) {
+    return Promise.resolve({ ok: false, code: "voice_pending", message: "The owner is speaking. Wait for the confirmed instruction and check the screen again." });
+  }
   if (op !== "session.end" && op !== "view.stop" && bot.id !== "sklubot" && (conn.stoppedFromWeb || ((op === "session.start" || bot.id === conn.session?.botId) && heldBack(bot.id, deviceId)))) return Promise.resolve({ ok: false, code: "stopped", message: "the user stopped control" });
   if (op === "guard.set" && bot.id === "sklubot" && conn.session && !conn.stoppedFromWeb) {
     // Drop access before waiting on a policy change. An active viewer can choose to reopen the view.
@@ -855,6 +861,19 @@ const HOLD_MS = 10 * 60_000;
 export const heldBack = (botId: string, deviceId: string) => (holds.get(`${botId}:${deviceId}`) ?? 0) > now();
 /** The user wrote to the bot: whatever they stopped before, they can now ask for again. */
 export function userSpoke(botId: string) { for (const k of holds.keys()) if (k.startsWith(`${botId}:`)) holds.delete(k); }
+
+/** A voice Stop may arrive before the first consent.requested event reaches the server.
+ * Cancel only the named bot's starts, even if a different bot controls this device. */
+export function cancelPendingStarts(userId: string, botId: string) {
+  for (const c of online.values()) {
+    if (c.userId !== userId) continue;
+    for (const p of c.pending.values()) {
+      if (p.op !== "session.start" || p.bot.id !== botId) continue;
+      cancelAdmission(c, p.bot);
+      p.finish({ ok: false, code: "stopped", message: "control stopped by owner" });
+    }
+  }
+}
 
 /** "Stop" in the web app: ends the control session on the computer, cancels its commands, and holds the bot back. */
 export function stopSession(userId: string, deviceId: string): boolean {

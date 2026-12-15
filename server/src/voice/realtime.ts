@@ -249,7 +249,8 @@ export class RealtimeBridge {
   private readonly earlier = new Set<string>();
   private held?: () => void;
   private deadline?: ReturnType<typeof setTimeout>;
-  private confirmedWords = "";
+  private routingDeadline?: ReturnType<typeof setTimeout>;
+  private confirmedInput: { id: string | null; words: string } | null = null;
   private muted = false;
   private started = false;
   private preOpen: Int16Array[] = [];
@@ -326,13 +327,14 @@ export class RealtimeBridge {
   /** Arguments.done can also precede a cancelled response. Only the matching successful terminal event can act. */
   private dispatch(calls: FunctionRequest[], token: number) {
     if (!calls.length || this.closed || !this.fence.canSpeak(token)) return;
-    if (this.d.requireUserSpeech && !this.confirmedWords) return;
+    if (this.d.requireUserSpeech && !this.confirmedInput) return;
     if (this.earlier.size) {
       this.held ??= () => this.dispatch(calls, token);
       return;
     }
-    const words = this.confirmedWords;
-    this.confirmedWords = "";
+    const words = this.confirmedInput?.words ?? "";
+    // Release before delegate() can synchronously post to the bot and request the relay.
+    this.confirmedInput = null;
     const pending = calls.filter((c) => !this.handledCalls.has(c.call_id));
     if (!pending.length) return;
     for (const call of pending) this.handledCalls.add(call.call_id);
@@ -374,6 +376,17 @@ export class RealtimeBridge {
 
   played(id: number) { this.unplayed.delete(id); }
 
+  get speechPending() {
+    // STT may finish before speech_stopped or response.done. The owner is still
+    // steering until this turn is delegated, retired, or answered without tools.
+    return !this.closed && !this.muted && (!!this.awaitingInput || this.earlier.size > 0 || !!this.confirmedInput);
+  }
+
+  private clearRoutingDeadline() {
+    clearTimeout(this.routingDeadline);
+    this.routingDeadline = undefined;
+  }
+
   setMuted(on: boolean) {
     if (this.closed || this.muted === on) return;
     this.muted = on;
@@ -395,6 +408,7 @@ export class RealtimeBridge {
 
   /** The Interrupt button, or the user speaking. */
   bargeIn(newSpeech = false) {
+    this.clearRoutingDeadline();
     if (!newSpeech) this.clearOverlap();
     this.held = undefined;
     this.pending = [];
@@ -407,7 +421,7 @@ export class RealtimeBridge {
     // https://platform.openai.com/docs/api-reference/realtime-server-events).
     if (this.responding) this.draining = { id: this.currentResponse };
     if (this.awaitingInput?.id) this.transcripts.add(this.awaitingInput.id);
-    this.staged.clear(); this.awaitingInput = null; this.confirmedWords = "";
+    this.staged.clear(); this.awaitingInput = null; this.confirmedInput = null;
     this.preOpen = []; this.preOpenSamples = 0;
     this.fence.cut(this.currentResponse, this.responding);
     this.currentResponse = null;
@@ -425,7 +439,7 @@ export class RealtimeBridge {
 
   /** A notice the voice model should pass on (an approval card waiting on the screen). */
   tell(text: string) {
-    if (!this.started || !this.fence.canDelegate() || this.awaitingInput || this.confirmedWords) return; // the existing screen card remains authoritative
+    if (!this.started || !this.fence.canDelegate() || this.speechPending) return; // the existing screen card remains authoritative
     this.up_({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: `[Note from the app, not the user] ${text}` }] } });
     if (this.responding) this.resumeAfterResponse = { id: this.currentResponse, token: this.fence.token() };
     else this.up_({ type: "response.create" });
@@ -476,18 +490,21 @@ export class RealtimeBridge {
         this.bargeIn(true);
         this.awaitingInput = { id: inputId, token: this.fence.token(), partial: "" };
         break;
-      case "input_audio_buffer.speech_stopped":
+      case "input_audio_buffer.speech_stopped": {
         if (inputId && this.earlier.has(inputId)) break;
-        if (inputId && this.awaitingInput?.id && inputId !== this.awaitingInput.id) break;
+        const currentId = this.awaitingInput?.id ?? this.confirmedInput?.id;
+        if (inputId && currentId && inputId !== currentId) break;
         if (inputId && this.awaitingInput) this.awaitingInput.id = inputId;
         this.fence.endSpeech();
         this.json({ type: "vad", speaking: false });
         break;
+      }
       case "response.created":
         if (!this.fence.canDelegate() || this.awaitingInput?.terminal || this.held) { this.fence.retire(responseId); break; }
         if (this.responding || !this.fence.allows(responseId)) break;
         this.responding = true;
         this.currentResponse = responseId;
+        if (this.confirmedInput) this.clearRoutingDeadline();
         this.staged.clear();
         break;
       case "response.function_call_arguments.done":
@@ -500,6 +517,8 @@ export class RealtimeBridge {
       case "response.audio.delta": {
         if (typeof e.delta !== "string") break;
         const b = Buffer.from(e.delta, "base64");
+        // A spoken answer can last longer than the wait for a stalled provider.
+        if (b.length && this.confirmedInput) this.clearRoutingDeadline();
         const pcm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - (b.length % 2)));
         this.pending.push(pcm);
         this.pendingSamples += pcm.length;
@@ -558,10 +577,11 @@ export class RealtimeBridge {
         if (!said) { if (waiting) this.stopTurn(); break; }
         this.transcript.push({ role: "user", text: said });
         this.json({ type: "final", text: said });
+        if (this.d.onUserTranscript?.(said)) { this.stopTurn(); break; }
         this.awaitingInput = null;
-        if (this.d.onUserTranscript?.(said)) this.stopTurn();
-        else if (!waiting?.terminal || waiting.dispatch) {
-          this.confirmedWords = said;
+        if (!waiting?.terminal || waiting.dispatch) {
+          this.confirmedInput = { id: inputId, words: said };
+          this.clearRoutingDeadline();
           if (waiting && this.fence.canSpeak(waiting.token)) waiting.dispatch?.();
         }
         break;
@@ -589,7 +609,7 @@ export class RealtimeBridge {
         // computer, but it cannot implicitly authorize a subsequent, unrelated response.
         if (this.awaitingInput) this.awaitingInput.terminal = true;
         if (!valid) {
-          this.staged.clear(); this.pending = []; this.pendingSamples = 0; this.caption = ""; this.confirmedWords = "";
+          this.staged.clear(); this.pending = []; this.pendingSamples = 0; this.caption = ""; this.confirmedInput = null;
           break;
         }
         this.flush(); this.caption = "";
@@ -609,7 +629,7 @@ export class RealtimeBridge {
           if (this.awaitingInput) this.awaitingInput.dispatch = () => this.dispatch(calls, token);
           else this.dispatch(calls, token);
         } else {
-          this.confirmedWords = "";
+          this.confirmedInput = null;
           if (next && next.id === id && this.fence.canSpeak(next.token)) this.up_({ type: "response.create" });
         }
         break;
@@ -618,6 +638,15 @@ export class RealtimeBridge {
         if (this.responding && (!responseId || responseId === this.currentResponse) && e.error?.code !== "response_cancel_not_active") this.stopTurn();
         this.json({ type: "error", message: `realtime: ${String(e.error?.message ?? "error")}` });
         break;
+    }
+    // A missing transcript or response must not block other work indefinitely.
+    // Start only once speech ends or STT is final. Invalidate the whole turn on expiry.
+    if (!this.speechPending) this.clearRoutingDeadline();
+    else if (this.d.requireUserSpeech && (this.confirmedInput || this.fence.canDelegate())) {
+      this.routingDeadline ??= setTimeout(() => {
+        this.stopTurn();
+        this.json({ type: "error", message: "realtime: speech confirmation timed out" });
+      }, 12_000);
     }
   }
 
@@ -629,8 +658,9 @@ export class RealtimeBridge {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.clearRoutingDeadline();
     this.clearOverlap();
-    this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = []; this.confirmedWords = "";
+    this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = []; this.confirmedInput = null;
     try { this.d.upstream.close(); } catch { /* already closed */ }
   }
 }

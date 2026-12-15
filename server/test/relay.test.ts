@@ -22,7 +22,7 @@ process.env.EMAIL_VERIFICATION = "0";
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { relayUpgrade, closeAllRelays, liveFrameForBot, liveViewToken, lastFrame, relayRequest } = await import("../src/relay.js");
+const { relayUpgrade, closeAllRelays, liveFrameForBot, liveViewToken, lastFrame, relayRequest, cancelPendingStarts, heldBack } = await import("../src/relay.js");
 const { attachLiveScreens } = await import("../src/vnc.js");
 const { q } = await import("../src/db.js");
 const { serve } = await import("@hono/node-server");
@@ -277,6 +277,30 @@ function relayDeviceId(): string {
   return deviceIdCache;
 }
 
+test("owner Stop cancels only the named pending start before consent is visible", async () => {
+  const previous = relay.handlers["session.start"];
+  const id = relayDeviceId(), other = { id: "pendingbot", name: "Pending" };
+  const from = relay.reqs.length;
+  try {
+    relay.handlers["session.start"] = () => undefined;
+    const request = relayRequest(id, other, "session.start", { reason: "test" });
+    const start = await relay.waitReq("session.start", from);
+    cancelPendingStarts("another-owner", other.id);
+    cancelPendingStarts(userId, bot.id);
+    assert.equal(heldBack(other.id, id), false);
+    cancelPendingStarts(userId, other.id);
+    const result = await request;
+    assert.ok(!result.ok && result.code === "stopped");
+    const end = await relay.waitReq("session.end", from);
+    assert.equal(end.bot.id, other.id);
+    relay.send({ type: "res", id: start.id, ok: true, result: { sessionId: "late" } });
+    relay.event("session.started", { bot: other, sessionId: "late", grant: "once" });
+    await until(() => relay.reqs.slice(from).filter(r => r.op === "session.end").length === 2, "late grant cancelled");
+    assert.ok(!(await devicesNow())[0].session);
+    assert.equal(heldBack(bot.id, id), false);
+  } finally { relay.handlers["session.start"] = previous; }
+});
+
 test("a bot looks at the user's computer: approval card first, then the relay's session, then the picture reaches the model", async () => {
   requests.length = 0;
   await say(bot, 'call my_screen {"reason":"Check the invoice"}');
@@ -304,10 +328,25 @@ test("a bot looks at the user's computer: approval card first, then the relay's 
 });
 
 test("a click inside the session: no new card, coordinates scaled from the screenshot to the screen", async () => {
+  const beforeWindow = relay.reqs.length;
+  await say(bot, 'call my_screen {"window":true}');
+  await relay.waitReq("screen.capture", beforeWindow);
+  await replied(bot, "Picture of one window");
+  await idle(bot);
+  await say(bot, 'call my_point {"x":80,"y":40}');
+  await replied(bot, "Take a full my_screen");
+  await idle(bot);
+  assert.ok(!relay.reqs.slice(beforeWindow).some((r) => r.op === "mouse.move"));
+  const beforeFull = relay.reqs.length;
+  await say(bot, 'call my_screen {}');
+  await relay.waitReq("screen.capture", beforeFull);
+  await replied(bot, "Screenshot of");
+  await idle(bot);
   const beforePoint = relay.reqs.length;
   await say(bot, 'call my_point {"x":80,"y":40}');
   const move = await relay.waitReq("mouse.move", beforePoint);
   assert.deepEqual([move.args.x, move.args.y], [160, 80]);
+  assert.deepEqual(move.args.expect, { app: "gedit", pid: 1, windowId: "0x1" });
   await replied(bot, "Pointed at (80, 40)");
   assert.ok(!relay.reqs.slice(beforePoint).some((r) => r.op === "mouse.click"));
   await idle(bot);

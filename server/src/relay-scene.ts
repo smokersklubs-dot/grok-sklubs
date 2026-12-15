@@ -13,10 +13,13 @@ export function previewSpokenTarget(owner: string, bot: string, text: string) {
 
 /** Return only text already visible on the screen. A partial can select a target but cannot authorize input. */
 export function spokenTarget(words: readonly { text: string }[], text: string) {
+  // The reader stops at 200 words. A later duplicate may be hidden by that limit.
+  if (words.length >= 200) return undefined;
   const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const terms = normalize(text).split(/[^\p{L}\p{N}]+/u).filter(t => t.length >= 3).slice(-5);
   for (const term of terms.reverse()) {
     const matches = words.filter(w => normalize(w.text) === term);
+    if (matches.length > 1) return undefined;
     if (matches.length === 1) return matches[0].text;
   }
   return undefined;

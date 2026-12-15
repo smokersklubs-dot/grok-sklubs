@@ -37,6 +37,29 @@ test("scene grid distinguishes visual regions without relying on OCR text", () =
   assert.equal(spokenTarget([...words, ...words], "Réglages"), undefined);
 });
 
+test("ambiguous or truncated views prevent guessing, a unique visible reference remains searchable", () => {
+  const all = [...words, { text: "Projet" }, { text: "Projet" }, { text: "742" }];
+  assert.equal(spokenTarget(all, "Dans Réglages, entoure Projet"), undefined);
+  assert.equal(spokenTarget(all, "cherche le 742"), "742");
+  assert.equal(spokenTarget([...words, ...Array(199).fill({ text: "X" })], "reglages"), undefined);
+  assert.equal(spokenTarget(all, "indique réglages"), "Réglages");
+});
+
+test("a word heard while the picture changed is not replayed on the next identical picture", async () => {
+  const { reader, f, events, next, enable } = fixture("user-stale", async () => "Bureau");
+  try {
+    await next();
+    f.data = "other";
+    previewSpokenTarget("user-stale", "b", "Entoure Réglages");
+    f.data = "a";
+    f.seq++;
+    enable();
+    await next();
+    assert.equal(events.at(-1)?.scene.description, "Bureau");
+    assert.equal(events.at(-1)?.scene.target, undefined);
+  } finally { reader.close(); }
+});
+
 test("progressive screen lookup is scoped to the owner, bot, pixels and admitted view", async () => {
   const { reader, f, events, next } = fixture("user-a", undefined);
   try {
