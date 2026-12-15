@@ -8,6 +8,7 @@
 .skl-mark.is-opendesign { background: var(--surface-2); color: var(--text); }
 .skl-mark.is-community { background: var(--ok-soft); color: var(--ok); }
 .skl-filters { margin-top: 12px; }
+.skl-search { display: block; width: 100%; max-width: 420px; margin-top: 12px; }
 .skl-filter-n { font-weight: 500; opacity: 0.75; }
 .skl-theme { margin-top: 18px; }
 .skl-theme-title { margin: 0; font-size: 14px; font-weight: 650; color: var(--text); }
