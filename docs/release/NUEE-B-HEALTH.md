@@ -63,3 +63,12 @@ La préprod ne peut pas prouver ce correctif : son compose n'a pas les services 
   montrer `(healthy)`.
 - Pour laisser un agent lire les journaux la prochaine fois : Coolify → **Keys & Tokens** → **API tokens**, créer un
   jeton avec la permission `read:sensitive` (lecture seule), puis le remplacer dans l'environnement Claude.
+
+## Préprod rebranchée sur `main` (accord du propriétaire, 15 déc. 2026)
+
+- `PATCH /applications/tbm7tskjzwmvm2ktkbom5vuz` `{"git_branch":"main"}` → 200 ; `POST /deploy?uuid=…` → déploiement
+  `ynb50da7m6tgkojwmtth9tjn` au commit `4d3fe861b9632de1dff6db565fdb86f04ea2111b` (tête de `main` à ce moment),
+  statut `finished` à 20:39 UTC.
+- État Coolify relu à 20:41:24 UTC (rafraîchi après le déploiement) : branche `main`, `running:healthy`.
+- Limite : la préprod utilise `docker-compose.preprod.yml` (service `sklubot` seul) ; ce résultat ne valide pas le
+  correctif des services voix, qui ne s'appliquera qu'au compose de production.
