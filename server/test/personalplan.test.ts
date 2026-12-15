@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), "sklubot-personal-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret"; // account identities are HMACs of this secret (>= 16 chars)
 process.env.BOT_LINK = "socket";
 process.env.NO_SCHEDULER = "1";
 process.env.EMAIL_VERIFICATION = "0";
