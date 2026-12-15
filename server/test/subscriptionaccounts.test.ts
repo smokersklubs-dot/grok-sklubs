@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { subscriptionAccountUsage } from "../src/migrations/050-subscription-account-usage.js";
+import { subscriptionAccountUsage } from "../src/migrations/051-subscription-account-usage.js";
 import { accountUsage, crossedQuotaThreshold, claudeAccountIdentity, lastBotAccountUsage, matchingAccount, observeAccount, personalAccountIdentity } from "../src/subscriptionaccounts.js";
 
 const secret = "fixture-secret-not-a-real-key";

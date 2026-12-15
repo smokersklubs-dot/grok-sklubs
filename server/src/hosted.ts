@@ -41,6 +41,8 @@ export const hostedMode = () => process.env.HOSTED_MODE === "1" || process.env.H
 
 // ── Texts (English is the key; French below) ─────────────────────────────────────────────────────────────────────
 const FR: Record<string, string> = {
+  "Cancel or reconcile the online subscription before changing its billing manually.": "Résilie ou rapproche l'abonnement en ligne avant de modifier sa facturation manuellement.",
+  "Lift the operator suspension before changing billing manually.": "Lève la suspension opérateur avant de modifier la facturation manuellement.",
   "Bots shared with your team": "Bots partagés avec ton équipe",
   "Your bots join your video meetings": "Tes bots rejoignent tes réunions en visio",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
@@ -317,12 +319,14 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
 }
 
 /** One pass of the scheduler (every 10 minutes): moves statuses by date, with a line in both logs and a notice. */
+export const subscriptionOperatorHeld = (userId: string) => q.get<{ operator_hold: number }>("SELECT operator_hold FROM subscriptions WHERE user_id=?", userId)?.operator_hold === 1;
+
 export function hostedTick(t = now()): number {
   if (!hostedMode()) return 0;
   const s = hostedSettings.get();
   let changed = 0;
   for (const sub of subscriptions.all()) {
-    if (isOperator(sub.userId)) continue;
+    if (isOperator(sub.userId) || subscriptionOperatorHeld(sub.userId)) continue;
     const next = nextState(sub, plans.get(sub.planId), t, s.graceDays);
     if (!next || next.status === sub.status) continue;
     subscriptions.update(sub.userId, { status: next.status, ...(next.graceEndsAt !== undefined ? { graceEndsAt: next.graceEndsAt } : {}) });
@@ -343,9 +347,9 @@ function statusChanged(userId: string, from: SubscriptionStatus, to: Subscriptio
 }
 
 // ── The administration log ───────────────────────────────────────────────────────────────────────────────────────
-export function adminLog(actor: { id: string; label: string } | null, targetId: string | null, action: string, detail: string) {
+export function adminLog(actor: { id: string; label: string } | null, targetId: string | null, action: string, detail: string, strict = false) {
   try { q.run("INSERT INTO admin_audit (at, actor_id, actor_label, target_id, action, detail) VALUES (?, ?, ?, ?, ?, ?)", now(), actor?.id ?? "system", actor?.label ?? "scheduler", targetId, action, clip(detail, 500)); }
-  catch { /* the log never breaks the action it records */ }
+  catch (error) { if (strict) throw error; /* legacy actions keep their best-effort log */ }
 }
 export function adminLogList(limit = 200, targetId?: string): AdminAuditEntry[] {
   const lim = Math.min(Math.max(1, limit), 500);
@@ -838,9 +842,16 @@ function customer(userId: string): SubRecord {
   if (!sub) throw new HostedError(409, "This account is an operator of the server: it has no plan.");
   return sub;
 }
+function requireManualBilling(sub: SubRecord) {
+  if (q.get("SELECT 1 FROM paddle_subscription_checkouts WHERE user_id=? AND state!='closed'", sub.userId))
+    throw new HostedError(409, "Cancel or reconcile the online subscription before changing its billing manually.");
+  if (subscriptionOperatorHeld(sub.userId))
+    throw new HostedError(409, "Lift the operator suspension before changing billing manually.");
+}
 export const adminActions = {
   setPlan(actor: Actor, userId: string, planId: string) {
     const cur = customer(userId);
+    requireManualBilling(cur);
     const plan = plans.get(planId);
     if (!plan) throw new HostedError(404, "That plan does not exist.");
     // A move to the free plan makes the account active (the free plan never expires). A move from the free plan to a paid
@@ -873,7 +884,10 @@ export const adminActions = {
     if (st === "past_due") f.graceEndsAt = now() + s.graceDays * DAY;
     if (st === "active" || st === "trial") f.graceEndsAt = null;
     if (st === "trial" && (cur.trialEndsAt === null || cur.trialEndsAt <= now())) f.trialEndsAt = now() + Math.max(1, s.trialDays) * DAY;
-    subscriptions.update(userId, f);
+    q.tx(() => {
+      q.run("UPDATE subscriptions SET operator_hold=? WHERE user_id=?", st === "suspended" ? 1 : 0, userId);
+      subscriptions.update(userId, f);
+    });
     adminLog(actor, userId, "set-status", `${cur.status} → ${st}${f.periodEnd ? ` (paid until ${new Date(f.periodEnd).toISOString().slice(0, 10)})` : ""}`);
     if (st !== cur.status) statusChanged(userId, cur.status, st, actor);
     else emit(userId, { type: "usage" });
@@ -881,6 +895,7 @@ export const adminActions = {
   /** The manual payment provider: the operator records a payment, the account is active until `until`. */
   markPaid(actor: Actor, userId: string, until: unknown, ref?: unknown) {
     const cur = customer(userId);
+    requireManualBilling(cur);
     const t = Number(until);
     if (!Number.isFinite(t) || t <= now()) throw new HostedError(400, "Enter a date in the future.");
     subscriptions.update(userId, { status: "active", periodEnd: t, graceEndsAt: null, provider: "manual", externalRef: text(ref, 120) });
@@ -902,6 +917,7 @@ export const adminActions = {
   },
   extendTrial(actor: Actor, userId: string, days: unknown) {
     const cur = customer(userId);
+    requireManualBilling(cur);
     const d = Number(days);
     if (!Number.isInteger(d) || d < 1 || d > 365) throw new HostedError(400, "Enter a number of days between 1 and 365.");
     const from = Math.max(now(), cur.trialEndsAt ?? 0);
@@ -915,6 +931,7 @@ export const adminActions = {
     if (actor.id !== ownerAccountId()) throw new HostedError(403, "Only the owner of this server can do this.");
     if (!users.byId(userId)) throw new HostedError(404, "That account does not exist.");
     if (userId === ownerAccountId()) throw new HostedError(409, "The owner is always an operator.");
+    if (on) { const sub = subscriptions.get(userId); if (sub) requireManualBilling(sub); }
     q.run("UPDATE users SET server_role = ? WHERE id = ?", on ? "operator" : "", userId);
     adminLog(actor, userId, "operator", on ? "made an operator" : "no longer an operator");
     audit(userId, "account", on ? "Made an operator of the server" : "No longer an operator of the server");

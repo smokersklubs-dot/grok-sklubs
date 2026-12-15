@@ -7,6 +7,7 @@ export const SIDE_TABLES = {
   auth: "web/src/components/authText.ts",
   google: "web/src/components/GoogleLogin.tsx",
   hosted: "web/src/components/Hosted.tsx",
+  subscriptionPayments: "web/src/components/SubscriptionPayments.tsx",
   credits: "web/src/components/Credits.tsx",
   aiAccounts: "web/src/components/AiAccounts.tsx",
   turnstile: "web/src/components/Turnstile.tsx",

@@ -8,6 +8,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
     mem_limit: 1g
     environment:
@@ -15,6 +17,10 @@ services:
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
+      # Facultatif : lecture des animations originales du coffre privé, uniquement par le serveur.
+      COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       TRUST_PROXY: "1"
       OPEN_SIGNUP: "0"
       ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS}"

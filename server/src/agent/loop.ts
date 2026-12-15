@@ -1,3 +1,5 @@
+import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
+export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
@@ -37,7 +39,6 @@ import { videoService } from "../video.js";
 import { nativeToolsFor, runNativeTool, type Risk } from "../native/tools.js";
 import { localTools } from "../localtools.js";
 import { accounts as nativeAccounts } from "../native/accounts.js";
-import { pushLater, pushReplyIfAway } from "../push.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
@@ -57,7 +58,7 @@ import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
-import { createGoal, goalAfterTurn, goalCommand, goalNote, refreshGoalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
+import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
@@ -193,25 +194,6 @@ export interface Turn {
   compactFailed?: boolean;
 }
 
-/** Things other parts of the server want to hear about (e.g. to pass them on to a phone). */
-/** `approvalId`/`tool`: the approval a "waiting" event is about (a phone channel may answer it, except payments and file writes). */
-export type TurnEvent = { type: "reply"; bot: BotRecord; text: string; /** a routine run's result (routinedelivery.ts phonesWanted) */ runId?: string } | { type: "waiting"; bot: BotRecord; text: string; approvalId?: string; tool?: string };
-const listeners: ((e: TurnEvent) => void)[] = [];
-export const onTurnEvent = (fn: (e: TurnEvent) => void) => { listeners.push(fn); };
-export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e); } catch (err) { console.error("[turn event]", err); } } };
-// A bot that needs the user (approval, question, hand on its screen, a secret) also reaches their phone and desktop.
-onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id }); });
-
-/** After a turn: a routine's result always goes out as a push; a reply to the user, or a report passed on to them, only when they are away from the computer. */
-function pushOutcome(bot: BotRecord, user: UserRecord, trigger: Trigger, said: string) {
-  if (!said || paused.get(bot.id)) return;
-  if (trigger.kind === "routine") pushLater(user.id, { kind: "routine", title: `${bot.name} · ${trigger.name}`, body: said, botId: bot.id });
-  else if (trigger.kind === "user" && trigger.channel !== "telegram") pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, getLive(bot.id).startedAt); // L151 (notifyrules.ts)
-  // The end of work handed to a teammate, a helper or a background task: the bot (never a helper itself) passes the
-  // report on to the owner in its main chat. The work was long whatever this last short turn took, so its length is not judged.
-  else if ((trigger.kind === "bot" || trigger.kind === "system") && trigger.report && bot.kind === "agent" && !bot.parentId && !threadOf(trigger)) pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, null);
-}
-
 // ── Per-bot lanes (lanes.ts): up to 3 turns at once, one per thread; each lane's state below is keyed by its lane ──
 const controllers = new LaneMap<AbortController>();
 /** Lanes whose running turn their owner started (origin "user"): only such a turn takes in words the owner types meanwhile. */
@@ -234,7 +216,7 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
-import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
+import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
   trigger = tagMissionRun(trigger);
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
@@ -597,8 +579,6 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
   // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
-  const goalPromptTrigger = (t: Exclude<Trigger, { kind: "resume" }>): Exclude<Trigger, { kind: "resume" }> =>
-    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
   let engineFailed = "";
   let waitingForQuota = false;
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
@@ -663,7 +643,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -754,7 +734,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));
@@ -1884,11 +1864,6 @@ export function decideApproval(userId: string, approvalId: string, decision: "al
   if (waiting) waiting(status);
   else enqueue(bot.id, parkedResume(approvalId, status) ?? { kind: "resume", ...(held?.thread ? { thread: held.thread } : {}) });
   return true;
-}
-
-function noteCheckinOutcome(userId: string, spoke: boolean) {
-  const cur = settings.checkins(userId);
-  settings.saveCheckins(userId, { ...cur, quietStreak: spoke ? 0 : cur.quietStreak + 1 });
 }
 
 export const liveOf = getLive;
