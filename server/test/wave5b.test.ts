@@ -91,12 +91,12 @@ const { api, site } = await import("../src/routes.js");
 const { initComputer } = await import("../src/computer.js");
 const { bots, users, approvals, skills, rows: rowStore, redactSecrets, vault, pages } = await import("../src/store.js");
 const { accounts } = await import("../src/native/accounts.js");
-const { seal } = await import("../src/auth.js");
+const { seal, unseal } = await import("../src/auth.js");
 const { q } = await import("../src/db.js");
 const { newTurn } = await import("../src/agent/loop.js");
 const { authorize } = await import("../src/agent/authorize.js");
 const { probe, committingKind, bindCall } = await import("../src/agent/bind.js");
-const { cardScreen, luhnOk, brandOf } = await import("../src/agent/payments.js");
+const { cardScreen, luhnOk, brandOf, forgetStoredCvc } = await import("../src/agent/payments.js");
 const { anonymise } = await import("../src/agent/anonymise.js");
 const { routines, runs, ROUTINE_FAIL_PAUSE } = await import("../src/routines.js");
 const { dueRoutine, fireRoutine } = await import("../src/scheduler.js");
@@ -425,6 +425,17 @@ test("cards: sealed in the vault, only the network and last 4 shown; Luhn checke
   const list = await call("GET", "/vault");
   assert.doesNotMatch(list.text, /4242424242424242|4242 4242 4242 4242|12\/30|Zoé Martin/);
   assert.equal(redactSecrets(userId, "carte 4242424242424242 ok"), "carte [hidden] ok");
+  // The security code is not stored, even sealed (PCI DSS req. 3.3.2).
+  const sealed = q.get<{ password_enc: string }>("SELECT password_enc FROM vault WHERE id = ?", r.json.item.id)!;
+  const inside = JSON.parse(unseal(sealed.password_enc)!);
+  assert.equal(inside.number, "4242424242424242");
+  assert.equal("cvc" in inside, false);
+  // A card saved before keeps its number but loses its code at the next start.
+  q.run("UPDATE vault SET password_enc = ? WHERE id = ?", seal(JSON.stringify({ ...inside, cvc: "123" })), r.json.item.id);
+  assert.equal(forgetStoredCvc(), 1);
+  assert.equal(forgetStoredCvc(), 0, "idempotent");
+  const after = JSON.parse(unseal(q.get<{ password_enc: string }>("SELECT password_enc FROM vault WHERE id = ?", r.json.item.id)!.password_enc)!);
+  assert.deepEqual([after.number, "cvc" in after], ["4242424242424242", false]);
 });
 
 test("card_fill: every payment asks, bound to amount, merchant, card and page; typed by the server; caps; page changed", async () => {
@@ -443,13 +454,14 @@ test("card_fill: every payment asks, bound to amount, merchant, card and page; t
   assert.match(card.detail, /Page : shop\.example/, "bound to the page the server read, not the one the model wrote");
   assert.equal(typed.length, 0, "nothing typed before the user says yes");
   await call("POST", `/approvals/${card.approvalId}`, { decision: "always" });
-  await replied(b, "NOT proof of payment");
+  await replied(b, "ask_takeover");
   await idle(b);
-  assert.deepEqual(typed, ["4242424242424242", "12/30", "123"]);
-  assert.deepEqual(clicks, [[100, 200], [100, 240], [200, 240], [300, 400]]);
+  // The CVC is never stored: its field is clicked and left for the user, and the pay button is not pressed.
+  assert.deepEqual(typed, ["4242424242424242", "12/30"]);
+  assert.deepEqual(clicks, [[100, 200], [100, 240], [200, 240]]);
   assert.doesNotMatch(historyOf(b.id), /4242424242424242/, "the model never sees the number");
   const paid = (await call("GET", "/payments")).json.payments[0];
-  assert.equal(paid.status, "submitted");
+  assert.equal(paid.status, "filled");
   assert.equal(paid.host, "shop.example");
   assert.equal((await call("GET", "/vault")).json.items.find((i: any) => i.name === "Visa perso").card.spentTodayUsd, 42.9);
   // "Always" was not kept: the next payment asks again.
@@ -460,14 +472,14 @@ test("card_fill: every payment asks, bound to amount, merchant, card and page; t
   await call("POST", `/approvals/${again.approvalId}`, { decision: "allow" });
   await idle(b);
   assert.equal(steps(await rowsOf(b.id), "card_fill").pop()!.summary, "page changed");
-  assert.equal(typed.length, 3);
+  assert.equal(typed.length, 2);
   // Over the daily cap (50): refused before any card.
   page = "https://shop.example/checkout";
   await pay(20);
   await idle(b);
   assert.equal(cards(await rowsOf(b.id), "approval").filter((c) => (c.card as any).status === "pending").length, 0);
   assert.match(steps(await rowsOf(b.id), "card_fill").pop()!.summary!, /plafond quotidien/);
-  assert.equal(typed.length, 3);
+  assert.equal(typed.length, 2);
 });
 
 // ── 6. Committing clicks (A13) ──────────────────────────────────────────────

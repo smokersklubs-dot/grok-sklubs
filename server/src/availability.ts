@@ -55,6 +55,29 @@ export function saveAvailability(userId: string, days: DayAvailability[], tz: st
   return availabilityOf(userId);
 }
 
+/** The owner's local weekday (0 = Monday), date and minute of the day at instant `t`, in `tz`. */
+function localMoment(t: number, tz: string): { day: number; date: string; min: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(t)).map((p) => [p.type, p.value]));
+  const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday);
+  return { day, date: `${parts.year}-${parts.month}-${parts.day}`, min: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** Whether a bot may plan a slot [start, end) in the owner's week: refused on a day they marked unavailable, or outside
+ * the window they gave for that day. A day they have not given is not checked. Null when it fits; else the reason. */
+export function slotOutsideAvailability(a: Availability, start: number, end: number): string | null {
+  const s = localMoment(start, a.tz), e = localMoment(end, a.tz);
+  const d = a.days[s.day];
+  if (d === null || d === undefined) return null;
+  const name = WEEKDAYS[s.day];
+  if (d === "off") return `The owner is unavailable on ${name} (${a.tz}): plan this slot on another day.`;
+  // The end may fall exactly at midnight of the next day: that is minute 1440 of the start's day.
+  const endMin = e.date === s.date ? e.min : e.min === 0 && end - start <= 86_400_000 ? 1440 : null;
+  if (endMin === null || s.min < d[0] || endMin > d[1])
+    return `On ${name} the owner is available ${hhmm(d[0])}–${hhmm(d[1])} (${a.tz}) only: plan this slot inside that window, or on another day.`;
+  return null;
+}
+
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** The availability as a bot reads it: one line per day, in the owner's local time. */

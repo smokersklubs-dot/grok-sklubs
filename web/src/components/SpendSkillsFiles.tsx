@@ -443,13 +443,13 @@ export function MentionedFiles({ botId, text }: { botId: string; text: string })
 export function CardVaultEditor({ item, onSaved, onCancel }: { item: VaultItem | null; onSaved: (item: VaultItem) => void; onCancel: () => void }) {
   const t = useT();
   const uid = useId();
-  const [f, setF] = useState({ name: item?.name ?? "", number: "", expiry: "", cvc: "", holder: "", daily: item?.card?.dailyCapUsd?.toString() ?? "", monthly: item?.card?.monthlyCapUsd?.toString() ?? "", note: item?.note ?? "" });
+  const [f, setF] = useState({ name: item?.name ?? "", number: "", expiry: "", holder: "", daily: item?.card?.dailyCapUsd?.toString() ?? "", monthly: item?.card?.monthlyCapUsd?.toString() ?? "", note: item?.note ?? "" });
   const { busy, error, run } = useBusy();
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void run("save", async () => {
-      const body = { kind: "card", name: f.name.trim(), note: f.note.trim(), dailyCapUsd: f.daily.trim() === "" ? null : Number(f.daily), monthlyCapUsd: f.monthly.trim() === "" ? null : Number(f.monthly), ...(f.number.trim() ? { number: f.number, expiry: f.expiry, cvc: f.cvc, holder: f.holder } : {}) };
+      const body = { kind: "card", name: f.name.trim(), note: f.note.trim(), dailyCapUsd: f.daily.trim() === "" ? null : Number(f.daily), monthlyCapUsd: f.monthly.trim() === "" ? null : Number(f.monthly), ...(f.number.trim() ? { number: f.number, expiry: f.expiry, holder: f.holder } : {}) };
       const r = item ? await api<{ item: VaultItem }>("PATCH", `/vault/${enc(item.id)}`, body) : await api<{ item: VaultItem }>("POST", "/vault", body);
       onSaved(r.item);
     });
@@ -462,9 +462,9 @@ export function CardVaultEditor({ item, onSaved, onCancel }: { item: VaultItem |
       <div className="field"><label className="field-label" htmlFor={`${uid}c`}>{t("card.number")}{item ? <span className="muted"> · {t("card.keep", { last4: item.card?.last4 ?? "" })}</span> : null}</label><input id={`${uid}c`} className="input" inputMode="numeric" value={f.number} required={!item} onChange={(e) => set("number", e.target.value)} placeholder="•••• •••• •••• ••••" {...secret} /></div>
       <div className="field-row">
         <div className="field"><label className="field-label" htmlFor={`${uid}e`}>{t("card.expiry")}</label><input id={`${uid}e`} className="input input-small" value={f.expiry} required={!!f.number} onChange={(e) => set("expiry", e.target.value)} placeholder="MM/AA" {...secret} /></div>
-        <div className="field"><label className="field-label" htmlFor={`${uid}v`}>{t("card.cvc")}</label><input id={`${uid}v`} className="input input-small" type="password" value={f.cvc} required={!!f.number} onChange={(e) => set("cvc", e.target.value)} placeholder="123" {...secret} /></div>
         <div className="field"><label className="field-label" htmlFor={`${uid}h`}>{t("card.holder")}</label><input id={`${uid}h`} className="input" value={f.holder} onChange={(e) => set("holder", e.target.value)} {...secret} /></div>
       </div>
+      <p className="muted">{t("card.cvcNote")}</p>
       <div className="field-row">
         <div className="field"><label className="field-label" htmlFor={`${uid}d`}>{t("card.daily")}</label><input id={`${uid}d`} className="input input-small" type="number" min={0} value={f.daily} onChange={(e) => set("daily", e.target.value)} placeholder={t("card.noCap")} /></div>
         <div className="field"><label className="field-label" htmlFor={`${uid}m`}>{t("card.monthly")}</label><input id={`${uid}m`} className="input input-small" type="number" min={0} value={f.monthly} onChange={(e) => set("monthly", e.target.value)} placeholder={t("card.noCap")} /></div>
