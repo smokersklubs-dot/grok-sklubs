@@ -20,9 +20,9 @@ export const RECAP_TTL_MS = 24 * 3_600_000;
 const MAX_STEPS = 25;
 
 /** The steps the chat shows in this conversation since `since` (a turn's start), oldest first (L72 progress test too). */
-export function stepsSince(bot: BotRecord, thread: number, since: number): { tool: string; args?: Record<string, unknown> }[] {
+export function stepsSince(bot: BotRecord, thread: number, since: number): { tool: string; args?: Record<string, unknown>; status: string }[] {
   return rows.list(bot.id, bot.generation, 300, undefined, thread).filter((r) => r.createdAt >= since).sort((a, b) => a.seq - b.seq)
-    .flatMap((r) => (r.body.kind === "step" ? [{ tool: r.body.tool, args: r.body.args }] : []));
+    .flatMap((r) => (r.body.kind === "step" ? [{ tool: r.body.tool, args: r.body.args, status: r.body.status }] : []));
 }
 
 /** The recap of what a turn did in this conversation since `since` (its start); "" when it did nothing visible. */

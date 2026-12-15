@@ -21,6 +21,7 @@ import { q } from "./db.js";
 import { emit } from "./bus.js";
 import { body, fail } from "./routeinput.js";
 import { routines } from "./routines.js";
+import { missionConfig } from "./routine-missions.js";
 import { audit, type UserRecord } from "./store.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { registerRoutineStateRoutes } from "./routinestate.js"; import { registerRoutineDeliveryRoutes } from "./routinedelivery.js"; import { registerChecklistRoutes } from "./agent/routinechecklist.js"; import { registerNewWorkRoutes } from "./newwork.js";
@@ -61,7 +62,7 @@ type Env = { Variables: { user: UserRecord } };
 
 export function registerRoutineOptionRoutes(api: Hono<Env>) {
   const own = (c: Context<Env>) => routines.owned(c.get("user").id, c.req.param("id") ?? "") ?? fail(404, tr(c.get("user").locale, "That routine does not exist."));
-  api.get("/routines/:id/options", (c) => c.json(routineOptions(own(c).id)));
+  api.get("/routines/:id/options", (c) => { const r=own(c);const mission=missionConfig(r.id);return c.json({...routineOptions(r.id),...(mission?{mission}:{})}); });
   registerRoutineDeliveryRoutes(api); registerChecklistRoutes(api); registerNewWorkRoutes(api); registerRoutineStateRoutes(api); // result destination, « lire et préparer seulement », checklist
   api.put("/routines/:id/options", async (c) => {
     const r = own(c);
