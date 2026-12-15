@@ -21,8 +21,8 @@ setVoicePrepRunner(async (_botId, _userId, argv) => {
   if (failNext) return { code: 21, stdout: "", stderr: "There is no file at x.", timedOut: false };
   const mode = argv[4];
   const base = mode === "measure"
-    ? "DUR 12.30\nIN_LUFS -27.4\nMEASURED ~/files/note.webm\n"
-    : "DUR 12.30\nIN_LUFS -27.4\nOUT_LUFS -16.2\nSAVED /root/files/note-clean.wav\nSIZE 588000\n";
+    ? `DUR 12.30\nIN_LUFS -27.4\nSOURCE_SHA256 ${"a".repeat(64)}\nMEASURED ~/files/note.webm\n`
+    : `DUR 12.30\nIN_LUFS -27.4\nOUT_LUFS -16.2\nOUT_DUR 12.1\nSOURCE_SHA256 ${"a".repeat(64)}\nRESULT_SHA256 ${"b".repeat(64)}\nSAVED /root/files/note-clean.wav\nMANIFEST /root/files/note-clean.wav.voice.json\nSIZE 588000\n`;
   return { code: 0, stdout: base, stderr: "", timedOut: false };
 });
 const ctx = { bot: { id: "b1" }, user: { id: "u1" }, signal: new AbortController().signal } as any;
@@ -34,7 +34,7 @@ test("args and output parsing", () => {
   const ok = voicePrepArgs("clean", { input: "~/files/note.webm" });
   assert.ok(Array.isArray(ok) && ok[4] === "clean" && ok[5] === "~/files/note.webm");
   const parsed = parseVoicePrepOutput("DUR 1.5\nIN_LUFS -27.4\nOUT_LUFS -16.2\nSAVED /root/x.wav\nSIZE 42\n");
-  assert.deepEqual(parsed, { inLufs: "-27.4", outLufs: "-16.2", dur: "1.5", saved: "/root/x.wav", size: 42 });
+  assert.deepEqual(parsed, { inLufs: "-27.4", outLufs: "-16.2", dur: "1.5", outDur: "", saved: "/root/x.wav", manifest: "", sourceSha256: "", resultSha256: "", size: 42 });
 });
 
 test("clean and measure through the tool, with the mode passed to ffmpeg", async () => {
@@ -48,6 +48,17 @@ test("clean and measure through the tool, with the mode passed to ffmpeg", async
   assert.equal(measured.isError, undefined);
   assert.match(String(measured.content), /12\.30 s.*-27\.4 LUFS/);
   assert.equal(seen.at(-1)?.[4], "measure");
+});
+
+test("variant is exposed by the existing native tool and its values stay in argv", async () => {
+  const result = await tool.run({ action: "variant", input: "~/files/voice.wav", preset: "femsoft", pitchSemitones: 2.5 }, ctx);
+  assert.equal(result.isError, undefined);
+  assert.match(String(result.content), /require listening/);
+  assert.equal(seen.at(-1)?.[4], "variant");
+  const settings = JSON.parse(seen.at(-1)![7]);
+  assert.equal(settings.pitchSemitones, 2.5);
+  assert.equal(settings.preset, "femsoft");
+  assert.ok("error" in voicePrepArgs("variant", { input: "a.wav", pitchSemitones: "1;touch /tmp/injected" }));
 });
 
 test("failures surface as tool errors, bad actions refused", async () => {

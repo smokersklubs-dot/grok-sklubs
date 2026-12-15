@@ -1,19 +1,13 @@
 import { q } from "./db.js";
 import { routines, runs, type RoutineRecord } from "./routines.js";
-import { bots, rows, users } from "./store.js";
+import { bots, rows, users, type BotRecord } from "./store.js";
 import { emit } from "./bus.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { scrubHandoff } from "./agent/handoffscrub.js";
-import { localizeVars } from "./lang/index.js";
-import type { Locale } from "./shared.js";
-
-const FR: Record<string, string> = {
-  "Mission '{name}': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions.": "Mission « {name} » : échéance atteinte. Aucun nouveau cycle ne sera lancé. Consulte le dernier bilan et les actions non confirmées.",
-  "Mission '{name}': conversation reset. No new cycles will start.": "Mission « {name} » : discussion réinitialisée. Aucun nouveau cycle ne sera lancé.",
-  "- {comparison} ({currency}, currency minor units) : historical low {low} ; best last-observed price {latest}": "- {comparison} ({currency}, unités monétaires mineures) : minimum historique {low} ; meilleur dernier prix observé {latest}",
-  "Recorded offers (reported observations; recheck price and availability):": "Bilan des offres enregistrées (observations déclarées, disponibilité et prix à revérifier) :",
-  "More groups in the ledger.": "Autres groupes dans le registre.",
-};
+import { tr } from "./i18n.js";
+import type { Locale } from "./clientshared/locales.js";
+import type { Trigger } from "./agent/turn-request.js";
+import { isEngineRef } from "./agent/engine.js";
 
 /** A mission is metadata on an existing durable routine, not another scheduler.
  * Checkpoints remain private to the bot and its generation. They are reported
@@ -63,10 +57,9 @@ export function missionAdmission(r: RoutineRecord, at = Date.now()): boolean {
       const locale=users.localeOf(bot.userId);
       // After a reset, do not expose checkpoint data from the old generation.
       const digest=expired&&!reset?missionFinalDigest(r.id,m.generation,locale):"";
-      const notice=expired
-        ? "Mission '{name}': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions."
-        : "Mission '{name}': conversation reset. No new cycles will start.";
-      rows.append(bot, { kind:"notice", tone:"info", text: localizeVars(locale,notice,FR,{name:r.name})+digest });
+      rows.append(bot, { kind:"notice", tone:"info", text: (expired
+        ? tr(locale, "Mission '{name}': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions.", { name: r.name })
+        : tr(locale, "Mission '{name}': conversation reset. No new cycles will start.", { name: r.name }))+digest });
       emit(bot.userId,{type:"routines",botId:bot.id});
     }
     return false;
@@ -88,6 +81,35 @@ export function missionRunAllowed(botId: string, runId: string, at = Date.now(),
 }
 /** The previous cycle can still be running in an automatic continuation or waiting on an approval.
  * Do not let a fresh cron slot overlap either one. */
+/** The managed routine run a trigger belongs to (routine runId, or a system run's spend scope). */
+export function missionRunOfTrigger(t: Trigger): string | undefined {
+  return t.kind === "routine" ? t.runId : t.kind === "system" && t.spendScope?.startsWith("routine:") ? t.spendScope.slice(8) : undefined;
+}
+/** Attach the mission routine a system trigger's spend scope already names (enqueue-time). */
+export function withMissionRoutine<T extends Trigger>(t: T): T {
+  if (t.kind === "system" && t.spendScope?.startsWith("routine:") && !t.missionRoutine) {
+    const mission = missionIdOfRun(t.spendScope.slice(8));
+    if (mission) return { ...t, missionRoutine: mission };
+  }
+  return t;
+}
+/** Fence for delayed/recovered managed cycles: finishes the run record and reports skip when no longer allowed. */
+export function missionFenceSkip(botId: string, t: Trigger): boolean {
+  const missionRun = missionRunOfTrigger(t);
+  const expected = t.kind === "routine" || t.kind === "system" ? t.missionRoutine : undefined;
+  if (!((expected || missionRun) && (!missionRun || !missionRunAllowed(botId, missionRun, Date.now(), expected)))) return false;
+  if (missionRun && q.get("SELECT 1 FROM routine_runs WHERE id=? AND status='running'", missionRun))
+    runs.finish(missionRun, t.continuation === "restart_after_action" ? "error" : "skipped", "Mission stopped or expired before execution; inspect any earlier uncertain effects.");
+  return true;
+}
+/** Managed (recurring) missions on a direct CLI engine are not qualified for unattended external actions yet. */
+export function blockManagedMissionCli(bot: BotRecord, t: Trigger, thread: number): boolean {
+  const managedRun = missionRunOfTrigger(t);
+  if (!(managedRun && missionIdOfRun(managedRun) && isEngineRef(bot.model))) return false;
+  if (t.kind === "routine") runs.finish(managedRun, "skipped", "Managed mission requires a guarded API/local model until direct CLI tool authorization is qualified.");
+  rows.append(bot, { kind: "notice", tone: "warn", text: "Choose a guarded API/local model for this recurring mission in its existing model settings. Direct CLI execution is not yet qualified for unattended external actions." }, thread);
+  return true;
+}
 export function missionOutstanding(id:string):boolean {
   if(!missionRow(id)) return false;
   return !!q.get("SELECT 1 FROM routine_runs x JOIN routines r ON r.id=x.routine_id JOIN bot_queue b ON b.bot_id=r.bot_id WHERE r.id=? AND b.status IN ('pending','running','limited','held','deferred','review') AND CASE WHEN json_valid(b.trigger) THEN (json_extract(b.trigger,'$.runId')=x.id OR json_extract(b.trigger,'$.spendScope')='routine:'||x.id) ELSE 0 END LIMIT 1",id)
@@ -144,13 +166,11 @@ export function missionFinalDigest(id:string,generation:number,locale:Locale):st
   const lines=groups.slice(0,5).map(g=>{
     const best=bestFor(id,generation,g.comparison,g.currency);
     const low=best.historicalLow, latest=best.bestLatest;
-    return localizeVars(locale,"- {comparison} ({currency}, currency minor units) : historical low {low} ; best last-observed price {latest}",FR,{
-      comparison:g.comparison,currency:g.currency,
-      low:low?low.best_minor+" @ "+new Date(low.best_at).toISOString():"—",
-      latest:latest?latest.price_minor+" @ "+new Date(latest.observed_at).toISOString():"—",
-    });
+    return "- "+g.comparison+" ("+g.currency+", "+tr(locale, "currency minor units")+") : "+
+      tr(locale, "historical low ")+(low?low.best_minor+" @ "+new Date(low.best_at).toISOString():"—")+" ; "+
+      tr(locale, "best last-observed price ")+(latest?latest.price_minor+" @ "+new Date(latest.observed_at).toISOString():"—");
   });
-  return "\n"+localizeVars(locale,"Recorded offers (reported observations; recheck price and availability):",FR)+"\n"+lines.join("\n")+(groups.length>5?"\n"+localizeVars(locale,"More groups in the ledger.",FR):"");
+  return "\n"+tr(locale, "Recorded offers (reported observations; recheck price and availability):")+"\n"+lines.join("\n")+(groups.length>5?"\n"+tr(locale, "More groups in the ledger."):"");
 }
 export function recordMissionItem(botId:string,generation:number,runId:string,a:Record<string,unknown>,at=Date.now()) {
   const key=stableKey(a.key),kind=a.kind,state=a.state;

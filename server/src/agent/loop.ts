@@ -58,7 +58,7 @@ import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
-import { createGoal, goalAfterTurn, goalCommand, goalNote, refreshGoalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
+import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
@@ -216,7 +216,7 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
-import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
+import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
   trigger = tagMissionRun(trigger);
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
@@ -579,8 +579,6 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
   // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
-  const goalPromptTrigger = (t: Exclude<Trigger, { kind: "resume" }>): Exclude<Trigger, { kind: "resume" }> =>
-    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
   let engineFailed = "";
   let waitingForQuota = false;
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
@@ -645,7 +643,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -736,7 +734,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));

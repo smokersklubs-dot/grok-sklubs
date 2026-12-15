@@ -99,7 +99,7 @@ export function registerTranscribeRoute(api: Hono<Env>) {
       return no(429, "Too many dictations. Wait a minute and try again.", "rate_limited");
     if ((inFlight.get(user.id) ?? 0) >= 2) return no(429, "Too many dictations. Wait a minute and try again.", "rate_limited");
 
-    const stt = sttFor(owner, c.req.query("lang") || user.locale);
+    const stt = sttFor(owner, c.req.query("lang") || user.locale, botId);
     if (!stt) return no(409, "Speech recognition is not set up on the server. Turn it on in Settings → Voice.", "no_stt");
 
     inFlight.set(user.id, (inFlight.get(user.id) ?? 0) + 1);

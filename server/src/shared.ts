@@ -927,6 +927,7 @@ export type { PiperVoiceInfo, BotVoiceRow, FishBulkProposal } from "./voicetypes
 export interface KokoroVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; grade: string }
 /** One voice of the self-hosted OmniVoice (GET /voice/omnivoice/voices): a design preset (`design:<instruct>`) or an account clone (`clone:<id>`). */
 export interface OmniVoiceVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "design" | "clone" }
+export interface PocketVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "preset" | "clone" }
 /** One voice of Fish Audio's library as the picker shows it (GET /voice/fish/voices). */
 export interface FishVoice { id: string; title: string; description: string; languages: string[]; tags: string[]; likes: number; uses: number; author: string; licensed: boolean; visibility: string; state: string }
 /** What a call will use: "server" when speech-to-text and text-to-speech are both reachable, else "browser". */

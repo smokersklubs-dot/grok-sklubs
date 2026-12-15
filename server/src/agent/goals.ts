@@ -9,6 +9,7 @@ import { checkpoints } from "./spend.js";
 import type { BuiltinTool } from "./tools.js";
 import { enqueue, hostedHoldsBot, interrupt, isPaused, queuedBehind, runningThreads, tell } from "./loop.js";
 import { cleanCriteria, criteriaCard, criteriaOf, criteriaTool, endReview, recordEvidence, reviewOf, setCriteria, startReview } from "./goalcriteria.js";
+import type { Trigger } from "./turn-request.js";
 import { lt } from "./looptext.js";
 import { deliveryProofs } from "./receipt.js";
 import { fileRefs } from "./claims.js";
@@ -170,6 +171,11 @@ export function goalRoundPrompt(g: GoalPromptState, round: number): string {
  * briefs, inputs, paths, acceptance checks and owner notes after it. Those instructions
  * belong to this exact queue entry and must survive the refresh byte for byte.
  */
+/** Render a queued trigger's text with the goal round's fresh prompt (the durable queue entry itself is untouched). */
+export function goalPromptTrigger<T extends Exclude<Trigger, { kind: "resume" }>>(t: T, goalRound: GoalRecord | null): T {
+  return t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
+}
+
 export function refreshGoalRoundPrompt(text:string,g:GoalPromptState,round:number):string {
   const opening="<goal_round>\n",closing="\n</goal_round>";
   const end=text.startsWith(opening)?text.indexOf(closing,opening.length):-1;

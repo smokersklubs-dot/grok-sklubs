@@ -1,6 +1,7 @@
 /**
- * The voice module (modules/sklubot-voice, Kotlin, in both builds). Absent in unit tests and on iOS for now: calls are
- * then reported as unavailable. Events: native modules are event emitters since Expo SDK 52
+ * The voice module (modules/sklubot-voice). Android is available in both builds. The iOS Swift server adapter is
+ * disabled by default and requires a native non-store qualification build. An absent module means unavailable.
+ * Events: native modules are event emitters since Expo SDK 52
  * (https://docs.expo.dev/modules/module-api/#events, `addListener`).
  */
 import { requireOptionalNativeModule } from "expo";
@@ -17,6 +18,10 @@ export interface VoiceEvents {
 }
 
 export interface VoiceNative {
+  /** iOS-only native build flag. Never true in store/default builds. */
+  readonly iosPreviewEnabled?: boolean;
+  requestMicrophonePermission?(): Promise<"granted" | "denied" | "blocked">;
+  resumeAudio?(): void;
   begin(speaker: boolean, title: string, text: string, hangUp: string): void;
   end(): void;
   setSpeaker(on: boolean): void;

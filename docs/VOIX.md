@@ -5,7 +5,7 @@ Sklubot, leurs licences, la mémoire qu'elles prennent, et comment donner des vo
 
 ## Comment un bot reçoit sa voix
 
-1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro, OmniVoice ou une voix gratuite Piper) : c'est elle.
+1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro, Pocket TTS, OmniVoice laboratoire ou une voix gratuite Piper) : c'est elle.
 2. Sinon, **voix automatique gratuite** (`server/src/voice/autovoice.ts`) : une voix de **Kokoro** d'abord (meilleure
    qualité, quand le Kokoro du serveur répond), puis de **Piper**, différente pour chaque bot du compte :
    - **stable** : tirée de l'identifiant du bot (empreinte FNV-1a), les bots étant pris dans l'ordre de création, donc un
@@ -43,25 +43,14 @@ Internet). Veille : `SKLUBOT_KOKORO=0` (Kokoro seul) ou `SKLUBOT_VOICE_LOCAL=0` 
 dort au lieu de charger le modèle, et l'application n'utilise plus son adresse. `deploy/install.sh` et
 `deploy/update.sh` mettent `SKLUBOT_KOKORO=0` sous 3,5 Go de mémoire.
 
-## OmniVoice (en veille par défaut)
+## Outil vocal interne : profils personnels et conversation progressive
 
-Clonage et conception de voix zéro-shot (600+ langues) via notre sidecar `docker/omnivoice/` : moteur
-[k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice) (Apache-2.0), poids `k2-fsa/OmniVoice` intégrés à l'image
-au build (provenance et licence du tokenizer Boson Higgs Audio 2 dans `docker/omnivoice/NOTICE.md` ; l'app desktop
-AGPL « OmniVoice Studio » n'est pas utilisée, seuls les concepts — clone, design, doublage — sont repris).
-Choix par bot dans les réglages → Voix, onglet OmniVoice : voix « design » prédéfinies ou décrites à la main
-(`design:female, young adult, british accent` — attributs valides : gender, age dont `young adult`, pitch,
-`whisper`, accents anglais), et vos clones (`clone:<id>`) créés depuis un échantillon de 3–10 s (transcription
-optionnelle, reconnue automatiquement sinon), rattachés à votre compte et supprimables. Le même moteur sert les
-réponses lues à voix haute, les appels, les notes vocales et les voix off du studio vidéo (prise `studio-take`
-avec `provider: "omnivoice"`).
+Le moteur interne réutilise le sélecteur de voix des compagnons, les réglages, la session audio et le Centre
+d’évaluation. Son [dossier de réalisation](voice/INTERNAL-VOICE-ENGINE.md) contient les contrats, les étapes
+d’installation, les preuves et les points restant à qualifier. Le [plan complet](voice/INTERNAL-VOICE-MASTER-PLAN.md)
+décrit la création de plusieurs voix à partir d’un master personnel puis l’extension aux langues.
 
-**Latence CPU mesurée en labo** (VPS 12 cœurs, `num_step=16`, déc. 2026) : ≈ 15–25× le temps réel (≈ 58 s pour
-2,4 s d'audio). Le sidecar est donc **en veille par défaut** (`SKLUBOT_OMNIVOICE=0`) : activez-le
-(`SKLUBOT_OMNIVOICE=1`) sur une machine GPU ou très rapide, ou pointez Réglages → Voix (fournisseur OmniVoice,
-adresse) vers votre propre sidecar. Mémoire : modèle ≈ 2,4 Go + PyTorch CPU, plafond `OMNIVOICE_MEM_LIMIT`
-(6 Go par défaut) ; clones persistés dans le volume `sklubot_omnivoice_data`. Ne clone jamais la voix de quelqu'un
-sans son accord explicite.
+### Pocket TTS : candidat CPU avec clonage et flux natif
 
 ## Pocket TTS (actif par défaut)
 
@@ -84,13 +73,39 @@ Coût xAI mesuré au temps de session (0,08 $/min), écrit dans l’usage du com
 
 ## Préparation interne des voix (`voice_prep`)
 
-Un outil interne tourne dans l'ordinateur de chaque bot (ffmpeg de l'image desktop, même patron que les outils
-Office) : `voice_prep` nettoie un fichier audio (silences de tête/fin retirés, grondement coupé, loudnorm
-−16 LUFS, limiteur) en un nouveau WAV 24 kHz, ou mesure seulement ses niveaux (durée, LUFS) sans rien écrire.
-L'original n'est jamais touché. Usages : préparer l'échantillon d'un clone, égaliser une voix off du studio,
-contrôler le niveau d'une prise générée. Comme tout tour d'agent, il peut être lancé en arrière-plan (réglage
-ou routine) : le résultat attend dans les fichiers du bot. Le sidecar OmniVoice applique la même chaîne à chaque
-référence de clone dès sa création.
+Le code Pocket TTS est MIT et les poids officiels sont CC-BY-4.0, avec attribution et conditions d’accès :
+[dépôt](https://github.com/kyutai-labs/pocket-tts), [fiche modèle](https://huggingface.co/kyutai/pocket-tts).
+Les poids ne sont ni inclus ni téléchargés automatiquement. Voir `docker/pocket/NOTICE.md`.
+Profil Compose `pocket`, désactivé par défaut ; secret interne et modèle local requis. L’adresse et le secret
+appartiennent à la configuration serveur, jamais aux champs URL/clé de compte du sélecteur.
+
+Dans Réglages du compagnon → Voix → Pocket TTS : importer une référence de 2 à 30 secondes (10 Mio maximum),
+saisir le nom et la transcription, confirmer les droits, puis créer, écouter et choisir le profil. Le worker
+conserve le master, son empreinte et les dérivés dans un volume privé ; aucune voix personnelle n’est publiée
+sur GitHub. La suppression retire le profil privé et efface les choix du propriétaire qui le désignaient.
+
+### OmniVoice : laboratoire non commercial désactivé
+
+Le code [OmniVoice](https://github.com/k2-fsa/OmniVoice) est Apache-2.0, mais la
+[fiche des poids](https://huggingface.co/k2-fsa/OmniVoice#license) indique **CC-BY-NC**. Il ne constitue donc
+pas le moteur retenu pour vendre ce service. Le tokenizer possède également ses conditions propres ; voir
+`docker/omnivoice/NOTICE.md`. Aucun code de l’application AGPL « OmniVoice Studio » n’a été repris.
+
+Le laboratoire demande `SKLUBOT_OMNIVOICE=1`, `SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB=1`, une clé interne
+et des poids locaux montés en lecture seule. Il est CPU et renvoie un WAV **après génération complète**.
+L’installer sur un hôte GPU ne le rend pas automatiquement accéléré. Sa transcription de référence est
+obligatoire : aucun Whisper implicite ni téléchargement de modèle. Ses presets par description ne constituent
+pas une conversion garantie du timbre personnel en voix masculine ou féminine. Les performances réelles sont
+à mesurer sur l’installation visée ; les anciennes estimations CPU ne sont pas une preuve de réception.
+
+### Préparation et variantes (`voice_prep`)
+
+L’outil natif travaille dans l’ordinateur Linux du compagnon. `clean` prépare un nouveau WAV 24 kHz ; `measure`
+rapporte les niveaux ; `variant` prépare des candidats avec hauteur, résonance et tempo bornés. Six profils
+sont proposés pour l’audition, pas certifiés comme identités naturelles. Le filtre Rubber Band est requis pour
+les variantes ; son absence produit une erreur explicite. Aucun original n’est écrasé et un manifeste privé
+relie source, réglages, versions et résultat. Les sorties doivent être écoutées avant de servir de référence
+au clonage. Voir le dossier technique et les tests FFmpeg synthétiques.
 
 ## Voix gratuites livrées (Piper, `docker/piper`)
 
@@ -241,3 +256,19 @@ Pendant un appel, si ton ordinateur a plusieurs micros, un menu « Micro de l'ap
 ## Étiquette « généré par IA » sur les voix de synthèse (29/11/2026)
 
 Une note vocale du bot (`voice_note_send`) et une prise VoiceStudio portent la mention « généré par IA » dans leurs métadonnées (WAV : blocs `_PMX` et `LIST/INFO` ; MP3 : étiquette ID3) et, dans le chat, la ligne « 🔊 Voix générée par IA » sous le lecteur. Une étiquette déjà présente n'est jamais effacée (`server/src/aiaudio.ts`).
+
+## Candidat streaming et qualification française (14/12/2026)
+
+Les appels du pipeline serveur peuvent consommer le PCM progressif d'ElevenLabs et de Kokoro sous forme de courts WAV
+autonomes. Les notes/prévisualisations et les autres fournisseurs conservent leur chemin fichier. La file native attend
+les acquittements de lecture, borne les octets en attente et annule les morceaux d'une réponse interrompue ; le lecteur
+Web décode dans l'ordre et conserve un seul sous-titre par phrase. Cela ne constitue pas une mesure de latence d'un
+fournisseur réel ni une validation acoustique.
+
+- [Protocole français et sélection des voix sans redevance](voice/FR-VOICE-QUALIFICATION.md) : corpus de 30 textes,
+  mesures acoustiques, traces Web facultatives, licences, distinction sélection/référence/fine-tuning. Aucun résultat
+  français ni entraînement n'est déclaré exécuté par ce protocole.
+- [Parcours iPhone natif](../mobile/modules/sklubot-voice/IOS-QUALIFICATION.md) : adaptateur Apple de qualification,
+  désactivé par défaut et dans les builds store ; compilation Swift et recette sur iPhone exigées avant ouverture.
+
+Conserver le choix définitif des modèles, le budget de calcul et les tarifs de vente ouverts jusqu'aux mesures réelles.

@@ -1,0 +1,178 @@
+/**
+ * The workflow runner: executes a saved workflow graph for real and keeps a step-by-step run log.
+ *
+ * It extends the deterministic JSON evaluation of workflow-routine-data.ts (same node semantics: trigger input,
+ * conditions with VRAI/FAUX branches, select / filter / map / merge operations, report) with the « Appel à un service »
+ * HTTP block (workflow-http.ts), and is started by:
+ *  - the owner's « Exécuter maintenant » (manual, from the studio);
+ *  - a native routine in « workflow » mode (automations.ts → workflow-routine-runtime.ts): schedule, web address
+ *    (webhook, the call's data become the trigger's input) or internal event (its data become the input).
+ * Agent and human-approval blocks are not run here: they go through a chantier (workflow-chantier-proposal.ts), so the
+ * runner refuses a graph that contains them, before doing anything.
+ *
+ * Limits: 50 blocks, 20 HTTP blocks, 5 minutes per run, 512 KB of data in flight; the run stops at the first failing
+ * block (a block marked « continuer en cas d'échec » passes its error answer on instead).
+ * The log keeps, per block: status, duration, tries, and a short preview of what it produced, with the saved keys and
+ * anything that looks like a secret masked. Owner-scoped; the last 50 runs per workflow are kept.
+ */
+import { createHash } from "node:crypto";
+import { q } from "./db.js";
+import { maskSecrets } from "./shared.js";
+import { newId, now } from "./store.js";
+import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
+import { boundedJson, evaluateWorkflowData, type Json } from "./workflow-data.js";
+import { runHttpBlock, type HttpAttempt } from "./workflow-http.js";
+
+q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
+ id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ draft_id TEXT NOT NULL, revision INTEGER NOT NULL, source TEXT NOT NULL, status TEXT NOT NULL,
+ started_at INTEGER NOT NULL, ended_at INTEGER, steps TEXT NOT NULL DEFAULT '[]', result TEXT, error TEXT NOT NULL DEFAULT '',
+ result_sha256 TEXT, routine_run_id TEXT)`);
+q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id, draft_id, started_at)");
+
+export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
+export type RunSource = (typeof RUN_SOURCES)[number];
+export const RUN_LIMITS = { nodes: 50, http: 20, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string }
+export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
+
+const PREVIEW = 4000;
+const fail = (m: string): never => { throw new Error(m); };
+const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const LOCAL_OPS = ["select", "filter", "map", "merge", "condition"];
+
+/** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
+export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: Map<string, { yes: string; no: string }> } {
+  const v = validateWorkflowDraft(draft);
+  if (!v.ok) fail(`Workflow invalide : ${v.errors.join(" ; ")}`);
+  if (draft.nodes.length > RUN_LIMITS.nodes) fail(`Un workflow exécuté directement compte ${RUN_LIMITS.nodes} blocs au plus.`);
+  const routes = new Map<string, { yes: string; no: string }>();
+  let http = 0;
+  for (const n of draft.nodes) {
+    if (n.kind === "agent" || n.kind === "approval") fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
+    if (n.kind === "condition") {
+      if (!has(n.config, "test")) fail(`La condition « ${n.label} » n'a pas de test.`);
+      if (has(n.config, "branches")) {
+        const b = n.config!.branches as Record<string, unknown> | null;
+        const targets = draft.edges.filter((e) => e.source === n.id).map((e) => e.target);
+        if (!b || typeof b !== "object" || typeof b.yes !== "string" || typeof b.no !== "string" || b.yes === b.no || targets.length !== 2 || !targets.includes(b.yes) || !targets.includes(b.no))
+          fail(`La condition « ${n.label} » doit relier une sortie VRAI et une sortie FAUX.`);
+        routes.set(n.id, { yes: b!.yes as string, no: b!.no as string });
+      }
+    }
+    if (n.kind === "action") {
+      const op = n.config?.operation as Record<string, unknown> | undefined;
+      if (!op || typeof op !== "object" || Array.isArray(op)) fail(`Le bloc « ${n.label} » n'a pas d'opération : choisis un traitement ou un appel à un service.`);
+      if (op!.kind === "http") http++;
+      else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
+    }
+  }
+  if (http > RUN_LIMITS.http) fail(`Au plus ${RUN_LIMITS.http} appels à un service par workflow.`);
+  return { order: v.order, routes };
+}
+
+function preview(value: Json, secrets: string[]): string {
+  let s = JSON.stringify(value) ?? "null";
+  for (const secret of secrets) if (secret) s = s.split(secret).join("•••");
+  s = maskSecrets(s, "•••").text;
+  return s.length > PREVIEW ? s.slice(0, PREVIEW) + "…" : s;
+}
+const sha = (v: Json) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+
+export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof runHttpBlock>[4]; deadlineMs?: number }
+
+/** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
+export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
+  assertWorkflowOwner(draft, ownerId);
+  const { order, routes } = checkRunnable(draft);
+  const id = newId("wrun");
+  const startedAt = now();
+  q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
+    id, ownerId, draft.id, opts.revision, opts.source, startedAt, opts.routineRunId ?? null);
+  const byId = new Map(draft.nodes.map((n) => [n.id, n]));
+  const parents = new Map(draft.nodes.map((n) => [n.id, [] as string[]]));
+  for (const e of draft.edges) parents.get(e.target)!.push(e.source);
+  const sinks = new Set(draft.nodes.filter((n) => !draft.edges.some((e) => e.source === n.id)).map((n) => n.id));
+  const results = new Map<string, Json>();
+  const choices = new Map<string, string>();
+  const steps: RunStep[] = [];
+  const secrets: string[] = [];
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), opts.deadlineMs ?? RUN_LIMITS.ms);
+  let total = 0;
+  let error = "";
+  try {
+    for (const nodeId of order) {
+      const node = byId.get(nodeId)!;
+      const incoming = [...parents.get(nodeId)!].sort();
+      const active = incoming.filter((p) => results.has(p) && (!choices.has(p) || choices.get(p) === nodeId));
+      if (error || (incoming.length && !active.length)) { steps.push({ nodeId, label: node.label, kind: node.kind, status: "skipped", startedAt: now(), ms: 0 }); continue; }
+      const inputs = active.map((p) => results.get(p)!);
+      const t0 = now();
+      const step: RunStep = { nodeId, label: node.label, kind: node.kind, status: "ok", startedAt: t0, ms: 0 };
+      try {
+        if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
+        const value = await runNode(node, inputs, opts, ownerId, routes, choices, deadline.signal, step, secrets);
+        total += Buffer.byteLength(JSON.stringify(value));
+        if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
+        results.set(nodeId, value);
+        step.output = step.output ? `${step.output} · ${preview(value, secrets)}` : preview(value, secrets);
+      } catch (err) {
+        step.status = "error";
+        step.error = preview((err as Error).message || "Échec du bloc.", secrets).replace(/^"|"$/g, "");
+        error = `${node.label} : ${step.error}`;
+      }
+      step.ms = now() - t0;
+      steps.push(step);
+    }
+  } finally { clearTimeout(timer); }
+  const reached = [...sinks].filter((s) => results.has(s));
+  const result: Json = !error ? (reached.length === 1 ? results.get(reached[0]!)! : Object.fromEntries(reached.map((s) => [byId.get(s)!.label, results.get(s)!]))) : null;
+  const status = error ? "error" : "ok";
+  const resultText = error ? null : preview(result, secrets);
+  const resultSha = error ? null : sha(result);
+  q.run("UPDATE workflow_runs SET status = ?, ended_at = ?, steps = ?, result = ?, error = ?, result_sha256 = ? WHERE id = ?",
+    status, now(), JSON.stringify(steps), resultText, error.slice(0, 600), resultSha, id);
+  // Keep the last runs of this workflow only.
+  q.run(`DELETE FROM workflow_runs WHERE owner_id = ? AND draft_id = ? AND id NOT IN (
+    SELECT id FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ${RUN_LIMITS.keep})`, ownerId, draft.id, ownerId, draft.id);
+  return workflowRuns.get(ownerId, id)!;
+}
+
+async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, ownerId: string, routes: Map<string, { yes: string; no: string }>, choices: Map<string, string>, signal: AbortSignal, step: RunStep, secrets: string[]): Promise<Json> {
+  if (node.kind === "trigger") {
+    if (opts.input !== undefined) return boundedJson(opts.input);
+    return has(node.config, "input") ? boundedJson(node.config!.input) : {};
+  }
+  if (inputs.length === 0) fail("Ce bloc ne reçoit aucune donnée.");
+  const single = () => { if (inputs.length !== 1) fail("Ce bloc reçoit plusieurs entrées : ajoute un bloc « Fusionner » avant lui."); return inputs[0]!; };
+  if (node.kind === "condition") {
+    const value = single();
+    const verdict = evaluateWorkflowData(value, { kind: "condition", test: node.config!.test });
+    const route = routes.get(node.id);
+    if (route) { choices.set(node.id, verdict === true ? route.yes : route.no); step.output = verdict === true ? "Branche VRAI" : "Branche FAUX"; return value; }
+    return verdict;
+  }
+  if (node.kind === "action") {
+    const op = node.config!.operation as Record<string, unknown>;
+    if (op.kind === "http") {
+      const out = await runHttpBlock(ownerId, op, single(), signal, opts.fetcher);
+      secrets.push(...out.secrets);
+      step.attempts = out.attempts;
+      if (out.failed) fail(out.failed);
+      return out.output;
+    }
+    if (op.kind === "merge" && inputs.length > 1) return evaluateWorkflowData(inputs, op);
+    return evaluateWorkflowData(single(), op);
+  }
+  if (node.kind === "report") return inputs.length === 1 ? inputs[0]! : inputs;
+  return fail("Bloc non pris en charge.");
+}
+
+type Row = { id: string; draft_id: string; revision: number; source: RunSource; status: WorkflowRun["status"]; started_at: number; ended_at: number | null; steps: string; result: string | null; error: string; result_sha256: string | null };
+const toRun = (r: Row): WorkflowRun => ({ id: r.id, draftId: r.draft_id, revision: r.revision, source: r.source, status: r.status, startedAt: r.started_at, endedAt: r.ended_at ?? null, steps: JSON.parse(r.steps) as RunStep[], result: r.result, error: r.error, resultSha256: r.result_sha256 });
+export const workflowRuns = {
+  list: (ownerId: string, draftId: string, limit = 20): WorkflowRun[] => q.all<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ?", ownerId, draftId, Math.min(50, Math.max(1, limit))).map(toRun),
+  get: (ownerId: string, id: string): WorkflowRun | null => { const r = q.get<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, id); return r ? toRun(r) : null; },
+  byRoutineRun: (ownerId: string, routineRunId: string): WorkflowRun | null => { const r = q.get<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND routine_run_id = ?", ownerId, routineRunId); return r ? toRun(r) : null; },
+};
