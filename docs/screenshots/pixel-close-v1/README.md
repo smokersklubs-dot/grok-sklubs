@@ -115,3 +115,5 @@ dans l'outil, et de coder le tout.
   check-contrast, check-palette, apps-knowledge, ui-controls, work-demo-ui, settings-recovery, usage-keys-responsive,
   companion-accent : 89/89 réussis, 0 ignoré.
 - Parcours réel « Nouvelle création » (navigateur, 1320 et 390 px) : création enregistrée puis page ouverte.
+- `check:responsive` (après la troisième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+- `npm run typecheck` (server + web) : 0 erreur ; `npm run build` : réussi ; `check:size` : 2/2.
