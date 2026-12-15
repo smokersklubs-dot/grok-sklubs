@@ -482,10 +482,13 @@ export function ConnectorsSection() {
 /* ---------- Usage ---------- */
 
 /** Share used of each subscription's 5-hour and 7-day windows, as last reported by the provider's tool. */
-function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
+function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsage[]; accounts?: NonNullable<UsageSummary["subscriptionAccounts"]> }) {
   const t = useT();
+  // Legacy token totals remain available; never repeat an account-attributed gauge as a second subscription.
+  const attributed = new Set(accounts.map(a => a.engine));
+  const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null, ...(attributed.has(s.engine) ? {fiveHour:null,sevenDay:null,resetsAt:null} : {})}))];
   const meter = (label: string, value: number | null) => {
-    const percent = value === null ? null : Math.max(0, Math.min(100, Math.round(value * 100)));
+    const percent = value === null ? null : Math.max(0, Math.round(value * 100));
     return (
       <div className="meter-box">
         <div className="meter-head">
@@ -493,7 +496,7 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
           <span className={percent === null ? "muted small" : ""}>{percent === null ? t("usage.notReported") : `${percent} %`}</span>
         </div>
         {percent !== null && (
-          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}><span style={{ width: `${percent}%` }} /></div>
+          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,percent)} aria-valuetext={percent+" %"} aria-label={label}><span style={{ width: `${Math.min(100,percent)}%` }} /></div>
         )}
       </div>
     );
@@ -503,12 +506,15 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
       <h3 className="pane-heading">{t("usage.subscriptions")}</h3>
       <p className="muted small">{t("usage.subIntro")}</p>
       <div className="sub-usage">
-        {subs.map((s) => (
-          <div key={s.engine} className="sub-usage-card">
+        {entries.map((s) => (
+          <div key={s.engine + ":" + (s.accountId ?? "legacy")} className="sub-usage-card">
             <div className="sub-usage-head">
               <span className="choice-title">{ENGINE_BRAND[s.engine]} <span className="muted small">· {ENGINE_TOOL[s.engine]}</span></span>
               {s.at > 0 && <span className="muted small">{t("usage.subAt", { when: relTime(s.at) })}</span>}
             </div>
+            <p className="field-hint">{s.accountId
+              ? t("usage.subAttributed") + " · #" + s.accountId.slice(0,8) + (s.plan ? " · " + s.plan : "")
+              : t("usage.subLegacy")}</p>
             {(s.turns ?? 0) > 0 && <p className="field-hint">{t("usage.subTokens", { turns: compactNumber(s.turns ?? 0), input: compactNumber(s.inputTokens ?? 0), output: compactNumber(s.outputTokens ?? 0) })}</p>}
             {meter(t("usage.fiveHour"), s.fiveHour)}
             {meter(t("usage.sevenDay"), s.sevenDay)}
@@ -613,7 +619,7 @@ function UsageSection() {
           )}
           <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
           <UsageCapsBlock /><ComputerHoursBlock />
-          {(usage.subscriptions ?? []).length > 0 && <SubscriptionUsageBlock subs={usage.subscriptions} />}
+          {((usage.subscriptions ?? []).length > 0 || (usage.subscriptionAccounts ?? []).length > 0) && <SubscriptionUsageBlock subs={usage.subscriptions ?? []} accounts={usage.subscriptionAccounts} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
           {usage.byBot.length === 0 ? (
             <p className="muted small">{t("usage.none")}</p>

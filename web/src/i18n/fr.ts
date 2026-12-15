@@ -3084,6 +3084,11 @@ export const fr: Dict = {
   "usage.notReported": "non communiqué",
   "usage.resets": "Réinitialisation : {when}",
   "usage.subAt": "mis à jour {when}",
+  "usage.subAttributed": "Dernier relevé attribué",
+  "usage.subUnconfirmed": "Compte ou quota non confirmé",
+  "usage.subCheckAccount": "Vérifier le compte actif",
+  "usage.subCheckedAccount": "Compte #{account} vérifié à {when}",
+  "usage.subLegacy": "Historique agrégé par fournisseur — non attribué",
 
   // Threads, reactions, video, demonstrations
   "tools.video.label": "Vidéo",
@@ -10974,3 +10979,4 @@ export const fr: Dict = {
   "agenda.day.sat": "Sam.",
   "agenda.day.sun": "Dim.",
 };
+
