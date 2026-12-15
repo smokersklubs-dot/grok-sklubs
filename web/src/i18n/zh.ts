@@ -704,6 +704,7 @@ export const zh: PartialDict = {
   "composer.endCall": "结束语音聊天",
   "composer.voiceUnsupported": "这个浏览器不支持语音聊天",
   "composer.micFailed": "无法打开麦克风。",
+  "composer.pttHint": "按住右 Ctrl 说话",
   "composer.micUnsupported": "这个浏览器不支持听写",
   "composer.micStop": "停止听写（Esc 取消）",
   "composer.micTranscribing": "转写中…",

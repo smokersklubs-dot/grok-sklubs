@@ -713,6 +713,7 @@ export const es: PartialDict = {
   "composer.endCall": "Terminar el chat de voz",
   "composer.voiceUnsupported": "Este navegador no admite el chat de voz",
   "composer.micFailed": "No se ha podido activar el micrófono.",
+  "composer.pttHint": "Mantén Ctrl derecho para hablar",
   "composer.micUnsupported": "Este navegador no admite el dictado",
   "composer.micStop": "Dejar de dictar (Esc cancela)",
   "composer.micTranscribing": "Transcribiendo…",

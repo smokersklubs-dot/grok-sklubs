@@ -1704,6 +1704,7 @@ export const fr: Dict = {
   "composer.endCall": "Terminer l’appel vocal",
   "composer.voiceUnsupported": "Ce navigateur ne permet pas les appels vocaux",
   "composer.micFailed": "Impossible d’activer le micro.",
+  "composer.pttHint": "Maintenir Ctrl droit pour parler",
   "composer.micUnsupported": "Ce navigateur ne permet pas la dictée",
   "composer.micStop": "Arrêter la dictée (Échap pour annuler)",
   "composer.micTranscribing": "Transcription…",
