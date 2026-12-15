@@ -1,12 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { activeFilters, CREATION_KIND_ICON, filterCreations, fileSource, NO_CREATION_FILTER, PERIODS, type CreationFilter, type Period } from "../lib/missionView";
-import { useCreationList, useMissionList } from "../lib/useWorkData";
+import { useCreationCatalogue, useMissionList } from "../lib/useWorkData";
 import { openCreation, useWorkRoute } from "../lib/workRoute";
 import { relTime } from "../lib/format";
 import type { CreationKind, CreationStatus, CreationSummary } from "../types";
 import { CREATION_KINDS, CREATION_STATUSES } from "../../../server/src/missiontypes";
+import { ArtifactStart } from "./ArtifactStart";
+import { SharedArtifacts } from "./SharedArtifacts";
+import { mayLeaveAllArtifacts } from "../lib/reactArtifact";
 import { CreationPage } from "./CreationPage";
 import { DestinationHeader } from "./DestinationNav";
 import { LiveDocsView } from "./LiveDocs";
@@ -35,30 +38,48 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
   const online = useStore((s) => s.online);
-  const list = useCreationList();
   const missions = useMissionList();
   const [filter, setFilter] = useState<CreationFilter>(NO_CREATION_FILTER);
+  const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(filter.q.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [filter.q]);
+  const list = useCreationCatalogue({
+    botId: filter.botId ?? undefined, kind: filter.kind ?? undefined,
+    missionId: filter.missionId ?? undefined, status: filter.status ?? undefined,
+    period: filter.period, q: search, offset, limit: 100,
+  });
   const now = useTick(60_000);
-  const all = list.data ?? [];
-  const shown = useMemo(() => filterCreations(all, filter, now), [all, filter, now]);
-  const set = (p: Partial<CreationFilter>) => setFilter((f) => ({ ...f, ...p }));
-  const botIds = [...new Set(all.map((c) => c.botId))];
-  const missionIds = new Set(all.map((c) => c.missionId).filter(Boolean));
+  const result = list.data;
+  const all = result?.creations ?? [];
+  const stats = result?.stats;
+  const total = stats?.total ?? all.length;
+  // Older servers and development fixtures supply only the array.
+  const shown = stats ? all : filterCreations(all, filter, now);
+  const set = (p: Partial<CreationFilter>) => {
+    setOffset(0);
+    setFilter((f) => ({ ...f, ...p }));
+  };
+  const botIds = result?.botIds ?? [...new Set(all.map((c) => c.botId))];
+  const missionIds = new Set(result?.missionIds ?? all.map((c) => c.missionId).filter(Boolean));
   const missionOptions = (missions.data ?? []).filter((m) => missionIds.has(m.id)).map((m) => ({ value: m.id, label: m.title }));
 
   return (
     <section className="main dest-page work-view creations-view" aria-labelledby="creations-title">
       <DestinationHeader titleId="creations-title" title={t("dest.creations")} badge={t("creations.badge")} lead={t("creations.lead")} actions={<>
         <IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />
-        <button type="button" className="btn" onClick={onDocs}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
+        <ArtifactStart onDocs={onDocs} />
       </>} />
       <div className="dest-body">
         <OwnerKpis items={[
-          { icon: "layers", label: t("dest.creations"), value: list.data ? all.length : null, tone: "violet" },
-          { icon: "edit", label: t("creation.status.draft"), value: list.data ? all.filter((c) => c.status === "draft").length : null, tone: "warn", onClick: () => set({ status: "draft" }) },
-          { icon: "eye", label: t("creation.status.review"), value: list.data ? all.filter((c) => c.status === "review").length : null, tone: "violet", onClick: () => set({ status: "review" }) },
-          { icon: "check", label: t("creation.status.published"), value: list.data ? all.filter((c) => c.status === "published" || c.status === "approved").length : null, tone: "ok", onClick: () => set({ status: "published" }) },
+          { icon: "layers", label: t("dest.creations"), value: list.data ? total : null, tone: "violet" },
+          { icon: "edit", label: t("creation.status.draft"), value: list.data ? stats?.draft ?? all.filter((c) => c.status === "draft").length : null, tone: "warn", onClick: () => set({ status: "draft" }) },
+          { icon: "eye", label: t("creation.status.review"), value: list.data ? stats?.review ?? all.filter((c) => c.status === "review").length : null, tone: "violet", onClick: () => set({ status: "review" }) },
+          { icon: "check", label: t("creation.status.published"), value: list.data ? stats?.published ?? all.filter((c) => c.status === "published" || c.status === "approved").length : null, tone: "ok", onClick: () => set({ status: "published" }) },
         ]} />
+        <SharedArtifacts />
         <div className="work-toolbar">
           <div className="work-filters">
             <SearchField value={filter.q} onChange={(q) => set({ q })} label={t("creations.search")} />
@@ -67,26 +88,33 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
             <FilterSelect label={t("creations.filter.kind")} value={filter.kind ?? ""} options={CREATION_KINDS.map((k) => ({ value: k, label: t(`creation.kind.${k}` as Key) }))} onChange={(v) => set({ kind: (v || null) as CreationKind | null })} />
             <FilterSelect label={t("creations.filter.status")} value={filter.status ?? ""} options={CREATION_STATUSES.map((s) => ({ value: s, label: t(`creation.status.${s}` as Key) }))} onChange={(v) => set({ status: (v || null) as CreationStatus | null })} />
             <FilterSelect label={t("creations.filter.date")} value={filter.period === "all" ? "" : filter.period} options={PERIODS.filter((p) => p !== "all").map((p) => ({ value: p, label: t(`creations.period.${p}` as Key) }))} onChange={(v) => set({ period: (v || "all") as Period })} />
-            {activeFilters(filter) > 0 && <button type="button" className="btn btn-small btn-ghost" onClick={() => setFilter(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>}
+            {activeFilters(filter) > 0 && <button type="button" className="btn btn-small btn-ghost" onClick={() => set(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>}
           </div>
         </div>
 
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={16} /><span>{list.loadedAt ? t("home.offlineSince", { time: relTime(list.loadedAt, now) }) : t("home.offline")}</span></p>}
         {list.error && <div className="home-error"><ErrorNote>{list.error}</ErrorNote><button type="button" className="btn btn-small" onClick={list.reload}>{t("cap.action.retry")}</button></div>}
         {list.loading && !list.data && <Loading label={t("creations.loading")} />}
-        {list.data && all.length === 0 && (
+        {list.data && total === 0 && (
           <div className="work-empty">
             <Empty icon="layers" title={t("creations.emptyTitle")}>{t("creations.emptyText")}</Empty>
             <button type="button" className="btn btn-small btn-ghost" onClick={onDocs}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
           </div>
         )}
-        {list.data && all.length > 0 && shown.length === 0 && (
+        {list.data && total > 0 && shown.length === 0 && offset === 0 && (
           <div className="work-empty">
             <Empty icon="search" title={t("creations.noMatch")}>{t("work.noMatchText")}</Empty>
-            <button type="button" className="btn btn-small btn-ghost" onClick={() => setFilter(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>
+            <button type="button" className="btn btn-small btn-ghost" onClick={() => set(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>
           </div>
         )}
         {shown.length > 0 && <ul className="creation-grid" aria-label={t("dest.creations")}>{shown.map((c) => <li key={c.id}><CreationCard c={c} now={now} missionTitle={missions.data?.find((m) => m.id === c.missionId)?.title} /></li>)}</ul>}
+        {result && (offset > 0 || result.matches > result.limit) && (
+          <div className="work-toolbar">
+            <button type="button" className="btn btn-small" disabled={list.loading || !offset} onClick={() => setOffset(Math.max(0, offset - result.limit))}>{t("find.prev")}</button>
+            <span className="muted small" role="status">{shown.length ? offset + 1 : 0}–{shown.length ? offset + shown.length : 0} / {result.matches}</span>
+            <button type="button" className="btn btn-small" disabled={list.loading || offset + result.limit >= result.matches} onClick={() => setOffset(offset + result.limit)}>{t("find.next")}</button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -112,8 +140,17 @@ function CreationThumb({ c }: { c: CreationSummary }) {
 
 export function CreationCard({ c, now, missionTitle }: { c: CreationSummary; now: number; missionTitle?: string }) {
   const t = useT();
+  const account = useStore((s) => s.user?.id);
+  const open = () => {
+    if (!c.workshopToken) return openCreation(c.id);
+    const s = useStore.getState();
+    if (s.user?.id !== account || !s.bots[c.botId]) return;
+    if (s.selectedId !== c.botId && !mayLeaveAllArtifacts(open)) return;
+    s.selectBot(c.botId);
+    if (useStore.getState().selectedId === c.botId) s.showArtifact({ token: c.workshopToken, botId: c.botId, title: c.title });
+  };
   return (
-    <button type="button" className="work-card creation-card" onClick={() => openCreation(c.id)} data-creation={c.id}>
+    <button type="button" className="work-card creation-card" onClick={open} data-creation={c.id}>
       <CreationThumb c={c} />
       <span className="creation-card-body">
         <span className="work-card-title">{c.title}</span>

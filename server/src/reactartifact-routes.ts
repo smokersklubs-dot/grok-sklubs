@@ -6,6 +6,35 @@ import { checkReactArtifactDraft, readReactProject, saveReactArtifact } from "./
 import { ReactArtifactError } from "./reactartifact-compiler.js";
 
 export function registerReactArtifactRoutes(api: Hono<any>) {
+  // The client supplies its selected portable starter. Only the server chooses its path,
+  // account and visibility. Use the same compiler, build budget and history as chat.
+  api.post("/bots/:id/artifacts/starter", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const user = c.get("user") as UserRecord;
+    const bot = bots.byId(c.req.param("id"));
+    if (!bot || bot.userId !== user.id || bot.kind !== "agent" || bot.hidden) return c.json({ error: "Agent not found." }, 404);
+    try {
+      const body = await readDraftCheckBody(c.req.raw);
+      if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 2 ||
+          !("project" in body) || !("title" in body) || typeof body.title !== "string" || !body.title.trim() || body.title.length > 120) {
+        return c.json({ error: "Provide a starter project and title." }, 400);
+      }
+      const result = await saveReactArtifact({ project: body.project, title: body.title }, {
+        user, bot, signal: c.req.raw.signal,
+        beforePublish() {
+          const latest = bots.byId(bot.id);
+          if (!latest || latest.hidden || latest.kind !== "agent" || latest.userId !== user.id || latest.generation !== bot.generation) {
+            throw new ReactArtifactError("Agent changed. Reload before creating an artifact.", 409);
+          }
+        },
+      });
+      audit(user.id, "account", "Created private React artifact from starter", bot.id);
+      return c.json({ token: result.token, versionId: result.versionId }, 201);
+    } catch (error) {
+      if (error instanceof ReactArtifactError) return c.json({ error: error.message, diagnostics: error.diagnostics }, error.status);
+      throw error;
+    }
+  });
   api.get("/pages/:token/react-project", (c) => {
     const user = c.get("user") as UserRecord;
     const page = pages.byToken(c.req.param("token"), config.publicUrl);

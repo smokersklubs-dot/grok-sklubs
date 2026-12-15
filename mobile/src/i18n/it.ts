@@ -2,6 +2,20 @@ import type { Key } from "./fr";
 
 /** Testi in italiano (dare del tu, come in francese). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Partial<Record<Key, string>> = {
+  "artifact.open": "Apri artefatto",
+  "artifact.library": "Artefatti",
+  "artifact.preview": "Anteprima interattiva",
+  "artifact.hint": "Non condividere il link temporaneo. Apri l’artefatto sul sito per usare gli strumenti connessi.",
+  "artifact.request": "Cosa vuoi modificare?",
+  "artifact.sent": "Richiesta inviata alla conversazione.",
+  "artifact.restore": "Ripristina questa versione",
+  "artifact.confirm": "Verrà creata una nuova versione. Se hai condiviso l’artefatto, chi ha il link vedrà le modifiche.",
+  "artifact.discard": "Eliminare la bozza?",
+  "artifact.reload": "L’artefatto è cambiato. Aggiorna le versioni.",
+  "artifact.code": "Modifica codice React",
+  "artifact.check": "Verifica bozza",
+  "artifact.checked": "Compilazione riuscita",
+  "artifact.save": "Salva una versione",
   "notify.voice.title": "Annunci vocali",
   "notify.voice.hint": "Legge un breve messaggio con la voce del dispositivo, solo quando SKLUBOT è aperto. Nessun dettaglio privato.",
   "notify.voice.generic": "Hai una nuova attività in SKLUBOT.",

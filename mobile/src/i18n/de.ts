@@ -2,6 +2,20 @@ import type { Key } from "./fr";
 
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Partial<Record<Key, string>> = {
+  "artifact.open": "Artefakt öffnen",
+  "artifact.library": "Artefakte",
+  "artifact.preview": "Interaktive Vorschau",
+  "artifact.hint": "Halte den temporären Link privat. Öffne das Artefakt auf der Website, um verbundene Tools zu nutzen.",
+  "artifact.request": "Was möchtest du ändern?",
+  "artifact.sent": "Anfrage im Chat gesendet.",
+  "artifact.restore": "Diese Version wiederherstellen",
+  "artifact.confirm": "Eine neue Version wird erstellt. Falls du das Artefakt geteilt hast, sehen alle mit dem Link die Änderungen.",
+  "artifact.discard": "Entwurf verwerfen?",
+  "artifact.reload": "Das Artefakt wurde geändert. Aktualisiere die Versionen.",
+  "artifact.code": "React-Code bearbeiten",
+  "artifact.check": "Entwurf prüfen",
+  "artifact.checked": "Kompilierung erfolgreich",
+  "artifact.save": "Version speichern",
   "notify.voice.title": "Sprachansagen",
   "notify.voice.hint": "Liest eine kurze Meldung mit der Gerätestimme, nur wenn SKLUBOT geöffnet ist. Keine privaten Details.",
   "notify.voice.generic": "Du hast eine neue Aktivität in SKLUBOT.",

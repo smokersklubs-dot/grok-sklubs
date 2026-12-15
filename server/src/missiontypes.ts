@@ -111,7 +111,19 @@ export interface CreationVersion {
   createdAt: number;
 }
 
+export interface CreationCatalogue {
+  creations: CreationSummary[];
+  stats: { total: number; draft: number; review: number; published: number };
+  matches: number;
+  offset: number;
+  limit: number;
+  botIds: string[];
+  missionIds: string[];
+}
+
 export interface CreationSummary {
+  /** Owner's chat artifact in the catalogue. Opens in its bot's existing workshop, never as a creation id. */
+  workshopToken?: string;
   id: string;
   title: string;
   kind: CreationKind;

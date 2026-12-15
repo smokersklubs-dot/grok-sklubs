@@ -2,6 +2,20 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "artifact.open": "Open artifact",
+  "artifact.library": "Artifacts",
+  "artifact.preview": "Interactive preview",
+  "artifact.hint": "Keep the temporary preview link private. Open the artifact on the website to use connected tools.",
+  "artifact.request": "What would you like to change?",
+  "artifact.sent": "Request sent to the conversation.",
+  "artifact.restore": "Restore this version",
+  "artifact.confirm": "This creates a new version. If you shared the artifact, anyone with the link will see the changes.",
+  "artifact.discard": "Discard your draft?",
+  "artifact.reload": "The artifact changed. Refresh the versions.",
+  "artifact.code": "Edit React code",
+  "artifact.check": "Check draft",
+  "artifact.checked": "Compilation succeeded",
+  "artifact.save": "Save a version",
   "notify.voice.title": "Spoken announcements",
   "notify.voice.hint": "Read a brief message with your device voice, only while SKLUBOT is open. No private details.",
   "notify.voice.generic": "You have a new activity in SKLUBOT.",
