@@ -15,6 +15,7 @@ import { PauseBanner } from "./Pause";
 import { useComposerMentions } from "./ComposerMentions"; import { useSlashCommands } from "./ComposerSlash";
 import { MeetingRecorder } from "./MeetingRecorder"; import { openChantiers } from "../lib/chantiers"; import { MeetingBotDialog } from "./MeetingBotDialog"; // L177 bot in an online meeting
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
+import { ScreenAsk } from "./ScreenAsk";
 import "./Comfort.css";
 import { ownMessages, recallStep, type RecallState } from "../lib/recall";
 import { openPollCreator, PollCreatorHost } from "./ChatPlus";
@@ -150,8 +151,18 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [screenAsk, setScreenAsk] = useState(false);
   const [meetingBot, setMeetingBot] = useState<string | null>(null); const [meetingOnline, setMeetingOnline] = useState<string | null>(null);
   useEffect(() => { setMeetingBot(null); setMeetingOnline(null); }, [bot.id]);
+  // Screen-ask shortcut (Alt+Q): capture your screen, select an area, ask the bot about it.
+  useEffect(() => {
+    if (bot.kind !== "agent") return;
+    const h = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); setScreenAsk(true); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [bot.kind]);
   const [confirmNew, setConfirmNew] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Goal mode ("Objectif"): the next message becomes an objective the bot keeps working on until it is done.
@@ -495,6 +506,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
+            {bot.kind === "agent" && <MenuItem icon="monitor" onClick={() => { setMenu(false); setScreenAsk(true); }}>{t("screenask.open")}</MenuItem>}
             {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
               setDraft(bot.id, t("artifact.createPrompt") + " " + draft);
@@ -528,6 +540,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             </MenuItem>
           </Menu>
           <PollCreatorHost botId={bot.id} thread={live.thread ?? 0} />
+          {screenAsk && <ScreenAsk botId={bot.id} onClose={() => setScreenAsk(false)} />}
           {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={bot.id} botId={bot.id} close={() => setMeetingOnline(null)} />}
           <input
             ref={picker}
