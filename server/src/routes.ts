@@ -1,3 +1,4 @@
+import { collectAccountIds, exportWork, purgeAccountLeftovers, purgeImmutableTrails, removeAccountFiles } from "./accountpurge.js"; import { LIVE_PROVIDERS, removeLiveConfig } from "./vaultlive.js";
 import { registerAppsRoutes } from "./appsroutes.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
@@ -1368,10 +1369,17 @@ api.put("/account/password", async (c) => {
 /** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
 async function removeAccountData(userId: string) {
   assertSubscriptionDeletionSafe(userId);
+  // CPT-10: what the account owns is read first; the append-only trails of its missions and creations would otherwise
+  // abort the cascade, and the tables without a cascading key are emptied after it (accountpurge.ts).
+  const owned = collectAccountIds(userId);
+  purgeImmutableTrails(owned);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
+  for (const p of LIVE_PROVIDERS) removeLiveConfig(userId, p); // also forgets the unlocked vault-CLI session in memory
   removeTeamFolder(userId);
+  removeAccountFiles(owned);
   account.remove(userId);
+  purgeAccountLeftovers(owned);
 }
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).
 setAccountRemover(removeAccountData);
@@ -1401,6 +1409,8 @@ api.get("/export/data", (c) => {
     policies: policies.list(user.id), vault: vault.list(user.id).map(publicVault),
     connectors: connectorStore.list(user.id).map((k) => ({ name: k.name, url: k.url })),
     checkins: publicCheckins(user.id), usage: usageSummary(user.id), activity: auditList(user.id, undefined, 200),
+    // CPT-10: the account's own work, which the export used to leave out (secret columns — tokens, hashes, sealed data — are not selected).
+    work: exportWork(user.id, mine.map((b) => b.id)),
     designStudio: { documents:q.all("SELECT * FROM design_docs WHERE user_id = ?",user.id), versions:q.all("SELECT v.* FROM design_versions v JOIN design_docs d ON d.id=v.doc_id WHERE d.user_id=?",user.id), proposals:q.all("SELECT p.* FROM design_proposals p JOIN design_docs d ON d.id=p.doc_id WHERE d.user_id=?",user.id) },
   };
   c.header("Cache-Control","private, no-store");
