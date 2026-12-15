@@ -11223,6 +11223,10 @@ export const side: SideTexts = {
     "fishAllDone": "{n} 个机器人现在用 Fish Audio 声音说话。",
     "fishAllNone": "没有可推荐的声音：你的机器人已经有 Fish Audio 声音，或者声音库没有找到结果。",
     "fishAllFiltered": "模仿真人或角色的声音已被排除。",
+    "cloneConsent": "我确认这是我本人的声音，或该声音的主人已书面同意我克隆它。",
+    "cloneDelete": "删除克隆",
+    "cloneDeleteConfirm": "确认删除",
+    "cloneDeleteCancel": "取消",
   },
   gloss: {
     "context": "上下文",

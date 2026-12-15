@@ -5,6 +5,22 @@ import { audit, bots, clip, type BotRecord, type UserRecord } from "../store.js"
 import type { BotVoiceChoice } from "../shared.js";
 import { botVoices, validBotVoice } from "./botvoice.js";
 
+/**
+ * Account deletion (routes.ts removeAccountData): the account's voice clones (biometric data) are deleted with it on
+ * both internal engines, as App Store and Google Play require. An engine that cannot be reached is reported, not
+ * allowed to block the deletion of the account itself. Returns how many clones were deleted.
+ */
+export async function removeVoiceClones(userId: string): Promise<number> {
+  const owner = omniOwnerTag(userId);
+  const own = (vs: { id: string; kind: string; owner: string }[]) => vs.filter((v) => v.kind === "clone" && v.owner === owner).map((v) => v.id.replace(/^clone:/, ""));
+  let removed = 0;
+  const p = pocketEndpoint(userId);
+  if (p) try { for (const id of own(await pocketVoices(p))) { await pocketDeleteClone(p, id, owner); removed++; } } catch (x) { console.warn(`[voice] account deletion: Pocket TTS clones not all removed: ${clip((x as Error).message, 200)}`); }
+  const o = omnivoiceEndpoint(userId);
+  if (o) try { for (const id of own(await omnivoiceVoices(o))) { await omnivoiceDeleteClone(o, id, owner); removed++; } } catch (x) { console.warn(`[voice] account deletion: OmniVoice clones not all removed: ${clip((x as Error).message, 200)}`); }
+  return removed;
+}
+
 const CLONE_CONSENT = "Confirm that this is your own voice, or that the person gave you their written consent to clone it.";
 import { FishError, fishCheckKey, fishVoice, fishVoices, validVoiceId } from "./fish.js";
 import { ELEVEN_HINTS, ElevenError, elevenVoices } from "./elevenlabs.js";

@@ -161,3 +161,14 @@ test("guards: strangers see no owner clone, anonymous 401, bad ids refused", asy
   assert.equal((await call("PUT", `/bots/${bot.id}/voice/choice`, stranger, { provider: "pocket", voiceId: "fr:estelle" })).status, 404);
   assert.equal((await call("DELETE", "/voice/pocket/clones/not-a-clone", owner)).status, 404);
 });
+
+// Last: it deletes the owner's account. App Store / Google Play: the account's voice clones go with it, nobody else's.
+test("account deletion removes the account's own clones from the engine, and only those", async () => {
+  seen.length = 0;
+  const gone = await call("DELETE", "/account", owner, { password: "password123" });
+  assert.equal(gone.status, 200, gone.text);
+  const deletes = seen.filter((s) => s.method === "DELETE");
+  assert.ok(deletes.some((s) => s.url.startsWith("/v1/voices/clone/aaaaaaaaaaaaaaaa?") && s.url.includes(`owner=${encodeURIComponent(ownerTag)}`)), "the owner's clone is deleted");
+  assert.ok(!deletes.some((s) => s.url.includes("bbbbbbbbbbbbbbbb")), "another account's clone is left alone");
+  assert.equal(users.byId(owner.id), null, "the account itself is gone");
+});

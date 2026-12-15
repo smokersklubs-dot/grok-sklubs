@@ -11223,6 +11223,10 @@ export const side: SideTexts = {
     "fishAllDone": "Bot che ora parlano con una voce Fish Audio: {n}.",
     "fishAllNone": "Nessuna voce da proporre: i tuoi bot hanno già una voce Fish Audio, o la libreria non ha trovato nulla.",
     "fishAllFiltered": "Le voci che imitano una persona reale o un personaggio vengono escluse.",
+    "cloneConsent": "Confermo che è la mia voce, oppure che la persona mi ha dato il suo consenso scritto per clonarla.",
+    "cloneDelete": "Elimina il clone",
+    "cloneDeleteConfirm": "Conferma l'eliminazione",
+    "cloneDeleteCancel": "Annulla",
   },
   gloss: {
     "context": "Contesto",
