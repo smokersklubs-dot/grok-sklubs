@@ -18,6 +18,7 @@ export function startRealtimeCall(o: {
   /** Posts the words in the bot's chat as the caller's voice message; returns the row's seq. */
   post: (said: string) => number;
   onUserTranscript?: (said: string) => boolean;
+  onPartial?: (text: string) => void;
   authorized?: () => boolean;
   /** Tests: a fake upstream instead of OpenAI's socket. */
   upstream?: Upstream;
@@ -32,11 +33,18 @@ export function startRealtimeCall(o: {
   const waiting: { after: number; done: (text: string) => void }[] = [];
   const announced = new Set<string>();
   let closed = false;
+  const cancelDelegations = () => {
+    for (const w of waiting.splice(0)) w.done("Interrupted. Check the chat before any repeat.");
+  };
   const bridge = new RealtimeBridge({
     upstream, send: o.send, requireUserSpeech: true, onUserTranscript: o.onUserTranscript, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
+    onPartial: text => { if (!closed && o.authorized?.() !== false) o.onPartial?.(text); },
     cost: (usd) => recordRealtimeCost(o.bot.userId, o.bot.id, s.model, usd, key?.payer ?? ""),
     delegate: (request) => new Promise<string>((resolve) => {
       if (closed || o.authorized?.() === false) { resolve("Call access ended."); return; }
+      // The next confirmed owner utterance reaches the active turn through submitUserMessage's native
+      // steering queue. Its answer belongs to this new listener, never to an abandoned earlier request.
+      cancelDelegations();
       const after = o.post(request);
       const entry = { after, done: (text: string) => { clearTimeout(timer); resolve(text); } };
       const timer = setTimeout(() => {
@@ -65,7 +73,7 @@ export function startRealtimeCall(o: {
   });
   upstream.on("open", () => bridge.start());
   if (o.upstream) bridge.start();
-  const call: RealtimeCall = { bridge, cancelDelegations: () => { for (const w of waiting.splice(0)) w.done("Interrupted; check the chat before any repeat."); }, close: () => {
+  const call: RealtimeCall = { bridge, cancelDelegations, close: () => {
     if (closed) return; closed = true;
     off(); bridge.close(); for (const w of waiting.splice(0)) w.done("");
     // xAI bills Grok Voice per minute of session (not per token): charge the elapsed time once, at hang-up.

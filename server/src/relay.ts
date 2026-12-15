@@ -652,7 +652,7 @@ function onViewer(ws: WebSocket, device: DeviceRow, token: string) {
   const conn = online.get(device.id);
   const last = lastFrames.get(device.id);
   const sendTo = (m: Json) => { try { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); } catch { /* gone */ } };
-  const reading = attachReading(ws, device.user_id, device.id, sendTo, authorized);
+  const reading = attachReading(ws, device.user_id, device.id, sendTo, authorized, users.localeOf(device.user_id));
   // A phone (protocol 1.2) offers no live view: its viewers get the last screenshot a bot took.
   sendTo({ type: "status", view: conn?.view?.id ? "live" : conn?.session && conn.info.capabilities.includes("view.start") ? "starting" : "idle" });
   if (last && conn?.session && !conn.locked && !conn.stoppedFromWeb && activeViewer(v, conn.userId)) sendTo({ type: "frame", seq: 0, width: last.width, height: last.height, data: last.data, at: last.at, still: true });

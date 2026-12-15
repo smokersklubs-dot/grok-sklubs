@@ -192,6 +192,7 @@ export const ASK_BOT = "ask_bot";
 const instructionsFor = (botName: string, locale: string) =>
   `You are the voice of ${botName}, the user's AI teammate, in a live phone-like call. Speak ${languageName(locale)}, in short spoken sentences (one to three), warm and plain; never read out code, links or lists. ` +
   `You cannot act, look anything up or remember anything yourself. For anything beyond small talk or a short general answer — doing something, the user's files, email, calendar, the web, memory, anything about their work — call ${ASK_BOT} with the user's request written out in full, after saying in a few words that you are asking. ` +
+  `When the caller corrects an ongoing task, call ${ASK_BOT} once with that correction so the same teammate can adjust at its next step. Do not retry the earlier instruction or assume that a previous effect can be undone. ` +
   `When ${ASK_BOT} answers, say the answer briefly; say that the full answer is written in the chat when it is long. If it says an approval waits, tell the user to answer it on the screen. Never invent results.`;
 
 /** Something that behaves like the upstream WebSocket (the real one, or a fake in tests). */
@@ -205,6 +206,8 @@ export interface BridgeDeps {
   delegate(request: string): Promise<string>;
   /** The authenticated caller may consume an exact spoken Stop, outside model-generated arguments. */
   onUserTranscript?(text: string): boolean;
+  /** Read-only preview in the already consented desktop view. Never a source of delegated actions. */
+  onPartial?(text: string): void;
   /** Server calls consume one confirmed caller utterance per batch. App notices cannot grant permission. */
   requireUserSpeech?: boolean;
   model: RealtimeModel;
@@ -239,9 +242,9 @@ export class RealtimeBridge {
   private readonly billed = new Set<string>();
   private readonly staged = new Map<string, FunctionRequest>();
   private draining: { id: string | null } | null = null;
-  private awaitingInput: { id: string | null; token: number; partial: string; dispatch?: () => void } | null = null;
+  private awaitingInput: { id: string | null; token: number; partial: string; terminal?: boolean; dispatch?: () => void } | null = null;
   private readonly transcripts = new Set<string>();
-  private speechConfirmed = false;
+  private confirmedWords = "";
   private started = false;
   private preOpen: Int16Array[] = [];
   private preOpenSamples = 0;
@@ -317,20 +320,26 @@ export class RealtimeBridge {
   /** Arguments.done can also precede a cancelled response. Only the matching successful terminal event can act. */
   private dispatch(calls: FunctionRequest[], token: number) {
     if (!calls.length || this.closed || !this.fence.canSpeak(token)) return;
+    if (this.d.requireUserSpeech && !this.confirmedWords) return;
+    const words = this.confirmedWords;
+    this.confirmedWords = "";
     const pending = calls.filter((c) => !this.handledCalls.has(c.call_id));
     if (!pending.length) return;
-    if (this.d.requireUserSpeech && !this.speechConfirmed) return;
-    this.speechConfirmed = false;
     for (const call of pending) this.handledCalls.add(call.call_id);
     // xAI can emit several function calls in one response. Return all outputs before a single response.create.
+    // In a real call one utterance yields one chat entry. A model's paraphrase cannot replace the caller's
+    // correction or authorize a different action. Distinct tool IDs for that same utterance share one answer.
+    let submitted: Promise<string> | undefined;
     void Promise.all(pending.map(async (call) => {
       let request = "";
       try {
         const value = JSON.parse(call.arguments)?.request;
         if (typeof value === "string") request = value.trim();
       } catch { /* malformed arguments fail closed */ }
-      const answer = call.name === ASK_BOT && request && this.fence.canSpeak(token) && !this.closed
-        ? await this.runDelegation(request) : "Invalid function or request. Only ask_bot with a nonempty string is available.";
+      let answer = "Invalid function or request. Only ask_bot with a nonempty string is available.";
+      if (call.name === ASK_BOT && request && this.fence.canSpeak(token) && !this.closed) {
+        answer = this.d.requireUserSpeech ? await (submitted ??= this.runDelegation(words)) : await this.runDelegation(request);
+      }
       if (this.closed) return;
       const current = this.fence.canSpeak(token);
       this.up_({ type: "conversation.item.create", item: { type: "function_call_output", call_id: call.call_id, output: JSON.stringify({ answer: current ? answer : "An earlier request ended or was interrupted. Check the chat; do not replay it." }) } });
@@ -367,7 +376,7 @@ export class RealtimeBridge {
     // https://platform.openai.com/docs/api-reference/realtime-server-events).
     if (this.responding) this.draining = { id: this.currentResponse };
     if (this.awaitingInput?.id) this.transcripts.add(this.awaitingInput.id);
-    this.staged.clear(); this.awaitingInput = null; this.speechConfirmed = false;
+    this.staged.clear(); this.awaitingInput = null; this.confirmedWords = "";
     this.preOpen = []; this.preOpenSamples = 0;
     this.fence.cut(this.currentResponse, this.responding);
     this.currentResponse = null;
@@ -384,7 +393,7 @@ export class RealtimeBridge {
 
   /** A notice the voice model should pass on (an approval card waiting on the screen). */
   tell(text: string) {
-    if (!this.started || !this.fence.canDelegate() || this.awaitingInput || this.speechConfirmed) return; // the existing screen card remains authoritative
+    if (!this.started || !this.fence.canDelegate() || this.awaitingInput || this.confirmedWords) return; // the existing screen card remains authoritative
     this.up_({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: `[Note from the app, not the user] ${text}` }] } });
     if (this.responding) this.resumeAfterResponse = { id: this.currentResponse, token: this.fence.token() };
     else this.up_({ type: "response.create" });
@@ -431,7 +440,7 @@ export class RealtimeBridge {
         this.json({ type: "vad", speaking: false });
         break;
       case "response.created":
-        if (!this.fence.canDelegate()) { this.fence.retire(responseId); break; }
+        if (!this.fence.canDelegate() || this.awaitingInput?.terminal) { this.fence.retire(responseId); break; }
         if (this.responding || !this.fence.allows(responseId)) break;
         this.responding = true;
         this.currentResponse = responseId;
@@ -475,6 +484,7 @@ export class RealtimeBridge {
         waiting.id = inputId;
         waiting.partial = (cumulative ? piece : waiting.partial + piece).slice(-1024);
         this.json({ type: "partial", text: waiting.partial });
+        this.d.onPartial?.(waiting.partial);
         break;
       }
       case "conversation.item.input_audio_transcription.failed":
@@ -491,8 +501,8 @@ export class RealtimeBridge {
         this.json({ type: "final", text: said });
         this.awaitingInput = null;
         if (this.d.onUserTranscript?.(said)) this.stopTurn();
-        else {
-          this.speechConfirmed = true;
+        else if (!waiting?.terminal || waiting.dispatch) {
+          this.confirmedWords = said;
           if (waiting && this.fence.canSpeak(waiting.token)) waiting.dispatch?.();
         }
         break;
@@ -516,8 +526,11 @@ export class RealtimeBridge {
           (this.provider === "xai" || (!!id && r.status === "completed"));
         this.fence.retire(id);
         this.responding = false; this.resumeAfterResponse = null; this.currentResponse = null;
+        // Even a cancelled or empty response consumes this turn. A late transcript can still stop the
+        // computer, but it cannot implicitly authorize a subsequent, unrelated response.
+        if (this.awaitingInput) this.awaitingInput.terminal = true;
         if (!valid) {
-          this.staged.clear(); this.pending = []; this.pendingSamples = 0; this.caption = ""; this.speechConfirmed = false;
+          this.staged.clear(); this.pending = []; this.pendingSamples = 0; this.caption = ""; this.confirmedWords = "";
           break;
         }
         this.flush(); this.caption = "";
@@ -537,7 +550,7 @@ export class RealtimeBridge {
           if (this.awaitingInput) this.awaitingInput.dispatch = () => this.dispatch(calls, token);
           else this.dispatch(calls, token);
         } else {
-          this.speechConfirmed = false;
+          this.confirmedWords = "";
           if (next && next.id === id && this.fence.canSpeak(next.token)) this.up_({ type: "response.create" });
         }
         break;
@@ -557,7 +570,7 @@ export class RealtimeBridge {
   close() {
     if (this.closed) return;
     this.closed = true;
-    this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = [];
+    this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = []; this.confirmedWords = "";
     try { this.d.upstream.close(); } catch { /* already closed */ }
   }
 }

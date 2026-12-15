@@ -1,7 +1,7 @@
 import { readingClient, type Reading } from "../lib/relayReading";
 import { ReadingControls, ReadingPicture } from "./RelayReading";
 import { AllBotsControlLine } from "./ComputerShare";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
@@ -27,13 +27,14 @@ type ViewState = "connecting" | "idle" | "starting" | "live" | "stopped" | "offl
  * acknowledged once it is decoded and on screen, so a slow browser slows the relay down instead of piling up frames.
  * Closing (unmount, `enabled` false) tells the server nobody watches any more, and it stops the view.
  */
-export function useRelayFrames(deviceId: string, enabled: boolean, botId = "") {
+export function useRelayFrames(deviceId: string, enabled: boolean, botId = "", sessionSince?: number) {
   const [reading, setReading] = useState<Reading | null>(null);
   const reader = useRef<ReturnType<typeof readingClient> | null>(null);
   const [src, setSrc] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
   const [view, setView] = useState<ViewState>("connecting");
   const [still, setStill] = useState(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSrc(null); setStill(true); setReading(null); setView("connecting");
     if (!enabled) return;
     let dead = false;
@@ -53,7 +54,7 @@ export function useRelayFrames(deviceId: string, enabled: boolean, botId = "") {
         if (m.type === "reading") { local.receive(m); return; }
         if (m.type === "status" && m.view) {
           setView(m.view);
-          if (m.view !== "live") { revision++; lastShown = 0; local.reset(); setSrc(null); setStill(true); }
+          if (m.view !== "live") { setEpoch(n => n + 1); revision++; lastShown = 0; local.reset(); setSrc(null); setStill(true); }
         }
         if (m.type === "frame" && typeof m.data === "string") {
           const url = `data:image/jpeg;base64,${m.data}`;
@@ -77,8 +78,8 @@ export function useRelayFrames(deviceId: string, enabled: boolean, botId = "") {
     };
     open();
     return () => { dead = true; reader.current?.reset(); reader.current = null; window.clearTimeout(retry); try { ws?.close(); } catch { /* closed */ } };
-  }, [deviceId, enabled, botId]);
-  return { src, view, still, reading, toggle: () => reader.current?.toggle() };
+  }, [deviceId, enabled, botId, sessionSince]);
+  return { src, view, still, reading, epoch, toggle: () => reader.current?.toggle(), toggleVision: () => reader.current?.toggleVision() };
 }
 
 const PLATFORM: Record<string, string> = { darwin: "macOS", win32: "Windows", linux: "Linux", android: "Android" };
@@ -127,7 +128,7 @@ function StopButton({ d, small = true }: { d: RelayDevice; small?: boolean }) {
 
 /** A picture of the computer: live frames while a bot has control and the panel is visible, else the last one seen. */
 function Thumb({ d, live }: { d: RelayDevice; live: boolean }) {
-  const { src, view } = useRelayFrames(d.id, live);
+  const { src, view } = useRelayFrames(d.id, live, "", d.session?.since);
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
     if (live) return;
@@ -214,11 +215,14 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
   const live = !!d && d.status === "online" && !!d.session;
   const visible = useTabVisible();
   const [query, edit] = useState("");
-  const { src, view, still, reading, toggle } = useRelayFrames(deviceId, visible && !!d && d.status === "online", live && !d.locked && d.kind !== "phone" ? d.session?.botId : "");
+  const [action, setAction] = useState<HTMLDivElement | null>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const { src, view, still, reading, epoch, toggle, toggleVision } = useRelayFrames(deviceId, visible && !!d && d.status === "online", live && !d.locked && d.kind !== "phone" ? d.session?.botId : "", d?.session?.since);
   useEffect(() => { if (reading?.state !== "active") edit(""); }, [reading?.state]);
   useEscape(close);
   useDialogFocus(root);
   if (!d) return null;
+  const interactive = !!src && visible && live && !still && view === "live" && !d.locked && !d.asking && d.kind === "computer";
   return (
     <div className="viewer relay-viewer" ref={root} role="dialog" aria-modal="true" aria-label={t("relay.viewerTitle", { name: d.name })} tabIndex={-1} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <header className="viewer-bar">
@@ -230,10 +234,16 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
             {statusText(d)} · {platformName(d.platform)}
           </span>
         </div>
+        <div ref={setAction} className="relay-annotation-action" />
         <IconButton icon="close" label={t("common.close")} onClick={close} />
       </header>
+      <div ref={setTools} className="relay-annotation-tools" />
       <div className="viewer-stage relay-stage" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-        {src && live && !still && d.session && reading?.state === "active" ? <ReadingPicture src={src} alt={t("relay.screenAlt", { name: d.name })} boxes={reading.boxes} query={query} botId={d.session.botId} /> : src ? <img className={`relay-frame ${still || !live ? "is-still" : ""}`} src={src} alt={t("relay.screenAlt", { name: d.name })} /> : null}
+        {src && interactive && d.session ? (
+          <ReadingPicture key={JSON.stringify([deviceId, d.session.botId, d.session.since, epoch])}
+            src={src} alt={t("relay.screenAlt", { name: d.name })} botId={d.session.botId} hosts={{ action, tools }}
+            reading={reading?.state === "active" ? reading : undefined} query={query} />
+        ) : src ? <img className={`relay-frame ${still || !live ? "is-still" : ""}`} src={src} alt={t("relay.screenAlt", { name: d.name })} /> : null}
         {!live && (
           <div className={`viewer-empty ${src ? "relay-over" : ""}`}>
             <Icon name={d.locked ? "lock" : deviceIcon(d)} size={40} />
@@ -248,9 +258,9 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
           </div>
         )}
       </div>
+      {interactive && reading && <ReadingControls reading={reading} toggle={toggle} toggleVision={toggleVision} query={query} edit={edit} />}
       <footer className="viewer-foot">
         <span className="viewer-hint"><Icon name="eye" size={15} /> {t("relay.watchOnly")}</span>
-        {live && !still && view === "live" && reading && <ReadingControls reading={reading} toggle={toggle} query={query} edit={edit} />}
         <StopButton d={d} small={false} />
         <button type="button" className="btn btn-small" onClick={close}>{t("common.close")}</button>
       </footer>

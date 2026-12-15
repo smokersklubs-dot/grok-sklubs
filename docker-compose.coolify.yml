@@ -82,6 +82,8 @@ services:
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
       SKLUBOT_FAST_COMPUTER_OBSERVATION: "${SKLUBOT_FAST_COMPUTER_OBSERVATION:-0}"
       SKLUBOT_LIVE_TEXT: "${SKLUBOT_LIVE_TEXT:-0}"
+      SKLUBOT_RELAY_VISION_MODEL: "${SKLUBOT_RELAY_VISION_MODEL:-}"
+      SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
       ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS:-}"
       # Mode hébergé commercial (offres, abonnements, budget IA par compte, page d'administration) : 1 pour l'activer.
       # Voir docs/MODE-HEBERGE.md. À 0 (par défaut), Sklubot se comporte exactement comme une installation personnelle.

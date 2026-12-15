@@ -354,7 +354,7 @@ async function done(c: ToolContext, t: Target, said: string, summary: string): P
   const baseline = session && lastObservation(session);
   const fast = process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && t.kind === "computer" && !!baseline;
   try {
-    const result = await observeAfterAction({ current, signal: c.signal, fast, read: () => capture(c, t, true),
+    const result = await observeAfterAction({ current, signal: c.signal, session: session ?? undefined, fast, read: () => capture(c, t, true),
       usable: (shot) => "image" in shot, changed: (shot) => "image" in shot && screenDigest(shot.image.data) !== baseline });
     if (result) {
       const shot = result.value;

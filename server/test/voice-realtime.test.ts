@@ -244,22 +244,78 @@ test("realtime: completed arguments wait for success, then interrupted late resp
   bridge.close();
 });
 
-function voiceTurn() {
+function voiceTurn(requireUserSpeech = false) {
   const handlers: Record<string, (d: any) => void> = {};
   const outgoing: any[] = [], client: any[] = [], delegated: string[] = [], transcribed: string[] = [];
+  const previews: string[] = [];
   const upstream = { send: (d: string) => outgoing.push(JSON.parse(d)), close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
   const b = new RealtimeBridge({
     upstream: upstream as never, send: (d) => { if (typeof d === "string") client.push(JSON.parse(d)); },
     delegate: async (request) => { delegated.push(request); return "Answer"; },
     onUserTranscript: (text) => { transcribed.push(text); return text === "Stop"; },
+    requireUserSpeech, onPartial: text => previews.push(text),
     model: "gpt-realtime-mini", voice: "marin", botName: "Nova", locale: "fr",
   });
   const ev = (type: string, data = {}) => handlers.message(JSON.stringify({ type, ...data }));
   const call = (id: string) => ({ type: "function_call", call_id: id, name: "ask_bot", arguments: JSON.stringify({ request: id }) });
   const start = (id: string) => ev("response.created", { response: { id } });
   const done = (id: string, status = "completed", item = call(id)) => ev("response.done", { response: { id, status, output: [item] } });
-  return { b, outgoing, client, delegated, transcribed, ev, start, done, call };
+  return { b, outgoing, client, delegated, transcribed, previews, ev, start, done, call };
 }
+
+test("owner correction: partials preview only, then one confirmed instruction for all proposals", async () => {
+  const { b, ev, start, call, outgoing, delegated, previews } = voiceTurn(true);
+  b.start();
+  ev("input_audio_buffer.speech_started", { item_id: "one" });
+  ev("conversation.item.input_audio_transcription.delta", { item_id: "one", delta: "Non, prends" });
+  ev("conversation.item.input_audio_transcription.delta", { item_id: "other", delta: "wrong" });
+  assert.deepEqual(previews, ["Non, prends"]);
+  assert.deepEqual(delegated, []);
+  ev("input_audio_buffer.speech_stopped", { item_id: "one" });
+  start("result");
+  const response = { id: "result", status: "completed", output: [call("proposal-a"), call("proposal-b")] };
+  ev("response.done", { response });
+  assert.deepEqual(delegated, []);
+  const final = { item_id: "one", transcript: "Non, prends plutôt celle de gauche." };
+  ev("conversation.item.input_audio_transcription.completed", final);
+  ev("conversation.item.input_audio_transcription.completed", final);
+  ev("response.done", { response });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(delegated, [final.transcript]);
+  assert.equal(outgoing.filter(e => e.item?.type === "function_call_output").length, 2);
+  assert.equal(outgoing.filter(e => e.type === "response.create").length, 1);
+  b.close();
+});
+
+test("an empty or unsuccessful answer before final STT cannot authorize a different proposal", () => {
+  for (const status of ["completed", "cancelled", "incomplete", "failed"]) {
+    const { b, ev, start, done, delegated } = voiceTurn(true);
+    b.start();
+    ev("input_audio_buffer.speech_started", { item_id: "one" });
+    ev("input_audio_buffer.speech_stopped", { item_id: "one" });
+    start("r");
+    ev("response.done", { response: { id: "r", status, output: [] } });
+    start("foreign"); done("foreign");
+    ev("conversation.item.input_audio_transcription.completed", { item_id: "one", transcript: "Lis le titre." });
+    start("replay"); done("replay");
+    assert.deepEqual(delegated, []);
+    b.close();
+  }
+});
+
+test("a late Stop can still interrupt after the voice service cancels its proposed answer", () => {
+  const { b, ev, start, done, transcribed, delegated, previews } = voiceTurn(true);
+  b.start();
+  ev("input_audio_buffer.speech_started", { item_id: "one" });
+  ev("input_audio_buffer.speech_stopped", { item_id: "one" });
+  start("r"); done("r", "cancelled");
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "one", transcript: "Stop" });
+  ev("conversation.item.input_audio_transcription.delta", { item_id: "one", delta: "too late" });
+  assert.deepEqual(transcribed, ["Stop"]);
+  assert.deepEqual(previews, []);
+  assert.deepEqual(delegated, []);
+  b.close();
+});
 
 test("realtime: no execution for incomplete, failed, cancelled, stale or unsolicited completions", () => {
   const { b, ev, start, done, delegated, call } = voiceTurn();
