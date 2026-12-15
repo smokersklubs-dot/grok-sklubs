@@ -20,6 +20,8 @@ const server = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = (f: string) => pathToFileURL(path.join(server, "src", f)).href;
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-manual-backup-"));
 after(() => rmSync(root, { recursive: true, force: true }));
+// This process loads only agecrypt.ts (no database); the rule for every test file still applies (test-data-guard).
+process.env.DATA_DIR = path.join(root, "runner");
 
 const DATA_A = path.join(root, "instance");
 const DATA_B = path.join(root, "restored");
