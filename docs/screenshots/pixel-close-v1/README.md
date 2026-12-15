@@ -81,3 +81,37 @@ La suite complète `npm test -w web` n'a pas été lancée en entier (plus de 10
 - `check:palette` : aucune couleur hors palette.
 - `check:responsive` : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
 - destinations, native-destinations, touch-targets, check-contrast, check-palette : 27/27 réussis.
+
+## Troisième passe — maquettes Higgsfield + Claude Design, puis code (demande du propriétaire)
+
+Le propriétaire a demandé d'utiliser Higgsfield pour créer les pages manquantes, puis Claude Design pour les mettre
+dans l'outil, et de coder le tout.
+
+1. **Higgsfield** : nouvelle maquette `docs/product/mockups-higgsfield/12-reglages.png` (GPT Image 2.6, 1 image ;
+   références : maquettes Accueil et Missions du propriétaire + capture de la page actuelle).
+2. **Claude Design** (dans Claude, canevas privé « Sklubot — pages sans maquette (V1) ») : Réglages et Agenda
+   reconstruits en HTML aux couleurs et polices de Sklubot. Rendus : `docs/product/mockups-claude-design/12-reglages.png`,
+   `canvas-12-reglages-09-agenda.png`. Les 5 autres pages avaient déjà leur maquette Higgsfield + Claude Design.
+3. **Code** : captures dans `v3/` (1320 clair, 390, 1320 sombre) et planches `v3/proposition-<page>.png`
+   (maquette à gauche, application à droite).
+
+| Page | Corrigé selon la maquette | Restant (et pourquoi) |
+|---|---|---|
+| Réglages | En-tête titre + pastille « Préférences » + sous-titre, recherche à droite ; sections dans une carte (groupes en petites capitales, section active en lavande) ; section ouverte dans une carte ; dessin en haut ; téléphone conservé avec liste déroulante | Barre latérale de l'appli absente : Réglages s'ouvre en plein écran par-dessus l'appli (la changer en page change la navigation) |
+| Décisions | Onglets de l'Accueil au-dessus du titre (composant partagé `HomeTabs`) ; raccourcis clavier en liste | Présentation des cartes de décision (avatar à gauche, Autoriser / Refuser empilés) non vérifiable : aucune décision dans le compte de test ; indicateur « traitées cette semaine » (pas de compteur existant) |
+| Créations | Bouton « Nouvelle création » relié à `POST /creations` (existant, jamais branché) — testé : création puis ouverture de sa page ; onglets Toutes / Pages / Documents / Visuels ; cartes en vignettes sur 3 colonnes | Filtres détaillés conservés (la proposition n'a que la recherche) |
+| Social Studio | Panneau « À valider » à côté du calendrier ; « Valider » ouvre l'onglet de validation (vérification d'empreinte conservée) | — |
+| Conversations | Nom de l'agent à gauche de l'en-tête | Statut « En ligne » ; le reste de l'écart vient du compte de test sans modèle |
+| Automatisations | Introduction courte ; actions de l'éditeur compactes | La proposition remplace l'éditeur de carte par un aperçu de parcours et une liste « Dernières exécutions » : non fait, l'éditeur réel est conservé |
+| Agenda | Déjà conforme (PR #236) ; maquette Claude Design ajoutée | — |
+| Toutes | — | Mini-courbes et tendances « +1 » des indicateurs : il faudrait garder un historique des chiffres (nouvelle fonction côté serveur) ; « Partager » dans l'Atelier : aucune fonction de partage d'une création |
+
+### Vérifications de la troisième passe
+
+- `npm run typecheck -w web` : 0 erreur ; `npm run build -w web` : réussi.
+- `check:palette` : « 164 feuilles de style, 16 couleurs de référence, aucune couleur hors palette ».
+- `check:i18n` : 20/20 ; nouvelles chaînes en fr et en (Réglages : 7 langues).
+- Tests web : chat-navigation-reliability, chat-ui, missions-ui, destinations, native-destinations, touch-targets,
+  check-contrast, check-palette, apps-knowledge, ui-controls, work-demo-ui, settings-recovery, usage-keys-responsive,
+  companion-accent : 89/89 réussis, 0 ignoré.
+- Parcours réel « Nouvelle création » (navigateur, 1320 et 390 px) : création enregistrée puis page ouverte.
