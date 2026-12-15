@@ -20,11 +20,11 @@ function wav(seconds) {
   out.write("data", 36); out.writeUInt32LE(bytes, 40); return out;
 }
 
-// Aligned on the voice UI kept by the #227 merge resolution (789e5ae, "web main"): the Pocket and OmniVoice tabs of
-// VoicePicker.tsx and their server routes (server/src/voice/routes.ts). The #227-only controls (consent checkbox,
-// required transcript, 2–30 s duration check, in-picker clone deletion, lab text) no longer exist in web/src and
-// their server contract (voice/internalvoice.ts) is not routed, so they are not asserted here.
-test("native internal voice UI: Pocket clone/select/preview, unavailable OmniVoice gate and account secret isolation", {
+// Browser coverage of the voice picker's Pocket and OmniVoice tabs (VoicePicker.tsx) and of the account TTS card
+// (WorkspacesMailVoice.tsx). The server side (clone create/delete, owner isolation, guards) is covered by
+// server/test/voice-pocket.test.ts and server/test/voice-omnivoice.test.ts. The web UI has no consent checkbox and no
+// in-picker clone deletion, so neither is asserted here.
+test("voice picker internal tabs: Pocket clone/select/preview, unavailable OmniVoice gate and account secret isolation", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
 }, async context => {
   const { createServer } = await import("vite");
