@@ -17,7 +17,7 @@ import { validPiperVoice } from "./piper.js";
 interface Row { provider: BotVoiceChoice["provider"] | string; voice_id: string; name: string; author: string; language: string }
 
 /** Whether `voiceId` is a voice id of that provider (checked before anything is stored or sent). */
-export const validBotVoice = (provider: string, voiceId: string) => (provider === "piper" ? validPiperVoice(voiceId) : provider === "kokoro" ? validKokoroVoice(voiceId) : provider === "omnivoice" ? validOmniVoice(voiceId) : provider === "pocket" ? validPocketVoice(voiceId) : provider === "fish" && validVoiceId(voiceId));
+export const validBotVoice = (provider: string, voiceId: string) => (provider === "piper" ? validPiperVoice(voiceId) : provider === "kokoro" ? validKokoroVoice(voiceId) : provider === "omnivoice" ? validOmniVoice(voiceId) : provider === "pocket" ? validPocketVoice(voiceId) : validVoiceId(voiceId));
 
 export const botVoices = {
   get(botId: string): BotVoiceChoice | null {
@@ -28,7 +28,7 @@ export const botVoices = {
   set(botId: string, v: { provider?: unknown; voiceId: string; name?: unknown; author?: unknown; language?: unknown } | null): BotVoiceChoice | null {
     if (!v) { q.run("DELETE FROM bot_voices WHERE bot_id = ?", botId); return null; }
     const provider = v.provider === "kokoro" ? "kokoro" : v.provider === "piper" ? "piper" : v.provider === "omnivoice" ? "omnivoice" : v.provider === "pocket" ? "pocket" : "fish";
-    if (!validBotVoice(provider, v.voiceId)) throw new Error(provider === "fish" ? "This is not a Fish Audio voice id." : provider === "piper" ? "This is not a Piper voice." : provider === "omnivoice" ? "This is not an OmniVoice voice." : "This is not a Kokoro voice.");
+    if (!validBotVoice(provider, v.voiceId)) throw new Error(provider === "fish" ? "This is not a Fish Audio voice id." : provider === "piper" ? "This is not a Piper voice." : provider === "omnivoice" ? "This is not an OmniVoice voice." : provider === "pocket" ? "This is not a Pocket TTS voice." : "This is not a Kokoro voice.");
     const text = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
     const lang = text(v.language, 16);
     q.run(

@@ -42,6 +42,7 @@ de [ROADMAP.md](ROADMAP.md) est conservée pour retrouver les travaux, avec leur
 | [BENCHMARKS.md](BENCHMARKS.md) | Référentiel mesuré et méthode |
 | [GROK-BOT-PARITY.md](GROK-BOT-PARITY.md) | Inventaire des fonctions et conditions d'une comparaison, encore non mesurée |
 | [ACCEPTANCE-CRITERIA.md](ACCEPTANCE-CRITERIA.md) | Ce qui doit être vrai pour dire « fait » |
+| [UAI-UNIVERSAL-USE-CASES.md](UAI-UNIVERSAL-USE-CASES.md) | Registre de qualification universelle à partir de situations humaines (UAI-01, UAI-02 et suivantes) ; améliorer les moteurs communs et mesurer les régressions, sans produit spécifique à un utilisateur |
 | [ROADMAP.md](ROADMAP.md) | Lots I01 à I07 |
 | [I01-AUDIT.md](I01-AUDIT.md) · [EVALUATION-CENTER.md](EVALUATION-CENTER.md) | Audit statique et banc de 300 cas synthétiques (`scripts/intelligence`, `npm run test:intelligence`) livrés en parallèle par une autre session ; complémentaires du harnais `server/eval` |
 | [RESEARCH-SOURCES.md](RESEARCH-SOURCES.md) | Sources, licences |

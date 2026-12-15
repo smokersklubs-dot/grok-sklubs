@@ -1,0 +1,119 @@
+TAP version 13
+# Subtest: personal plans: native routes, durable human tasks, correction, isolation and restart
+    # Subtest: creates both contexts and exactly six canonical tasks, with no autonomous work
+    ok 1 - creates both contexts and exactly six canonical tasks, with no autonomous work
+      ---
+      duration_ms: 34.394572
+      type: 'test'
+      ...
+    # Subtest: the same initial request is idempotent and list/detail read the saved native state
+    ok 2 - the same initial request is idempotent and list/detail read the saved native state
+      ---
+      duration_ms: 7.173748
+      type: 'test'
+      ...
+    # Subtest: human sessions are absent from AI task/continuity feeds and cannot be marked done by task_update
+    ok 3 - human sessions are absent from AI task/continuity feeds and cannot be marked done by task_update
+      ---
+      duration_ms: 12.607208
+      type: 'test'
+      ...
+    # Subtest: removes Wednesday, keeps task identities and fixed events, and fits the remaining six hours
+    ok 4 - removes Wednesday, keeps task identities and fixed events, and fits the remaining six hours
+      ---
+      duration_ms: 5.302688
+      type: 'test'
+      ...
+    # Subtest: stale edits cannot silently replace the correction
+    ok 5 - stale edits cannot silently replace the correction
+      ---
+      duration_ms: 3.906657
+      type: 'test'
+      ...
+    # Subtest: a new session and a separate process reopen the exact stored plan
+    ok 6 - a new session and a separate process reopen the exact stored plan
+      ---
+      duration_ms: 3980.01581
+      type: 'test'
+      ...
+    # Subtest: completion changes the canonical task and survives later planning updates
+    ok 7 - completion changes the canonical task and survives later planning updates
+      ---
+      duration_ms: 10.646368
+      type: 'test'
+      ...
+    # Subtest: a later correction never assigns unfinished work to elapsed time
+    ok 8 - a later correction never assigns unfinished work to elapsed time
+      ---
+      duration_ms: 3.730676
+      type: 'test'
+      ...
+    # Subtest: foreign users cannot read, change, create on or infer a private plan
+    ok 9 - foreign users cannot read, change, create on or infer a private plan
+      ---
+      duration_ms: 5.486553
+      type: 'test'
+      ...
+    # Subtest: same plan key is isolated by owner
+    ok 10 - same plan key is isolated by owner
+      ---
+      duration_ms: 3.274056
+      type: 'test'
+      ...
+    # Subtest: account export includes personal metadata and canonical tasks only for its owner
+    ok 11 - account export includes personal metadata and canonical tasks only for its owner
+      ---
+      duration_ms: 4.505387
+      type: 'test'
+      ...
+    # Subtest: shared workspace membership does not grant access to personal plans
+    ok 12 - shared workspace membership does not grant access to personal plans
+      ---
+      duration_ms: 8.637169
+      type: 'test'
+      ...
+    # Subtest: invalid input is rejected without partial native task creation
+    ok 13 - invalid input is rejected without partial native task creation
+      ---
+      duration_ms: 22.78505
+      type: 'test'
+      ...
+    # Subtest: native conversation tools accept an owner request, arbitrary contexts and a verifiable source
+    ok 14 - native conversation tools accept an owner request, arbitrary contexts and a verifiable source
+      ---
+      duration_ms: 33.916468
+      type: 'test'
+      ...
+    # Subtest: deleting the synthetic account removes its private plans and task metadata
+    ok 15 - deleting the synthetic account removes its private plans and task metadata
+      ---
+      duration_ms: 67.846021
+      type: 'test'
+      ...
+    # Subtest: receipts recognize actual plan saves but never claim an unexecuted reminder
+    ok 16 - receipts recognize actual plan saves but never claim an unexecuted reminder
+      ---
+      duration_ms: 20.702398
+      type: 'test'
+      ...
+    # Subtest: all exercised plan mutations kept goals, routines and external services untouched
+    ok 17 - all exercised plan mutations kept goals, routines and external services untouched
+      ---
+      duration_ms: 0.582771
+      type: 'test'
+      ...
+    1..17
+ok 1 - personal plans: native routes, durable human tasks, correction, isolation and restart
+  ---
+  duration_ms: 4386.032079
+  type: 'test'
+  ...
+1..1
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9305.948903

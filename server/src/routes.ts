@@ -5,7 +5,7 @@ import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResp
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -42,7 +42,7 @@ import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, se
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
-import { registerContinuity } from "./continuity.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
+import { registerContinuity } from "./continuity.js"; import { registerAvailability } from "./availability.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
 import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
@@ -133,6 +133,7 @@ import { registerComputerJobRoutes } from "./computer-job-routes.js";
 import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
+import { assertSubscriptionDeletionSafe } from "./billing/subscriptions.js";
 import { TodayError, todayReport, todaySettings } from "./today.js";
 import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js";
 import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js";
@@ -508,7 +509,8 @@ api.use("*", async (c, next) => {
   if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
   // Hosted mode: a suspended account is read-only — it can still look, export, sign out, change its own sign-in details
   // and delete itself; nothing else that changes something.
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && suspended(user.id) && !/^(\/api)?\/(account(\/|$)|prefs$|push\/|auth\/|announcements\/|bots\/[^/]+\/read$)/.test(c.req.path))
+  const settleSubscription = c.req.method === "POST" && /^(\/api)?\/billing\/subscription\/(checkout(?:\/cancel)?|portal)$/.test(c.req.path);
+  if (c.req.method !== "GET" && c.req.method !== "HEAD" && suspended(user.id) && !settleSubscription && !/^(\/api)?\/(account(\/|$)|prefs$|push\/|auth\/|announcements\/|bots\/[^/]+\/read$)/.test(c.req.path))
     return c.json({ error: suspendedText(user.locale), code: "suspended" }, 403);
   // Mandatory e-mail verification (publicsignup.ts): an account whose address is not confirmed may only confirm it,
   // change it, sign out, export or delete itself — every other route answers 403 { code: "email_unverified" }.
@@ -518,7 +520,7 @@ api.use("*", async (c, next) => {
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
-registerConnectorCatalog(api); registerContinuity(api);
+registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
@@ -771,7 +773,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -1365,6 +1367,7 @@ api.put("/account/password", async (c) => {
 
 /** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
 async function removeAccountData(userId: string) {
+  assertSubscriptionDeletionSafe(userId);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   removeTeamFolder(userId);

@@ -195,6 +195,13 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
   BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
   BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // Workflow runner (workflow-run-routes.ts): a run of A's runnable workflow (local data only) and a saved key of A.
+  const runnable=await A("POST","/workflow-drafts",{id:"a_runnable",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET start",config:{input:{v:"ALPHASECRET"}}},{id:"report",kind:"report",label:"ALPHASECRET report"}],edges:[{id:"e1",source:"start",target:"report"}]});
+  assert.equal(runnable.status,201,runnable.text);
+  const ran=await A("POST","/workflow-drafts/a_runnable/run",{expectedRevision:1});
+  assert.equal(ran.status,200,ran.text);assert.equal(ran.json.run.status,"ok");ids.workflowRun=ran.json.run.id;
+  const key=await A("POST","/workflow-credentials",{name:"ALPHASECRET key",host:"api.alpha.example",secret:"ALPHASECRET-token"});
+  assert.equal(key.status,201,key.text);ids.workflowKey=key.json.credential.id;
   // FIN03: real owner A fixtures for Social and Design; no external calls.
   const {social}=await import("../src/social-service.js");
   const {designs,proposals:designProposals}=await import("../src/design-store.js");
@@ -332,7 +339,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
     // Bot share link (botshareroutes.ts): a bot of A's shared by link; the page is public, the import needs a session.
-    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha", "annotations:aid": "ann_alpha", "ssh-computers:tid": "ssh_alpha",
+    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha", "annotations:aid": "ann_alpha", "ssh-computers:tid": "ssh_alpha", "clones:cloneId": "0123456789abcdef",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
     "links:id": "0".repeat(32), "studio-collection:file": "a_private.mp4", "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
@@ -357,7 +364,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
-    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "tool-results:receipt": ids.receipt,
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };

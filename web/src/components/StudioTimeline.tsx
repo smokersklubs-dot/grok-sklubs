@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { t as tr } from "../i18n";
 import { duration, mediaUrl, type Story } from "../lib/studioStory";
 import { beatTimes, moveItem, moveShot, shotStarts, snap, snapTargets, span, trimItem, type Edge, type Selection } from "../lib/studioTimelineOps";
-import { hasSel, itemsIn, laneOf, selKey, toggleSel } from "../lib/studioTimelineEdit";
+import { hasSel, itemsIn, laneOf, markerT, renameMarker, selKey, toggleSel } from "../lib/studioTimelineEdit";
 import { clock } from "../lib/studioClock";
 import { timecode } from "../lib/studioTimecode";
 import { StudioStrip, StudioWave } from "./StudioClipArt";
@@ -186,7 +186,8 @@ export function StudioTimeline(p: TimelineProps) {
     return Math.max(0, Math.min(total, (clientX - r.left) / r.width * total));
   };
   const snapped = (t: number, except?: Selection) => snapOn
-    ? snap(t, [...snapTargets(story, time, except), ...(story.markers ?? [])], 10 * secondsPerPx()) : t;
+    ? snap(t, [...snapTargets(story, time, except), ...(story.markers ?? []).map(markerT)], 10 * secondsPerPx()) : t;
+  const nearMarker = (story.markers ?? []).map(m => typeof m === "number" ? { t: m } : m).find(m => Math.abs(m.t - time) < 0.5);
 
   function down(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || drag.current) return;
@@ -347,6 +348,13 @@ export function StudioTimeline(p: TimelineProps) {
           <button type="button" className="studio-tool" aria-pressed={p.ripple} onClick={() => p.onRipple(!p.ripple)} aria-label={tr("studio.tl.ripple")} title={tr("studio.tl.rippleHint")}><Icon name="ripple" size={18} /></button>
           <button type="button" className="studio-tool" aria-pressed={snapOn} onClick={() => p.onSnap(!snapOn)} aria-label={tr("studio.tl.snap")} title={keys(tr("studio.tl.snap"), "N")}><Icon name="magnet" size={18} /></button>
           <button type="button" className="studio-tool" onClick={p.onMarker} aria-label={tr("studio.tl.marker")} title={keys(tr("studio.tl.marker"), "M")}><Icon name="marker" size={18} /></button>
+          {nearMarker && <>
+            <input key={"n" + nearMarker.t} className="input input-small studio-marker-name" defaultValue={nearMarker.name ?? ""}
+              placeholder={tr("studio.tl.markerName")} aria-label={tr("studio.tl.markerName")} maxLength={60}
+              onBlur={e => p.onCommit(renameMarker(story, nearMarker.t, { name: e.target.value }), story)} />
+            <input type="color" className="studio-marker-color" value={nearMarker.color ?? "#8ab9ea"} aria-label={tr("studio.tl.markerColor")}
+              onChange={e => p.onCommit(renameMarker(story, nearMarker.t, { color: e.target.value }), story)} />
+          </>}
         </div>
       </>}
       <div className="studio-tool-group studio-zoom">
@@ -391,7 +399,7 @@ export function StudioTimeline(p: TimelineProps) {
           <div className="studio-ruler">
             {ruler.map(s => <span key={s} className="studio-tick" style={{ left: percent(s) }}>{clock(s, step < 1)}</span>)}
             {beats.map(b => <i key={b} className="studio-beat" style={{ left: percent(b) }} />)}
-            {(story.markers ?? []).map(m => <i key={"m" + m} className="studio-marker" style={{ left: percent(m) }} title={tr("studio.tl.markerAt", { time: clock(m, true) })} />)}
+            {(story.markers ?? []).map(m => { const mk = typeof m === "number" ? { t: m } : m; return <i key={"m" + mk.t} className="studio-marker" style={{ left: percent(mk.t), ...(mk.color ? { background: mk.color } : {}) }} title={mk.name ? `${mk.name} · ${clock(mk.t, true)}` : tr("studio.tl.markerAt", { time: clock(mk.t, true) })} />; })}
           </div>
           {lanes.map(lane => <div key={lane.key} className={"studio-lane studio-tone-" + lane.tone + (locked.includes(lane.key) ? " is-locked" : "")}
             role="group" aria-label={lane.label} data-scrub="1" data-lane={lane.key} data-tone={lane.tone}

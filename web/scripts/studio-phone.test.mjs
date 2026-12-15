@@ -157,6 +157,14 @@ test("desktop: friendly time shown once, slim transport, shortcuts help, autosav
   const names = await page.locator(".studio-bin-name").allTextContents();
   assert.ok(names.length && names.every(n => !/\.(jpe?g|png|wav|mp4)$/i.test(n)), names.join(", "));
   assert.ok(await page.locator(".studio-bin-used svg").count() > 0);
+  // S03: « Dans le projet » keeps only what the montage uses (every item left carries the tick).
+  const everything = await page.locator(".studio-bin-item").count();
+  await page.getByRole("radio", { name: "Dans le projet" }).click();
+  const inProject = await page.locator(".studio-bin-item").count();
+  assert.ok(inProject > 0 && inProject <= everything, `in the project: ${inProject} of ${everything}`);
+  assert.equal(await page.locator(".studio-bin-item:not(.is-used)").count(), 0, "only used media is listed");
+  await page.getByRole("radio", { name: "Tout" }).click();
+  assert.equal(await page.locator(".studio-bin-item").count(), everything, "back to everything");
   assert.deepEqual(errors, []);
 });
 

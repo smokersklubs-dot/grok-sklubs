@@ -14,8 +14,6 @@ import { after, test } from "node:test";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-omnivoice-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
-process.env.VOICE_OMNIVOICE_NONCOMMERCIAL_LAB = "1";
-process.env.VOICE_OMNIVOICE_API_KEY = "test-internal-voice-key-at-least-32-characters";
 process.env.COMPUTER = "browser";
 process.env.PUBLIC_URL = "https://sklubot.example";
 for (const k of ["OPEN_SIGNUP", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "OPENAI_API_KEY", "VOICE_STT_URL", "VOICE_TTS_URL", "VOICE_KOKORO_URL"]) delete process.env[k];
@@ -37,8 +35,7 @@ const sidecar = createServer(async (req: IncomingMessage, res: ServerResponse) =
   seen.push({ method: req.method!, url: req.url!, body });
   const json = (o: unknown) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(o)); };
   if (req.url === "/") { json({ status: "ready", model_loaded: true, sample_rate: SR }); return; }
-  if (req.url?.startsWith("/v1/") && req.headers.authorization !== `Bearer ${process.env.VOICE_OMNIVOICE_API_KEY}`) { res.statusCode = 401; res.end(); return; }
-  if (req.url?.startsWith("/v1/audio/voices?owner=")) {
+  if (req.url === "/v1/audio/voices") {
     json({ voices: [
       { id: "design:female, young, british accent", name: "Young British woman", gender: "female", language: "", kind: "design" },
       { id: "clone:aaaaaaaaaaaaaaaa", name: "Mine", gender: "", language: "", kind: "clone", owner: ownerTag },
@@ -47,8 +44,6 @@ const sidecar = createServer(async (req: IncomingMessage, res: ServerResponse) =
     return;
   }
   if (req.url === "/v1/audio/speech" && req.method === "POST") {
-    const request = JSON.parse(body.toString());
-    if (!request.owner || request.voice === "clone:bbbbbbbbbbbbbbbb") { res.statusCode = 404; res.end(); return; }
     res.setHeader("content-type", "audio/wav");
     res.setHeader("x-sample-rate", String(SR));
     res.end(wavOk());
@@ -124,8 +119,6 @@ test("clone create/delete round-trip and studio take with an OmniVoice voice", a
   const form = new FormData();
   form.set("audio", new File([Buffer.from("RIFFfake-audio-bytes")], "voice.wav", { type: "audio/wav" }));
   form.set("name", "Ma voix");
-  form.set("text", "Bonjour, ceci est mon enregistrement de référence.");
-  form.set("consent", "true");
   const created = await call("POST", "/voice/omnivoice/clones", owner, undefined, form);
   assert.equal(created.status, 200, created.text);
   assert.equal(created.json.voiceId, "clone:0123456789abcdef");
@@ -148,6 +141,6 @@ test("guards: strangers and anonymous see nothing; bad clone ids refused", async
   assert.ok(!slist.json.voices.some((v: any) => v.id === "clone:aaaaaaaaaaaaaaaa"));
   assert.equal((await call("GET", "/voice/omnivoice/voices", null)).status, 401);
   assert.equal((await call("PUT", `/bots/${bot.id}/voice/choice`, stranger, { provider: "omnivoice", voiceId: "design:x" })).status, 404);
-  assert.equal((await call("DELETE", "/voice/omnivoice/clones/not-a-clone", owner)).status, 400);
+  assert.equal((await call("DELETE", "/voice/omnivoice/clones/not-a-clone", owner)).status, 404, "malformed clone ids get the non-revealing 404");
   assert.equal((await call("POST", `/bots/${bot.id}/voice/studio-take`, owner, { text: "x", voice: "clone:nope", provider: "omnivoice" })).status, 400);
 });

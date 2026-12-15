@@ -23,6 +23,13 @@ export function openMission(id: string | null): void {
   if (s.view !== "tasks") s.setView(nativeForHistorical("missions"));
 }
 
+/** Show the agenda of Missions: the week of planned tasks and the owner's availability (false: the list). */
+export function openAgenda(open = true): void {
+  useWorkRoute.setState({ ...NOTHING_OPEN, agenda: open });
+  const s = useStore.getState();
+  if (s.view !== "tasks") s.setView(nativeForHistorical("missions"));
+}
+
 /** Show a création's page, on one of its versions (null: the catalogue). */
 export function openCreation(id: string | null, version: string | null = null): void {
   useWorkRoute.setState({ ...NOTHING_OPEN, creation: id, version: id ? version : null });

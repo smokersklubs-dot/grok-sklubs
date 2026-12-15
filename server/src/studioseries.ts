@@ -1,5 +1,5 @@
 import type { StudioStory } from "./videostudio.js";
-import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, type StudioClip } from "./studioclips.js";
+import { MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, type StudioClip, type StudioMarker } from "./studioclips.js";
 import { platformSpecs, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
 import { validBeats, type StudioLook, type StudioTransition, type StudioTextStyle } from "./studiopresets.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
@@ -214,7 +214,7 @@ export function compileSeries(episodes: Episode[]) {
       scenes: StudioStory["scenes"];
       clips: StudioClip[];
       captions: StudioCaption[];
-      markers: number[];
+      markers: StudioMarker[];
     }[] = [];
     let elapsed = 0;
     for (const [i, s] of selects.entries()) {
@@ -292,7 +292,7 @@ export function compileSeries(episodes: Episode[]) {
           ? { transition: style.transition }
           : {}),
       });
-      if (start) part.markers.push(start);
+      if (start) part.markers.push({ t: start });
       if (!silent)
         part.clips.push({
           kind: "audio",

@@ -187,7 +187,7 @@ test("FIN01.5: explicit offline creative v37 copy converges to native v44 with e
     assert.equal(result.to,44); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_director_projects WHERE id='fixture'").get()?.state_enc,"opaque");
-    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push"]);
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
     assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);
     const old=new DatabaseSync(result.backup!,{readOnly:true});
@@ -205,7 +205,7 @@ test("release convergence: native v43 upgrades through v44 to v45 without replac
     const bot=db.prepare("SELECT id,user_id,generation FROM bots LIMIT 1").get()!;
     db.prepare("INSERT INTO creative_game_projects VALUES('native43',?,?,?,0,1,'opaque-state',1,1)").run(bot.user_id as string,bot.id as string,bot.generation as number);
     const result=migrate(db,file);
-    assert.deepEqual(result.applied,["44-unified-current-creative-schema","45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push"]);
+    assert.deepEqual(result.applied,["44-unified-current-creative-schema","45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
     assert.equal(userVersion(db),LATEST_VERSION); assert.ok(result.backup);
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM rows"),before);
     assert.equal(db.prepare("SELECT state_enc FROM creative_game_projects WHERE id='native43'").get()?.state_enc,"opaque-state");
@@ -260,7 +260,7 @@ for (const sourceVersion of [37,38,39]) test("release convergence: current creat
     const backup=new DatabaseSync(result.backup!,{readOnly:true});
     try {assert.equal(userVersion(backup),sourceVersion);verifyRows(backup);}
     finally {backup.close();}
-    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push"]);
+    assert.deepEqual(migrate(db,file).applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
     verifyRows(db);
     assert.equal(userVersion(db),LATEST_VERSION);
     assert.equal(migrate(db,file).applied.length,0);
@@ -278,5 +278,42 @@ test("release convergence: incompatible v44 object rolls back and preserves nati
     assert.deepEqual(schemaOf(db),before);
     assert.equal(db.prepare("SELECT id FROM creative_game_asset_bytes").get()?.id,"keep");
     assert.equal(n(db,"SELECT COUNT(*) AS n FROM sqlite_master WHERE name='creative_game_checkpoints'"),0);
+  } finally {db.close();}
+});
+
+test("monthly billing migration preserves an existing suspension and refuses missing safety guards", () => {
+  const file = fixtureCopy("paddle-v49.db"), db = open(file);
+  try {
+    migrate(db, file, MIGRATIONS.filter(m => m.version <= 49));
+    const userId = db.prepare("SELECT id FROM users LIMIT 1").get()!.id;
+    db.prepare(`INSERT INTO subscriptions(user_id,plan_id,status,status_changed_at,created_at,updated_at)
+      VALUES(?,'free','suspended',100,100,100)`).run(userId);
+    const result = migrate(db, file);
+    assert.deepEqual(result.applied, ["50-paddle-subscriptions","51-subscription-account-usage"]);
+    assert.equal(db.prepare("SELECT operator_hold FROM subscriptions WHERE user_id=?").get(userId)?.operator_hold, 1);
+    const backup = new DatabaseSync(result.backup!, { readOnly: true });
+    try { assert.equal(userVersion(backup), 49); assert.equal(backup.prepare("SELECT status FROM subscriptions WHERE user_id=?").get(userId)?.status, "suspended"); }
+    finally { backup.close(); }
+    assert.equal(migrate(db, file).applied.length, 0);
+    db.exec("DROP TRIGGER paddle_subscription_account_delete");
+    assert.throws(() => migrate(db, file), /lineage mismatch.*paddle_subscription_account_delete/);
+    assert.equal(userVersion(db), LATEST_VERSION);
+  } finally { db.close(); }
+});
+// Verify the real V49 -> V50 upgrade, not merely the list of migration names.
+test("C01.3: V49 upgrade preserves unattributed observations and creates account tables", () => {
+  const file=fixtureCopy("c01-v49.db"), db=open(file);
+  try {
+    migrate(db,file,MIGRATIONS.filter(m=>m.version<=49));
+    const owner=db.prepare("SELECT id FROM users LIMIT 1").get()?.id as string;
+    db.prepare("INSERT OR REPLACE INTO subscription_usage(user_id,engine,five_hour,seven_day,resets_at,at) VALUES (?,?,?,?,?,?)").run(owner,"claude-code",.85,.4,null,123);
+    const result=migrate(db,file);
+    assert.deepEqual(result.applied,["50-paddle-subscriptions","51-subscription-account-usage"]);
+    assert.equal(db.prepare("SELECT five_hour FROM subscription_usage WHERE user_id=? AND engine=?").get(owner,"claude-code")?.five_hour,.85);
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM subscription_account_usage"),0);
+    assert.equal(n(db,"SELECT COUNT(*) AS n FROM subscription_bot_usage"),0);
+    assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+    assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check,"ok");
+    assert.equal(migrate(db,file).applied.length,0);
   } finally {db.close();}
 });

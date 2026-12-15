@@ -200,7 +200,10 @@ function rippleOut(s: StudioStory, a: number, b: number) {
   if (s.clips) s.clips = s.clips.map(c => c.start >= b ? { ...c, start: f(c.start) } : c);
   if (s.captions) s.captions = s.captions.map(c => ({ ...c, start: f(c.start), end: f(c.end) })).filter(c => c.end - c.start >= 0.1 - 1e-9);
   if (s.words) s.words = s.words.map(w => ({ ...w, start: f(w.start), end: f(w.end) })).filter(w => w.end > w.start);
-  if (s.markers) s.markers = [...new Set(s.markers.map(f))];
+  if (s.markers) {
+    const seen = new Set<number>();
+    s.markers = s.markers.map(m => typeof m === "number" ? { t: f(m) } : { ...m, t: f(m.t) }).filter(m => { if (seen.has(m.t)) return false; seen.add(m.t); return true; }).sort((a, b) => a.t - b.t);
+  }
   if (s.audio && s.offset >= b) s.offset = f(s.offset);
   if (s.layers) {
     const dropped = new Set<string>();

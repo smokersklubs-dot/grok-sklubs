@@ -17,6 +17,7 @@ export function useStudioAutosave({ bot, name, story, dirty, editable, version, 
 }) {
   const [state, setState] = useState<SaveState>("saved");
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
   const live = useRef({ story, version, check, onSaved, onClean });
   live.current.story = story; live.current.check = check; live.current.onSaved = onSaved; live.current.onClean = onClean;
   const urgent = useRef(false);
@@ -65,8 +66,16 @@ export function useStudioAutosave({ bot, name, story, dirty, editable, version, 
       document.removeEventListener("visibilitychange", hidden);
     };
   }, [editable]);
+  // Connection lost and back: the montage stays in the editor; when the network returns, the failed save is tried again.
+  useEffect(() => {
+    const down = () => setOffline(true);
+    const up = () => { setOffline(false); if (saver.current?.pending()) void saver.current.retry(); };
+    window.addEventListener("offline", down);
+    window.addEventListener("online", up);
+    return () => { window.removeEventListener("offline", down); window.removeEventListener("online", up); };
+  }, []);
   return {
-    state, error,
+    state, error, offline,
     retry: () => void saver.current?.retry(),
     keep: (note: string) => saver.current?.keep(note) ?? Promise.resolve(),
     flush: () => saver.current?.flush() ?? Promise.resolve(),

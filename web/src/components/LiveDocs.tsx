@@ -30,7 +30,7 @@ export function LiveDocsNavRow({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-export function LiveDocsView({ initialOpen = null }: { initialOpen?: string | null } = {}) {
+export function LiveDocsView({ initialOpen = null, onBack }: { initialOpen?: string | null; onBack?: () => void } = {}) {
   const t = useT();
   const [docs, setDocs] = useState<LiveDocInfo[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(initialOpen);
@@ -46,7 +46,7 @@ export function LiveDocsView({ initialOpen = null }: { initialOpen?: string | nu
     <section className="main tasks-view livedoc-view" aria-label={t("livedoc.title")}>
       <header className="tasks-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => useStore.getState().setMobileNav(true)} />
-        {openId ? <IconButton icon="arrowLeft" label={t("livedoc.back")} onClick={() => { setOpenId(null); void load(); }} /> : null}
+        {openId ? <IconButton icon="arrowLeft" label={t("livedoc.back")} onClick={() => { setOpenId(null); void load(); }} /> : onBack ? <IconButton icon="arrowLeft" label={t("dest.creations")} onClick={onBack} /> : null}
         <h1>{t("livedoc.title")}</h1>
         {!openId && <button type="button" className="btn btn-small" onClick={create}><Icon name="plus" size={14} /> {t("livedoc.new")}</button>}
       </header>

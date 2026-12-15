@@ -4,7 +4,7 @@ import { useStore } from "../store";
 import type { BotVoiceRow, FishBulkProposal } from "../types";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote } from "./ui";
-import { BotVoiceChangeModal, providerName, usePreview, useVT, type VoiceProvider } from "./VoicePicker";
+import { BotVoiceChangeModal, providerName, usePreview, useVT } from "./VoicePicker";
 
 /**
  * Settings → Voice: "Bots' voices: automatic (free)". Every bot with the voice it speaks with in calls (its own choice,
@@ -28,7 +28,7 @@ export function BotVoicesSection({ serverMode }: { serverMode: boolean }) {
   // One sample at a time for the whole list; "Listen" without a voice id plays the bot's current voice.
   const [previewBot, setPreviewBot] = useState<string>("");
   const preview = usePreview(previewBot);
-  const listen = (botId: string, provider: VoiceProvider, voiceId: string) => {
+  const listen = (botId: string, provider: "fish" | "piper" | "kokoro" | "omnivoice" | "pocket", voiceId: string) => {
     setPreviewBot(botId);
     void preview.play(provider, voiceId, "", botId);
   };
@@ -66,8 +66,6 @@ export function BotVoicesSection({ serverMode }: { serverMode: boolean }) {
                   <span className="truncate">{r.voiceName || vt("accountVoice", { provider: providerName(r.provider) })}</span>
                   {r.auto ? <span className="chip chip-soft">{vt("autoChip")}</span> : r.voiceName ? <span className="chip">{providerName(r.provider)}{r.provider === "piper" ? ` · ${vt("freeChip")}` : ""}</span> : null}
                   {r.gender && <span className="muted"> · {vt(r.gender)}</span>}
-                  {r.provider === "omnivoice" && <span className="chip chip-soft">{vt("labChip")}</span>}
-                  {r.provider === "pocket" && <span className="chip chip-soft">{vt("pocketPhase")}</span>}
                 </p>
               </div>
               <div className="bot-voices-actions">

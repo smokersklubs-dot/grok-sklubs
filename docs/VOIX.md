@@ -52,10 +52,26 @@ décrit la création de plusieurs voix à partir d’un master personnel puis l�
 
 ### Pocket TTS : candidat CPU avec clonage et flux natif
 
-Le service privé `docker/pocket/` utilise l’API officielle `generate_audio_stream` : fragments PCM 16 bits mono
-24 kHz pendant l’inférence, transmis à la file de lecture existante. Il accepte aussi les prises WAV complètes.
-Le premier worker est configuré en français. Aucune équivalence avec Grok, aucune latence physique et aucune
-qualité vocale réelle ne sont certifiées par les tests avec modèles simulés.
+## Pocket TTS (actif par défaut)
+
+Synthèse vocale CPU temps réel de Kyutai (binaire Rust officiel épinglé SHA-256, MIT) derrière notre sidecar
+`docker/pocket/` (voir `docker/pocket/NOTICE.md` : chaque voix du catalogue garde sa licence HF). Une voix par
+bot ou par compte, comme Kokoro : `fr:estelle`, `en:alba`…, plus vos clones (`clone:<id>`) quand les poids gated
+sont débloqués avec un jeton Hugging Face (`POCKET_HF_TOKEN`, après acceptation des conditions Kyutai).
+Mesuré en labo (VPS CPU partagé, déc. 2026) : synthèse française ≈ 0,7–1,1× le temps réel en mode résident —
+le moteur conversationnel local, là où OmniVoice est 15–25× plus lent. Veille : `SKLUBOT_POCKET=0`.
+
+## Moteur temps réel interne (appels)
+
+Pour les appels, le serveur peut brancher un modèle voix-à-voix temps réel (Grok Voice de xAI via
+`XAI_API_KEY` opérateur, ou OpenAI Realtime via la clé du compte) : conversation fluide en fractions de
+seconde, outils délégués au bot (`ask_bot`), approbations toujours à l’écran. Activations :
+- par compte : Réglages → Voix → modèle temps réel activé + clé du fournisseur ;
+- **interne opérateur** : `SKLUBOT_REALTIME_INTERNAL=1` + `XAI_API_KEY` dans l’environnement du serveur —
+  les appels du compte propriétaire partent alors sur Grok Voice sans réglage par compte.
+Coût xAI mesuré au temps de session (0,08 $/min), écrit dans l’usage du compte à la fin de l’appel.
+
+## Préparation interne des voix (`voice_prep`)
 
 Le code Pocket TTS est MIT et les poids officiels sont CC-BY-4.0, avec attribution et conditions d’accès :
 [dépôt](https://github.com/kyutai-labs/pocket-tts), [fiche modèle](https://huggingface.co/kyutai/pocket-tts).

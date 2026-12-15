@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 process.env.DATA_DIR = mkdtempSync(path.join(os.tmpdir(), "sklubot-personal-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret"; // account identities are HMACs of this secret (>= 16 chars)
 process.env.BOT_LINK = "socket";
 process.env.NO_SCHEDULER = "1";
 process.env.EMAIL_VERIFICATION = "0";
@@ -14,7 +15,7 @@ process.env.OPEN_SIGNUP = "1";
 process.env.COMPUTER = "browser";
 const { api, botLinkRoutes, site } = await import("../src/routes.js");
 const { issueEngineToken, revokeEngineToken } = await import("../src/agent/engine.js");
-const { beginPersonal, finishPersonal, personalActive, personalModels, personalAccess, disconnectPersonal } =
+const { beginPersonal, finishPersonal, personalActive, personalModels, personalAccess, disconnectPersonal, verifyPersonalAccount } =
   await import("../src/personalplan.js");
 const original = globalThis.fetch;
 after(() => {
@@ -106,6 +107,13 @@ test("personal grant is shared by two owned bots only on their own sockets, rene
   assert.equal(personalActive(other.id), false);
   assert.equal((await Promise.all([personalAccess(owner.id), personalAccess(owner.id)])).length, 2);
   assert.equal(refreshes, 1);
+  const active = await verifyPersonalAccount(owner.id);
+  assert.equal(active.signedIn, true);
+  assert.match(active.activeAccount!.accountId,/^[a-f0-9]{64}$/);
+  assert.equal(active.activeAccount?.source,"codex-personal");
+  assert.equal(active.activeAccount?.plan,null,"model access is not plan or quota data");
+  assert.ok(active.activeAccount!.checkedAt > 0);
+  assert.deepEqual(await verifyPersonalAccount(other.id),{signedIn:false,activeAccount:null});
   const request = (id: string, proof: string, body: unknown = { input: [], store: true }) =>
     new Request("http://local/personal-plan/" + id + "/v1/responses", {
       method: "POST",
@@ -133,5 +141,7 @@ test("personal grant is shared by two owned bots only on their own sockets, rene
   assert.equal(calls, 2);
   await disconnectPersonal(owner.id);
   assert.equal(personalActive(owner.id), false);
+  assert.deepEqual(await verifyPersonalAccount(owner.id),{signedIn:false,activeAccount:null});
   assert.equal(beginPersonal(owner.id, a.redirect).client, client);
 });
+

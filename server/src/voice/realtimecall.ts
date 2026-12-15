@@ -1,7 +1,7 @@
 import { voiceBudgetBlock } from "./budget.js";
 import { subscribe } from "../bus.js";
 import type { BotRecord, UserRecord } from "../store.js";
-import { openUpstream, RealtimeBridge, realtimeKey, realtimeSettings, recordRealtimeCost, type Upstream } from "./realtime.js";
+import { isXaiModel, openUpstream, RealtimeBridge, realtimeKeyFor, realtimeStatus, recordRealtimeCost, XAI_MINUTE_USD, type Upstream } from "./realtime.js";
 
 /**
  * L167 — a call over the real-time voice model (voice/realtime.ts), wired to the bot: `post` writes the delegated request in
@@ -20,10 +20,12 @@ export function startRealtimeCall(o: {
   /** Tests: a fake upstream instead of OpenAI's socket. */
   upstream?: Upstream;
 }): RealtimeCall | null {
+  // Effective settings: the account's own choice, or the internal engine (operator Grok key, realtime.ts).
   if (voiceBudgetBlock(o.bot.userId, o.bot.id)) return null;
-  const s = realtimeSettings.get(o.bot.userId);
-  const key = realtimeKey(o.bot.userId);
+  const s = realtimeStatus(o.bot.userId);
+  const key = realtimeKeyFor(s.model, o.bot.userId);
   if (!key && !o.upstream) return null;
+  const startedAt = Date.now();
   const upstream: Upstream = o.upstream ?? openUpstream(key!.key, s.model);
   const waiting: { after: number; done: (text: string) => void }[] = [];
   const announced = new Set<string>();
@@ -60,5 +62,9 @@ export function startRealtimeCall(o: {
   upstream.on("open", () => bridge.start());
   if (o.upstream) bridge.start();
   upstream.on("close", () => { if (!bridge.closed) o.send(JSON.stringify({ type: "error", message: "realtime: the voice service closed the call" })); });
-  return { bridge, close: () => { off(); bridge.close(); for (const w of waiting.splice(0)) w.done(""); } };
+  return { bridge, close: () => {
+    off(); bridge.close(); for (const w of waiting.splice(0)) w.done("");
+    // xAI bills Grok Voice per minute of session (not per token): charge the elapsed time once, at hang-up.
+    if (isXaiModel(s.model)) recordRealtimeCost(o.bot.userId, o.bot.id, s.model, Math.max(0, (Date.now() - startedAt) / 60_000) * XAI_MINUTE_USD, key?.payer ?? "");
+  } };
 }

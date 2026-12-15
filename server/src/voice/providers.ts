@@ -11,10 +11,10 @@ import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, ty
 import { assignVoices, type AutoVoice } from "./autovoice.js";
 import { botVoices } from "./botvoice.js";
 import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fishTtsModel } from "./fish.js";
-import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsStream, elevenTtsModel, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
+import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenTtsStream, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
 import { kokoroEnvUrl, kokoroTts, kokoroTtsStream, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
-import { omnivoiceEnvUrl, omnivoiceTts, omniOwnerTag, validOmniVoice, type OmniVoiceEndpoint } from "./omnivoice.js";
-import { pocketEnvUrl, pocketTts, pocketTtsStream, validPocketVoice, type PocketEndpoint } from "./pocket.js";
+import { omnivoiceEnvUrl, omnivoiceTts, omniOwnerTag, omniVoiceAllowed, type OmniVoiceEndpoint } from "./omnivoice.js";
+import { pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
 import type { Tts } from "./speechqueue.js";
 export type { Tts } from "./speechqueue.js";
@@ -134,9 +134,13 @@ function endpoint(userId: string, which: "stt" | "tts"): Endpoint | null {
     if (userUrl) return { url: userUrl, trusted: false, key: null };
     if (kokoroEnvUrl() && reachable(kokoroEnvUrl())) return { url: kokoroEnvUrl(), trusted: true, key: null };
   }
-  if ((provider === "omnivoice" || provider === "pocket") && which === "tts") {
-    // Operator-only private engines. A URL typed in settings cannot receive this secret.
-    return internalEndpoint(provider);
+  if (provider === "omnivoice" && which === "tts") {
+    if (userUrl) return { url: userUrl, trusted: false, key: null };
+    if (omnivoiceEnvUrl() && reachable(omnivoiceEnvUrl())) return { url: omnivoiceEnvUrl(), trusted: true, key: null };
+  }
+  if (provider === "pocket" && which === "tts") {
+    if (userUrl) return { url: userUrl, trusted: false, key: null };
+    if (pocketEnvUrl() && reachable(pocketEnvUrl())) return { url: pocketEnvUrl(), trusted: true, key: null };
   }
   if (provider === "openai") {
     const own = stored[which === "stt" ? "sttKeyEnc" : "ttsKeyEnc"] ? unseal(stored[which === "stt" ? "sttKeyEnc" : "ttsKeyEnc"]!) : null;
@@ -173,14 +177,20 @@ export function reachable(url: string, now = Date.now()): boolean {
   return h.up;
 }
 
-/** Configured private engine; readiness is determined by the actual scoped request, never root HTTP 200. */
-function internalEndpoint(provider: "omnivoice" | "pocket"): OmniVoiceEndpoint | PocketEndpoint | null {
-  const url = provider === "pocket" ? pocketEnvUrl() : omnivoiceEnvUrl();
-  const key = (process.env[provider === "pocket" ? "VOICE_POCKET_API_KEY" : "VOICE_OMNIVOICE_API_KEY"] ?? "").trim();
-  return url && key.length >= 32 ? { url, trusted: true, key } : null;
+export function omnivoiceEndpoint(userId: string): OmniVoiceEndpoint | null {
+  const s = voiceSettings(userId);
+  if (s.tts.provider === "omnivoice") { const e = endpoint(userId, "tts"); if (e) return { url: e.url, trusted: e.trusted }; }
+  const env = omnivoiceEnvUrl();
+  return env && reachable(env) ? { url: env, trusted: true } : null;
 }
-export function omnivoiceEndpoint(_userId: string): OmniVoiceEndpoint | null { return internalEndpoint("omnivoice"); }
-export function pocketEndpoint(_userId: string): PocketEndpoint | null { return internalEndpoint("pocket"); }
+
+/** Where Pocket TTS answers for this account: its own address, else the server's bundled sidecar while it answers. */
+export function pocketEndpoint(userId: string): PocketEndpoint | null {
+  const s = voiceSettings(userId);
+  if (s.tts.provider === "pocket") { const e = endpoint(userId, "tts"); if (e) return { url: e.url, trusted: e.trusted }; }
+  const env = pocketEnvUrl();
+  return env && reachable(env) ? { url: env, trusted: true } : null;
+}
 
 export function kokoroEndpoint(userId: string): KokoroEndpoint | null {
   const s = voiceSettings(userId);
@@ -206,9 +216,12 @@ export function botVoiceFor(userId: string, botId?: string | null): BotVoiceChoi
   if (!v) return null;
   if (v.provider === "omnivoice") {
     const e = omnivoiceEndpoint(userId);
-    return e && validOmniVoice(v.voiceId) ? v : null;
+    return e && omniVoiceAllowed(e, userId, v.voiceId) ? v : null;
   }
-  if (v.provider === "pocket") return pocketEndpoint(userId) && validPocketVoice(v.voiceId) ? v : null;
+  if (v.provider === "pocket") {
+    const e = pocketEndpoint(userId);
+    return e && pocketVoiceAllowed(e, userId, v.voiceId) ? v : null;
+  }
   return (v.provider === "fish" ? fishKey(userId) : v.provider === "piper" ? piperEndpoint(userId) : kokoroEndpoint(userId)) ? v : null;
 }
 
@@ -264,11 +277,11 @@ export function voiceStatus(userId: string, botId?: string | null): VoiceStatus 
   const dictation = !!stt;
   if (s.mode === "browser") return { mode: "browser", stt: null, tts: null, reason: "browser mode chosen", dictation };
   const own = botVoiceFor(userId, botId);
-  const selected = botId ? botVoices.get(botId) : null;
-  const selectedPrivate = selected?.provider === "pocket" || selected?.provider === "omnivoice";
-  const defaultValid = s.tts.provider === "pocket" ? validPocketVoice(s.tts.voice) : s.tts.provider === "omnivoice" ? validOmniVoice(s.tts.voice) : true;
-  const tts = own ? true : !selectedPrivate && defaultValid ? endpoint(userId, "tts") : null;
-  const ttsName = own ? own.provider : s.tts.provider;
+  const accountTts = own ? true : endpoint(userId, "tts");
+  // Internal engine: when the account's own TTS is unavailable, the bundled Pocket sidecar speaks (local, no key).
+  const pocketFallback = !own && !accountTts ? pocketEndpoint(userId) : null;
+  const tts = accountTts || (pocketFallback ? true : null);
+  const ttsName = own ? own.provider : accountTts ? s.tts.provider : "pocket";
   // L167: the real-time voice model (voice/realtime.ts) carries a call on its own, without the two services.
   if ((!stt || !tts) && !usesPrivateVoice(userId, botId) && realtimeReady(userId)) return { mode: "server", stt: stt ? s.stt.provider : null, tts: tts ? ttsName : null, reason: "", dictation };
   if (!stt || !tts) return { mode: "browser", stt: stt ? s.stt.provider : null, tts: tts ? ttsName : null, reason: !stt && !tts ? "no speech service configured" : !stt ? "no speech-to-text service" : "no text-to-speech service", dictation };
@@ -371,12 +384,9 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     { stream: (text: string, signal?: AbortSignal) => kokoroTtsStream(e, { text, voice, speed: rate }, signal) },
   );
   const omnivoice = (e: OmniVoiceEndpoint, voice: string): Tts => (text, signal) => omnivoiceTts(e, { text, voice, speed, owner: omniOwnerTag(userId) }, signal);
-  const pocket = (e: PocketEndpoint, voice: string): Tts => {
-    const o = { voice, owner: omniOwnerTag(userId), language: (botLang || "fr").slice(0, 2).toLowerCase() };
-    return Object.assign(
-      (text: string, signal?: AbortSignal) => pocketTts(e, { ...o, text }, signal),
-      { stream: (text: string, signal?: AbortSignal) => pocketTtsStream(e, { ...o, text }, signal) },
-    );
+  const pocket = (e: PocketEndpoint, voice: string): Tts => (text, signal) => {
+    const [lang, name] = voice.startsWith("clone:") ? ["", voice] : voice.split(":", 2);
+    return pocketTts(e, { text, voice: name || voice, language: lang || botLang || undefined, speed, owner: omniOwnerTag(userId) }, signal);
   };
   const piper = (e: PiperEndpoint, voiceId: string, variant = 0): Tts => (text, signal) => piperTts(e, { text, voiceId, rate: speed, variant }, signal);
   // A voice being tried, or the bot's own voice: its provider, whatever the account's default one.
@@ -387,9 +397,12 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     if (own.provider === "kokoro") { const e = kokoroEndpoint(userId); return e ? kokoro(e, own.voiceId) : null; }
     if (own.provider === "omnivoice") {
       const e = omnivoiceEndpoint(userId);
-      return e && validOmniVoice(own.voiceId) ? omnivoice(e, own.voiceId) : null;
+      return e && omniVoiceAllowed(e, userId, own.voiceId) ? omnivoice(e, own.voiceId) : null;
     }
-    if (own.provider === "pocket") { const e = pocketEndpoint(userId); return e && validPocketVoice(own.voiceId) ? pocket(e, own.voiceId) : null; }
+    if (own.provider === "pocket") {
+      const e = pocketEndpoint(userId);
+      return e && pocketVoiceAllowed(e, userId, own.voiceId) ? pocket(e, own.voiceId) : null;
+    }
     if (own.provider === "piper") { const e = piperEndpoint(userId); return e ? piper(e, own.voiceId) : null; }
     const key = fishKey(userId);
     return key ? fish(key, own.voiceId, own.language || botLang) : null;
@@ -402,7 +415,11 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     if (e) return kokoro(e, auto.voice.id, speed / PIPER_VARIANTS[auto.variant][0]);
   } else if (auto) { const e = piperEndpoint(userId); if (e) return piper(e, auto.voice.id, auto.variant); }
   const e = endpoint(userId, "tts");
-  if (!e) return null;
+  if (!e) {
+    // Internal engine (no client setup, no external key): the bundled Pocket sidecar, in the bot's language.
+    const pe = pocketEndpoint(userId);
+    return pe ? pocket(pe, pocketDefaultVoice(botLang || users.localeOf(userId))) : null;
+  }
   if (s.tts.provider === "fish") return fish(e.key!, s.tts.voice, botLang);
   if (s.tts.provider === "elevenlabs") {
     // The account's chosen ElevenLabs voice, else the first voice of its ElevenLabs list. Billed on its plan's characters.
@@ -419,8 +436,8 @@ function rawTtsFor(userId: string, opts: TtsFor): Tts | null {
     );
   }
   if (s.tts.provider === "kokoro") return kokoro({ url: e.url, trusted: e.trusted }, s.tts.voice);
-  if (s.tts.provider === "omnivoice") return e.key && validOmniVoice(s.tts.voice) ? omnivoice({ url: e.url, trusted: e.trusted, key: e.key }, s.tts.voice) : null;
-  if (s.tts.provider === "pocket") return e.key && validPocketVoice(s.tts.voice) ? pocket({ url: e.url, trusted: e.trusted, key: e.key }, s.tts.voice) : null;
+  if (s.tts.provider === "omnivoice") return omniVoiceAllowed({ url: e.url, trusted: e.trusted }, userId, s.tts.voice) ? omnivoice({ url: e.url, trusted: e.trusted }, s.tts.voice) : null;
+  if (s.tts.provider === "pocket") return pocketVoiceAllowed({ url: e.url, trusted: e.trusted }, userId, s.tts.voice) ? pocket({ url: e.url, trusted: e.trusted }, s.tts.voice) : null;
   if (s.tts.provider === "piper") return piper({ url: e.url, trusted: e.trusted }, s.tts.voice);
   return async (text, signal) => {
     const req = { url: `${e.url}/v1/audio/speech`, body: { model: s.tts.model || "gpt-4o-mini-tts", input: text, voice: s.tts.voice || "marin", response_format: "wav" } };

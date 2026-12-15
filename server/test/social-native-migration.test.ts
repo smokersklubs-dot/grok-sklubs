@@ -12,9 +12,14 @@ test("canonical native V45 gains V46 social schema, preserves rows and old SM01 
   migrate(db,":memory:",v45);
   db.exec("CREATE TABLE fixture_preserve(id TEXT PRIMARY KEY,payload TEXT); INSERT INTO fixture_preserve VALUES('old','keep'); CREATE TABLE social_drafts(owner_id TEXT,id TEXT,json TEXT,PRIMARY KEY(owner_id,id)); INSERT INTO social_drafts VALUES('old','draft','opaque');");
   const prior=ddl(db);
-  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push"]);
-  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,49);
-  for(const row of prior)assert.deepEqual(db.prepare("SELECT name,type,sql FROM sqlite_master WHERE name=?").get(String(row.name)),row);
+  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
+  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,51);
+  for(const row of prior){
+   // V50 adds this exact account hold column; all other historical DDL stays identical.
+   const expected={...row};
+   if(row.name==="subscriptions")expected.sql=String(row.sql).replace(/\)$/,", operator_hold INTEGER NOT NULL DEFAULT 0 CHECK(operator_hold IN (0,1)))");
+   assert.deepEqual({...db.prepare("SELECT name,type,sql FROM sqlite_master WHERE name=?").get(String(row.name))},expected,String(row.name));
+  }
   assert.equal(db.prepare("SELECT payload FROM fixture_preserve").get()?.payload,"keep");
   assert.equal(db.prepare("SELECT json FROM social_drafts").get()?.json,"opaque");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM social_deliveries").get()?.n,0);

@@ -36,17 +36,18 @@ export interface GuideLine {
   position: number;
 }
 
-const MAX_DIM = 20_000;
+// Match the canvas editor's image bound; an imported JSON must not allocate a 400 MP canvas.
+const MAX_DIM = 4096;
 const MAX_LAYERS = 200;
 const MAX_TEXT = 500;
 const finite = (n: number): boolean => Number.isFinite(n) && Math.abs(n) <= 1e7;
 const clampRetouch = (n: number): number => Math.round(Math.max(-100, Math.min(100, finite(n) ? n : 0)));
-const COLOR = /^#[0-9a-fA-F]{3,8}$/;
+const COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 let counter = 0;
 const newId = (): string => `t${Date.now().toString(36)}${(counter = (counter + 1) % 1e6).toString(36)}`;
 
 function checkDim(w: number, h: number): void {
-  if (!finite(w) || !finite(h) || w <= 0 || h <= 0 || w > MAX_DIM || h > MAX_DIM) throw new Error("Invalid Canvix page size");
+  if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h) || w <= 0 || h <= 0 || w > MAX_DIM || h > MAX_DIM) throw new Error("Invalid Canvix page size");
 }
 
 export function createDoc(width: number, height: number): EditorDoc {
@@ -152,34 +153,38 @@ export function parseDoc(json: string): EditorDoc {
   }
   const d = o as Record<string, unknown>;
   if (!d || typeof d !== "object" || d.v !== 1) throw new Error("Invalid Canvix document");
-  const width = Number(d.width);
-  const height = Number(d.height);
+  if (typeof d.width !== "number" || typeof d.height !== "number") throw new Error("Invalid Canvix page size");
+  const width = d.width;
+  const height = d.height;
   checkDim(width, height);
-  const rev = Number.isFinite(Number(d.rev)) ? Math.max(0, Math.floor(Number(d.rev))) : 0;
-  const rt = (d.retouch ?? {}) as Record<string, unknown>;
+  if (!Number.isSafeInteger(d.rev) || Number(d.rev) < 0) throw new Error("Invalid Canvix revision");
+  const rev = d.rev as number;
+  const rt = d.retouch as Record<string, unknown> | null;
+  if (!rt || typeof rt !== "object" || [rt.brightness, rt.contrast, rt.saturation].some(n => typeof n !== "number" || !Number.isInteger(n) || n < -100 || n > 100)) throw new Error("Invalid Canvix retouch");
   const retouch: Retouch = {
-    brightness: clampRetouch(Number(rt.brightness) || 0),
-    contrast: clampRetouch(Number(rt.contrast) || 0),
-    saturation: clampRetouch(Number(rt.saturation) || 0),
+    brightness: rt.brightness as number,
+    contrast: rt.contrast as number,
+    saturation: rt.saturation as number,
   };
   if (!Array.isArray(d.layers) || d.layers.length > MAX_LAYERS) throw new Error("Invalid Canvix document");
+  const ids = new Set<string>();
   const layers: TextLayer[] = d.layers.map((raw) => {
     const l = raw as Record<string, unknown>;
-    if (!l || typeof l !== "object" || l.kind !== "text" || typeof l.id !== "string" || !l.id || typeof l.text !== "string") {
+    if (!l || typeof l !== "object" || l.kind !== "text" || typeof l.id !== "string" || !l.id || l.id.length > 64 || ids.has(l.id) || typeof l.text !== "string" || l.text.length > MAX_TEXT) {
       throw new Error("Invalid Canvix document");
     }
-    const x = Number(l.x);
-    const y = Number(l.y);
-    const fontSize = Number(l.fontSize);
-    if (!finite(x) || !finite(y) || !finite(fontSize) || fontSize < 6 || fontSize > 400) throw new Error("Invalid Canvix document");
+    ids.add(l.id);
+    const { x, y, fontSize, color } = l;
+    if (typeof x !== "number" || typeof y !== "number" || typeof fontSize !== "number" ||
+      !finite(x) || !finite(y) || !Number.isInteger(fontSize) || fontSize < 6 || fontSize > 400 || typeof color !== "string" || !COLOR.test(color)) throw new Error("Invalid Canvix document");
     return {
-      id: l.id.slice(0, 64),
+      id: l.id,
       kind: "text" as const,
-      text: l.text.slice(0, MAX_TEXT),
+      text: l.text,
       x,
       y,
-      fontSize: Math.round(fontSize),
-      color: typeof l.color === "string" && COLOR.test(l.color) ? l.color : "#ffffff",
+      fontSize,
+      color,
     };
   });
   return { v: 1, rev, width, height, retouch, layers };

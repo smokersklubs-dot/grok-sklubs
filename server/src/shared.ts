@@ -733,6 +733,8 @@ export interface ApiProviderModel { id: string; contextWindow: number | null; in
  */
 export interface ApiProvider { id: string; name: string; baseUrl: string; hasKey: boolean; models: ApiProviderModel[]; preset: string | null; images: boolean; createdAt: number; updatedAt: number }
 export type Engine = "claude-code" | "codex" | "acp";
+/** A point-in-time account check, not a quota reading or a guarantee about the next turn. */
+export interface ActiveSubscriptionAccount { accountId: string; source: "claude-cli" | "codex-personal"; plan: string | null; checkedAt: number }
 export interface EngineStatus {
   engine: Engine;
   /** The tool is present on the bot's computer. */
@@ -741,6 +743,7 @@ export interface EngineStatus {
   signedIn: boolean | null;
   /** Account shown by the tool when it says so (e.g. an e-mail or plan), else null. */
   account: string | null;
+  activeAccount?: ActiveSubscriptionAccount | null;
   detail: string | null;
 }
 /**
@@ -771,6 +774,7 @@ export interface DeskTestRun {
 /** A subscription tool's windows (fractions 0–1) and, in a summary, this month's tokens of its turns (from `usage`). */
 export interface SubscriptionUsage { engine: Engine; fiveHour: number | null; sevenDay: number | null; resetsAt: number | null; at: number; inputTokens?: number; outputTokens?: number; turns?: number }
 import type { UsageFigures } from "./usagefigures.js"; export type { UsageFigures };
+export interface SubscriptionAccountUsage extends SubscriptionUsage { accountId: string; source: "claude-cli" | "codex-personal"; plan: string | null }
 export interface UsageSummary {
   month: string;
   /** costUsd: known costs only. unknownTokens: tokens of calls to a model without a price; estimatedUsd: their conservative estimate (counted by budgets). */
@@ -781,6 +785,8 @@ export interface UsageSummary {
   budgetUsd: number | null;
   /** Latest known use of the subscription windows (fractions 0–1), per engine. */
   subscriptions: SubscriptionUsage[];
+  /** Account-attributed historical snapshots, separate from legacy per-engine totals. */
+  subscriptionAccounts?: SubscriptionAccountUsage[];
   /** True once this month's spend has passed 80% of the budget. */
   nearBudget: boolean;
 }
