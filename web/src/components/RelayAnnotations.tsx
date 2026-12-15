@@ -53,7 +53,9 @@ export function WordCues({ kind, words, size }: { kind: "circle" | "arrow"; word
   </svg>;
 }
 
-const position = ({ left, top, width, height }: PictureSize) => ({ position: "absolute" as const, left, top, width, height });
+// The stage centers its image. Keep the SVG on that same center during toolbar
+// reflow, even before ResizeObserver delivers the next picture measurement.
+const position = ({ width, height }: PictureSize) => ({ position: "absolute" as const, inset: 0, margin: "auto", width, height });
 
 /** Mounted only on the active viewer. The drawing state cannot send a message or invoke remote input. */
 export function RelayAnnotations({ hosts, size }: { hosts: AnnotationHosts; size: PictureSize }) {

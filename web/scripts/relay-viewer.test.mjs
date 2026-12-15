@@ -151,6 +151,21 @@ test("RelayViewer | opt-in, local vision, highlights, mouse, touch and keyboard 
   const layer = page.locator("svg[data-relay-annotations]");
   const tool = page.getByLabel("Outil", { exact: true });
   await layer.waitFor();
+  // A wrapping toolbar moves the picture before the next ResizeObserver delivery.
+  // Force that layout change within one frame and check the actual hit surface.
+  const alignment = await layer.evaluate(svg => {
+    const toolbar = document.querySelector(".relay-annotation-tools");
+    const image = document.querySelector("img.relay-frame");
+    const before = image.getBoundingClientRect().top;
+    const previous = toolbar.style.marginBottom;
+    try {
+      toolbar.style.marginBottom = "52px";
+      const picture = image.getBoundingClientRect(), ink = svg.getBoundingClientRect();
+      return { shift: picture.top - before, error: Math.max(Math.abs(ink.top - picture.top), Math.abs(ink.bottom - picture.bottom)) };
+    } finally { toolbar.style.marginBottom = previous; }
+  });
+  assert.ok(Math.abs(alignment.shift) > 10, "toolbar must move the picture");
+  assert.ok(alignment.error < 1, "drawing surface must move with the picture");
   const drag = async touch => {
     const rect = await layer.boundingBox();
     const p = (x, y) => ({ x: rect.x + rect.width * x, y: rect.y + rect.height * y });
