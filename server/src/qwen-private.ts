@@ -6,6 +6,7 @@ import { pilotModel, pilotModels } from "./contabo-chat.js";
 import { streamCompletion } from "./contabo-chat-stream.js";
 import { HISTORY_TURNS, OrchestratorError, orchestratorCapabilities, orchestratorTurn, readOrchestratorConfig, type OrchestratorConfig } from "./contabo-orchestrator.js";
 import { isOperator, ownerAccountId } from "./hosted.js";
+import { qwenBudgetContext } from "./qwen-models.js";
 import { localize } from "./lang/index.js";
 import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type LlmProvider, type TurnRequest, type TurnResult } from "./llm/index.js";
 
@@ -25,9 +26,10 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
  * - Cost: 0 per message (usage line "reported" at 0 $); the public price of the same model is kept as the equivalent
  *   cost (equivcost.ts).
  * - What the gateway accepts (gateway/server.py): only system/user/assistant messages with text content, `max_tokens`
- *   ≤ its MAX_TOKENS (2048), `stream`, and `chat_template_kwargs.enable_thinking`; no tools, no images, one request at a
- *   time (429 otherwise). The engine has a context of 8192 tokens (compose.coolify.yaml `--ctx-size 8192`). So a bot that
- *   thinks with Qwen answers in text only: its tools are not offered to the model, and the history is cut to fit.
+ *   ≤ its MAX_TOKENS (32768), `stream`, and `chat_template_kwargs.enable_thinking`; no tools, no images, one request at a
+ *   time (429 otherwise). The engine serves each model at its full trained context (compose.coolify.yaml global
+ *   `--ctx-size 262144` + KV cache q8_0, preset 1048576 for the 35B in engine-models.ini). So a bot that thinks with
+ *   Qwen answers in text only: its tools are not offered to the model, and the history is cut to the model's window.
  * - Never a dead end: a gateway that does not answer fails the call at once (not retried on the same model), and the
  *   turn goes on with the usual backup models (agent/reliability.ts modelChain). A busy gateway is retried (429).
  * - Through the central intelligence (D02, SKLUBOT AI OS): when CONTABO_ORCHESTRATOR_HOST is set (with
@@ -38,6 +40,7 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
  *   the direct gateway path above stays.
  */
 export { QWEN_PRIVATE_ID };
+export { QWEN_MODEL_CONTEXT, qwenBudgetContext } from "./qwen-models.js";
 /**
  * The models the private engine serves (scripts/engine-models.ini, one alias per GGUF): the router picks one per request.
  * `id` is the alias sent to the gateway (llama.cpp `model`); `label` is what the picker shows.
@@ -70,7 +73,7 @@ const intIn = (v: string | undefined, dflt: number, min: number, max: number) =>
   return /^[0-9]+$/.test(v.trim()) && Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
 };
 
-export interface QwenSettings { off: boolean; host: string; port: number | null; token: string | null; maxTokens: number | null; contextTokens: number | null; forCustomers: boolean }
+export interface QwenSettings { off: boolean; host: string; port: number | null; token: string | null; maxTokens: number | null; contextTokens: number | null; timeoutMs: number | null; forCustomers: boolean }
 export function qwenSettings(e: Env = env()): QwenSettings {
   const rawHost = (e.QWEN_GATEWAY_HOST ?? "").trim();
   const token = (e.QWEN_GATEWAY_TOKEN ?? "").trim();
@@ -79,8 +82,9 @@ export function qwenSettings(e: Env = env()): QwenSettings {
     host: rawHost || DEFAULT_HOST,
     port: intIn(e.QWEN_GATEWAY_PORT, DEFAULT_PORT, 1, 65535),
     token: token || null,
-    maxTokens: intIn(e.QWEN_GATEWAY_MAX_TOKENS, 2048, 64, 32768),
-    contextTokens: intIn(e.QWEN_GATEWAY_CONTEXT, 8192, 1024, 1_048_576),
+    maxTokens: intIn(e.QWEN_GATEWAY_MAX_TOKENS, 32768, 64, 32768),
+    contextTokens: intIn(e.QWEN_GATEWAY_CONTEXT, 1_048_576, 1024, 1_048_576),
+    timeoutMs: intIn(e.QWEN_GATEWAY_TIMEOUT_MS, 21_600_000, 1000, 21_600_000),
     forCustomers: e.QWEN_PRIVATE_FOR_CUSTOMERS === "1",
   };
 }
@@ -88,9 +92,9 @@ export function qwenSettings(e: Env = env()): QwenSettings {
 /** The gateway connection, or why there is none. The host is a name or 127.0.0.1, never a URL (contabo-pilot.ts). */
 export function qwenConfig(s: QwenSettings = qwenSettings()): { config: PilotConfig } | { problem: "off" | "no_token" | "invalid" } {
   if (s.off) return { problem: "off" };
-  if (s.port === null || s.maxTokens === null || s.contextTokens === null) return { problem: "invalid" };
+  if (s.port === null || s.maxTokens === null || s.contextTokens === null || s.timeoutMs === null) return { problem: "invalid" };
   if (!s.token) return { problem: "no_token" };
-  try { return { config: validateConfig({ host: s.host, port: s.port, token: s.token, timeoutMs: 900_000 }) }; } catch { return { problem: "invalid" }; }
+  try { return { config: validateConfig({ host: s.host, port: s.port, token: s.token, timeoutMs: s.timeoutMs! }) }; } catch { return { problem: "invalid" }; }
 }
 
 /** The owner and his operators always; the other accounts only when the owner shares it (QWEN_PRIVATE_FOR_CUSTOMERS=1). */
@@ -239,13 +243,13 @@ export function toGatewayMessages(system: string, messages: ChatMessage[], hasTo
   while (merged.length && merged[0].role !== "user") merged.shift();
   if (!merged.length || merged[merged.length - 1].role !== "user") merged.push({ role: "user", content: "Continue." });
   const note = hasTools ? "\n\nIn this conversation you have no tools: answer directly in text." : "";
-  const limit = Math.max(500, Math.min(7800, Math.floor(budgetChars / 3)));
+  const limit = Math.max(500, Math.floor(budgetChars / 3));
   // Work methods normally live at the end of the prompt. Reserve space before trimming it for the CPU gateway.
   const text = textMethodBrief(methodBrief);
   const brief = text && text.length <= limit / 2 ? "\n\n" + text : "";
   const prefix = brief ? system.replace(methodBrief, "") : system;
   const sys = clipText(prefix, limit - brief.length) + brief + note;
-  // The newest turns first, within the budget (the context window is small: 8192 tokens on the measured engine).
+  // The newest turns first, within the budget (the model's full trained window, see qwen-models.ts).
   let room = Math.max(1000, budgetChars - sys.length);
   const kept: Wire[] = [];
   for (let i = merged.length - 1; i >= 0; i--) {
@@ -293,7 +297,8 @@ export class QwenPrivateProvider implements LlmProvider {
     const model = qwenModelId(req.model);
     const maxTokens = Math.max(16, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
     // About 3 characters per token for the prompt (French and code), leaving the answer's budget and a margin.
-    const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
+    // The window is the chosen model's own trained maximum, never another model's.
+    const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
     const messages = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
     // A probe (modelhealth.ts) costs one real answer on this CPU: the cheap authenticated model list answers it instead.
     if (req.probe) {
@@ -358,7 +363,7 @@ async function runThroughOrchestrator(config: OrchestratorConfig, s: QwenSetting
     return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
   }
   const maxTokens = Math.max(64, Math.min(req.maxTokens ?? s.maxTokens!, s.maxTokens!));
-  const budgetChars = Math.max(2000, (s.contextTokens! - maxTokens - 256) * 3);
+  const budgetChars = Math.max(2000, (qwenBudgetContext(model, s.contextTokens!) - maxTokens - 256) * 3);
   const [system, ...turns] = toGatewayMessages(req.system, req.messages, req.tools.length > 0, budgetChars, req.methodBrief);
   // The orchestrator keeps at most HISTORY_TURNS previous turns: the oldest pairs go first (still starting with the user).
   while (turns.length > HISTORY_TURNS + 1) turns.splice(0, 2);

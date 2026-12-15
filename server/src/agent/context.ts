@@ -6,7 +6,8 @@ import type { Block, ChatMessage, LlmProvider, TextBlock, ToolSpec } from "../ll
 import { toolsForCall } from "../llm/toolsearch.js";
 import { clip, history, newId, rows, type BotRecord } from "../store.js";
 import { record } from "../usage.js";
-import { compactAtTokens, userWordsBlock } from "./compactlines.js";
+import { compactAtTokensFor, userWordsBlock } from "./compactlines.js";
+import { qwenPrivateContextOf } from "../qwen-models.js";
 import { freeModelFamily } from "../free-model-relay.js";
 import { NVIDIA_FREE_MODEL_SPECS } from "../nvidia-build-config.js";
 
@@ -112,6 +113,8 @@ function blockChars(b: Block): number {
 
 /** The context window of the configured connection, bounded by the published limit for curated free models. */
 export function contextWindowOf(userId: string, modelRef: string): number {
+  const qw = qwenPrivateContextOf(modelRef);
+  if (qw) return qw;
   const configured = apiProviders.contextOf(userId, modelRef);
   const family = freeModelFamily(modelRef, userId);
   const model = modelRef.slice(modelRef.indexOf(":") + 1);
@@ -143,7 +146,7 @@ export async function compactIfLong(turn: TurnContext, provider: LlmProvider, mo
   if (turn.compactFailed) return;
   const window = contextWindowOf(turn.user.id, turn.modelRef);
   const messages = history.load(turn.bot.id, turn.generation, turn.thread);
-  if (estimateTokens(turn.system, turn.tools, prepareMessages(messages)) < compactAtTokens(window)) return;
+  if (estimateTokens(turn.system, turn.tools, prepareMessages(messages)) < compactAtTokensFor(turn.modelRef, window)) return;
   const retain = Math.round(window * 0.16 * 4);
   if (balancedCut(messages, retain) === null) return;
   setLive(turn.user.id, turn.bot.id, { caption: tr(turn.user.locale, "Summarising the earlier steps to make room…") });
