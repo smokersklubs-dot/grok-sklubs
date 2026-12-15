@@ -9,6 +9,7 @@ import { openCreation } from "../lib/workRoute";
 import { openChantiers } from "../lib/chantiers";
 import { openBoard } from "../lib/workboard";
 import { relTime } from "../lib/format";
+import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
 import type { TodayLink } from "../types";
 import { useCommand } from "./CommandView";
 import { NeedRow, openLink } from "./TodayView";
@@ -57,6 +58,9 @@ export function HomeView() {
   const missionCount = listed ?? model.team.reduce((n, c) => n + c.missions, 0);
   const capacity = knownTeam && total > 0 ? Math.round(100 * working / total) : null;
   const dateTitle = report ? new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: report.timezone }).format(new Date(report.start + 3600000)) : "—";
+  // The day's numbers go to the indicator history (lib/kpiHistory.ts); « +1 » beside « Missions actives » as in the mockup.
+  const history = useKpiHistory("home", { active: listed!==null||knownTeam ? missionCount : null, decisions: knownDay ? model.decisions.length : null, incidents: knownDay&&knownTeam ? model.incidents.length : null, working: knownTeam ? working : null });
+  const activeTrend = kpiTrend(history.active) || null;
   const retry = () => { void loadDay(); void loadCommand(); };
   const display = (known: boolean, n: number|string) => known ? String(n) : "—";
   const empty = (known: boolean) => <p className="final-home-empty">{t(known ? "finalHome.noItems" : "finalHome.unknown")}</p>;
@@ -78,7 +82,7 @@ export function HomeView() {
       {(todayError || commandError) && <ErrorNote>{todayError ?? commandError}</ErrorNote>}
       {!online && <p role="status" className="final-home-empty">{t("finalHome.unknown")}</p>}
       <div className="final-home-kpis">
-        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(listed!==null||knownTeam,missionCount)} run={()=>setView("tasks")}/>
+        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(listed!==null||knownTeam,missionCount)} pill={activeTrend?{tone:activeTrend>0?"ok":"neutral",icon:activeTrend>0?"arrowUp":"arrowDown",text:(activeTrend>0?"+":"−")+Math.abs(activeTrend)}:undefined} run={()=>setView("tasks")}/>
         <Kpi icon="layers" tone="warn" label={t("finalHome.needed")} value={display(knownDay,model.decisions.length)} pill={knownDay&&model.decisions.length?{tone:"warn",icon:"hand",text:t("finalHome.kpiRequired")}:undefined} run={()=>setView("inbox")}/>
         <Kpi icon="alert" tone="ok" label={t("finalHome.incidents")} value={display(knownDay&&knownTeam,model.incidents.length)} pill={knownDay&&knownTeam&&model.incidents.length?{tone:"danger",icon:"alert",text:t("finalHome.kpiToHandle")}:undefined} run={()=>sentinel?setView("surveillance"):setView("today")}/>
         <Kpi icon="users" tone="violet" label={t("finalHome.operating")} value={display(knownTeam,working+" / "+total)} pill={knownTeam&&total&&!model.team.some(c=>c.state==="error")?{tone:"ok",icon:"check",text:t("finalHome.kpiOperational")}:undefined} run={()=>setView("command")}/>

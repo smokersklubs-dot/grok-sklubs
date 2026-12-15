@@ -329,3 +329,6 @@
 .sx-awaiting-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sx-awaiting-text small { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; }
 @media (max-width: 1050px) { .sx-cal-layout { grid-template-columns: minmax(0, 1fr); } .sx-cal-layout > * + * { margin-top: 0; } }
+.sx-stat:has(.owner-kpi-spark) { grid-template-columns: auto 1fr auto; }
+.sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 2 / span 2; }
+.sx-stat .owner-kpi-spark { position: static; grid-column: 3; grid-row: 1; }

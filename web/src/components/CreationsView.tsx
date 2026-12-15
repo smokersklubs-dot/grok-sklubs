@@ -59,7 +59,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
         <button type="button" className="btn btn-primary" onClick={() => setCreating(true)} disabled={!Object.keys(bots).length} aria-expanded={creating}><Icon name="plus" size={15} />{t("creations.new")}</button>
       </>} />
       <div className="dest-body">
-        <OwnerKpis items={[
+        <OwnerKpis page="creations" items={[
           { icon: "layers", label: t("dest.creations"), value: list.data ? all.length : null, tone: "violet" },
           { icon: "edit", label: t("creation.status.draft"), value: list.data ? all.filter((c) => c.status === "draft").length : null, tone: "warn", onClick: () => set({ status: "draft" }) },
           { icon: "eye", label: t("creation.status.review"), value: list.data ? all.filter((c) => c.status === "review").length : null, tone: "violet", onClick: () => set({ status: "review" }) },

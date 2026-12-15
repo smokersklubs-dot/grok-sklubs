@@ -169,7 +169,7 @@ export function InboxView() {
       <div className="inbox-home-tabs"><HomeTabs current="inbox" menu={false} /></div>
       <DestinationHeader titleId="inbox-title" title={t("dest.tab.inbox")} badge={t("inbox.title")} lead={t("inbox.lead")} />
       <div className="dest-body">
-      <OwnerKpis items={[
+      <OwnerKpis page="decisions" items={[
         { icon: "hand", label: t("inbox.title"), value: items ? count("all") : null, tone: "warn", onClick: () => setTab("all") },
         { icon: "check", label: t("inbox.tab.approval"), value: items ? count("approval") : null, tone: "ok", onClick: () => setTab("approval") },
         { icon: "help", label: t("inbox.tab.question"), value: items ? count("question") : null, tone: "violet", onClick: () => setTab("question") },

@@ -182,3 +182,11 @@
 /* Pixel Close V1: a file row keeps its name on one line (as in the Connaissances mockup); a state chip goes under it
    instead of squeezing the name into three lines in a narrow card. */
 .owner-file-row>span>:last-child:not(small){align-self:flex-start;}
+/* Pixel Close V1: the 7-day curve at the right of an indicator (only from recorded days, lib/kpiHistory.ts). */
+.owner-kpi{position:relative;}
+.owner-kpi-spark{position:absolute;inset-inline-end:12px;top:12px;color:var(--highlight);}
+.owner-kpi:has(.owner-kpi-spark) .owner-kpi-value{padding-inline-end:68px;}
+.owner-kpi-spark.tone-warn{color:var(--warn);}
+.owner-kpi-spark.tone-ok{color:var(--ok);}
+.owner-kpi-spark.tone-neutral{color:var(--text-3);}
+@media(max-width:720px){.owner-kpi-spark{display:none;}}

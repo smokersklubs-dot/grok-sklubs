@@ -10937,6 +10937,7 @@ export const fr: Dict = {
   "ownerUI.kpiManage": "Gérer",
   "ownerUI.kpiOperational": "Opérationnels",
   "ownerUI.kpiAvailable": "Disponibles",
+  "ownerUI.trendHelp": "Évolution depuis le dernier jour enregistré",
   "ownerUI.noNotes": "Aucune note",
   "ownerUI.missionLead": "Gérez, suivez et faites avancer les missions de votre équipe.",
   "ownerUI.overview": "Vue d'ensemble",

@@ -309,7 +309,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>} />
-    <OwnerKpis items={[
+    <OwnerKpis page="workflows" items={[
       { icon: "hook", label: "Brouillons", value: drafts ? drafts.length : null, tone: "violet" },
       { icon: "layers", label: "Blocs au total", value: drafts ? drafts.reduce((n, d) => n + d.draft.nodes.length, 0) : null, tone: "neutral" },
       { icon: "clock", label: "Modifiés cette semaine", value: drafts ? drafts.filter((d) => Date.now() - d.updatedAt < 7 * 86_400_000).length : null, tone: "ok" },

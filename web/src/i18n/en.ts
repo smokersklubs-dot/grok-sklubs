@@ -10935,6 +10935,7 @@ export const en = {
   "ownerUI.kpiManage": "Manage",
   "ownerUI.kpiOperational": "Operational",
   "ownerUI.kpiAvailable": "Available",
+  "ownerUI.trendHelp": "Change since the last recorded day",
   "ownerUI.noNotes": "No notes",
   "ownerUI.missionLead": "Manage, track and advance your team's missions.",
   "ownerUI.overview": "Overview",

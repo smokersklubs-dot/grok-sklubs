@@ -117,3 +117,22 @@ dans l'outil, et de coder le tout.
 - Parcours réel « Nouvelle création » (navigateur, 1320 et 390 px) : création enregistrée puis page ouverte.
 - `check:responsive` (après la troisième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
 - `npm run typecheck` (server + web) : 0 erreur ; `npm run build` : réussi ; `check:size` : 2/2.
+
+## Quatrième passe — historique des indicateurs, courbes et tendances
+
+Demande du propriétaire : « ajoute l'historique pour les courbes ».
+
+- **Serveur** (`server/src/kpihistory.ts`, routes `POST/GET /api/kpi-history`) : une valeur par compte, page, indicateur
+  et jour (la dernière du jour), lecture des 7 derniers jours, conservation 120 jours, compte connecté uniquement
+  (aucun contenu, seulement les nombres déjà affichés). Table créée au premier usage, sans étape de migration (la
+  numérotation 52 est réservée à une autre lignée de base, FIN03).
+- **Pages** : chaque page enregistre les chiffres qu'elle affiche pour le jour local et trace la courbe des 7 derniers
+  jours. Courbes sur Missions, Décisions, Créations, Automatisations, Social Studio et Agenda (là où les maquettes en ont) ;
+  tendance « +N / −N » seule sur l'Accueil (Missions actives) et Applications ; rien sur Agents (comme la maquette).
+- **Honnêteté** : un jour où la page n'a pas été ouverte reste vide ; une courbe n'apparaît qu'à partir de deux jours
+  enregistrés, une tendance qu'avec un jour précédent enregistré. Rien n'est inventé ou reconstruit après coup.
+- Captures `v3/courbes-*.png` : jours passés **fictifs** insérés dans la base de test pour montrer le rendu.
+- Tests : `server/test/kpi-history.test.ts` 4/4 (enregistrement, trous, isolation entre comptes, valeurs invalides,
+  purge, routes) ; `web/scripts/kpi-history.test.mjs` 3/3 (tendance, courbe, jour local) ; tests web des pages 64/64 ;
+  typecheck 0 erreur ; palette, i18n 20/20, taille 2/2 réussis.
+- Limite : sur un compte réel, les courbes se remplissent à partir d'aujourd'hui, au fil des jours où les pages sont ouvertes.
