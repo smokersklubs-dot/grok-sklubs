@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { api, errText } from "../api";
-import { intlLocale, useT, type Key } from "../i18n";
+import { intlLocale, tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { relTime } from "../lib/format";
 import { useContinuity } from "./Continuity";
@@ -157,7 +157,7 @@ function Replan({ recent, now }: { recent: Avail["recent"]; now: number }) {
     <div className="agenda-replan">
       {bot && <BotAvatar bot={bot} size={44} />}
       <div>
-        <p>{t("agenda.replanText", { name: bot?.name ?? "", n: String(titles.length) })}</p>
+        <p>{tn("agenda.replanText", titles.length, { name: bot?.name ?? "" })}</p>
         <ul>{titles.slice(0, 3).map((x) => <li key={x}>{x}</li>)}</ul>
         <small className="muted">{relTime(last.at, now)}</small>
       </div>
