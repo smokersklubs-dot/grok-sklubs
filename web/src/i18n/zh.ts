@@ -3241,7 +3241,7 @@ export const zh: PartialDict = {
   "card.number": "卡号",
   "card.keep": "留空则保留 •••• {last4}",
   "card.expiry": "有效期",
-  "card.cvc": "安全码",
+  "card.cvcNote": "安全码从不保存：付款时由你亲自输入。",
   "card.holder": "持卡人姓名",
   "card.daily": "每日上限（$）",
   "card.monthly": "每月上限（$）",

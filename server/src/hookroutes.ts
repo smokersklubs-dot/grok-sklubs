@@ -62,6 +62,25 @@ function openWindow(r: RoutineRecord, sec: number) {
   windows.set(r.id, timer);
 }
 
+const HOOK_MAX_BYTES = 200_000;
+/** The call's body, read at most `max` bytes: a larger body is refused as soon as it passes the limit (or at once when its
+ * Content-Length says so), instead of being held whole in memory first. Null when it is too large. */
+export async function readHookBody(req: Request, max = HOOK_MAX_BYTES): Promise<Buffer | null> {
+  const declared = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > max) return null;
+  if (!req.body) return Buffer.alloc(0);
+  const reader = req.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => undefined); return null; }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, size);
+}
+
 const parse = (raw: string): unknown => { if (!raw) return undefined; try { return JSON.parse(raw); } catch { return raw; } };
 
 export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => string) {
@@ -77,8 +96,9 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
     if (!r) return fail(404, "Unknown or paused hook.");
     const refuse = (reason: RefusalReason, status: 401 | 404 | 413 | 429, message: string, detail = ""): never => { hookTrust.refuse(r.id, reason, detail, ip); return fail(status, message); };
     if (!r.enabled) refuse("paused", 404, "Unknown or paused hook.");
-    const bytes = Buffer.from(await c.req.arrayBuffer());
-    if (bytes.length > 200_000) refuse("too_large", 413, "Payload too large.", `${bytes.length} bytes`);
+    const read = await readHookBody(c.req.raw);
+    if (read === null) refuse("too_large", 413, "Payload too large.", `over ${HOOK_MAX_BYTES} bytes`);
+    const bytes = read!;
     const header = (name: string) => c.req.header(name);
     // A signed webhook: an unsigned or wrongly signed call is refused before it uses the hook's rate budget.
     const secrets = hookTrust.secrets(r.id);

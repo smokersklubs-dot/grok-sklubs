@@ -220,3 +220,20 @@ test("OBT-146: an event type and equality filters; a call that does not fit is i
   await call("PUT", "/routines/r_filter/hook/filters", { eventType: "", filters: [] });
   assert.deepEqual((await call("POST", "/hooks/tok_filter", { anything: 1 }, "none")).json, { ok: true });
 });
+
+test("a body over 200 KB is refused (413) without being held whole: by its Content-Length, or as it streams past the limit", async () => {
+  const { readHookBody } = await import("../src/hookroutes.js");
+  const before = runsOf("r_legacy").length;
+  const big = JSON.stringify({ x: "a".repeat(250_000) });
+  assert.equal((await call("POST", "/hooks/tok_legacy", big, "none")).status, 413);
+  // No Content-Length (chunked): the reader stops at the first chunk past the limit and cancels the rest.
+  let pulled = 0;
+  const stream = new ReadableStream<Uint8Array>({ pull(ctl) { pulled++; ctl.enqueue(new Uint8Array(64_000)); } });
+  assert.equal(await readHookBody(new Request("http://x/", { method: "POST", body: stream, duplex: "half" } as RequestInit)), null);
+  assert.ok(pulled <= 5, `read ${pulled} chunks, not the whole stream`);
+  assert.equal(await readHookBody(new Request("http://x/", { method: "POST", headers: { "content-length": "999999" }, body: "{}" })), null, "a declared size over the limit is refused at once");
+  assert.equal((await readHookBody(new Request("http://x/", { method: "POST", body: "{\"ok\":1}" })))!.toString(), "{\"ok\":1}");
+  assert.equal(runsOf("r_legacy").length, before, "nothing ran");
+  const view = (await call("GET", "/routines/r_legacy/hook")).json;
+  assert.ok(view.refusals.some((r: any) => r.reason === "too_large"));
+});

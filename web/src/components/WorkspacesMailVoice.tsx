@@ -428,7 +428,8 @@ export function VoiceSection() {
             <option value="pocket">{vt("providerPocket")}</option>
             <option value="elevenlabs">{vt("providerElevenTts")}</option>
           </select>
-          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : s.tts.provider === "omnivoice" ? "http://omnivoice:8000" : s.tts.provider === "pocket" ? "http://pocket:8000" : t("voice.urlServer")} aria-label={t("voice.url")} />}
+          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && !internalTts && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : t("voice.urlServer")} aria-label={t("voice.url")} />}
+          {internalTts && <p className="field-hint">{vt("internalConfigured")}</p>}
           {s.tts.provider === "elevenlabs" && (
             <div className="field-inline">
               {elevenVoices && elevenVoices.length > 0 ? (

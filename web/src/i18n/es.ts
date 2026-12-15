@@ -3264,7 +3264,7 @@ export const es: PartialDict = {
   "card.number": "Número de tarjeta",
   "card.keep": "déjalo vacío para conservar •••• {last4}",
   "card.expiry": "Caducidad",
-  "card.cvc": "Código de seguridad",
+  "card.cvcNote": "El código de seguridad nunca se guarda: lo escribes tú al pagar.",
   "card.holder": "Nombre en la tarjeta",
   "card.daily": "Tope diario ($)",
   "card.monthly": "Tope mensual ($)",
