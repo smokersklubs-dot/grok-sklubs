@@ -27,7 +27,9 @@ export const criteriaOf = (goalId: string): Criterion[] =>
 /** Checks and cleans a list of criteria: 3 to 7 non-empty lines. Returns the list or the problem in words. */
 export function cleanCriteria(raw: unknown): string[] | string {
   if (!Array.isArray(raw)) return `Give ${CRITERIA_MIN} to ${CRITERIA_MAX} success criteria as a list.`;
-  const list = raw.map((x) => clip(String(x ?? "").replace(/\s+/g, " ").trim(), 200)).filter(Boolean);
+  if (raw.some((x) => typeof x !== "string" || !x.trim())) return "Each success criterion must be a non-empty text string.";
+  const list = raw.map((x: string) => clip(x.replace(/\s+/g, " ").trim(), 200));
+  if (new Set(list.map((x) => x.toLowerCase())).size !== list.length) return "Success criteria must be distinct.";
   if (list.length < CRITERIA_MIN || list.length > CRITERIA_MAX) return `Give ${CRITERIA_MIN} to ${CRITERIA_MAX} success criteria (you gave ${list.length}): each one a check someone could see from outside.`;
   return list;
 }
@@ -43,9 +45,10 @@ export function setCriteria(goalId: string, list: string[]): void {
 export function recordEvidence(goalId: string, raw: unknown): string | null {
   const crit = criteriaOf(goalId);
   if (!crit.length) return null;
-  const ev = Array.isArray(raw) ? raw.map((x) => clip(String(x ?? "").replace(/\s+/g, " ").trim(), 600)) : [];
+  const ev = Array.isArray(raw) ? raw.map((x) => typeof x === "string" ? clip(x.replace(/\s+/g, " ").trim(), 600) : "") : [];
   const missing = crit.map((c, i) => (ev[i] ? null : `${i + 1}. ${c.text}`)).filter(Boolean);
   if (ev.length !== crit.length || missing.length) return `Give criteria_evidence: one piece of evidence per success criterion, in order (${crit.length}). Missing:\n${missing.join("\n") || "(the list has the wrong length)"}`;
+  if (new Set(ev.map((e) => e.toLowerCase())).size !== ev.length) return "Give a distinct observation for each criterion, not the same generic claim. Evidence text is a report, not independent proof.";
   q.tx(() => { ev.forEach((e, i) => q.run("UPDATE goal_criteria SET evidence = ? WHERE goal_id = ? AND idx = ?", e, goalId, i)); });
   return null;
 }
@@ -61,7 +64,7 @@ export function criteriaCard(goalId: string): { criteria?: Criterion[]; review?:
 }
 
 /** The tool that sets the criteria of the conversation's goal (proposed or active). `find` is goals.openFor. */
-export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string } | null, onSet: (goalId: string) => void): BuiltinTool {
+export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string; generation?: number } | null, onSet: (goalId: string) => void): BuiltinTool {
   return {
     spec: {
       name: "goal_criteria",
@@ -71,9 +74,15 @@ export function criteriaTool(find: (botId: string, thread: number) => { id: stri
     activity: "planning", label: "Setting the goal's criteria", group: "tasks",
     run: async (a, c) => {
       const g = find(c.bot.id, c.thread ?? 0);
-      if (!g || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
+      if (!g || (g.generation !== undefined && g.generation !== c.bot.generation) || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
       const list = cleanCriteria(a.criteria);
       if (typeof list === "string") return { content: list, isError: true };
+      const existing = criteriaOf(g.id);
+      if (existing.length && JSON.stringify(existing.map(x => x.text)) === JSON.stringify(list))
+        return { content: "The criteria are unchanged. Existing observations are preserved.", summary: "criteria unchanged" };
+      // Do not let a worker silently relax an already evaluated criterion.
+      if (existing.some(x => x.evidence))
+        return { content: "Criteria already have reported evidence. Keep them intact; ask the owner to start a revised goal if the requirements have changed.", isError: true };
       setCriteria(g.id, list);
       onSet(g.id);
       return { content: `Saved ${list.length} success criteria. Close the goal only with evidence for each one (goal_update complete with criteria_evidence).`, summary: `${list.length} criteria` };

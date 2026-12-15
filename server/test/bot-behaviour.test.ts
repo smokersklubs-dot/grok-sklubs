@@ -65,10 +65,13 @@ test("item 1: the method block carries the missing behaviour rules, and a bot in
     [/spreadsheet.*live formulas.*freeze the header.*#REF!/i, "spreadsheet rules"],
     [/batches of 5/i, "batches of 5"],
     [/never invent a tool's arguments/i, "never invent call arguments"],
-    [/transient failure.*retry once/i, "one retry on a transient failure"],
-    [/"Can you…\?".*yes or no first.*then offer/i, "can you → yes/no then offer"],
+    [/transient failure.*engine retry budget.*uncertain external write/i, "bounded retries without uncertain replay"],
+    [/"Can you…\?".*clear action.*execute.*capability question.*without acting/i, "action versus capability question"],
+    [/original objective.*constraints.*status questions.*corrections/i, "continuity across corrections"],
+    [/progress against outstanding deliverables/i, "progress by deliverable"],
+    [/verified, contradicted and unverified/i, "separate proof states"],
     [/compare the result with what you expected.*revise/i, "compare to expectation and revise"],
-    [/refuses sign-ins from your server.*Relais.*or ask/i, "site refuses server sign-ins"],
+    [/refuses sign-ins from your server.*Relais.*ask the user/i, "site refuses server sign-ins"],
     [/label example data.*never describe an app's menus/i, "label example data, never invent menus"],
   ];
   for (const [re, what] of rules) assert.match(METHOD_BLOCK, re, what);
@@ -79,6 +82,11 @@ test("item 1: the method block carries the missing behaviour rules, and a bot in
   assert.equal(made.status, 200);
   const sys = buildSystemPrompt(bots.byId(a.id)!, users.byId(userId)!, { connectorNames: [], browser: false, shell: false });
   assert.ok(sys.includes(METHOD_BLOCK));
+  assert.match(sys, /When no suitable connector or operation exists, do not stop/);
+  assert.match(sys, /my_computers to check the intended device is linked, online, unlocked/);
+  assert.match(sys, /Never change route to evade a refusal, Stop/);
+  assert.match(sys, /never repeat it through another surface/);
+  assert.match(sys, /connector_request only if no already-authorized and suitable route/);
   assert.match(sys, /Group chats you are in: Équipe.*addressed to @Léa.*is for you/);
 });
 

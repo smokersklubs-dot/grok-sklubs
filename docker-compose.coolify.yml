@@ -44,13 +44,21 @@ services:
       QWEN_GATEWAY_HOST: "${SKLUBOT_QWEN_GATEWAY_HOST:-}"
       QWEN_GATEWAY_PORT: "${SKLUBOT_QWEN_GATEWAY_PORT:-}"
       QWEN_PRIVATE_FOR_CUSTOMERS: "${SKLUBOT_QWEN_PRIVATE_FOR_CUSTOMERS:-0}"
+      QWEN_GATEWAY_CONTEXT: "${SKLUBOT_QWEN_GATEWAY_CONTEXT:-}"
+      QWEN_GATEWAY_MAX_TOKENS: "${SKLUBOT_QWEN_GATEWAY_MAX_TOKENS:-}"
+      QWEN_GATEWAY_TIMEOUT_MS: "${SKLUBOT_QWEN_GATEWAY_TIMEOUT_MS:-}"
+      MODEL_CONNECT_TIMEOUT_SEC: "${SKLUBOT_MODEL_CONNECT_TIMEOUT_SEC:-0}"
+      MODEL_IDLE_TIMEOUT_SEC: "${SKLUBOT_MODEL_IDLE_TIMEOUT_SEC:-0}"
+      MODEL_CALL_TIMEOUT_MIN: "${SKLUBOT_MODEL_CALL_TIMEOUT_MIN:-0}"
+      COMPACT_CHARS: "${SKLUBOT_COMPACT_CHARS:-}"
+      CONTEXT_WINDOW_TOKENS: "${SKLUBOT_CONTEXT_WINDOW_TOKENS:-}" 
       # Intelligence centrale (SKLUBOT AI OS, D02) : avec ces deux valeurs, chaque réponse Qwen passe par l'orchestrateur
       # central (« ai-orchestrator:8000 » sur le même réseau privé) : file unique, droits et budget de cette application.
       # Vides : appel direct de la passerelle, comme avant. CONTABO_ORCHESTRATOR_TOKEN = la clé client « sklubot ».
       CONTABO_ORCHESTRATOR_HOST: "${SKLUBOT_CONTABO_ORCHESTRATOR_HOST:-}"
       CONTABO_ORCHESTRATOR_PORT: "${SKLUBOT_CONTABO_ORCHESTRATOR_PORT:-8000}"
       CONTABO_ORCHESTRATOR_TOKEN: "${CONTABO_ORCHESTRATOR_TOKEN:-}"
-      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-900000}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-21600000}"
       # Comptes gratuits (docs/DEPLOIEMENT.md) : clé OpenRouter du serveur, utilisée seulement avec des modèles gratuits.
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
@@ -108,7 +116,7 @@ services:
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
-      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
+      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
       DESKTOP_MEMORY: "${SKLUBOT_DESKTOP_MEMORY:-2g}"
       # Facultatif : taille maximale du disque propre de chaque ordinateur (ex. 20G), seulement là où Docker sait la
       # limiter (overlay2 sur xfs avec pquota, btrfs, zfs) ; ailleurs, ignoré. Vide = pas de limite.

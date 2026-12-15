@@ -22,7 +22,7 @@ const { q } = await import("../src/db.js");
 const { stopCommand } = await import("../src/agent/stopcommand.js");
 const { sideCommand } = await import("../src/agent/sidequestion.js");
 const { recoverNotes } = await import("../src/agent/steering.js");
-const { grantAuto, takeAuto, autoLeft } = await import("../src/agent/autocontinue.js");
+const { grantAuto, takeAuto, autoLeft, noteAutoObservation, autoObservations, autoAfterTimeout } = await import("../src/agent/autocontinue.js");
 const { readVerdict, looksUnfinished } = await import("../src/agent/endcheck.js");
 const { fireDueWakes, MAX_CHAIN } = await import("../src/agent/waitlater.js");
 const { enqueue } = await import("../src/agent/loop.js");
@@ -56,7 +56,7 @@ registerProvider({
     if (/LONGTASK/.test(history) && !/finished long task/.test(history)) {
       longSteps++;
       if (longSteps >= 10) return say("finished long task");
-      return use("progress_update", { text: `long step ${longSteps}` });
+      return use("file_save", { filename: `long-task-${longSteps}.txt`, content: `Completed item ${longSteps}` });
     }
     if (/WAITFOR/.test(history) && !/\(chain over\)/.test(history)) {
       if (/You already waited \d+ times in a row/.test(textOf(last.content))) return say("(chain over) I stop waiting.");
@@ -215,6 +215,33 @@ test("L72 contract: an automatic continuation is used only while the work moves 
   assert.equal(autoLeft("bot-x", 0), 10, "at most 10");
 });
 
+test("L72: repeated, alternating and recombined successful calls cannot manufacture new progress", () => {
+  grantAuto("bot-cycle", 0, 5);
+  assert.equal(takeAuto("bot-cycle", 0, { calls: ["a", "b"], loopStopped: false }).go, true);
+  assert.equal(takeAuto("bot-cycle", 0, { calls: ["c", "d"], loopStopped: false }).go, true);
+  assert.deepEqual(takeAuto("bot-cycle", 0, { calls: ["a", "d"], loopStopped: false }), { go: false, why: "progress" });
+  grantAuto("bot-cycle", 0, 5);
+  assert.equal(takeAuto("bot-cycle", 0, { calls: ["a", "b"], loopStopped: false }).go, true);
+  assert.equal(takeAuto("bot-cycle", 0, { calls: ["b", "c"], loopStopped: false }).go, true);
+  assert.deepEqual(takeAuto("bot-cycle", 0, { calls: ["a", "b"], loopStopped: false }), { go: false, why: "progress" });
+});
+
+test("L72: status-only, failed and reordered tool calls do not count as substantive progress", () => {
+  const turn = {};
+  noteAutoObservation(turn, "progress_update", { text: "working" }, false);
+  noteAutoObservation(turn, "file_save", { filename: "failed" }, true);
+  noteAutoObservation(turn, "read", { a: 1, b: 2 }, false);
+  noteAutoObservation(turn, "read", { b: 2, a: 1 }, false);
+  assert.equal([...autoObservations(turn)].length, 1);
+  grantAuto("bot-proof", 0, 3);
+  assert.deepEqual(takeAuto("bot-proof", 0, { calls: autoObservations(turn), loopStopped: false }), { go: false, why: "progress" });
+  assert.deepEqual(autoAfterTimeout({ id: "bot-cli", parentId: null }, true, 0, [
+    { tool: "Read", status: "error", args: { path: "x" } },
+    { tool: "Edit", status: "running", args: { path: "y" } },
+    { tool: "progress_update", status: "done" },
+  ]), { go: false, why: "progress" });
+});
+
 test("L72: « Continuer seul jusqu'au bout » carries a long chat task over the step limit by itself, then ends", async () => {
   longSteps = 0;
   await call("POST", `/bots/${bot.id}/messages`, { text: "do the LONGTASK" });
@@ -227,6 +254,7 @@ test("L72: « Continuer seul jusqu'au bout » carries a long chat task over the 
   const n = await notices(bot.id);
   assert.equal(n.filter((t) => /the work is moving forward: I am carrying on on my own \(4 more time\(s\) at most\)/.test(t)).length, 1, n.join(" | "));
   assert.equal(autoLeft(bot.id, 0), 0, "the grant ended with the work");
+  assert.equal((await rowsOf(bot.id)).filter(r => r.body.kind === "step" && r.body.tool === "file_save" && r.body.status === "done").length, 9);
 });
 
 const dbNotices = (id: string) => q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind = 'notice' ORDER BY seq", id).map((r) => JSON.parse(r.body).text as string);
