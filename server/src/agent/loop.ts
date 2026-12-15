@@ -22,7 +22,7 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
-import { missionRunAllowed, missionIdOfRun, missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
+import { blockManagedMissionCli, missionFenceSkip, missionModeForSpend, MONITOR_TOOLS, withMissionRoutine } from "../routine-missions.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
@@ -57,7 +57,7 @@ import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
-import { createGoal, goalAfterTurn, goalCommand, goalNote, refreshGoalRoundPrompt, goals, startRound, type GoalRecord } from "./goals.js";
+import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
@@ -234,12 +234,9 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
-import { markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
+import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
-  if(trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")&&!trigger.missionRoutine){
-    const mission=missionIdOfRun(trigger.spendScope.slice(8));
-    if(mission)trigger={...trigger,missionRoutine:mission};
-  }
+  trigger = withMissionRoutine(trigger);
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
   scheduleStoredTurn(id, botId, trigger);
 }
@@ -263,15 +260,7 @@ const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if(isCancelledJob(id))return;
-  // Fence delayed/recovered managed cycles and automatic continuations.
-  const missionRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
-  const expected=trigger.kind==="routine"||trigger.kind==="system"?trigger.missionRoutine:undefined;
-  if ((expected||missionRun) && (!missionRun||!missionRunAllowed(botId,missionRun,Date.now(),expected))) {
-    if(missionRun&&q.get("SELECT 1 FROM routine_runs WHERE id=? AND status='running'",missionRun))
-      runs.finish(missionRun,trigger.continuation==="restart_after_action"?"error":"skipped","Mission stopped or expired before execution; inspect any earlier uncertain effects.");
-    if(id!==null){botQueue.done(id);liveJobs.delete(id);}
-    return;
-  }
+  if (missionFenceSkip(botId, trigger)) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
   // the kinds of work that have their own way back: routines, goal rounds, job ends). Checked right before the turn.
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
@@ -573,20 +562,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
-  const managedRun=trigger.kind==="routine"?trigger.runId:trigger.kind==="system"&&trigger.spendScope?.startsWith("routine:")?trigger.spendScope.slice(8):undefined;
-  if(managedRun&&missionIdOfRun(managedRun)&&isEngineRef(bot.model)){
-    if(trigger.kind==="routine")runs.finish(managedRun,"skipped","Managed mission requires a guarded API/local model until direct CLI tool authorization is qualified.");
-    rows.append(bot,{kind:"notice",tone:"warn",text:"Choose a guarded API/local model for this recurring mission in its existing model settings. Direct CLI execution is not yet qualified for unattended external actions."},thread);
-    return;
-  }
-  if (trigger.kind === "system" && trigger.endReview) {
-    const { lease, generation, anchor } = trigger.endReview;
-    const latest = rows.recentMessages(bot.id, bot.generation, 1, thread).at(-1)?.seq ?? 0;
-    if (generation !== bot.generation || latest !== anchor || !q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease)) {
-      q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", bot.id, thread, lease);
-      return;
-    }
-  }
+  if (blockManagedMissionCli(bot, trigger, thread)) return;
+  if (trigger.kind === "system" && trigger.endReview && endReviewIsStale(bot.id, bot.generation, thread, trigger.endReview)) return;
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
@@ -619,9 +596,6 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const goalRound: GoalRecord | null = activeGoal && !trigger.continuation ? startRound(activeGoal) : activeGoal;
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
-  // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
-  const goalPromptTrigger = (t: Exclude<Trigger, { kind: "resume" }>): Exclude<Trigger, { kind: "resume" }> =>
-    t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
   let engineFailed = "";
   let waitingForQuota = false;
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
@@ -686,7 +660,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn.tainted = true;
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
-        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
+        const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
         const note = handedBack.delete(botId) ? "[The user took control of your computer since your last turn and has handed it back. Look at the screen before relying on what you saw earlier.]\n" : "";
         const heard = turnNotes(feedbackNote(bot, thread), bot, thread, trigger); // L63 stop recap, L79 plan mode (turnnotes.ts)
         // A subscription tool keeps one session of its own: a thread reply carries the message it hangs on every time.
@@ -777,7 +751,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       }
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
-      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger), reportLanguageFor(trigger.kind, bot, user.locale))}`;
+      const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`;
       const first = trigger.kind === "user" ? await userBlocks(botId, stamped, trigger.attachments) : [text(stamped)];
       const linkNote = userLinkHint(turn, trigger);
       if (linkNote) first.push(text(linkNote));

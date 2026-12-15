@@ -18,7 +18,7 @@ import { creativeDirectionTools } from "./creative-direction-tools.js";
 import { creativeGraphicTools } from "./creative-graphic-tools.js";
 import { creativeGameTools } from "./creative-game-tools.js";
 import { creativePlanTools } from "./creative-plan-tools.js";
-import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
+import { allowHttp, FORBIDDEN_HEADERS, HEADER_NAME, htmlToMarkdown, isMarkdown, libraryPath, MARKDOWN_ACCEPT, markdownExtras, sameSite, siteHost } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
 import { routeQuestion } from "./delegatedask.js"; import { askNamedPerson } from "../teamask.js";
 import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
@@ -313,16 +313,6 @@ const workTools: BuiltinTool[] = [
   }),
 ];
 
-/** "https://www.Example.com/login" → "example.com". Empty when there is no usable host. */
-function siteHost(site: string): string {
-  const s = site.trim();
-  if (!s) return "";
-  try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
-}
-
-/** Library paths as the bot writes them ("~/files/x", "/root/files/x" or "x") → path inside the library. */
-const libraryPath = (p: string) => p.trim().replace(/^(~|\/root)\/files\//, "").replace(/^\.\//, "");
-
 const shareTools: BuiltinTool[] = [
   tool("file_send", "Show a file from your library to the user in the chat. Pictures appear inline; other files as a download.", obj({ path: str("Path of the file in your library"), caption: str("A line to go with it") }, ["path"]), {
     activity: "saving", label: "Sending a file", detail: (a) => String(a.path ?? ""),
@@ -375,13 +365,6 @@ const reactTools: BuiltinTool[] = [
     },
   }),
 ];
-
-/** A vault item may only go to its own site: the host in front, or one of its subdomains. */
-const sameSite = (here: string, wanted: string) => here === wanted || here.endsWith("." + wanted);
-const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
-/** Headers a bot may not set on a request that carries a secret (they would change where or how it goes). */
-const FORBIDDEN_HEADERS = new Set(["host", "cookie", "content-length", "connection", "transfer-encoding", "proxy-authorization", "te", "upgrade", "keep-alive"]);
-const allowHttp = () => process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
 
 /**
  * Vault tools that do not need a screen. The model never sees a value: secrets are typed by the user into a card

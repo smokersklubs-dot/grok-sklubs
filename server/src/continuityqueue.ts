@@ -1,5 +1,5 @@
 import { q } from "./db.js";
-import { audit, bots, botQueue, clip, now, paused, redactSecrets, type BotRecord } from "./store.js";
+import { audit, bots, botQueue, clip, now, paused, redactSecrets, rows, type BotRecord } from "./store.js";
 import { memberOfThread } from "./memberchats.js";
 import { pauses } from "./pauses.js";
 import { shares } from "./workspaces.js";
@@ -21,6 +21,15 @@ export function markDeferred(id: number, generation: number) {
     generation,
     id,
   );
+}
+/** An end-review lease is stale when the generation moved, a newer message landed, or its check row is gone (then cleaned up). */
+export function endReviewIsStale(botId: string, generation: number, thread: number, endReview: { lease: number; generation: number; anchor: number }): boolean {
+  const latest = rows.recentMessages(botId, generation, 1, thread).at(-1)?.seq ?? 0;
+  if (generation !== endReview.generation || latest !== endReview.anchor || !q.get("SELECT 1 FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", botId, thread, endReview.lease)) {
+    q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = ? AND updated_at = ?", botId, thread, endReview.lease);
+    return true;
+  }
+  return false;
 }
 function parse(raw: string): Trigger | null {
   try {
