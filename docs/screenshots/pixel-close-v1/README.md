@@ -74,3 +74,10 @@ Note d'environnement : le Playwright du projet cherche un navigateur absent de c
 ont été lancés avec le Chromium préinstallé (`/opt/pw-browsers/chromium`) via un préchargement local, sans modifier les
 scripts. Sans lui, 5 tests échouent et 15 sont ignorés pour « Chromium did not start » — cause d'environnement, pas de code.
 La suite complète `npm test -w web` n'a pas été lancée en entier (plus de 10 minutes) : seuls les tests listés ci-dessus.
+
+### Deuxième passe (thème sombre, pages sans maquette) — vérifications
+
+- `npm run typecheck` : 0 erreur ; `npm run build -w web` : réussi ; `npm run check:size` : 2/2.
+- `check:palette` : aucune couleur hors palette.
+- `check:responsive` : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+- destinations, native-destinations, touch-targets, check-contrast, check-palette : 27/27 réussis.
