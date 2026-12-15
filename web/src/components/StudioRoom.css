@@ -124,6 +124,8 @@
 .studio-seg:has(.studio-strip) .studio-seg-body::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(90deg, rgba(10, 12, 20, .7), rgba(10, 12, 20, .1) 60%); pointer-events: none; }
 .studio-seg-key { position: absolute; top: 50%; z-index: 3; width: .55rem; height: .55rem; margin: -.275rem 0 0 -.275rem; transform: rotate(45deg); border-radius: 1px; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55); pointer-events: none; }
 .studio-marker { position: absolute; bottom: 0; width: .7rem; height: .8rem; margin-left: -.35rem; background: #8ab9ea; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); pointer-events: none; }
+.studio-marker-name { width: 8.5rem; }
+.studio-marker-color { width: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--studio-line, rgba(255,255,255,.25)); border-radius: .3rem; background: none; cursor: pointer; }
 .studio-box { position: absolute; z-index: 6; border: 1px solid var(--studio-accent); background: rgba(133, 214, 165, .1); border-radius: 2px; pointer-events: none; }
 .studio-razor-guide { position: absolute; top: 0; bottom: 0; width: 1px; z-index: 5; background: #f48b9b; box-shadow: 0 0 6px rgba(255, 107, 138, .7); pointer-events: none; }
 .studio-timeline.is-razor .studio-seg-body { cursor: crosshair; }

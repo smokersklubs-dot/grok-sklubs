@@ -11,7 +11,7 @@ import { publishPage } from "./agent/pagetools.js";
 import { videoWorkflows } from "./videoworkflows.js";
 import { pageFiles, pageVersions } from "./pagefiles.js";
 import { bots, pages } from "./store.js";
-import { clipBlends, clipShapes, clipLength, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip } from "./studioclips.js";
+import { cleanMarkers, clipBlends, clipShapes, clipLength, markersCsv, MAX_CLIPS, MAX_PROJECT_SECONDS, MAX_SHOTS, validClips, validMarkers, type StudioClip, type StudioMarker } from "./studioclips.js";
 import { isStudioTechnique, studioTechniques, type StudioTechnique } from "./studiotechniques.js";
 import { validCaptions, type StudioCaption } from "./studiocaptions.js";
 import { studioCaptionStyles, studioMixSchema, validStudioMix, validCaptionStyle, type StudioMix, type StudioCaptionStyle } from "./studioproductionsettings.js";
@@ -50,7 +50,7 @@ export interface StudioStory {
   motion?: StudioMotion;
   look?: StudioLook;
   beats?: number[];
-  markers?: number[];
+  markers?: StudioMarker[];
   /** Export preset of a platform: size, bitrate, loudness and covered zones (studioplatforms.ts). */
   platform?: StudioPlatform;
   /** Word timings of the speech, in seconds of the film (studiowords.ts). */
@@ -177,7 +177,7 @@ export function storyFor(botId: string, input: any): StudioStory | null {
     ...(input.captionStyle ? { captionStyle: input.captionStyle } : {}),
     ...(input.look ? { look: input.look } : {}),
     ...(input.beats?.length ? { beats: [...input.beats] } : {}),
-    ...(input.markers?.length ? { markers: [...input.markers] } : {}),
+    ...(input.markers?.length ? { markers: cleanMarkers(input.markers) } : {}),
     ...(input.platform ? { platform: input.platform } : {}),
     ...(input.words ? { words: cleanWords(input.words) } : {}),
     ...(input.wordStyle ? { wordStyle: cleanWordStyle(input.wordStyle) } : {}),
@@ -308,6 +308,24 @@ export function registerVideoStudio(api: Hono<any>) {
     if (!take.path) return c.json({ error: take.error }, 503);
     if (!current()) return c.json({ error: "Version obsolète." }, 409);
     return c.json({ path: take.path });
+  });
+  // Review notes export: the project's markers (named or not) as CSV, for another tool or a client review.
+  api.get("/bots/:id/video-studio/markers.csv", async c => {
+    const user = c.get("user");
+    const bot = bots.owned(user.id, c.req.param("id") ?? "");
+    if (!bot || bot.kind !== "agent" || bot.hidden) return c.notFound();
+    const key = c.req.query("key") ?? "";
+    const version = Number(c.req.query("version"));
+    if (!/^[a-f0-9-]{36}$/.test(key) || !Number.isSafeInteger(version)) return c.json({ error: "Projet invalide." }, 400);
+    const path = "artifacts/artifact-video-" + key + ".html";
+    const page = pages.forPath(bot.id, path, config.publicUrl);
+    if (!page || page.userId !== user.id || page.visibility !== "private") return c.notFound();
+    if (pageVersions.list(bot.id, path)[0]?.id !== version) return c.json({ error: "Une autre version a été enregistrée. Rouvre le montage." }, 409);
+    const story = storedStory(bot.id, path);
+    if (!story) return c.notFound();
+    return new Response(markersCsv(story.markers ?? []), {
+      headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=\"markers.csv\"" },
+    });
   });
   api.post("/bots/:id/video-studio/rough-cut", async c => {
     const user = c.get("user");

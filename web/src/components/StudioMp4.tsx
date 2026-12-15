@@ -121,6 +121,9 @@ export function StudioMp4({
         {tr("studio.narrateCaptions")}
         </label>
       </details>}
+      <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
+        {tr("studio.markersCsv")}
+      </a>
       {phone && job && (job.state === "working" || job.state === "queued") ? (
         <button type="button" className="btn btn-small studio-mp4-cancel is-phone" aria-label={tr("studio.export.stopLong")}
           title={tr("studio.export.stopLong")} onClick={() => void cancel()}>
