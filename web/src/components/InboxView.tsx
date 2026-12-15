@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { CardCountdown } from "./TurnCards";
 import { DestinationHeader } from "./DestinationNav";
 import { OwnerKpis, OwnerPanel } from "./OwnerOverview";
+import { HomeTabs } from "./HomeView";
 import "./OwnerPages.css";
 
 /**
@@ -165,6 +166,7 @@ export function InboxView() {
   const count = (k: Tab) => (items ?? []).filter((i) => k === "all" || i.kind === k).length;
   return (
     <section className="main dest-page work-view inbox-view" aria-labelledby="inbox-title">
+      <div className="inbox-home-tabs"><HomeTabs current="inbox" menu={false} /></div>
       <DestinationHeader titleId="inbox-title" title={t("dest.tab.inbox")} badge={t("inbox.title")} lead={t("inbox.lead")} />
       <div className="dest-body">
       <OwnerKpis items={[
@@ -188,7 +190,11 @@ export function InboxView() {
             {list.map((i) => <InboxItem key={`${i.botId}/${i.seq}`} i={i} onDone={load} />)}
           </ul>
         </div>
-        <OwnerPanel title={t("inbox.keysTitle")} icon="keyboard" className="inbox-keys-panel"><p className="muted small inbox-keys">{t("inbox.keys")}</p></OwnerPanel>
+        <OwnerPanel title={t("inbox.keysTitle")} icon="keyboard" className="inbox-keys-panel"><dl className="inbox-keys-list">
+          <div><dt><kbd>{t("inbox.key.enter")}</kbd></dt><dd>{t("inbox.key.enterDo")}</dd></div>
+          <div><dt><kbd>{t("inbox.key.esc")}</kbd></dt><dd>{t("inbox.key.escDo")}</dd></div>
+          <div><dt><kbd>↑ ↓</kbd></dt><dd>{t("inbox.key.nextDo")}</dd></div>
+        </dl></OwnerPanel>
       </div>
       </div>
     </section>

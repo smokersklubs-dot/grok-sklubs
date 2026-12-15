@@ -29,7 +29,6 @@ export function HomeView() {
   const bots = useStore(s => s.bots);
   const name = useStore(s => s.user?.name ?? "");
   const sentinel = useStore(s => s.sentinel);
-  const author = useAnnouncements(s => !!s.state?.canAuthor);
   const { loadToday, setView, openModal, setMobileNav } = useStore.getState();
   const { view, error: commandError, load: loadCommand } = useCommand();
   const [todayError, setTodayError] = useState<string|null>(null);
@@ -58,14 +57,6 @@ export function HomeView() {
   const missionCount = listed ?? model.team.reduce((n, c) => n + c.missions, 0);
   const capacity = knownTeam && total > 0 ? Math.round(100 * working / total) : null;
   const dateTitle = report ? new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: report.timezone }).format(new Date(report.start + 3600000)) : "—";
-  const tabs: { view: NativeView; label: string; icon: IconName }[] = [
-    {view:"home",label:t("finalHome.summary"),icon:"star"},
-    {view:"inbox",label:t("finalHome.decisions"),icon:"hand"},
-    {view:"command",label:t("finalHome.steering"),icon:"chart"},
-    {view:"today",label:t("finalHome.day"),icon:"calendar"},
-    ...(sentinel ? [{view:"surveillance" as const,label:t("sidebar.surveillance"),icon:"shield" as const}] : []),
-    ...(author ? [{view:"announcements" as const,label:t("sidebar.announcements"),icon:"send" as const}] : []),
-  ];
   const retry = () => { void loadDay(); void loadCommand(); };
   const display = (known: boolean, n: number|string) => known ? String(n) : "—";
   const empty = (known: boolean) => <p className="final-home-empty">{t(known ? "finalHome.noItems" : "finalHome.unknown")}</p>;
@@ -78,10 +69,7 @@ export function HomeView() {
   return <section className="main final-home" aria-labelledby="final-home-title">
     <div className="final-home-scroll">
       <header className="final-home-header">
-        <nav className="final-home-tabs" aria-label={t("finalHome.title")}>
-          <IconButton icon="menu" className="only-mobile" label={t("common.openMenu")} onClick={()=>setMobileNav(true)}/>
-          {tabs.map(a=><button type="button" key={a.view} className={a.view==="home"?"is-active":""} aria-current={a.view==="home"?"page":undefined} onClick={()=>setView(a.view)}><Icon name={a.icon} size={15}/>{a.label}</button>)}
-        </nav>
+        <HomeTabs current="home" />
         <div className="final-home-heading">
           <div><h1 id="final-home-title">{t("finalHome.title")} <span>{t("finalHome.summary")}</span></h1><p>{name && t("finalHome.greeting",{name})} {t("finalHome.lead")}</p></div>
           <div className="final-home-date"><button className="btn btn-small" type="button" onClick={()=>setView("today")} aria-label={t("finalHome.day")}><Icon name="calendar" size={15}/>{dateTitle}<Icon name="chevronDown" size={14}/></button><IconButton icon="refresh" label={t("finalHome.refresh")} onClick={retry}/></div>
@@ -143,4 +131,25 @@ function Incident({incident:i,now}:{incident:HomeIncident;now:number}) {
   if(i.kind==="need")return <NeedRow need={i.need} now={now} hasBot={!i.need.botId||!!bots[i.need.botId]}/>;
   if(i.kind==="limit")return <li><LinkRow link={null} title={t("finalHome.limit")+" · "+i.engine} meta={new Date(i.until).toLocaleTimeString(intlLocale(),{hour:"2-digit",minute:"2-digit"})}/></li>;
   return <li><LinkRow link={bots[i.botId]?{kind:"bot",botId:i.botId}:null} title={i.botName} meta={t("command.state.error")}/></li>;
+}
+
+/** The Accueil tab row (Synthèse, Décisions, Pilotage, Journée…). Also shown above the Décisions page, which is one of
+ *  these tabs in the Pixel Close mockups (docs/product/mockups-claude-design/08-decisions.png). */
+export function HomeTabs({ current, menu = true }: { current: NativeView; menu?: boolean }) {
+  const t = useT();
+  const sentinel = useStore(s => s.sentinel);
+  const author = useAnnouncements(s => !!s.state?.canAuthor);
+  const { setView, setMobileNav } = useStore.getState();
+  const tabs: { view: NativeView; label: string; icon: IconName }[] = [
+    {view:"home",label:t("finalHome.summary"),icon:"star"},
+    {view:"inbox",label:t("finalHome.decisions"),icon:"hand"},
+    {view:"command",label:t("finalHome.steering"),icon:"chart"},
+    {view:"today",label:t("finalHome.day"),icon:"calendar"},
+    ...(sentinel ? [{view:"surveillance" as const,label:t("sidebar.surveillance"),icon:"shield" as const}] : []),
+    ...(author ? [{view:"announcements" as const,label:t("sidebar.announcements"),icon:"send" as const}] : []),
+  ];
+  return <nav className="final-home-tabs" aria-label={t("finalHome.title")}>
+    {menu && <IconButton icon="menu" className="only-mobile" label={t("common.openMenu")} onClick={()=>setMobileNav(true)}/>}
+    {tabs.map(a=><button type="button" key={a.view} className={a.view===current?"is-active":""} aria-current={a.view===current?"page":undefined} onClick={()=>setView(a.view)}><Icon name={a.icon} size={15}/>{a.label}</button>)}
+  </nav>;
 }
