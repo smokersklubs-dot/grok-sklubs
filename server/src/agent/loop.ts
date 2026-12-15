@@ -635,7 +635,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       if (outcome !== "continue") return;
     } else {
       if (workshop && (isEngineRef(bot.model) || !currentWorkshopVersion(bot,workshop))) {
-        rows.append(bot,{kind:"notice",tone:"warn",text:"The workshop changed before the request could run. Reopen the preview."},thread);
+        rows.append(bot,{kind:"notice",tone:"warn",text:tr(user.locale, "The workshop changed before the request could run. Reopen the preview.")},thread);
         return;
       }
       if (isEngineRef(bot.model)) {

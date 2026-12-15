@@ -211,7 +211,7 @@ export function registerPageApi(api: Hono<any>) {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
       expected = body.expectedVersionId;
       if (expected !== undefined && (!Number.isSafeInteger(expected) || Number(expected) < 1)) throw new Error();
-    } catch { return c.json({ error: "Invalid restore request." }, 400); }
+    } catch { return c.json({ error: tr(loc(c), "Invalid restore request.") }, 400); }
     const restored = q.tx(() => {
       const page = mine(c);
       if (!page) return null;

@@ -871,9 +871,9 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
   const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && !access.bot.disabledTools.includes("apps") ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
   if (b.artifactAction !== undefined) {
-    if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:"Check the preview request and connected app access." },403);
-    if (isEngineRef(access.bot.model)) return c.json({ error:"Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat." },400);
-    if (blockingCap(access.bot, true)) return c.json({ error:"Usage limit reached." },429);
+    if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:tr(c.get("user").locale, "Check the preview request and connected app access.") },403);
+    if (isEngineRef(access.bot.model)) return c.json({ error:tr(c.get("user").locale, "Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat.") },400);
+    if (blockingCap(access.bot, true)) return c.json({ error:tr(c.get("user").locale, "Usage limit reached.") },429);
     throttle("atelier:"+c.get("user").id, 12);
   }
   if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text)) {

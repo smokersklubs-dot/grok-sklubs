@@ -1,9 +1,16 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { pageVersions } from "../src/migrations/017-page-versions.ts";
 import { missionsCreations } from "../src/migrations/048-missions-creations.ts";
 import { PAGE_RENDER_LIMIT, pageVersionPinned, pinnedPageToken, prunePageHistory, resolveCreationPage, rotateWorkshopLink, setupPageHistory, workshopToken } from "../src/pagehistory.ts";
+
+const dataDir = mkdtempSync(join(tmpdir(), "sklubot-art-history-"));
+process.env.DATA_DIR = dataDir;
+after(() => rmSync(dataDir, { recursive: true, force: true }));
 
 const old = "first-public-token", next = "second-public-token", latest = "third-public-token";
 const path = "artifacts/demo.html";
