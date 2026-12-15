@@ -12,8 +12,8 @@ test("canonical native V45 gains V46 social schema, preserves rows and old SM01 
   migrate(db,":memory:",v45);
   db.exec("CREATE TABLE fixture_preserve(id TEXT PRIMARY KEY,payload TEXT); INSERT INTO fixture_preserve VALUES('old','keep'); CREATE TABLE social_drafts(owner_id TEXT,id TEXT,json TEXT,PRIMARY KEY(owner_id,id)); INSERT INTO social_drafts VALUES('old','draft','opaque');");
   const prior=ddl(db);
-  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push"]);
-  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,49);
+  assert.deepEqual(migrate(db,":memory:").applied,["46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-subscription-account-usage"]);
+  assert.equal(stamp(db),LATEST_VERSION);assert.equal(LATEST_VERSION,50);
   for(const row of prior)assert.deepEqual(db.prepare("SELECT name,type,sql FROM sqlite_master WHERE name=?").get(String(row.name)),row);
   assert.equal(db.prepare("SELECT payload FROM fixture_preserve").get()?.payload,"keep");
   assert.equal(db.prepare("SELECT json FROM social_drafts").get()?.json,"opaque");

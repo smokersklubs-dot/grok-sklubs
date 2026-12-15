@@ -1,11 +1,27 @@
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { assertMissionSchema } from "./045-unified-mission-schema.js";
 import { assertSocialSchema } from "./046-unified-social-schema.js";
 import { assertDesignSchema } from "./047-unified-design-schema.js";
+import { subscriptionAccountUsage } from "./050-subscription-account-usage.js";
+
+/** Refuse foreign/pre-stamped tables, including DDL with the expected columns but
+ * weaker ownership or uniqueness constraints. Never adopt another branch implicitly. */
+function assertSubscriptionSchema(db: DatabaseSync, version: number): void {
+  const objects = (d: DatabaseSync) => d.prepare("SELECT name,type,tbl_name,sql FROM sqlite_master WHERE lower(name) IN ('subscription_account_usage','subscription_bot_usage') OR lower(tbl_name) IN ('subscription_account_usage','subscription_bot_usage') ORDER BY name").all();
+  const actual = objects(db);
+  const fail = () => { throw new Error(`Database schema lineage mismatch at version ${version}: divergent subscription account schema. Use a reviewed offline copy; no database changes were made.`); };
+  if (version < 50) { if (actual.length) fail(); return; }
+  const scratch = new DatabaseSync(":memory:");
+  try {
+    subscriptionAccountUsage(scratch);
+    if (JSON.stringify(actual) !== JSON.stringify(objects(scratch))) fail();
+  } finally { scratch.close(); }
+}
 
 /** Read-only preflight for the known main/C01–C04 migration lineage. A version
  * number alone is not proof of schema identity across parallel branches. */
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
+  assertSubscriptionSchema(db, version);
   assertSocialSchema(db, version >= 46);
   assertDesignSchema(db, version >= 47);
   if (version < 33) { assertMissionSchema(db, false); return; }
@@ -52,15 +68,6 @@ export function assertNativeMigrationLineage(db: DatabaseSync, version: number):
     // Pre-49 native registrations belong to an unreleased or manually altered database.
     // Refuse rather than skip the canonical V48 or silently restamp an unknown schema.
     throw new Error(`Database schema lineage mismatch at version ${version}: native push table already present before canonical V49. Use a reviewed offline copy; no database changes were made.`);
-  }
-  if (version >= 50) {
-    for (const [name, fields] of Object.entries({
-      subscription_account_usage: ["user_id","engine","account_id","source","plan","five_hour","seven_day","resets_at","at"],
-      subscription_bot_usage: ["user_id","bot_id","engine","account_id","at"],
-    })) {
-      table(name);
-      for (const field of fields) column(name, field);
-    }
   }
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
   assertMissionSchema(db, version >= 45);
