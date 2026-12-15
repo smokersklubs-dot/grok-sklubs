@@ -165,6 +165,13 @@ d'abord pour sa qualité, puis Piper ; détails, licences et mémoire : [VOIX.md
   modèle ≈ 2,4 Go + PyTorch CPU (plafond `OMNIVOICE_MEM_LIMIT`, 6 Go par défaut), volume `sklubot_omnivoice_data`
   pour les clones. Un clone est rattaché au compte qui l'a créé, supprimable par lui, et ne se crée que depuis un
   échantillon qu'il fournit : ne clone jamais la voix de quelqu'un sans son accord.
+- **Pocket TTS** (texte → voix, gratuit, auto-hébergé, **actif par défaut**) : synthèse CPU temps réel de Kyutai
+  (binaire Rust officiel épinglé, MIT ; chaque voix du catalogue garde sa licence, voir `docker/pocket/NOTICE.md`).
+  Labo déc. 2026 sur VPS CPU : français ≈ 0,7–1,1× le temps réel (modèle résident par langue) — le candidat
+  conversationnel local. Clonage de voix inclus mais conditionné aux poids gated Kyutai : acceptez les conditions
+  sur Hugging Face avec votre compte et posez le jeton dans `POCKET_HF_TOKEN` (variable du service) ; sans jeton,
+  les voix catalogue (dont `estelle` en français) fonctionnent et le clonage répond 503. Mémoire ≈ 1–2 Go
+  (plafond `POCKET_MEM_LIMIT`, 2 Go par défaut). Veille : `SKLUBOT_POCKET=0`.
 - **Fish Audio** (payant, facultatif) : chaque compte crée une clé d'API sur
   [fish.audio](https://fish.audio/app/api-keys/) et la colle dans Réglages → Voix (scellée sur le serveur, jamais
   renvoyée au navigateur). Seule l'API officielle est utilisée ; les voix sont désignées par leur identifiant public,
