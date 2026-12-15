@@ -1042,6 +1042,8 @@ export const zh: PartialDict = {
   "manual.tokenPlaceholder": "如果服务器需要，会作为 bearer 令牌发送",
   "manual.submit": "添加应用",
   "settings.title": "设置",
+  "settings.badge": "偏好",
+  "settings.lead": "你的账户、你的团队和智能体的工具。",
   "models.advancedApi": "使用 API 密钥的其他服务商",
   "teamModels.title": "每个机器人的模型",
   "teamModels.hint": "新机器人使用创建时推荐的模型。你可以分别更改每个机器人的模型。",

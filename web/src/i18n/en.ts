@@ -2063,6 +2063,8 @@ export const en = {
 
   // App settings
   "settings.title": "Settings",
+  "settings.badge": "Preferences",
+  "settings.lead": "Your account, your team and your agents' tools.",
   "models.advancedApi": "Other providers using an API key",
   "teamModels.title": "Model for each bot",
   "teamModels.hint": "New bots use the model suggested at creation. You can change each bot’s model.",

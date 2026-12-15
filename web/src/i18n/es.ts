@@ -1057,6 +1057,8 @@ export const es: PartialDict = {
   "manual.tokenPlaceholder": "Se envía como token bearer, si el servidor lo necesita",
   "manual.submit": "Añadir la aplicación",
   "settings.title": "Ajustes",
+  "settings.badge": "Preferencias",
+  "settings.lead": "Tu cuenta, tu equipo y las herramientas de tus agentes.",
   "models.advancedApi": "Otros proveedores con clave de API",
   "teamModels.title": "Modelo de cada bot",
   "teamModels.hint": "Los bots nuevos usan el modelo sugerido al crearlos. Puedes cambiar el modelo de cada bot.",

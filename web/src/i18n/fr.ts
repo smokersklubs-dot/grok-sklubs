@@ -2065,6 +2065,8 @@ export const fr: Dict = {
 
   // Réglages de l’application
   "settings.title": "Réglages",
+  "settings.badge": "Préférences",
+  "settings.lead": "Ton compte, ton équipe et les outils de tes agents.",
   "models.advancedApi": "Autres fournisseurs par clé API",
   "teamModels.title": "Modèle de chaque bot",
   "teamModels.hint": "Le modèle proposé à la création s’applique par défaut. Tu peux changer le modèle de chaque bot.",

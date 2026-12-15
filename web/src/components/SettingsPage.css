@@ -1,0 +1,33 @@
+/* Pixel Close V1 — Réglages laid out like docs/product/mockups-higgsfield/12-reglages.png (rebuilt in Claude Design):
+   title + badge + lead with the search on the right, the sections in one card, the open section in another, and the
+   page artwork across the top. Tokens only. */
+.app-settings-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 20px var(--gutter) 4px; }
+.app-settings .app-settings-content > h2:first-of-type { font-size: 24px; line-height: 30px; }
+.app-settings-title { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.app-settings-title h1 { margin: 0; font-family: var(--font-display); font-size: 32px; line-height: 36px; font-weight: 750; letter-spacing: var(--tracking-tight); }
+.app-settings-head .settings-filter { width: min(280px, 100%); min-height: 44px; border-radius: var(--r-pill); padding-inline: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
+.app-settings-head .back { align-self: center; }
+.settings-nav-group h2 { text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--text-3); }
+@media (min-width: 721px) {
+  :root .app-settings { grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; row-gap: 12px; padding-bottom: 16px; padding-inline: var(--gutter); }
+  .app-settings-head { grid-column: 1 / -1; padding-inline: 0; }
+  .app-settings-head .back { order: -1; }
+  .app-settings-nav { align-self: start; max-height: 100%; box-sizing: border-box; background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); padding: 12px 10px; }
+  .app-settings-nav .settings-nav-group:first-of-type { margin-top: 4px; }
+  .app-settings .settings-nav-item.is-active { background: var(--highlight-soft); color: var(--highlight); }
+  .app-settings .app-settings-main { margin: 0; border: 0; border-radius: var(--r-card); box-shadow: var(--shadow-card); }
+  .app-settings .app-settings-content { max-width: 780px; margin: 0; padding: 22px 26px 48px; }
+}
+@media (min-width: 721px) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+  :root .app-settings { background-image: linear-gradient(to bottom, transparent 55%, var(--bg)), linear-gradient(var(--xfield-direction), var(--bg) 0%, transparent 40%), var(--xfield-art); background-repeat: no-repeat; background-size: min(68%, 780px) 250px; background-position: var(--xfield-position-top, right top); }
+  :root[dir="rtl"] .app-settings { --xfield-position-top: left top; }
+  :root .app-settings .app-settings-main { background-image: none; }
+}
+@media (max-width: 720px) {
+  :root .app-settings { grid-template-rows: auto auto minmax(0, 1fr); }
+  .app-settings-head { padding: 8px 12px 0; gap: 6px; }
+  .app-settings-head .settings-filter { display: none; }
+  .app-settings-title h1 { font-size: 22px; line-height: 27px; }
+  .app-settings-title .dest-lead { display: none; }
+}
+@media (forced-colors: active) { .app-settings-nav, .app-settings .app-settings-main { border: 1px solid CanvasText; box-shadow: none; } }
