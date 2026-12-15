@@ -1200,6 +1200,7 @@ export const en = {
   "social.approvals.title": "Posts to approve",
   "social.approvals.rule": "You approve exactly what is shown, for this account and this time. Any change revokes the approval.",
   "social.approvals.empty": "Nothing to approve",
+  "social.approvals.review": "Review",
   "social.approvals.emptyText": "When an agent or you ask for an approval, it lands here.",
   "social.approvals.media": "{n} {n|media item|media items}",
   "social.approvals.hash": "Fingerprint",

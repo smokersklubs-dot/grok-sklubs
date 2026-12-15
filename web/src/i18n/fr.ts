@@ -1202,6 +1202,7 @@ export const fr: Dict = {
   "social.approvals.title": "Publications à valider",
   "social.approvals.rule": "Tu valides exactement ce qui est montré, pour ce compte et cette heure. Toute modification annule la validation.",
   "social.approvals.empty": "Rien à valider",
+  "social.approvals.review": "Valider",
   "social.approvals.emptyText": "Quand un agent ou toi demandez une validation, elle arrive ici.",
   "social.approvals.media": "{n} {n|média|médias}",
   "social.approvals.hash": "Empreinte",

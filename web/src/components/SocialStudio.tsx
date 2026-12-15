@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { errText } from "../api";
 import { useStore } from "../store";
-import { useT, type Key } from "../i18n";
+import { intlLocale, useT, type Key } from "../i18n";
+import { when } from "./social/SocialBits";
 import { Icon } from "./Icon";
 import { SocialAccounts } from "./social/SocialAccounts";
 import { SocialAgentWriter, useSocialAgents } from "./social/SocialAgentWriter";
@@ -97,7 +98,10 @@ function AccountSocialStudio() {
         </nav>
         {!overview || !posts ? (!error?<p className="muted" role="status">{t("social.loading")}</p>:null) : (
           <>
-            {tab === "calendar" && <SocialCalendar posts={posts} campaigns={campaigns} onOpen={openPost} onMove={(p, d) => void move(p, d)} onNew={(d) => newPost(d)} />}
+            {tab === "calendar" && <div className="sx-cal-layout">
+              <SocialCalendar posts={posts} campaigns={campaigns} onOpen={openPost} onMove={(p, d) => void move(p, d)} onNew={(d) => newPost(d)} />
+              <AwaitingPanel posts={posts} onReview={() => setTab("approvals")} />
+            </div>}
             {tab === "approvals" && <SocialApprovals posts={posts} overview={overview} onChanged={changed} onOpen={openPost} />}
             {tab === "queue" && <SocialQueue posts={posts} onChanged={changed} onOpen={openPost} remoteEnabled={overview.remoteEnabled} />}
             {tab === "campaigns" && <SocialCampaigns campaigns={campaigns} posts={posts} onChanged={changed} onOpen={openPost} />}
@@ -107,5 +111,28 @@ function AccountSocialStudio() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Pixel Close V1 (mockups-claude-design/11-social-studio.png): the posts waiting for the owner, beside the calendar.
+ *  « Valider » opens the approval tab, where the owner sees exactly what each network receives before approving. */
+function AwaitingPanel({ posts, onReview }: { posts: Post[]; onReview: () => void }) {
+  const t = useT();
+  const loc = intlLocale();
+  const waiting = posts.filter((p) => p.deliveries.some((d) => d.status === "awaiting_approval"));
+  return (
+    <aside className="home-section sx-awaiting" aria-labelledby="sx-awaiting-title">
+      <div className="home-section-head"><h2 id="sx-awaiting-title"><Icon name="hand" size={18} />{t("social.tab.approvals")}<span className="home-count">{waiting.length}</span></h2></div>
+      {waiting.length === 0 ? <p className="muted small">{t("social.approvals.empty")}</p> : (
+        <ul className="sx-awaiting-list">
+          {waiting.slice(0, 6).map((p) => (
+            <li key={p.id}>
+              <span className="sx-awaiting-text"><strong>{p.title || p.text.slice(0, 60)}</strong><small><Icon name="clock" size={12} />{when(p.scheduledAt, loc)}</small></span>
+              <button type="button" className="btn btn-small" onClick={onReview}><Icon name="check" size={14} />{t("social.approvals.review")}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
   );
 }
