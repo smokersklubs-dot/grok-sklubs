@@ -9,6 +9,18 @@ export interface Reading {
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+interface Caption { id: number; role: string; text: string }
+interface SpeechCall { status: string; botId: string; muted: boolean; pipeline?: string; lines: readonly Caption[] }
+
+/** A server may send both the partial and final captions after it reports the end of speech. */
+export function readingCaption(call: SpeechCall | null, botId: string) {
+  if (!call || call.botId !== botId || call.status !== "live" || call.pipeline !== "server" || call.muted) return null;
+  for (let i = call.lines.length - 1; i >= 0; i--) {
+    if (call.lines[i].role === "user") return call.lines[i];
+  }
+  return null;
+}
+
 /** A partial utterance can highlight text in this viewer. It is never a click or an approval. */
 export function matchedWords(words: WordBox[], typed: string, partial: string): WordBox[] {
   const needle = normalize(typed.slice(0, 100));

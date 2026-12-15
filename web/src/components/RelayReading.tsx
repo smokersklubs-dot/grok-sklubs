@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocale } from "../i18n";
-import { matchedWords, type Reading, type WordBox } from "../lib/relayReading";
+import { matchedWords, readingCaption, type Reading, type WordBox } from "../lib/relayReading";
 import { useStore } from "../store";
 
 const copy = {
@@ -65,12 +65,16 @@ export function ReadingControls({ reading, toggle, query, edit }: { reading: Rea
 export function ReadingPicture({ src, alt, boxes, query, botId }: { src: string; alt: string; boxes?: WordBox[]; query: string; botId: string }) {
   const ref = useRef<HTMLImageElement>(null);
   const [size, setSize] = useState<{ left: number; top: number; scale: number } | null>(null);
-  const speech = useStore(s => {
-    const c = s.call;
-    if (!c || c.status !== "live" || c.botId !== botId || c.muted || !c.hearing) return "";
-    const line = c.lines.at(-1);
-    return line?.role === "user" && !line.final ? line.text : "";
-  });
+  const caption = useStore(s => readingCaption(s.call, botId));
+  const last = useRef(caption?.id); // never replay the line already visible at opt-in
+  const [speech, setSpeech] = useState("");
+  useLayoutEffect(() => {
+    if (!caption || last.current === caption.id) { setSpeech(""); return; }
+    last.current = caption.id;
+    setSpeech(caption.text.slice(-160));
+    const timer = window.setTimeout(() => setSpeech(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [caption]);
   useLayoutEffect(() => {
     const img = ref.current, stage = img?.parentElement;
     if (!img || !stage) return;
