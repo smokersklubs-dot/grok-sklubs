@@ -130,6 +130,21 @@ test("clone create/delete round-trip and studio take with a Pocket voice", async
   assert.match(take.json.path, /^audio\/studio-/);
 });
 
+test("internal engine: with no account TTS configured, the bundled Pocket sidecar speaks by default (bot language)", async () => {
+  const { ttsFor, voiceStatus } = await import("../src/voice/providers.js");
+  const plain = bots.create(owner.id, { name: "SansVoix" });
+  const before = speechBodies().length;
+  const tts = ttsFor(owner.id, { botId: plain.id });
+  assert.ok(tts, "a TTS exists without any account setting");
+  const wav = await tts("Bonjour, ceci est un essai.");
+  assert.ok(wav.length > 44);
+  const sent = speechBodies().slice(before);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].voice, "estelle", "French default voice for a French account");
+  assert.equal(sent[0].language, "fr");
+  assert.equal(voiceStatus(owner.id, plain.id).tts, "pocket");
+});
+
 test("guards: strangers see no owner clone, anonymous 401, bad ids refused", async () => {
   const slist = await call("GET", "/voice/pocket/voices", stranger);
   assert.equal(slist.status, 200);

@@ -12,7 +12,7 @@ import { fishAsr, fishAsrCost, fishBase, fishSttModel, fishTts, fishTtsCost, fis
 import { elevenBase, elevenStt, elevenSttModel, elevenTts, elevenTtsModel, elevenVoices, validElevenVoiceId } from "./elevenlabs.js";
 import { kokoroEnvUrl, kokoroTts, kokoroVoiceIds, type KokoroEndpoint } from "./kokoro.js";
 import { omnivoiceEnvUrl, omnivoiceTts, omniOwnerTag, omniVoiceAllowed, type OmniVoiceEndpoint } from "./omnivoice.js";
-import { pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
+import { pocketDefaultVoice, pocketEnvUrl, pocketTts, pocketVoiceAllowed, type PocketEndpoint } from "./pocket.js";
 import { PIPER_VARIANTS, piperModels, piperTts, piperVoice, type PiperEndpoint } from "./piper.js";
 
 /**
@@ -275,8 +275,11 @@ export function voiceStatus(userId: string, botId?: string | null): VoiceStatus 
   const dictation = !!stt;
   if (s.mode === "browser") return { mode: "browser", stt: null, tts: null, reason: "browser mode chosen", dictation };
   const own = botVoiceFor(userId, botId);
-  const tts = own ? true : endpoint(userId, "tts");
-  const ttsName = own ? own.provider : s.tts.provider;
+  const accountTts = own ? true : endpoint(userId, "tts");
+  // Internal engine: when the account's own TTS is unavailable, the bundled Pocket sidecar speaks (local, no key).
+  const pocketFallback = !own && !accountTts ? pocketEndpoint(userId) : null;
+  const tts = accountTts || (pocketFallback ? true : null);
+  const ttsName = own ? own.provider : accountTts ? s.tts.provider : "pocket";
   // L167: the real-time voice model (voice/realtime.ts) carries a call on its own, without the two services.
   if ((!stt || !tts) && realtimeReady(userId)) return { mode: "server", stt: stt ? s.stt.provider : null, tts: tts ? ttsName : null, reason: "", dictation };
   if (!stt || !tts) return { mode: "browser", stt: stt ? s.stt.provider : null, tts: tts ? ttsName : null, reason: !stt && !tts ? "no speech service configured" : !stt ? "no speech-to-text service" : "no text-to-speech service", dictation };
@@ -393,7 +396,11 @@ export function ttsFor(userId: string, opts: TtsFor = {}): Tts | null {
     if (e) return (text, signal) => kokoroTts(e, { text, voice: auto.voice.id, speed: speed / PIPER_VARIANTS[auto.variant][0] }, signal);
   } else if (auto) { const e = piperEndpoint(userId); if (e) return piper(e, auto.voice.id, auto.variant); }
   const e = endpoint(userId, "tts");
-  if (!e) return null;
+  if (!e) {
+    // Internal engine (no client setup, no external key): the bundled Pocket sidecar, in the bot's language.
+    const pe = pocketEndpoint(userId);
+    return pe ? pocket(pe, pocketDefaultVoice(botLang || users.localeOf(userId))) : null;
+  }
   if (s.tts.provider === "fish") return fish(e.key!, s.tts.voice, botLang);
   if (s.tts.provider === "elevenlabs") {
     // The account's chosen ElevenLabs voice, else the first voice of its ElevenLabs list. Billed on its plan's characters.

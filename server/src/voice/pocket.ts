@@ -67,6 +67,13 @@ export const validPocketVoice = (v: string) => {
   return !!m && (POCKET_LANGS as readonly string[]).includes(m[1]);
 };
 
+/** The catalog voice the internal engine falls back to, by language (Estelle in French, Alba in English…). */
+export const pocketDefaultVoice = (lang: string) => {
+  const l = (lang || "").slice(0, 2).toLowerCase();
+  const byLang: Record<string, string> = { fr: "fr:estelle", de: "de:juergen", es: "es:lola", it: "it:giovanni", pt: "pt:rafael", en: "en:alba" };
+  return byLang[l] ?? "en:alba";
+};
+
 export interface PocketEndpoint { url: string; trusted: boolean }
 export interface PocketClone { id: string; name: string }
 const go = (e: PocketEndpoint, url: string, init: RequestInit) => (e.trusted ? fetch(url, init) : guardedFetch(url, init));
