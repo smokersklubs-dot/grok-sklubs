@@ -47,3 +47,26 @@ export function readProject(response: { versionId: number; project: Project }, e
 export function editSource(project: Project, path: string, content: string): Project {
   return { ...project, files: project.files.map(f => f.path === path ? { ...f, content } : f) };
 }
+
+export type DataScope = "personal" | "shared";
+export type DataRecord = { revision: number; value: unknown };
+
+export function dataDraft(scope: DataScope, record: DataRecord, expected?: number) {
+  if (!Number.isSafeInteger(record.revision) || record.revision < 0 || record.value === undefined
+    || (expected !== undefined && record.revision !== expected)) throw new Error("Invalid data revision");
+  const source = record.value === null ? "" : JSON.stringify(record.value);
+  return { scope, revision: record.revision, source, text: source };
+}
+
+/** A null value means deletion on the server. Never generate one from a blank or invalid edit. */
+export function replacement(text: string): { value: unknown } | null {
+  if (text.length > 65536) return null;
+  try {
+    const value = JSON.parse(text, (_key, v: unknown) => {
+      if (typeof v === "number" && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v)))) throw new Error();
+      return v;
+    });
+    if (value === null || encodeURIComponent(JSON.stringify(value)).replace(/%../g, "x").length > 65536) return null;
+    return { value };
+  } catch { return null; }
+}

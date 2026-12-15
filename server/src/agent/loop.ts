@@ -1,3 +1,4 @@
+import { permittedRemote, scopeWorkshopTurn, type WorkshopScope } from "../artifacts/actions.js";
 import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
 export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
@@ -90,6 +91,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
+  workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
   system: string;
   methodBrief?: string;
@@ -128,6 +130,7 @@ interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  workshop?: WorkshopScope;
   cpuCommand?: ToolUseBlock;
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
@@ -424,7 +427,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const modelRef = bot.model || defaultModelRef();
   let nativeSearch = false;
   try { nativeSearch = resolveModel(modelRef, user.id).provider.id === "anthropic"; } catch { /* no provider yet: the turn will say so */ }
-  const appsOff = bot.disabledTools.includes("apps");
+  const appsOff = bot.disabledTools.includes("apps") || trigger?.workshop?.connectorId === null;
   // App tools: the account's connectors, and this bot's own local tool servers (started on its computer when needed).
   const remoteTools = appsOff ? [] : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
   // Built-in app accounts (Gmail, Outlook, Slack…): one set of tools per signed-in account.
@@ -574,7 +577,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     const objective = goalCommand(trigger.text);
     if (objective) { try { createGoal(bot, { objective, thread: 0, origin: "routine", spendKey: trigger.runId ? scopeKey.routine(trigger.runId) : undefined, tainted: !!trigger.tainted }); goalCreated = true; } catch (err) { console.error("[goal]", (err as Error).message); } }
   }
-  const activeGoal = trigger.kind !== "resume" ? goals.activeFor(bot, thread) : null;
+  const activeGoal = !trigger.workshop && trigger.kind !== "resume" ? goals.activeFor(bot, thread) : null;
   const goalRound: GoalRecord | null = activeGoal && !trigger.continuation ? startRound(activeGoal) : activeGoal;
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
@@ -584,7 +587,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
   const controller = new AbortController();
   controllers.set(botId, controller);
-  if ((trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.origin : originOf(trigger)) === "user") ownTurns.add(botId); else ownTurns.delete(botId);
+  const workshop = trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.workshop : trigger.workshop;
+  if (!workshop && (trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.origin : originOf(trigger)) === "user") ownTurns.add(botId); else ownTurns.delete(botId);
   setLive(user.id, botId, { running: true, activity: { kind: "thinking", since: Date.now() }, awaiting: null, startedAt: Date.now(), thread, steps: 0, caption: null });
   let turn: Turn | null = null;
   let failed = "";
@@ -626,9 +630,14 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
+      if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
     } else {
+      if (workshop && (isEngineRef(bot.model) || !currentWorkshopVersion(bot,workshop))) {
+        rows.append(bot,{kind:"notice",tone:"warn",text:"The workshop changed before the request could run. Reopen the preview."},thread);
+        return;
+      }
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
@@ -711,6 +720,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
+      if (workshop) scopeWorkshopTurn(turn, workshop);
       turn.autoContinue = trigger.kind === "routine";
       turn.origin = originOf(trigger);
       if (trigger.kind === "user" && trigger.channel) turn.channel = trigger.channel;
@@ -974,7 +984,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1195,7 +1205,7 @@ const CAP_CONTINUE_TEXT = "Your last turn was stopped at a usage cap the user se
 /** A turn stopped at a usage cap: its continuation is set aside on the cap's card (or, if that card was answered, logged). */
 function stopAtCap(turn: Turn, s: CapStateView) {
   const { bot } = turn;
-  const held = { botId: bot.id, trigger: { kind: "system", text: CAP_CONTINUE_TEXT, thread: turn.thread || undefined, tainted: turn.tainted || undefined, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey } };
+  const held = { botId: bot.id, trigger: { kind: "system", workshop: turn.workshop, text: CAP_CONTINUE_TEXT, thread: turn.thread || undefined, tainted: turn.tainted || undefined, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey } };
   rows.append(bot, { kind: "notice", tone: "warn", text: skipText(bot.userId, s, "stopped") });
   if (turnAttended(bot.id)) capCard(bot.userId, s, bot, { held, force: true });
   else noteSkip(bot, s, `a turn of ${bot.name} (stopped before its next step)`, held);
@@ -1342,7 +1352,16 @@ function setStep(turn: Turn, st: PausedTurn, call: ToolUseBlock, status: "runnin
 
 export const DECLINED = "The user did not allow this. Do not try it again or look for a way around it — do the job another way, or say what could not be done.";
 
+function currentWorkshopVersion(bot:BotRecord,scope:WorkshopScope) {
+  return !!q.get(`SELECT 1 FROM page_versions v JOIN pages p ON p.bot_id=v.bot_id AND p.path=v.path
+    WHERE v.id=? AND p.user_id=? AND p.bot_id=? AND p.path LIKE 'artifacts/%'
+      AND v.id=(SELECT max(id) FROM page_versions WHERE bot_id=p.bot_id AND path=p.path)`,scope.version,bot.userId,bot.id);
+}
+
 export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput> {
+  if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
+      !currentWorkshopVersion(turn.bot,turn.workshop) || bots.byId(turn.bot.id)?.disabledTools.includes("apps") !== false))
+    return {content:"The preview has no permission to use this tool. No action was performed.",isError:true};
   // The tool may have waited on a user approval since authorization. Reapply the
   // monitoring allowlist at execution, including the resumed-approval path.
   if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(raw.name)&&turn.remote.get(raw.name)?.native?.risk!=="read")
@@ -1435,7 +1454,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
-      st.tainted = turn.tainted;
+      st.tainted = turn.tainted; st.workshop = turn.workshop;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
       st.thread = turn.thread;

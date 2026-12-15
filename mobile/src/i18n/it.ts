@@ -2,6 +2,14 @@ import type { Key } from "./fr";
 
 /** Testi in italiano (dare del tu, come in francese). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const it: Partial<Record<Key, string>> = {
+  "artifact.personal": "I miei dati",
+  "artifact.shared": "Dati condivisi",
+  "artifact.json": "Dati JSON · 64 KiB · senza segreti",
+  "artifact.replace": "Sostituisci dati",
+  "artifact.invalid": "Usa JSON valido fino a 64 KiB. Il valore radice non può essere nullo.",
+  "artifact.confirmPersonal": "Sostituire i tuoi dati personali su tutti i dispositivi?",
+  "artifact.confirmShared": "Sostituire i dati condivisi per tutti i membri di questo artefatto?",
+  "artifact.conflict": "I dati o l’artefatto sono cambiati. La tua bozza è ancora qui. Aggiorna prima di riprovare.",
   "artifact.open": "Apri artefatto",
   "artifact.library": "Artefatti",
   "artifact.preview": "Anteprima interattiva",

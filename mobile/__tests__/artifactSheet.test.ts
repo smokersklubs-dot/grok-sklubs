@@ -16,7 +16,7 @@ jest.mock("../src/state/store", () => ({
   useStore: Object.assign((select: (s: unknown) => unknown) => select(mockAccount), { getState: () => mockAccount }),
 }));
 
-const mockAccount = { client: { origin: "https://app.example", get: jest.fn(), post: jest.fn(), put: jest.fn() }, send: jest.fn() };
+const mockAccount = { user: { id: "owner" }, client: { origin: "https://app.example", get: jest.fn(), post: jest.fn(), put: jest.fn() }, send: jest.fn() };
 const token = "current_1234567890";
 const item = { token: "original_1234567890", title: "Budget" };
 const version = (id: number) => ({
@@ -80,5 +80,36 @@ test("checking React source is read-only and publishing requires confirmation", 
   expect(mockAccount.client.put).not.toHaveBeenCalled();
   await act(async () => { jest.mocked(Alert.alert).mock.calls[0][2]?.[1].onPress?.(); });
   expect(mockAccount.client.put).toHaveBeenCalledWith(`/pages/${token}/react-project`, body);
+  await sheet.close();
+});
+
+test.each(["personal", "shared"] as const)("load %s data only on demand and confirm replacement at its own revision", async scope => {
+  const sheet = await openSheet();
+  const path = `/pages/${token}/data/${scope}?version=2`;
+  expect(mockAccount.client.get).not.toHaveBeenCalledWith(path);
+  mockAccount.client.get.mockResolvedValueOnce({ revision: 6, value: { total: 1 } });
+  await sheet.press(t(scope === "personal" ? "artifact.personal" : "artifact.shared"));
+  expect(mockAccount.client.get).toHaveBeenCalledWith(path);
+  await sheet.type(t("artifact.json"), '{"total":2}');
+  await sheet.press(t("artifact.replace"));
+  expect(mockAccount.client.put).not.toHaveBeenCalled();
+  mockAccount.client.put.mockResolvedValueOnce({ revision: 7, value: { total: 2 } });
+  await act(async () => { jest.mocked(Alert.alert).mock.calls[0][2]?.[1].onPress?.(); });
+  expect(mockAccount.client.put).toHaveBeenCalledWith(path, { revision: 6, value: { total: 2 } });
+  await sheet.press(t("common.back"));
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
+  await sheet.close();
+});
+
+test("a data conflict keeps the draft until the owner explicitly discards it", async () => {
+  const sheet = await openSheet();
+  mockAccount.client.get.mockResolvedValueOnce({ revision: 3, value: 1 });
+  await sheet.press(t("artifact.personal"));
+  await sheet.type(t("artifact.json"), "2");
+  await sheet.press(t("artifact.replace"));
+  mockAccount.client.put.mockRejectedValueOnce({ status: 409 });
+  await act(async () => { jest.mocked(Alert.alert).mock.calls[0][2]?.[1].onPress?.(); });
+  await sheet.press(t("common.back"));
+  expect(jest.mocked(Alert.alert).mock.calls[1][1]).toBe(t("artifact.discard"));
   await sheet.close();
 });

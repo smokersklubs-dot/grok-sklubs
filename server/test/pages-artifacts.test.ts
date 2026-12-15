@@ -207,6 +207,16 @@ test("private native artifact, OpenDesign theme, source, revision and owner-only
   const request = { text: "Ajoute une remise.", artifact: page.token, artifactVersion: first.id };
   assert.equal((await B.api("POST", `/bots/${ids.bBot}/messages`, request)).status, 404);
   assert.equal((await A.api("POST", `/bots/${ids.aBot}/messages`, { ...request, artifactVersion: -1 })).status, 409);
+  const workshop={...request,artifactAction:"ask",text:"[Atelier] Describe this project.",clientKey:"workshop-request-1"};
+  const messages=`/bots/${ids.aBot}/messages`;
+  assert.equal((await A.api("POST",messages,{...workshop,clientKey:""})).status,403);
+  assert.equal((await A.api("POST",messages,{...workshop,artifactVersion:first.id+1})).status,409);
+  assert.equal((await A.api("POST",messages,{...workshop,artifactAction:"connect",artifactApp:"Missing",text:"[Atelier] @Missing List"})).status,403);
+  const once=await A.api("POST",messages,workshop);
+  assert.equal(once.status,200);
+  const again=await A.api("POST",messages,workshop);
+  assert.equal(again.json.duplicate,true);
+  assert.equal(again.json.row.seq,once.json.row.seq);
   const revisionRequest = await A.api("POST", `/bots/${ids.aBot}/messages`, request);
   assert.equal(revisionRequest.status, 200);
   assert.equal(revisionRequest.json.row.body.text, request.text);

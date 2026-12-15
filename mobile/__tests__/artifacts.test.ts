@@ -1,4 +1,4 @@
-import { artifactHistory, artifactsForBot, editSource, previewUrl, readProject, validToken, type History, type Project } from "../src/lib/artifacts";
+import { artifactHistory, artifactsForBot, editSource, previewUrl, readProject, replacement, validToken, type History, type Project } from "../src/lib/artifacts";
 
 const token = "new_Tok-en_0123456789";
 const original = "old_Tok-en_0123456789";
@@ -62,4 +62,11 @@ test("source must come from the selected version and contain a single entry file
   expect(() => readProject({ versionId: 7, project }, 8)).toThrow();
   expect(() => readProject({ versionId: 8, project: { ...project, entry: "missing" } }, 8)).toThrow();
   expect(() => readProject({ versionId: 8, project: { ...project, files: [...project.files, project.files[0]] } }, 8)).toThrow();
+});
+
+test("data edits cannot silently delete values, round large integers or exceed the byte quota", () => {
+  for (const raw of ["null", "", "{", "1e999", "[9007199254740993]", JSON.stringify("é".repeat(33000))]) {
+    expect(replacement(raw)).toBe(null);
+  }
+  expect(replacement("false")).toEqual({ value: false });
 });

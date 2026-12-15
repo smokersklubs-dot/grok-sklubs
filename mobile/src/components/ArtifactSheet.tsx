@@ -7,8 +7,8 @@ import { createSendKeys } from "../../shared/sendKey";
 import type { ApiClient } from "../api/client";
 import { errText, useT } from "../i18n";
 import {
-  artifactHistory, artifactsForBot, editSource, previewUrl, readProject, validToken,
-  type Artifact, type History, type Page, type Project,
+  artifactHistory, artifactsForBot, dataDraft, editSource, previewUrl, readProject, replacement, validToken,
+  type Artifact, type DataRecord, type DataScope, type History, type Page, type Project,
 } from "../lib/artifacts";
 import { clockTime, dayLabel } from "../lib/format";
 import { useStore } from "../state/store";
@@ -20,11 +20,12 @@ type Target = { item: Artifact; botId: string; thread?: number };
 export function ArtifactLauncher(props: Target) {
   const t = useT();
   const client = useStore(s => s.client);
-  const [opened, setOpened] = useState<ApiClient | null>(null);
+  const owner = useStore(s => s.user?.id);
+  const [opened, setOpened] = useState<{ client: ApiClient; owner: string } | null>(null);
   return (
     <Card style={{ padding: 0, alignSelf: "stretch" }}>
-      <Row icon="file" title={props.item.title} subtitle={t("artifact.open")} onPress={() => setOpened(client)} />
-      {opened && opened === client && <ArtifactSheet {...props} client={opened} close={() => setOpened(null)} />}
+      <Row icon="file" title={props.item.title} subtitle={t("artifact.open")} onPress={() => { if (client && owner) setOpened({ client, owner }); }} />
+      {opened && opened.client === client && opened.owner === owner && <ArtifactSheet {...props} {...opened} close={() => setOpened(null)} />}
     </Card>
   );
 }
@@ -60,7 +61,7 @@ export function ArtifactLibrary({ botId }: { botId: string }) {
 
 type Draft = { source: Project; project: Project; path: string; checked: boolean };
 
-function ArtifactSheet({ botId, item, thread, client, close }: Target & { client: ApiClient; close: () => void }) {
+function ArtifactSheet({ botId, item, thread, client, owner, close }: Target & { client: ApiClient; owner: string; close: () => void }) {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -68,12 +69,13 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
   const [history, setHistory] = useState<ReturnType<typeof artifactHistory> | null>(null);
   const [selected, setSelected] = useState(0);
   const [request, setRequest] = useState("");
+  const [record, setRecord] = useState<ReturnType<typeof dataDraft> | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const mounted = useRef(true);
-  const active = () => mounted.current && useStore.getState().client === client;
+  const active = () => mounted.current && useStore.getState().client === client && useStore.getState().user?.id === owner;
   const token = history?.token ?? item.token;
   const title = history?.title ?? item.title;
   const version = history?.versions[selected];
@@ -86,7 +88,12 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
     setBusy(true);
     setError("");
     try { await action(); }
-    catch (e) { if (active()) setError((e as { status?: number })?.status === 409 ? t("artifact.reload") : errText(e)); }
+    catch (e) {
+      if (!active()) return;
+      const status = (e as { status?: number })?.status;
+      if (status === 401 || status === 403 || status === 404) { setRecord(null); setDraft(null); setHistory(null); }
+      setError(status === 409 ? t(record ? "artifact.conflict" : "artifact.reload") : errText(e));
+    }
     finally { lock.current = false; if (active()) setBusy(false); }
   }
 
@@ -115,8 +122,8 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
   }
   function dismiss() {
     if (lock.current) return;
-    const back = () => { if (draft) { setDraft(null); setError(""); } else close(); };
-    if (draft ? draft.project !== draft.source : request.trim()) confirm(t("artifact.discard"), back);
+    const back = () => { if (record || draft) { setRecord(null); setDraft(null); setError(""); } else close(); };
+    if (record ? record.text !== record.source : draft ? draft.project !== draft.source : request.trim()) confirm(t("artifact.discard"), back);
     else back();
   }
 
@@ -145,6 +152,21 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
     await useStore.getState().send(botId, text, [], keys.keyFor(JSON.stringify([botId, target, text])), target);
     keys.done();
     if (active()) { close(); Alert.alert(title, t("artifact.sent")); }
+  }
+
+  async function data(scope: DataScope, change?: { revision: number; value: unknown }) {
+    if (!version?.current || !active()) return;
+    const path = "/pages/" + token + "/data/" + scope + "?version=" + version.id;
+    const row = change ? await client.put<DataRecord>(path, change) : await client.get<DataRecord>(path);
+    if (active()) setRecord(dataDraft(scope, row, change ? change.revision + 1 : undefined));
+  }
+
+  function saveData() {
+    if (!record) return;
+    const change = replacement(record.text);
+    if (!change) { setError(t("artifact.invalid")); return; }
+    confirm(t(record.scope === "shared" ? "artifact.confirmShared" : "artifact.confirmPersonal"),
+      () => void run(() => data(record.scope, { revision: record.revision, value: change.value })));
   }
 
   async function edit() {
@@ -177,11 +199,24 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
           borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text accessibilityRole="header" numberOfLines={2} style={[text.h2, { color: c.text, flex: 1 }]}>{title}</Text>
-            <Button small disabled={busy} variant="plain" label={t(draft ? "common.back" : "common.close")} onPress={dismiss} />
+            <Button small disabled={busy} variant="plain" label={t(draft || record ? "common.back" : "common.close")} onPress={dismiss} />
           </View>
           <ErrorNote>{error}</ErrorNote>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
-            {draft ? (
+            {record ? (
+              <>
+                <Text style={{ color: c.text2 }}>{t(record.scope === "personal" ? "artifact.personal" : "artifact.shared")} · r{record.revision}</Text>
+                <Field label={t("artifact.json")} multiline autoCapitalize="none" autoCorrect={false} spellCheck={false}
+                  autoComplete="off" importantForAutofill="no" editable={!busy} maxLength={65537} style={{ height: 220, textAlignVertical: "top" }}
+                  value={record.text} onChangeText={value => { setError(""); setRecord({ ...record, text: value }); }} />
+                <Button label={t("artifact.replace")} disabled={busy || !record.text.trim() || record.source === record.text} onPress={saveData} />
+                <Button label={t("notify.prefs.reload")} icon="refresh" variant="ghost" disabled={busy} onPress={() => {
+                  const refresh = () => void run(() => data(record.scope));
+                  if (record.text !== record.source) confirm(t("artifact.discard"), refresh);
+                  else refresh();
+                }} />
+              </>
+            ) : draft ? (
               <>
                 <ScrollView horizontal contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
                   {draft.project.files.map(file => <Button small key={file.path} label={file.path} disabled={busy}
@@ -209,6 +244,8 @@ function ArtifactSheet({ botId, item, thread, client, close }: Target & { client
                     <Text style={{ color: c.text3 }}>{t("artifact.hint")}</Text>
                     {version.current ? (
                       <>
+                        <Button variant="ghost" label={t("artifact.personal")} disabled={busy} onPress={() => void run(() => data("personal"))} />
+                        <Button variant="ghost" label={t("artifact.shared")} disabled={busy} onPress={() => void run(() => data("shared"))} />
                         {history.react && <Button icon="file" variant="ghost" label={t("artifact.code")} disabled={busy} onPress={() => void run(edit)} />}
                         <Field multiline label={t("artifact.request")} value={request} onChangeText={setRequest} editable={!busy} maxLength={4000} />
                         <Button icon="send" label={t("composer.send")} disabled={busy || !request.trim()} onPress={() => void run(revise)} />

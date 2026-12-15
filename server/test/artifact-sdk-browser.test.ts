@@ -29,7 +29,7 @@ test("each workshop starter compiles with the shipping isolated React compiler",
 test("owner reviews data, chat requests and replies, guest cannot spend bot resources",{
   skip:mustRun("browser",!available && "Chromium not installed"),
 },async()=>{
-  const bundle=await build({bundle:true,write:false,jsx:"automatic",format:"iife",
+  const bundle=await build({bundle:true,write:false,tsconfigRaw:{},jsx:"automatic",format:"iife",
     stdin:{resolveDir:dir,loader:"tsx",contents:`
       import {createRoot} from "react-dom/client";
       import {ArtifactFrame} from "./components/ArtifactFrame";
@@ -37,9 +37,9 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
         <ArtifactFrame token="test" botId="b" guest={location.search==="?guest"}
           title="Preview" src="/p/test/v/3/exp.mac/" style={{width:"100%",height:440}}/>);`},
     plugins:[{name:"account-fixture",setup(ctx){
-      ctx.onResolve({filter:/^(\.\.\/store|\.\/i18n)$/},a=>({path:a.path,namespace:"fixture"}));
+      ctx.onResolve({filter:/^(\.\.\/store|\.\.?\/i18n)$/},a=>({path:a.path,namespace:"fixture"}));
       ctx.onLoad({filter:/.*/,namespace:"fixture"},a=>({contents:a.path.includes("i18n")
-        ? 'export const t=k=>k'
+        ? 'export const t=k=>k; export const useLocale=()=>"en"'
         : `const state={user:{id:"owner"},locale:"en",threads:{b:{rows:[]}},addRows(_,rows){this.threads.b.rows=rows}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});`}));
     }}]});
@@ -98,6 +98,7 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     await answer.fill("Reviewed text");
     assert.equal(await reply(),null);
     assert.equal(calls[2].body.artifactAction,"connect");
+    assert.equal(calls[2].body.artifactApp,"Demo");
     assert.equal(calls[2].body.text,"[Atelier] @Demo List items");
     assert.equal(calls[2].body.artifactVersion,3);
     await button("Share this text").click();

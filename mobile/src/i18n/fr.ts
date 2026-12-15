@@ -1,5 +1,13 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  "artifact.personal": "Mes données",
+  "artifact.shared": "Données partagées",
+  "artifact.json": "Données JSON · 64 Kio · sans secrets",
+  "artifact.replace": "Remplacer les données",
+  "artifact.invalid": "Utilise du JSON valide de 64 Kio maximum, sans valeur nulle à la racine.",
+  "artifact.confirmPersonal": "Remplacer tes données personnelles sur tous tes appareils ?",
+  "artifact.confirmShared": "Remplacer les données communes pour tous les membres de cet artefact ?",
+  "artifact.conflict": "Les données ou l’artefact ont changé. Ton brouillon est conservé. Actualise avant de réessayer.",
   "artifact.open": "Ouvrir l’artefact",
   "artifact.library": "Artefacts",
   "artifact.preview": "Aperçu interactif",

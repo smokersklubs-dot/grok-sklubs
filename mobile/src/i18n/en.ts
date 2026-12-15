@@ -2,6 +2,14 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  "artifact.personal": "My data",
+  "artifact.shared": "Shared data",
+  "artifact.json": "JSON data · 64 KiB · no secrets",
+  "artifact.replace": "Replace data",
+  "artifact.invalid": "Use valid JSON up to 64 KiB. The root value cannot be null.",
+  "artifact.confirmPersonal": "Replace your personal data across all your devices?",
+  "artifact.confirmShared": "Replace shared data for everyone with access to this artifact?",
+  "artifact.conflict": "The data or artifact changed. Your draft is still here. Refresh before trying again.",
   "artifact.open": "Open artifact",
   "artifact.library": "Artifacts",
   "artifact.preview": "Interactive preview",

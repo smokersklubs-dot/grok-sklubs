@@ -3,6 +3,21 @@ import { useLocale } from "../i18n";
 // Kept with the dialog. Every new label must cover all seven supported locales.
 const phrase = (fr: string, en: string, es: string, de: string, it: string, pt: string, zh: string) => ({ fr, en, es, de, it, pt, zh });
 const labels = {
+  frameRequest: phrase("Demande de l’aperçu", "Preview request", "Solicitud de la vista previa", "Anfrage der Vorschau", "Richiesta di anteprima", "Pedido da pré-visualização", "预览请求"),
+  frameRead: phrase("Voir les données avant transmission", "Review data before sharing", "Revisar datos antes de compartir", "Daten vor der Freigabe prüfen", "Rivedi i dati prima di condividerli", "Rever os dados antes de partilhar", "分享前检查数据"),
+  frameWrite: phrase("Enregistrer ces données", "Save these data", "Guardar estos datos", "Diese Daten speichern", "Salva questi dati", "Guardar estes dados", "保存这些数据"),
+  frameClear: phrase("Effacer ces données", "Clear these data", "Borrar estos datos", "Diese Daten löschen", "Cancella questi dati", "Apagar estes dados", "清除这些数据"),
+  frameCancel: phrase("Refuser", "Decline", "Rechazar", "Ablehnen", "Rifiuta", "Recusar", "拒绝"),
+  frameAsk: phrase("Demander au bot", "Ask the bot", "Preguntar al bot", "Bot fragen", "Chiedi al bot", "Perguntar ao bot", "询问机器人"),
+  frameConnect: phrase("Demander au bot via", "Ask the bot via", "Solicitar al bot mediante", "Bot fragen über", "Chiedi al bot tramite", "Pedir ao bot através de", "申请通过此应用操作"),
+  frameSend: phrase("Envoyer au chat", "Send to chat", "Enviar al chat", "An Chat senden", "Invia alla chat", "Enviar para a conversa", "发送到聊天"),
+  frameReply: phrase("Choisir le texte à transmettre à l’aperçu", "Choose text to share with the preview", "Elige el texto que deseas compartir", "Text für die Vorschau auswählen", "Scegli il testo da inviare", "Escolher o texto a enviar", "选择发送给预览的文本"),
+  frameRelease: phrase("Transmettre ce texte", "Share this text", "Compartir este texto", "Diesen Text teilen", "Condividi questo testo", "Partilhar este texto", "分享此文本"),
+  frameReturnData: phrase("Transmettre ces données", "Share these data", "Compartir estos datos", "Diese Daten teilen", "Condividi questi dati", "Partilhar estes dados", "分享这些数据"),
+  frameWait: phrase("Demande envoyée. Suivez le bot et ses autorisations dans le chat.", "Request sent. Follow the bot and approvals in chat.", "Solicitud enviada. Revisa las autorizaciones en el chat.", "Anfrage gesendet. Berechtigungen im Chat prüfen.", "Richiesta inviata. Verifica le autorizzazioni nella chat.", "Pedido enviado. Verifica as permissões na conversa.", "请求已发送。请在聊天中查看授权。"),
+  frameClose: phrase("Fermer sans transmettre la réponse", "Close without sharing the reply", "Cerrar sin compartir la respuesta", "Ohne Teilen der Antwort schließen", "Chiudi senza condividere la risposta", "Fechar sem partilhar a resposta", "关闭且不分享回复"),
+  frameWarn: phrase("Le bot utilise ses autorisations habituelles. Vérifiez le texte et les coûts éventuels. Ne transmettez aucun secret.", "The bot uses its existing permissions. Review the text and possible costs. Do not share secrets.", "Verifica el texto, los permisos y los posibles costes. No compartas secretos.", "Text, Rechte und mögliche Kosten prüfen. Keine vertraulichen Daten teilen.", "Controlla testo, permessi ed eventuali costi. Non condividere segreti.", "Verifica o texto, as permissões e os custos possíveis. Não partilhes segredos.", "请检查文本、权限和可能的费用。请勿分享机密。"),
+  frameReload: phrase("Version modifiée. Rouvrez l’aperçu ou rechargez les données.", "Version changed. Reopen the preview or reload the data.", "Versión modificada. Vuelve a abrir la vista previa o recarga los datos.", "Version geändert. Vorschau erneut öffnen oder Daten neu laden.", "Versione modificata. Riapri l’anteprima o ricarica i dati.", "Versão alterada. Reabre a pré-visualização ou recarrega os dados.", "版本已变更，请重开预览或重新加载数据。"),
   sharing: phrase("Partage et données", "Sharing and data", "Compartir y datos", "Freigabe und Daten", "Condivisione e dati", "Partilha e dados", "共享和数据"),
   invited: phrase("Partagés avec moi", "Shared with me", "Compartidos conmigo", "Mit mir geteilt", "Condivisi con me", "Partilhados comigo", "与我共享"),
   owner: phrase("Propriétaire", "Owner", "Propietario", "Eigentümer", "Proprietario", "Proprietário", "所有者"),

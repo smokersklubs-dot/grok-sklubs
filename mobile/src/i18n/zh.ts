@@ -2,6 +2,14 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  "artifact.personal": "我的数据",
+  "artifact.shared": "共享数据",
+  "artifact.json": "JSON 数据 · 64 KiB · 请勿填写机密信息",
+  "artifact.replace": "替换数据",
+  "artifact.invalid": "请输入不超过 64 KiB 的有效 JSON。根值不能为 null。",
+  "artifact.confirmPersonal": "替换你所有设备上的个人数据？",
+  "artifact.confirmShared": "为此作品的所有成员替换共享数据？",
+  "artifact.conflict": "数据或作品已更改。你的草稿仍在这里。请刷新后重试。",
   "artifact.open": "打开作品",
   "artifact.library": "作品",
   "artifact.preview": "交互式预览",
