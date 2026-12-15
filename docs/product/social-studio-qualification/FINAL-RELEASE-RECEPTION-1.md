@@ -61,8 +61,11 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   raison en mode local), semaine, file d'approbation ; 7 langues ; typecheck, i18n et 648 tests web verts ; captures 18/18 et
   390 px 6/6 sans erreur ni débordement. Pixel Close toujours **non identique** (SS01 mae 22,1/255) : le reste de la coque
   (barre latérale, bandeau, en-tête) diffère aussi des cibles et n'a pas été touché.
-- **SS03/SS09 (composer riche) — non fait** : éditeur de texte riche, onglets Composer/Variantes/Aperçu, bloc planification. À
-  cadrer avant : la mise en forme riche n'est pas supportée par tous les réseaux.
+- **SS03/SS09 (composer) — partiel** : trois onglets d'accès rapide « Composer / Variantes / Aperçu et planification » qui font défiler
+  vers les sections existantes (rien masqué, comportement inchangé ; « Variantes » désactivé sans compte choisi ; mouvement réduit
+  respecté ; 44 px) ; 7 langues ; 648 tests web verts ; captures 18/18 et 390 px 6/6. L'écart Pixel Close ne bouge pas
+  (SS03 mae 25,3/255). **Non fait** : éditeur de texte riche (non supporté par tous les réseaux, à cadrer), sélecteur de réseaux en
+  pastilles, cartes Variantes par réseau et Médias de la cible, bloc de planification avec fuseau et bouton « Planifier ».
 - Non fait : l'accès SSH Contabo n'a pas été trouvé (dossier du PC non servi aux sessions cloud) ; OAuth Facebook Pages,
   Instagram pro et LinkedIn autorisés comme comptes de test, mais aucun identifiant ni application développeur n'est disponible ici.
 
