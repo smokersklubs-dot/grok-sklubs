@@ -530,7 +530,8 @@ jobs:
   server:
     needs: qualification
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 90 min: the server suite (~3400 tests) plus setup (computer image, browser) overflows 60 min on loaded runners.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
