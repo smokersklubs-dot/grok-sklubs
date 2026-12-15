@@ -22,8 +22,14 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   (120 s, bannière RFB déjà obtenue) : le blocage est donc dans la page (canvas noVNC jamais à 1280), pas dans X/x11vnc/relais, et
   ce n'était pas seulement l'ancien test du #203.
 - Sur `68067c3` (seul ajout : traces de diagnostic en cas d'échec, timeouts et assertions inchangés) : run 49192507071, tentatives
-  1 et 2 vertes, `android` (lancé à la main) vert. **Instabilité intermittente, cause inconnue, non corrigée** : 2 succès ne prouvent
-  rien. Au prochain échec, la sortie `[touch-diag]` donnera l'état du canvas, les octets du relais et les journaux x11vnc.
+  1 et 2 vertes, `android` (lancé à la main) vert. **Instabilité intermittente** ; elle a ensuite
+  échoué sur `333aeb9` (run 49496538000) et les traces `[touch-diag]` ont donné la cause (ci-dessous).
+- **Cause établie (`333aeb9`)** : la page n'a jamais chargé. Toutes les requêtes de Chromium échouent en `net::ERR_NETWORK_CHANGED`
+  (le `docker run` du bureau crée une interface réseau pendant le chargement) ; aucun client WebSocket, 0 octet au relais ; Xvnc,
+  x11vnc, géométrie et charge étaient sains. **Reproduit en local** en créant/supprimant des réseaux Docker pendant le test :
+  échec à ~120 s. **Correctif** (test seulement) : reprise du chargement après `ERR_NETWORK_CHANGED` (reload débouncé, 40 max) et
+  l'erreur d'import dynamique qui en résulte n'est écartée que dans ce cas. Timeouts et précision inchangés. Avec perturbation :
+  échec (141 s) → réussite (19,8 s) ; sans : 21/21 et 12–13 s. Reste à confirmer sur la CI.
 - Notes d'environnement (hors dépôt) : Docker Hub renvoie 429 depuis ce réseau ; `mirror.gcr.io` + sources apt en HTTPS ont
   servi à construire l'image sans modifier le Dockerfile.
 

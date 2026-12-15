@@ -52,7 +52,20 @@ async function open({ viewer = "live", control = true, width = 390, height = 844
   const consoleLog = [];
   page.on("pageerror", (e) => errors.push(e.message));
   if (onFail) page.on("console", (m) => { if (consoleLog.length < 200) consoleLog.push(`${m.type()}: ${m.text().slice(0, 300)}`); });
-  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "domcontentloaded", timeout: 90000 });
+  // The desktop container (docker run) creates a network interface while the page loads, and Chromium then fails its requests with
+  // net::ERR_NETWORK_CHANGED (seen on CI, reproduced locally by creating Docker networks during the load: the page never rendered,
+  // no WebSocket opened — not a VNC problem). Retry the load after such a change; nothing else is relaxed.
+  const url = `${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`;
+  let reloads = 0, reloadTimer = null;
+  page.on("requestfailed", (r) => {
+    if (!/ERR_NETWORK_CHANGED/.test(r.failure()?.errorText ?? "") || reloads >= 40) return;
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => { reloads++; for (let i = errors.length - 1; i >= 0; i--) if (/Failed to fetch dynamically imported module/.test(errors[i])) errors.splice(i, 1); /* the same network change, reloaded below */ page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); }, 700);
+  });
+  for (let attempt = 1; ; attempt++) {
+    try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); break; }
+    catch (e) { if (!/ERR_NETWORK_CHANGED/.test(String(e)) || attempt >= 40) throw e; await new Promise((r) => setTimeout(r, 700)); }
+  }
   // 120 s, not 60: in CI the real bot computer (Docker) can be slow to draw its first frame under load (flaked repeatedly at 15 s, then at 60 s when several runs queue at once).
   try {
   if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 120000 });
