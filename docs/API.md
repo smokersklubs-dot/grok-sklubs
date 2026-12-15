@@ -708,7 +708,7 @@ All routes are under `/api` and need the session cookie.
 - `GET /guides` → `{ guides: Guide[] }`; tool `guide_read { name }`.
 
 ### Vault cards and payments (`server/src/agent/payments.ts`)
-- `POST /vault { kind: "card", name, number, expiry: "MM/YY", cvc, holder?, dailyCapUsd?, monthlyCapUsd?, note? }`; `PATCH /vault/:id` (number etc. only to replace the card; caps alone otherwise). `VaultItem.card = { brand, last4, dailyCapUsd, monthlyCapUsd, spentTodayUsd, spentMonthUsd }`; nothing else of the card is ever returned.
+- `POST /vault { kind: "card", name, number, expiry: "MM/YY", holder?, dailyCapUsd?, monthlyCapUsd?, note? }` (the security code is never stored: `card_fill` leaves its field to the user, PCI DSS 3.3.2); `PATCH /vault/:id` (number etc. only to replace the card; caps alone otherwise). `VaultItem.card = { brand, last4, dailyCapUsd, monthlyCapUsd, spentTodayUsd, spentMonthUsd }`; nothing else of the card is ever returned.
 - `GET /payments` → `{ payments: Payment[] }`.
 - Tool `card_fill { card, amount, currency, merchant, fields: [{ field, x, y }], submit?: { x, y } }` — always an approval (`card: <name>`, once), bound to the page host the server read (`seen_host`).
 
