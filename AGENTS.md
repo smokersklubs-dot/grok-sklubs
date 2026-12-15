@@ -56,3 +56,15 @@ The owner asked Claude and Codex to work together on the same release. Read this
 - **Codex**: the open release PRs it already drives (#166 official companions, #169 LIVE01). Claude does not push to those branches; a defect found there is reported as a PR comment.
 - One open PR per agent at a time; no merge without the owner's explicit order.
 - **Navigation crash-resume lot** (13 Dec 2026, feature/reprise-navigation-crash). Claude Code and Codex implemented and tested subscription navigation recovery and bounded link discovery. See docs/AUTONOMIE-NAVIGATION.md. CPU recovery is excluded from this release pending a reliable final report.
+
+
+## Universal human use cases — UAI (owner mandate, 15 Dec 2026)
+
+Every real-life situation provided by the owner or a user is a reusable SKLUBOT acceptance scenario, never a request to create person-specific product logic. Read [the universal case protocol and UAI-02 qualification plan](docs/intelligence/UAI-UNIVERSAL-USE-CASES.md) before starting related work.
+
+- Anonymize the scenario; extract generalized intentions, constraints, human/agent tasks, triggers, dependencies, permissions, expected results, continuity and verification. Keep personal data and connection credentials private and tenant-isolated. Do not collect SKLUBS data into Deep Scanner or collective memory.
+- Inspect and extend the same native mission, routine, scheduler, memory, supervision, workflow and connector contracts. Exercise transferable roles and configurable providers; no personal, industry, account or provider hardcoding in the shared product, no parallel engine, no required new UI. Integrations private by design remain private.
+- Add a reproducible UAI case or deduplicate into an existing one; link to B01–B12 and existing release gates. Test nominal execution, waiting, interruption, correction, isolation, approval, budget, Stop, recovery, no duplicates and independently verified results; rerun prior cases.
+- A missing provider is an explicit capability gap, not evidence that the whole engine is broken. Do not expand the frozen V1 scope without owner arbitration; improve reusable execution of authorized tasks first.
+- For any authorized mission, select the appropriate existing execution surface: official API/MCP, read-only Agent Reach, the bot's Linux/browser, the owner's paired and consented computer via SKLUBOT Relay, or a permitted mobile/SSH device. The owner computer is a first-class option, not an unrestricted grant: verify assigned device, active permissions, local consent, Stop and application/network restrictions. Missing API alone must not end a feasible authorized task; never bypass a refusal, platform restriction or private-data boundary through another surface. See UAI-02 §4 bis.
+- Distinguish specification from implementation and actual measurement. Publish the exact candidate SHA and proof, limits, and executed vs unexecuted tests; never claim completion from a plan. Coordinate parallel PRs, preserve original DA, and do not merge/deploy or incur costs without authorization.
