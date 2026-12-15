@@ -70,3 +70,19 @@ test("an anonymous late completion cannot dispatch after a cut, even after the n
   assert.equal(f.permitsUnidentifiedResponse(), false);
   assert.equal(f.completed("new", "new", "completed"), true);
 });
+test("owner Stop also dismisses that bot's unanswered control prompt without disturbing another bot", () => {
+  const stopped: string[] = [];
+  const asking = { botId: "b", kind: "session" };
+  const result = stopVoiceControl({
+    actorId: "a", ownerId: "a", botId: "b", interrupt: () => false,
+    devices: () => [
+      { id: "waiting", asking },
+      { id: "other", asking: { ...asking, botId: "other" } },
+      { id: "held", session: { botId: "other" }, asking },
+      { id: "command", asking: { ...asking, kind: "command" } },
+    ],
+    stopDevice: id => { stopped.push(id); return true; },
+  });
+  assert.deepEqual(stopped, ["waiting"]);
+  assert.equal(result.devices, 1);
+});

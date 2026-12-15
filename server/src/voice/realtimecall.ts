@@ -18,11 +18,12 @@ export function startRealtimeCall(o: {
   /** Posts the words in the bot's chat as the caller's voice message; returns the row's seq. */
   post: (said: string) => number;
   onUserTranscript?: (said: string) => boolean;
+  authorized?: () => boolean;
   /** Tests: a fake upstream instead of OpenAI's socket. */
   upstream?: Upstream;
 }): RealtimeCall | null {
   // Effective settings: the account's own choice, or the internal engine (operator Grok key, realtime.ts).
-  if (voiceBudgetBlock(o.bot.userId, o.bot.id)) return null;
+  if (o.authorized?.() === false || voiceBudgetBlock(o.bot.userId, o.bot.id)) return null;
   const s = realtimeStatus(o.bot.userId);
   const key = realtimeKeyFor(s.model, o.bot.userId);
   if (!key && !o.upstream) return null;
@@ -32,9 +33,10 @@ export function startRealtimeCall(o: {
   const announced = new Set<string>();
   let closed = false;
   const bridge = new RealtimeBridge({
-    upstream, send: o.send, onUserTranscript: o.onUserTranscript, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
+    upstream, send: o.send, requireUserSpeech: true, onUserTranscript: o.onUserTranscript, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
     cost: (usd) => recordRealtimeCost(o.bot.userId, o.bot.id, s.model, usd, key?.payer ?? ""),
     delegate: (request) => new Promise<string>((resolve) => {
+      if (closed || o.authorized?.() === false) { resolve("Call access ended."); return; }
       const after = o.post(request);
       const entry = { after, done: (text: string) => { clearTimeout(timer); resolve(text); } };
       const timer = setTimeout(() => {
@@ -46,12 +48,12 @@ export function startRealtimeCall(o: {
     }),
   });
   const off = subscribe(o.user.id, (e) => {
-    if (e.type !== "rows" || e.botId !== o.bot.id) return;
+    if (closed || bridge.closed || e.type !== "rows" || e.botId !== o.bot.id || o.authorized?.() === false) return;
     for (const r of e.rows) {
       if ((r.thread ?? 0) !== 0) continue;
       if (r.body.kind === "card" && r.body.card.type === "approval" && r.body.card.status === "pending" && !announced.has(r.body.card.approvalId)) {
         announced.add(r.body.card.approvalId);
-        bridge.tell(`The teammate needs the user's approval on the screen for: ${r.body.card.title}. Tell the user to answer it on the screen.`);
+        bridge.tell("The teammate needs the user's approval on screen. Ask them to review the card there.");
         continue;
       }
       if (r.body.kind !== "message" || r.body.role !== "assistant" || r.body.streaming || !r.body.text.trim()) continue;
@@ -63,11 +65,15 @@ export function startRealtimeCall(o: {
   });
   upstream.on("open", () => bridge.start());
   if (o.upstream) bridge.start();
-  upstream.on("close", () => { if (!bridge.closed) o.send(JSON.stringify({ type: "error", message: "realtime: the voice service closed the call" })); });
-  return { bridge, cancelDelegations: () => { for (const w of waiting.splice(0)) w.done("Interrupted; check the chat before any repeat."); }, close: () => {
+  const call: RealtimeCall = { bridge, cancelDelegations: () => { for (const w of waiting.splice(0)) w.done("Interrupted; check the chat before any repeat."); }, close: () => {
     if (closed) return; closed = true;
     off(); bridge.close(); for (const w of waiting.splice(0)) w.done("");
     // xAI bills Grok Voice per minute of session (not per token): charge the elapsed time once, at hang-up.
     if (isXaiModel(s.model)) recordRealtimeCost(o.bot.userId, o.bot.id, s.model, Math.max(0, (Date.now() - startedAt) / 60_000) * XAI_MINUTE_USD, key?.payer ?? "");
   } };
+  upstream.on("close", () => {
+    if (!bridge.closed) o.send(JSON.stringify({ type: "error", message: "realtime: the voice service closed the call" }));
+    call.close();
+  });
+  return call;
 }

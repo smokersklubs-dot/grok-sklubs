@@ -205,6 +205,8 @@ export interface BridgeDeps {
   delegate(request: string): Promise<string>;
   /** The authenticated caller may consume an exact spoken Stop, outside model-generated arguments. */
   onUserTranscript?(text: string): boolean;
+  /** Server calls consume one confirmed caller utterance per batch. App notices cannot grant permission. */
+  requireUserSpeech?: boolean;
   model: RealtimeModel;
   voice: string;
   botName: string;
@@ -212,6 +214,8 @@ export interface BridgeDeps {
   /** The cost of each response, written to the account's usage by the caller. */
   cost?(usd: number): void;
 }
+
+type FunctionRequest = { call_id: string; name: string; arguments: string };
 
 /**
  * One call over the Realtime API. Transport-free like VoiceSession: tests drive it with a fake upstream. Audio from the
@@ -231,7 +235,16 @@ export class RealtimeBridge {
   private currentResponse: string | null = null;
   private fence = new RealtimeFence();
   private resumeAfterResponse: { id: string | null; token: number } | null = null;
-  private handledCalls = new Set<string>(); // function calls already delegated (xAI reports them before response.done too)
+  private readonly handledCalls = new Set<string>();
+  private readonly billed = new Set<string>();
+  private readonly staged = new Map<string, FunctionRequest>();
+  private draining: { id: string | null } | null = null;
+  private awaitingInput: { id: string | null; token: number; partial: string; dispatch?: () => void } | null = null;
+  private readonly transcripts = new Set<string>();
+  private speechConfirmed = false;
+  private started = false;
+  private preOpen: Int16Array[] = [];
+  private preOpenSamples = 0;
   readonly provider: "openai" | "xai";
   delegations = 0;
   closed = false;
@@ -239,14 +252,27 @@ export class RealtimeBridge {
   constructor(private d: BridgeDeps) {
     this.provider = isXaiModel(d.model) ? "xai" : "openai";
     d.upstream.on("message", (raw) => this.onUpstream(String(raw)));
-    d.upstream.on("error", (err) => this.json({ type: "error", message: `realtime: ${err.message}` }));
+    d.upstream.on("error", (err) => { this.json({ type: "error", message: `realtime: ${err.message}` }); this.close(); });
   }
 
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
-  private up_(o: Record<string, unknown>) { if (!this.closed) this.d.upstream.send(JSON.stringify(o)); }
+  private up_(o: Record<string, unknown>) {
+    if (this.closed || !this.started) return;
+    try { this.d.upstream.send(JSON.stringify(o)); }
+    catch { this.json({ type: "error", message: "realtime: voice connection unavailable" }); this.close(); }
+  }
 
   /** The session's settings, sent once the upstream socket is open. */
   start() {
+    if (this.closed || this.started) return;
+    this.started = true;
+    this.configure();
+    const queued = this.preOpen;
+    this.preOpen = []; this.preOpenSamples = 0;
+    for (const pcm of queued) this.onAudio(pcm);
+  }
+
+  private configure() {
     const tools = [{
       type: "function", name: ASK_BOT,
       description: "Ask the user's AI teammate (with its tools, files, memory and approvals) to do or find something. Returns its answer.",
@@ -288,29 +314,41 @@ export class RealtimeBridge {
     });
   }
 
-  /** Runs one function call through the bot (once per call_id, whichever event reported it first). */
-  private execCall(callId: string, name: string, argsStr: string, responseId?: string | null) {
-    if (this.closed || !this.fence.canDelegate(responseId) || this.handledCalls.has(callId)) return;
-    this.handledCalls.add(callId);
-    let request = "";
-    try { request = String(JSON.parse(argsStr || "{}").request ?? "").trim(); } catch { /* bad arguments */ }
-    const token = this.fence.token();
-    const answer = name === ASK_BOT && request ? this.runDelegation(request) : Promise.resolve("Unknown function: only ask_bot exists.");
-    void answer.then((output) => {
+  /** Arguments.done can also precede a cancelled response. Only the matching successful terminal event can act. */
+  private dispatch(calls: FunctionRequest[], token: number) {
+    if (!calls.length || this.closed || !this.fence.canSpeak(token)) return;
+    const pending = calls.filter((c) => !this.handledCalls.has(c.call_id));
+    if (!pending.length) return;
+    if (this.d.requireUserSpeech && !this.speechConfirmed) return;
+    this.speechConfirmed = false;
+    for (const call of pending) this.handledCalls.add(call.call_id);
+    // xAI can emit several function calls in one response. Return all outputs before a single response.create.
+    void Promise.all(pending.map(async (call) => {
+      let request = "";
+      try {
+        const value = JSON.parse(call.arguments)?.request;
+        if (typeof value === "string") request = value.trim();
+      } catch { /* malformed arguments fail closed */ }
+      const answer = call.name === ASK_BOT && request && this.fence.canSpeak(token) && !this.closed
+        ? await this.runDelegation(request) : "Invalid function or request. Only ask_bot with a nonempty string is available.";
       if (this.closed) return;
       const current = this.fence.canSpeak(token);
-      // Complete the protocol item without reading an old result aloud or triggering a competing response.
-      this.up_({ type: "conversation.item.create", item: { type: "function_call_output", call_id: callId, output: JSON.stringify({ answer: current ? output : "An earlier request ended or was interrupted. Check the chat; do not replay it." }) } });
-      if (current) {
-        if (this.responding) this.resumeAfterResponse = { id: this.currentResponse, token };
-        else this.up_({ type: "response.create" });
-      }
+      this.up_({ type: "conversation.item.create", item: { type: "function_call_output", call_id: call.call_id, output: JSON.stringify({ answer: current ? answer : "An earlier request ended or was interrupted. Check the chat; do not replay it." }) } });
+    })).then(() => {
+      if (this.closed || !this.fence.canSpeak(token)) return;
+      if (this.responding) this.resumeAfterResponse = { id: this.currentResponse, token };
+      else this.up_({ type: "response.create" });
     });
   }
 
   /** Microphone audio from the browser (16 kHz PCM). */
   onAudio(pcm: Int16Array) {
     if (this.closed || !pcm.length) return;
+    // The local WebSocket may be ready before the upstream handshake. Keep at most one second, in memory.
+    if (!this.started) {
+      if (this.preOpenSamples + pcm.length <= RATE_IN) { this.preOpen.push(pcm.slice()); this.preOpenSamples += pcm.length; }
+      return;
+    }
     const up = this.up.push(pcm);
     this.up_({ type: "input_audio_buffer.append", audio: Buffer.from(up.buffer, up.byteOffset, up.byteLength).toString("base64") });
   }
@@ -327,17 +365,26 @@ export class RealtimeBridge {
     // Audio of the cut-off answer may still be on its way: it carries that answer's response_id and is dropped
     // (server events response.output_audio.delta / _transcript.delta carry response_id:
     // https://platform.openai.com/docs/api-reference/realtime-server-events).
+    if (this.responding) this.draining = { id: this.currentResponse };
+    if (this.awaitingInput?.id) this.transcripts.add(this.awaitingInput.id);
+    this.staged.clear(); this.awaitingInput = null; this.speechConfirmed = false;
+    this.preOpen = []; this.preOpenSamples = 0;
     this.fence.cut(this.currentResponse, this.responding);
+    this.currentResponse = null;
     this.resumeAfterResponse = null;
     if (this.responding) { this.up_({ type: "response.cancel" }); this.responding = false; }
   }
 
   /** Explicit Stop: fence new tool dispatch and late output until the user speaks again. */
-  stopTurn() { this.fence.stop(this.currentResponse); this.bargeIn(); }
+  stopTurn() {
+    this.fence.stop(this.currentResponse, this.responding);
+    this.bargeIn();
+    if (this.provider === "openai") this.up_({ type: "input_audio_buffer.clear" });
+  }
 
   /** A notice the voice model should pass on (an approval card waiting on the screen). */
   tell(text: string) {
-    if (!this.fence.canDelegate()) return; // the existing screen card remains authoritative
+    if (!this.started || !this.fence.canDelegate() || this.awaitingInput || this.speechConfirmed) return; // the existing screen card remains authoritative
     this.up_({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text: `[Note from the app, not the user] ${text}` }] } });
     if (this.responding) this.resumeAfterResponse = { id: this.currentResponse, token: this.fence.token() };
     else this.up_({ type: "response.create" });
@@ -360,31 +407,41 @@ export class RealtimeBridge {
   }
 
   private onUpstream(raw: string) {
-    if (this.closed) return;
+    if (this.closed || !this.started) return;
     let e: any;
     try { e = JSON.parse(raw); } catch { return; }
     if (typeof e?.type !== "string") return;
     const responseId = typeof e?.response_id === "string" ? e.response_id : typeof e?.response?.id === "string" ? e.response.id : null;
-    if (e.type.startsWith("response.") && e.type !== "response.done" && e.type !== "response.created" && (!this.fence.allows(responseId) || (!responseId && !this.fence.permitsUnidentifiedResponse()) || (responseId && this.currentResponse && responseId !== this.currentResponse))) return;
+    if (typeof e.response_id === "string" && typeof e.response?.id === "string" && e.response_id !== e.response.id) return;
+    const inputId = typeof e.item_id === "string" && e.item_id ? e.item_id : null;
+    if (e.type.startsWith("response.") && e.type !== "response.done" && e.type !== "response.created" &&
+      (!this.responding || !this.fence.belongs(responseId, this.currentResponse) || (responseId === null && this.provider === "openai" && this.currentResponse !== null))) return;
     switch (e?.type) {
       case "input_audio_buffer.speech_started":
+        if (inputId && (this.transcripts.has(inputId) || this.awaitingInput?.id === inputId)) break;
         this.fence.beginSpeech();
         this.json({ type: "vad", speaking: true });
         this.bargeIn();
+        this.awaitingInput = { id: inputId, token: this.fence.token(), partial: "" };
         break;
       case "input_audio_buffer.speech_stopped":
+        if (inputId && this.awaitingInput?.id && inputId !== this.awaitingInput.id) break;
+        if (inputId && this.awaitingInput) this.awaitingInput.id = inputId;
         this.fence.endSpeech();
         this.json({ type: "vad", speaking: false });
         break;
       case "response.created":
-        if (responseId && !this.fence.allows(responseId) && this.currentResponse && responseId !== this.currentResponse) break;
+        if (!this.fence.canDelegate()) { this.fence.retire(responseId); break; }
+        if (this.responding || !this.fence.allows(responseId)) break;
         this.responding = true;
         this.currentResponse = responseId;
-        if (!this.fence.allows(responseId)) this.bargeIn();
+        this.staged.clear();
         break;
       case "response.function_call_arguments.done":
-        // Both documented providers report completed arguments here; never dispatch a cancelled or ambiguous old OpenAI response.
-        if (typeof e.call_id === "string" && (responseId ? responseId === this.currentResponse : this.provider === "xai" && this.responding)) this.execCall(e.call_id, String(e.name ?? ""), String(e.arguments ?? "{}"), responseId ?? this.currentResponse);
+        // xAI may deliver the call here only. OpenAI returns the authoritative item in response.done.
+        if (this.provider === "xai" && typeof e.call_id === "string" && e.call_id && typeof e.name === "string" && typeof e.arguments === "string") {
+          this.staged.set(e.call_id, { call_id: e.call_id, name: e.name, arguments: e.arguments });
+        }
         break;
       case "response.output_audio.delta":
       case "response.audio.delta": {
@@ -405,40 +462,102 @@ export class RealtimeBridge {
       case "response.output_audio_transcript.done":
         if (typeof e.transcript === "string" && e.transcript.trim()) this.transcript.push({ role: "assistant", text: e.transcript.trim() });
         break;
-      case "conversation.item.input_audio_transcription.completed":
-        if (typeof e.transcript === "string" && e.transcript.trim()) { const said = e.transcript.trim(); this.transcript.push({ role: "user", text: said }); this.json({ type: "final", text: said }); if (this.d.onUserTranscript?.(said)) this.stopTurn(); }
+      case "conversation.item.input_audio_transcription.delta":
+      case "conversation.item.input_audio_transcription.updated": {
+        // Only a live VAD utterance may update transient captions. Never post, approve or act on interim text.
+        const waiting = this.awaitingInput;
+        if (!waiting || waiting.token !== this.fence.token() || !this.fence.allows() || !inputId ||
+            this.transcripts.has(inputId) || (waiting.id && waiting.id !== inputId)) break;
+        const cumulative = e.type === "conversation.item.input_audio_transcription.updated";
+        if (cumulative ? this.provider !== "xai" : this.provider !== "openai") break;
+        const piece = cumulative ? e.transcript : e.delta;
+        if (typeof piece !== "string" || !piece) break;
+        waiting.id = inputId;
+        waiting.partial = (cumulative ? piece : waiting.partial + piece).slice(-1024);
+        this.json({ type: "partial", text: waiting.partial });
         break;
+      }
+      case "conversation.item.input_audio_transcription.failed":
+        if (this.awaitingInput && (!this.awaitingInput.id || this.awaitingInput.id === inputId)) this.stopTurn();
+        break;
+      case "conversation.item.input_audio_transcription.completed": {
+        if (!this.fence.allows() || (inputId && this.transcripts.has(inputId))) break;
+        if (inputId) this.transcripts.add(inputId);
+        const waiting = this.awaitingInput;
+        if ((this.d.requireUserSpeech && !waiting) || (waiting?.id && waiting.id !== inputId)) break;
+        const said = typeof e.transcript === "string" ? e.transcript.trim() : "";
+        if (!said) { if (waiting) this.stopTurn(); break; }
+        this.transcript.push({ role: "user", text: said });
+        this.json({ type: "final", text: said });
+        this.awaitingInput = null;
+        if (this.d.onUserTranscript?.(said)) this.stopTurn();
+        else {
+          this.speechConfirmed = true;
+          if (waiting && this.fence.canSpeak(waiting.token)) waiting.dispatch?.();
+        }
+        break;
+      }
       case "response.done": {
         const r = e.response ?? {};
-        if (r.usage && this.d.cost) this.d.cost(realtimeCost(this.d.model, r.usage));
-        if (!this.fence.belongs(responseId, this.currentResponse)) break;
-        if (!this.fence.completed(responseId, this.currentResponse, r.status)) { this.pending = []; this.pendingSamples = 0; this.caption = ""; this.responding = false; this.resumeAfterResponse = null; this.currentResponse = null; break; }
-        this.flush();
-        this.caption = "";
-        this.responding = false;
-        for (const item of Array.isArray(r.output) ? r.output : []) {
-          if (item?.type !== "function_call" || typeof item.call_id !== "string") continue;
-          this.execCall(item.call_id, String(item.name ?? ""), String(item.arguments ?? "{}"), responseId ?? this.currentResponse);
+        if (r.usage && this.d.cost && (!responseId || !this.billed.has(responseId))) {
+          if (responseId) this.billed.add(responseId);
+          this.d.cost(realtimeCost(this.d.model, r.usage));
         }
-        const next = this.resumeAfterResponse; this.resumeAfterResponse = null;
-        this.currentResponse = null;
-        if (next && (next.id === responseId || !responseId) && this.fence.canSpeak(next.token)) this.up_({ type: "response.create" });
+        if (this.draining && (responseId === this.draining.id || (!responseId && !this.responding && this.provider === "xai"))) {
+          this.draining = null;
+          if (this.provider === "xai") this.fence.drained();
+          break;
+        }
+        if (!this.responding || !this.fence.belongs(responseId, this.currentResponse)) break;
+        if (this.provider === "openai" && responseId !== this.currentResponse) break;
+        const id = this.currentResponse;
+        const next = this.resumeAfterResponse;
+        const valid = this.fence.completed(responseId, id, r.status) && this.fence.canDelegate(id) &&
+          (this.provider === "xai" || (!!id && r.status === "completed"));
+        this.fence.retire(id);
+        this.responding = false; this.resumeAfterResponse = null; this.currentResponse = null;
+        if (!valid) {
+          this.staged.clear(); this.pending = []; this.pendingSamples = 0; this.caption = ""; this.speechConfirmed = false;
+          break;
+        }
+        this.flush(); this.caption = "";
+        for (const item of Array.isArray(r.output) ? r.output : []) {
+          if (item?.type !== "function_call" || typeof item.call_id !== "string" || !item.call_id) continue;
+          if ((item.status !== undefined && item.status !== "completed") || typeof item.name !== "string" || typeof item.arguments !== "string") {
+            this.staged.delete(item.call_id);
+            continue;
+          }
+          this.staged.set(item.call_id, item);
+        }
+        const calls = [...this.staged.values()];
+        this.staged.clear();
+        const token = this.fence.token();
+        if (calls.length) {
+          // A spoken Stop may be transcribed after the provider's proposed tool call. Wait for the caller's own words.
+          if (this.awaitingInput) this.awaitingInput.dispatch = () => this.dispatch(calls, token);
+          else this.dispatch(calls, token);
+        } else {
+          this.speechConfirmed = false;
+          if (next && next.id === id && this.fence.canSpeak(next.token)) this.up_({ type: "response.create" });
+        }
         break;
       }
       case "error":
+        if (this.responding && (!responseId || responseId === this.currentResponse) && e.error?.code !== "response_cancel_not_active") this.stopTurn();
         this.json({ type: "error", message: `realtime: ${String(e.error?.message ?? "error")}` });
         break;
     }
   }
 
-  private runDelegation(request: string): Promise<string> {
+  private async runDelegation(request: string): Promise<string> {
     this.delegations++;
-    return this.d.delegate(request).catch((err) => `The teammate could not answer: ${(err as Error).message}`);
+    try { return await this.d.delegate(request); } catch { return "The teammate could not answer. Check the chat before any repeat."; }
   }
 
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = [];
     try { this.d.upstream.close(); } catch { /* already closed */ }
   }
 }

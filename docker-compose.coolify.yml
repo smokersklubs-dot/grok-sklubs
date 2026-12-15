@@ -81,6 +81,7 @@ services:
       # Social Studio: networks open to real publishing, e.g. "facebook,instagram_login"; empty = local only (social-local-policy.ts).
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
       SKLUBOT_FAST_COMPUTER_OBSERVATION: "${SKLUBOT_FAST_COMPUTER_OBSERVATION:-0}"
+      SKLUBOT_LIVE_TEXT: "${SKLUBOT_LIVE_TEXT:-0}"
       ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS:-}"
       # Mode hébergé commercial (offres, abonnements, budget IA par compte, page d'administration) : 1 pour l'activer.
       # Voir docs/MODE-HEBERGE.md. À 0 (par défaut), Sklubot se comporte exactement comme une installation personnelle.

@@ -29,18 +29,20 @@ fake.on("connection", (ws, req) => {
     conn.events.push(e);
     // After the first audio: the user said something that needs the bot → a function call.
     if (e.type === "input_audio_buffer.append" && conn.events.filter((x) => x.type === "input_audio_buffer.append").length === 1) {
-      ws.send(JSON.stringify({ type: "conversation.item.input_audio_transcription.completed", transcript: "Quel temps fait-il à Paris ?" }));
-      ws.send(JSON.stringify({ type: "response.created" }));
-      ws.send(JSON.stringify({ type: "response.done", response: { output: [{ type: "function_call", name: "ask_bot", call_id: "call_1", arguments: JSON.stringify({ request: "Quel temps fait-il à Paris ?" }) }], usage: { input_token_details: { audio_tokens: 1000, text_tokens: 200 }, output_token_details: { audio_tokens: 500, text_tokens: 20 } } } }));
+      ws.send(JSON.stringify({ type: "input_audio_buffer.speech_started", item_id: "input1" }));
+      ws.send(JSON.stringify({ type: "input_audio_buffer.speech_stopped", item_id: "input1" }));
+      ws.send(JSON.stringify({ type: "conversation.item.input_audio_transcription.completed", item_id: "input1", transcript: "Quel temps fait-il à Paris ?" }));
+      ws.send(JSON.stringify({ type: "response.created", response: { id: "request" } }));
+      ws.send(JSON.stringify({ type: "response.done", response: { id: "request", status: "completed", output: [{ type: "function_call", name: "ask_bot", call_id: "call_1", arguments: JSON.stringify({ request: "Quel temps fait-il à Paris ?" }) }], usage: { input_token_details: { audio_tokens: 1000, text_tokens: 200 }, output_token_details: { audio_tokens: 500, text_tokens: 20 } } } }));
     }
     if (e.type === "response.create") {
       const pcm = Buffer.alloc(24000); // 0.5 s of 24 kHz audio
-      ws.send(JSON.stringify({ type: "response.created" }));
-      ws.send(JSON.stringify({ type: "response.output_audio_transcript.delta", delta: "Il fait beau." }));
-      ws.send(JSON.stringify({ type: "response.output_audio.delta", delta: pcm.toString("base64") }));
-      ws.send(JSON.stringify({ type: "response.output_audio.done" }));
-      ws.send(JSON.stringify({ type: "response.output_audio_transcript.done", transcript: "Il fait beau." }));
-      ws.send(JSON.stringify({ type: "response.done", response: { output: [] } }));
+      ws.send(JSON.stringify({ type: "response.created", response: { id: "speech" } }));
+      ws.send(JSON.stringify({ type: "response.output_audio_transcript.delta", response_id: "speech", delta: "Il fait beau." }));
+      ws.send(JSON.stringify({ type: "response.output_audio.delta", response_id: "speech", delta: pcm.toString("base64") }));
+      ws.send(JSON.stringify({ type: "response.output_audio.done", response_id: "speech" }));
+      ws.send(JSON.stringify({ type: "response.output_audio_transcript.done", response_id: "speech", transcript: "Il fait beau." }));
+      ws.send(JSON.stringify({ type: "response.done", response: { id: "speech", status: "completed", output: [] } }));
     }
   });
 });
@@ -111,6 +113,7 @@ test("the bridge: barge-in cancels the response, captions ride with the audio, a
   assert.ok(toUp.some((e) => e.type === "response.cancel"), "the user speaking cuts the model off");
   assert.ok(toBrowser.some((d) => typeof d === "string" && JSON.parse(d).type === "barge_in"));
   ev({ type: "input_audio_buffer.speech_stopped" });
+  ev({ type: "conversation.item.input_audio_transcription.completed", transcript: "Nouvelle demande" });
   ev({ type: "response.created", response: { id: "after_barge" } });
   ev({ type: "response.done", response: { id: "after_barge", status: "completed", output: [{ type: "function_call", name: "rm_rf", call_id: "c9", arguments: "{}" }] } });
   await until(() => toUp.find((e) => e.type === "conversation.item.create" && e.item.call_id === "c9"), "refusal sent");
@@ -134,6 +137,7 @@ test("after a barge-in, audio still arriving for the cut-off answer is dropped; 
   ev({ type: "response.output_audio.delta", response_id: "resp_old", delta: half });
   ev({ type: "response.output_audio.done", response_id: "resp_old" });
   assert.equal(audios().length, 1, "the cut-off answer's late audio is not sent");
+  ev({ type: "input_audio_buffer.speech_stopped" });
   ev({ type: "response.created", response: { id: "resp_new" } });
   ev({ type: "response.output_audio_transcript.delta", response_id: "resp_new", delta: "Oui ?" });
   ev({ type: "response.output_audio.delta", response_id: "resp_new", delta: half });
@@ -215,7 +219,7 @@ test("a call over the real-time model: the key goes in the header, the request i
   assert.ok(cost > 0, "the response's cost is in the account's usage");
 });
 
-test("realtime: completed arguments dispatch once before response.done, and interrupted late responses cannot start tools", async () => {
+test("realtime: completed arguments wait for success, then interrupted late responses cannot start tools", async () => {
   const events: any[] = [], delegated: string[] = [];
   const handlers: Record<string, (d: any) => void> = {};
   const upstream = { send: (d: string) => events.push(JSON.parse(d)), close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
@@ -225,9 +229,9 @@ test("realtime: completed arguments dispatch once before response.done, and inte
   bridge.start();
   ev({ type: "response.created", response: { id: "r1" } });
   ev({ type: "response.function_call_arguments.done", response_id: "r1", call_id: "c1", name: "ask_bot", arguments: JSON.stringify({ request: "Observe the screen" }) });
-  assert.deepEqual(delegated, ["Observe the screen"]);
+  assert.deepEqual(delegated, [], "arguments.done alone also occurs on cancellation");
   ev({ type: "response.done", response: { id: "r1", status: "completed", output: [{ type: "function_call", call_id: "c1", name: "ask_bot", arguments: JSON.stringify({ request: "Observe the screen" }) }] } });
-  assert.equal(delegated.length, 1);
+  assert.deepEqual(delegated, ["Observe the screen"]);
   ev({ type: "input_audio_buffer.speech_started" });
   ev({ type: "input_audio_buffer.speech_stopped" });
   ev({ type: "response.created", response: { id: "r2" } });
@@ -238,4 +242,101 @@ test("realtime: completed arguments dispatch once before response.done, and inte
   assert.ok(!events.some((e) => e.type === "response.create"), "late output did not trigger a response");
   assert.ok(!JSON.stringify(events).includes("old private result"));
   bridge.close();
+});
+
+function voiceTurn() {
+  const handlers: Record<string, (d: any) => void> = {};
+  const outgoing: any[] = [], client: any[] = [], delegated: string[] = [], transcribed: string[] = [];
+  const upstream = { send: (d: string) => outgoing.push(JSON.parse(d)), close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
+  const b = new RealtimeBridge({
+    upstream: upstream as never, send: (d) => { if (typeof d === "string") client.push(JSON.parse(d)); },
+    delegate: async (request) => { delegated.push(request); return "Answer"; },
+    onUserTranscript: (text) => { transcribed.push(text); return text === "Stop"; },
+    model: "gpt-realtime-mini", voice: "marin", botName: "Nova", locale: "fr",
+  });
+  const ev = (type: string, data = {}) => handlers.message(JSON.stringify({ type, ...data }));
+  const call = (id: string) => ({ type: "function_call", call_id: id, name: "ask_bot", arguments: JSON.stringify({ request: id }) });
+  const start = (id: string) => ev("response.created", { response: { id } });
+  const done = (id: string, status = "completed", item = call(id)) => ev("response.done", { response: { id, status, output: [item] } });
+  return { b, outgoing, client, delegated, transcribed, ev, start, done, call };
+}
+
+test("realtime: no execution for incomplete, failed, cancelled, stale or unsolicited completions", () => {
+  const { b, ev, start, done, delegated, call } = voiceTurn();
+  b.start();
+  for (const id of ["incomplete", "failed", "cancelled"]) {
+    start(id);
+    const { type: _type, ...args } = call(id);
+    ev("response.function_call_arguments.done", { ...args, response_id: id });
+    done(id, id);
+    start(id); done(id); // a duplicated retired identifier cannot reopen the response
+  }
+  done("no-start");
+  start("item-failed");
+  ev("response.done", { response: { id: "item-failed", status: "completed", output: [{ ...call("bad"), status: "incomplete" }] } });
+  assert.deepEqual(delegated, []);
+  start("ok"); done("ok");
+  assert.deepEqual(delegated, ["ok"]);
+  b.close();
+});
+
+test("realtime: input deltas are temporary bounded captions for the current utterance, never a command", () => {
+  const { b, client, transcribed, delegated, ev } = voiceTurn();
+  b.start();
+  const partial = (item_id: string, delta: string) => ev("conversation.item.input_audio_transcription.delta", { item_id, delta });
+  ev("input_audio_buffer.speech_started", { item_id: "one" });
+  partial("one", "St"); partial("one", "op"); partial("wrong", "no");
+  assert.deepEqual(client.filter(e => e.type === "partial").map(e => e.text), ["St", "Stop"]);
+  assert.deepEqual(transcribed, []);
+  partial("one", "a".repeat(1500));
+  assert.equal(client.at(-1)?.text.length, 1024);
+  b.stopTurn();
+  partial("one", "late");
+  ev("input_audio_buffer.speech_started", { item_id: "two" });
+  partial("one", "late"); partial("two", "New");
+  ev("input_audio_buffer.speech_stopped", { item_id: "two" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "two", transcript: "New" });
+  partial("two", "too late");
+  assert.deepEqual(client.filter(e => e.type === "partial").map(e => e.text), ["St", "Stop", "a".repeat(1024), "New"]);
+  assert.deepEqual(transcribed, ["New"]);
+  assert.deepEqual(delegated, []);
+  b.close();
+});
+
+test("realtime: slow Stop transcript vetoes even a completed proposal, next confirmed utterance works", () => {
+  const { b, ev, start, done, delegated } = voiceTurn();
+  b.start();
+  for (const id of ["stop", "failed", "ok"]) {
+    ev("input_audio_buffer.speech_started", { item_id: id });
+    ev("input_audio_buffer.speech_stopped", { item_id: id });
+    start(id); done(id);
+    assert.deepEqual(delegated, [], "waiting for final transcription");
+    if (id === "failed") ev("conversation.item.input_audio_transcription.failed", { item_id: id });
+    else ev("conversation.item.input_audio_transcription.completed", { item_id: id, transcript: id === "stop" ? "Stop" : "Proceed" });
+  }
+  assert.deepEqual(delegated, ["ok"]);
+  b.close();
+});
+
+test("realtime: a delayed socket handshake cannot send audio before opening or after Stop", () => {
+  const { b, outgoing } = voiceTurn();
+  b.onAudio(new Int16Array(320)); b.stopTurn();
+  b.onAudio(new Int16Array(320)); b.onAudio(new Int16Array(16000));
+  assert.equal(outgoing.length, 0);
+  b.start(); b.start();
+  assert.deepEqual(outgoing.map(e => e.type), ["session.update", "input_audio_buffer.append"]);
+  b.close();
+});
+
+test("realtime: a provider error cannot be followed by dispatch for that response", () => {
+  const { b, ev, start, done, delegated } = voiceTurn();
+  b.start(); start("old");
+  ev("error", { response_id: "old", error: { code: "server_error" } });
+  done("old");
+  ev("input_audio_buffer.speech_started", { item_id: "new" });
+  ev("input_audio_buffer.speech_stopped", { item_id: "new" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "new", transcript: "Proceed" });
+  start("new"); done("new");
+  assert.deepEqual(delegated, ["new"]);
+  b.close();
 });

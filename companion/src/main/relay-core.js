@@ -108,6 +108,7 @@ class RelayCore {
     this.idleTimer = null;
     this.viewSeq = 0;
     this.sessionSeq = 0;
+    this.admissionEpoch = 0; // A late local yes cannot survive Stop, disconnect or hand-over.
     /** @type {string|null} */
     this.pendingPromptId = null;
     this.platform = deps.platform || process.platform;
@@ -211,6 +212,8 @@ class RelayCore {
     // to the session and policy that admitted this request, not a later session.
     const admittedSession = this.session;
     const admittedPolicy = this.owner;
+    const admittedEpoch = this.admissionEpoch;
+    const promptSeq = this.gate.seq;
     const stillAdmitted = () => !this.locked && this.session === admittedSession;
     this.d.log({ kind: 'request', bot, op, args: summarize(op, args) });
     try {
@@ -219,13 +222,20 @@ class RelayCore {
         this.d.log({ kind: 'refused', bot, op, why: refused.code, detail: refused.message });
         return this.fail(id, refused.code, refused.message);
       }
+      if (op === 'session.start' && (admittedEpoch !== this.admissionEpoch || this.locked)) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control request ended');
       if (spec.session && !stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed before the action');
+      if ((op === 'view.start' || op === 'screen.capture') && (this.gate.pending || this.gate.seq !== promptSeq || this.owner !== admittedPolicy))
+        return this.fail(id, this.gate.pending ? ERR.CONSENT_PENDING : ERR.BUSY, 'consent or safety rules changed before observation');
       if (spec.input && (this.gate.pending || this.owner !== admittedPolicy)) return this.fail(id, this.gate.pending ? ERR.CONSENT_PENDING : ERR.BUSY, 'consent or safety rules changed before the action');
       if (INPUT_OPS.has(op)) this.lastInputAt = this.now(); // relay-plus.js: the bot's own input is not the owner's
       switch (op) {
         case 'session.start': return await this.startSession(id, bot, args.reason);
         case 'session.end':
-          if (this.session && this.session.botId === bot.id) this.endSession('bot');
+          if (this.session && this.session === admittedSession && this.session.botId === bot.id) this.endSession('bot');
+          else if (this.gate.pending?.kind === 'session' && this.gate.pending.botId === bot.id) {
+            this.admissionEpoch++;
+            this.d.ui.cancelPrompt(this.gate.pending.id);
+          }
           return this.ok(id, {});
         case 'shell.run': return await this.runShell(id, bot, args);
         case 'shell.start': return await this.runShell(id, bot, args, true);
@@ -252,27 +262,23 @@ class RelayCore {
           if (this.view && (!args.viewId || args.viewId === this.view.id)) this.stopView('requested');
           return this.ok(id, {});
         case 'screen.capture': {
-          if (args.window) { // platform item 11: one window, never a refused or kept-out one
-            const a = typeof this.d.caps.activeWindow === 'function' ? await this.d.caps.activeWindow() : null;
-            if (!a || !a.title) return this.fail(id, ERR.FOREGROUND_UNKNOWN, 'cannot tell which window is in front');
-            const no = this.axRefusal(a);
-            if (no) return this.fail(id, no.code, no.message);
-            if (typeof this.d.caps.captureWindow !== 'function') return this.fail(id, ERR.UNSUPPORTED, 'single-window pictures are not offered here');
-            if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed before capture');
-            if (this.owner !== admittedPolicy) return this.fail(id, ERR.BUSY, 'safety rules changed before capture');
-            const w = await this.d.caps.captureWindow({ ...args, title: String(a.title) });
-            if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed during capture');
-            if (this.owner !== admittedPolicy) return this.fail(id, ERR.BUSY, 'safety rules changed during capture');
-            return this.ok(id, { ...w, data: w.data.toString('base64') });
-          }
-          const r = await this.d.caps.capture(args);
-          if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed during capture');
-          return this.ok(id, { ...r, data: r.data.toString('base64') });
+          const check = () => this.checkObservation(admittedSession, admittedPolicy, promptSeq);
+          const picture = await this.guardedPicture(check, (front) => {
+            if (!args.window) return this.d.caps.capture(args);
+            if (!front.title) throw new ProtocolError(ERR.FOREGROUND_UNKNOWN, 'cannot tell which window is in front');
+            if (typeof this.d.caps.captureWindow !== 'function') throw new ProtocolError(ERR.UNSUPPORTED, 'single-window pictures are not offered here');
+            return this.d.caps.captureWindow({ ...args, title: String(front.title) });
+          });
+          check(); // also cover the promise boundary before writing to the socket
+          return this.ok(id, { ...picture, data: picture.data.toString('base64') });
         }
         case 'guard.set':
           const previous = this.owner;
-          this.owner = G.parseOwnerGuard(args);
-          if (!this.owner.terminal || JSON.stringify(previous) !== JSON.stringify(this.owner)) {
+          const updated = G.parseOwnerGuard(args);
+          const changed = JSON.stringify(previous) !== JSON.stringify(updated);
+          this.owner = updated;
+          if (changed) this.stopView('policy_changed');
+          if (!this.owner.terminal || changed) {
             this.terminalJournal.clear();
             if (!this.owner.terminal) {
               this.commandsOk = false;
@@ -320,8 +326,8 @@ class RelayCore {
 
   /** @param {any} msg */
   handleViewAck(msg) {
-    if (!this.view || msg.viewId !== this.view.id || typeof msg.seq !== 'number') return;
-    this.view.acked = Math.max(this.view.acked, msg.seq);
+    if (!this.view || msg.viewId !== this.view.id || !Number.isSafeInteger(msg.seq) || msg.seq <= this.view.acked || msg.seq > this.view.seq) return;
+    this.view.acked = msg.seq;
     this.view.lastAckAt = this.now();
   }
 
@@ -349,10 +355,14 @@ class RelayCore {
       grant = 'test';
     } else {
       asked = true;
+      const epoch = this.admissionEpoch;
+      const atPrompt = this.session;
       const decision = await this.prompt(bot, 'session', (promptId, timeoutMs) => this.d.ui.askSession({ promptId, bot, reason, timeoutMs, ...(holder ? { holder } : {}) }));
       if (typeof decision === 'object') return this.fail(id, decision.code, decision.message, decision.extra);
       if (decision === 'refuse') return this.fail(id, ERR.CONSENT_REFUSED, 'the user refused the control session');
       if (decision === 'expired') return this.fail(id, ERR.CONSENT_EXPIRED, 'nobody answered on the computer');
+      if (this.locked || epoch !== this.admissionEpoch || this.session !== atPrompt)
+        return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the session changed during local approval');
       if (decision === 'always') this.d.store.setBotPerm(bot, 'control', 'always');
       if (decision === 'all' && this.d.store.setAllBots) this.d.store.setAllBots(true);
       grant = decision === 'always' ? 'always' : decision === 'all' ? 'account' : 'once';
@@ -410,6 +420,7 @@ class RelayCore {
       return { code: blocked, message: 'a consent dialog cannot be shown right now', extra };
     }
     const p = this.gate.open(bot.id, kind);
+    this.stopView('consent_pending'); // never stream a local consent dialog
     this.pendingPromptId = p.id;
     this.event('consent.requested', { bot, kind });
     const timeoutMs = this.gate.promptTimeoutMs;
@@ -443,6 +454,7 @@ class RelayCore {
 
   /** @param {string} reason @param {{ to?: Bot }} [extra] who takes over, for a hand-over */
   endSession(reason, extra = {}) {
+    this.admissionEpoch++;
     if (this.session) void this.restoreAfter(); // relay-plus.js: the owner's window and clipboard come back
     this.stopView('session_ended');
     for (const ac of this.running.values()) ac.abort();
@@ -819,6 +831,35 @@ class RelayCore {
 
   // ───────────────────────── live view ─────────────────────────
 
+  /** No data may leave after a change of controller, policy or local prompt, even if the prompt already closed.
+   * @param {Session|null} session @param {ReturnType<typeof G.parseOwnerGuard>} policy @param {number} promptSeq */
+  checkObservation(session, policy, promptSeq) {
+    if (this.locked) throw new ProtocolError(ERR.LOCKED, 'the user stopped control');
+    if (!session || this.session !== session || this.owner !== policy) throw new ProtocolError(ERR.BUSY, 'control or safety rules changed');
+    if (this.gate.pending || this.gate.seq !== promptSeq) throw new ProtocolError(ERR.CONSENT_PENDING, 'local consent changed');
+  }
+
+  /** Check the foreground both before and after the OS capture. A full desktop still includes other visible windows.
+   * @param {() => void} check @param {(front: any) => Promise<any>} capture */
+  async guardedPicture(check, capture) {
+    const read = async () => {
+      check();
+      const a = typeof this.d.caps.activeWindow === 'function' ? await this.d.caps.activeWindow() : null;
+      check();
+      if (!a || !a.app) throw new ProtocolError(ERR.FOREGROUND_UNKNOWN, 'cannot tell which app is in front');
+      const no = this.axRefusal(a);
+      if (no) throw new ProtocolError(no.code, no.message);
+      if (G.passwordRisk(a)) throw new ProtocolError(ERR.PASSWORD_FIELD, 'sensitive foreground');
+      return a;
+    };
+    const before = await read();
+    check();
+    const picture = await capture(before);
+    const after = await read();
+    if (!G.sameWindow(before, after) || before.title !== after.title) throw new ProtocolError(ERR.WINDOW_CHANGED, 'window changed during capture');
+    return picture;
+  }
+
   /** @param {{ maxFps: number, maxWidth: number, quality: number }} opts */
   startView(opts) {
     this.stopView('replaced');
@@ -827,7 +868,7 @@ class RelayCore {
     this.view = { id, opts, seq: 0, acked: 0, lastAckAt: t, timer: null, lastHash: '', lastSentAt: 0, busy: false };
     this.scheduleFrame(0);
     this.d.log({ kind: 'view.started', viewId: id, maxFps: opts.maxFps });
-    return { viewId: id, maxFps: opts.maxFps };
+    return { viewId: id, maxFps: opts.maxFps, guarded: !!this.session && this.session.grant !== 'test' };
   }
 
   /** @param {string} reason */
@@ -844,26 +885,41 @@ class RelayCore {
   scheduleFrame(delay) {
     if (!this.view) return;
     const v = this.view;
-    v.timer = this.setTimer(() => { this.frameTick(v).catch(() => this.stopView('capture_error')); }, delay);
+    v.timer = this.setTimer(() => { this.frameTick(v).catch(() => { if (this.view === v) this.stopView('capture_error'); }); }, delay);
   }
 
   /** @param {NonNullable<RelayCore['view']>} v */
   async frameTick(v) {
-    if (this.view !== v || !this.session || this.locked) return;
+    if (this.view !== v) return;
+    if (!this.session || this.locked) return this.stopView('session_ended');
     const minInterval = 1000 / v.opts.maxFps;
     if (this.now() - v.lastAckAt > VIEW_ACK_TIMEOUT_MS) return this.stopView('no_ack');
     // Credit-based flow control: at most VIEW_MAX_INFLIGHT unacknowledged frames.
     if (v.seq - v.acked >= VIEW_MAX_INFLIGHT) return this.scheduleFrame(minInterval / 2);
     const started = this.now();
-    const frame = await this.d.caps.captureFrame({ maxWidth: v.opts.maxWidth, quality: v.opts.quality });
-    if (this.view !== v || !this.session) return;
+    const session = this.session, policy = this.owner, promptSeq = this.gate.seq;
+    const check = () => {
+      if (this.view !== v) throw new ProtocolError(ERR.BUSY, 'view ended');
+      this.checkObservation(session, policy, promptSeq);
+    };
+    let frame;
+    try {
+      frame = await this.guardedPicture(check, () => this.d.caps.captureFrame({ maxWidth: v.opts.maxWidth, quality: v.opts.quality }));
+      check();
+    } catch (e) {
+      if (this.view !== v) return; // a rejected old capture must not stop its replacement
+      // A repeated guard.set with identical rules invalidates this frame but leaves the view admitted.
+      if (e instanceof ProtocolError && (e.code === ERR.WINDOW_CHANGED || (e.code === ERR.BUSY && this.session === session && policy !== this.owner))) return this.scheduleFrame(minInterval);
+      return this.stopView(e instanceof ProtocolError ? e.code : 'capture_error');
+    }
+    if (this.now() - v.lastAckAt > VIEW_ACK_TIMEOUT_MS) return this.stopView('no_ack');
     const elapsed = this.now() - started;
     const unchanged = frame.hash === v.lastHash && this.now() - v.lastSentAt < VIEW_KEEPALIVE_MS;
     if (!unchanged) {
       v.seq += 1;
       v.lastHash = frame.hash;
       v.lastSentAt = this.now();
-      this.d.send({ type: 'frame', viewId: v.id, seq: v.seq, format: 'jpeg', width: frame.width, height: frame.height, data: frame.data.toString('base64') });
+      this.d.send({ type: 'frame', viewId: v.id, seq: v.seq, ageMs: Math.max(0, elapsed), format: 'jpeg', width: frame.width, height: frame.height, data: frame.data.toString('base64') });
     }
     // Adaptive rate: never faster than maxFps, and slow down if capturing is slow.
     this.scheduleFrame(Math.max(minInterval - elapsed, elapsed * 0.5, 50));

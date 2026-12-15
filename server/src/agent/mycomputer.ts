@@ -1,3 +1,4 @@
+import { admitDirectPicture, pointerLock, requireDirectPicture } from "../relay-live-observation.js";
 import { lastObservation, noteObservation, observeAfterAction, screenDigest } from "./post-action-observation.js";
 import { setLive } from "../bus.js"; import { guardVault } from "../vaultaccess.js";
 import { tr } from "../i18n.js";
@@ -254,24 +255,38 @@ export async function inSession(c: ToolContext, a: Record<string, any>, need: Ne
     const s = await takeComputer(c, t, () => startSession(c, t, reason));
     if (!s.ok) return refusal(c, t, s);
   }
-  t.observationSession = liveDevice(c.user.id, t.id)?.session;
+  const admitted = liveDevice(c.user.id, t.id);
+  if (!admitted?.session || admitted.session.botId !== c.bot.id || admitted.locked || heldBack(c.bot.id, t.id) || c.signal?.aborted) return SESSION_ENDED;
+  t.observationSession = admitted.session;
   return fn(t);
 }
 
-const readOnlyLiveView = new WeakSet<object>();
+function currentControl(c: ToolContext, t: Target) {
+  const live = liveDevice(c.user.id, t.id);
+  if (!live?.session) return null;
+  const session = live.session;
+  return session.botId === c.bot.id && session === t.observationSession && !live.locked && !heldBack(c.bot.id, t.id) && !c.signal?.aborted ? session : null;
+}
+
+const lostControl = (): RelayResult => ({ ok: false, code: "stopped", message: "the admitted control session ended" });
 
 /** One request; a lost session is reopened only when the app's approval allows it without asking. */
 export async function act(c: ToolContext, t: Target, op: string, args: Record<string, unknown>, timeoutMs?: number): Promise<RelayResult> {
-  const observation = liveDevice(c.user.id, t.id)?.session;
-  if (observation && readOnlyLiveView.has(observation) && op.startsWith("mouse.")) return { ok: false, code: "fresh_screenshot_required", message: "Take a normal my_screen before sending pointer input; the live-view picture is read-only." };
+  const observation = currentControl(c, t);
+  if (!observation) return lostControl();
+  if (pointerLock(observation) && op.startsWith("mouse.")) return { ok: false, code: "fresh_screenshot_required", message: "Take a normal my_screen before sending pointer input; the live-view picture is read-only." };
   const r = await call(c, t, op, args, timeoutMs);
   if (r.ok || r.code !== "no_session") return r;
-  if (c.signal?.aborted || heldBack(c.bot.id, t.id) || liveDevice(c.user.id, t.id)?.locked) return { ok: false, code: "stopped", message: "stopped" };
+  const after = liveDevice(c.user.id, t.id);
+  if (!after || after.session || c.signal?.aborted || heldBack(c.bot.id, t.id) || after.locked || pointerLock(observation)) return lostControl();
   const allowed = (policies.get(c.user.id, controlKey(c.bot.name)) === "always_allow" || allBotsControl.covers(c.user.id, c.bot.name, false)) && !c.tainted;
   if (!allowed) return { ok: false, code: "session_ended", message: "" };
   const s = await takeComputer(c, t, () => startSession(c, t, "")); // handed over meanwhile: wait for it again
   if (!s.ok) return s;
-  return call(c, t, op, args, timeoutMs);
+  const renewed = liveDevice(c.user.id, t.id)?.session;
+  if (!renewed || renewed.sessionId !== s.result.sessionId || renewed.botId !== c.bot.id || pointerLock(renewed)) return lostControl();
+  t.observationSession = renewed;
+  return currentControl(c, t) ? call(c, t, op, args, timeoutMs) : lostControl();
 }
 
 const SESSION_ENDED: ToolOutput = { content: "Your control session on this computer has ended (on the computer). If you still need it, call the tool again: the user will be asked for control again.", isError: true, summary: "session ended" };
@@ -295,6 +310,9 @@ function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: st
 
 async function capture(c: ToolContext, t: Target, existingOnly = false): Promise<{ text: string; image: ImageBlock } | RelayResult> {
   const live = liveDevice(c.user.id, t.id);
+  const start = currentControl(c, t);
+  if (!start) return lostControl();
+  const prior = pointerLock(start);
   // A phone screen is tall (e.g. 1080×2400): 720 pixels wide is enough to read it, and keeps the picture small.
   const maxWidth = Math.max(64, Math.min(t.kind === "phone" ? 720 : 1280, live?.screen?.width ?? 1280));
   const r = await (existingOnly ? call : act)(c, t, "screen.capture", { format: "jpeg", maxWidth, quality: 70 });
@@ -302,10 +320,12 @@ async function capture(c: ToolContext, t: Target, existingOnly = false): Promise
   const res = r.result as { format?: string; width?: number; height?: number; screenWidth?: number; screenHeight?: number; data?: string };
   if (typeof res.data !== "string" || !res.data) return { ok: false, code: "internal", message: "empty capture" };
   // The window in front at this screenshot: the next click or key must still find it there (relayguard.ts).
-  if (existingOnly && (c.signal?.aborted || heldBack(c.bot.id, t.id) || liveDevice(c.user.id, t.id)?.session !== t.observationSession)) return { ok: false, code: "stopped", message: "observation ended" };
+  if (!currentControl(c, t)) return lostControl();
   if (t.kind === "computer") await noteSeen(c, c.user.id, t.id);
-  const session = liveDevice(c.user.id, t.id)?.session;
-  if (session?.botId === c.bot.id && !c.signal?.aborted && session === live?.session) { noteObservation(session, res.data); readOnlyLiveView.delete(session); }
+  const session = currentControl(c, t);
+  if (!session || (existingOnly && session !== start)) return lostControl();
+  if (!existingOnly && !admitDirectPicture(session, session === start ? prior : undefined)) return lostControl();
+  noteObservation(session, res.data);
   const text = t.kind === "phone"
     ? `Screenshot of the phone ${t.label}: ${res.width}×${res.height} pixels (the screen itself is ${res.screenWidth}×${res.screenHeight}). Give coordinates to my_click (a tap), my_drag and my_scroll in pixels of this picture, from its top-left corner. my_windows lists the text on screen with positions.`
     : `Screenshot of ${t.label}: ${res.width}×${res.height} pixels. Use this picture’s pixels from the top left. Use my_point to show a visible control without clicking. Use my_click or my_drag only for the requested action, check the result on the next screenshot, then my_release. The named pointer is feedback from the desktop app.`;
@@ -675,18 +695,19 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
   }),
   tool("my_screen", "Take a screenshot of the USER'S OWN computer or phone (through Sklubot Relais or the Sklubot Android app), to see what is on it. The first time, this asks the user for control of the device. It is their real device: act only as they asked, carefully.",
     obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question"), window: { type: "boolean", description: "true: only the window in front (a lighter picture, to read it; not for click coordinates). Computers only." }, live: { type: "boolean", description: "true: inspect a fresh frame from the owner’s current live view for reading only. Never use its coordinates for clicks; take normal my_screen first. Does not start a stream." } }), {
-    activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: controlGate, detail: (a) => (typeof a.device === "string" ? a.device : undefined),
-    run: async (a, c) => inSession(c, a, "control", String(a.reason ?? ""), async (t) => {
-      if (process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && a.live === true && a.window !== true && t.kind === "computer") {
-        const frame = !c.signal?.aborted && liveFrameForBot(c.user.id, c.bot.id, t.id);
-        if (frame && t.observationSession) {
-          readOnlyLiveView.add(t.observationSession);
-          return { content: [{ type: "text", text: "Fresh live-view picture for observation only. Pointer input is blocked until a normal my_screen succeeds." }, { type: "image", mediaType: "image/jpeg", data: frame.data }], summary: t.name };
-        }
+    activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: (a, ctx) => a.live === true ? null : controlGate(a, ctx), detail: (a) => (typeof a.device === "string" ? a.device : undefined),
+    run: async (a, c) => inSession(c, a, a.live === true ? "session-only" : "control", String(a.reason ?? ""), async (t) => {
+      if (a.live === true) {
+        const session = currentControl(c, t);
+        const frame = process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && a.window !== true && session && liveFrameForBot(c.user.id, c.bot.id, t.id);
+        if (!frame || !session) return { content: "No fresh authorized desktop view available. No new capture was requested. Respect Stop and access restrictions.", isError: true };
+        requireDirectPicture(session);
+        return { content: [{ type: "text", text: "Fresh live-view picture for observation only. Pointer input is blocked until a normal my_screen succeeds." }, { type: "image", mediaType: "image/jpeg", data: frame.data }], summary: t.name };
       }
       if (a.window === true && t.kind === "computer") { // platform item 11: one window (companion relay-core.js screen.capture window)
         const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth: 1280, quality: 70, window: true });
         if (!r.ok) return failed(c, t, r);
+        if (!currentControl(c, t)) return SESSION_ENDED;
         const w = r.result as { width?: number; height?: number; data?: string; window?: string };
         if (typeof w.data !== "string" || !w.data) return failed(c, t, { ok: false, code: "internal", message: "empty capture" });
         return { content: [{ type: "text", text: `Picture of one window of ${t.label} (${clip(String(w.window ?? ""), 120)}): ${w.width}×${w.height} pixels. For reading only: take a full my_screen before giving coordinates to my_click.` }, { type: "image", mediaType: "image/jpeg", data: w.data }], summary: t.name };
