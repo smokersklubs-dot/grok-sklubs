@@ -211,6 +211,8 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const design=designs.create(userA,{title:"ALPHASECRET design",studio:"graphic",systemId:"sklubot",doc:{v:1,width:800,height:600,pages:[{id:"p1",name:"Cover",background:"#ffffff",nodes:[]}]}});
   ids.designDoc=design.id;
   ids.designProposal=designProposals.add(userA,design.id,{pageId:"p1",ops:[{op:"background",color:"#eeeeee"}],summary:"ALPHASECRET proposal",author:"assistant"})!.id;
+  const {personalPlans}=await import("../src/personalplans.js");
+  ids.personalPlan=personalPlans.save(userA,ids.bot2,{key:"isoplan",title:"ALPHASECRET plan",timezone:"Europe/Paris",contexts:[{id:"ctx-home",label:"Maison"}],availability:[],fixedEvents:[],tasks:[]},0,{thread:0,seq:null}).id;
   assert.equal((await A("GET","/design/docs/"+design.id)).status,200);
   // MA03: real owned mission, not a nonexistent ID.
   ids.mission = "a_mission";
@@ -362,6 +364,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
   if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
+  if(routePath.startsWith("/personal-plans")) return ids.personalPlan;
   if(routePath.startsWith("/social/")){
     const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
     return socialValues[param];
