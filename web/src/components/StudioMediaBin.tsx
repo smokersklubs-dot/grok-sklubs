@@ -29,7 +29,7 @@ function useLength(bot: string, path: string, kind: MediaKind) {
   }, [bot, path, kind]);
   return seconds;
 }
-type Filter = "all" | MediaKind;
+type Filter = "all" | MediaKind | "used";
 
 function Thumb({ bot, path, kind, seconds }: { bot: string; path: string; kind: MediaKind; seconds: number | null }) {
   const [src, setSrc] = useState(kind === "image" ? mediaUrl(bot, path) : "");
@@ -85,13 +85,13 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, onImport,
   }, [bot]);
   const used = useMemo(() => new Set([...story.scenes.flatMap(s => [s.media, s.speech?.path ?? ""]), story.audio, ...(story.clips ?? []).map(c => c.path)].filter(Boolean)), [story]);
   const items = [...new Set([...imported, ...used, ...library])].filter(p => kindOf(p));
-  const shown = items.filter(p => filter === "all" || kindOf(p) === filter);
+  const shown = items.filter(p => filter === "all" || (filter === "used" ? used.has(p) : kindOf(p) === filter));
   const start = (event: DragEvent<HTMLElement>, path: string) => {
     event.dataTransfer.setData(MEDIA_TYPE, path);
     event.dataTransfer.setData("text/plain", titleOf(path));
     event.dataTransfer.effectAllowed = "copy";
   };
-  const filters: Filter[] = ["all", "video", "image", "sound"];
+  const filters: Filter[] = ["all", "used", "video", "image", "sound"];
   return <section className="studio-bin" aria-label={tr("studio.bin.title")}>
     <header className="studio-bin-head">
       <h3>{tr("studio.bin.title")}</h3>
@@ -102,7 +102,7 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, onImport,
       </label>}
     </header>
     <div className="studio-bin-filters" role="radiogroup" aria-label={tr("studio.bin.filter")}>
-      {filters.map(f => <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{tr(`studio.bin.${f}`)}</button>)}
+      {filters.map(f => <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{tr(f === "used" ? "studio.bin.inProject" : `studio.bin.${f}`)}</button>)}
     </div>
     {shown.length === 0 ? <p className="studio-bin-empty">{tr(items.length ? "studio.bin.noneOfKind" : "studio.bin.empty")}</p> :
       <ul className="studio-bin-grid">

@@ -533,7 +533,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
           onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} phone={phone} />}
       </StudioTopBar>
       {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
-      <ErrorNote>{error || (autosave.state === "error" ? autosave.error : "")}</ErrorNote>
+      {editable && autosave.offline && <p className="studio-offline" role="status" data-offline>{tr("studio.save.offline")}</p>}
+      <ErrorNote>{error || (autosave.state === "error" && !autosave.offline ? autosave.error : "")}</ErrorNote>
       {phone ? <>
         {viewer}
         {timeline}

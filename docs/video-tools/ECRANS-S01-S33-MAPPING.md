@@ -9,7 +9,7 @@ Légende de l'état fonctionnel (moteur + commande + test qui existent aujourd'h
 | --- | --- | --- | --- | --- | --- | --- |
 | S01 Accueil projets | P0 | Partiel | `ArtifactPanel`, `VideoStudio` | `video_studio_read`, `video_studio_library` | `studio-navigation` | Pas d'écran liste/grille avec miniature, durée, statut ; renommer et dupliquer à vérifier |
 | S02 Nouveau projet | P0 | Partiel | `VideoStudio` (formulaire) | `video_studio_create` | `studio-navigation` | 4:5 absent du moteur (seuls vertical, carré, large) ; pas d'étape « format puis import » |
-| S03 Bibliothèque et import | P0 | Partiel | `StudioMediaBin` | `video_studio_library` | `studio-features` | Pas d'onglets appareil/bot/projet, ni sélection numérotée, ni import reprenable |
+| S03 Bibliothèque et import | P0 | Partiel | `StudioMediaBin` | `video_studio_library` | `studio-features`, `studio-phone` | Filtre « Dans le projet » raccordé (médias utilisés par le montage). Restent : onglets appareil/bot, sélection numérotée, import reprenable |
 | S04 Montage principal | P0 | Raccordé | `StudioEditor`, `StudioTimeline`, `StudioPhoneBar`, `StudioTopBar`, `StudioTransport` | `video_studio_edit` | `studio-phone`, `studio-timeline`, `studio-timeline-edit` | Pistes fantômes faites ; 320 px sans débordement non mesuré |
 | S05 Clip sélectionné | P0 | Raccordé | `StudioPhoneBar`, `StudioClipTools` | `split`, `trim`, `move`, `duplicate`, `delete` (ripple) | `studio-timeline-edit`, `studio-phone`, `studio-motion` | — |
 | S06 Montage avancé | P1 | Partiel | `StudioTimeline` | `ripple` (delete), `batch` | `studio-timeline-edit` | Roll, slip, slide absents ; lien audio/vidéo incomplet (J/L) |
@@ -32,18 +32,27 @@ Légende de l'état fonctionnel (moteur + commande + test qui existent aujourd'h
 | S23 Motion design | P1 | Partiel | `StudioMotionEditor`, `StudioCredits` | `preset`, `video_studio_from_rush` | `studio-motion`, `studio-techniques` | Export HyperFrames non rejoué (image Linux et Docker absents ici) |
 | S24 Tracking et retouche IA | P2 | Manquant | — | `video_studio_reframe` (cadrage seul) | — | Moteur de retouche absent : indisponible explicite |
 | S25 Multicaméra | P2 | Manquant | — | — | — | Moteur absent : indisponible explicite |
-| S26 Versions et commentaires | P0 | Partiel | `StudioKeepVersion` | `video_studio_restore` | `studio-autosave`, `studio-motion` | Commentaires absents ; comparaison de versions à vérifier |
+| S26 Versions et commentaires | P0 | Partiel | `StudioKeepVersion`, `ArtifactPanel` (liste, aperçu et restauration des versions) | `video_studio_restore` | `studio-autosave`, `studio-motion`, `studio-phone` | Versions : liste, aperçu d'une version et restauration existent déjà. Commentaires absents (aucun moteur) ; comparaison côte à côte absente |
 | S27 Export configuration | P0 | Partiel | `StudioMp4`, `StudioExportPreset`, `StudioMultiExport` | `platform`, `video_studio_render` | `studio-pipeline-e2e` | Codec, FPS et débit libres absents (préréglages seulement) |
 | S28 Rendu en cours | P0 | Raccordé | `StudioJobProgress` | `video_studio_render_status` | `studio-pipeline-e2e`, `studio-jobs` (serveur) | Annulation et reprise après redémarrage à vérifier côté interface |
-| S29 Export terminé / Social | P0 | Partiel | `StudioMp4`, `SocialStudio` | `video_studio_render_status` | `studio-pipeline-e2e`, `social-studio` | Lecture dans l'application et partage natif à vérifier |
-| S30 Erreurs et récupération | P0 | Partiel | `studioAutosave.ts` (bibliothèque), `StudioKeepVersion` | version périmée refusée | `studio-autosave` | Bannière hors ligne, relier un média absent, quota : à vérifier |
-| S31 Tablette / paysage | P0 | Partiel | `StudioEditor` (`useStudioLayout`) | — | `studio-phone` | 768×1024 et 844×390 non testés |
+| S29 Export terminé / Social | P0 | Partiel | `StudioMp4`, `SocialStudio` | `video_studio_render_status` | `studio-pipeline-e2e`, `social-studio`, `studio-export-done` | Lecture dans l'application raccordée (même vue en ligne que le chat, avec plages d'octets). Partage natif (feuille de partage du téléphone) : non fait, pas de preuve sur appareil réel |
+| S30 Erreurs et récupération | P0 | Partiel | `studioAutosave.ts`, `useStudioAutosave`, `StudioKeepVersion` | version périmée refusée | `studio-autosave`, `studio-offline` | Hors connexion raccordé : note visible, montage conservé, enregistrement repris seul au retour du réseau (testé). Restent : relier un média absent, quota |
+| S31 Tablette / paysage | P0 | Partiel | `StudioEditor` (`useStudioLayout`) | — | `studio-phone`, `studio-viewports` | Mesuré en Chromium tactile à 768×1024, 844×390 et 320×568 : pas de débordement, parties dans l'écran, boutons ≥ 44 px (barres de clips agrandies au doigt). Pas de preuve sur iPad ou iPhone réels |
 | S32 Desktop professionnel | P0 | Raccordé | `StudioEditor`, `StudioSplitter`, `StudioShortcuts`, `StudioMediaBin` | — | `studio-timeline`, `studio-features` | 1280×720 et 1920×1080 non testés systématiquement |
 | S33 Couverture et marque | P1 | Partiel | `StudioExportPreset` (couverture), `BrandKit` | `platform`, `brand` | `studio-pipeline-e2e` | Sélecteur de frame et logo : à vérifier ; description générée absente |
 
 ## Décision du propriétaire sur les quatre manques de moteur (13 décembre 2026)
 
 « Indisponible partout » : 4:5 (S02, S19), mixage avancé (S08), courbes de vitesse (S18) et export libre (S27) n'ont pas de moteur et n'en reçoivent pas. L'éditeur les affiche en texte simple avec leur raison (`StudioUnavailable`, jamais un bouton), dans la feuille Film, les réglages de son, le panneau d'un clip et le formulaire de nouveau projet ; `video_studio_catalog` les liste sous `unavailable` pour les bots. Source unique : `server/src/studiounavailable.ts`. Test : `studio-phone` (iPhone 13 émulé et bureau) et `studio-motion`.
+
+## Raccordements faits le 14 décembre 2026
+
+Sans nouveau moteur ni nouvelle fonctionnalité du périmètre : S30 (reprise hors connexion), S31 (mesures aux trois tailles, barres de clips à 44 px au doigt), S29 (lecture de l'export terminé), S03 (filtre « Dans le projet »). S26 : les versions étaient déjà raccordées, le tableau est corrigé.
+
+**Pas raccordé, et pourquoi :**
+- S01 (accueil projets avec miniature, durée, statut) : c'est un écran nouveau, dont les frames Claude Design ne sont pas dans le dépôt ; je n'invente pas sa conception.
+- S30 « relier un média absent » : demande un sélecteur de remplacement qui n'existe pas encore.
+- S26 commentaires, S29 partage natif : aucun moteur, ou aucune preuve sur appareil réel.
 
 ## Lecture
 
