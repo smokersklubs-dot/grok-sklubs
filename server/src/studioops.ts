@@ -202,7 +202,7 @@ function rippleOut(s: StudioStory, a: number, b: number) {
   if (s.words) s.words = s.words.map(w => ({ ...w, start: f(w.start), end: f(w.end) })).filter(w => w.end > w.start);
   if (s.markers) {
     const seen = new Set<number>();
-    s.markers = s.markers.map(m => ({ ...m, t: f(m.t) })).filter(m => { if (seen.has(m.t)) return false; seen.add(m.t); return true; }).sort((a, b) => a.t - b.t);
+    s.markers = s.markers.map(m => typeof m === "number" ? { t: f(m) } : { ...m, t: f(m.t) }).filter(m => { if (seen.has(m.t)) return false; seen.add(m.t); return true; }).sort((a, b) => a.t - b.t);
   }
   if (s.audio && s.offset >= b) s.offset = f(s.offset);
   if (s.layers) {
