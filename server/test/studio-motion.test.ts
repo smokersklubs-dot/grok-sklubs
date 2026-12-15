@@ -179,7 +179,7 @@ test("delete with ripple closes the gap like the editor; subtitle cues can be co
   const { story, done } = applyOps(structuredClone(film) as never, [{ op: "delete", id: "shot-2", ripple: true }], ids);
   assert.match(done[0], /closed the gap/);
   assert.deepEqual(story.captions!.map(c => [c.text, c.start, c.end]), [["Un", 0.5, 1.5], ["Trois", 3.5, 4.5]]);
-  assert.deepEqual(story.markers, [1, 3, 4]);
+  assert.deepEqual(story.markers, [{ t: 1 }, { t: 3 }, { t: 4 }], "plain-number markers normalize to objects when shifted");
   assert.equal(story.layers![0].start, 3.2);
   assert.ok(storyFor(bot.id, story), "the rippled film is valid");
 

@@ -1,4 +1,5 @@
 import { tr } from "./i18n.js";
+import { markOwnerPlan, setSlot, slotProblem } from "./taskplan.js";
 import type { Hono } from "hono";
 import { q } from "./db.js";
 import { body, fail } from "./routeinput.js";
@@ -81,6 +82,14 @@ export function updatePlan(user: UserRecord, id: string, b: Record<string, unkno
         id,
       );
       event(id, resume ? "scheduled" : "plan", next, null, at);
+      if (due !== r.deadline) markOwnerPlan(id, at); // the owner set the date: bots keep it (taskplan.ts)
+    } else if (b.action === "slot" && r.state !== "done") {
+      const start = timing(b.start ?? null, at - 86_400_000), end = timing(b.end ?? null, at - 86_400_000);
+      const problem = slotProblem(start, end, at);
+      if (problem) return fail(400, problem);
+      setSlot(id, start, end, true, at);
+      q.run("UPDATE task_continuity SET rev=rev+1 WHERE task=?", id);
+      event(id, "plan", start === null ? "owner slot removed" : `owner slot ${new Date(start).toISOString()}–${new Date(end!).toISOString()}`, null, at);
     } else return fail(400, "Unknown action.");
     audit(user.id, "system", b.action === "verify" ? "Owner verified task result" : "Owner updated task plan", bot.id);
   });

@@ -1,4 +1,8 @@
 import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey, kieRun } from "./kie.js"; import { labelAiImage } from "./aimedia.js";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 /**
  * Picture generation through any service that speaks the common "images/generations" request
@@ -7,8 +11,8 @@ import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey,
  */
 export interface ImageService {
   baseUrl: string; apiKey: string; model: string; /** The account's own key (mediakeys.ts). */ ownKey?: boolean;
-  /** How it is called: "api" (images/generations, the default), "kie" (kie.ts) or "openrouter" (POST {base}/images). */
-  kind?: "api" | "kie" | "openrouter";
+  /** How it is called: "api" (images/generations, the default), "kie" (kie.ts), "openrouter" (POST {base}/images) or "codex" (local Codex CLI on the operator's ChatGPT subscription, SKLUBOT_CODEX_IMAGE=1). */
+  kind?: "api" | "kie" | "openrouter" | "codex";
   /** Shown in the activity log when another service had to take over. */
   label?: string;
 }
@@ -22,11 +26,13 @@ function apiImageService(): ImageService | null {
   return null;
 }
 const DEFAULT_IMAGE_ORDER = ["kie", "openrouter", "api"] as const;
-type ImageKind = (typeof DEFAULT_IMAGE_ORDER)[number];
+const IMAGE_KINDS = [...DEFAULT_IMAGE_ORDER, "codex"] as const;
+type ImageKind = (typeof IMAGE_KINDS)[number];
 function serverImage(kind: ImageKind): ImageService | null {
   const e = process.env;
   if (kind === "kie") return kieKey() && e.KIE_IMAGE_MODEL?.trim() ? { kind, label: "kie.ai", baseUrl: KIE_BASE(), apiKey: kieKey(), model: e.KIE_IMAGE_MODEL.trim() } : null;
   if (kind === "openrouter") { const key = e.OPENROUTER_MEDIA_API_KEY?.trim() || e.OPENROUTER_API_KEY?.trim(); return key && e.OPENROUTER_IMAGE_MODEL?.trim() ? { kind, label: "OpenRouter", baseUrl: (e.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""), apiKey: key, model: e.OPENROUTER_IMAGE_MODEL.trim() } : null; }
+  if (kind === "codex") return e.SKLUBOT_CODEX_IMAGE === "1" ? { kind, label: "Codex (abonnement ChatGPT)", baseUrl: "", apiKey: "", model: e.CODEX_IMAGE_MODEL?.trim() || "codex-subscription" } : null;
   return apiImageService();
 }
 /**
@@ -36,7 +42,7 @@ function serverImage(kind: ImageKind): ImageService | null {
  */
 export function imageServices(): ImageService[] {
   const list = (process.env.IMAGE_PROVIDERS ?? "").split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const known = list.filter((x): x is ImageKind => (DEFAULT_IMAGE_ORDER as readonly string[]).includes(x));
+  const known = list.filter((x): x is ImageKind => (IMAGE_KINDS as readonly string[]).includes(x));
   return [...new Set(known.length ? known : DEFAULT_IMAGE_ORDER)].map(serverImage).filter((s): s is ImageService => !!s);
 }
 /** The first picture service (whether pictures can be made at all). */
@@ -56,6 +62,10 @@ const MAX_IMAGE_BYTES = 50_000_000;
 export async function generateImage(prompt: string, signal?: AbortSignal, via?: ImageService | null): Promise<GeneratedImage> {
   const svc = via ?? imageService();
   if (!svc) throw new Error("no image service is configured on this server");
+  if (svc.kind === "codex") {
+    const got = await codexGenerate(prompt, signal);
+    return { bytes: await labelAiImage(got.bytes, got.mime), mime: got.mime, costUsd: null };
+  }
   if (svc.kind === "kie") {
     const got = await kieRun({ key: svc.apiKey, model: svc.model, input: { prompt }, signal });
     const bytes = await kieDownload(got.urls[0], MAX_IMAGE_BYTES, signal);
@@ -85,6 +95,47 @@ export async function generateImage(prompt: string, signal?: AbortSignal, via?: 
     return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd };
   }
   throw new Error("the image service returned no image");
+}
+
+/**
+ * Picture generation through the local Codex CLI on the operator's own ChatGPT subscription
+ * (self-hosted installs only: the CLI must be installed and logged in on this machine).
+ * Runs `codex exec` in a throwaway workspace; the prompt travels on stdin, argv carries no user
+ * text. Enabled only with SKLUBOT_CODEX_IMAGE=1 (serverImage). No per-image USD cost (subscription).
+ */
+async function codexGenerate(prompt: string, signal?: AbortSignal): Promise<{ bytes: Buffer; mime: string }> {
+  const dir = await mkdtemp(path.join(tmpdir(), "sklubot-codex-img-"));
+  try {
+    const instruction = `Generate ONE image with your built-in image generation tool and save the resulting file in the current directory as generated.png. Do not create any other file.\n\nSubject: ${prompt.slice(0, 1500)}`;
+    const bin = process.env.CODEX_BIN?.trim() || "codex";
+    const timeout = timed(signal, 300_000);
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(bin, ["exec", "--skip-git-repo-check", "-s", "workspace-write", "-C", dir, "-"], {
+        stdio: ["pipe", "pipe", "pipe"],
+        shell: process.platform === "win32",
+      });
+      let out = "";
+      child.stdout.on("data", (d) => { out = (out + String(d)).slice(-4000); });
+      child.stderr.on("data", (d) => { out = (out + String(d)).slice(-4000); });
+      const kill = () => { try { child.kill("SIGKILL"); } catch { /* already gone */ } };
+      timeout.addEventListener("abort", kill, { once: true });
+      child.on("error", (e) => reject(new Error(`codex unavailable: ${e.message}`)));
+      child.on("close", (code) => {
+        timeout.removeEventListener("abort", kill);
+        if (code === 0) resolve();
+        else reject(new Error(`codex exited ${code}: ${out.slice(-300)}`));
+      });
+      child.stdin.end(instruction);
+    });
+    const names = await readdir(dir);
+    const pick = names.includes("generated.png") ? "generated.png" : names.filter((n) => /\.(png|jpe?g|webp)$/i.test(n)).sort().at(-1);
+    if (!pick) throw new Error("codex produced no image file");
+    const bytes = await readFile(path.join(dir, pick));
+    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error("codex image is empty or too large");
+    return { bytes, mime: sniff(bytes.subarray(0, 16)) };
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 function sniff(head: Buffer): string {

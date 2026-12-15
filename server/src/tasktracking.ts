@@ -6,6 +6,8 @@ import { memberOfThread } from "./memberchats.js";
 import { shares } from "./workspaces.js";
 import { fail } from "./routeinput.js";
 import type { Task } from "./shared.js";
+import { planOf } from "./taskplan.js";
+const slotFields = (id: string) => { const p = planOf(id); return { start: p.start, end: p.end, ownerPlanned: !!p.ownerAt }; };
 
 // Additive private metadata for the native task list. No copies of prompts, tool arguments or file contents.
 q.run(`CREATE TABLE IF NOT EXISTS task_continuity (
@@ -145,6 +147,7 @@ export function records(owner: string) {
       checked: r.checked,
       queue: r.jobStatus,
       stale: r.state === "working" && r.updated_at <= now() - STALE,
+      ...slotFields(r.id),
     });
   }
   return result;

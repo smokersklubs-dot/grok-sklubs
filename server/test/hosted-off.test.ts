@@ -59,7 +59,7 @@ test("off: sign-up needs no terms and makes no subscription; /me has no hosted f
 });
 
 test("off: every hosted route answers like an unknown address", async () => {
-  for (const [m, u] of [["GET", "/plans"], ["GET", "/billing"], ["GET", "/admin/overview"], ["GET", "/admin/customers"], ["PUT", "/admin/settings"], ["GET", "/plan-invites/x"], ["POST", "/billing/webhook/stripe"]] as const) {
+  for (const [m, u] of [["GET", "/plans"], ["GET", "/billing"], ["GET", "/admin/overview"], ["GET", "/admin/provider-catalog"], ["POST", "/admin/provider-catalog/price-preview"], ["GET", "/admin/customers"], ["PUT", "/admin/settings"], ["GET", "/plan-invites/x"], ["POST", "/billing/webhook/stripe"]] as const) {
     const r = await call(m, u, {});
     assert.equal(r.status, 404, `${m} ${u}`);
     assert.deepEqual(r.json, { error: "No such endpoint." });

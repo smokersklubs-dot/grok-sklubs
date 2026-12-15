@@ -15,6 +15,7 @@ import { PauseBanner } from "./Pause";
 import { useComposerMentions } from "./ComposerMentions"; import { useSlashCommands } from "./ComposerSlash";
 import { MeetingRecorder } from "./MeetingRecorder"; import { openChantiers } from "../lib/chantiers"; import { MeetingBotDialog } from "./MeetingBotDialog"; // L177 bot in an online meeting
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
+import { ScreenAsk } from "./ScreenAsk";
 import "./Comfort.css";
 import { ownMessages, recallStep, type RecallState } from "../lib/recall";
 import { openPollCreator, PollCreatorHost } from "./ChatPlus";
@@ -150,8 +151,18 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [screenAsk, setScreenAsk] = useState(false);
   const [meetingBot, setMeetingBot] = useState<string | null>(null); const [meetingOnline, setMeetingOnline] = useState<string | null>(null);
   useEffect(() => { setMeetingBot(null); setMeetingOnline(null); }, [bot.id]);
+  // Screen-ask shortcut (Alt+Q): capture your screen, select an area, ask the bot about it.
+  useEffect(() => {
+    if (bot.kind !== "agent") return;
+    const h = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); setScreenAsk(true); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [bot.kind]);
   const [confirmNew, setConfirmNew] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Goal mode ("Objectif"): the next message becomes an objective the bot keeps working on until it is done.
@@ -283,6 +294,24 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const ready = uploads.filter((u) => u.status === "ready" && u.attachment);
   const uploading = uploads.some((u) => u.status === "uploading");
   const inCall = callBotId === bot.id;
+  // Push-to-talk (Handy-style): hold Right Ctrl to dictate into the composer, release to stop. Only this
+  // composer's dictation, only when no modal/call is in the way, and never hijacks typing in other fields.
+  const pttActive = useRef(false);
+  useEffect(() => {
+    if (anyModal || inCall) return;
+    const editable = () => { const el = document.activeElement; return !el || el === area.current || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "ControlRight" || e.repeat || pttActive.current || !editable()) return;
+      e.preventDefault(); pttActive.current = true; dictation.start();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code !== "ControlRight" || !pttActive.current) return;
+      pttActive.current = false; dictation.stop();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, [anyModal, inCall, dictation.start, dictation.stop]);
   const isRoom = bot.kind === "room";
   const voiceOk = callPossible() && !isRoom;
   const canSend = (text.length > 0 || ready.length > 0) && !uploading && !sending;
@@ -365,6 +394,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     else if (dictation.state === "recording") dictation.stop();
   };
 
+  const coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const micLabel = !canRecognize() && !canRecord()
     ? t("composer.micUnsupported")
     : dictation.state === "recording"
@@ -495,6 +525,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
+            {bot.kind === "agent" && <MenuItem icon="monitor" onClick={() => { setMenu(false); setScreenAsk(true); }}>{t("screenask.open")}</MenuItem>}
             {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
               setDraft(bot.id, t("artifact.createPrompt") + " " + draft);
@@ -528,6 +559,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             </MenuItem>
           </Menu>
           <PollCreatorHost botId={bot.id} thread={live.thread ?? 0} />
+          {screenAsk && <ScreenAsk botId={bot.id} onClose={() => setScreenAsk(false)} />}
           {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={bot.id} botId={bot.id} close={() => setMeetingOnline(null)} />}
           <input
             ref={picker}
@@ -596,21 +628,37 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           type="button"
           className={`icon-btn composer-mic is-${dictation.state}`}
           aria-label={micLabel}
-          title={micLabel}
+          title={`${micLabel} · ${t(coarsePointer ? "composer.pttHintMobile" : "composer.pttHint")}`}
           aria-pressed={dictation.state === "recording"}
           disabled={dictation.state === "transcribing" || inCall}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const wasIdle = dictation.state === "idle";
-            pressStarted.current = { at: Date.now(), started: wasIdle };
-            if (wasIdle) dictation.start();
+            const touch = e.pointerType === "touch" || e.pointerType === "pen";
+            pressStarted.current = { at: Date.now(), started: wasIdle, touch } as typeof pressStarted.current;
+            if (wasIdle) {
+              dictation.start();
+              if (touch) { try { navigator.vibrate?.(10); } catch { /* no vibration API */ } }
+            }
           }}
           onPointerUp={() => {
-            const p = pressStarted.current;
+            const p = pressStarted.current as ({ at: number; started: boolean; touch?: boolean } | null);
             pressStarted.current = null;
             if (!p) return;
+            // Mobile push-to-talk: releasing the finger always stops (no tap-to-toggle latch).
+            if (p.touch) { if (p.started) { dictation.stop(); try { navigator.vibrate?.(10); } catch { /* no vibration API */ } } return; }
             if (!p.started || Date.now() - p.at > 500) dictation.stop();
           }}
+          onPointerCancel={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            pressStarted.current = null;
+            if (p?.touch && p.started) dictation.stop();
+          }}
+          onPointerLeave={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            if (p?.touch && p.started) { pressStarted.current = null; dictation.stop(); }
+          }}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();

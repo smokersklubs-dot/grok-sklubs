@@ -12,6 +12,10 @@ export const studioEffectIds = [
   "grain", "vignette", "leaks", "glow", "chroma", "vhs", "mosaic", "duotone", "halftone", "poster", "dream", "mono", "sharpen",
   // Light and depth
   "blur", "shine", "shadow",
+  // Weather and particles (FilmCraft-style simulation effects, drawn from the stored seed)
+  "rain", "snow", "dust", "sparks",
+  // Motion distortions
+  "wave", "shake",
   // Colour grading (the sliders are in the effect's `grade`)
   "grade",
 ] as const;
@@ -21,6 +25,7 @@ export const effectControls: Record<StudioEffectId, ("color" | "color2" | "speed
   grain: ["speed"], vignette: [], leaks: ["color", "speed"], glow: [], chroma: [], vhs: ["speed"], mosaic: [],
   duotone: ["color", "color2"], halftone: ["color"], poster: [], dream: [], mono: [], sharpen: [],
   blur: [], shine: ["color", "speed"], shadow: ["color"], grade: [],
+  rain: ["speed"], snow: ["speed"], dust: ["speed"], sparks: ["color", "speed"], wave: ["speed"], shake: ["speed"],
 };
 /** Default strength and colours of an effect when it is added. */
 export const effectDefaults: Record<StudioEffectId, { amount: number; color?: string; color2?: string; speed?: number }> = {
@@ -28,6 +33,8 @@ export const effectDefaults: Record<StudioEffectId, { amount: number; color?: st
   chroma: { amount: 0.4 }, vhs: { amount: 0.5, speed: 1 }, mosaic: { amount: 0.4 }, duotone: { amount: 1, color: "#1d1647", color2: "#ffcf3d" },
   halftone: { amount: 0.6, color: "#111111" }, poster: { amount: 0.6 }, dream: { amount: 0.5 }, mono: { amount: 0.8 }, sharpen: { amount: 0.4 },
   blur: { amount: 0.4 }, shine: { amount: 0.6, color: "#ffffff", speed: 1 }, shadow: { amount: 0.5, color: "#000000" }, grade: { amount: 1 },
+  rain: { amount: 0.5, speed: 1 }, snow: { amount: 0.6, speed: 1 }, dust: { amount: 0.45, speed: 1 },
+  sparks: { amount: 0.5, color: "#ffd27a", speed: 1 }, wave: { amount: 0.5, speed: 1 }, shake: { amount: 0.35, speed: 1 },
 };
 /** Effects that only make sense on a drawn layer (text, shape): they use the layer's own outline. */
 export const layerOnlyEffects: readonly StudioEffectId[] = ["shine", "shadow"];

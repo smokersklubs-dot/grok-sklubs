@@ -160,7 +160,7 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
       { start: 3.2, end: 5.4, text: fr ? "Le montage s’est fait tout seul." : "The edit almost made itself." },
       { start: 8.6, end: 10.8, text: fr ? "Et la musique donne le rythme." : "And the music sets the pace." },
     ],
-    markers: [3, 8],
+    markers: [{ t: 3 }, { t: 8 }],
     clips: [
       { id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9,
         keys: [{ t: 0, scale: 0.2, opacity: 0 }, { t: 0.8, scale: 0.35, opacity: 0.9 }] },
@@ -176,6 +176,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [planned] = useState(() => new URLSearchParams(location.search).get("plan") === "1");
   const [follow] = useState(() => new URLSearchParams(location.search).get("follow") === "1");
   const [cutaways] = useState(() => new URLSearchParams(location.search).get("cutaways") === "1");
+  // `exported=1`: the film was already exported (a finished job), for web/scripts/studio-export-done.test.mjs.
+  const [exported] = useState(() => new URLSearchParams(location.search).get("exported") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
@@ -200,6 +202,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
       }
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
+      if (exported && url.includes("/bots/gallery-bot/studio-mp4?"))
+        return json({ job: { id: "export-1", state: "ready", narration: false, language: "fr", file: { path: "files/exports/film.mp4", name: "film.mp4" } } });
       const answer = cutaways && (filesFetch(url) ?? pacingFetch(url, init));
       if (answer) return json(answer);
       if (url.includes("/api/bots/gallery-bot/video-studio/plan") && init?.method === "POST" && film.plan) {
@@ -216,6 +220,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         return json({ track: body.split ? splitTrack(body.mode ?? "auto") : interviewTrack(body.mode ?? "auto") });
       }
       if (url.includes("/api/bots/gallery-bot/video-studio") && init?.method === "POST") {
+        // Without a network the browser's fetch fails like this; web/scripts/studio-offline.test.mjs relies on it.
+        if (!navigator.onLine) return Promise.reject(new TypeError("Failed to fetch"));
         saves.push(JSON.parse(String(init.body)));
         return json({ version: ++version, token: "gallery", title: film.title, botId: "gallery-bot" });
       }
@@ -223,7 +229,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned, follow, cutaways]);
+  }, [o.lang, o.long, motion, planned, follow, cutaways, exported]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
