@@ -39,6 +39,9 @@ registerProvider({
     seen.push(said);
     const use = (input: unknown): TurnResult => ({ content: [{ type: "tool_use", id: `c_${Math.random().toString(36).slice(2, 8)}`, name: "dashboard_card", input: input as Record<string, unknown> }], stopReason: "tool_use", model: "script-1", usage });
     if (last.content.some((b) => b.type === "tool_result")) { results.push(said); return { content: [{ type: "text", text: "ok" }], stopReason: "end", model: "script-1", usage }; }
+    // The end-of-work checker (endcheck.ts) replays the task text to VERIFY the report: that call is not
+    // the worker carrying the task out, so it must not count as another VENTESDUJOUR execution.
+    if (/unattended work is really finished/.test(req.system)) return { content: [{ type: "text", text: "ok" }], stopReason: "end", model: "script-1", usage };
     if (/VENTESDUJOUR/.test(said)) { sales += 240; return use({ action: "set", title: "Ventes du jour", value: `${sales} €`, note: "Source : boutique, aujourd'hui", trend: { dir: "up", label: "+12 % vs hier" }, chart: { kind: "line", points: [800, 900, sales] } }); }
     if (/CARDHTML/.test(said)) return use({ action: "set", key: "devis", title: "<b>Devis</b>", value: "<img src=x onerror=alert(1)>" });
     if (/CARDBAD/.test(said)) return use({ action: "set", title: "Mauvais", value: "1", chart: { points: [1, "NaN"] } });
