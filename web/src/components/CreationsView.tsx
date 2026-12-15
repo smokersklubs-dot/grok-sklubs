@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { errText } from "../api";
+import { createCreation } from "../lib/workApi";
 import { useT, type Key } from "../i18n";
-import { useStore } from "../store";
+import { primaryBot, useStore } from "../store";
 import { activeFilters, CREATION_KIND_ICON, filterCreations, fileSource, NO_CREATION_FILTER, PERIODS, type CreationFilter, type Period } from "../lib/missionView";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { openCreation, useWorkRoute } from "../lib/workRoute";
@@ -15,6 +17,7 @@ import { Icon, type IconName } from "./Icon";
 import { BotName, CreationStatusChip, FilterSelect, KindLabel, SearchField } from "./WorkParts";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
 import "./Work.css";
+import "./OwnerPages.css";
 
 /**
  * The « Créations » destination (docs/experience/MISSIONS-CREATIONS.md): the catalogue of results — documents, code,
@@ -40,7 +43,9 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
   const [filter, setFilter] = useState<CreationFilter>(NO_CREATION_FILTER);
   const now = useTick(60_000);
   const all = list.data ?? [];
-  const shown = useMemo(() => filterCreations(all, filter, now), [all, filter, now]);
+  const [group, setGroup] = useState<Group>("all");
+  const [creating, setCreating] = useState(false);
+  const shown = useMemo(() => inGroup(filterCreations(all, filter, now), group), [all, filter, now, group]);
   const set = (p: Partial<CreationFilter>) => setFilter((f) => ({ ...f, ...p }));
   const botIds = [...new Set(all.map((c) => c.botId))];
   const missionIds = new Set(all.map((c) => c.missionId).filter(Boolean));
@@ -51,6 +56,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
       <DestinationHeader titleId="creations-title" title={t("dest.creations")} badge={t("creations.badge")} lead={t("creations.lead")} actions={<>
         <IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />
         <button type="button" className="btn" onClick={onDocs}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
+        <button type="button" className="btn btn-primary" onClick={() => setCreating(true)} disabled={!Object.keys(bots).length} aria-expanded={creating}><Icon name="plus" size={15} />{t("creations.new")}</button>
       </>} />
       <div className="dest-body">
         <OwnerKpis items={[
@@ -59,6 +65,10 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
           { icon: "eye", label: t("creation.status.review"), value: list.data ? all.filter((c) => c.status === "review").length : null, tone: "violet", onClick: () => set({ status: "review" }) },
           { icon: "check", label: t("creation.status.published"), value: list.data ? all.filter((c) => c.status === "published" || c.status === "approved").length : null, tone: "ok", onClick: () => set({ status: "published" }) },
         ]} />
+        {creating && <NewCreation onClose={() => setCreating(false)} />}
+        <div className="segmented creation-groups" role="group" aria-label={t("creations.groupLabel")}>
+          {(Object.keys(GROUPS) as Group[]).map((g) => <button key={g} type="button" aria-pressed={group === g} className={group === g ? "is-active" : ""} onClick={() => setGroup(g)}>{t(`creations.group.${g}` as Key)} <span className="inbox-tab-n">{inGroup(all, g).length}</span></button>)}
+        </div>
         <div className="work-toolbar">
           <div className="work-filters">
             <SearchField value={filter.q} onChange={(q) => set({ q })} label={t("creations.search")} />
@@ -89,6 +99,44 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
         {shown.length > 0 && <ul className="creation-grid" aria-label={t("dest.creations")}>{shown.map((c) => <li key={c.id}><CreationCard c={c} now={now} missionTitle={missions.data?.find((m) => m.id === c.missionId)?.title} /></li>)}</ul>}
       </div>
     </section>
+  );
+}
+
+/** The kind tabs of the Pixel Close Créations page (mockups-claude-design/06-creations-liste.png). */
+type Group = "all" | "pages" | "documents" | "visuals";
+const GROUPS: Record<Group, readonly CreationKind[] | null> = {
+  all: null, pages: ["page", "code", "app", "artifact"], documents: ["document", "report", "files"], visuals: ["image", "video"],
+};
+const inGroup = (list: CreationSummary[], g: Group) => { const kinds = GROUPS[g]; return kinds ? list.filter((c) => kinds.includes(c.kind)) : list; };
+
+/** « Nouvelle création »: the existing POST /creations (title, agent, kind), then its page opens. */
+function NewCreation({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  const first = primaryBot(bots)?.id ?? Object.keys(bots)[0] ?? "";
+  const [title, setTitle] = useState("");
+  const [botId, setBotId] = useState(first);
+  const [kind, setKind] = useState<CreationKind>("document");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !botId) return;
+    setBusy(true); setError(null);
+    try { const c = await createCreation({ botId, title: title.trim(), kind }); onClose(); openCreation(c.id); }
+    catch (err) { setError(errText(err)); } finally { setBusy(false); }
+  };
+  return (
+    <form className="home-section creation-new" onSubmit={submit} aria-label={t("creations.new")}>
+      <label className="field"><span>{t("creations.newTitle")}</span><input className="input" value={title} autoFocus required maxLength={200} placeholder={t("creations.newTitleHint")} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="field"><span>{t("creations.newAgent")}</span><select className="input" value={botId} onChange={(e) => setBotId(e.target.value)}>{Object.values(bots).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+      <label className="field"><span>{t("creations.newKind")}</span><select className="input" value={kind} onChange={(e) => setKind(e.target.value as CreationKind)}>{CREATION_KINDS.map((k) => <option key={k} value={k}>{t(`creation.kind.${k}` as Key)}</option>)}</select></label>
+      <div className="creation-new-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy || !title.trim() || !botId}>{t("creations.create")}</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>{t("creations.cancel")}</button>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </form>
   );
 }
 
