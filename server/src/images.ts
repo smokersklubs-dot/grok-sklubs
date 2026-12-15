@@ -1,4 +1,4 @@
-import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey, kieRun } from "./kie.js"; import { labelAiImage } from "./aimedia.js";
+import { guardedFetch } from "./net.js"; import { KIE_BASE, kieDownload, kieKey, kieRun } from "./kie.js"; import { HIGGSFIELD_BASE, higgsfieldKey, higgsfieldModel, higgsfieldRun } from "./higgsfield.js"; import { labelAiImage } from "./aimedia.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,8 +11,8 @@ import path from "node:path";
  */
 export interface ImageService {
   baseUrl: string; apiKey: string; model: string; /** The account's own key (mediakeys.ts). */ ownKey?: boolean;
-  /** How it is called: "api" (images/generations, the default), "kie" (kie.ts), "openrouter" (POST {base}/images) or "codex" (local Codex CLI on the operator's ChatGPT subscription, SKLUBOT_CODEX_IMAGE=1). */
-  kind?: "api" | "kie" | "openrouter" | "codex";
+  /** How it is called: "api" (images/generations, the default), "kie" (kie.ts), "openrouter" (POST {base}/images), "codex" (local Codex CLI on the operator's ChatGPT subscription, SKLUBOT_CODEX_IMAGE=1) or "higgsfield" (higgsfield.ts, IMAGE_PROVIDERS=higgsfield + API key id/secret + model path). */
+  kind?: "api" | "kie" | "openrouter" | "codex" | "higgsfield";
   /** Shown in the activity log when another service had to take over. */
   label?: string;
 }
@@ -26,13 +26,14 @@ function apiImageService(): ImageService | null {
   return null;
 }
 const DEFAULT_IMAGE_ORDER = ["kie", "openrouter", "api"] as const;
-const IMAGE_KINDS = [...DEFAULT_IMAGE_ORDER, "codex"] as const;
+const IMAGE_KINDS = [...DEFAULT_IMAGE_ORDER, "codex", "higgsfield"] as const;
 type ImageKind = (typeof IMAGE_KINDS)[number];
 function serverImage(kind: ImageKind): ImageService | null {
   const e = process.env;
   if (kind === "kie") return kieKey() && e.KIE_IMAGE_MODEL?.trim() ? { kind, label: "kie.ai", baseUrl: KIE_BASE(), apiKey: kieKey(), model: e.KIE_IMAGE_MODEL.trim() } : null;
   if (kind === "openrouter") { const key = e.OPENROUTER_MEDIA_API_KEY?.trim() || e.OPENROUTER_API_KEY?.trim(); return key && e.OPENROUTER_IMAGE_MODEL?.trim() ? { kind, label: "OpenRouter", baseUrl: (e.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/$/, ""), apiKey: key, model: e.OPENROUTER_IMAGE_MODEL.trim() } : null; }
   if (kind === "codex") return e.SKLUBOT_CODEX_IMAGE === "1" ? { kind, label: "Codex (abonnement ChatGPT)", baseUrl: "", apiKey: "", model: e.CODEX_IMAGE_MODEL?.trim() || "codex-subscription" } : null;
+  if (kind === "higgsfield") { const key = higgsfieldKey(); const model = higgsfieldModel(); return key && model ? { kind, label: "Higgsfield", baseUrl: HIGGSFIELD_BASE(), apiKey: key, model } : null; }
   return apiImageService();
 }
 /**
@@ -69,6 +70,14 @@ export async function generateImage(prompt: string, signal?: AbortSignal, via?: 
   if (svc.kind === "kie") {
     const got = await kieRun({ key: svc.apiKey, model: svc.model, input: { prompt }, signal });
     const bytes = await kieDownload(got.urls[0], MAX_IMAGE_BYTES, signal);
+    return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd: got.costUsd };
+  }
+  if (svc.kind === "higgsfield") {
+    const got = await higgsfieldRun({ key: svc.apiKey, baseUrl: svc.baseUrl, model: svc.model, prompt, signal });
+    const img = await guardedFetch(got.urls[0], { signal: AbortSignal.timeout(60_000) });
+    if (!img.ok) throw new Error(`could not download the generated image (${img.status})`);
+    const bytes = Buffer.from(await img.arrayBuffer());
+    if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error("Higgsfield image is empty or too large");
     return { bytes: await labelAiImage(bytes, sniff(bytes)), mime: sniff(bytes), costUsd: got.costUsd };
   }
   // OpenRouter: POST {base}/images { model, prompt } → { data: [{ b64_json | url }], usage: { cost } }
