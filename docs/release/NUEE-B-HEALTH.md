@@ -80,3 +80,9 @@ Le relevé `running:healthy` de 20:41 n'est pas une preuve fiable : un autre dé
 terminé qu'à 21:20. À 21:23, après d'autres déploiements, la préprod est `restarting:unknown` (boucle de redémarrages),
 au commit `4d3fe861`. Selon la session coordinatrice, la même boucle se produit avec l'ancienne branche, donc la cause
 viendrait de l'environnement ; ce n'est pas vérifié ici. La préprod n'est donc **pas** qualifiée saine sur `main`.
+
+## Résultat en production (lecture seule, 22:59 UTC)
+
+- La production a été redéployée par la session coordinatrice (et non par cette session) au commit `652060b1`, qui contient le correctif (fusion `a6d87169`). Le déploiement s'est terminé à 22:23 UTC.
+- 36 minutes plus tard, Coolify indiquait `running:unknown`, et non plus `running:unhealthy`. `last_online_at` valait 22:54:41 et `https://sklubot.sklubs.fr/api/health` répondait 200.
+- `unknown` veut dire qu'aucun conteneur n'est en échec de sonde, mais qu'au moins un service n'a pas de sonde de santé (par exemple whisper, piper ou kokoro, qui n'ont pas de HEALTHCHECK). Pour afficher « healthy », il faudrait ajouter une sonde à chacun de ces services. C'est un changement distinct, qui n'a pas été fait.
