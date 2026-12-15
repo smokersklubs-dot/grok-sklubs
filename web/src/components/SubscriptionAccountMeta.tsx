@@ -32,7 +32,7 @@ export function SubscriptionAccountMeta({ botId, model }: { botId: string; model
       setCheck(prev => prev === started ? {...started,pending:false,account:r.signedIn ? r.activeAccount ?? null : null} : prev);
     } catch { setCheck(prev => prev === started ? {...started,pending:false} : prev); }
   };
-  const accountCheck = <span className="composer-meta muted small">
+  const accountCheck = <span className="subscription-meta muted small">
     <button className="btn btn-small" type="button" disabled={current?.pending} onClick={() => void verify()}>{t("usage.subCheckAccount")}</button>
     {current && !current.pending && <span role="status">{current.account ? t("usage.subCheckedAccount",{account:current.account.accountId.slice(0,8),when:dateTime(current.account.checkedAt)}) : t("usage.subUnconfirmed")}</span>}
   </span>;
@@ -46,8 +46,8 @@ export function SubscriptionAccountMeta({ botId, model }: { botId: string; model
       {percent === null ? t("usage.notReported") : percent+" %"}
     </span>;
   };
-  if (!u) return <div className="composer-meta muted small"><span>{unknown}</span>{accountCheck}</div>;
-  return <div className="composer-meta muted small">
+  if (!u) return <div className="subscription-meta muted small"><span>{unknown}</span>{accountCheck}</div>;
+  return <div className="subscription-meta muted small">
     <span>{historical} · {u.plan ? u.plan + " · " : ""}#{u.accountId.slice(0,8)}</span>
     {meter(t("usage.fiveHour"),u.fiveHour)}
     {meter(t("usage.sevenDay"),u.sevenDay)}
