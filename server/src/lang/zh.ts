@@ -1,6 +1,7 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
   "The night window start must be an HH:MM time.": "夜间时段的开始时间必须是 HH:MM 格式。",
+  "Give the seven days, Monday first.": "请填写七天，以星期一为第一天。",
   "The night window end must be an HH:MM time.": "夜间时段的结束时间必须是 HH:MM 格式。",
   "botIds must be a list of bot ids.": "botIds 必须是一个机器人 ID 列表。",
   "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "我的 Sklubot 工具（记忆、保险库、批准）无法加入 {agent}（它不支持通过 HTTP 的 MCP），所以我在没有它们的情况下做任何事之前就停了下来。请为这个机器人选择其他智能体或模型。",

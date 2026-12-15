@@ -1,5 +1,7 @@
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { accountUsage, lastBotAccountUsage, observeAccount, type AccountIdentity } from "./subscriptionaccounts.js";
 import { emit } from "./bus.js";
+import { pushLater } from "./push.js";
 import { tr } from "./i18n.js";
 import { audit, bots, now, rows, settings, users } from "./store.js";
 import type { TurnUsage } from "./llm/types.js";
@@ -23,10 +25,34 @@ const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v 
  * database (subscription_usage, migration 2) so it survives a restart; the token counts of those turns are in `usage`.
  */
 export function noteSubscription(userId: string, u: SubscriptionUsage) {
-  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at",
-    userId, u.engine, u.fiveHour, u.sevenDay, u.resetsAt, u.at);
+  // Ignore malformed timestamps and out-of-order observations from concurrent bots.
+  if (!Number.isSafeInteger(u.at) || u.at <= 0) return;
+  const quota = (v: number | null) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  const reset = typeof u.resetsAt === "number" && Number.isSafeInteger(u.resetsAt) && u.resetsAt > 0 ? u.resetsAt : null;
+  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at WHERE excluded.at > subscription_usage.at",
+    userId, u.engine, quota(u.fiveHour), quota(u.sevenDay), reset, u.at);
   emit(userId, { type: "usage" });
 }
+/** Attribution extends the existing usage engine; failure never interrupts the model turn. */
+export function noteAccountSubscription(userId: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null) {
+  try {
+    const alerts = observeAccount(db,userId,botId,u,identity);
+    emit(userId,{type:"usage"});
+    if (!identity || !alerts.length) return;
+    const bot = bots.primary(userId);
+    if (!bot) return;
+    const loc=users.localeOf(userId), provider=u.engine==="codex"?"ChatGPT":"Claude";
+    // One notification per newly crossed window; the durable snapshot prevents repeats from another bot.
+    for(const alert of alerts) {
+      const window=tr(loc,alert.window==="fiveHour"?"5-hour window":"7-day window");
+      const message=tr(loc,"{provider} account {account}: {threshold}% of the {window} reached.",{provider,account:identity.accountId.slice(0,8),threshold:alert.threshold,window});
+      rows.append(bot,{kind:"notice",tone:"warn",text:message},0);
+      pushLater(userId,{kind:"needs",title:provider,body:message,botId:bot.id,tag:"sub-quota-"+identity.accountId.slice(0,16)+"-"+alert.window});
+    }
+  }
+  catch { console.error("[subscription usage] could not save account observation"); }
+}
+export const lastSubscriptionForBot = (userId: string, botId: string, engine: Engine) => lastBotAccountUsage(db,userId,botId,engine);
 function subscriptionsOf(userId: string, since: number): SubscriptionUsage[] {
   const tokens = new Map(q.all<{ e: string; i: number; o: number; n: number }>(
     "SELECT CASE WHEN model LIKE 'codex:%' THEN 'codex' ELSE 'claude-code' END AS e, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS n FROM usage WHERE user_id = ? AND at >= ? AND (model LIKE 'claude-code:%' OR model LIKE 'codex:%') GROUP BY e",
@@ -303,7 +329,7 @@ export function summary(userId: string): UsageSummary {
   const budgetUsd = settings.budget(userId);
   // The budget meter counts the conservative estimate of unknown prices too (see UNKNOWN_ESTIMATE).
   const counted = totals.costUsd + totals.estimatedUsd;
-  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
+  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), subscriptionAccounts: accountUsage(db,userId), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
 }
 
 /** Returns true exactly once per month: the first time spending passes 80% of the budget. */

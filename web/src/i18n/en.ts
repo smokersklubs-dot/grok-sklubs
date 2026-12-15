@@ -3082,6 +3082,11 @@ export const en = {
   "usage.notReported": "not reported",
   "usage.resets": "Resets {when}",
   "usage.subAt": "updated {when}",
+  "usage.subAttributed": "Last attributed observation",
+  "usage.subUnconfirmed": "Account or quota not confirmed",
+  "usage.subCheckAccount": "Check active account",
+  "usage.subCheckedAccount": "Account #{account} checked at {when}",
+  "usage.subLegacy": "Provider-level history — not account-attributed",
 
   // Threads, reactions, video, demonstrations
   "tools.video.label": "Video",
@@ -10974,3 +10979,4 @@ export const en = {
 } as const;
 
 export type Dict = Record<keyof typeof en, string>;
+

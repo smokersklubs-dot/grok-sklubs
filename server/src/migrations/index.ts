@@ -51,6 +51,7 @@ import { unifiedDesignSchema } from "./047-unified-design-schema.js";
 import { missionsCreations } from "./048-missions-creations.js";
 import { nativePushSchema } from "./049-native-push.js";
 import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
+import { subscriptionAccountUsage } from "./051-subscription-account-usage.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
@@ -116,6 +117,8 @@ export const MIGRATIONS: Migration[] = [
   { version: 48, name: "missions-creations", up: missionsCreations },
   { version: 49, name: "native-push", up: nativePushSchema },
   { version: 50, name: "paddle-subscriptions", up: paddleSubscriptions },
+  // Renumbered 50 -> 51 at merge: both branches claimed version 50; neither had shipped.
+  { version: 51, name: "subscription-account-usage", up: subscriptionAccountUsage },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

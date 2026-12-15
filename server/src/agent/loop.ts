@@ -24,13 +24,13 @@ export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js";
-import { blockManagedMissionCli, missionFenceSkip, missionModeForSpend, MONITOR_TOOLS, withMissionRoutine } from "../routine-missions.js";
+import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js"; import { managedRunNeedsGuardedModel, missionRunFenced, staleEndReview, tagMissionRun } from "./mission-turn-fence.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokens } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -218,7 +218,7 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
 import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
-  trigger = withMissionRoutine(trigger);
+  trigger = tagMissionRun(trigger);
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
   scheduleStoredTurn(id, botId, trigger);
 }
@@ -242,7 +242,8 @@ const runningJob = new LaneMap<number>();
 
 async function runQueued(id: number | null, botId: string, trigger: Trigger) {
   if(isCancelledJob(id))return;
-  if (missionFenceSkip(botId, trigger)) { if(id!==null){botQueue.done(id);liveJobs.delete(id);} return; }
+  // Fence delayed/recovered managed cycles and automatic continuations (mission-turn-fence.ts).
+  if (missionRunFenced(botId, trigger)) { if (id !== null) { botQueue.done(id); liveJobs.delete(id); } return; }
   // "Pause": a paused bot starts nothing. Its work waits in the queue, in order, until it is resumed (or is let go, for
   // the kinds of work that have their own way back: routines, goal rounds, job ends). Checked right before the turn.
   if (isCancelledJob(id) || holdIfPaused(id, botId, trigger) || (holdNoBrain(id, bots.byId(botId), trigger) && (liveJobs.delete(id ?? -1), true))) return; // L63: cancelled by "Tout arrêter" (stopcommand.ts); L59 no model at all: kept (heldfirst.ts)
@@ -544,8 +545,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   if (!bot || bot.kind !== "agent") return;
   const user = users.byId(bot.userId);
   if (!user) return;
-  if (blockManagedMissionCli(bot, trigger, thread)) return;
-  if (trigger.kind === "system" && trigger.endReview && endReviewIsStale(bot.id, bot.generation, thread, trigger.endReview)) return;
+  if (managedRunNeedsGuardedModel(bot, trigger, thread) || staleEndReview(bot, trigger, thread)) return;
   if (trigger.kind==="system" && trigger.missionReport && !reportWakeAllowed(bot,trigger.missionReport,jobOf.get(trigger)??null)) return;
   if(trigger.kind==="system" && trigger.scheduledTask && !scheduleCurrent(bot,thread,trigger.scheduledTask,jobOf.get(trigger)))return;
   // Goal mode (goals.ts). A round queued for a goal that was paused or stopped meanwhile does not run, nor one that would
@@ -924,7 +924,7 @@ async function modelLoop(turn: Turn) {
   const chain = modelChain({ ...bot, model: turn.modelRef });
   const freeRelay = chain.length > 1 && automaticFreeBackups(chain[0], turn.user.id) !== null;
   let at = 0, requestingReport = false;
-  const room = () => compactAtTokens(contextWindowOf(turn.user.id, turn.modelRef));
+  const room = () => compactAtTokensFor(turn.modelRef, contextWindowOf(turn.user.id, turn.modelRef));
   const nextFree = (fitOnly = false, minTokens = 0) => nextFreeBackupIndex(chain, at, turn.user.id, { tokens: Math.max(minTokens, turnContextTokens(turn)), tools: !requestingReport && turn.tools.length > 0, images: turnHasImages(turn) }, fitOnly);
   const cooldown = freeRelay ? freeRouteCooldown(chain[0], turn.user.id) : null;
   if (cooldown || (freeRelay && turn.tools.length && backupVerdict(turn.user.id, chain[0])?.tools === false)) {
