@@ -208,27 +208,25 @@ code de réduction, autre compte) n'est pas crédité et apparaît au journal (�
 la seule à charger un script tiers (Paddle.js, depuis `cdn.paddle.com`), avec sa propre politique de sécurité ; le
 reste de l'application garde la sienne. Les codes de réduction sont masqués dans la fenêtre de paiement.
 
-### Abonnements (offres payantes)
-Aucun fournisseur n'est choisi. Le seul branché est **manuel** : Administration → Clients → Gérer → « Paiement reçu »
-(actif jusqu'à une date, référence facultative). Le planificateur fait le reste (retard, suspension).
+### Abonnements mensuels Paddle
 
-### Brancher un fournisseur de paiement pour les abonnements
-Interface : `server/src/billing/provider.ts` (`PaymentProvider`). Les appels à Paddle et la vérification de signature
-existent déjà (`server/src/billing/paddle.ts`, utilisés pour les crédits). Étapes :
-1. Écrire l'adaptateur **à partir de la documentation officielle uniquement**
-   (citer chaque point d'API et en-tête en commentaire, comme le reste du dépôt). Rien dans le code actuel ne suppose
-   une API de fournisseur.
-2. `verifyWebhook` : vérifier la signature du corps brut avec le secret de signature (variable d'environnement, jamais
-   en base) ; signature fausse → 400.
-3. `handleWebhook` : traduire les événements en changements (`BillingChange` : compte, statut, payé jusqu'au,
-   référence externe). Les appliquer avec les mêmes fonctions que la page d'administration
-   (`adminActions.markPaid`, `setStatus`), après avoir inscrit l'identifiant de l'événement dans la table
-   `billing_events` (un même événement reçu deux fois ne change rien la seconde fois).
-4. Facultatif : `checkoutUrl` pour envoyer le client vers la page de paiement du fournisseur à la place de l'adresse de
-   contact.
-5. L'enregistrer dans `PROVIDERS`. D'ici là, `POST /api/billing/webhook/paddle` répond **501** tant que Paddle n'est
-   pas configuré (ensuite c'est le webhook des crédits), et `/stripe` (adresse d'une ancienne version) répond **501** et
-   ne change rien.
+Le mode manuel reste disponible pour les comptes qui n'ont pas de facturation en ligne ouverte. Les offres mensuelles se raccordent maintenant aux abonnements natifs, au même webhook signé Paddle et à la même page `/paiement` que les crédits. Aucun deuxième moteur de facturation n'est installé.
+
+Activation explicite après recette sandbox : `SKLUBOT_PADDLE_SUBSCRIPTIONS=1` et `SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID=pro_…`, en plus des cinq paramètres Paddle existants. Utiliser un produit adapté à l'abonnement, pas implicitement celui des crédits. En lancement direct Node, enlever le préfixe `SKLUBOT_`. Le mode est désactivé par défaut ; aucune clé ni aucun paiement réel ne fait partie du dépôt.
+
+La clé demande `transaction.write` pour créer/annuler un checkout, `transaction.read` pour rapprocher une réponse d'annulation perdue et `subscription.read` pour obtenir les liens de gestion. Ne pas accorder `Customer portal session (Write)` à cette intégration. Les URLs de gestion sont reconstruites sans token : Paddle vérifie lui-même l'identité de son client avant de montrer sa facturation. L'adresse e-mail saisie au checkout n'est pas considérée comme preuve d'accès à ses autres achats.
+
+Ajouter à la destination existante `subscription.created` et `subscription.updated` (les événements de cycle de vie activated/trialing/past_due/paused/resumed/canceled sont également compris). Le serveur vérifie la transaction initiale créée par lui, le compte, le produit, le prix mensuel en EUR, la quantité et l'environnement. Les événements sont ordonnés à la microseconde et dédupliqués. Les changements de droits, la liaison et le journal obligatoire sont dans la même transaction SQLite. Un événement non réconciliable reçoit 503 pour permettre sa relivraison ; il ne valide pas un abonnement.
+
+Dans Réglages → Mon abonnement, le client choisit l'offre et confirme le montant récurrent avant d'ouvrir Paddle. Le retour navigateur ne donne aucun droit : seul le webhook signé le fait. Le choix crée un checkout durable réutilisable ; une requête au résultat incertain ne peut pas être rejouée automatiquement. Un checkout non payé peut être annulé depuis cette vue ; sa liaison n'est libérée qu'après confirmation de Paddle. Une demande incertaine sans identifiant fournisseur nécessite un rapprochement opérateur, jamais une suppression aveugle de la ligne.
+
+Une annulation prévue en fin de période préserve l'accès payé. L'annulation effective ou la pause suspend l'offre. Les impayés gardent la même échéance de grâce, même après suspension ; un nouvel événement impayé ne repart pas de zéro. Une suspension décidée par l'administrateur reste active jusqu'à sa levée explicite. Le paiement manuel, le changement manuel d'offre et la promotion opérateur sont refusés tant que cette facturation est ouverte. La suppression de compte est protégée dans l'API et dans SQLite jusqu'à clôture ou rapprochement de la facturation, pour ne pas effacer une liaison encore prélevée.
+
+Migration additive 050 : métadonnées des checkouts/abonnements Paddle, protections d'unicité et de suppression. Les droits et le verrou de suspension opérateur restent dans `subscriptions`. Pour les comptes déjà suspendus en v49, l'origine de la suspension n'est pas fiable : la migration conserve un verrou jusqu'à vérification et levée explicite dans l'administration. Un achat ne lève jamais ce verrou. Retour à une ancienne version : restaurer la sauvegarde pré-migration dans un environnement isolé ; ne pas abaisser `user_version` sur la base active.
+
+Recette obligatoire avant ouverture commerciale : achat sandbox, renouvellement, impayé, paiement régularisé, résiliation programmée/effective, jetons de gestion absents, compte suspendu, duplication et ordre des notifications, redémarrage, isolation et suppression. Les tests de `server/test/paddle-subscriptions.test.ts` utilisent les vraies routes et une vraie base, avec un fournisseur simulé. Ils ne constituent pas une recette du compte Paddle réel. Les documents légaux et l'offre publiée doivent être renseignés et vérifiés avant activation.
+
+Sources officielles : [création de transaction](https://developer.paddle.com/api-reference/transactions/create-transaction/), [annulation d'une transaction](https://developer.paddle.com/api-reference/transactions/update-transaction/), [provisionnement](https://developer.paddle.com/build/subscriptions/provision-access-webhooks/), [lecture d'abonnement](https://developer.paddle.com/api-reference/subscriptions/get-subscription/), [liens de gestion sans token](https://developer.paddle.com/changelog/2025/subscription-management-links-customer-portal/).
 
 ## Décisions qui restent à la propriétaire / au propriétaire
 - **Prix** et contenu des offres (les valeurs par défaut sont des exemples), taux USD → EUR, estimations.
@@ -238,7 +236,7 @@ existent déjà (`server/src/billing/paddle.ts`, utilisés pour les crédits). �
   encore une installation personnelle : à compléter pour le service (sous-traitants : fournisseurs de modèles,
   hébergeur, paiement : Paddle).
 - **Paddle** : ouvrir les comptes (test puis réel), vérification de l'entreprise, choix de la catégorie de taxe du
-  produit, montant des packs (prix TTC) ; les abonnements payants restent en paiement manuel pour l'instant.
+  produit, montant des packs (prix TTC), prix mensuels et recette réelle des abonnements avant leur activation explicite.
 - Vérifier les **conditions d'utilisation commerciale** des fournisseurs de modèles et des outils Claude Code / Codex.
 
 ## Routes (toutes en 404 quand `HOSTED_MODE` n'est pas à 1)
@@ -247,10 +245,14 @@ existent déjà (`server/src/billing/paddle.ts`, utilisés pour les crédits). �
 | `GET /api/plans` | public | offres proposées (formulaire d'inscription) |
 | `GET /api/plan-invites/:token` | public (le jeton est le secret) | offre d'une invitation |
 | `POST /api/billing/webhook/:provider` | public | `paddle` : le webhook Paddle une fois configuré (501 avant) ; `stripe` → 501 |
-| `POST /api/billing/paddle/webhook` | public (signature Paddle) | crédite une transaction payée, retire les crédits d'un remboursement ; 503 sans les variables |
+| `POST /api/billing/paddle/webhook` | public (signature Paddle) | crédite les transactions, rapproche les remboursements de crédits et les cycles des abonnements mensuels ; 503 sans les variables |
 | `GET /paiement` | public | page de paiement (Paddle.js ouvre la transaction `?_ptxn=…`) ; seulement quand Paddle est configuré |
 | `GET /api/billing/credits`, `POST /api/billing/credits/checkout` | compte connecté | Réglages → Crédits ; `{ pack }` → `{ url }` (503 `payments_off` sans Paddle) |
 | `GET /api/billing` | compte connecté | « Mon abonnement » |
+| `GET /api/billing/subscription` | compte connecté | état de la facturation récurrente et du checkout |
+| `POST /api/billing/subscription/checkout` | compte connecté | choix d'offre avec accord explicite au montant mensuel et au renouvellement |
+| `POST /api/billing/subscription/checkout/cancel` | compte connecté | annulation confirmée d'un checkout non payé ; ne résilie pas un abonnement actif |
+| `POST /api/billing/subscription/portal` | compte connecté | lien de gestion de son abonnement, sans authentification automatique |
 | `GET /api/admin/overview`, `/admin/customers`, `/admin/plans`, `/admin/settings`, `/admin/invites`, `/admin/audit` | opérateurs | lecture |
 | `PUT /api/admin/customers/:uid/plan`, `/status`, `/operator` ; `POST …/paid`, `…/credit`, `…/trial` | opérateurs (`/operator` : propriétaire seulement) | actions sur un client, chacune journalisée |
 | `POST /api/admin/plans`, `PUT /api/admin/plans/:planId`, `PUT /api/admin/settings` | opérateurs | offres et réglages |

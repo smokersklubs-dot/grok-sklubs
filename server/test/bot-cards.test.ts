@@ -34,6 +34,11 @@ let sales = 1000;
 registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
+    if (req.system.startsWith("You check whether a piece of unattended work is really finished.")) {
+      assert.deepEqual(req.tools, [], "the independent review cannot perform the dashboard action");
+      // A review reads the same task marker. It must not increment the worker's synthetic sales counter.
+      return { content: [{ type: "text", text: JSON.stringify({ verdict: "blocked", reason: "This fixture does not independently certify the delivered work." }) }], stopReason: "end", model: "script-1", usage };
+    }
     const last = req.messages[req.messages.length - 1];
     const said = textOf(last.content);
     seen.push(said);

@@ -27,6 +27,7 @@ import { config } from "./config.js";
 import { q } from "./db.js";
 import { adminLog, addPrepaid, creditEur, HostedError, hostedMode, hostedSettings, isOperator, monthBounds, operatorKeysAllowed, planBaseEur, prepaidLeftEur, prepaidUseByMonth, removePrepaid, spentEur, subscriptionEnginesFor } from "./hosted.js";
 import { createTransaction, minorUnits, paddleKeys, paddleProblems, PaddleError, verifyPaddleSignature, type PaddleEnv } from "./billing/paddle.js";
+import { handleSubscriptionEvent } from "./billing/subscription-events.js";
 import { pickLocale } from "./i18n.js";
 import type { CreditEntry, CreditPack, CreditsView, Locale } from "./shared.js";
 import { bots, now, users, type UserRecord } from "./store.js";
@@ -258,8 +259,10 @@ async function paddleWebhook(c: Context): Promise<Response> {
   const eventId = typeof event?.event_id === "string" ? event.event_id.slice(0, 200) : "";
   if (!eventId) return c.json({ error: "Invalid event." }, 400);
   if (q.get("SELECT 1 AS x FROM billing_events WHERE provider = 'paddle' AND event_id = ?", eventId)) return c.json({ received: true, duplicate: true });
-  let result: string = "ignored";
-  if (PAID_EVENTS.has(event.event_type)) result = fulfillTransaction(event.data);
+  const subscriptionResult = handleSubscriptionEvent(event);
+  if (subscriptionResult === "retry") return c.json({ received: false, code: "subscription_reconciliation_required" }, 503);
+  let result: string = subscriptionResult ?? "ignored";
+  if (subscriptionResult === null && PAID_EVENTS.has(event.event_type)) result = fulfillTransaction(event.data);
   else if (ADJUST_EVENTS.has(event.event_type)) result = handleAdjustment(event.data);
   if (result === "retry") return c.json({ received: false, code: "adjustment_reconciliation_required" }, 503);
   // Recorded after the work: if it failed, Paddle retries, and the transaction / adjustment id still keeps a retry from

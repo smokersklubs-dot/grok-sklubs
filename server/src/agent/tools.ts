@@ -1,4 +1,9 @@
 import { recordPage, discoverFrom, explorationAllows } from "./navigation.js";
+import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
+import { describeRoutine, routines, type RoutineInput } from "../routines.js";
+import { accounts as nativeAccounts } from "../native/accounts.js";
+import { appOf } from "../native/vendors.js";
+import { schedule, unschedule, fireRoutine } from "../scheduler.js"; // routines inline (merge #226: tools-routines.ts superseded by main's inline version)
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a saved file joins the turn's mission
 import { creativeGameProjectTools } from "./creative-game-project-tools.js";
 import { socialAgentTools } from "../social-agent-tools.js";
@@ -27,13 +32,8 @@ import { noteDiskTrouble } from "../disk.js";
 import { imageTool, videoTools } from "./tools-media.js"; import { imageEditTools } from "./tools-imageedit.js"; import { secondOpinionTools } from "./secondopinion.js"; import { formatInstruction, HELPER_FORMAT_PROP, parseHelperFormat, rememberHelperFormat, rememberQueuedFormat } from "./helperformat.js"; import { imageServiceFor } from "../mediakeys.js"; import { wan2gpTarget } from "../wan2gptarget.js";
 import { connectors, slug } from "../connectors.js";
 import { config } from "../config.js";
-import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
 import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
-import { describeRoutine, routines, type RoutineInput } from "../routines.js";
-import { accounts as nativeAccounts } from "../native/accounts.js";
-import { appOf } from "../native/vendors.js";
-import { schedule, unschedule, fireRoutine } from "../scheduler.js";
 import { GEM_KINDS, GEMS_PER_DAY, REACTIONS, TAKEOVER_REASONS, type TakeoverReason, type ActivityKind, type Connector, type Gem, type GemKind, type ReactionEmoji, type Row, type ToolGroup, type SkillExtras, SKILL_EXTRA_KEYS } from "../shared.js";
 import { q } from "../db.js";
 import { searchConfigured, searchWeb } from "../search.js"; import { cleanDay, setMarks } from "./memorymarks.js"; import { roomMemoryTools } from "./roommemory.js";

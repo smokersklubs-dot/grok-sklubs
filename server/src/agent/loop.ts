@@ -1,3 +1,5 @@
+import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
+export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
@@ -37,7 +39,6 @@ import { videoService } from "../video.js";
 import { nativeToolsFor, runNativeTool, type Risk } from "../native/tools.js";
 import { localTools } from "../localtools.js";
 import { accounts as nativeAccounts } from "../native/accounts.js";
-import { pushLater, pushReplyIfAway } from "../push.js";
 import { onlyPhones, devices as relayDevices } from "../relay.js";
 /** "My computer" tools a phone cannot serve (relay protocol 1.2): hidden when every linked device is a phone. */
 const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop", "my_vault_fill", "my_window_focus", "my_files", "my_file_read", "my_file_write", "my_file_trash"]);
@@ -191,25 +192,6 @@ export interface Turn {
   waitsUser?: boolean;
   /** In-turn compaction already failed once in this turn: not tried again at every step. */
   compactFailed?: boolean;
-}
-
-/** Things other parts of the server want to hear about (e.g. to pass them on to a phone). */
-/** `approvalId`/`tool`: the approval a "waiting" event is about (a phone channel may answer it, except payments and file writes). */
-export type TurnEvent = { type: "reply"; bot: BotRecord; text: string; /** a routine run's result (routinedelivery.ts phonesWanted) */ runId?: string } | { type: "waiting"; bot: BotRecord; text: string; approvalId?: string; tool?: string };
-const listeners: ((e: TurnEvent) => void)[] = [];
-export const onTurnEvent = (fn: (e: TurnEvent) => void) => { listeners.push(fn); };
-export const tell = (e: TurnEvent) => { for (const fn of listeners) { try { fn(e); } catch (err) { console.error("[turn event]", err); } } };
-// A bot that needs the user (approval, question, hand on its screen, a secret) also reaches their phone and desktop.
-onTurnEvent((e) => { if (e.type === "waiting") pushLater(e.bot.userId, { kind: "needs", title: e.bot.name, body: e.text, botId: e.bot.id }); });
-
-/** After a turn: a routine's result always goes out as a push; a reply to the user, or a report passed on to them, only when they are away from the computer. */
-function pushOutcome(bot: BotRecord, user: UserRecord, trigger: Trigger, said: string) {
-  if (!said || paused.get(bot.id)) return;
-  if (trigger.kind === "routine") pushLater(user.id, { kind: "routine", title: `${bot.name} · ${trigger.name}`, body: said, botId: bot.id });
-  else if (trigger.kind === "user" && trigger.channel !== "telegram") pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, getLive(bot.id).startedAt); // L151 (notifyrules.ts)
-  // The end of work handed to a teammate, a helper or a background task: the bot (never a helper itself) passes the
-  // report on to the owner in its main chat. The work was long whatever this last short turn took, so its length is not judged.
-  else if ((trigger.kind === "bot" || trigger.kind === "system") && trigger.report && bot.kind === "agent" && !bot.parentId && !threadOf(trigger)) pushReplyIfAway(user.id, { kind: "reply", title: bot.name, body: said, botId: bot.id }, null);
 }
 
 // ── Per-bot lanes (lanes.ts): up to 3 turns at once, one per thread; each lane's state below is keyed by its lane ──
@@ -1884,11 +1866,6 @@ export function decideApproval(userId: string, approvalId: string, decision: "al
   if (waiting) waiting(status);
   else enqueue(bot.id, parkedResume(approvalId, status) ?? { kind: "resume", ...(held?.thread ? { thread: held.thread } : {}) });
   return true;
-}
-
-function noteCheckinOutcome(userId: string, spoke: boolean) {
-  const cur = settings.checkins(userId);
-  settings.saveCheckins(userId, { ...cur, quietStreak: spoke ? 0 : cur.quietStreak + 1 });
 }
 
 export const liveOf = getLive;
