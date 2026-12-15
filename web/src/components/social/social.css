@@ -318,3 +318,5 @@
   .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
   .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
 }
+/* Pixel Close V1: the title sits at the top like on the mockup pages (it was pushed 50 px down by a 168 px hero). */
+.sx-hero { min-height: 0; align-items: flex-start; padding-block: 22px 14px; }

@@ -25,14 +25,37 @@ celles des maquettes (8 agents, missions, incidents), donc `scripts/pixel_close.
 | 05 Agents | Dessin réduit ; libellés « Au travail / En pause / En veille » en texte simple (maquette : pastilles colorées) | Oui | Compétences par domaine (aucune compétence dans le compte de test) ; section « Ce que l'équipe peut utiliser » en plus de la maquette |
 | 06 Atelier | Dessin réduit ; cartes plates | Oui | Boutons « Partager » / « Enregistrer » de l'en-tête : aucune fonction de partage d'une création n'existe (nouvelle fonctionnalité, hors périmètre) ; aperçu et « Édition rapide » absents sans version (normal) |
 
-Pages sans maquette normative (Conversations, Décisions, Créations, Agenda, Automatisations, Social Studio, Réglages) :
-elles profitent des tokens corrigés ; Décisions, Créations et la création ouverte reçoivent aussi le dessin pleine
-largeur. Elles ne sont pas comparées : les maquettes Higgsfield / Claude Design restent des propositions non validées
-par le propriétaire (`docs/product/mockups-higgsfield/README.md`).
+Les pages sans maquette normative profitent des tokens corrigés. Décisions, Créations et la création ouverte reçoivent
+aussi le dessin pleine largeur.
+
+## Pages sans maquette normative (deuxième passe)
+
+Ces pages ont été comparées aux propositions Claude Design (`docs/product/mockups-claude-design/`), qui reconstruisent les
+propositions Higgsfield. Les planches `apres/proposition-<page>.png` montrent la proposition à gauche et l'application
+à droite. Ces propositions **n'ont pas été validées** par le propriétaire (leur README : « À valider par le propriétaire
+avant tout code »). Je n'ai donc corrigé que les écarts de mise en page par rapport aux six maquettes normatives, et
+listé le reste sans le coder.
+
+| Page | Écarts par rapport à la proposition | Corrigé | Non codé (proposition non validée ou donnée) |
+|---|---|---|---|
+| Créations (liste) | Bouton « Nouvelle création » ; onglets Toutes / Pages / Documents / Visuels au lieu des listes de filtres ; grille de vignettes sur 3 colonnes ; mini-courbes des indicateurs | — | Tout : changement de design ou nouvelle fonction (courbes) |
+| Conversations | Pas d'en-tête agent « En ligne · Modèle » ; panneau latéral Activité / Tâches / Bibliothèque déjà présent | — | En-tête agent ; l'alerte « modèle indisponible » vient du compte de test sans modèle |
+| Décisions | Onglets de l'Accueil (Synthèse, Décisions…) au-dessus du titre ; cartes de décision avec Autoriser / Refuser ; raccourcis en liste | — | Onglets et mise en page des cartes (aucune décision dans le compte de test) |
+| Agenda | Pas de proposition Claude Design ; cohérent avec la DA (en-tête, indicateurs, cartes) | — | — |
+| Automatisations | **Titre décalé vers la droite et plus bas que les autres pages** (marge interne de 32 px) ; mini-courbes ; liste « Mes workflows » + aperçu du parcours | Oui : même marge haute et latérale que les pages normatives | Courbes, aperçu du parcours, « Dernières exécutions » |
+| Social Studio | **Titre poussé 50 px plus bas que sur les autres pages** (bandeau de 168 px aligné en bas) ; mini-courbes ; panneau « À valider » à côté du calendrier | Oui : titre en haut, même marge que les pages normatives | Courbes ; panneau « À valider » latéral |
+| Réglages | Pas de maquette ni de proposition | — | — |
+
+## Thème sombre
+
+Il n'existe aucune maquette sombre : j'ai comparé chaque page en sombre avec la même page en clair
+(`sombre/<page>-1320.png` et `-390.png`, toutes les pages). Les compositions, les bandeaux (version sombre du dessin),
+les pastilles d'état et les cartes arrondies sont identiques dans les deux thèmes. Le texte reste lisible et rien ne
+déborde. Je n'ai trouvé aucun écart propre au thème sombre, donc aucune correction n'était nécessaire. `check:contrast` réussit.
 
 ## Limites
 
-- Thème clair, desktop 1320 / 1440 et téléphone 390 vérifiés ; le thème sombre n'a pas été comparé (pas de maquette).
+- Thème clair : 1320 / 1440 / 390 px ; thème sombre : 1320 / 390 px, comparé au clair faute de maquette sombre.
 - Aucune mesure pixel contre les maquettes (données différentes).
 
 ## Vérifications exécutées (sur le code de ce lot)
