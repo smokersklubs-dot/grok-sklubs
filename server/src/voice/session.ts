@@ -135,8 +135,13 @@ export class VoiceSession {
   /** The user said something and the bot's answer to it has not finished being read out. */
   private awaitingReply = false;
   private partialTimer: ReturnType<typeof setInterval> | null = null;
-  private partialBusy = false;
+  private previewRequest?: AbortController;
   private utterance = 0;
+  // Owner STT can complete out of order. An earlier final may still be a Stop.
+  private readonly pendingFinals = new Set<number>();
+  private heldFinal?: { text: string; approval: PendingApproval | null };
+  private failedFinal = false;
+  private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
   bargeIns = 0;
   /** L154 timing: when the last request was posted, whether the bot's answer (or an acknowledgement) was heard since. */
@@ -176,6 +181,7 @@ export class VoiceSession {
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") {
         this.utterance++;
+        this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
         if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) this.bargeIn(!this.d.steerOnSpeech);
         this.startPartials();
@@ -189,6 +195,7 @@ export class VoiceSession {
 
   /** The user cut the bot off (by voice, or with the Interrupt button). */
   bargeIn(interrupt = true) {
+    if (interrupt) this.discardFinals();
     this.epoch++;
     this.bargeIns++;
     this.speech.interrupt();
@@ -200,6 +207,7 @@ export class VoiceSession {
 
   /** Discard microphone preroll and work awaiting STT. The transport handles the owner-only device stop. */
   stopTurn() {
+    this.discardFinals();
     this.stopPartials();
     this.detector = new Vad({ sampleRate: SAMPLE_RATE });
     this.approval = null;
@@ -211,35 +219,88 @@ export class VoiceSession {
 
   setMuted(on: boolean) {
     this.muted = on;
-    if (on) { this.utterance++; this.detector = new Vad({ sampleRate: SAMPLE_RATE }); this.stopPartials(); }
+    if (on) { this.discardFinals(); this.utterance++; this.detector = new Vad({ sampleRate: SAMPLE_RATE }); this.stopPartials(); }
   }
 
   private startPartials() {
     if (!this.d.partials || this.partialTimer) return;
     this.partialTimer = setInterval(() => {
-      if (this.partialBusy || !this.vad.isSpeaking) return;
+      if (this.previewRequest || this.pendingFinals.size || !this.vad.isSpeaking) return;
       const audio = this.vad.current();
       if (audio.length < SAMPLE_RATE * 0.8) return;
-      this.partialBusy = true;
+      const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
-      this.d.stt(wavOf(audio, SAMPLE_RATE)).then((text) => {
-        if (!text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
+      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
+        if (request.signal.aborted || !text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
         const partial = text.slice(-1024);
         this.json({ type: "partial", text: partial });
         this.d.onPartial?.(partial);
-      }, () => {}).finally(() => { this.partialBusy = false; });
+      }, () => {}).finally(() => { if (this.previewRequest === request) this.previewRequest = undefined; });
     }, 1000);
   }
-  private stopPartials() { if (this.partialTimer) clearInterval(this.partialTimer); this.partialTimer = null; }
+  private stopPartials() {
+    if (this.partialTimer) clearInterval(this.partialTimer);
+    this.partialTimer = null;
+    // Final transcription (including Stop) takes priority over a speculative local preview.
+    this.previewRequest?.abort();
+    this.previewRequest = undefined;
+  }
+
+  private discardFinals() {
+    this.pendingFinals.clear();
+    this.heldFinal = undefined;
+    this.failedFinal = false;
+    clearTimeout(this.finalDeadline);
+    this.finalDeadline = undefined;
+  }
+
+  private invalidOverlap() {
+    this.stopTurn();
+    this.json({ type: "error", message: "speech-to-text: overlapping speech could not be verified" });
+  }
 
   private async transcribe(audio: Int16Array) {
     const epoch = this.epoch, utterance = this.utterance, approval = this.approval;
     const current = () => !this.closed && !this.muted && epoch === this.epoch && utterance === this.utterance;
+    const owner = this.d.steerOnSpeech && !!this.d.onUserTranscript;
+    if (owner) {
+      // Match the realtime call's bound on unresolved earlier utterances.
+      if (this.pendingFinals.size > 8) { this.invalidOverlap(); return; }
+      if (this.pendingFinals.size) this.finalDeadline ??= setTimeout(() => this.invalidOverlap(), 12_000);
+      this.pendingFinals.add(utterance);
+    }
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); } catch (err) { if (current()) this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` }); return; }
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); }
+    catch (err) {
+      if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
+      else if (!current()) return;
+      this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` });
+    }
+    // Mute, close and explicit Stop retire the whole group, even after unmute.
+    if (owner && !this.pendingFinals.delete(utterance)) return;
     // Whisper's usual hallucinations on silence or noise are not words.
-    if (!text || /^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) return;
-    if (!current()) return;
+    if (/^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) text = "";
+    if (!owner) {
+      if (text && current()) this.acceptFinal(text, approval);
+      return;
+    }
+    // A confirmed Stop alone may preempt newer speech. Check access again via
+    // the same owner callback, without publishing any superseded transcript.
+    if (stopCommand(text)) {
+      if (current()) this.acceptFinal(text, approval);
+      else if (this.d.onUserTranscript?.(text)) this.stopTurn();
+      else this.discardFinals();
+      return;
+    }
+    if (!text && !current() && !this.failedFinal) { this.invalidOverlap(); return; }
+    if (text && current()) this.heldFinal = { text, approval };
+    if (this.pendingFinals.size) return;
+    const latest = !this.failedFinal && this.heldFinal;
+    this.discardFinals();
+    if (latest) this.acceptFinal(latest.text, latest.approval);
+  }
+
+  private acceptFinal(text: string, approval: PendingApproval | null) {
     this.transcript.push({ role: "user", text });
     this.json({ type: "final", text });
     if (this.d.onUserTranscript?.(text)) { this.stopTurn(); return; }
@@ -341,6 +402,7 @@ export class VoiceSession {
 
   close() {
     this.closed = true;
+    this.discardFinals();
     this.speech.close();
     this.stopPartials();
   }
@@ -540,7 +602,8 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
       else if (msg.type === "interrupt") { rt.bridge.stopTurn(); stopOwnerControl(); rt.cancelDelegations(); }
       else if (msg.type === "mute") {
         rtMuted = msg.on === true;
-        if (rtMuted) { rt.bridge.stopTurn(); rt.cancelDelegations(); clearPreview(); }
+        rt.bridge.setMuted(rtMuted);
+        if (rtMuted) { rt.cancelDelegations(); clearPreview(); }
       }
       else if (msg.type === "bye") { rt.close(); ws.close(1000, "bye"); }
       return;

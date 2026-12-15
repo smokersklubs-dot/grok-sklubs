@@ -396,3 +396,92 @@ test("realtime: a provider error cannot be followed by dispatch for that respons
   assert.deepEqual(delegated, ["new"]);
   b.close();
 });
+
+test("realtime: a delayed Stop from the preceding utterance blocks the next proposal in either order", () => {
+  for (const stopFirst of [true, false]) {
+    const { b, ev, start, done, delegated, client } = voiceTurn(true);
+    b.start();
+    for (const item_id of ["first", "next"]) {
+      ev("input_audio_buffer.speech_started", { item_id });
+      ev("input_audio_buffer.speech_stopped", { item_id });
+      start(item_id); done(item_id);
+    }
+    const final = (item_id: string, transcript: string) => ev("conversation.item.input_audio_transcription.completed", { item_id, transcript });
+    if (!stopFirst) final("next", "Do not post");
+    assert.deepEqual(delegated, []);
+    final("first", "Stop"); final("first", "Stop"); final("next", "Do not post");
+    assert.equal(client.filter(m => m.type === "final" && m.text === "Stop").length, 1);
+    assert.deepEqual(delegated, []);
+    ev("input_audio_buffer.speech_started", { item_id: "fresh" });
+    ev("input_audio_buffer.speech_stopped", { item_id: "fresh" });
+    final("fresh", "Fresh request"); start("fresh"); done("fresh");
+    assert.deepEqual(delegated, ["Fresh request"]);
+    b.close();
+  }
+});
+
+test("realtime: only the latest correction can pass after all earlier speech resolves", () => {
+  const { b, ev, start, done, delegated, client } = voiceTurn(true);
+  b.start();
+  for (const item_id of ["one", "two", "three"]) {
+    ev("input_audio_buffer.speech_started", { item_id });
+    ev("input_audio_buffer.speech_stopped", { item_id });
+  }
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "three", transcript: "Use the third" });
+  start("result"); done("result");
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "unknown", transcript: "Stop" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "two", transcript: "Use the second" });
+  assert.deepEqual(delegated, []);
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "one", transcript: "Use the first" });
+  assert.deepEqual(delegated, ["Use the third"]);
+  assert.deepEqual(client.filter(e => e.type === "final").map(e => e.text), ["Use the third"]);
+  b.close();
+});
+
+test("realtime: failed, interrupted or expired overlapping speech never releases a held tool", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const reason of ["failed", "interrupt", "timeout", "closed"]) {
+    const { b, ev, start, done, delegated, transcribed } = voiceTurn(true);
+    b.start();
+    for (const item_id of ["early", "later"]) {
+      ev("input_audio_buffer.speech_started", { item_id });
+      ev("input_audio_buffer.speech_stopped", { item_id });
+    }
+    start("later"); done("later");
+    ev("conversation.item.input_audio_transcription.completed", { item_id: "later", transcript: "Click here" });
+    if (reason === "failed") ev("conversation.item.input_audio_transcription.failed", { item_id: "early" });
+    if (reason === "interrupt") b.stopTurn();
+    if (reason === "timeout") t.mock.timers.tick(15000);
+    if (reason === "closed") b.close();
+    ev("conversation.item.input_audio_transcription.completed", { item_id: "early", transcript: "Stop" });
+    assert.deepEqual(delegated, []);
+    assert.ok(!transcribed.includes("Stop"));
+    b.close();
+  }
+});
+
+test("realtime: mute retires queued speech and ignores upstream VAD until the microphone is back", () => {
+  const { b, ev, start, done, delegated, client, outgoing, transcribed } = voiceTurn(true);
+  b.start();
+  ev("input_audio_buffer.speech_started", { item_id: "first" });
+  ev("input_audio_buffer.speech_started", { item_id: "second" });
+  b.setMuted(true);
+  b.onAudio(new Int16Array(320).fill(4000));
+  ev("input_audio_buffer.speech_started", { item_id: "muted" });
+  ev("input_audio_buffer.speech_stopped", { item_id: "muted" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "muted", transcript: "Stop" });
+  b.setMuted(false);
+  for (const item_id of ["first", "second", "muted"]) {
+    ev("input_audio_buffer.speech_started", { item_id });
+    ev("conversation.item.input_audio_transcription.completed", { item_id, transcript: "Stop" });
+  }
+  assert.equal(outgoing.some(m => m.type === "input_audio_buffer.append"), false);
+  assert.equal(client.filter(m => m.type === "vad").at(-1).speaking, false);
+  assert.deepEqual(transcribed, []);
+  ev("input_audio_buffer.speech_started", { item_id: "new" });
+  ev("input_audio_buffer.speech_stopped", { item_id: "new" });
+  ev("conversation.item.input_audio_transcription.completed", { item_id: "new", transcript: "Read" });
+  start("new"); done("new");
+  assert.deepEqual(delegated, ["Read"]);
+  b.close();
+});

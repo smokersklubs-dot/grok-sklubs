@@ -244,7 +244,13 @@ export class RealtimeBridge {
   private draining: { id: string | null } | null = null;
   private awaitingInput: { id: string | null; token: number; partial: string; terminal?: boolean; dispatch?: () => void } | null = null;
   private readonly transcripts = new Set<string>();
+  // Earlier utterances can veto the latest proposal with Stop, never issue a command.
+  // Retain only their item IDs and at most one current dispatch, scoped to this call.
+  private readonly earlier = new Set<string>();
+  private held?: () => void;
+  private deadline?: ReturnType<typeof setTimeout>;
   private confirmedWords = "";
+  private muted = false;
   private started = false;
   private preOpen: Int16Array[] = [];
   private preOpenSamples = 0;
@@ -321,6 +327,10 @@ export class RealtimeBridge {
   private dispatch(calls: FunctionRequest[], token: number) {
     if (!calls.length || this.closed || !this.fence.canSpeak(token)) return;
     if (this.d.requireUserSpeech && !this.confirmedWords) return;
+    if (this.earlier.size) {
+      this.held ??= () => this.dispatch(calls, token);
+      return;
+    }
     const words = this.confirmedWords;
     this.confirmedWords = "";
     const pending = calls.filter((c) => !this.handledCalls.has(c.call_id));
@@ -352,7 +362,7 @@ export class RealtimeBridge {
 
   /** Microphone audio from the browser (16 kHz PCM). */
   onAudio(pcm: Int16Array) {
-    if (this.closed || !pcm.length) return;
+    if (this.closed || this.muted || !pcm.length) return;
     // The local WebSocket may be ready before the upstream handshake. Keep at most one second, in memory.
     if (!this.started) {
       if (this.preOpenSamples + pcm.length <= RATE_IN) { this.preOpen.push(pcm.slice()); this.preOpenSamples += pcm.length; }
@@ -364,8 +374,29 @@ export class RealtimeBridge {
 
   played(id: number) { this.unplayed.delete(id); }
 
+  setMuted(on: boolean) {
+    if (this.closed || this.muted === on) return;
+    this.muted = on;
+    if (on) this.stopTurn();
+  }
+
+  private clearOverlap() {
+    this.earlier.clear();
+    this.held = undefined;
+    clearTimeout(this.deadline);
+    this.deadline = undefined;
+  }
+
+  /** Do not turn a missing or ambiguous transcript into permission to act. */
+  private invalidOverlap() {
+    this.stopTurn();
+    this.json({ type: "error", message: "realtime: overlapping speech could not be verified" });
+  }
+
   /** The Interrupt button, or the user speaking. */
-  bargeIn() {
+  bargeIn(newSpeech = false) {
+    if (!newSpeech) this.clearOverlap();
+    this.held = undefined;
     this.pending = [];
     this.pendingSamples = 0;
     this.caption = "";
@@ -388,6 +419,7 @@ export class RealtimeBridge {
   stopTurn() {
     this.fence.stop(this.currentResponse, this.responding);
     this.bargeIn();
+    this.json({ type: "vad", speaking: false });
     if (this.provider === "openai") this.up_({ type: "input_audio_buffer.clear" });
   }
 
@@ -423,24 +455,36 @@ export class RealtimeBridge {
     const responseId = typeof e?.response_id === "string" ? e.response_id : typeof e?.response?.id === "string" ? e.response.id : null;
     if (typeof e.response_id === "string" && typeof e.response?.id === "string" && e.response_id !== e.response.id) return;
     const inputId = typeof e.item_id === "string" && e.item_id ? e.item_id : null;
+    // Audio events already travelling from the provider cannot rearm a muted
+    // call. Keep processing terminal response events for usage accounting.
+    if (this.muted && (e.type.startsWith("input_audio_buffer.") || e.type.startsWith("conversation.item.input_audio_transcription."))) {
+      if (inputId) this.transcripts.add(inputId);
+      return;
+    }
     if (e.type.startsWith("response.") && e.type !== "response.done" && e.type !== "response.created" &&
       (!this.responding || !this.fence.belongs(responseId, this.currentResponse) || (responseId === null && this.provider === "openai" && this.currentResponse !== null))) return;
     switch (e?.type) {
       case "input_audio_buffer.speech_started":
         if (inputId && (this.transcripts.has(inputId) || this.awaitingInput?.id === inputId)) break;
+        if (this.d.requireUserSpeech && this.awaitingInput) {
+          if (!this.awaitingInput.id || this.earlier.size >= 8) { this.invalidOverlap(); break; }
+          this.earlier.add(this.awaitingInput.id);
+          this.deadline ??= setTimeout(() => this.invalidOverlap(), 12_000);
+        }
         this.fence.beginSpeech();
         this.json({ type: "vad", speaking: true });
-        this.bargeIn();
+        this.bargeIn(true);
         this.awaitingInput = { id: inputId, token: this.fence.token(), partial: "" };
         break;
       case "input_audio_buffer.speech_stopped":
+        if (inputId && this.earlier.has(inputId)) break;
         if (inputId && this.awaitingInput?.id && inputId !== this.awaitingInput.id) break;
         if (inputId && this.awaitingInput) this.awaitingInput.id = inputId;
         this.fence.endSpeech();
         this.json({ type: "vad", speaking: false });
         break;
       case "response.created":
-        if (!this.fence.canDelegate() || this.awaitingInput?.terminal) { this.fence.retire(responseId); break; }
+        if (!this.fence.canDelegate() || this.awaitingInput?.terminal || this.held) { this.fence.retire(responseId); break; }
         if (this.responding || !this.fence.allows(responseId)) break;
         this.responding = true;
         this.currentResponse = responseId;
@@ -488,9 +532,24 @@ export class RealtimeBridge {
         break;
       }
       case "conversation.item.input_audio_transcription.failed":
+        if (inputId && this.earlier.has(inputId)) { this.invalidOverlap(); break; }
         if (this.awaitingInput && (!this.awaitingInput.id || this.awaitingInput.id === inputId)) this.stopTurn();
         break;
       case "conversation.item.input_audio_transcription.completed": {
+        if (inputId && this.earlier.delete(inputId)) {
+          const text = typeof e.transcript === "string" ? e.transcript.trim() : "";
+          if (!text) { this.invalidOverlap(); break; }
+          if (this.d.onUserTranscript?.(text)) {
+            this.json({ type: "final", text });
+            this.transcript.push({ role: "user", text });
+            this.stopTurn();
+          } else if (!this.earlier.size) {
+            const resume = this.held;
+            this.clearOverlap();
+            resume?.();
+          }
+          break;
+        }
         if (!this.fence.allows() || (inputId && this.transcripts.has(inputId))) break;
         if (inputId) this.transcripts.add(inputId);
         const waiting = this.awaitingInput;
@@ -570,6 +629,7 @@ export class RealtimeBridge {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.clearOverlap();
     this.staged.clear(); this.preOpen = []; this.awaitingInput = null; this.pending = []; this.confirmedWords = "";
     try { this.d.upstream.close(); } catch { /* already closed */ }
   }
