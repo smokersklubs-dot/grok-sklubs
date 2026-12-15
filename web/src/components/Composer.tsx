@@ -394,6 +394,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     else if (dictation.state === "recording") dictation.stop();
   };
 
+  const coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const micLabel = !canRecognize() && !canRecord()
     ? t("composer.micUnsupported")
     : dictation.state === "recording"
@@ -627,21 +628,37 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           type="button"
           className={`icon-btn composer-mic is-${dictation.state}`}
           aria-label={micLabel}
-          title={`${micLabel} · ${t("composer.pttHint")}`}
+          title={`${micLabel} · ${t(coarsePointer ? "composer.pttHintMobile" : "composer.pttHint")}`}
           aria-pressed={dictation.state === "recording"}
           disabled={dictation.state === "transcribing" || inCall}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const wasIdle = dictation.state === "idle";
-            pressStarted.current = { at: Date.now(), started: wasIdle };
-            if (wasIdle) dictation.start();
+            const touch = e.pointerType === "touch" || e.pointerType === "pen";
+            pressStarted.current = { at: Date.now(), started: wasIdle, touch } as typeof pressStarted.current;
+            if (wasIdle) {
+              dictation.start();
+              if (touch) { try { navigator.vibrate?.(10); } catch { /* no vibration API */ } }
+            }
           }}
           onPointerUp={() => {
-            const p = pressStarted.current;
+            const p = pressStarted.current as ({ at: number; started: boolean; touch?: boolean } | null);
             pressStarted.current = null;
             if (!p) return;
+            // Mobile push-to-talk: releasing the finger always stops (no tap-to-toggle latch).
+            if (p.touch) { if (p.started) { dictation.stop(); try { navigator.vibrate?.(10); } catch { /* no vibration API */ } } return; }
             if (!p.started || Date.now() - p.at > 500) dictation.stop();
           }}
+          onPointerCancel={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            pressStarted.current = null;
+            if (p?.touch && p.started) dictation.stop();
+          }}
+          onPointerLeave={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            if (p?.touch && p.started) { pressStarted.current = null; dictation.stop(); }
+          }}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();

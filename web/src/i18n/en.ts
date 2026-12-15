@@ -1703,6 +1703,7 @@ export const en = {
   "composer.voiceUnsupported": "Voice chat isn't supported in this browser",
   "composer.micFailed": "Couldn't start the microphone.",
   "composer.pttHint": "Hold Right Ctrl to talk",
+  "composer.pttHintMobile": "Hold to talk, release to send",
   "composer.micUnsupported": "Dictation isn't supported in this browser",
   "composer.micStop": "Stop dictating (Esc cancels)",
   "composer.micTranscribing": "Transcribing…",
