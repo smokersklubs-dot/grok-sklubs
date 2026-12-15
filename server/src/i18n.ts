@@ -9,6 +9,8 @@ const FR: Record<string, string> = {
   "7-day window": "fenêtre de 7 jours",
   "{provider} account {account}: {threshold}% of the {window} reached.": "Compte {provider} {account} : seuil de {threshold} % atteint sur la {window}.",
   "Invalid action.": "Action invalide.",
+  "Give the seven days, Monday first.": "Donne les sept jours, en commençant par le lundi.",
+  "Unknown time zone.": "Fuseau horaire inconnu.",
   "Task unavailable.": "Tâche indisponible.",
   "Invalid text.": "Texte invalide.",
   "Project unavailable.": "Projet indisponible.",

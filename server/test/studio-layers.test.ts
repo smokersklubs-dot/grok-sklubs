@@ -68,7 +68,7 @@ test("markers, animation steps and switched-off layers survive validation; off l
   const muted = {...clip,id:"quiet",off:true};
   const edited = {...story,markers:[.5,1.5],clips:[logo,muted]};
   const kept = storyFor("layers-owner",edited);
-  assert.deepEqual(kept?.markers,[.5,1.5]);
+  assert.deepEqual(kept?.markers,[{t:.5},{t:1.5}],"plain numbers are stored in their object form (cleanMarkers)");
   assert.deepEqual(kept?.clips?.[0]?.keys,logo.keys);
   assert.equal(kept?.clips?.[1]?.off,true);
   assert.deepEqual(playable(kept!).clips?.map(c=>c.id),["logo"]);
