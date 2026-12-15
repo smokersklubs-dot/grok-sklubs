@@ -164,6 +164,19 @@ test("sign-up: the owner needs no plan; customers must accept the terms and star
   assert.equal(plans.trialDays, 14);
 });
 
+test("commercial provider discovery is operator-only and never grants execution", async () => {
+  const catalog = await owner("GET", "/admin/provider-catalog");
+  assert.equal(catalog.status, 200);
+  assert.ok(catalog.json.suppliers.length >= 100);
+  assert.equal(catalog.json.executionAuthorized, false);
+  const args = { supplierMicros: 1000000, fixedMicros: 0, reserveBps: 500, marginBps: 3500, paymentFeeBps: 500 };
+  assert.equal((await owner("POST", "/admin/provider-catalog/price-preview", args)).json.executionAuthorized, false);
+  assert.equal((await owner("POST", "/admin/provider-catalog/price-preview", {})).status, 400);
+  assert.equal((await free("GET", "/admin/provider-catalog")).status, 404);
+  assert.equal((await free("POST", "/admin/provider-catalog/price-preview", args)).status, 404);
+  assert.equal((await other("GET", "/admin/provider-catalog")).status, 401);
+});
+
 test("a plan invitation: opens closed sign-ups, fixes the plan, is bound to its address and works once", async () => {
   const made = await owner("POST", "/admin/invites", { planId: "byok", email: "byok@example.com", days: 7 });
   assert.equal(made.status, 200, made.text);
