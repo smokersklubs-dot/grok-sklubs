@@ -54,7 +54,7 @@ test("environment defaults, bounds and constant configuration errors", async (t)
   assert.throws(() => readContaboPilotConfig({ CONTABO_PILOT_TOKEN: "" }), errorIs("pilot_not_configured", 503));
   for (const [label, variable, values] of [
     ["port", "CONTABO_PILOT_PORT", ["", "0", "65536", "-1", "1.5", "1e3", " 18080", "18080\n", "sensitive-upstream"]],
-    ["timeout", "CONTABO_PILOT_TIMEOUT_MS", ["", "999", "900001", "Infinity", "1000\n"]],
+    ["timeout", "CONTABO_PILOT_TIMEOUT_MS", ["", "999", "21600001", "Infinity", "1000\n"]],
     ["token", "CONTABO_PILOT_TOKEN", ["x".repeat(31), "x".repeat(513), TOKEN + "\n", TOKEN + "\r", TOKEN + " ", TOKEN + "\t", TOKEN + "é", TOKEN + "\u007f"]],
   ] as const) {
     await t.test(label, () => {
