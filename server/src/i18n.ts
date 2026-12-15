@@ -164,6 +164,13 @@ const FR: Record<string, string> = {
   "Unknown IANA timezone.": "Fuseau horaire IANA inconnu.",
   "Unsupported personal plan field.": "Champ de plan personnel non pris en charge.",
   "A member conversation cannot change the owner's personal plans.": "Une conversation de membre ne peut pas modifier les plans personnels du propriétaire.",
+  "Mission '{name}': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions.": "Mission « {name} » : échéance atteinte. Aucun nouveau cycle ne sera lancé. Consulte le dernier bilan et les actions non confirmées.",
+  "Mission '{name}': conversation reset. No new cycles will start.": "Mission « {name} » : discussion réinitialisée. Aucun nouveau cycle ne sera lancé.",
+  "Recorded offers (reported observations; recheck price and availability):": "Bilan des offres enregistrées (observations déclarées, disponibilité et prix à revérifier) :",
+  "More groups in the ledger.": "Autres groupes dans le registre.",
+  "currency minor units": "unités monétaires mineures",
+  "historical low ": "minimum historique ",
+  "best last-observed price ": "meilleur dernier prix observé ",
   // Goal mode (agent/goals.ts).
   "Goal: {objective}": "Objectif : {objective}", "replaced by a new goal": "remplacé par un nouvel objectif", "the conversation was reset": "la conversation a été remise à zéro",
   "the last round failed: {detail}": "le dernier tour a échoué : {detail}", "this month's budget is used up": "le budget du mois est épuisé",

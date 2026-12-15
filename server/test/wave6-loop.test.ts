@@ -520,7 +520,7 @@ test("continuing mission ledger deduplicates leads, retains opt-outs and separat
   const priced=readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR");
   assert.equal(priced.bestLatest?.price_minor,52500);
   assert.equal(priced.historicalLow?.best_minor,48900);
-  const digest=missionFinalDigest(r.id,b.generation,true);
+  const digest=missionFinalDigest(r.id,b.generation,"fr");
   assert.match(digest,/48900/);
   assert.match(digest,/52500/);
   assert.match(digest,/disponibilité et prix à revérifier/);

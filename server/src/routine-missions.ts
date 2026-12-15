@@ -4,6 +4,8 @@ import { bots, rows, users, type BotRecord } from "./store.js";
 import { emit } from "./bus.js";
 import type { BuiltinTool } from "./agent/tools.js";
 import { scrubHandoff } from "./agent/handoffscrub.js";
+import { tr } from "./i18n.js";
+import type { Locale } from "./clientshared/locales.js";
 import type { Trigger } from "./agent/turn-request.js";
 import { isEngineRef } from "./agent/engine.js";
 
@@ -52,12 +54,12 @@ export function missionAdmission(r: RoutineRecord, at = Date.now()): boolean {
     const changed = q.run("UPDATE routines SET enabled=0,paused_reason=? WHERE id=? AND enabled=1",
       expired ? "Mission deadline reached — no new cycles." : "Mission conversation reset — review before restarting.", r.id).changes;
     if (changed && bot) {
-      const fr=users.localeOf(bot.userId)==="fr";
+      const locale=users.localeOf(bot.userId);
       // After a reset, do not expose checkpoint data from the old generation.
-      const digest=expired&&!reset?missionFinalDigest(r.id,m.generation,fr):"";
-      rows.append(bot, { kind:"notice", tone:"info", text: expired
-        ? (fr?"Mission « "+r.name+" » : échéance atteinte. Aucun nouveau cycle ne sera lancé. Consulte le dernier bilan et les actions non confirmées.":"Mission '"+r.name+"': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions.")+digest
-        : fr?"Mission « "+r.name+" » : discussion réinitialisée. Aucun nouveau cycle ne sera lancé.":"Mission '"+r.name+"': conversation reset. No new cycles will start." });
+      const digest=expired&&!reset?missionFinalDigest(r.id,m.generation,locale):"";
+      rows.append(bot, { kind:"notice", tone:"info", text: (expired
+        ? tr(locale, "Mission '{name}': deadline reached. No new cycles will start. Check the latest report and unconfirmed actions.", { name: r.name })
+        : tr(locale, "Mission '{name}': conversation reset. No new cycles will start.", { name: r.name }))+digest });
       emit(bot.userId,{type:"routines",botId:bot.id});
     }
     return false;
@@ -158,17 +160,17 @@ function bestFor(id:string,generation:number,comparison:string,currency:string) 
   };
 }
 /** Summary of observed prices at the deadline, not a quote or a booking. */
-export function missionFinalDigest(id:string,generation:number,fr:boolean):string {
+export function missionFinalDigest(id:string,generation:number,locale:Locale):string {
   const groups=q.all<{comparison:string;currency:string}>("SELECT DISTINCT comparison,currency FROM routine_mission_records WHERE routine_id=? AND generation=? AND kind='offer' ORDER BY comparison,currency LIMIT 6",id,generation);
   if(!groups.length)return "";
   const lines=groups.slice(0,5).map(g=>{
     const best=bestFor(id,generation,g.comparison,g.currency);
     const low=best.historicalLow, latest=best.bestLatest;
-    return "- "+g.comparison+" ("+g.currency+", "+(fr?"unités monétaires mineures":"currency minor units")+") : "+
-      (fr?"minimum historique ":"historical low ")+(low?low.best_minor+" @ "+new Date(low.best_at).toISOString():"—")+" ; "+
-      (fr?"meilleur dernier prix observé ":"best last-observed price ")+(latest?latest.price_minor+" @ "+new Date(latest.observed_at).toISOString():"—");
+    return "- "+g.comparison+" ("+g.currency+", "+tr(locale, "currency minor units")+") : "+
+      tr(locale, "historical low ")+(low?low.best_minor+" @ "+new Date(low.best_at).toISOString():"—")+" ; "+
+      tr(locale, "best last-observed price ")+(latest?latest.price_minor+" @ "+new Date(latest.observed_at).toISOString():"—");
   });
-  return "\n"+(fr?"Bilan des offres enregistrées (observations déclarées, disponibilité et prix à revérifier) :":"Recorded offers (reported observations; recheck price and availability):")+"\n"+lines.join("\n")+(groups.length>5?"\n"+(fr?"Autres groupes dans le registre.":"More groups in the ledger."):"");
+  return "\n"+tr(locale, "Recorded offers (reported observations; recheck price and availability):")+"\n"+lines.join("\n")+(groups.length>5?"\n"+tr(locale, "More groups in the ledger."):"");
 }
 export function recordMissionItem(botId:string,generation:number,runId:string,a:Record<string,unknown>,at=Date.now()) {
   const key=stableKey(a.key),kind=a.kind,state=a.state;
