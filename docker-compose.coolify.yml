@@ -5,6 +5,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      # Coolify doit rendre SOURCE_COMMIT disponible pendant le build (voir docs/RECETTE.md).
+      # Le passage explicite sert aussi à Docker Compose hors Coolify ; aucune clé n'entre dans l'image.
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Voir docs/DEPLOIEMENT.md.
     mem_limit: "${SKLUBOT_MEM_LIMIT:-3g}"
@@ -25,6 +29,11 @@ services:
       # Clé de données dédiée (facultative) qui scelle les secrets (coffre, connexions, sauvegardes, double authentification).
       # Vide : clé dérivée de SESSION_SECRET, comme avant. Format et rotation : docs/DEPLOIEMENT.md, « Clé de données ».
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
+      # Coffre privé des animations originales : lecture côté serveur seulement, jamais au build ni au proxy Docker.
+      # Compte/jeton vides : secours R2 désactivé. Utiliser un jeton de lecture limité au bucket existant.
+      COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       # Code à donner pour créer le premier compte. Mets une valeur au hasard avant la première mise en ligne.
       SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
       # Derrière le proxy de Coolify : l'adresse du visiteur est la dernière entrée de X-Forwarded-For.
@@ -78,6 +87,8 @@ services:
       PADDLE_WEBHOOK_SECRET: "${SKLUBOT_PADDLE_WEBHOOK_SECRET:-}"
       PADDLE_CLIENT_TOKEN: "${SKLUBOT_PADDLE_CLIENT_TOKEN:-}"
       PADDLE_PRODUCT_ID: "${SKLUBOT_PADDLE_PRODUCT_ID:-}"
+      PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
+      PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       SIGNUP_PER_IP: "${SKLUBOT_SIGNUP_PER_IP:-}"
       SIGNUP_GLOBAL: "${SKLUBOT_SIGNUP_GLOBAL:-}"
       DISPOSABLE_EMAIL_BLOCK: "${SKLUBOT_DISPOSABLE_EMAIL_BLOCK:-}"
@@ -202,6 +213,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     command: ["node", "server/dist/dockerproxy.js"]
     restart: unless-stopped
     mem_limit: "${SKLUBOT_PROXY_MEM_LIMIT:-192m}" # L95

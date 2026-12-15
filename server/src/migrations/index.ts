@@ -50,7 +50,7 @@ import { unifiedSocialSchema } from "./046-unified-social-schema.js";
 import { unifiedDesignSchema } from "./047-unified-design-schema.js";
 import { missionsCreations } from "./048-missions-creations.js";
 import { nativePushSchema } from "./049-native-push.js";
-import { paddleSubscriptionsSchema } from "./050-paddle-subscriptions.js";
+import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
 import { unifiedCreativeSchema, assertCompleteCreativeSchema, assertCreativeCopyLineage, unifiedCurrentCreativeSchema, assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 
 /**
@@ -115,7 +115,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 47, name: "unified-design-schema", up: unifiedDesignSchema },
   { version: 48, name: "missions-creations", up: missionsCreations },
   { version: 49, name: "native-push", up: nativePushSchema },
-  { version: 50, name: "paddle-subscriptions", up: paddleSubscriptionsSchema },
+  { version: 50, name: "paddle-subscriptions", up: paddleSubscriptions },
 ];
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 

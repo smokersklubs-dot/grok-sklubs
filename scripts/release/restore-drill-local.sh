@@ -132,7 +132,8 @@ if ! node "$DD" compare "$W/avant.json" "$W/restaure-froid.json" 2>&1 | sed 's/^
   drill_fail "Les données restaurées à froid diffèrent de la sauvegarde"
 fi
 say "Comparaison avant / après démarrage et connexions :"
-if ! node "$DD" compare "$W/avant.json" "$W/apres.json" --allow sessions,audit,known_devices,notify_log,sign_in_alerts 2>&1 | sed 's/^/  /' | tee -a "$REPORT"; then
+# /api/health n'autorise que monitor.probe.at à varier ici ; la comparaison à froid ci-dessus reste stricte.
+if ! node "$DD" compare "$W/avant.json" "$W/apres.json" --allow sessions,audit,known_devices,notify_log,sign_in_alerts --allow-health-probe-time 2>&1 | sed 's/^/  /' | tee -a "$REPORT"; then
   drill_fail "Les données restaurées après reconnexion présentent un écart non autorisé"
 fi
 for v in "${!HOMES[@]}"; do

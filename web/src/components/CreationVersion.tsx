@@ -5,6 +5,7 @@ import { renderMarkdown } from "../lib/markdown";
 import { fileDownload, fileShape, fileSource, fileText } from "../lib/missionView";
 import { fileSize } from "../lib/format";
 import { getCreationVersion } from "../lib/workApi";
+import type { CanvixInput } from "../lib/creative-graphics/persistence";
 import type { CreationVersion, VersionFile } from "../types";
 import { Icon } from "./Icon";
 import { CanvixEditor } from "./CanvixEditor";
@@ -33,18 +34,19 @@ export function CreationVersionView({ creationId, botId, versionId }: { creation
   if (!version.files.length) return <p className="muted">{t("creation.version.noFiles")}</p>;
   return (
     <ul className="version-files">
-      {version.files.map((f, i) => <li key={`${f.kind}:${f.path}:${i}`}><VersionFileView botId={botId} creationId={creationId} versionId={version.id} f={f} onSaved={() => setReloadKey((k) => k + 1)} /></li>)}
+      {version.files.map((f, i) => <li key={`${f.kind}:${f.path}:${i}`}><VersionFileView botId={botId} creationId={creationId} versionId={version.id} f={f} files={version.files} onSaved={() => setReloadKey((k) => k + 1)} /></li>)}
     </ul>
   );
 }
 
-export function VersionFileView({ botId, creationId, versionId, f, onSaved }: { botId: string; creationId: string; versionId?: string; f: VersionFile; onSaved?: () => void }) {
+export function VersionFileView({ botId, creationId, versionId, f, files = [f], onSaved }: { botId: string; creationId: string; versionId?: string; f: VersionFile; files?: VersionFile[]; onSaved?: () => void }) {
   const t = useT();
   const shape = fileShape(f);
   const src = fileSource(botId, creationId, f);
   const download = fileDownload(botId, f);
   const gone = f.available === false;
-  const [canvixOpen, setCanvixOpen] = useState(false);
+  // Freeze the opened version. A live creation update must not replace an unsaved Canvix draft.
+  const [canvixInput, setCanvixInput] = useState<CanvixInput | null>(null);
   return (
     <figure className={`version-file is-${shape}${gone ? " is-gone" : ""}`}>
       <figcaption className="version-file-head">
@@ -54,7 +56,7 @@ export function VersionFileView({ botId, creationId, versionId, f, onSaved }: { 
         {gone ? <span className="status-chip is-danger"><Icon name="alert" size={13} />{t("creation.file.gone")}</span>
           : <span className="status-chip is-ok"><Icon name="check" size={13} />{t("creation.file.available")}</span>}
         {download && !gone && <a className="btn btn-small btn-ghost" href={download} download><Icon name="download" size={14} />{t("creation.file.download")}</a>}
-        {shape === "image" && src && !gone && <button type="button" className="btn btn-small btn-ghost" onClick={() => setCanvixOpen(true)}><Icon name="image" size={14} />{t("canvix.open")}</button>}
+        {shape === "image" && src && !gone && versionId && <button type="button" className="btn btn-small btn-ghost" onClick={() => setCanvixInput({ imageUrl: src, preview: f, files, baseVersionId: versionId })}><Icon name="image" size={14} />{t("canvix.open")}</button>}
       </figcaption>
       {gone ? <p className="muted">{t("creation.file.goneText")}</p> : shape === "text" ? <VersionText botId={botId} f={f} /> : src && (
         shape === "image" ? <img className="version-media" src={src} alt={f.name || f.path} loading="lazy" decoding="async" />
@@ -63,7 +65,7 @@ export function VersionFileView({ botId, creationId, versionId, f, onSaved }: { 
         : shape === "page" ? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
         : null
       )}
-      {canvixOpen && src && <CanvixEditor imageUrl={src} title={f.name || f.path} botId={botId} creationId={creationId} baseVersionId={versionId ?? null} onClose={() => setCanvixOpen(false)} onSaved={onSaved} />}
+      {canvixInput && <CanvixEditor input={canvixInput} title={canvixInput.preview.name || canvixInput.preview.path} botId={botId} creationId={creationId} onClose={() => setCanvixInput(null)} onSaved={onSaved} />}
     </figure>
   );
 }

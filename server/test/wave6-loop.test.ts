@@ -524,6 +524,10 @@ test("continuing mission ledger deduplicates leads, retains opt-outs and separat
   assert.match(digest,/48900/);
   assert.match(digest,/52500/);
   assert.match(digest,/disponibilité et prix à revérifier/);
+  const englishDigest=missionFinalDigest(r.id,b.generation,"en");
+  assert.match(englishDigest,/Recorded offers \(reported observations; recheck price and availability\)/);
+  assert.match(englishDigest,/historical low 48900/);
+  assert.match(englishDigest,/best last-observed price 52500/);
   write({...offer,key:"flight-b",state:"unavailable"});
   assert.equal(readMissionRecords(b.id,b.generation,r.id,"offer",undefined,offer.comparison,"EUR").bestLatest?.price_minor,78000);
   assert.throws(()=>write({...offer,key:"flight-a",currency:"USD",price_minor:30000}));

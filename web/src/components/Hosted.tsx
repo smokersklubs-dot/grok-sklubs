@@ -5,6 +5,7 @@
  */
 import { AdminCapsEditor } from "./UsageCaps";
 import { CreditsSection } from "./Credits";
+import { SubscriptionPayments } from "./SubscriptionPayments";
 import { AdminRevokeSessions } from "./TwoFactor";
 import { OpenRouterSignInButton } from "./OpenRouterConnect"; // the « part gratuite » card
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -194,6 +195,10 @@ export function HostedLinks({ className = "signin-links" }: { className?: string
 /* ---------- Mon abonnement ---------- */
 
 export function SubscriptionSection({ title }: { title: string }) {
+  const accountId = useStore(s => s.user?.id);
+  return accountId ? <AccountSubscriptionSection key={accountId} accountId={accountId} title={title} /> : null;
+}
+function AccountSubscriptionSection({ title, accountId }: { title: string; accountId: string }) {
   const h = useH();
   const loc = useLoc();
   const tick = useStore((s) => s.usageTick);
@@ -201,10 +206,11 @@ export function SubscriptionSection({ title }: { title: string }) {
   const [view, setView] = useState<HostedAccountView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    let dead = false;
-    api<HostedAccountView>("GET", "/billing").then((v) => !dead && setView(v), (e) => !dead && setError(errText(e)));
-    return () => { dead = true; };
-  }, [tick]);
+    const controller = new AbortController();
+    api<HostedAccountView>("GET", "/billing", undefined, controller.signal, accountId)
+      .then(v => { if (!controller.signal.aborted) setView(v); }, e => { if (!controller.signal.aborted) setError(errText(e)); });
+    return () => controller.abort();
+  }, [tick, accountId]);
   return (
     <>
       <h2>{title}</h2>
@@ -254,6 +260,7 @@ function CustomerView({ view }: { view: HostedAccountView }) {
         </div>
       </div>
 
+      <SubscriptionPayments plans={view.plans} />
       <h3 className="pane-heading">{h("budgetTitle", { month: view.month })}</h3>
       {byok ? <p className="muted small">{h("byokBudget")}</p> : (
         <>

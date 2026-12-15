@@ -53,6 +53,15 @@ export function assertNativeMigrationLineage(db: DatabaseSync, version: number):
     // Refuse rather than skip the canonical V48 or silently restamp an unknown schema.
     throw new Error(`Database schema lineage mismatch at version ${version}: native push table already present before canonical V49. Use a reviewed offline copy; no database changes were made.`);
   }
+  if (version >= 50) {
+    column("subscriptions", "operator_hold");
+    for (const [name, fields] of Object.entries({
+      paddle_subscription_checkouts: ["id","user_id","plan_id","amount_minor","environment","product_id","transaction_id","checkout_url","state","created_at","updated_at"],
+      paddle_subscriptions: ["id","user_id","checkout_id","customer_id","status","event_at","event_id","period_end","cancel_at"],
+    })) { table(name); for (const field of fields) column(name, field); }
+    for (const [type, name] of [["index", "paddle_subscription_checkout_pending"], ["trigger", "paddle_subscription_account_delete"]])
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type=? AND name=?").get(type, name)) missing.push(name);
+  }
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
   assertMissionSchema(db, version >= 45);
 }

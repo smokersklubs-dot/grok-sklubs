@@ -17,7 +17,7 @@
     "directory": "companion"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
     "start": "electron .",
@@ -40,9 +40,15 @@
   },
   "devDependencies": {
     "@types/node": "22.20.4",
+    "@types/ws": "8.18.2",
     "electron": "45.2.0",
-    "electron-builder": "26.18.1",
+    "electron-builder": "27.0.0-alpha.17",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "13.2.0"
+    }
   },
   "desktopName": "sklubot.desktop",
   "build": {
@@ -53,16 +59,22 @@
       "output": "dist",
       "buildResources": "build"
     },
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "package.json",
-      "!**/*.map"
-    ],
-    "asarUnpack": [
-      "node_modules/@jitsi/robotjs/**"
-    ],
-    "npmRebuild": false,
+    "fileOptions": {
+      "files": [
+        "src/**/*",
+        "assets/**/*",
+        "package.json",
+        "!**/*.map"
+      ]
+    },
+    "asar": {
+      "unpack": [
+        "node_modules/@jitsi/robotjs/**"
+      ]
+    },
+    "nativeModules": {
+      "npmRebuild": false
+    },
     "protocols": [
       {
         "name": "Sklubot",
@@ -155,10 +167,11 @@
       ],
       "category": "public.app-category.productivity",
       "icon": "build/icon.icns",
-      "hardenedRuntime": true,
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist",
-      "notarize": true,
+      "sign": {
+        "hardenedRuntime": true,
+        "entitlements": "build/entitlements.mac.plist",
+        "entitlementsInherit": "build/entitlements.mac.plist"
+      },
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Sklubot utilise le micro pour parler à tes bots (mode vocal)."
       }
@@ -166,6 +179,6 @@
     "dmg": {
       "title": "Sklubot"
     },
-    "publish": []
+    "publish": null
   }
 }
