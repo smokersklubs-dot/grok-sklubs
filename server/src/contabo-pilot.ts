@@ -52,7 +52,7 @@ export function validateConfig(config: PilotConfig): PilotConfig {
   if (!isRecord(config)) throw new ContaboPilotError("pilot_configuration_invalid");
   const { port, token, timeoutMs } = config;
   const host = config.host ?? "127.0.0.1";
-  if (typeof host !== "string" || !HOST_RE.test(host) || !integerIn(port, 1, 65535) || !integerIn(timeoutMs, 1000, 900000) ||
+  if (typeof host !== "string" || !HOST_RE.test(host) || !integerIn(port, 1, 65535) || !integerIn(timeoutMs, 1000, 21600000) ||
       typeof token !== "string" || token.length < 32 || token.length > 512 || /[^!-~]/.test(token)) {
     throw new ContaboPilotError("pilot_configuration_invalid");
   }
@@ -67,7 +67,7 @@ export function readContaboPilotConfig(env: Record<string, string | undefined> =
     token,
     port: configNumber(env.CONTABO_PILOT_PORT, 18080, 1, 65535),
     ...(env.CONTABO_PILOT_HOST === undefined ? {} : { host: env.CONTABO_PILOT_HOST }),
-    timeoutMs: configNumber(env.CONTABO_PILOT_TIMEOUT_MS, 120000, 1000, 900000),
+    timeoutMs: configNumber(env.CONTABO_PILOT_TIMEOUT_MS, 120000, 1000, 21600000),
   });
 }
 
