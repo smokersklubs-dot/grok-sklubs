@@ -713,6 +713,7 @@ export const de: PartialDict = {
   "composer.endCall": "Sprachchat beenden",
   "composer.voiceUnsupported": "Sprachchat wird in diesem Browser nicht unterstützt",
   "composer.micFailed": "Das Mikrofon konnte nicht gestartet werden.",
+  "composer.pttHint": "Rechte Strg-Taste halten zum Sprechen",
   "composer.micUnsupported": "Diktieren wird in diesem Browser nicht unterstützt",
   "composer.micStop": "Diktat beenden (Esc bricht ab)",
   "composer.micTranscribing": "Wird transkribiert…",
