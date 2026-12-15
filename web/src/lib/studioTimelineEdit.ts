@@ -53,7 +53,10 @@ export function cutOverlays(s: Story, a: number, b: number): Story {
     if (end - start >= 0.5) next.motion = { ...s.motion, start, end };
     else { const { motion: _m, ...rest } = next; next = rest; }
   }
-  if (s.markers) next.markers = [...new Set(s.markers.map(f))];
+  if (s.markers) {
+    const seen = new Set<number>();
+    next.markers = s.markers.map(m => ({ ...m, t: f(markerT(m)) })).filter(m => { if (seen.has(m.t)) return false; seen.add(m.t); return true; }).sort((a, b) => a.t - b.t);
+  }
   if (s.audio && s.offset >= b) next.offset = f(s.offset);
   return next;
 }
@@ -166,11 +169,14 @@ export function duplicateItems(s: Story, sels: Selection[]) {
   return pasteItems(s, board, at);
 }
 
+/** A marker's time (older projects stored plain seconds). */
+export const markerT = (m: number | { t: number }) => typeof m === "number" ? m : m.t;
+
 /** M: put a marker at `time`, or take away the one that is already there (within one frame). */
 export function toggleMarker(s: Story, time: number): Story {
   const t = round(Math.max(0, Math.min(duration(s), time)));
-  const list = s.markers ?? [];
-  const near = list.findIndex(m => Math.abs(m - t) < FRAME / 2 + 1e-9);
+  const list = (s.markers ?? []).map(m => typeof m === "number" ? { t: m } : m);
+  const near = list.findIndex(m => Math.abs(m.t - t) < FRAME / 2 + 1e-9);
   if (near >= 0) {
     const rest = list.filter((_, i) => i !== near);
     if (rest.length) return { ...s, markers: rest };
@@ -178,11 +184,23 @@ export function toggleMarker(s: Story, time: number): Story {
     return without;
   }
   if (list.length >= MAX_MARKERS) return s;
-  return { ...s, markers: [...list, t].sort((a, b) => a - b) };
+  return { ...s, markers: [...list, { t }].sort((a, b) => a.t - b.t) };
+}
+
+/** Name (or un-name) and colour the marker at `t`; an empty name/colour removes that field. */
+export function renameMarker(s: Story, t: number, patch: { name?: string; color?: string }): Story {
+  const list = (s.markers ?? []).map(m => typeof m === "number" ? { t: m } : m);
+  const i = list.findIndex(m => Math.abs(m.t - t) < FRAME / 2 + 1e-9);
+  if (i < 0) return s;
+  const name = (patch.name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const m = { ...list[i] };
+  if (name) m.name = name; else delete m.name;
+  if (patch.color && /^#[0-9a-f]{6}$/i.test(patch.color)) m.color = patch.color; else if (patch.color === "") delete m.color;
+  return { ...s, markers: list.map((x, j) => j === i ? m : x) };
 }
 /** The next (or previous) cut or marker after `time`: ↑ / ↓ jump between them. */
 export function nextStop(s: Story, time: number, direction: 1 | -1) {
-  const stops = [...new Set([0, ...shotStarts(s), duration(s), ...(s.markers ?? [])].map(round))].sort((a, b) => a - b);
+  const stops = [...new Set([0, ...shotStarts(s), duration(s), ...(s.markers ?? []).map(markerT)].map(round))].sort((a, b) => a - b);
   return direction > 0 ? stops.find(t => t > time + 1e-3) ?? duration(s) : [...stops].reverse().find(t => t < time - 1e-3) ?? 0;
 }
 

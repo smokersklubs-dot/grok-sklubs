@@ -1,4 +1,4 @@
-import { clipLength, sourceAt, type StudioClip } from "../../../server/src/studioclips.ts";
+import { clipLength, sourceAt, type StudioClip, type StudioMarker } from "../../../server/src/studioclips.ts";
 import { platformSpecs, validPlatform, type StudioPlatform } from "../../../server/src/studioplatforms.ts";
 import { validWords, validWordStyle, type StudioWord, type StudioWordStyle } from "../../../server/src/studiowords.ts";
 import { validDucking, type StudioDucking } from "../../../server/src/studioducking.ts";
@@ -46,8 +46,8 @@ export interface Story {
   look?: StudioLook;
   /** Beat positions in seconds of the soundtrack file (shown on the timeline at offset + beat; cuts snap to them). */
   beats?: number[];
-  /** Markers put on the timeline (M), in seconds of the film. */
-  markers?: number[];
+  /** Markers put on the timeline (M): moments of the film, optionally named/coloured (older projects: plain seconds). */
+  markers?: StudioMarker[];
   /** Export preset of a platform (size, loudness, covered zones). */
   platform?: StudioPlatform;
   /** Word timings of the speech, in seconds of the film. */
@@ -146,7 +146,13 @@ export function validStory(s: Story): boolean {
     validLayers(s.layers, duration(s), validEffects) && validBrand(s.brand) && validEffects(s.effects) &&
     (s.clips ?? []).every(c => c.effects === undefined || (c.kind === "visual" && validEffects(c.effects))) &&
     validBeatList(s.beats) &&
-    (s.markers === undefined || Array.isArray(s.markers) && s.markers.length <= 200 && s.markers.every((m, i) => Number.isFinite(m) && m >= 0 && m <= 300 && (i === 0 || m > s.markers![i - 1])))
+    (s.markers === undefined || Array.isArray(s.markers) && s.markers.length <= 200 && s.markers.every((m, i) => {
+      const t = typeof m === "number" ? m : m && typeof m === "object" ? m.t : NaN;
+      const prev = i === 0 ? -1 : typeof s.markers![i - 1] === "number" ? s.markers![i - 1] as unknown as number : s.markers![i - 1].t;
+      return Number.isFinite(t) && t >= 0 && t <= 300 && t > prev &&
+        (typeof m === "number" || (m.name === undefined || (typeof m.name === "string" && m.name.length <= 60 && !/[\u0000-\u001f\u007f]/.test(m.name))) &&
+        (m.color === undefined || /^#[0-9a-f]{6}$/i.test(m.color)));
+    }))
   );
 }
 let mediaSource: ((bot: string, file: string) => string) | null = null;
