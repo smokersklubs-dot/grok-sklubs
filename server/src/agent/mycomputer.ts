@@ -1,3 +1,4 @@
+import { lastObservation, noteObservation, observeAfterAction, screenDigest } from "./post-action-observation.js";
 import { setLive } from "../bus.js"; import { guardVault } from "../vaultaccess.js";
 import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
@@ -46,7 +47,8 @@ export const controlKey = (botName: string) => `mycomputer: control: ${botName}`
 export const commandKey = (botName: string) => `mycomputer: command: ${botName}`;
 const urlKey = (botName: string) => `mycomputer: url: ${botName}`;
 
-export interface Target { id: string; name: string; label: string; kind: DeviceKind; platform: string }
+type LiveSession = NonNullable<ReturnType<typeof liveDevice>>["session"];
+export interface Target { id: string; name: string; label: string; kind: DeviceKind; platform: string; observationSession?: LiveSession }
 
 /** The device a call is about: the one named, else the bot's own choice (computershare.ts), else the only one connected. */
 export function pick(userId: string, wanted: unknown, botId?: string): { target?: Target; error?: string } {
@@ -252,14 +254,15 @@ export async function inSession(c: ToolContext, a: Record<string, any>, need: Ne
     const s = await takeComputer(c, t, () => startSession(c, t, reason));
     if (!s.ok) return refusal(c, t, s);
   }
-  const out = await fn(t);
-  return out;
+  t.observationSession = liveDevice(c.user.id, t.id)?.session;
+  return fn(t);
 }
 
 /** One request; a lost session is reopened only when the app's approval allows it without asking. */
 export async function act(c: ToolContext, t: Target, op: string, args: Record<string, unknown>, timeoutMs?: number): Promise<RelayResult> {
   const r = await call(c, t, op, args, timeoutMs);
   if (r.ok || r.code !== "no_session") return r;
+  if (c.signal?.aborted || heldBack(c.bot.id, t.id) || liveDevice(c.user.id, t.id)?.locked) return { ok: false, code: "stopped", message: "stopped" };
   const allowed = (policies.get(c.user.id, controlKey(c.bot.name)) === "always_allow" || allBotsControl.covers(c.user.id, c.bot.name, false)) && !c.tainted;
   if (!allowed) return { ok: false, code: "session_ended", message: "" };
   const s = await takeComputer(c, t, () => startSession(c, t, "")); // handed over meanwhile: wait for it again
@@ -286,16 +289,19 @@ function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: st
   return { content: [{ type: "text", text: `${name} (a picture from the computer):` }, { type: "image", mediaType: String(m.mime), data }], summary: clip(name, 60) };
 }
 
-async function capture(c: ToolContext, t: Target): Promise<{ text: string; image: ImageBlock } | RelayResult> {
+async function capture(c: ToolContext, t: Target, existingOnly = false): Promise<{ text: string; image: ImageBlock } | RelayResult> {
   const live = liveDevice(c.user.id, t.id);
   // A phone screen is tall (e.g. 1080×2400): 720 pixels wide is enough to read it, and keeps the picture small.
   const maxWidth = Math.max(64, Math.min(t.kind === "phone" ? 720 : 1280, live?.screen?.width ?? 1280));
-  const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth, quality: 70 });
+  const r = await (existingOnly ? call : act)(c, t, "screen.capture", { format: "jpeg", maxWidth, quality: 70 });
   if (!r.ok) return r;
   const res = r.result as { format?: string; width?: number; height?: number; screenWidth?: number; screenHeight?: number; data?: string };
   if (typeof res.data !== "string" || !res.data) return { ok: false, code: "internal", message: "empty capture" };
   // The window in front at this screenshot: the next click or key must still find it there (relayguard.ts).
+  if (existingOnly && (c.signal?.aborted || heldBack(c.bot.id, t.id) || liveDevice(c.user.id, t.id)?.session !== t.observationSession)) return { ok: false, code: "stopped", message: "observation ended" };
   if (t.kind === "computer") await noteSeen(c, c.user.id, t.id);
+  const session = liveDevice(c.user.id, t.id)?.session;
+  if (session?.botId === c.bot.id && !c.signal?.aborted && session === live?.session) noteObservation(session, res.data);
   const text = t.kind === "phone"
     ? `Screenshot of the phone ${t.label}: ${res.width}×${res.height} pixels (the screen itself is ${res.screenWidth}×${res.screenHeight}). Give coordinates to my_click (a tap), my_drag and my_scroll in pixels of this picture, from its top-left corner. my_windows lists the text on screen with positions.`
     : `Screenshot of ${t.label}: ${res.width}×${res.height} pixels. Use this picture’s pixels from the top left. Use my_point to show a visible control without clicking. Use my_click or my_drag only for the requested action, check the result on the next screenshot, then my_release. The named pointer is feedback from the desktop app.`;
@@ -316,10 +322,23 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** After an action: say what was done and show the screen as it is now (a failed look is not an error of the action). */
 async function done(c: ToolContext, t: Target, said: string, summary: string): Promise<ToolOutput> {
-  await pause(600);
-  const shot = await capture(c, t);
-  if ("image" in shot) return { content: [{ type: "text", text: `${said}\n${shot.text}` } as TextBlock, shot.image], summary };
-  return { content: `${said} (No new screenshot: ${shot.ok ? "" : shot.code}.)`, summary };
+  const session = t.observationSession;
+  const current = () => {
+    const live = liveDevice(c.user.id, t.id);
+    return !!session && session.botId === c.bot.id && !!live && live.session === session && !live.locked && !heldBack(c.bot.id, t.id);
+  };
+  const baseline = session && lastObservation(session);
+  const fast = process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && t.kind === "computer" && !!baseline;
+  try {
+    const result = await observeAfterAction({ current, signal: c.signal, fast, read: () => capture(c, t, true),
+      usable: (shot) => "image" in shot, changed: (shot) => "image" in shot && screenDigest(shot.image.data) !== baseline });
+    if (result) {
+      const shot = result.value;
+      if ("image" in shot) return { content: [{ type: "text", text: `${said}\n${result.early ? "Immediate observation (the application may still be updating; verify before a committing action). " : ""}${shot.text}` } as TextBlock, shot.image], summary };
+      return { content: `${said} (No new screenshot: ${shot.ok ? "" : shot.code}. Verify the result before further input; do not replay this action.)`, summary };
+    }
+  } catch { /* The action was acknowledged: an observation failure must never replay it. */ }
+  return { content: `${said} (Observation interrupted or unavailable. Do not retry the action; wait for authorization if stopped, then verify the state.)`, summary };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v));

@@ -32,6 +32,7 @@ services:
       VOICE_LOCAL: "0"
       VOICE_KOKORO: "0"
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
+      SKLUBOT_FAST_COMPUTER_OBSERVATION: "${SKLUBOT_FAST_COMPUTER_OBSERVATION:-0}"
     volumes:
       - sklubot_preprod_data:/data
     read_only: true

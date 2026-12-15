@@ -207,6 +207,11 @@ class RelayCore {
       this.touch();
     }
 
+    // A guard may await the owner's activity or a consent dialog. Its result belongs
+    // to the session and policy that admitted this request, not a later session.
+    const admittedSession = this.session;
+    const admittedPolicy = this.owner;
+    const stillAdmitted = () => !this.locked && this.session === admittedSession;
     this.d.log({ kind: 'request', bot, op, args: summarize(op, args) });
     try {
       const refused = await this.guardCheck(bot, op, args);
@@ -214,6 +219,8 @@ class RelayCore {
         this.d.log({ kind: 'refused', bot, op, why: refused.code, detail: refused.message });
         return this.fail(id, refused.code, refused.message);
       }
+      if (spec.session && !stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed before the action');
+      if (spec.input && (this.gate.pending || this.owner !== admittedPolicy)) return this.fail(id, this.gate.pending ? ERR.CONSENT_PENDING : ERR.BUSY, 'consent or safety rules changed before the action');
       if (INPUT_OPS.has(op)) this.lastInputAt = this.now(); // relay-plus.js: the bot's own input is not the owner's
       switch (op) {
         case 'session.start': return await this.startSession(id, bot, args.reason);
@@ -251,10 +258,15 @@ class RelayCore {
             const no = this.axRefusal(a);
             if (no) return this.fail(id, no.code, no.message);
             if (typeof this.d.caps.captureWindow !== 'function') return this.fail(id, ERR.UNSUPPORTED, 'single-window pictures are not offered here');
+            if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed before capture');
+            if (this.owner !== admittedPolicy) return this.fail(id, ERR.BUSY, 'safety rules changed before capture');
             const w = await this.d.caps.captureWindow({ ...args, title: String(a.title) });
+            if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed during capture');
+            if (this.owner !== admittedPolicy) return this.fail(id, ERR.BUSY, 'safety rules changed during capture');
             return this.ok(id, { ...w, data: w.data.toString('base64') });
           }
           const r = await this.d.caps.capture(args);
+          if (!stillAdmitted()) return this.fail(id, this.locked ? ERR.LOCKED : ERR.BUSY, 'the control session changed during capture');
           return this.ok(id, { ...r, data: r.data.toString('base64') });
         }
         case 'guard.set':
