@@ -60,7 +60,7 @@ function AgentsList() {
         </>
       } />
       <div className="dest-body owner-agents-grid">
-        <OwnerKpis items={[{icon:"users",label:t("ownerUI.activeAgents"),value:known?cards!.length:null},{icon:"bolt",label:t("command.state.working"),value:known?cards!.filter(c=>c.state==="working").length:null},{icon:"pause",label:t("command.state.paused"),tone:"warn",value:known?cards!.filter(c=>c.state==="paused").length:null},{icon:"moon",label:t("command.state.idle"),value:known?cards!.filter(c=>c.state==="idle").length:null},{icon:"layers",label:t("ownerUI.skills"),value:online&&skills&&!library.error?skills.length:null,onClick:()=>useStore.getState().openAppSettings("skills")}]}/>
+        <OwnerKpis items={[{icon:"users",label:t("ownerUI.activeAgents"),value:known?cards!.length:null},{icon:"bolt",label:t("command.state.working"),labelTone:"ok",value:known?cards!.filter(c=>c.state==="working").length:null},{icon:"pause",label:t("command.state.paused"),labelTone:"warn",tone:"warn",value:known?cards!.filter(c=>c.state==="paused").length:null},{icon:"moon",label:t("command.state.idle"),labelTone:"neutral",value:known?cards!.filter(c=>c.state==="idle").length:null},{icon:"layers",label:t("ownerUI.skills"),value:online&&skills&&!library.error?skills.length:null,onClick:()=>useStore.getState().openAppSettings("skills")}]}/>
         {error && <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={() => void load()}>{t("cap.action.retry")}</button></div>}
         {!cards && !error && <Loading label={t("agents.loading")} />}
         {cards && !cards.length && <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
