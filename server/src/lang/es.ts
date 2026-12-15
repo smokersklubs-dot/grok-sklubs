@@ -2,7 +2,6 @@
 export const es: Record<string, string> = {
   "The night window start must be an HH:MM time.": "El inicio de la ventana nocturna debe ser una hora HH:MM.",
   "Give the seven days, Monday first.": "Indica los siete días, empezando por el lunes.",
-  "Unknown time zone.": "Zona horaria desconocida.",
   "The night window end must be an HH:MM time.": "El fin de la ventana nocturna debe ser una hora HH:MM.",
   "botIds must be a list of bot ids.": "botIds debe ser una lista de identificadores de bots.",
   "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Mis herramientas de Sklubot (memoria, bóveda, aprobaciones) no pueden unirse a {agent} (no habla MCP por HTTP), así que me detuve antes de hacer nada sin ellas. Elige otro agente o modelo para este bot.",
