@@ -4,7 +4,8 @@ import type { Locale } from "./shared.js";
 import { CatalogError, teamCatalog, updateFromSource } from "./skillcatalog.js";
 import { healthReport, nearDuplicates, skillMeta, skillVersions } from "./skillhealth.js";
 import type { BenchResult, SkillScope } from "./skillhealthtypes.js";
-import { libraryEntries } from "./skillslibrary.js";
+import { libraryEntries, libraryFor } from "./skillslibrary.js";
+import { githubImportAllowed } from "./skillsgithub.js";
 import { audit, bots, sections, skills, skillText, type UserRecord } from "./store.js";
 import { capHolds } from "./usagecaps.js";
 
@@ -130,6 +131,8 @@ export function registerSkillHealthRoutes(api: Hono<any>) {
     return c.json({ result: await bench(String(b.botId ?? ""), user.id, (e.title[user.locale] ?? e.title.en), skillText({ description: t.description, body: t.body }), b) });
   }));
   api.get("/skills-catalog", handle((c, user) => c.json({ catalog: teamCatalog.list(user.id) })));
+  /** Marketplace (unified discovery): the bundled library (localized, per-bot install counts) plus the account's team catalogue. */
+  api.get("/skills/marketplace", handle((c, user) => c.json({ library: libraryFor(user.id, user.locale), catalog: teamCatalog.list(user.id), github: githubImportAllowed(user.id) })));
   api.post("/skills-catalog/:id/add", handle((c, user, b) => c.json({ report: teamCatalog.add(user.id, c.req.param("id")!, typeof b.target === "string" && b.target ? b.target : "all") })));
   api.delete("/skills-catalog/:id", handle((c, user) => { teamCatalog.remove(user.id, c.req.param("id")!); return c.json({ ok: true }); }));
 }
