@@ -154,6 +154,17 @@ d'abord pour sa qualité, puis Piper ; détails, licences et mémoire : [VOIX.md
   Kokoro n'est que sur le réseau interne `sklubot_voice` (sans Internet, rien n'est téléchargé au démarrage), que seule
   l'application rejoint : il n'est ni publié, ni joignable par les ordinateurs des bots. Système de fichiers en
   lecture seule, aucun privilège. **Coolify** : rien à faire (pas de profil) ; ne lui donne pas de domaine.
+- **OmniVoice** (texte → voix, gratuit, auto-hébergé, **en veille par défaut**) : clonage de voix zéro-shot
+  (3–10 s d'échantillon → ta voix, 600+ langues) et conception de voix par description (« female, young adult,
+  british accent »), via notre sidecar `docker/omnivoice/` (moteur [k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice),
+  Apache-2.0 ; provenance complète et licences des poids dans `docker/omnivoice/NOTICE.md` — l'app desktop
+  « OmniVoice Studio » est AGPL : seuls les concepts sont repris, aucun de son code). Mesuré en labo sur un VPS
+  CPU (déc. 2026) : ≈ 15–25× le temps réel, donc inutilisable en conversationnel sur ce type de machine. Active-le
+  (`SKLUBOT_OMNIVOICE=1`) sur une machine GPU ou très rapide, ou pointe Réglages → Voix (fournisseur OmniVoice)
+  vers ton propre sidecar — y compris pour les voix off du studio vidéo, où la latence compte moins. Mémoire :
+  modèle ≈ 2,4 Go + PyTorch CPU (plafond `OMNIVOICE_MEM_LIMIT`, 6 Go par défaut), volume `sklubot_omnivoice_data`
+  pour les clones. Un clone est rattaché au compte qui l'a créé, supprimable par lui, et ne se crée que depuis un
+  échantillon qu'il fournit : ne clone jamais la voix de quelqu'un sans son accord.
 - **Fish Audio** (payant, facultatif) : chaque compte crée une clé d'API sur
   [fish.audio](https://fish.audio/app/api-keys/) et la colle dans Réglages → Voix (scellée sur le serveur, jamais
   renvoyée au navigateur). Seule l'API officielle est utilisée ; les voix sont désignées par leur identifiant public,

@@ -28,7 +28,7 @@ export function BotVoicesSection({ serverMode }: { serverMode: boolean }) {
   // One sample at a time for the whole list; "Listen" without a voice id plays the bot's current voice.
   const [previewBot, setPreviewBot] = useState<string>("");
   const preview = usePreview(previewBot);
-  const listen = (botId: string, provider: "fish" | "piper" | "kokoro", voiceId: string) => {
+  const listen = (botId: string, provider: "fish" | "piper" | "kokoro" | "omnivoice", voiceId: string) => {
     setPreviewBot(botId);
     void preview.play(provider, voiceId, "", botId);
   };
@@ -69,7 +69,7 @@ export function BotVoicesSection({ serverMode }: { serverMode: boolean }) {
                 </p>
               </div>
               <div className="bot-voices-actions">
-                <button type="button" className="btn btn-small" disabled={!!preview.playing || !serverMode} onClick={() => listen(r.botId, r.provider === "fish" || r.provider === "kokoro" ? r.provider : "piper", r.auto ? "" : r.voiceId)} aria-label={`${vt("listen")} — ${r.name}`}>
+                <button type="button" className="btn btn-small" disabled={!!preview.playing || !serverMode} onClick={() => listen(r.botId, r.provider === "fish" || r.provider === "kokoro" || r.provider === "omnivoice" ? r.provider : "piper", r.auto ? "" : r.voiceId)} aria-label={`${vt("listen")} — ${r.name}`}>
                   <Icon name="play" size={12} /> {vt(preview.playing && previewBot === r.botId ? "listening" : "listen")}
                 </button>
                 <button type="button" className="btn btn-small" disabled={!storeBots[r.botId]} onClick={() => setChanging(r.botId)} aria-label={`${vt("changeShort")} — ${r.name}`}>{vt("changeShort")}</button>

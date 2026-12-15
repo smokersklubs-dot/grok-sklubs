@@ -5,7 +5,7 @@ Sklubot, leurs licences, la mémoire qu'elles prennent, et comment donner des vo
 
 ## Comment un bot reçoit sa voix
 
-1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro ou une voix gratuite Piper) : c'est elle.
+1. **Voix choisie** dans les réglages du bot (Fish Audio, Kokoro, OmniVoice ou une voix gratuite Piper) : c'est elle.
 2. Sinon, **voix automatique gratuite** (`server/src/voice/autovoice.ts`) : une voix de **Kokoro** d'abord (meilleure
    qualité, quand le Kokoro du serveur répond), puis de **Piper**, différente pour chaque bot du compte :
    - **stable** : tirée de l'identifiant du bot (empreinte FNV-1a), les bots étant pris dans l'ordre de création, donc un
@@ -42,6 +42,36 @@ pour `/tmp` (mélanges de voix), `/app/api/temp_files` (lecteur web de l'image) 
 Internet). Veille : `SKLUBOT_KOKORO=0` (Kokoro seul) ou `SKLUBOT_VOICE_LOCAL=0` (toute la voix locale) — le conteneur
 dort au lieu de charger le modèle, et l'application n'utilise plus son adresse. `deploy/install.sh` et
 `deploy/update.sh` mettent `SKLUBOT_KOKORO=0` sous 3,5 Go de mémoire.
+
+## OmniVoice (en veille par défaut)
+
+Clonage et conception de voix zéro-shot (600+ langues) via notre sidecar `docker/omnivoice/` : moteur
+[k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice) (Apache-2.0), poids `k2-fsa/OmniVoice` intégrés à l'image
+au build (provenance et licence du tokenizer Boson Higgs Audio 2 dans `docker/omnivoice/NOTICE.md` ; l'app desktop
+AGPL « OmniVoice Studio » n'est pas utilisée, seuls les concepts — clone, design, doublage — sont repris).
+Choix par bot dans les réglages → Voix, onglet OmniVoice : voix « design » prédéfinies ou décrites à la main
+(`design:female, young adult, british accent` — attributs valides : gender, age dont `young adult`, pitch,
+`whisper`, accents anglais), et vos clones (`clone:<id>`) créés depuis un échantillon de 3–10 s (transcription
+optionnelle, reconnue automatiquement sinon), rattachés à votre compte et supprimables. Le même moteur sert les
+réponses lues à voix haute, les appels, les notes vocales et les voix off du studio vidéo (prise `studio-take`
+avec `provider: "omnivoice"`).
+
+**Latence CPU mesurée en labo** (VPS 12 cœurs, `num_step=16`, déc. 2026) : ≈ 15–25× le temps réel (≈ 58 s pour
+2,4 s d'audio). Le sidecar est donc **en veille par défaut** (`SKLUBOT_OMNIVOICE=0`) : activez-le
+(`SKLUBOT_OMNIVOICE=1`) sur une machine GPU ou très rapide, ou pointez Réglages → Voix (fournisseur OmniVoice,
+adresse) vers votre propre sidecar. Mémoire : modèle ≈ 2,4 Go + PyTorch CPU, plafond `OMNIVOICE_MEM_LIMIT`
+(6 Go par défaut) ; clones persistés dans le volume `sklubot_omnivoice_data`. Ne clone jamais la voix de quelqu'un
+sans son accord explicite.
+
+## Préparation interne des voix (`voice_prep`)
+
+Un outil interne tourne dans l'ordinateur de chaque bot (ffmpeg de l'image desktop, même patron que les outils
+Office) : `voice_prep` nettoie un fichier audio (silences de tête/fin retirés, grondement coupé, loudnorm
+−16 LUFS, limiteur) en un nouveau WAV 24 kHz, ou mesure seulement ses niveaux (durée, LUFS) sans rien écrire.
+L'original n'est jamais touché. Usages : préparer l'échantillon d'un clone, égaliser une voix off du studio,
+contrôler le niveau d'une prise générée. Comme tout tour d'agent, il peut être lancé en arrière-plan (réglage
+ou routine) : le résultat attend dans les fichiers du bot. Le sidecar OmniVoice applique la même chaîne à chaque
+référence de clone dès sa création.
 
 ## Voix gratuites livrées (Piper, `docker/piper`)
 
