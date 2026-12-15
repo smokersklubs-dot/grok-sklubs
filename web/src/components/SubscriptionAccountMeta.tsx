@@ -9,7 +9,7 @@ import "./Comfort7.css";
 /** Last attributed observation, not a claim that this account is currently connected. */
 export function SubscriptionAccountMeta({ botId, model }: { botId: string; model: string }) {
   const t = useT();
-  const locale = useStore(s => s.locale), tick = useStore(s => s.usageTick);
+  const tick = useStore(s => s.usageTick);
   const engine = model.split(":")[0];
   const eligible = engine === "claude-code" || engine === "codex";
   const request = botId + ":" + engine;
@@ -23,8 +23,8 @@ export function SubscriptionAccountMeta({ botId, model }: { botId: string; model
   },[botId,engine,eligible,request,tick]);
   if (!eligible) return null;
   const u = result?.request === request ? result.usage : null;
-  const historical = locale === "fr" ? "Dernier relevé attribué" : "Last attributed observation";
-  const unknown = locale === "fr" ? "Compte ou quota non confirmé" : "Account or quota not confirmed";
+  const historical = t("usage.subAttributed");
+  const unknown = t("usage.subUnconfirmed");
   const meter = (label:string, value:number|null) => {
     const percent = value === null ? null : Math.round(value*100);
     return <span className="composer-gauge" data-level={percent === null ? "unknown" : percent >= 90 ? "high" : percent >= 70 ? "mid" : "low"}>

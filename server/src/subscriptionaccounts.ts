@@ -29,24 +29,41 @@ export function matchingAccount(before: AccountIdentity | null, after: AccountId
 const quota = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
 const date = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null;
 
+/** Highest newly crossed default threshold per window. Unknown is never treated as zero.
+ * The first known observation can warn; an older/equal observation cannot warn again. */
+export type AccountQuotaAlert = { window: "fiveHour" | "sevenDay"; threshold: number };
+export function crossedQuotaThreshold(previous: number | null, current: number | null): number | null {
+  if (current === null || !Number.isFinite(current) || current < 0) return null;
+  const previousKnown = previous !== null && Number.isFinite(previous) && previous >= 0 ? previous : -1;
+  return [100,90,70].find(n => current >= n/100 && previousKnown < n/100) ?? null;
+}
 /** Keep a single latest snapshot per owner/account; a bot link is a last observation, never live auth.
  * Unknown identities overwrite only the bot link, not any account's existing quota. */
-export function observeAccount(db: DatabaseSync, owner: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null): void {
-  if (date(u.at) === null || (u.engine !== "claude-code" && u.engine !== "codex")) return;
-  if (!db.prepare("SELECT 1 FROM bots WHERE id=? AND user_id=?").get(botId, owner)) return;
+export function observeAccount(db: DatabaseSync, owner: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null): AccountQuotaAlert[] {
+  const alerts: AccountQuotaAlert[] = [];
+  if (date(u.at) === null || (u.engine !== "claude-code" && u.engine !== "codex")) return alerts;
+  if (!db.prepare("SELECT 1 FROM bots WHERE id=? AND user_id=?").get(botId, owner)) return alerts;
   if (identity && (!/^[a-f0-9]{64}$/.test(identity.accountId) ||
       identity.source !== (u.engine === "claude-code" ? "claude-cli" : "codex-personal"))) identity = null;
   if (identity) {
-    db.prepare(`INSERT INTO subscription_account_usage
+    const previous = db.prepare("SELECT five_hour,seven_day,at FROM subscription_account_usage WHERE user_id=? AND engine=? AND account_id=?").get(owner,u.engine,identity.accountId) as {five_hour:number|null;seven_day:number|null;at:number}|undefined;
+    const updated = db.prepare(`INSERT INTO subscription_account_usage
       (user_id,engine,account_id,source,plan,five_hour,seven_day,resets_at,at) VALUES (?,?,?,?,?,?,?,?,?)
       ON CONFLICT(user_id,engine,account_id) DO UPDATE SET plan=excluded.plan,
         five_hour=excluded.five_hour,seven_day=excluded.seven_day,resets_at=excluded.resets_at,at=excluded.at
       WHERE excluded.at > subscription_account_usage.at`).run(owner,u.engine,identity.accountId,identity.source,identity.plan,
         quota(u.fiveHour),quota(u.sevenDay),date(u.resetsAt),u.at);
+    if (Number(updated.changes)>0 && (!previous || u.at>previous.at)) {
+      for (const [window,oldValue,newValue] of [["fiveHour",previous?.five_hour??null,quota(u.fiveHour)],["sevenDay",previous?.seven_day??null,quota(u.sevenDay)]] as const) {
+        const threshold=crossedQuotaThreshold(oldValue,newValue);
+        if(threshold!==null) alerts.push({window,threshold});
+      }
+    }
   }
   db.prepare(`INSERT INTO subscription_bot_usage(user_id,bot_id,engine,account_id,at) VALUES (?,?,?,?,?)
     ON CONFLICT(user_id,bot_id,engine) DO UPDATE SET account_id=excluded.account_id,at=excluded.at
     WHERE excluded.at >= subscription_bot_usage.at`).run(owner,botId,u.engine,identity?.accountId ?? null,u.at);
+  return alerts;
 }
 type Row = { engine: Engine; account_id: string; source: AccountIdentity["source"]; plan: string | null; five_hour: number | null; seven_day: number | null; resets_at: number | null; at: number };
 const view = (r: Row): SubscriptionAccountUsage => ({ engine:r.engine, accountId:r.account_id, source:r.source, plan:r.plan,

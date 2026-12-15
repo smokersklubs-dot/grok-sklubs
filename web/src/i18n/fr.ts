@@ -3074,6 +3074,9 @@ export const fr: Dict = {
   "usage.notReported": "non communiqué",
   "usage.resets": "Réinitialisation : {when}",
   "usage.subAt": "mis à jour {when}",
+  "usage.subAttributed": "Dernier relevé attribué",
+  "usage.subUnconfirmed": "Compte ou quota non confirmé",
+  "usage.subLegacy": "Historique agrégé par fournisseur — non attribué",
 
   // Threads, reactions, video, demonstrations
   "tools.video.label": "Vidéo",

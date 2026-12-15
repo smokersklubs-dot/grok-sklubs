@@ -3072,6 +3072,9 @@ export const en = {
   "usage.notReported": "not reported",
   "usage.resets": "Resets {when}",
   "usage.subAt": "updated {when}",
+  "usage.subAttributed": "Last attributed observation",
+  "usage.subUnconfirmed": "Account or quota not confirmed",
+  "usage.subLegacy": "Provider-level history — not account-attributed",
 
   // Threads, reactions, video, demonstrations
   "tools.video.label": "Video",

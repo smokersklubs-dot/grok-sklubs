@@ -1,6 +1,7 @@
 import { db, q } from "./db.js";
 import { accountUsage, lastBotAccountUsage, observeAccount, type AccountIdentity } from "./subscriptionaccounts.js";
 import { emit } from "./bus.js";
+import { pushLater } from "./push.js";
 import { tr } from "./i18n.js";
 import { audit, bots, now, rows, settings, users } from "./store.js";
 import type { TurnUsage } from "./llm/types.js";
@@ -34,7 +35,21 @@ export function noteSubscription(userId: string, u: SubscriptionUsage) {
 }
 /** Attribution extends the existing usage engine; failure never interrupts the model turn. */
 export function noteAccountSubscription(userId: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null) {
-  try { observeAccount(db,userId,botId,u,identity); emit(userId,{type:"usage"}); }
+  try {
+    const alerts = observeAccount(db,userId,botId,u,identity);
+    emit(userId,{type:"usage"});
+    if (!identity || !alerts.length) return;
+    const bot = bots.primary(userId);
+    if (!bot) return;
+    const loc=users.localeOf(userId), provider=u.engine==="codex"?"ChatGPT":"Claude";
+    // One notification per newly crossed window; the durable snapshot prevents repeats from another bot.
+    for(const alert of alerts) {
+      const window=tr(loc,alert.window==="fiveHour"?"5-hour window":"7-day window");
+      const message=tr(loc,"{provider} account {account}: {threshold}% of the {window} reached.",{provider,account:identity.accountId.slice(0,8),threshold:alert.threshold,window});
+      rows.append(bot,{kind:"notice",tone:"warn",text:message},0);
+      pushLater(userId,{kind:"needs",title:provider,body:message,botId:bot.id,tag:"sub-quota-"+identity.accountId.slice(0,16)+"-"+alert.window});
+    }
+  }
   catch { console.error("[subscription usage] could not save account observation"); }
 }
 export const lastSubscriptionForBot = (userId: string, botId: string, engine: Engine) => lastBotAccountUsage(db,userId,botId,engine);

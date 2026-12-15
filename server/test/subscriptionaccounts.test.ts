@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { subscriptionAccountUsage } from "../src/migrations/050-subscription-account-usage.js";
-import { accountUsage, claudeAccountIdentity, lastBotAccountUsage, matchingAccount, observeAccount, personalAccountIdentity } from "../src/subscriptionaccounts.js";
+import { accountUsage, crossedQuotaThreshold, claudeAccountIdentity, lastBotAccountUsage, matchingAccount, observeAccount, personalAccountIdentity } from "../src/subscriptionaccounts.js";
 
 const secret = "fixture-secret-not-a-real-key";
 const identity = (owner = "u", email = "a@example.test", orgId = "00000000-0000-4000-8000-000000000001") =>
@@ -62,4 +62,21 @@ test("invalid observations remain unknown; personal account records no fabricate
     assert.equal(r?.sevenDay,null);
     assert.notEqual(p.accountId,personalAccountIdentity("v",secret,"verified-subject")?.accountId);
   } finally { db.close(); }
+});
+
+test("quota warnings cross 70, 90 and 100 once per rising snapshot, shared across bots",()=>{
+  const db=fixture();
+  try{
+    const a=identity();
+    assert.deepEqual(observeAccount(db,"u","a",observation(100,.65),a),[]);
+    assert.deepEqual(observeAccount(db,"u","b",observation(200,.70),a),[{window:"fiveHour",threshold:70}]);
+    assert.deepEqual(observeAccount(db,"u","a",observation(201,.75),a),[]);
+    assert.deepEqual(observeAccount(db,"u","a",observation(199,1),a),[]);
+    assert.deepEqual(observeAccount(db,"u","b",observation(300,.91),a),[{window:"fiveHour",threshold:90}]);
+    assert.deepEqual(observeAccount(db,"u","a",observation(400,1),a),[{window:"fiveHour",threshold:100}]);
+    assert.deepEqual(observeAccount(db,"u","b",observation(500,1),a),[]);
+    assert.deepEqual(observeAccount(db,"u","c",observation(600,.95),null),[]);
+    assert.equal(crossedQuotaThreshold(.95,null),null);
+    assert.equal(crossedQuotaThreshold(.1,1.1),100);
+  }finally{db.close();}
 });

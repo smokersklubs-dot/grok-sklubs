@@ -483,7 +483,7 @@ export function ConnectorsSection() {
 
 /** Share used of each subscription's 5-hour and 7-day windows, as last reported by the provider's tool. */
 function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsage[]; accounts?: NonNullable<UsageSummary["subscriptionAccounts"]> }) {
-  const t = useT(), locale = useStore(s => s.locale);
+  const t = useT();
   // Legacy token totals remain available; never repeat an account-attributed gauge as a second subscription.
   const attributed = new Set(accounts.map(a => a.engine));
   const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null, ...(attributed.has(s.engine) ? {fiveHour:null,sevenDay:null,resetsAt:null} : {})}))];
@@ -513,8 +513,8 @@ function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsa
               {s.at > 0 && <span className="muted small">{t("usage.subAt", { when: relTime(s.at) })}</span>}
             </div>
             <p className="field-hint">{s.accountId
-              ? (locale === "fr" ? "Dernier relevé attribué" : "Last attributed observation") + " · #" + s.accountId.slice(0,8) + (s.plan ? " · " + s.plan : "")
-              : (locale === "fr" ? "Historique agrégé par fournisseur — non attribué" : "Provider-level history — not account-attributed")}</p>
+              ? t("usage.subAttributed") + " · #" + s.accountId.slice(0,8) + (s.plan ? " · " + s.plan : "")
+              : t("usage.subLegacy")}</p>
             {(s.turns ?? 0) > 0 && <p className="field-hint">{t("usage.subTokens", { turns: compactNumber(s.turns ?? 0), input: compactNumber(s.inputTokens ?? 0), output: compactNumber(s.outputTokens ?? 0) })}</p>}
             {meter(t("usage.fiveHour"), s.fiveHour)}
             {meter(t("usage.sevenDay"), s.sevenDay)}
