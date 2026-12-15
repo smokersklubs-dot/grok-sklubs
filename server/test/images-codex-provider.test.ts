@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+
+// Every test file that loads server code sets DATA_DIR first (repo guard).
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-codex-provider-"));
+process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
+process.env.NO_SCHEDULER = "1";
+process.env.COMPUTER = "browser";
 
 // Codex subscription image provider (images.ts "codex" kind): opt-in only, server-level, no API key.
 // Provider selection reads the environment at call time, so this test env-patches around it.
