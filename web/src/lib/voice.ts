@@ -10,6 +10,8 @@ import { useStore, type CallLine, type CallState } from "../store";
 import { voiceAudioStarted, voiceStopped } from "./voiceLevel";
 import { createAudioLevelSource } from "./audioLevel";
 import { createReplyGate, type ReplyGate } from "./replyGate";
+import { createOrderedAudioQueue, type OrderedAudioQueue } from "./orderedAudio";
+import { voiceMark } from "./voiceDiagnostics";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
 
 interface Conn {
@@ -24,6 +26,7 @@ interface Conn {
   sources: Map<number, AudioBufferSourceNode>;
   /** Stale replies (sent before an interruption was confirmed, or cut while decoding) are never played. */
   gate: ReplyGate;
+  audioQueue: OrderedAudioQueue<{ id: number; data: ArrayBuffer; ticket: number }>;
   /** The next audio header waiting for its binary WAV. */
   expect: { id: number; text: string } | null;
   playAt: number;
@@ -69,6 +72,7 @@ function setLines(fn: (lines: CallLine[]) => CallLine[]): void {
 export const serverCallActive = () => !!conn && !conn.closed;
 
 function stopAll(c: Conn): void {
+  c.audioQueue.clear();
   for (const s of c.sources.values()) {
     try { s.stop(); } catch { /* already ended */ }
   }
@@ -77,6 +81,7 @@ function stopAll(c: Conn): void {
   c.playAt = 0;
   c.gain.gain.setValueAtTime(1, c.ctx.currentTime);
   c.ducked = false;
+  voiceMark("playback-stopped");
   if (conn === c) { voiceStopped(); patch({ speaking: false }); }
 }
 
@@ -129,8 +134,11 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   sink.gain.value = 0;
   node.connect(sink);
   sink.connect(ctx.destination);
-  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), gate: createReplyGate(), expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
+  const c: Conn = { botId, ws, ctx, stream, node, gain, outputMeter, outputLevel: createAudioLevelSource(outputMeter), sources: new Map(), gate: createReplyGate(),
+    audioQueue: createOrderedAudioQueue(({ id, data, ticket }) => play(c, id, data, ticket), { onError: () => failAudio(c) }),
+    expect: null, playAt: 0, loudFrames: 0, quietFrames: 0, ducked: false, closed: false, source, input: lp1 };
   conn = c;
+  voiceMark("call-started");
   c.unwatch = watchMic(stream, () => void switchMic(c, "", true));
   patch({ pipeline: "server" });
 
@@ -155,17 +163,20 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       const head = c.expect;
       c.expect = null;
       const ticket = head ? c.gate.ticket() : null;
-      if (head && ticket !== null) void play(c, head.id, e.data as ArrayBuffer, ticket);
+      if (head && ticket !== null) {
+        voiceMark("chunk-received", { audioId: head.id });
+        if (!c.audioQueue.enqueue({ id: head.id, data: e.data as ArrayBuffer, ticket })) failAudio(c);
+      }
       return;
     }
     const m = JSON.parse(e.data) as Record<string, any>;
     if (m.type === "ready") { ready = true; patch({ status: "live", listening: true, startedAt: getCall()?.startedAt ?? Date.now(), providers: m.voice ? String(m.voice) : `${m.stt} · ${m.tts}` }); }
-    else if (m.type === "vad") patch({ hearing: !!m.speaking });
+    else if (m.type === "vad") { voiceMark(m.speaking ? "vad-start-received" : "vad-end-received"); patch({ hearing: !!m.speaking }); }
     else if (m.type === "partial") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: false }]);
-    else if (m.type === "final") setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]);
+    else if (m.type === "final") { voiceMark("transcript-final-received"); setLines((lines) => [...lines.filter((l) => l.final), { id: ++lineId, role: "user", text: String(m.text), final: true }]); }
     else if (m.type === "audio") {
-      c.expect = { id: Number(m.id), text: String(m.text) };
-      if (c.gate.ticket() !== null) setLines((lines) => { // a stale sentence is not captioned either
+      c.expect = { id: Number(m.id), text: String(m.text ?? "") };
+      if (c.expect.text.trim() && c.gate.ticket() !== null) setLines((lines) => { // continuation chunks carry no new caption
         const finals = lines.filter((l) => l.final);
         const last = finals[finals.length - 1];
         // Sentences of the same reply join one caption line.
@@ -173,6 +184,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
         return [...finals, { id: ++lineId, role: "assistant", text: String(m.text), final: true }];
       });
     } else if (m.type === "barge_in") {
+      voiceMark("barge-in-confirmed");
       c.gate.confirmed();
       stopAll(c);
       setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
@@ -191,10 +203,12 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
 }
 
 async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Promise<void> {
+  if (c.closed || conn !== c || !c.gate.valid(ticket)) return;
   let buf: AudioBuffer;
   try {
     buf = await c.ctx.decodeAudioData(data);
   } catch {
+    voiceMark("chunk-decode-error", { audioId: id });
     if (!c.closed && c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
     return;
   }
@@ -209,10 +223,12 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Pro
     src.disconnect();
     c.sources.delete(id);
     if (c.closed || conn !== c) return;
+    voiceMark("chunk-ended", { audioId: id });
     if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "played", id }));
     if (!c.sources.size) { voiceStopped(); patch({ speaking: false }); }
   };
   src.start(at);
+  voiceMark("chunk-scheduled", { audioId: id, startsInMs: Math.max(0, at - c.ctx.currentTime) * 1000 });
   voiceAudioStarted(c.outputLevel);
   patch({ speaking: true });
 }
@@ -221,6 +237,7 @@ async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Pro
 export function serverBargeIn(): void {
   const c = conn;
   if (!c || c.closed) return;
+  voiceMark("barge-in-requested");
   stopAll(c);
   if (c.ws.readyState === WebSocket.OPEN) { c.gate.interrupted(); c.ws.send(JSON.stringify({ type: "interrupt" })); }
 }
@@ -264,6 +281,7 @@ export async function changeCallMic(id: string): Promise<void> {
 function teardown(c: Conn): void {
   c.unwatch?.();
   c.closed = true;
+  voiceMark("call-closed");
   stopAll(c);
   c.node.port.onmessage = null;
   try { c.node.disconnect(); } catch { /* */ }
@@ -272,6 +290,13 @@ function teardown(c: Conn): void {
   c.stream.getTracks().forEach((tr) => tr.stop());
   void c.ctx.close().catch(() => undefined);
   if (conn === c) conn = null;
+}
+
+function failAudio(c: Conn): void {
+  if (c.closed) return;
+  teardown(c);
+  c.ws.close(4009, "audio-playback-failed");
+  patch({ status: "error", error: t("call.serverUnavailable"), listening: false, speaking: false });
 }
 
 export function endServerCall(): void {

@@ -129,7 +129,10 @@ async function once(url: URL, hop: Hop): Promise<Response> {
       const decoder = coding === "gzip" || coding === "x-gzip" ? zlib.createGunzip() : coding === "deflate" ? zlib.createInflate() : coding === "br" ? zlib.createBrotliDecompress() : null;
       let stream: Readable = res;
       if (decoder && !noBody) { stream = res.pipe(decoder); res.on("error", (e) => decoder.destroy(e)); out.delete("content-encoding"); out.delete("content-length"); }
-      const response = new Response(noBody ? null : (Readable.toWeb(stream) as unknown as ReadableStream), { status: status < 200 ? 502 : status, statusText: res.statusMessage ?? "", headers: out });
+      // Audio readers intentionally pause for playback credit. Count queued bytes, not HTTP chunks: toWeb's
+      // default size=1 can otherwise pull megabytes ahead of an application which is not consuming its body.
+      const body = noBody ? null : Readable.toWeb(stream, { strategy: { highWaterMark: 64 * 1024, size: (chunk: Uint8Array) => chunk.byteLength } });
+      const response = new Response(body as ReadableStream | null, { status: status < 200 ? 502 : status, statusText: res.statusMessage ?? "", headers: out });
       Object.defineProperty(response, "url", { value: url.toString() });
       resolve(response);
     });

@@ -15,6 +15,7 @@ import { PauseBanner } from "./Pause";
 import { useComposerMentions } from "./ComposerMentions"; import { useSlashCommands } from "./ComposerSlash";
 import { MeetingRecorder } from "./MeetingRecorder"; import { openChantiers } from "../lib/chantiers"; import { MeetingBotDialog } from "./MeetingBotDialog"; // L177 bot in an online meeting
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
+import { ScreenAsk } from "./ScreenAsk";
 import "./Comfort.css";
 import { ownMessages, recallStep, type RecallState } from "../lib/recall";
 import { openPollCreator, PollCreatorHost } from "./ChatPlus";
@@ -78,6 +79,64 @@ function useSkillCommand(botId: string, draft: string, enabled: boolean) {
   return { open: open && !done, loading: open && !skills, matches, active, setActive };
 }
 
+interface PillGoal { id: string; objective: string; status: string; rounds: number; maxRounds: number; summary: string; reason: string }
+
+/**
+ * Goal pill (idée Rune « goal pill », code natif): the conversation's open goal stays visible above the composer —
+ * its objective, its state (active/paused/proposed/limit/blocked) and round count — with the same actions as the
+ * goal card in the chat. Refreshed on mount/thread change and every 20 s; actions go through the existing
+ * POST /bots/:id/goals/:goalId route (agent/goals.ts), never a parallel path.
+ */
+function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
+  const t = useT();
+  const own = useStore((s) => !s.bots[bot.id]?.access);
+  const [goal, setGoal] = useState<PillGoal | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let dead = false;
+    const load = () => api<{ goal: PillGoal | null }>("GET", `/bots/${bot.id}/goals?thread=${thread}&open=1`)
+      .then((r) => { if (!dead) setGoal(r.goal); }, () => undefined);
+    load();
+    const timer = setInterval(load, 20_000);
+    return () => { dead = true; clearInterval(timer); };
+  }, [bot.id, thread]);
+  if (!goal) return null;
+  if (error) return <p className="card-error" role="alert">{error}</p>;
+  const act = async (action: "pause" | "resume" | "stop" | "accept" | "decline") => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ goal: PillGoal }>("POST", `/bots/${bot.id}/goals/${goal.id}`, { action });
+      setGoal(["proposed", "active", "paused", "limit", "blocked"].includes(r.goal.status) ? r.goal : null);
+    } catch (e) { setError(errText(e)); }
+    finally { setBusy(false); }
+  };
+  const resumable = goal.status === "paused" || goal.status === "limit" || goal.status === "blocked";
+  return (
+    <div className={`goal-chip goal-pill is-${goal.status}`} role="status">
+      <Icon name="target" size={15} />
+      <span>
+        <strong>{goal.objective}</strong>{" "}
+        <span className="muted">· {t(`goal.status.${goal.status}` as never)} · {t("goal.rounds", { n: goal.rounds, max: goal.maxRounds })}</span>
+        {goal.reason && goal.status !== "active" && <span className="muted"> · {goal.reason}</span>}
+      </span>
+      {own && goal.status === "proposed" && (
+        <>
+          <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void act("decline")}>{t("goal.decline")}</button>
+          <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("accept")}><Icon name="play" size={12} /> {t("goal.accept")}</button>
+        </>
+      )}
+      {own && (goal.status === "active" || resumable) && (
+        <>
+          <button type="button" className="btn btn-small btn-ghost-danger" disabled={busy} onClick={() => void act("stop")}><Icon name="stop" size={12} /> {t("goal.stop")}</button>
+          {goal.status === "active" && <button type="button" className="btn btn-small" disabled={busy} onClick={() => void act("pause")}><Icon name="pause" size={12} /> {t("goal.pause")}</button>}
+          {resumable && <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("resume")}><Icon name="play" size={12} /> {t(goal.status === "limit" ? "goal.resumeMore" : "goal.resume")}</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const userId = useStore((s) => s.user?.id);
   const draft = useStore((s) => s.drafts[bot.id] ?? "");
@@ -92,8 +151,18 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [screenAsk, setScreenAsk] = useState(false);
   const [meetingBot, setMeetingBot] = useState<string | null>(null); const [meetingOnline, setMeetingOnline] = useState<string | null>(null);
   useEffect(() => { setMeetingBot(null); setMeetingOnline(null); }, [bot.id]);
+  // Screen-ask shortcut (Alt+Q): capture your screen, select an area, ask the bot about it.
+  useEffect(() => {
+    if (bot.kind !== "agent") return;
+    const h = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); setScreenAsk(true); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [bot.kind]);
   const [confirmNew, setConfirmNew] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Goal mode ("Objectif"): the next message becomes an objective the bot keeps working on until it is done.
@@ -225,6 +294,24 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
   const ready = uploads.filter((u) => u.status === "ready" && u.attachment);
   const uploading = uploads.some((u) => u.status === "uploading");
   const inCall = callBotId === bot.id;
+  // Push-to-talk (Handy-style): hold Right Ctrl to dictate into the composer, release to stop. Only this
+  // composer's dictation, only when no modal/call is in the way, and never hijacks typing in other fields.
+  const pttActive = useRef(false);
+  useEffect(() => {
+    if (anyModal || inCall) return;
+    const editable = () => { const el = document.activeElement; return !el || el === area.current || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "ControlRight" || e.repeat || pttActive.current || !editable()) return;
+      e.preventDefault(); pttActive.current = true; dictation.start();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code !== "ControlRight" || !pttActive.current) return;
+      pttActive.current = false; dictation.stop();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+  }, [anyModal, inCall, dictation.start, dictation.stop]);
   const isRoom = bot.kind === "room";
   const voiceOk = callPossible() && !isRoom;
   const canSend = (text.length > 0 || ready.length > 0) && !uploading && !sending;
@@ -307,6 +394,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
     else if (dictation.state === "recording") dictation.stop();
   };
 
+  const coarsePointer = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const micLabel = !canRecognize() && !canRecord()
     ? t("composer.micUnsupported")
     : dictation.state === "recording"
@@ -382,6 +470,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           <button type="button" className="btn btn-small btn-ghost" onClick={() => openAppSettings("vault")}>{t("composer.secretVault")}</button>
         </div>
       )}
+      {!goalOn && bot.kind === "agent" && <GoalPill bot={bot} thread={live.thread ?? 0} />}
       {goalOn && (
         <div className="goal-chip" role="status">
           <Icon name="target" size={15} />
@@ -436,6 +525,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
+            {bot.kind === "agent" && <MenuItem icon="monitor" onClick={() => { setMenu(false); setScreenAsk(true); }}>{t("screenask.open")}</MenuItem>}
             {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
               setDraft(bot.id, t("artifact.createPrompt") + " " + draft);
@@ -469,6 +559,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             </MenuItem>
           </Menu>
           <PollCreatorHost botId={bot.id} thread={live.thread ?? 0} />
+          {screenAsk && <ScreenAsk botId={bot.id} onClose={() => setScreenAsk(false)} />}
           {meetingBot === bot.id && <MeetingRecorder key={bot.id} botId={bot.id} close={() => setMeetingBot(null)} />}{meetingOnline === bot.id && <MeetingBotDialog key={bot.id} botId={bot.id} close={() => setMeetingOnline(null)} />}
           <input
             ref={picker}
@@ -537,21 +628,37 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           type="button"
           className={`icon-btn composer-mic is-${dictation.state}`}
           aria-label={micLabel}
-          title={micLabel}
+          title={`${micLabel} · ${t(coarsePointer ? "composer.pttHintMobile" : "composer.pttHint")}`}
           aria-pressed={dictation.state === "recording"}
           disabled={dictation.state === "transcribing" || inCall}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const wasIdle = dictation.state === "idle";
-            pressStarted.current = { at: Date.now(), started: wasIdle };
-            if (wasIdle) dictation.start();
+            const touch = e.pointerType === "touch" || e.pointerType === "pen";
+            pressStarted.current = { at: Date.now(), started: wasIdle, touch } as typeof pressStarted.current;
+            if (wasIdle) {
+              dictation.start();
+              if (touch) { try { navigator.vibrate?.(10); } catch { /* no vibration API */ } }
+            }
           }}
           onPointerUp={() => {
-            const p = pressStarted.current;
+            const p = pressStarted.current as ({ at: number; started: boolean; touch?: boolean } | null);
             pressStarted.current = null;
             if (!p) return;
+            // Mobile push-to-talk: releasing the finger always stops (no tap-to-toggle latch).
+            if (p.touch) { if (p.started) { dictation.stop(); try { navigator.vibrate?.(10); } catch { /* no vibration API */ } } return; }
             if (!p.started || Date.now() - p.at > 500) dictation.stop();
           }}
+          onPointerCancel={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            pressStarted.current = null;
+            if (p?.touch && p.started) dictation.stop();
+          }}
+          onPointerLeave={() => {
+            const p = pressStarted.current as ({ started: boolean; touch?: boolean } | null);
+            if (p?.touch && p.started) { pressStarted.current = null; dictation.stop(); }
+          }}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();

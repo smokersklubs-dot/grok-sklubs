@@ -11,11 +11,13 @@ import { holdAndOffer, screen as screenSecrets } from "../pastedsecrets.js";
 import { audit, bots, laneKey, rows, type BotRecord, type UserRecord } from "../store.js";
 import { botAccess } from "../workspaces.js";
 import { Vad, wavDurationMs, wavOf } from "./vad.js";
-import { sttFor, ttsFor, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
+import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
 import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
+import { SpeechQueue } from "./speechqueue.js";
+import { voiceBudgetBlock } from "./budget.js";
 
 /**
  * Server-mediated voice calls (wave 6). The browser streams the microphone as 16 kHz 16-bit mono PCM (from an
@@ -40,8 +42,6 @@ export const VOICE_PATH = /^\/api\/voice\/([\w-]{1,80})$/;
 export const SAMPLE_RATE = 16000;
 const MIN_UTTERANCE_MS = 250;
 const MAX_CALL_MS = 60 * 60_000;
-/** Sentences being synthesized at once, ahead of playback (Fish Audio's smallest plan allows 5 concurrent requests). */
-const PREFETCH = 2;
 
 /** What can be read out: no code, links, markdown or ids — the words only. */
 export function speakableText(s: string): string {
@@ -116,11 +116,7 @@ export class VoiceSession {
   /** Bumped by each barge-in: speech prepared for an older epoch is dropped. */
   epoch = 0;
   muted = false;
-  /** Audio sent to the browser and not yet reported as played. */
-  private unplayed = new Set<number>();
-  private ttsQueue: Promise<void> = Promise.resolve();
-  private ttsPending = 0;
-  private audioId = 0;
+  private readonly speech: SpeechQueue;
   /** Per assistant row: how much of its text was already handled, and rows cut off by a barge-in (never read further). */
   private cursor = new Map<number, number>();
   private silenced = new Set<number>();
@@ -140,10 +136,24 @@ export class VoiceSession {
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
 
-  constructor(private d: SessionDeps) {}
+  constructor(private d: SessionDeps) {
+    this.speech = new SpeechQueue(d.tts, {
+      audio: (id, wav, text) => {
+        const epoch = this.epoch;
+        // A streamed sentence carries its caption only once. Subsequent WAVs retain the existing audio/id protocol.
+        if (text) {
+          const last = this.transcript[this.transcript.length - 1];
+          if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
+        }
+        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
+        if (!this.closed && epoch === this.epoch) this.d.send(wav);
+      },
+      error: (err) => this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` }),
+    });
+  }
 
   /** The bot is talking (audio queued or playing). */
-  get speaking() { return this.unplayed.size > 0 || this.ttsPending > 0; }
+  get speaking() { return this.speech.speaking; }
 
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
 
@@ -168,16 +178,14 @@ export class VoiceSession {
   bargeIn() {
     this.epoch++;
     this.bargeIns++;
-    this.cut.abort();
-    this.cut = new AbortController();
-    this.unplayed.clear();
+    this.speech.interrupt();
     for (const seq of this.cursor.keys()) this.silenced.add(seq);
     this.json({ type: "barge_in" });
     if (this.d.botBusy()) this.d.interrupt();
     this.awaitingReply = false;
   }
 
-  played(id: number) { this.unplayed.delete(id); }
+  played(id: number) { this.speech.played(id); }
 
   setMuted(on: boolean) {
     this.muted = on;
@@ -292,53 +300,16 @@ export class VoiceSession {
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
   }
 
-  /**
-   * Sentences are synthesized ahead (up to PREFETCH at once, so the next one is ready when the current one ends — no gap
-   * while the speech service works) and sent strictly in order. A barge-in (new epoch) drops every one not yet sent.
-   */
-  private prefetching = 0;
-  private cut = new AbortController();
-  private waiting: (() => void)[] = [];
-  private slot(): Promise<void> {
-    if (this.prefetching < PREFETCH) { this.prefetching++; return Promise.resolve(); }
-    return new Promise((r) => this.waiting.push(() => { this.prefetching++; r(); }));
-  }
-  private release() { this.prefetching--; this.waiting.shift()?.(); }
-
-  private speak(text: string) {
-    const epoch = this.epoch;
-    this.ttsPending++;
-    const audio: Promise<Buffer | null> = this.slot().then(async () => {
-      // Cancelled with its epoch (barge-in, hang-up): a sentence nobody will hear is not paid for to the end.
-      try { return epoch !== this.epoch || this.closed ? null : await this.d.tts(text, AbortSignal.any([this.cut.signal, AbortSignal.timeout(30_000)])); } finally { this.release(); }
-    });
-    audio.catch(() => {}); // handled in order below
-    this.ttsQueue = this.ttsQueue.then(async () => {
-      try {
-        if (epoch !== this.epoch || this.closed) return;
-        const wav = await audio;
-        if (!wav || epoch !== this.epoch || this.closed) return;
-        const id = ++this.audioId;
-        this.unplayed.add(id);
-        const last = this.transcript[this.transcript.length - 1];
-        if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
-        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
-        this.d.send(wav);
-      } catch (err) {
-        if (epoch !== this.epoch || this.closed) return; // cancelled by a barge-in or the hang-up: not an error
-        this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` });
-      } finally { this.ttsPending--; }
-    });
-  }
+  /** One native queue handles streamed pieces and whole-file providers in sentence order. */
+  private speak(text: string) { this.speech.enqueue(text); }
 
   /** Resolves once every sentence queued so far has been turned into audio (tests). */
-  idle() { return this.ttsQueue; }
+  idle() { return this.speech.idle(); }
 
   close() {
     this.closed = true;
-    this.cut.abort();
+    this.speech.close();
     this.stopPartials();
-    this.unplayed.clear();
   }
 }
 
@@ -358,6 +329,7 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   const access = botAccess(user.id, m[1]);
   if (!access || !access.canTalk || access.bot.kind !== "agent") { refuse(socket, 404, "Not Found"); return true; }
   if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
+  if (voiceBudgetBlock(access.bot.userId, access.bot.id)) { refuse(socket, 429, "Voice Budget Reached"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
   wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
   return true;
@@ -377,7 +349,12 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
   const startSeq = (bots.byId(bot.id)?.nextSeq ?? 1) - 1;
   let frames = 0;
   let windowAt = Date.now();
-  const send = (data: string | Buffer) => { if (ws.readyState === ws.OPEN) ws.send(data); };
+  const send = (data: string | Buffer) => {
+    if (ws.readyState !== ws.OPEN) { session?.close(); return; }
+    // Playback credit bounds normal clients; a forged played message must not bypass the transport byte bound.
+    if (ws.bufferedAmount + Buffer.byteLength(data) > 8 * 1024 * 1024) { session?.close(); ws.close(4008, "audio client too slow"); return; }
+    ws.send(data);
+  };
   const off = subscribe(user.id, (e) => {
     if (!session || e.type !== "rows" || e.botId !== bot.id) return;
     for (const r of e.rows) {
@@ -400,7 +377,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     warn: () => { send(JSON.stringify({ type: "notice", key: "call.silenceWarn" })); if (session) session.announce(callPhrases(user.locale).say("stillThere")); else rt?.bridge.tell("The line has been silent for a long time. Ask the user, in one short sentence, whether they are still there, and say the call ends in 30 seconds otherwise."); },
     hangUp: (why) => ws.close(why === "silence" ? CLOSE_SILENCE : CLOSE_NO_AUDIO, why),
   });
-  const ticker = setInterval(() => { if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
+  const ticker = setInterval(() => { if (voiceBudgetBlock(bot.userId, bot.id)) { session?.close(); rt?.close(); ws.close(4029, "voice budget reached"); return; } if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
   const finish = () => {
     clearTimeout(limit);
     clearInterval(ticker);
@@ -453,7 +430,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
       if (Number(msg.sampleRate) !== SAMPLE_RATE) { ws.close(4400, "16 kHz PCM only"); return; }
       // L167: the real-time voice model, when the owner turned it on and has a key for it (voice/realtime.ts).
       const live = realtimeStatus(bot.userId);
-      if (live.available) {
+      if (live.available && !usesPrivateVoice(bot.userId, bot.id)) {
         rt = startRealtimeCall({ bot, user, send, post });
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
@@ -462,9 +439,9 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
           return;
         }
       }
-      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined);
+      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined, bot.id);
       // The bot speaks with its own voice when it has one (voice/botvoice.ts), else the account's.
-      tts = ttsFor(bot.userId, { botId: bot.id });
+      tts = ttsFor(bot.userId, { botId: bot.id, attended: true });
       if (!stt || !tts) { ws.close(4409, "voice services unavailable"); return; }
       const current = bots.byId(bot.id)!;
       session = new VoiceSession({

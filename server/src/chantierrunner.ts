@@ -101,7 +101,8 @@ export function advance(id: string) {
     // Shared resources: one task at a time on the same file or screen (principle 3).
     const busy = tasks.of(id).filter((x) => ACTIVE.has(x.state)).map((x) => plan.tasks.find((p) => p.key === x.key)).filter((x): x is PlanTask => !!x);
     if (t.resources.some((r) => busy.some((b) => b.resources.includes(r)))) continue;
-    if (t.integration) void recheck(c, t);
+    if (t.ownerGate) openGate(c, t);
+    else if (t.integration) void recheck(c, t);
     else dispatch(c, t);
   }
   settle(id);
@@ -113,7 +114,8 @@ function settle(id: string) {
   if (!c || (c.status !== "running" && c.status !== "waiting_owner")) return;
   const ts = tasks.of(id);
   const loc = locOf(c);
-  if (ts.length && ts.every((t) => t.state === "accepted")) {
+  const skipped = hasConditions(c) ? skippedByConditions(c) : new Set<string>();
+  if (ts.length && ts.every((t) => t.state === "accepted" || (t.state === "stopped" && skipped.has(t.key)))) {
     chantiers.set(id, { status: "done", endedAt: now() });
     const planner = ownBot(c, c.plannerBotId);
     if (planner) tell({ type: "reply", bot: planner, text: ct(loc, "Chantier “{title}”: finished, every task accepted.", { title: clip(c.title, 80) }) });
@@ -130,8 +132,11 @@ function settle(id: string) {
   if (status !== c.status) chantiers.set(id, { status });
 }
 
+const hasConditions = (c: ChantierRecord) => planOf(c).tasks.some((t) => t.condition);
 function canStart(c: ChantierRecord, key: string): boolean {
-  return [...upstreamOf(planOf(c), key)].every((up) => tasks.get(c.id, up)?.state === "accepted");
+  // A task where two branches of a condition meet again starts once the chosen branch is accepted: the skipped one is not awaited.
+  const skipped = hasConditions(c) ? skippedByConditions(c) : null;
+  return [...upstreamOf(planOf(c), key)].every((up) => { const st = tasks.get(c.id, up)?.state; return st === "accepted" || (st === "stopped" && !!skipped?.has(up)); });
 }
 
 /** Copies the artifacts of the tasks `t` waits on into its bot's library, for this attempt. Bounded; text and binary. */
@@ -150,9 +155,12 @@ function strictWorkflowInputs(c:ChantierRecord,plan:ChantierPlan,t:PlanTask,n:nu
   const lines:string[]=[];
   const budget=newTransferBudget();
   const receipts:{upstream:string;receipt:TransferReceipt}[]=[];
+  const skipped=hasConditions(c)?skippedByConditions(c):new Set<string>();
   for(const e of plan.edges.filter(x=>x.to===t.key)){
     const up=plan.tasks.find(x=>x.key===e.from);
+    if(up&&skipped.has(up.key)&&tasks.get(c.id,up.key)?.state==="stopped")continue; // a branch a condition skipped hands nothing on
     if(!up||tasks.get(c.id,up.key)?.state!=="accepted")throw Error("Required upstream not accepted");
+    if(up.ownerGate)continue; // an approval produces no files; its inputs pass on through the added edges
     const dest=inputDir(c.id,t.key,n)+"/batch-"+batch+"/"+up.key;
     const receipt=verifiedInputCopy({list:listFiles,read:readLibraryFile,write:storeBytes},up.botId,outputDir(c.id,up.key),t.botId,dest,budget);
     receipts.push({upstream:up.key,receipt});
@@ -170,7 +178,7 @@ function copyInputs(c: ChantierRecord, plan: ChantierPlan, t: PlanTask, n: numbe
   for (const e of plan.edges.filter((x) => x.to === t.key)) {
     const up = plan.tasks.find((x) => x.key === e.from);
     const from = up && ownBot(c, up.botId);
-    if (!up || !from) continue;
+    if (!up || !from || up.ownerGate || tasks.get(c.id, up.key)?.state !== "accepted") continue;
     const dest = `${inputDir(c.id, t.key, n)}/${up.key}`;
     let copied = 0;
     const walk = (rel: string, sub: string, depth: number) => {
@@ -317,6 +325,13 @@ export async function onGoalEnd(goalId: string) {
   settle(c.id);
 }
 
+/** A workflow approval block: no bot runs, the owner accepts (the next tasks start) or stops the branch. */
+function openGate(c: ChantierRecord, t: PlanTask) {
+  const loc = locOf(c);
+  tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "waiting for your approval") });
+  askOwner(c, t, "review", ct(loc, "Task “{task}”: do you approve? Accept to continue, or stop this branch.", { task: t.title }), ["accept", "stop_branch"]);
+}
+
 function askOwner(c: ChantierRecord, t: PlanTask, kind: "escalation" | "blocked" | "review", question: string, options: DecisionAnswer[]) {
   decisions.open(c.id, t.key, kind, question, options);
   const bot = ownBot(c, t.botId) ?? ownBot(c, c.plannerBotId);
@@ -393,6 +408,15 @@ function escalate(c: ChantierRecord, t: PlanTask, report: FailureReport) {
 function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   const loc = locOf(c);
   const st = tasks.get(c.id, t.key)!;
+  // A workflow condition: FALSE stops the tasks after it; an unreadable verdict is never taken as TRUE (the owner decides).
+  const verdict = t.condition && !byOwner ? conditionVerdict(c, t) : null;
+  if (verdict === "unreadable") {
+    tasks.set(c.id, t.key, { state: "blocked", note: ct(loc, "condition verdict unreadable") });
+    askOwner(c, t, "review", ct(loc, "Task “{task}”: its verdict is unreadable (condition.txt must start with TRUE or FALSE). Accept to continue, or stop this branch.", { task: t.title }), ["accept", "stop_branch"]);
+    settle(c.id);
+    return;
+  }
+  if (verdict === "true" || verdict === "false") skipAfterCondition(c, t, verdict);
   tasks.set(c.id, t.key, { state: "accepted", endedAt: now(), note: byOwner ? ct(loc, "accepted by you") : "" });
   decisions.closeFor(c.id, t.key);
   if (!byOwner && !isStrategicChantier(c)) learn(c, t);
@@ -401,6 +425,46 @@ function accept(c: ChantierRecord, t: PlanTask, byOwner = false) {
   if (bot && parent && parent.body.kind === "message") rows.rewrite(bot, parent.generation, parent.seq, { ...parent.body, text: ct(loc, "Chantier “{title}” — task “{task}”: accepted after {n} attempt(s).", { title: c.title, task: t.title, n: st.attempts }) });
   // Integration tasks waiting to recheck after this repair go back to « waiting »: advance runs them.
   advance(c.id);
+}
+
+function conditionVerdict(c: ChantierRecord, t: PlanTask): "true" | "false" | "unreadable" {
+  try {
+    const first = readLibraryFile(t.botId, `${outputDir(c.id, t.key)}/condition.txt`).toString("utf8").replace(/^\uFEFF/, "").trim().split(/\r?\n/)[0].trim().toUpperCase();
+    if (/^TRUE\b/.test(first)) return "true";
+    if (/^FALSE\b/.test(first)) return "false";
+  } catch { /* missing file */ }
+  return "unreadable";
+}
+/** The tasks a condition's verdict leaves out. Without branches, FALSE leaves out every task after the condition. With
+ * two branches, the branch not chosen is left out, except tasks the chosen branch also leads to. */
+function conditionSkips(plan: ChantierPlan, t: PlanTask, verdict: "true" | "false"): string[] {
+  const b = t.branches && plan.edges.some((e) => e.from === t.key && e.to === t.branches!.yes) && plan.edges.some((e) => e.from === t.key && e.to === t.branches!.no) ? t.branches : null;
+  if (!b) return verdict === "false" ? [...downstreamOf(plan, t.key)] : [];
+  const [lose, win] = verdict === "true" ? [b.no, b.yes] : [b.yes, b.no];
+  const kept = new Set([win, ...downstreamOf(plan, win)]);
+  return [lose, ...downstreamOf(plan, lose)].filter((k) => !kept.has(k));
+}
+/** Stops the tasks the verdict leaves out; they are kept, with the reason. */
+function skipAfterCondition(c: ChantierRecord, t: PlanTask, verdict: "true" | "false") {
+  const loc = locOf(c);
+  const note = ct(loc, verdict === "false" ? "skipped: condition “{task}” is FALSE" : "skipped: condition “{task}” is TRUE", { task: t.title });
+  for (const k of conditionSkips(planOf(c), t, verdict)) {
+    const cur = tasks.get(c.id, k);
+    if (!cur || cur.state !== "waiting") continue;
+    tasks.set(c.id, k, { state: "stopped", endedAt: now(), note });
+    decisions.closeFor(c.id, k);
+  }
+}
+/** Tasks left out by an accepted condition: a chantier whose other tasks are all accepted is done, not stopped. */
+function skippedByConditions(c: ChantierRecord): Set<string> {
+  const plan = planOf(c);
+  const out = new Set<string>();
+  for (const t of plan.tasks) {
+    if (!t.condition || tasks.get(c.id, t.key)?.state !== "accepted") continue;
+    const v = conditionVerdict(c, t);
+    if (v !== "unreadable") for (const k of conditionSkips(plan, t, v)) out.add(k);
+  }
+  return out;
 }
 
 /** Principle 7: each code check that failed in an earlier attempt of this task and passes now becomes a lesson. */

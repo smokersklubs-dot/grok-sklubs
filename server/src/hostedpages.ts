@@ -149,13 +149,14 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings): string {
  * https://developer.paddle.com/paddle-js/events). The client-side token is public by design ("Safe to publish in your
  * app code", https://developer.paddle.com/api-reference/about/authentication); the API key never leaves the server.
  */
-export function payPage(loc: Loc, o: { env: "sandbox" | "production"; clientToken: string; publicUrl: string; nonce: string }): string {
+export function payPage(loc: Loc, o: { env: "sandbox" | "production"; clientToken: string; publicUrl: string; nonce: string; subscription?: boolean }): string {
   const fr = loc === "fr";
-  const cfg = JSON.stringify({ sandbox: o.env === "sandbox", token: o.clientToken, locale: loc, success: `${o.publicUrl}/?credits=success`, cancel: `${o.publicUrl}/?credits=cancel` }).replace(/</g, "\\u003c");
-  const body = `<h1>${fr ? "Paiement des crédits" : "Paying for credits"}</h1>
+  const returnKey = o.subscription ? "subscription" : "credits";
+  const cfg = JSON.stringify({ sandbox: o.env === "sandbox", token: o.clientToken, locale: loc, success: `${o.publicUrl}/?${returnKey}=success`, cancel: `${o.publicUrl}/?${returnKey}=cancel` }).replace(/</g, "\\u003c");
+  const body = `<h1>${fr ? "Paiement" : "Payment"}</h1>
 <p class="muted" id="msg">${fr ? "Ouverture du paiement sécurisé de Paddle, notre revendeur…" : "Opening Paddle's secure checkout, our reseller…"}</p>
-<p class="muted">${fr ? "Paddle vend les crédits en son nom (revendeur officiel) et gère la TVA." : "Paddle sells the credits in its own name (merchant of record) and handles VAT."}</p>
-<p><a href="${esc(o.publicUrl)}/?credits=cancel">${fr ? "Revenir à Sklubot" : "Back to Sklubot"}</a></p>
+<p class="muted">${fr ? "Paddle est le revendeur officiel et gère la TVA. Vérifie le montant et les conditions affichées avant de confirmer." : "Paddle is the merchant of record and handles VAT. Review the amount and terms shown before confirming."}</p>
+<p><a href="${esc(o.publicUrl)}/?${returnKey}=cancel">${fr ? "Revenir à Sklubot" : "Back to Sklubot"}</a></p>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js" nonce="${o.nonce}"></script>
 <script nonce="${o.nonce}">(function(){var c=${cfg};var done=false;var msg=document.getElementById("msg");
 if(typeof Paddle==="undefined"){msg.textContent=${JSON.stringify(fr ? "Le paiement n'a pas pu se charger. Vérifie ta connexion, puis réessaie depuis Réglages → Crédits." : "The payment could not load. Check your connection, then try again from Settings → Credits.")};return;}

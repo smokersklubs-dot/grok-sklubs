@@ -30,8 +30,9 @@ test("native design routes require a session, isolate accounts, reject stale wri
  assert.equal((await req("GET","/design/docs",ta,undefined,b.id)).status,409);
  const status=await (await req("GET","/design/image/status",ta)).json();
  assert.equal(status.configured,false);
- assert.equal(status.localOnly,true);
- assert.equal((await req("POST","/design/image",ta,{prompt:"Never execute",confirm:true,acceptUsd:999})).status,403);
+ assert.equal(status.localOnly,undefined,"pictures are no longer blocked by the local mode (owner decision 14 Dec 2026)");
+ // No picture service and no bot here: refused before any spend; the paid path keeps its own confirmation, cap and budget.
+ assert.equal((await req("POST","/design/image",ta,{prompt:"Never execute",confirm:true,acceptUsd:999})).status,400);
  const created=await req("POST","/design/docs",ta,{title:"Local qualification",studio:"graphic",systemId:"sklubot",doc});
  assert.equal(created.status,200);
  const design=(await created.json()).design;

@@ -40,6 +40,8 @@ Depuis ton ordinateur, dans le dossier du code (à jour : `git fetch` d'abord) :
 git fetch
 npm run release:check -- https://ton-adresse-sklubot.fr                 # compare avec origin/main
 npm run release:check -- https://ton-adresse-sklubot.fr --ref v1.2.0    # ou avec une étiquette, une branche, un commit
+# Candidat commercial : les avertissements sont aussi bloquants ; HTTPS et SHA Git complet exigés.
+npm run release:check -- https://ton-adresse-sklubot.fr --ref <SHA-complet-du-candidat> --strict
 ```
 
 Elle ne fait que **lire** (aucun compte, rien d'écrit) et affiche une ligne par point :
@@ -56,7 +58,9 @@ Elle ne fait que **lire** (aucun compte, rien d'écrit) et affiche une ligne par
 | `security headers` | les en-têtes de sécurité sont là (CSP, nosniff, referrer-policy, x-frame-options) |
 | `HSTS` (https seulement) | l'en-tête HSTS ; s'il manque, simple avertissement : c'est au proxy HTTPS de l'ajouter |
 
-Résultat attendu : **« All checks passed. »** Code de sortie 0 ; 1 s'il y a un FAIL.
+Résultat attendu : **« Read-only checks passed »**. Code de sortie 0 ; 1 s'il y a un FAIL. En mode `--strict`,
+un avertissement (santé dégradée, HSTS absent ou désactivé, aucun fichier d'application distribué) devient un FAIL.
+Ces lectures ne remplacent pas la réception commerciale des parcours authentifiés.
 
 **« commit unknown »** veut dire que l'image a été construite sans le commit :
 
@@ -68,9 +72,13 @@ Résultat attendu : **« All checks passed. »** Code de sortie 0 ; 1 s'il y a u
   donnera à sa prochaine mise à jour.
 - **À la main** : `docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -f Dockerfile.production .`
 
+Les fichiers Compose Coolify et préproduction transmettent explicitement `SOURCE_COMMIT` au build. Hors Coolify,
+exporte `SOURCE_COMMIT` depuis `git rev-parse HEAD` avant `docker compose … build`. Sans valeur fournie, l'image
+reste honnêtement `unknown` et la vérification de version échoue ; aucune variable d'exécution ne certifie le code construit.
+
 | Étape | Résultat attendu | Résultat / date |
 |---|---|---|
-| `npm run release:check -- https://…` | All checks passed, commit = celui de la version prévue | |
+| `npm run release:check -- https://… --ref <SHA> --strict` | Read-only checks passed, commit = celui de la version prévue | |
 | Réglages → Docteur → « Cette version » | même version et même commit (7 premiers caractères) | |
 
 ## 2. Contrôles automatiques obligatoires

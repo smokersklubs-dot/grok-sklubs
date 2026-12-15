@@ -664,3 +664,33 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## FFmpeg and libx264 — Debian `ffmpeg` package of the bot computer image (recorded 14/12/2026)
+
+- Installed by `docker/desktop/Dockerfile` (Debian `ffmpeg` package, with `libx264`); used by the Studio render
+  templates (`server/templates/moneyprinter/render.py`: libx264 H.264 encodes, loudnorm finish). FFmpeg's
+  full-featured builds are licensed GPL-2.0-or-later (with libx264 enabled) — https://ffmpeg.org/legal.html;
+  corresponding source: the Debian `ffmpeg` source package (https://sources.debian.org/src/ffmpeg/). Recorded
+  during the commercial-readiness licence audit (14/12/2026); the distribution terms for a closed commercial
+  build (source correspondence for the ffmpeg binary, or an LGPL-only build without libx264) are the operator's
+  decision and are NOT settled by this notice.
+
+## sharp / libvips — Apache-2.0 wrapper, LGPL-3.0-or-later platform binaries
+
+- `sharp` 0.35.5 (https://github.com/lovell/sharp) is licensed Apache-2.0; its `@img/sharp-*` platform packages
+  (prebuilt libvips) are licensed `Apache-2.0 AND LGPL-3.0-or-later`. Used server-side for image processing.
+
+## noVNC — MPL-2.0
+
+- `@novnc/novnc` 1.5.0 (https://github.com/novnc/noVNC) — Mozilla Public License 2.0. Web remote-screen client
+  for the bots' computers; unmodified npm package.
+
+## DOMPurify — MPL-2.0 OR Apache-2.0 (used under Apache-2.0)
+
+- `dompurify` 3.5.1 — dual-licensed (Mozilla Public License 2.0 OR Apache License 2.0); Sklubot uses it under
+  Apache-2.0. (Also bundled inside the served mermaid build, see above.)
+
+## lightningcss — MPL-2.0 (build-time only)
+
+- `lightningcss` (transitive build dependency of the web toolchain) — Mozilla Public License 2.0. Build-time
+  only; no lightningcss code ships in the served application.

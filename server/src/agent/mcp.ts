@@ -9,6 +9,7 @@ import { clip } from "../store.js";
 import { tr } from "../i18n.js";
 import { DECLINED, runReserved, waitForApproval, type Turn } from "./loop.js";
 import { authorize } from "./authorize.js";
+import { explorationAllows, exploring } from "./navigation.js";
 import { forgetCall, PARKED, parkedGrant } from "./approval-wait.js";
 import { approvals } from "../store.js";
 import { bindCall } from "./bind.js";
@@ -48,7 +49,8 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     const turn = turnFor(botId);
     if (!turn) return { tools: [] };
     return {
-      tools: turn.tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+      tools: turn.tools.filter(t => !exploring(turn) || t.name === "browser_open" || t.name === "page_read")
+        .map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
     };
   });
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
@@ -59,6 +61,10 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     const call: ToolUseBlock = { type: "tool_use", id: randomCallId(), name, input: (request.params.arguments ?? {}) as Record<string, unknown> };
     const step = await claimStep(botId, name);
     const loc = turn.user.locale;
+    if (!explorationAllows(turn, name, call.input.url)) {
+      markStep(botId, step, "denied", tr(loc, "not allowed"));
+      return { content: [{ type: "text", text: "Read only the remaining links selected by Sklubot, then report what you verified." }], isError: true };
+    }
     // What the server itself sees is bound into the action before it is judged, exactly as in the built-in loop: the
     // user's words a rule change cites (checked in their messages), a click's target, a payment's page. Whatever the
     // engine put in those fields is replaced — without this, a subscription bot's rule change never carried the user's

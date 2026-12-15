@@ -313,7 +313,11 @@ export function checkPlan(raw: unknown, userId: string, loc: Locale): { plan: Ch
       contract: { input: s(c.input, 2000), output: s(c.output, 2000), checks: (Array.isArray(c.checks) ? c.checks : []).slice(0, 30).map(cleanCheck), criteria: (Array.isArray(c.criteria) ? c.criteria : []).slice(0, 15).map((x: any, i: number) => ({ id: KEY.test(String(x?.id ?? "")) ? String(x.id) : `k${i + 1}`, text: s(typeof x === "string" ? x : x?.text, 500) })).filter((x: { text: string }) => x.text), scope: list(c.scope, 20, 300) },
       resources: list(t?.resources, 10, 200).map((x) => x.toLowerCase()),
       ...(t?.integration ? { integration: true } : {}),
+      ...(t?.ownerGate ? { ownerGate: true } : {}),
+      ...(t?.condition ? { condition: true } : {}),
     };
+    const yes = String(t?.branches?.yes ?? "").trim().toLowerCase(), no = String(t?.branches?.no ?? "").trim().toLowerCase();
+    if (task.condition && yes && no && yes !== no && keys.has(yes) && keys.has(no)) task.branches = { yes, no };
     const name = task.title;
     const bot = bots.byId(task.botId);
     if (!bot || bot.userId !== userId || bot.kind !== "agent" || bot.hidden) problems.push(ct(loc, "Task “{task}”: choose one of your bots to do it.", { task: name }));
@@ -322,10 +326,10 @@ export function checkPlan(raw: unknown, userId: string, loc: Locale): { plan: Ch
       if (!rv || rv.userId !== userId || rv.kind !== "agent" || rv.hidden) problems.push(ct(loc, "Task “{task}”: the reviewer must be one of your bots.", { task: name }));
       else if (rv.id === task.botId) problems.push(ct(loc, "Task “{task}”: the reviewer must be another bot than the one doing it.", { task: name }));
     } else if (task.contract.criteria.length) problems.push(ct(loc, "Task “{task}”: choose a reviewer bot for its criteria.", { task: name }));
-    if (!task.contract.input) problems.push(ct(loc, "Task “{task}”: say what it receives (input).", { task: name }));
-    if (!task.contract.output) problems.push(ct(loc, "Task “{task}”: say what it must deliver (output).", { task: name }));
-    if (!task.contract.scope.length) problems.push(ct(loc, "Task “{task}”: say what must not change (scope).", { task: name }));
-    if (!task.contract.checks.length && !task.contract.criteria.length) problems.push(ct(loc, "Task “{task}”: it needs at least one check.", { task: name }));
+    if (!task.ownerGate && !task.contract.input) problems.push(ct(loc, "Task “{task}”: say what it receives (input).", { task: name }));
+    if (!task.ownerGate && !task.contract.output) problems.push(ct(loc, "Task “{task}”: say what it must deliver (output).", { task: name }));
+    if (!task.ownerGate && !task.contract.scope.length) problems.push(ct(loc, "Task “{task}”: say what must not change (scope).", { task: name }));
+    if (!task.ownerGate && !task.contract.checks.length && !task.contract.criteria.length) problems.push(ct(loc, "Task “{task}”: it needs at least one check.", { task: name }));
     const ids = new Set<string>();
     for (const ch of task.contract.checks) {
       if (ids.has(ch.id)) ch.id = `${ch.id}-${ids.size + 1}`;

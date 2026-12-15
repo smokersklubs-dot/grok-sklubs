@@ -157,13 +157,15 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-room.is-phone > * { flex: none; }
 .studio-room.is-phone .studio-topbar { min-height: 3.25rem; padding: .3rem .35rem .3rem .4rem; gap: .25rem; }
 .studio-room.is-phone .studio-topbar-title { max-width: 100%; padding: 0 .4rem; font-size: .92rem; }
+.studio-room.is-phone .studio-topbar-name { flex: 1 1 0; min-width: 0; }
 .studio-room.is-phone .studio-save-text, .studio-room.is-phone .studio-history { border: 0; }
 .studio-room.is-phone .studio-save-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .studio-room.is-phone .studio-history { padding: 0; margin: 0; }
-.studio-room.is-phone .studio-workspace-actions { gap: .1rem; }
-.studio-room.is-phone .studio-mp4 { gap: .3rem; }
+.studio-room.is-phone .studio-workspace-actions { gap: .1rem; flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
+.studio-room.is-phone .studio-mp4 { gap: .3rem; flex-wrap: wrap; min-width: 0; }
+.studio-room.is-phone .studio-mp4 > a.btn[download]:not(.btn-primary) { display: none; }
 .studio-room.is-phone .studio-export-options { display: none; }
-.studio-room.is-phone .studio-mp4 .btn { min-height: 44px; padding-inline: .75rem; border-radius: 999px; font-size: .8rem; white-space: nowrap; }
+.studio-room.is-phone .studio-mp4 .btn { min-height: 44px; padding-inline: .55rem; border-radius: 999px; font-size: .74rem; white-space: nowrap; }
 .studio-room.is-phone .studio-history .studio-tool, .studio-room.is-phone .studio-transport .studio-tool { min-width: 44px; min-height: 44px; }
 .studio-room.is-phone .studio-viewer { flex: 0 0 40%; min-height: 0; display: flex; flex-direction: column; padding: .35rem .5rem 0; }
 .studio-room.is-phone .studio-stage-area { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
@@ -206,6 +208,10 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-phone-actions button.is-danger svg, .studio-phone-actions button.is-danger { color: #ff9fb3; }
 .studio-phone-actions button:focus-visible, .studio-phone-done:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
 .studio-phone-done { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; background: var(--studio-accent); color: var(--studio-accent-ink); }
+.studio-phone-back { flex: 0 0 3rem; min-width: 3rem; margin-inline-end: .2rem; border: 0; border-radius: .65rem; background: var(--studio-softer); color: var(--studio-ink); display: grid; place-items: center; cursor: pointer; }
+.studio-phone-back svg { transform: rotate(90deg); }
+.studio-phone-back:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.studio-phone-bar.is-group { animation: studio-rise .18s var(--studio-ease); }
 .studio-phone-bar.is-context { animation: studio-rise .18s var(--studio-ease); }
 @keyframes studio-rise { from { transform: translateY(8px); opacity: .4; } }
 
@@ -290,3 +296,26 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 @media (max-height: 470px) {
   .studio-room.is-phone:not(.is-landscape) .studio-sheet { top: 0; }
 }
+
+/* Ghost lanes of the phone timeline: « Add a sound » / « Add text » where a track does not exist yet. */
+.studio-lane-ghost { display: flex; align-items: center; background-image: none; }
+.studio-lane-label.is-ghost { opacity: .55; }
+.studio-ghost-add { position: sticky; left: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px;
+  border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }
+
+/* A capability the studio does not have: plain text with its reason, never a button. */
+.studio-unavailable { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,.28); font-size: .74rem; line-height: 1.35; opacity: .8; }
+.studio-unavailable strong { font-weight: 600; }
+.studio-offline { margin: 0; padding: 6px 12px; border-left: 3px solid #e0a63a; background: rgba(224,166,58,.12); font-size: .78rem; line-height: 1.35; }
+
+/* S31: at the finger, a clip bar is at least 44 px high. Tablet: the lane is taller (lane minus the .2rem above and
+   below the bar). Phone: the four tracks must all fit under the preview, so the lane stays near its height and the
+   bar fills it. */
+@media (pointer: coarse) {
+  .studio-room:not(.is-phone) .studio-lane, .studio-room:not(.is-phone) .studio-lane-labels > .studio-lane-label { height: 3.25rem; }
+  .studio-room.is-phone .studio-lane, .studio-room.is-phone .studio-lane-labels > .studio-lane-label { height: 2.85rem; }
+  .studio-room.is-phone .studio-lane[data-lane="shots"], .studio-room.is-phone .studio-lane-labels > .studio-lane-label:nth-child(2) { height: 3.25rem; }
+  .studio-room.is-phone .studio-seg { top: 0; bottom: 0; }
+}
+
+.studio-mp4-player { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: .5rem; }

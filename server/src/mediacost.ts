@@ -40,7 +40,7 @@ export interface MediaCost {
   usd: number;
   /** True when the price comes from the admin (or the engine is free); false for a ceiling. */
   known: boolean;
-  /** No money at all (Wan2GP on the owner's GPU, demo). */
+  /** No money at all (Wan2GP on the owner's GPU, demo, Codex subscription). */
   free: boolean;
 }
 
@@ -50,7 +50,7 @@ const envNumber = (name: string): number | null => {
   const v = Number(raw);
   return Number.isFinite(v) && v >= 0 ? v : null;
 };
-const FREE_ENGINES = new Set(["wan2gp", "demo"]);
+const FREE_ENGINES = new Set(["wan2gp", "demo", "codex"]);
 
 /** Seconds billed for a request (the provider's own range applies; unknown → the default). */
 export const billedSeconds = (duration: number | null | undefined) =>

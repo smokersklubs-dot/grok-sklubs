@@ -59,6 +59,12 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   `"commit":"unknown"`). Vérifier une mise en ligne : `npm run release:check -- https://ton-adresse` et la
   [recette](RECETTE.md).
 - Le HTTPS est nécessaire pour le micro (dictée, appel vocal) et pour l'installation sur iPhone.
+- **Animations originales en coffre privé** : si elles ne sont pas incluses dans l'image, configure
+  `COMPANIONS_R2_BUCKET` (par défaut `sklubot-assets`), `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans
+  l'environnement d'exécution du service `sklubot`. Les fichiers Compose Coolify et préproduction les transmettent
+  uniquement à ce service. Utilise un jeton de lecture limité au bucket existant, jamais une variable de build.
+  Un compte ou un jeton vide désactive le secours R2 : la présence du catalogue ne prouve alors pas l'accès aux
+  boucles non incluses. La recette doit vérifier leurs véritables réponses `image/webp` et empreintes sur le serveur.
 - **Voix du serveur, active par défaut** : les services `whisper` (voix → texte, whisper.cpp, modèle `base`) et `piper`
   (texte → voix, voix françaises et anglaise gratuites, licences CC BY / CC BY-SA, une voix différente par bot :
   [VOIX.md](VOIX.md)) démarrent avec Sklubot, sans profil, sur le

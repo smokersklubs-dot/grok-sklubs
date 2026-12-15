@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Stage all verified original animated WebPs in a disposable qualification checkout.
-No generation, permanent publication, external storage write or git commit.
+"""Assemble the 177 official original companions from verified archives.
+Offline release preparation is explicit and requires a clean disposable checkout.
+No generation, external storage write, Git commit or deployment.
 """
 import argparse, hashlib, json, os, re, shutil, subprocess, tempfile, zipfile
 from pathlib import Path, PurePosixPath
@@ -29,12 +30,19 @@ def read_checked(z, name, expected, size=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--stage", type=Path, required=True)
-    p.add_argument("--apply-in-ci", action="store_true")
+    p.add_argument("--stage", type=Path, help="New private staging directory outside checkout")
+    p.add_argument("--archive-dir", type=Path, help="Use verified local ZIPs (no network, even after Actions expiry)")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--list-original-archives", action="store_true",
+                      help="Print the exact 40-payload ledger without downloading or writing anything")
+    mode.add_argument("--apply-in-ci", action="store_true")
+    mode.add_argument("--apply-release", action="store_true",
+                      help="Prepare a clean disposable release checkout using local archives only")
     args = p.parse_args()
-    stage = args.stage.resolve()
-    require(not stage.is_relative_to(ROOT), "staging must be outside checkout")
-    require(not stage.exists(), "staging already exists")
+    require(not args.apply_release or args.archive_dir is not None, "release requires offline archives")
+    archive_dir = args.archive_dir.resolve(strict=True) if args.archive_dir else None
+    if archive_dir:
+        require(archive_dir.is_dir(), "archive directory is not a directory")
     coverage = json.loads((HERE / "coverage-index.json").read_text())
     ledger = json.loads((HERE / "recovery-ledger.json").read_text())
     key = coverage["keyMoods"]
@@ -44,13 +52,37 @@ def main():
     bonus = {(v, m) for v, moods in mapping.items() for m in moods if m not in key}
     require(len(expected) == 2832 and len(bonus) == 18, "unexpected original scope")
     require(all(v == "coeur-menthe" for v, m in bonus), "unexpected bonus scope")
-    rows = [r for r in ledger["archiveIndex"] if r["name"].startswith("fin03-original-") and r["name"] != "fin03-original-crops-48"]
-    require(len(rows) == 40 and len({r["artifactId"] for r in rows}) == 40, "unexpected archive count")
-    require(not any(r.get("expired") for r in rows), "expired original archive")
+    # Explicit original payload names: never consume an assembly proof or review ZIP.
+    shapes = {variant.split("-", 1)[0] for variant in mapping}
+    require(len(shapes) == 18, "unexpected shape count")
+    names = {f"fin03-original-{s}-{n:02}" for s in shapes for n in (1, 2)}
+    names |= {"fin03-original-boule-cerise", "fin03-original-anneau-menthe",
+              "fin03-original-coeur-menthe", "fin03-original-coeur-menthe-bonus"}
+    rows = [r for r in ledger["archiveIndex"] if r["name"] in names]
+    require(len(rows) == 40 and {r["name"] for r in rows} == names
+            and len({r["artifactId"] for r in rows}) == 40, "unexpected original payload inventory")
+    if args.list_original_archives:
+        require(args.stage is None and args.archive_dir is None, "listing does not use a staging or archive directory")
+        print(json.dumps({"archiveIndex": rows}, indent=2))
+        return
+    require(args.stage is not None, "assembly requires --stage")
+    stage = args.stage.resolve()
+    require(not stage.is_relative_to(ROOT), "staging must be outside checkout")
+    require(not stage.exists(), "staging already exists")
+    if archive_dir is None:
+        require(not any(r.get("expired") for r in rows), "expired original archive; use --archive-dir")
     if args.apply_in_ci:
         require(os.environ.get("GITHUB_ACTIONS") == "true", "apply is CI-only")
-        require(os.environ.get("GITHUB_REF") == "refs/heads/qualification/fin03-higgsfield-original-loops", "wrong qualification branch")
-        require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT).strip(), "checkout not clean")
+        live01_pr = (os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
+                     and os.environ.get("GITHUB_HEAD_REF") == "feature/live01-native-companion-activity"
+                     and os.environ.get("GITHUB_REPOSITORY") == REPO)
+        require(live01_pr or os.environ.get("GITHUB_REF") in {
+            "refs/heads/qualification/fin03-higgsfield-original-loops",
+            "refs/heads/fix/fin03-official-177-offline-release",
+        }, "wrong qualification branch")
+    if args.apply_in_ci or args.apply_release:
+        require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT).strip(),
+                "checkout not clean; use a disposable worktree")
     stage.mkdir(mode=0o700, parents=True)
     for px in (96, 256):
         (stage / "anim" / str(px)).mkdir(parents=True)
@@ -61,10 +93,15 @@ def main():
         aid = int(row["artifactId"])
         require(aid > 0, "invalid artifact ID")
         with tempfile.TemporaryDirectory(dir=stage) as tmp:
-            archive = Path(tmp) / "archive.zip"
-            with archive.open("xb") as f:
-                subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{aid}/zip"],
-                               stdout=f, check=True, timeout=600)
+            if archive_dir is not None:
+                archive = archive_dir / f'{aid}-{row["name"]}.zip'
+                require(archive.is_file() and not archive.is_symlink(),
+                        f"missing or unsafe local archive {aid}")
+            else:
+                archive = Path(tmp) / "archive.zip"
+                with archive.open("xb") as f:
+                    subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{aid}/zip"],
+                                   stdout=f, check=True, timeout=600)
             with archive.open("rb") as f:
                 actual = hashlib.file_digest(f, "sha256").hexdigest()
             require(archive.stat().st_size == int(row["bytes"]), f"archive size mismatch {aid}")
@@ -118,18 +155,35 @@ def main():
     manifest = {v: sorted(m for vv, m in seen if vv == v) for v in sorted(mapping)}
     manifest_path = ROOT / "server/src/clientshared/companionAnimation.ts"
     old = manifest_path.read_text()
-    start = old.index("const COMMITTED = ")
-    end = old.index("export const isAnimatedCompanion", start)
-    replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\n"
-    generated = old[:start] + replacement + old[end:]
+    # LIVE01 already declares every official animation, with an R2 fallback.
+    # Preserve the shared runtime declaration byte-for-byte if its matrix agrees.
+    if "const COMMITTED = " in old:
+        start = old.index("const COMMITTED = ")
+        end = old.index("export const isAnimatedCompanion", start)
+        replacement = "export const ANIMATED_COMPANIONS: Readonly<Record<string, readonly CompanionMood[]>> = " + json.dumps(manifest, separators=(",", ":")) + ";\n"
+        generated = old[:start] + replacement + old[end:]
+    else:
+        script = ('import {pathToFileURL} from "node:url";'
+                  'const m=await import(pathToFileURL(process.argv[1]).href);'
+                  'const c=await import(pathToFileURL(process.argv[2]).href);'
+                  'console.log(JSON.stringify({manifest:m.ANIMATED_COMPANIONS,ids:c.COMPANION_IDS}));')
+        actual = json.loads(subprocess.check_output(
+            ["node", "--experimental-strip-types", "--input-type=module", "-e", script,
+             str(manifest_path), str(ROOT / "server/src/companions.ts")], cwd=ROOT, text=True))
+        require(len(actual["ids"]) == 177 and set(actual["ids"]) == set(mapping), "catalogue mismatch")
+        require({v: sorted(moods) for v, moods in actual["manifest"].items()} == manifest,
+                "shared runtime animation manifest differs from verified originals")
+        generated = old
     (stage / "companionAnimation.ts").write_text(generated)
-    report = {"scope": "177 original variants only; isolated candidate; not artistic approval or commercial integration",
+    report = {"scope": "177 official originals only; not artistic approval or deployment",
               "essentialLoops": len(expected), "bonusLoops": len(bonus), "animatedWebps": len(seen)*2,
-              "referencesVerified": len(references), "archives": receipt, "missingEssentialLoops": 1776,
-              "appliedToDisposableCheckout": args.apply_in_ci}
+              "referencesVerified": len(references), "archives": receipt,
+              "missingEssentialLoops": len(expected - seen),
+              "archiveSource": "offline" if archive_dir is not None else "github-actions",
+              "appliedToDisposableCheckout": args.apply_in_ci or args.apply_release}
     (stage / "assembly-report.json").write_text(json.dumps(report, indent=2))
-    if args.apply_in_ci:
-        # Only the disposable qualification checkout is modified. Existing Git blobs remain intact.
+    if args.apply_in_ci or args.apply_release:
+        # A clean disposable checkout only; do not commit the generated art.
         for px in (96, 256):
             dest = ROOT / "web/public/companions/anim" / str(px)
             dest.mkdir(parents=True, exist_ok=True)

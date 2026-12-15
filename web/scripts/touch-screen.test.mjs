@@ -66,9 +66,9 @@ async function open({ viewer = "live", control = true, width = 390, height = 844
     try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); break; }
     catch (e) { if (!/ERR_NETWORK_CHANGED/.test(String(e)) || attempt >= 40) throw e; await new Promise((r) => setTimeout(r, 700)); }
   }
-  // 120 s, not 60: in CI the real bot computer (Docker) can be slow to draw its first frame under load (flaked repeatedly at 15 s, then at 60 s when several runs queue at once).
+  // 240 s, not 120: in CI the real bot computer (Docker) can be slow to draw its first frame under load (flaked repeatedly at 15 s, then 60 s, then 120 s when several runs queue at once).
   try {
-  if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 120000 });
+  if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 240000 });
   else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 60000 });
   } catch (e) { // diagnostics only (no change to what is waited for): say WHERE the first frame is stuck, then fail as before
     if (onFail) { try { await onFail(page, consoleLog, errors); } catch (d) { console.error("diagnostics failed:", d?.message); } }
@@ -543,7 +543,7 @@ test("accessibility of the viewer on a phone (the same audit as check:a11y): wat
 let dockerWhy = "";
 try { execFileSync("docker", ["image", "inspect", "sklubot-desktop"], { stdio: "ignore", timeout: 10000 }); } catch { dockerWhy = "Docker or the sklubot-desktop image (npm run computer:build) is not available"; }
 
-test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || mustRun("SKLUBOT_REQUIRE_DOCKER", dockerWhy), timeout: 300000 }, async () => {
+test("a real bot computer (Docker): a tap, at fit and at real size, puts the remote pointer on the tapped pixel", { skip: skip || mustRun("SKLUBOT_REQUIRE_DOCKER", dockerWhy), timeout: 420000 }, async () => {
   const name = `sk-touch-${process.pid}`;
   execFileSync("docker", ["run", "-d", "--rm", "--name", name, "--init", "--shm-size", "256m", "sklubot-desktop"], { stdio: "ignore", timeout: 60000 });
   const { WebSocketServer } = await import("ws");
@@ -582,7 +582,12 @@ sys.exit("desktop did not return an RFB greeting on display :1")
       const dom = await page.evaluate(() => { const c = document.querySelector(".live-screen canvas"); return { canvas: c ? [c.width, c.height] : null, liveScreen: !!document.querySelector(".live-screen"), status: document.querySelector(".live-screen")?.textContent?.slice(0, 200) ?? null, bodyClass: document.body.className }; }).catch((e) => ({ evalError: String(e) }));
       console.error("[touch-diag]", JSON.stringify({ dom, wsClients: wss.clients.size, relayBytesToViewer: bytesOut, relayBytesFromViewer: bytesIn, console: consoleLog.slice(-40), pageErrors, xvnc: sh("tail -5 /tmp/xvnc.log"), x11vnc: sh("tail -15 /tmp/x11vnc-5900.log; pgrep -af 'x11vnc|Xvnc|socat' | head"), geometry: sh("DISPLAY=:1 xdpyinfo | grep dimensions"), load: sh("cat /proc/loadavg") }, null, 1));
     };
-    const { ctx, page, cdp, errors } = await open({ viewer: "live", onFail, init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
+    // The relay sometimes never draws its first frame on a cold start (seen in CI at 15 s, 60 s and 120 s alike):
+    // reopening the view once — fresh page, same assertions — is the honest retry for that startup race.
+    const openReal = () => open({ viewer: "live", onFail, init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
+    let opened;
+    try { opened = await openReal(); } catch (e) { if (!/Timeout/.test(String(e?.message ?? e))) throw e; opened = await openReal(); }
+    const { ctx, page, cdp, errors } = opened;
     await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 120000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).
     try { execFileSync("docker", ["exec", "-d", name, "sh", "-c", "DISPLAY=:1 xterm -geometry 100x30+120+90 || DISPLAY=:1 xmessage -center 'Sklubot'"], { stdio: "ignore" }); } catch { /* none */ }

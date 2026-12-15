@@ -23,8 +23,30 @@ Owner direction (2026-12-09): all development, including competitor-inspired imp
 ## Definition of done
 A new capability is not integrated merely because its module, test or design exists. Record the native call site, authorization and data ownership, UI/API path where applicable, migrations and rollback, and tests for success, failure and isolation. Run typecheck, relevant tests and CI; distinguish written from executed tests. Report any live-provider or deployment qualification still missing. Coordinate parallel PRs before merging and never bypass failed checks. Keep incomplete changes in a draft branch. Do not treat this file as proof of integration.
 
+## Contrat de livraison obligatoire — FINAL RELEASE (audit du 14 décembre 2026)
+Demande du propriétaire, pour Claude Code, Codex, DeepSeek et tout autre agent. L'objectif est de terminer, raccorder, fiabiliser et commercialiser le périmètre V1.0, pas d'ajouter des fonctionnalités.
+1. Ne jamais déclarer une fonctionnalité terminée parce que son code, sa maquette, sa dépendance ou sa PR existe.
+2. Vérifier les routes actives, les feature flags, les modes locaux, les restrictions, les boutons désactivés et les fonctions simulées. Exemples relevés dans main par l'audit : `socialRemoteEnabled = () => false` (server/src/social-local-policy.ts), `registerDesignRoutes(api,{localOnly:true})` (server/src/routes.ts), « Les actions externes ne sont pas exécutées depuis ce studio » (web/src/components/WorkflowStudio.tsx).
+3. Distinguer les tests écrits, exécutés, réussis et ignorés.
+4. Une CI verte n'est pas une réception commerciale.
+5. Pour chaque outil, vérifier le parcours utilisateur réel jusqu'au résultat final.
+6. Réutiliser les moteurs existants ; aucun doublon.
+7. Préserver la direction artistique originale et l'exigence Pixel Close.
+8. Ne pas supprimer une protection de sécurité pour débloquer une fonctionnalité.
+9. Ne pas accéder aux données privées SKLUBS Packaging ni les transférer vers une mémoire collective.
+10. Ne déclarer 100 % qu'avec toutes les preuves exigées.
+
+Échelle de maturité : 20 % architecture · 40 % moteur partiel · 60 % moteur et interface raccordés · 80 % tests fonctionnels et intégration validés · 100 % fonctionnement réel, sécurité et réception commerciale. Chaîne de validation : spécifiée → moteur → interface raccordée → action réelle → résultat vérifié → sauvegarde et réouverture → sécurité et isolation → mobile et desktop → production → validation commerciale.
+
+Chaque rapport donne le commit exact, les tests réellement exécutés et leurs résultats, les preuves, les limites et le travail restant. Aucun résultat inventé, aucun pourcentage gonflé, aucun déploiement déclaré sans preuve. Référence de l'audit : maturité estimée 56/100.
+
 ## Reprise multi-agent
 Pour C01–C04 / OSA04, lire [le point de reprise](docs/intelligence/SKLUBOT-AGENT-HANDOFF.md) puis le fichier STATUS référencé. Actualiser la tête Git avant chaque lot, exécuter les tests réellement et documenter les preuves. Ce guide n'est pas une certification de production.
+
+
+## Reprise prioritaire — SKLUBOT V1.0 FINAL RELEASE
+
+Mandat de reprise du 12 décembre 2026 : avant toute modification FIN03, lire [le handoff Codex complet](docs/release/CODEX-FINAL-RELEASE-HANDOFF.md), [le registre des gates](docs/release/CODEX-FINAL-RELEASE-STATUS.json) et [le dossier maître](docs/release/FINAL-RELEASE-V1-MASTER.md). Réconcilier la PR #166 avec le main courant et la PR #167 déjà fusionnée. Le catalogue de livraison est celui des 177 identifiants historiques, avec 2 832 boucles essentielles et 18 bonus du Cœur menthe. Les autres variantes ne sont pas un objectif V1.0. Ne rien régénérer, redessiner ou dupliquer. Vérifier les fichiers et les environnements réels, exécuter les gates autorisés et publier les preuves, sans fusion main ni production implicite. Ne pas traiter les états historiques comme une preuve du commit courant. En cas d'accès indisponible, poursuivre les travaux indépendants et consigner le blocage exact.
 
 ## Claude ↔ Codex coordination (owner request, 13 Dec 2026)
 The owner asked Claude and Codex to work together on the same release. Read this before starting a task; update it when you take or finish one.
@@ -33,3 +55,19 @@ The owner asked Claude and Codex to work together on the same release. Read this
 - **Claude** (branch `claude/trusting-knuth-awqogb`): web UI defects from the 13 Dec audit (Design / Developer Studio addresses, vocabulary, English strings, capacity gauge), desktop releases, dependency security, iOS store readiness.
 - **Codex**: the open release PRs it already drives (#166 official companions, #169 LIVE01). Claude does not push to those branches; a defect found there is reported as a PR comment.
 - One open PR per agent at a time; no merge without the owner's explicit order.
+- **Navigation crash-resume lot** (13 Dec 2026, feature/reprise-navigation-crash). Claude Code and Codex implemented and tested subscription navigation recovery and bounded link discovery. See docs/AUTONOMIE-NAVIGATION.md. CPU recovery is excluded from this release pending a reliable final report.
+- **Voice streaming / iPhone qualification** (14 Dec 2026, `fix/voice-streaming-fr`): scoped candidate for the existing voice pipeline, progressive PCM/WAV transport and gated Apple adapter. See [French qualification](docs/voice/FR-VOICE-QUALIFICATION.md) and [iPhone qualification](mobile/modules/sklubot-voice/IOS-QUALIFICATION.md). Keep physical audio, provider latency, model training and commercial readiness unverified until their actual evidence exists; do not activate the iOS gate from JavaScript or merge this candidate implicitly.
+
+- **Internal voice engine candidate** (14 Dec 2026, `fix/voice-streaming-fr`, PR #227): reconciles the native OmniVoice work from PR #229 with the existing progressive audio pipeline. Pocket TTS is the commercial-compatible CPU candidate with private clones and native streaming; OmniVoice weights are CC-BY-NC and remain a disabled non-commercial lab. Native `voice_prep` adds bounded multivoice candidates; the existing Evaluation Centre imports local voice reports. See [implementation](docs/voice/INTERNAL-VOICE-ENGINE.md) and [validation](docs/voice/IMPLEMENTATION-VALIDATION.md). Real model loading, personal-voice auditions, physical iPhone timing, full cost reservations and production rollout remain separate evidence gates. No implicit merge, deployment, model download or training.
+
+
+## Universal human use cases — UAI (owner mandate, 15 Dec 2026)
+
+Every real-life situation provided by the owner or a user is a reusable SKLUBOT acceptance scenario, never a request to create person-specific product logic. Read [the universal case protocol and UAI-02 qualification plan](docs/intelligence/UAI-UNIVERSAL-USE-CASES.md) before starting related work.
+
+- Anonymize the scenario; extract generalized intentions, constraints, human/agent tasks, triggers, dependencies, permissions, expected results, continuity and verification. Keep personal data and connection credentials private and tenant-isolated. Do not collect SKLUBS data into Deep Scanner or collective memory.
+- Inspect and extend the same native mission, routine, scheduler, memory, supervision, workflow and connector contracts. Exercise transferable roles and configurable providers; no personal, industry, account or provider hardcoding in the shared product, no parallel engine, no required new UI. Integrations private by design remain private.
+- Add a reproducible UAI case or deduplicate into an existing one; link to B01–B12 and existing release gates. Test nominal execution, waiting, interruption, correction, isolation, approval, budget, Stop, recovery, no duplicates and independently verified results; rerun prior cases.
+- A missing provider is an explicit capability gap, not evidence that the whole engine is broken. Do not expand the frozen V1 scope without owner arbitration; improve reusable execution of authorized tasks first.
+- For any authorized mission, select the appropriate existing execution surface: official API/MCP, read-only Agent Reach, the bot's Linux/browser, the owner's paired and consented computer via SKLUBOT Relay, or a permitted mobile/SSH device. The owner computer is a first-class option, not an unrestricted grant: verify assigned device, active permissions, local consent, Stop and application/network restrictions. Missing API alone must not end a feasible authorized task; never bypass a refusal, platform restriction or private-data boundary through another surface. See UAI-02 §4 bis.
+- Distinguish specification from implementation and actual measurement. Publish the exact candidate SHA and proof, limits, and executed vs unexecuted tests; never claim completion from a plan. Coordinate parallel PRs, preserve original DA, and do not merge/deploy or incur costs without authorization.

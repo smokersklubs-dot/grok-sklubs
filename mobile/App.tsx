@@ -13,8 +13,14 @@ import { ErrorBoundary } from "./src/components/ErrorBoundary";
 import { parseSignInLink } from "./src/lib/qrSignIn";
 import { t, useT } from "./src/i18n";
 import { ensurePermission, setBackgroundCheck } from "./src/notify";
-import { useLive } from "./src/live";
+import { useLive, liveDisable } from "./src/live";
+import { useNativePushRefresh } from "./src/notify/useNativePush";
+import { useVoiceAnnouncements } from "./src/notify/voiceAnnouncements";
+import { isNativeNotification } from "../server/src/clientshared/nativePushContract";
 import { liveActivities } from "./src/liveActivity";
+import { useWidgetSummary } from "./src/useWidgetSummary";
+import { parseWidgetShortcut, type WidgetShortcut } from "./src/widgetSummary";
+import { NotificationCenterScreen } from "./src/screens/NotificationCenter";
 import { parseStopUrl } from "../server/src/clientshared/taskactivity";
 import { openRelay } from "./src/relay";
 import { BotsScreen } from "./src/screens/Bots";
@@ -27,7 +33,7 @@ import { InboxScreen, useInbox } from "./src/screens/Inbox";
 import { ChantiersScreen } from "./src/screens/Chantiers";
 import { DashboardScreen } from "./src/screens/Dashboard";
 import { clearBotTheme, loadBotTheme } from "./src/theme/botTheme";
-import type { RootStack } from "./src/screens/types";
+import type { RootStack, MainTabParams } from "./src/screens/types";
 import { ServerScreen, SignInScreen } from "./src/screens/Welcome";
 import { usePrefs } from "./src/state/prefs";
 import { useStore } from "./src/state/store";
@@ -37,9 +43,18 @@ import { endCall } from "./src/voice/call";
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const Stack = createNativeStackNavigator<RootStack & { Server: undefined; SignIn: undefined }>();
-const Tabs = createBottomTabNavigator();
+const Tabs = createBottomTabNavigator<MainTabParams>();
 const navRef = createNavigationContainerRef<RootStack>();
 let initialUrlHandled = false;
+let pendingWidgetRoute: WidgetShortcut | null = null;
+
+function openWidgetRoute() {
+  if (!pendingWidgetRoute || useStore.getState().boot !== "ready" || !navRef.isReady()) return;
+  if (!navRef.getRootState()?.routeNames.includes("Main")) return;
+  const route = pendingWidgetRoute; pendingWidgetRoute = null;
+  if (route === "notifications") navRef.navigate("Notifications");
+  else navRef.navigate("Main", { screen: route === "bots" ? "Bots" : route === "tasks" ? "Tasks" : "Inbox" });
+}
 
 function MainTabs() {
   const { c } = useTheme();
@@ -60,6 +75,8 @@ function MainTabs() {
 /** sklubot://relay (the web app's "Link this phone") opens the phone-control screen; sklubot://bot/<id> a chat. */
 function handleUrl(url: string | null) {
   if (!url) return;
+  const widget = parseWidgetShortcut(url);
+  if (widget) { pendingWidgetRoute = widget; openWidgetRoute(); return; }
   const parsed = Linking.parse(url);
   if (parsed.scheme !== "sklubot") return;
   if (parsed.hostname === "relay") { openRelay(); return; }
@@ -109,8 +126,12 @@ export default function App() {
   const { c, dark } = useTheme();
   const boot = useStore((s) => s.boot);
   const notify = usePrefs((p) => p.notify);
+  const nativeNotify = usePrefs((p) => p.nativeNotify);
   const liveOn = useLive((l) => l.enabled);
   useLiveActivities(boot);
+  useWidgetSummary();
+  useNativePushRefresh();
+  useVoiceAnnouncements();
 
   useEffect(() => { void useStore.getState().init(); }, []);
   useEffect(() => { if (boot !== "loading") SplashScreen.hideAsync().catch(() => undefined); }, [boot]);
@@ -121,25 +142,34 @@ export default function App() {
   useEffect(() => {
     if (boot !== "ready") return;
     // With the background connection on (complet build), the service notifies at once: no periodic check on top.
-    void setBackgroundCheck(notify && !liveOn);
+    if (nativeNotify && liveOn) liveDisable();
+    void setBackgroundCheck(notify && !nativeNotify && !liveOn);
     // Asked once, after sign-in, while notifications are on (Android 13+ / iOS show the system prompt).
     if (notify) void ensurePermission(true);
-  }, [boot, notify, liveOn]);
+  }, [boot, notify, nativeNotify, liveOn]);
 
   // A tap on a notification opens that bot's chat.
   useEffect(() => {
     const open = (data: unknown) => {
+      if (useStore.getState().boot !== "ready") return;
+      if (isNativeNotification(data)) { pendingWidgetRoute = "notifications"; openWidgetRoute(); return; }
       const id = (data as { botId?: string } | null)?.botId;
       if (id && navRef.isReady() && useStore.getState().bots[id]) navRef.navigate("Chat", { botId: id });
     };
     const last = Notifications.getLastNotificationResponse();
-    if (last && boot === "ready") setTimeout(() => open(last.notification.request.content.data), 300);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
-    return () => sub.remove();
+    const timer = last && boot === "ready" ? setTimeout(() => {
+      open(last.notification.request.content.data);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+    }, 300) : null;
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+      open(r.notification.request.content.data);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+    });
+    return () => { if (timer) clearTimeout(timer); sub.remove(); };
   }, [boot]);
 
   useEffect(() => {
-    if (boot !== "ready") return;
+    if (boot !== "ready") { pendingWidgetRoute = null; return; }
     // The link that launched the app is handled once, not again after a later sign-in.
     if (!initialUrlHandled) { initialUrlHandled = true; void Linking.getInitialURL().then(handleUrl); }
     const sub = Linking.addEventListener("url", (e) => handleUrl(e.url));
@@ -155,7 +185,7 @@ export default function App() {
   return (
     <SafeAreaProvider><ErrorBoundary area="app">
       <StatusBar style={dark ? "light" : "dark"} />
-      <NavigationContainer ref={navRef} theme={navTheme}>
+      <NavigationContainer ref={navRef} theme={navTheme} onReady={openWidgetRoute} onStateChange={openWidgetRoute}>
         <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "slide_from_right" }} screenLayout={({ children, route }) => <ErrorBoundary area={route.name}>{children}</ErrorBoundary>}>
           {boot === "server" ? <Stack.Screen name="Server" component={ServerScreen} /> :
             boot === "signedOut" ? <Stack.Screen name="SignIn" component={SignInScreen} /> : (
@@ -166,6 +196,7 @@ export default function App() {
                 <Stack.Screen name="Computer" component={ComputerScreen} />
                 <Stack.Screen name="Chantiers" component={ChantiersScreen} />
                 <Stack.Screen name="Dashboard" component={DashboardScreen} />
+                <Stack.Screen name="Notifications" component={NotificationCenterScreen} />
               </>
             )}
         </Stack.Navigator>

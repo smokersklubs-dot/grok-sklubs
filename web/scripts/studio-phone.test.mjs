@@ -47,7 +47,7 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   await page.locator(".studio-topbar").getByRole("button", { name: "Annuler" }).waitFor();
   // Nothing selected: the bar offers what to add, with big labelled buttons.
   const actions = () => page.locator(".studio-phone-bar [data-action]").evaluateAll(list => list.map(b => b.dataset.action));
-  assert.deepEqual(await actions(), ["media", "text", "music", "sound", "captions", "graphics", "format"]);
+  assert.deepEqual(await actions(), ["media", "sound-group", "text-group", "effects", "overlay", "captions", "filters", "format"]);
   for (const size of await page.locator(".studio-phone-bar button").evaluateAll(list => list.map(b => b.getBoundingClientRect())))
     assert.ok(size.width >= 44 && size.height >= 44, "touch target at least 44 px");
   // Scrolling the tracks moves the playhead (it stays in the middle): 1.5 s into the first shot.
@@ -99,6 +99,13 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   // « + Texte » adds a text at the playhead and opens the texts panel.
   const cues = () => page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]').count();
   const n = await cues();
+  // Two levels like a phone editor: « Son » opens a second bar with a way back, « Texte » another.
+  await page.locator('[data-action="sound-group"]').tap();
+  assert.deepEqual(await actions(), ["music", "sound", "voice"]);
+  await page.getByRole("button", { name: "Retour" }).tap();
+  assert.equal((await actions()).length, 8, "back to the main bar");
+  await page.locator('[data-action="text-group"]').tap();
+  assert.deepEqual(await actions(), ["text", "text-templates"]);
   await page.locator('[data-action="text"]').tap();
   await page.getByRole("dialog", { name: "Textes" }).waitFor();
   assert.equal(await cues(), n + 1);
@@ -150,5 +157,75 @@ test("desktop: friendly time shown once, slim transport, shortcuts help, autosav
   const names = await page.locator(".studio-bin-name").allTextContents();
   assert.ok(names.length && names.every(n => !/\.(jpe?g|png|wav|mp4)$/i.test(n)), names.join(", "));
   assert.ok(await page.locator(".studio-bin-used svg").count() > 0);
+  // S03: « Dans le projet » keeps only what the montage uses (every item left carries the tick).
+  const everything = await page.locator(".studio-bin-item").count();
+  await page.getByRole("radio", { name: "Dans le projet" }).click();
+  const inProject = await page.locator(".studio-bin-item").count();
+  assert.ok(inProject > 0 && inProject <= everything, `in the project: ${inProject} of ${everything}`);
+  assert.equal(await page.locator(".studio-bin-item:not(.is-used)").count(), 0, "only used media is listed");
+  await page.getByRole("radio", { name: "Tout" }).click();
+  assert.equal(await page.locator(".studio-bin-item").count(), everything, "back to everything");
   assert.deepEqual(errors, []);
+});
+
+test("phone: an empty sound track shows a ghost lane « Ajouter un son » that opens the file picker", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });
+  await page.locator(".studio-room.is-phone").waitFor();
+  assert.equal(await page.locator(".studio-ghost-add").count(), 0, "no ghost lane while a sound track exists");
+  for (const name of ["Son", "Musique"]) {
+    await page.locator(`.studio-lane[aria-label="${name}"] .studio-seg-body`).first().click();
+    await page.locator('.studio-phone-bar [data-action="delete"]').click();
+  }
+  const ghost = page.locator('.studio-ghost-add[data-ghost="sound"]');
+  await ghost.waitFor();
+  assert.match(await ghost.innerText(), /Ajouter un son/);
+  assert.ok((await ghost.boundingBox()).height >= 44, "touch target of at least 44 px");
+  assert.equal(await page.locator('.studio-ghost-add[data-ghost="text"]').count(), 0, "the text track exists, no ghost for it");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), ghost.click()]);
+  assert.ok(chooser.isMultiple() === false);
+  assert.deepEqual(errors, []);
+});
+
+test("phone: the colour grade sheet saves its sliders and the preview gets brighter", { skip, timeout: 120_000 }, async (t) => {
+  const { page, errors } = await open(t, { ...playwright.devices["iPhone 13"] });
+  await page.locator(".studio-room.is-phone").waitFor();
+  const mean = () => page.evaluate(() => {
+    const c = document.querySelector(".studio-viewer canvas"), x = c.getContext("2d");
+    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, s = 0;
+    for (let i = 0; i < d.length; i += 4) { s += d[i] + d[i + 1] + d[i + 2]; n += 3; }
+    return s / n;
+  });
+  await page.locator('.studio-phone-bar [data-action="effects"]').click();
+  await page.getByRole("button", { name: /Ajouter un effet/ }).click();
+  await page.locator(".studio-gfx-card", { hasText: "Étalonnage" }).click();
+  const slider = page.locator(".studio-gfx-fx label", { hasText: "Exposition" }).locator("input");
+  await slider.waitFor();
+  const before = await mean();
+  await slider.fill("0.6");
+  await page.waitForFunction(b => {
+    const c = document.querySelector(".studio-viewer canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
+    return s / (d.length / 4 * 3) > b + 3;
+  }, before, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__studioSaves.at(-1)?.story?.effects?.[0]?.grade?.exposure === 0.6, null, { timeout: 10_000 });
+  assert.deepEqual(errors, []);
+});
+
+test("unavailable: what the studio cannot do is said with its reason, as plain text and never a button (phone film sheet, desktop clip panel)", { skip, timeout: 120_000 }, async (t) => {
+  const phone = await open(t, { ...playwright.devices["iPhone 13"] });
+  await phone.page.locator('.studio-phone-bar [data-action="format"]').click();
+  await phone.page.locator(".studio-sound-settings summary").click();
+  for (const id of ["ratio-4-5", "export-free", "mix-advanced"]) {
+    const note = phone.page.locator(`[data-unavailable="${id}"]`);
+    await note.waitFor();
+    assert.match(await note.innerText(), /Indisponible/);
+    assert.equal(await note.locator("button, a, input").count(), 0, id + ": no control that goes nowhere");
+  }
+  assert.deepEqual(phone.errors, []);
+  const desktop = await open(t, { viewport: { width: 1440, height: 900 } });
+  await desktop.page.locator('.studio-lane[aria-label="Superposition"] .studio-seg-body').first().click();
+  const speed = desktop.page.locator('[data-unavailable="speed-curve"]');
+  await speed.waitFor();
+  assert.match(await speed.innerText(), /rampe|courbe/i);
+  assert.deepEqual(desktop.errors, []);
 });

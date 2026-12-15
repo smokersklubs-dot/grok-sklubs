@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(),"skl-read-"));
@@ -50,17 +50,19 @@ test("CPU uses separate web_fetch calls only for explicit owner requests",()=>{
    assert.deepEqual(cpuPageBatch({...ask,...attrs} as any),[]);
 });
 test("delivery checks use only the bot's own files folder and distinguish missing files from valid ones",async()=>{
- const { missingDeliveries, setExistsOnComputer }=await import("../src/agent/receipt.js");
+ const { missingDeliveries, deliveryProofs }=await import("../src/agent/receipt.js");
+ const { saveFile, workspaceOf }=await import("../src/computer.js");
  const user=users.create("files@example.invalid","Files","disabled","fr");
  const bot=bots.create(user.id,{name:"Test",model:"demo:demo"});
- const probes:string[]=[];
- setExistsOnComputer(async (b,paths)=>{
-   assert.equal(b.id,bot.id);
-   probes.push(...paths);
-   return paths.map(p=>p.endsWith("real.txt"));
- });
+ const other=bots.create(user.id,{name:"Other",model:"demo:demo"});
+ saveFile(bot.id,"real.txt","real fixture");
+ saveFile(other.id,"private.txt","other bot fixture");
+ symlinkSync(join(workspaceOf(other.id),"private.txt"),join(workspaceOf(bot.id),"linked.txt"));
  assert.deepEqual(await missingDeliveries(bot,"[ok](~/files/real.txt) [absent](/root/files/missing.pdf) [outside](/etc/passwd) [traversal](files/../../other)"),["/root/files/missing.pdf"]);
- assert.deepEqual(probes,["/root/files/real.txt","/root/files/missing.pdf"]);
+ const proof=await deliveryProofs(bot,"[real](files/real.txt) [other](files/private.txt) [link](files/linked.txt) [outside](/etc/passwd)");
+ assert.deepEqual(proof.present,["files/real.txt"]);
+ assert.deepEqual(proof.missing,["files/private.txt"]);
+ assert.deepEqual(proof.unverified,["files/linked.txt"]);
  assert.deepEqual(await missingDeliveries(bot,"[page](https://example.com/)"),[]);
 });
 test("incomplete coverage marks work unconfirmed without disclosing addresses or interfering with approval",()=>{

@@ -1,5 +1,5 @@
-import { missingDeliveries, receiptText } from "./receipt.js";
-import { checkReadReport, readInstructions, remainingPages } from "./navigation.js";
+import { deliveryProofs, receiptText, type DeliveryProofs } from "./receipt.js";
+import { checkReadReport, exploring, readInstructions, remainingPages } from "./navigation.js";
 import { canFollowThrough, finishWorkPrompt, unfinishedReply, waitingOrBlocked } from "./followthrough.js";
 import { needsWorkReport, noteMissingReport } from "./turn-request.js";
 import { noteEngineSignIn } from "../modellabels.js";
@@ -14,7 +14,9 @@ import { tr } from "../i18n.js";
 import { botBaseUrl, containerName, docker, machineOf, mayControlProcesses } from "../linux.js";
 import type { Attachment, Engine, EngineRuntime, EngineStatus } from "../shared.js";
 import { bots, clip, rows, users, type BotRecord } from "../store.js";
-import { noteSubscription, record } from "../usage.js";
+import { noteAccountSubscription, noteSubscription, record } from "../usage.js";
+import { claudeAccountIdentity, matchingAccount } from "../subscriptionaccounts.js";
+import type { SubscriptionUsage } from "../shared.js";
 import { activity, Caption, expireEngineApprovals, interrupt, StreamingRow, type Turn } from "./loop.js";
 import { sessionLost } from "./session-rebuild.js";
 import { getLive, setLive } from "../bus.js";
@@ -204,12 +206,16 @@ function sessionScope(turn: Turn, engine: Engine): string {
   const caller = turn.engineCaller ?? (turn.origin === "api" || turn.origin === "member" ? turn.origin : "");
   return [engine, caller, turn.thread || ""].filter(Boolean).join(":");
 }
-const sessionOf = (botId: string, generation: number, engine: string) =>
+export const sessionOf = (botId: string, generation: number, engine: string) =>
   q.get<{ session_id: string }>("SELECT session_id FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine)?.session_id ?? null;
-const saveSession = (botId: string, generation: number, engine: string, id: string) =>
+export const saveSession = (botId: string, generation: number, engine: string, id: string) =>
   q.run("INSERT INTO engine_sessions (bot_id, generation, engine, session_id) VALUES (?, ?, ?, ?) ON CONFLICT(bot_id, generation, engine) DO UPDATE SET session_id = excluded.session_id", botId, generation, engine, id);
-const dropSession = (botId: string, generation: number, engine: string) =>
+export const dropSession = (botId: string, generation: number, engine: string) =>
   q.run("DELETE FROM engine_sessions WHERE bot_id = ? AND generation = ? AND engine = ?", botId, generation, engine);
+/** The session scope of an ACP agent (acpengine.ts): per agent, so two agents never share a saved session id. */
+export function acpSessionScope(turn: Turn, agentId: string): string {
+  return `${sessionScope(turn, "acp")}:${agentId}`;
+}
 
 // ── Talking to the bot's computer ────────────────────────────────────────────
 /**
@@ -814,7 +820,11 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
       return { failure: "", steps: [] };
     }
     if (engine === "claude-code") await claudeTurn(turn, t, prompt + files, token, claudeToolList(noFetch), !!follow);
-    else if (engine === "acp") await acpTurn(turn, t, prompt + files, system, token, acpLaunchFor(turn));
+    else if (engine === "acp") await acpTurn(turn, t, prompt + files, system, token, acpLaunchFor(turn), {
+      of: () => sessionOf(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+      save: (id) => saveSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model)), id),
+      drop: () => dropSession(bot.id, turn.generation, acpSessionScope(turn, modelOf(bot.model))),
+    });
     else await codexTurn(turn, t, prompt + files, system, token, !!follow);
   } catch (err) { threw = true; throw err; } finally {
     revokeEngineToken(bot.id);
@@ -830,10 +840,19 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   }
   if (turn.signal.aborted && !t.ended) throw new Error("aborted");
   if (!t.fatal && !t.switched && !turn.signal.aborted && t.steps.at(-1)?.name !== "stay_quiet" && needsWorkReport(turn)) {
-    const absent = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
-      ? await missingDeliveries(bot, turn.lastText) : [];
+    const proofs: DeliveryProofs = !turn.engineCaller && !turn.ask && !bot.parentId && turn.origin === "user"
+      ? await deliveryProofs(bot, turn.lastText) : { present: [], missing: [], unverified: [] };
+    const absent = proofs.missing;
+    const invalid = proofs.formatIssues ?? [];
+    const formatUnknown = proofs.formatUnverified ?? [];
+    if ((proofs.unverified.length || formatUnknown.length) && !waitingOrBlocked(turn.lastText)) {
+      turn.missingReport = true;
+      rows.append(bot, { kind: "notice", tone: "warn", text: receiptText(turn.user.locale, { saidNotDone: [], doneNotSaid: [] }, { unverifiedFiles: proofs.unverified, unverifiedFormats: formatUnknown }) }, turn.thread);
+      // A failed observation is not permission to replay an uncertain action.
+      return { failure: "", steps: t.steps.map(s => s.seq) };
+    }
     const missingPages = remainingPages(turn).length > 0;
-    const missingEvidence = (absent.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
+    const missingEvidence = (absent.length > 0 || invalid.length > 0 || missingPages) && !waitingOrBlocked(turn.lastText);
     const unfinished = missingEvidence || t.awaitingReport || (!turn.lastText.trim() && !t.steps.length) ||
       unfinishedReply(turn.lastText, !!t.steps.length);
     if (unfinished && !follow && t.ended && !t.failed && !t.foreignTool && t.sessionSeen &&
@@ -842,14 +861,15 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
       // A fresh transcript avoids collisions when a CLI reuses its item IDs.
       turn.lastText = "";
       turn.spoke = false;
-      const delivery = absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "";
+      const delivery = (absent.length ? " A linked file is missing from your files folder. Verify the original request and the actual file. Do not invent a link or repeat an external action. If you cannot deliver it, say what is missing." : "") +
+        (invalid.length ? " A linked JSON file could not be parsed. Inspect and repair the actual file, then verify it. Do not repeat external actions." : "");
       const next = await engineTurnOn(turn, finishWorkPrompt + readInstructions(turn) + delivery, [], () => {}, t.sessionSeen);
       return { ...next, steps: [...t.steps.map(s => s.seq), ...next.steps] };
     }
-    if (absent.length && !turn.signal.aborted) {
+    if ((absent.length || invalid.length) && !turn.signal.aborted) {
       turn.missingReport = true;
       turn.lastText = "";
-      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent }) }, turn.thread);
+      rows.append(bot, { kind:"notice", tone:"warn", text:receiptText(turn.user.locale, { saidNotDone:[], doneNotSaid:[] }, { missingFiles:absent, invalidFormats:invalid }) }, turn.thread);
     } else if (missingPages) checkReadReport(turn);
     else if (unfinished) noteMissingReport(turn);
   }
@@ -902,6 +922,15 @@ function acpLaunchFor(turn: Turn): (args: string[], env: Record<string, string>,
  */
 const TOOL_TIMEOUT_MS = 30 * 60_000;
 
+/** Read only CLI status in the already awake computer, under the existing engine lock.
+ * It reports the cached account, not an entitlement. No generation or paid request. */
+async function claudeIdentityForTurn(bot: BotRecord) {
+  if (!host.probe || !host.awake(bot.id)) return null;
+  try {
+    const p = await host.probe(bot.id, ["sh","-c",`${SUBSCRIPTION_ENV}; claude auth status --json`], 5000);
+    return p.code === 0 ? claudeAccountIdentity(bot.userId,config.sessionSecret,JSON.parse(p.stdout)) : null;
+  } catch { return null; }
+}
 async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: string, tools: string, retried = false) {
   const { bot } = turn;
   const mcp = { mcpServers: { sklubot: { type: "http", url: `${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}`, headers: { Authorization: `Bearer ${token}` }, timeout: TOOL_TIMEOUT_MS } } };
@@ -914,7 +943,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
-    "--tools", tools, // L64: without WebFetch once the bot's browser is ready (enginetools.ts)
+    "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
     "--strict-mcp-config", "--mcp-config", "/root/.sklubot/mcp.json",
     "--append-system-prompt-file", "/root/.sklubot/engine-prompt.md",
     ...(model && model !== "default" ? ["--model", model] : []),
@@ -925,6 +954,8 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
   let limit: LimitHit | null = null;
   // The assistant's own error code (SDKAssistantMessage.error), the structured cause of a failed turn (engine-failure.ts).
   let assistantError: string | null = null;
+  const before = await claudeIdentityForTurn(bot);
+  const latest: { value: SubscriptionUsage | null } = { value: null };
   const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, "/root/files", prompt, (line) => {
     // Sklubot's tools did not join (L24): the run is being stopped and nothing more it prints is shown or counted.
     if (toolsMissing) return;
@@ -961,7 +992,8 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
       for (const b of e.message?.content ?? []) if (b.type === "tool_result") t.stepEnd(b.tool_use_id, !b.is_error, textOf(b.content));
     } else if (e.type === "rate_limit_event") {
       const w = e.rate_limit_info?.unifiedWindows ?? {};
-      noteSubscription(turn.user.id, { engine: "claude-code", fiveHour: w.five_hour?.utilization ?? null, sevenDay: w.seven_day?.utilization ?? null, resetsAt: e.rate_limit_info?.resetsAt ? e.rate_limit_info.resetsAt * 1000 : null, at: Date.now() });
+      latest.value = { engine: "claude-code", fiveHour: w.five_hour?.utilization ?? null, sevenDay: w.seven_day?.utilization ?? null, resetsAt: e.rate_limit_info?.resetsAt ? e.rate_limit_info.resetsAt * 1000 : null, at: Date.now() };
+      noteSubscription(turn.user.id, latest.value); // retain legacy engine-level summary
       // Only "rejected" without usage credits is the limit; "allowed_warning" is a warning (sublimit.ts claudeLimitFrom).
       const hit = claudeLimitFrom(e.rate_limit_info);
       if (hit) { limit = hit; failure = tr(turn.user.locale, "Your Claude subscription has reached its usage limit for now. I will be able to continue once it resets."); }
@@ -989,6 +1021,8 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
       }
     }
   });
+  const confirmed = latest.value && before ? matchingAccount(before, await claudeIdentityForTurn(bot)) : null;
+  noteAccountSubscription(bot.userId, bot.id, latest.value ?? {engine:"claude-code",fiveHour:null,sevenDay:null,resetsAt:null,at:Date.now()}, confirmed);
   if (turn.signal.aborted || t.switched) return;
   if (toolsMissing) { t.notice(failure); t.fatal = true; return; }
   // The saved session is gone: a new one starts from a compact copy of the stored conversation, and the chat says so (session-rebuild.ts).
@@ -1025,11 +1059,17 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
   const scope = sessionScope(turn, "codex");
   const resume = sessionOf(bot.id, turn.generation, scope);
   const model = modelOf(bot.model);
+  const personalArgs = personalCodexArgs(bot);
   const common = [
     "--json", "--skip-git-repo-check",
-    ...personalCodexArgs(bot),
+    ...personalArgs,
     // As above: the computer itself is the sandbox.
-    "--dangerously-bypass-approvals-and-sandbox",
+    ...(exploring(turn) ? [
+      "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
+      "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
+      "-c", 'web_search="disabled"', "-c", 'mcp_servers.sklubot.tools.browser_open.approval_mode="approve"',
+      "-c", 'mcp_servers.sklubot.tools.page_read.approval_mode="approve"',
+    ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,
     "-c", 'mcp_servers.sklubot.bearer_token_env_var="SKLUBOT_MCP_TOKEN"',
     "-c", `mcp_servers.sklubot.tool_timeout_sec=${TOOL_TIMEOUT_MS / 1000}`,
@@ -1074,7 +1114,10 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
       if (!turn.signal.aborted) t.turnEnded();
       const u = e.usage ?? {};
       record(turn.user.id, bot.id, bot.model, { inputTokens: u.input_tokens ?? 0, outputTokens: (u.output_tokens ?? 0) + (u.reasoning_output_tokens ?? 0), cachedTokens: u.cached_input_tokens ?? 0 });
-      noteSubscription(turn.user.id, { engine: "codex", fiveHour: null, sevenDay: null, resetsAt: null, at: Date.now() });
+      const observation: SubscriptionUsage = { engine: "codex", fiveHour: null, sevenDay: null, resetsAt: null, at: Date.now() };
+      noteSubscription(turn.user.id, observation);
+      // The authorized personal proxy records its actual grant; ordinary CLI identity is unknown.
+      if (!personalArgs.length) noteAccountSubscription(bot.userId,bot.id,observation,null);
     } else if (e.type === "turn.failed" || e.type === "error") {
       sawEnd = true;
       const msg = String(e.error?.message ?? e.message ?? "Codex stopped.");
@@ -1159,8 +1202,9 @@ export async function engineStatus(bot: BotRecord, only?: Engine): Promise<Engin
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v claude >/dev/null || exit 9; claude auth status --json`], { timeoutMs: 30_000 });
     const auth = p.code === 9 ? {} : JSON.parse(p.stdout.toString("utf8"));
     const signedIn = p.code === 0 && !!auth.loggedIn && ["claude.ai", "oauth_token"].includes(auth.authMethod);
+    const identity = signedIn ? claudeAccountIdentity(bot.userId, config.sessionSecret, auth) : null;
     noteEngineSignIn(bot.userId, "claude-code", signedIn); // modellabels.ts
-    items.push({ engine: "claude-code", installed: p.code !== 9, signedIn, account: signedIn ? auth.email ?? auth.account?.email ?? null : null, detail: p.code === 9 ? "not installed" : null });
+    items.push({ engine: "claude-code", installed: p.code !== 9, signedIn, account: signedIn ? auth.email ?? auth.account?.email ?? null : null, activeAccount: identity ? { ...identity, checkedAt: Date.now() } : null, detail: p.code === 9 ? "not installed" : null });
   }
   if (only !== "claude-code") {
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v codex >/dev/null || exit 9; codex login status 2>&1`], { timeoutMs: 30_000 });

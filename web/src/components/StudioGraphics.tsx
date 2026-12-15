@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
+import { StudioGradePanel } from "./StudioGradePanel";
 import { duration, validStory, type Story } from "../lib/studioStory";
 import { drawLayers, colorOf } from "../lib/studioLayers";
 import { applyEffect } from "../lib/studioEffects";
@@ -87,6 +88,7 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
           <span>{tr(`studio.gfx.effect.${fx.id}`)} · {tr("studio.gfx.strength")}</span>
           <input type="range" min="0" max="1" step="0.05" value={fx.amount} onChange={e => set(i, { amount: e.target.valueAsNumber }, "amount")} />
         </label>
+        {fx.id === "grade" && <StudioGradePanel grade={fx.grade} onChange={(grade, tag) => set(i, { grade }, tag)} />}
         {effectControls[fx.id].map(c => c === "speed"
           ? <label key={c}><span>{tr("studio.gfx.speed")}</span>
             <input type="range" min="0" max="3" step="0.1" value={fx.speed ?? 1} onChange={e => set(i, { speed: e.target.valueAsNumber }, "speed")} /></label>

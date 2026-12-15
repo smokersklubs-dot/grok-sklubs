@@ -195,6 +195,13 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
   BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
   BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // Workflow runner (workflow-run-routes.ts): a run of A's runnable workflow (local data only) and a saved key of A.
+  const runnable=await A("POST","/workflow-drafts",{id:"a_runnable",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET start",config:{input:{v:"ALPHASECRET"}}},{id:"report",kind:"report",label:"ALPHASECRET report"}],edges:[{id:"e1",source:"start",target:"report"}]});
+  assert.equal(runnable.status,201,runnable.text);
+  const ran=await A("POST","/workflow-drafts/a_runnable/run",{expectedRevision:1});
+  assert.equal(ran.status,200,ran.text);assert.equal(ran.json.run.status,"ok");ids.workflowRun=ran.json.run.id;
+  const key=await A("POST","/workflow-credentials",{name:"ALPHASECRET key",host:"api.alpha.example",secret:"ALPHASECRET-token"});
+  assert.equal(key.status,201,key.text);ids.workflowKey=key.json.credential.id;
   // FIN03: real owner A fixtures for Social and Design; no external calls.
   const {social}=await import("../src/social-service.js");
   const {designs,proposals:designProposals}=await import("../src/design-store.js");
@@ -202,6 +209,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const pic=storeBytes(ids.bot1,"isolation","fixture.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"));
   const media=social.media.add(userA,{source:"library",ref:ids.bot1+":"+pic.path,name:"ALPHASECRET fixture.png",mime:"image/png",kind:"image"});
   ids.socialMedia=media.id;
+  ids.socialMediaToken=(media as unknown as {token?:string}).token ?? "";
   assert.equal((await A("GET","/social/media/"+media.id+"/preview")).status,200);
   ids.socialCampaign=social.campaigns.save(userA,{name:"ALPHASECRET campaign"});
   const acct=social.accounts.upsert(userA,"sandbox",{externalId:"sb_iso",handle:"@alpha",displayName:"ALPHASECRET",creds:{token:"fixture"}});
@@ -259,7 +267,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],
     "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
-    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "calls:callId": "call_alpha", "history:generation": "1",
+    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
     "pages:token": ids[`page_${b}`], "shots:name": "shot-1.png", "shared:sid": "a_shared", "vault:id": "a_vault",
     "reach:channel": "telegram", "public-links:id": ids[`link_${b}`], "local-tools:id": ids[`ltool_${b}`],
     "connectors:id": "a_conn", "installed:id": "a_conn", "clients:vendor": "google", "accounts:id": "a_native", "policies:tool": "web_fetch",
@@ -331,7 +339,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
     // Bot share link (botshareroutes.ts): a bot of A's shared by link; the page is public, the import needs a session.
-    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha",
+    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha", "annotations:aid": "ann_alpha", "ssh-computers:tid": "ssh_alpha", "clones:cloneId": "0123456789abcdef",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
     "links:id": "0".repeat(32), "studio-collection:file": "a_private.mp4", "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
@@ -356,10 +364,11 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
-    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "tool-results:receipt": ids.receipt,
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "tool-results:receipt": ids.receipt,
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
+  if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
   if(routePath.startsWith("/social/")){
     const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
     return socialValues[param];
@@ -396,7 +405,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file"]);
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file", "GET /social-media/:token/:name"]);
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**

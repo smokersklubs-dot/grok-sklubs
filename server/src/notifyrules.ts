@@ -30,8 +30,8 @@ q.run(`CREATE TABLE IF NOT EXISTS notify_log (
 )`);
 q.run("CREATE INDEX IF NOT EXISTS notify_log_user ON notify_log(user_id, id)");
 
-export type HeldReason = "" | "atDesk" | "quick" | "quiet" | "kindOff" | "muted" | "noDevice" | "repeat" | "inCall";
-export interface BellItem { id: number; kind: string; title: string; body: string; botId: string | null; sent: boolean; reason: HeldReason; at: number; read: boolean }
+import type { BellItem, HeldReason } from "./clientshared/notificationHistory.js";
+export type { BellItem, HeldReason } from "./clientshared/notificationHistory.js";
 
 export function logNotification(userId: string, m: { kind: string; title: string; body: string; botId?: string | null }, sent: boolean, reason: HeldReason = "") {
   if (m.kind === "test") return;

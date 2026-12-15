@@ -1,5 +1,8 @@
+import type { NavigatorScreenParams } from "@react-navigation/native";
+export type MainTabParams = { Bots: undefined; Inbox: undefined; Tasks: undefined; Settings: undefined };
 export type RootStack = {
-  Main: undefined;
+  Main: NavigatorScreenParams<MainTabParams> | undefined;
+  Notifications: undefined;
   Chat: { botId: string };
   Details: { botId: string };
   /** The bot's screen: watch, or take control (control: true, e.g. from a takeover card). */

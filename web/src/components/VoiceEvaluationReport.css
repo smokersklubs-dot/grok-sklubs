@@ -1,0 +1,20 @@
+.voice-evaluation-panel { margin-top: 24px; }
+.voice-evaluation-reader { min-width: 0; padding-top: 12px; }
+.voice-evaluation-reader h4 { margin: 0 0 8px; overflow-wrap: anywhere; }
+.voice-evaluation-reader p, .voice-evaluation-reader dd { overflow-wrap: anywhere; }
+.voice-evaluation-metadata, .voice-evaluation-counts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); margin: 16px 0; }
+.voice-evaluation-metadata > div, .voice-evaluation-counts > div { min-width: 0; }
+.voice-evaluation-metadata dt, .voice-evaluation-counts dt { font-size: .75rem; color: var(--text-2); }
+.voice-evaluation-metadata dd, .voice-evaluation-counts dd { margin: 4px 0 0; font-size: .9rem; }
+.voice-evaluation-counts dd { font-weight: 600; }
+.voice-evaluation-cohorts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.voice-evaluation-cohort { min-width: 0; }
+.voice-evaluation-cohort h5 { margin: 0; font-size: .95rem; }
+.voice-evaluation-table { font-size: .8rem; }
+.voice-evaluation-table th, .voice-evaluation-table td { overflow-wrap: anywhere; vertical-align: top; }
+.voice-evaluation-reader .table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+.voice-evaluation-basis p { margin: 8px 0 0; }
+.voice-diagnostic-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.voice-diagnostic-actions .btn { max-width: 100%; white-space: normal; }
+.voice-evaluation-panel > summary { min-height: 44px; display: list-item; }
+@media (max-width: 440px) { .voice-evaluation-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

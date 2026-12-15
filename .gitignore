@@ -17,3 +17,7 @@ build-info.json
 
 # Local evaluation reports may contain model output and fixture traces.
 evaluations/
+
+# Operator-provisioned voice weights and private voice catalogues (never source-controlled).
+/models/pocket/
+/models/pocket-presets/

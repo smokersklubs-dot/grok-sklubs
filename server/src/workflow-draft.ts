@@ -1,6 +1,6 @@
 /**
  * WF01 — declarative workflow draft validation.
- * This module NEVER runs a node, activates a workflow or invokes external services.
+ * This module NEVER runs a node itself: execution goes through the native chantier engine (workflow-chantier-proposal.ts).
  * Reuse existing automations.ts / scheduler.ts / flows.ts for future audited execution.
  */
 export const WORKFLOW_NODE_KINDS = ["trigger", "condition", "agent", "approval", "action", "report"] as const;
@@ -50,7 +50,7 @@ export function validateWorkflowDraft(value: unknown): WorkflowValidation {
     if (typeof n.label !== "string" || !n.label.trim() || n.label.length > 120) fail(`Invalid node label: ${n.id}`);
     if (n.config !== undefined && (!n.config || typeof n.config !== "object" || Array.isArray(n.config))) fail(`Invalid node config: ${n.id}`);
     if (n.position !== undefined && !validWorkflowPosition(n.position)) fail(`Invalid node position: ${n.id}`);
-    if (n.agentId !== undefined && (n.kind !== "agent" || typeof n.agentId !== "string" || !ID.test(n.agentId))) fail(`Invalid agent reference: ${n.id}`);
+    if (n.agentId !== undefined && (!["agent","action","report"].includes(n.kind) || typeof n.agentId !== "string" || !ID.test(n.agentId))) fail(`Invalid agent reference: ${n.id}`);
   }
   if (nodes.filter(n => n?.kind === "trigger").length !== 1) fail("Exactly one trigger is required.");
   const outgoing = new Map<string, string[]>();
@@ -116,7 +116,7 @@ export function removeDraftConnection(draft: WorkflowDraft, edgeId: string): Wor
 
 /** A reference grants no execution authority. Recheck eligibility at every future dispatch. */
 export function assignDraftAgent(draft: WorkflowDraft, nodeId: string, agentId: string | null): WorkflowDraft {
-  if (!draft.nodes.some(n => n.id === nodeId && n.kind === "agent") || (agentId !== null && !ID.test(agentId))) throw new Error("Invalid workflow agent assignment.");
+  if (!draft.nodes.some(n => n.id === nodeId && (n.kind === "agent" || n.kind === "action" || n.kind === "report")) || (agentId !== null && !ID.test(agentId))) throw new Error("Invalid workflow agent assignment.");
   return {...draft,nodes:draft.nodes.map(n=>{
     if(n.id!==nodeId)return n;
     const {agentId: _old,...rest}=n;

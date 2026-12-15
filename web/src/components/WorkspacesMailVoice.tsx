@@ -352,12 +352,13 @@ export function VoiceSection() {
     void api<{ voices: Array<{ id: string; name: string; category: string }> }>("GET", "/voice/elevenlabs/voices").then((r) => setElevenVoices(r.voices), (e) => { setElevenVoices([]); setError(errText(e)); });
   }, [elevenReady]);
   if (!s) return <><h2>{t("settings.section.voice")}</h2>{error ? <ErrorNote>{error}</ErrorNote> : <Loading />}</>;
+  const internalTts = s.tts.provider === "pocket" || s.tts.provider === "omnivoice";
   const set = (p: Partial<VoiceSettings>) => setS({ ...s, ...p });
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ settings: VoiceSettings; status: VoiceStatus }>("PUT", "/voice", { mode: s.mode, stt: { provider: s.stt.provider, url: s.stt.url, model: s.stt.model, language: s.stt.language }, tts: { provider: s.tts.provider, url: s.tts.url, model: s.tts.model, voice: s.tts.voice }, bargeIn: s.bargeIn, ...(sttKey ? { sttKey } : {}), ...(ttsKey ? { ttsKey } : {}), ...(fishKey ? { fishKey } : {}), ...(elevenKey ? { elevenKey } : {}) });
+      const r = await api<{ settings: VoiceSettings; status: VoiceStatus }>("PUT", "/voice", { mode: s.mode, stt: { provider: s.stt.provider, url: s.stt.url, model: s.stt.model, language: s.stt.language }, tts: { provider: s.tts.provider, ...(!internalTts ? { url: s.tts.url, model: s.tts.model } : {}), voice: s.tts.voice }, bargeIn: s.bargeIn, ...(sttKey ? { sttKey } : {}), ...(ttsKey && s.tts.provider === "openai" ? { ttsKey } : {}), ...(fishKey ? { fishKey } : {}), ...(elevenKey ? { elevenKey } : {}) });
       setS(r.settings); setStatus(r.status); setSttKey(""); setTtsKey(""); setFishKey(""); setElevenKey("");
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -413,14 +414,21 @@ export function VoiceSection() {
         </div>
         <div className="voice-card">
           <h3 className="pane-heading"><Icon name="wave" size={15} /> {t("voice.tts")}</h3>
-          <select className="input" value={s.tts.provider} onChange={(e) => set({ tts: { ...s.tts, provider: e.target.value as VoiceSettings["tts"]["provider"] } })} aria-label={t("voice.tts")}>
+          <select className="input" value={s.tts.provider} onChange={(e) => {
+            const provider = e.target.value as VoiceSettings["tts"]["provider"];
+            const internal = provider === "pocket" || provider === "omnivoice";
+            setTtsKey("");
+            set({ tts: { ...s.tts, provider, voice: "", ...(internal ? { url: "", model: "", hasKey: false } : {}) } });
+          }} aria-label={t("voice.tts")}>
             <option value="piper">{t("voice.provider.piper")}</option>
             <option value="openai">{t("voice.provider.openai-tts")}</option>
             <option value="fish">{vt("providerFishTts")}</option>
             <option value="kokoro">{vt("providerKokoro")}</option>
+            <option value="omnivoice">{vt("providerOmniVoice")}</option>
+            <option value="pocket">{vt("providerPocket")}</option>
             <option value="elevenlabs">{vt("providerElevenTts")}</option>
           </select>
-          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : t("voice.urlServer")} aria-label={t("voice.url")} />}
+          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : s.tts.provider === "omnivoice" ? "http://omnivoice:8000" : s.tts.provider === "pocket" ? "http://pocket:8000" : t("voice.urlServer")} aria-label={t("voice.url")} />}
           {s.tts.provider === "elevenlabs" && (
             <div className="field-inline">
               {elevenVoices && elevenVoices.length > 0 ? (
@@ -438,7 +446,7 @@ export function VoiceSection() {
             </div>
           )}
           {s.tts.provider !== "elevenlabs" && <div className="field-inline">
-            <input className="input" value={s.tts.voice} onChange={(e) => set({ tts: { ...s.tts, voice: e.target.value } })} placeholder={s.tts.provider === "openai" ? "marin" : s.tts.provider === "fish" ? vt("fishVoicePh") : s.tts.provider === "kokoro" ? vt("kokoroVoicePh") : "fr_FR-siwis-medium"} aria-label={t("voice.voice")} />
+            <input className="input" value={s.tts.voice} onChange={(e) => set({ tts: { ...s.tts, voice: e.target.value } })} placeholder={s.tts.provider === "openai" ? "marin" : s.tts.provider === "fish" ? vt("fishVoicePh") : s.tts.provider === "kokoro" ? vt("kokoroVoicePh") : s.tts.provider === "omnivoice" ? "design:female, young adult, british accent" : s.tts.provider === "pocket" ? "fr:estelle" : "fr_FR-siwis-medium"} aria-label={t("voice.voice")} />
             {s.tts.provider === "openai" && <input className="input" value={s.tts.model} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} placeholder="gpt-4o-mini-tts" aria-label={t("voice.model")} />}
             {s.tts.provider === "fish" && (
               <select className="input" value={s.tts.model || "s3-pro"} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} aria-label={vt("fishModel")}>
@@ -456,7 +464,7 @@ export function VoiceSection() {
           {s.tts.provider === "fish" && <input className="input" type="password" value={fishKey} onChange={(e) => setFishKey(e.target.value)} placeholder={s.fish?.hasKey ? vt("fishKeySaved") : vt("fishKey")} autoComplete="off" aria-label={vt("fishKey")} />}
           {s.tts.provider === "fish" && s.fish?.hasKey && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><button type="button" className="btn" onClick={() => void checkFish()}>{t("voice.fishCheck")}</button>{fishCheck && <span className="muted small" role="status">{fishCheck}</span>}</div>}
           {s.tts.provider === "elevenlabs" && elevenVoices && elevenVoices.length === 0 && <p className="field-hint">{vt("elevenNoVoices")}</p>}
-          <p className="field-hint">{s.tts.provider === "elevenlabs" ? vt("hintEleven") : s.tts.provider === "fish" ? vt("hintFish") : s.tts.provider === "kokoro" ? vt("hintKokoro") : t(s.tts.provider === "openai" ? "voice.hint.openai" : "voice.hint.piper")}</p>
+          <p className="field-hint">{s.tts.provider === "pocket" ? vt("rightsPocket") : s.tts.provider === "omnivoice" ? vt("rightsOmni") : s.tts.provider === "elevenlabs" ? vt("hintEleven") : s.tts.provider === "fish" ? vt("hintFish") : s.tts.provider === "kokoro" ? vt("hintKokoro") : t(s.tts.provider === "openai" ? "voice.hint.openai" : "voice.hint.piper")}</p>
         </div>
       </div>
       <div className="action-row">

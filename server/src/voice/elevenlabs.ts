@@ -1,5 +1,6 @@
 import { guardedFetch } from "../net.js";
 import { completeWav } from "./fish.js";
+import { collectAudio, pcmWavs } from "./pcmstream.js";
 
 /**
  * ElevenLabs (https://elevenlabs.io) through its OFFICIAL API only, with the account's own API key (a paid ElevenLabs plan
@@ -89,8 +90,7 @@ export function elevenTtsBody(o: ElevenTtsOptions): Record<string, unknown> {
   };
 }
 
-/** Text → WAV (16-bit mono, 24 kHz). Read as it streams in; `signal` stops it (barge-in, hang-up). */
-export async function elevenTts(key: string, o: ElevenTtsOptions, signal?: AbortSignal): Promise<Buffer> {
+async function elevenAudio(key: string, o: ElevenTtsOptions, signal?: AbortSignal): Promise<Response> {
   if (!validElevenVoiceId(o.voiceId)) throw new ElevenError(400, ELEVEN_HINTS.noVoice, ELEVEN_HINTS.noVoice);
   const res = await go(`${elevenBase()}/v1/text-to-speech/${encodeURIComponent(o.voiceId)}/stream?output_format=pcm_${ELEVEN_SAMPLE_RATE}`, {
     method: "POST",
@@ -99,14 +99,28 @@ export async function elevenTts(key: string, o: ElevenTtsOptions, signal?: Abort
     signal: signal ?? AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw await failure(res, "text-to-speech");
-  const chunks: Buffer[] = [];
-  if (res.body) {
-    const reader = res.body.getReader();
-    for (;;) { const { value, done } = await reader.read(); if (done) break; if (value) chunks.push(Buffer.from(value)); }
-  }
-  const pcm = Buffer.concat(chunks);
+  return res;
+}
+
+/** File path for previews/notes: one complete WAV, with bounded reads and abort cleanup. */
+export async function elevenTts(key: string, o: ElevenTtsOptions, signal?: AbortSignal): Promise<Buffer> {
+  signal ??= AbortSignal.timeout(30_000);
+  const res = await elevenAudio(key, o, signal);
+  const pcm = await collectAudio(res.body, signal);
   if (pcm.length < 2) throw new ElevenError(502, "ElevenLabs text-to-speech: empty answer", ELEVEN_HINTS.empty);
   return completeWav(pcm, ELEVEN_SAMPLE_RATE);
+}
+
+/** Calls receive complete short WAVs before the provider response ends. Never retry after delivering a piece. */
+export async function* elevenTtsStream(key: string, o: ElevenTtsOptions, signal?: AbortSignal): AsyncGenerator<Buffer> {
+  signal ??= AbortSignal.timeout(30_000);
+  const res = await elevenAudio(key, o, signal);
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type && !["audio/pcm", "audio/x-pcm", "application/octet-stream"].includes(type)) {
+    void res.body?.cancel().catch(() => undefined);
+    throw new ElevenError(502, "ElevenLabs text-to-speech: expected PCM audio");
+  }
+  yield* pcmWavs(res.body, ELEVEN_SAMPLE_RATE, signal);
 }
 
 /** Recording → text. `language`: a two-letter hint ("" = detected). */
@@ -135,10 +149,10 @@ const cache = new Map<string, { at: number; value: ElevenVoice[] }>();
 export const clearElevenVoiceCache = () => cache.clear();
 
 /** The voices this ElevenLabs account can use (its own, saved and premade), first page of 100; cached 60 s per account. */
-export async function elevenVoices(key: string, cacheKey: string): Promise<ElevenVoice[]> {
+export async function elevenVoices(key: string, cacheKey: string, signal?: AbortSignal): Promise<ElevenVoice[]> {
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < 60_000) return hit.value;
-  const res = await go(`${elevenBase()}/v2/voices?page_size=100`, { headers: { "xi-api-key": key }, signal: AbortSignal.timeout(15_000) });
+  const res = await go(`${elevenBase()}/v2/voices?page_size=100`, { headers: { "xi-api-key": key }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000) });
   if (!res.ok) throw await failure(res, "voice list");
   const j = (await res.json()) as { voices?: unknown };
   const s = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");

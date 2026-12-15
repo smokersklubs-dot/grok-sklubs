@@ -33,11 +33,18 @@ import { typedByUser } from "./agent/grounding.js";
 import { memoryKeep } from "./agent/memorykeep.js";
 import { answerProposal, LessonError, weekReview, workLessons } from "./agent/worklessons.js";
 import { AutomationError, automationOf, setRoutineAutomation, triggers } from "./automations.js";
+import { isInternalEvent } from "./internalevents.js";
 import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js";
-import { routines } from "./routines.js";
+import { publicRoutine, routines, runs } from "./routines.js";
+import { schedule } from "./scheduler.js";
+import { emit } from "./bus.js";
+import { pinDataRoutine, reconstructDataRoutineResult } from "./workflow-routine-runtime.js";
+import { isValidTimezone, nextRun, parseCron } from "./cron.js";
+import { belowFloor } from "./routinefloor.js";
 import { bots, rows, type UserRecord } from "./store.js";
 import { cleanScope, guests, teamMemoryBots, TeamMemoryError, teamNotes } from "./teammemory.js";
 import { registerBoardRoutes } from "./workboardroutes.js"; import { registerBoardPlanRoutes } from "./boardplan.js";
+import { registerNightShiftRoutes } from "./nightshiftroutes.js"; // night window settings (nightshift.ts)
 import { startBoard } from "./workboard.js";
 import { wt } from "./worki18n.js";
 
@@ -53,6 +60,7 @@ function guard(c: Context<Env>, fn: () => Response | Promise<Response>) {
 
 export function registerWorkRoutes(api: Hono<Env>) {
   registerBoardRoutes(api); registerBoardPlanRoutes(api); // L163 plan → tableau, bot pour un rôle (boardplan.ts)
+  registerNightShiftRoutes(api);
   startBoard();
   const uid = (c: Context<Env>) => c.get("user").id;
   const ownBot = (c: Context<Env>) => { const b = bots.owned(uid(c), c.req.param("id") ?? ""); if (!b) throw new FlowError(404, "That bot is not one of yours."); return b; };
@@ -79,6 +87,78 @@ export function registerWorkRoutes(api: Hono<Env>) {
   // ── Automations ──
   api.get("/routines/:id/automation", (c) => guard(c, () => { const r = routines.owned(uid(c), c.req.param("id")); if (!r) throw new AutomationError(404, "That routine does not exist."); return c.json({ automation: automationOf(r.id) }); }));
   api.put("/routines/:id/automation", (c) => guard(c, async () => c.json({ automation: setRoutineAutomation(uid(c), c.req.param("id"), await body(c)) })));
+  // Create only a paused native routine, already pinned to an owned deterministic graph.
+  api.post("/bots/:id/workflow-routine", (c) => guard(c, async () => {
+    const b = await body(c);
+    const bot = ownBot(c);
+    // How the workflow starts: its schedule (cron), a web address (webhook: the call's data are its input) or an
+    // internal event (an event trigger fires the routine with the event as its input). Always created paused.
+    const start = b.trigger === undefined ? "cron" : String(b.trigger);
+    if (!["cron", "webhook", "event"].includes(start) ||
+        typeof b.name !== "string" || !b.name.trim() || b.name.length > 80 ||
+        typeof b.target !== "string" || b.target.length > 160 ||
+        (start === "cron" && (typeof b.schedule !== "string" || b.schedule.length > 120 || typeof b.timezone !== "string" || b.timezone.length > 80)))
+      throw new AutomationError(400, "Invalid workflow routine settings.");
+    if (start === "cron") {
+      try {
+        parseCron(b.schedule);
+        if (!isValidTimezone(b.timezone) || belowFloor(b.schedule) || !nextRun(b.schedule, b.timezone, Date.now()))
+          throw Error("Invalid schedule.");
+      } catch { throw new AutomationError(400, "Choose a valid timezone and a cron schedule at least 15 minutes apart."); }
+    }
+    if (start === "event" && !isInternalEvent(b.event)) throw new AutomationError(400, "Unknown event.");
+    if (routines.forBot(bot.id).length >= 100) throw new AutomationError(409, "Routine limit reached for this agent.");
+    const r = start === "cron"
+      ? routines.create(bot.id, { name: b.name, prompt: "Deterministic JSON workflow", trigger: "cron", schedule: b.schedule, timezone: b.timezone, paused: true })
+      : routines.create(bot.id, { name: b.name, prompt: "Workflow started by " + (start === "webhook" ? "its web address" : "an event"), trigger: "webhook", paused: true });
+    let triggerId: string | null = null;
+    try {
+      const automation = setRoutineAutomation(uid(c), r.id, { mode: "workflow", target: b.target });
+      if (start === "event") triggerId = triggers.create(uid(c), { event: b.event, subject: b.subject, action: "routine", target: r.id, botId: bot.id }).id;
+      emit(uid(c), { type: "routines", botId: bot.id });
+      const created = routines.owned(uid(c), r.id) ?? r;
+      return c.json({ routine: publicRoutine(created, c.get("user").locale), automation, hookUrl: start === "webhook" ? publicRoutine(created).hookUrl ?? null : null, triggerId }, 201);
+    } catch (err) {
+      if (triggerId) triggers.remove(uid(c), triggerId);
+      routines.remove(r.id);
+      throw err;
+    }
+  }));
+  // Compare the binding and change the native routine in the same synchronous server turn.
+  api.patch("/routines/:id/automation/enabled", (c) => guard(c, async () => {
+    const b = await body(c);
+    const r = routines.owned(uid(c), c.req.param("id"));
+    if (!r) throw new AutomationError(404, "That routine does not exist.");
+    const binding = automationOf(r.id);
+    if (typeof b.enabled !== "boolean" || typeof b.expectedTarget !== "string" ||
+        binding.mode !== "workflow" || binding.target !== b.expectedTarget)
+      throw new AutomationError(409, "Workflow association changed. Reload the routine.");
+    if (b.enabled) {
+      const bot = bots.owned(uid(c), r.botId);
+      if (!bot) throw new AutomationError(404, "That bot is not one of yours.");
+      if (r.trigger === "once" && r.lastRunAt) throw new AutomationError(409, "This one-time routine has already run.");
+      try { if (pinDataRoutine(r, bot, binding.target) !== binding.target) throw Error("Workflow revision changed."); }
+      catch (err) { throw new AutomationError(409, (err as Error).message); }
+    }
+    const updated = routines.update(r.id, { enabled: b.enabled })!;
+    schedule(r.id);
+    emit(uid(c), { type: "routines", botId: r.botId });
+    return c.json({ routine: publicRoutine(updated, c.get("user").locale) });
+  }));
+  api.get("/routines/:id/automation/result/:runId", (c) => guard(c, () => {
+    c.header("Cache-Control", "private, no-store");
+    const r = routines.owned(uid(c), c.req.param("id"));
+    if (!r) throw new AutomationError(404, "That routine does not exist.");
+    const binding = automationOf(r.id);
+    const bot = bots.owned(uid(c), r.botId);
+    const run = runs.list(r.id).find(x => x.id === c.req.param("runId") && x.status === "done");
+    if (!bot || !run || binding.mode !== "workflow")
+      throw new AutomationError(404, "Workflow result unavailable.");
+    try {
+      const result = reconstructDataRoutineResult(r, bot, binding.target, run.note);
+      return c.json({ runId: run.id, target: binding.target, reconstructed: true, ...result });
+    } catch { throw new AutomationError(409, "The original workflow version or receipt is unavailable."); }
+  }));
   api.get("/triggers", (c) => guard(c, () => c.json({ triggers: triggers.list(uid(c)) })));
   api.post("/triggers", (c) => guard(c, async () => c.json({ trigger: triggers.create(uid(c), await body(c)) })));
   api.patch("/triggers/:id", (c) => guard(c, async () => { triggers.setEnabled(uid(c), c.req.param("id"), (await body(c)).enabled !== false); return c.json({ ok: true }); }));

@@ -5,6 +5,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      # Coolify doit rendre SOURCE_COMMIT disponible pendant le build (voir docs/RECETTE.md).
+      # Le passage explicite sert aussi à Docker Compose hors Coolify ; aucune clé n'entre dans l'image.
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     restart: unless-stopped
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Voir docs/DEPLOIEMENT.md.
     mem_limit: "${SKLUBOT_MEM_LIMIT:-3g}"
@@ -25,6 +29,11 @@ services:
       # Clé de données dédiée (facultative) qui scelle les secrets (coffre, connexions, sauvegardes, double authentification).
       # Vide : clé dérivée de SESSION_SECRET, comme avant. Format et rotation : docs/DEPLOIEMENT.md, « Clé de données ».
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
+      # Coffre privé des animations originales : lecture côté serveur seulement, jamais au build ni au proxy Docker.
+      # Compte/jeton vides : secours R2 désactivé. Utiliser un jeton de lecture limité au bucket existant.
+      COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       # Code à donner pour créer le premier compte. Mets une valeur au hasard avant la première mise en ligne.
       SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
       # Derrière le proxy de Coolify : l'adresse du visiteur est la dernière entrée de X-Forwarded-For.
@@ -44,13 +53,21 @@ services:
       QWEN_GATEWAY_HOST: "${SKLUBOT_QWEN_GATEWAY_HOST:-}"
       QWEN_GATEWAY_PORT: "${SKLUBOT_QWEN_GATEWAY_PORT:-}"
       QWEN_PRIVATE_FOR_CUSTOMERS: "${SKLUBOT_QWEN_PRIVATE_FOR_CUSTOMERS:-0}"
+      QWEN_GATEWAY_CONTEXT: "${SKLUBOT_QWEN_GATEWAY_CONTEXT:-}"
+      QWEN_GATEWAY_MAX_TOKENS: "${SKLUBOT_QWEN_GATEWAY_MAX_TOKENS:-}"
+      QWEN_GATEWAY_TIMEOUT_MS: "${SKLUBOT_QWEN_GATEWAY_TIMEOUT_MS:-}"
+      MODEL_CONNECT_TIMEOUT_SEC: "${SKLUBOT_MODEL_CONNECT_TIMEOUT_SEC:-0}"
+      MODEL_IDLE_TIMEOUT_SEC: "${SKLUBOT_MODEL_IDLE_TIMEOUT_SEC:-0}"
+      MODEL_CALL_TIMEOUT_MIN: "${SKLUBOT_MODEL_CALL_TIMEOUT_MIN:-0}"
+      COMPACT_CHARS: "${SKLUBOT_COMPACT_CHARS:-}"
+      CONTEXT_WINDOW_TOKENS: "${SKLUBOT_CONTEXT_WINDOW_TOKENS:-}" 
       # Intelligence centrale (SKLUBOT AI OS, D02) : avec ces deux valeurs, chaque réponse Qwen passe par l'orchestrateur
       # central (« ai-orchestrator:8000 » sur le même réseau privé) : file unique, droits et budget de cette application.
       # Vides : appel direct de la passerelle, comme avant. CONTABO_ORCHESTRATOR_TOKEN = la clé client « sklubot ».
       CONTABO_ORCHESTRATOR_HOST: "${SKLUBOT_CONTABO_ORCHESTRATOR_HOST:-}"
       CONTABO_ORCHESTRATOR_PORT: "${SKLUBOT_CONTABO_ORCHESTRATOR_PORT:-8000}"
       CONTABO_ORCHESTRATOR_TOKEN: "${CONTABO_ORCHESTRATOR_TOKEN:-}"
-      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-900000}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-21600000}"
       # Comptes gratuits (docs/DEPLOIEMENT.md) : clé OpenRouter du serveur, utilisée seulement avec des modèles gratuits.
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       FREE_MODELS: "${SKLUBOT_FREE_MODELS:-}"
@@ -61,6 +78,8 @@ services:
       BRAVE_API_KEY: "${BRAVE_API_KEY:-}"
       SEARXNG_URL: "${SEARXNG_URL:-}"
       OPEN_SIGNUP: "${SKLUBOT_OPEN_SIGNUP:-0}"
+      # Social Studio: networks open to real publishing, e.g. "facebook,instagram_login"; empty = local only (social-local-policy.ts).
+      SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
       ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS:-}"
       # Mode hébergé commercial (offres, abonnements, budget IA par compte, page d'administration) : 1 pour l'activer.
       # Voir docs/MODE-HEBERGE.md. À 0 (par défaut), Sklubot se comporte exactement comme une installation personnelle.
@@ -76,6 +95,8 @@ services:
       PADDLE_WEBHOOK_SECRET: "${SKLUBOT_PADDLE_WEBHOOK_SECRET:-}"
       PADDLE_CLIENT_TOKEN: "${SKLUBOT_PADDLE_CLIENT_TOKEN:-}"
       PADDLE_PRODUCT_ID: "${SKLUBOT_PADDLE_PRODUCT_ID:-}"
+      PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
+      PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       SIGNUP_PER_IP: "${SKLUBOT_SIGNUP_PER_IP:-}"
       SIGNUP_GLOBAL: "${SKLUBOT_SIGNUP_GLOBAL:-}"
       DISPOSABLE_EMAIL_BLOCK: "${SKLUBOT_DISPOSABLE_EMAIL_BLOCK:-}"
@@ -106,7 +127,7 @@ services:
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
-      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
+      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
       DESKTOP_MEMORY: "${SKLUBOT_DESKTOP_MEMORY:-2g}"
       # Facultatif : taille maximale du disque propre de chaque ordinateur (ex. 20G), seulement là où Docker sait la
       # limiter (overlay2 sur xfs avec pquota, btrfs, zfs) ; ailleurs, ignoré. Vide = pas de limite.
@@ -133,6 +154,16 @@ services:
       # celles de Piper. SKLUBOT_KOKORO=0 le met en veille (Piper seul) ; une autre adresse le remplace.
       VOICE_KOKORO_URL: "${SKLUBOT_VOICE_KOKORO_URL:-http://kokoro:8880}"
       VOICE_KOKORO: "${SKLUBOT_KOKORO:-1}"
+      # OmniVoice : laboratoire NON commercial, OFF par défaut ; poids CC-BY-NC.
+      # CPU et WAV complet uniquement. Deux drapeaux et un secret interne sont requis.
+      # URL réservée à l'opérateur ; voir docker/omnivoice/NOTICE.md avant toute provision.
+      VOICE_OMNIVOICE_URL: "${SKLUBOT_VOICE_OMNIVOICE_URL:-http://omnivoice:8000}"
+      VOICE_OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      VOICE_OMNIVOICE_API_KEY: "${SKLUBOT_OMNIVOICE_API_KEY:-}"
+      VOICE_OMNIVOICE_NONCOMMERCIAL_LAB: "${SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB:-0}"
+      # Pocket TTS (ci-dessous, actif par défaut) : voix CPU temps réel (français inclus), clonage si HF_TOKEN est posé.
+      VOICE_POCKET_URL: "${SKLUBOT_VOICE_POCKET_URL:-http://pocket:8000}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
       MAIL_DOMAIN: "${SKLUBOT_MAIL_DOMAIN:-}"
@@ -191,6 +222,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
+      args:
+        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     command: ["node", "server/dist/dockerproxy.js"]
     restart: unless-stopped
     mem_limit: "${SKLUBOT_PROXY_MEM_LIMIT:-192m}" # L95
@@ -333,6 +366,92 @@ services:
     networks:
       - voice
 
+  # OmniVoice: laboratoire non commercial OFF par défaut (poids CC-BY-NC).
+  # Voir docker/omnivoice/NOTICE.md. Image CPU, génération WAV complète, aucun streaming.
+  # Poids provisionnés séparément et montés en lecture seule ; aucun téléchargement.
+  # Deux drapeaux d'activation, secret interne obligatoire, quota CPU et un seul worker.
+  omnivoice:
+    build:
+      context: ./docker/omnivoice
+    image: "${OMNIVOICE_IMAGE:-sklubot-omnivoice:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      OMNIVOICE_NONCOMMERCIAL_LAB: "${SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB:-0}"
+      OMNIVOICE_API_KEY: "${SKLUBOT_OMNIVOICE_API_KEY:-}"
+      OMNIVOICE_NUM_STEP: "${OMNIVOICE_NUM_STEP:-16}"
+      OMNIVOICE_THREADS: "${OMNIVOICE_THREADS:-2}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$OMNIVOICE\" = 0 ]; then echo 'OmniVoice en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 16 --timeout-keep-alive 5"]
+    # Le HEALTHCHECK de l'image interroge le port 8000, fermé en veille (OFF par défaut) : le conteneur passait
+    # « unhealthy » et Coolify affichait toute l'application « running:unhealthy ». En veille, la sonde répond sain ;
+    # sinon c'est la même sonde que l'image (modèle chargé). Mêmes conditions que la commande ci-dessus.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ] || [ "$$OMNIVOICE" = 0 ]; then exit 0; fi;
+          python -c "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)); sys.exit(0 if d.get('model_loaded') else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    volumes:
+      - sklubot_omnivoice_data:/data
+      - "${OMNIVOICE_MODEL_DIR:-./models/omnivoice}:/models/omnivoice:ro"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    mem_limit: "${OMNIVOICE_MEM_LIMIT:-6g}"
+    cpus: "${OMNIVOICE_CPUS:-2.0}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
+  # ── Pocket TTS : voix CPU temps réel (Kyutai, MIT), français et clonage inclus ──
+  # Notre sidecar (docker/pocket/, binaire officiel épinglé SHA-256 ; voir NOTICE.md). Labo déc. 2026 sur ce
+  # type de VPS : synthèse française ≈ 0,7–1,1× le temps réel (assistant résident par langue). Le clonage
+  # exige les poids gated : poser HF_TOKEN (compte HF ayant accepté les conditions Kyutai) pour l'activer ;
+  # sans jeton, les voix catalogue fonctionnent et le clonage répond 503.
+  # Mémoire : ≈ 1–2 Go en marche (plafond POCKET_MEM_LIMIT, 2g par défaut). Veille : SKLUBOT_POCKET=0.
+  # Réseau : seulement « voice » (interne) ; les poids se téléchargent au premier usage (cache sur le volume).
+  pocket:
+    build:
+      context: ./docker/pocket
+    image: "${POCKET_IMAGE:-sklubot-pocket:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
+      HF_HOME: /data/hf-cache
+      HF_TOKEN: "${POCKET_HF_TOKEN:-}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$VOICE_POCKET\" = 0 ]; then echo 'Pocket TTS en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]
+    # Même correction qu'OmniVoice : en veille (SKLUBOT_POCKET=0 ou voix locale coupée), le port 8000 est fermé et
+    # la sonde de l'image rendait l'application « unhealthy » dans Coolify. En marche : sonde identique à l'image.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ] || [ "$$VOICE_POCKET" = 0 ]; then exit 0; fi;
+          python -c "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)); sys.exit(0 if d.get('binary') else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    volumes:
+      - sklubot_pocket_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: "${POCKET_MEM_LIMIT:-2g}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
 networks:
   # Qwen privé (docs/intelligence/QWEN-PRIVE.md) : réseau interne partagé avec la seule passerelle Qwen (alias qwen-gateway).
   qwen-private:
@@ -351,8 +470,12 @@ networks:
     internal: true
 
 volumes:
+  sklubot_pocket_data:
+    name: sklubot_pocket_data
   sklubot_data:
     name: sklubot_data
+  sklubot_omnivoice_data:
+    name: sklubot_omnivoice_data
   sklubot_crm:
     name: sklubot_crm
   whisper_models:

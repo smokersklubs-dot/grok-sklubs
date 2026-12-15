@@ -1,0 +1,209 @@
+{
+  "testedRevision": "1535a6ac7f9aa01723518f071848e564a9a36fde",
+  "kind": "local-validation",
+  "node": "v24.24.0",
+  "commands": [
+    {
+      "name": "typecheck",
+      "command": [
+        "npm",
+        "run",
+        "typecheck"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 24.292,
+      "log": "typecheck.log"
+    },
+    {
+      "name": "build",
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 15.136,
+      "log": "build.log"
+    },
+    {
+      "name": "size",
+      "command": [
+        "npm",
+        "run",
+        "check:size"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.942,
+      "log": "size.log"
+    },
+    {
+      "name": "languages",
+      "command": [
+        "npm",
+        "run",
+        "check:i18n"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 14.686,
+      "log": "languages.log"
+    },
+    {
+      "name": "palette",
+      "command": [
+        "npm",
+        "run",
+        "check:palette",
+        "-w",
+        "web"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.336,
+      "log": "palette.log"
+    },
+    {
+      "name": "contrast",
+      "command": [
+        "npm",
+        "run",
+        "check:contrast",
+        "-w",
+        "web"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.319,
+      "log": "contrast.log"
+    },
+    {
+      "name": "release-check-tests",
+      "command": [
+        "npm",
+        "run",
+        "test:release"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 8.296,
+      "log": "release-check-tests.log"
+    },
+    {
+      "name": "intelligence-tests",
+      "command": [
+        "npm",
+        "run",
+        "test:intelligence"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 7.978,
+      "log": "intelligence-tests.log"
+    }
+  ],
+  "additionalExecutedCommands": [
+    {
+      "name": "personal-plan-api",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "--test",
+        "--test-reporter=tap",
+        "--test-timeout=120000",
+        "server/test/personal-plans.test.ts"
+      ],
+      "exitCode": 0,
+      "tests": 18,
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0,
+      "log": "api-tests.tap",
+      "testedRevision": "f37b62c0bce582c228747709a2e19ad0368d3742"
+    },
+    {
+      "name": "server-regressions",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=3",
+        "--test-timeout=120000",
+        "server/test/continuity.test.ts",
+        "server/test/core-reliability.test.ts",
+        "server/test/wave2.test.ts",
+        "server/test/wave4.test.ts",
+        "server/test/wave5b.test.ts",
+        "server/test/waveA.test.ts",
+        "server/test/spec06.test.ts",
+        "server/test/today.test.ts",
+        "server/test/command.test.ts",
+        "server/test/test-data-guard.test.ts",
+        "server/test/agent-ask-receipts.test.ts",
+        "server/test/migrations.test.ts",
+        "server/test/consolidation-migrations.test.ts",
+        "server/test/live01-migration-lineage.test.ts",
+        "server/test/cm07-migration-lineage.test.ts"
+      ],
+      "exitCode": 0,
+      "tests": 180,
+      "passed": 180,
+      "failed": 0,
+      "skipped": 0,
+      "log": "server-regressions.tap",
+      "testedRevision": "1535a6ac7f9aa01723518f071848e564a9a36fde"
+    },
+    {
+      "name": "personal-plan-browser",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/intelligence/personal-plan-qualification.mjs",
+        "--out",
+        "docs/intelligence/evidence/uai01/qualification.json"
+      ],
+      "exitCode": 0,
+      "passedSteps": 9,
+      "failedSteps": 0,
+      "log": "qualification.json",
+      "testedRevision": "f37b62c0bce582c228747709a2e19ad0368d3742"
+    },
+    {
+      "name": "docs-links",
+      "command": [
+        "npm",
+        "run",
+        "check:docs"
+      ],
+      "exitCode": 0,
+      "log": "docs-links.log",
+      "testedRevision": "1535a6ac7f9aa01723518f071848e564a9a36fde"
+    }
+  ],
+  "logNormalization": "Only trailing whitespace and trailing empty lines removed from .log files; command output text, exit codes, TAP and browser report retained.",
+  "publishedEquivalentRevision": "f37b62c0bce582c228747709a2e19ad0368d3742",
+  "publicationIdentity": {
+    "localArchiveRevision": "cbda979ea00c2a066f075fba2d7affb7dc76aa27",
+    "publishedTree": "46d0ee87eebe45ec700926a0ad816feb949a829b",
+    "localArchiveTree": "46d0ee87eebe45ec700926a0ad816feb949a829b",
+    "codeDiffFromTestedRevision": "empty",
+    "excludedPath": "docs/intelligence/evidence/uai01/",
+    "reason": "GitHub API publication preserves the exact tree but assigns new commit metadata."
+  },
+  "incompleteAdditionalCampaign": {
+    "command": [
+      "npm",
+      "run",
+      "test",
+      "-w",
+      "web"
+    ],
+    "status": "interrupted_without_final_summary",
+    "countedAsPassed": false
+  },
+  "publishedJourneyQualification": {
+    "sourceRevision": "f37b62c0bce582c228747709a2e19ad0368d3742",
+    "startedAt": "2026-12-14T22:54:34.676Z",
+    "finishedAt": "2026-12-14T22:55:16.245Z",
+    "passedSteps": 9,
+    "sourceUnchanged": true
+  }
+}

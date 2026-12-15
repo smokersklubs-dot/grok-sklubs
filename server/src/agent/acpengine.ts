@@ -18,8 +18,10 @@
  *  - If the agent cannot speak MCP over HTTP, the turn stops BEFORE any work (the same rule as Claude
  *    Code's « tools did not join », L24): a bot never works without memory, vault and approvals unnoticed.
  *
- * Sessions are not resumed in this first version: every turn opens a fresh ACP session whose prompt carries
- * the system prompt plus the stored conversation (session-rebuild.ts rebuiltContext, same privacy rules).
+ * Sessions resume when the agent supports it (2026-12-13, v2): session/resume when advertised, else
+ * session/load with its history replay suppressed from the transcript; a fresh session (system prompt plus
+ * the stored conversation, session-rebuild.ts rebuiltContext, same privacy rules) when neither works or
+ * the saved session is gone. The saved session id lives in engine_sessions, scoped per agent.
  * The agent binary must exist in the bot's computer (installed by whoever manages that computer); a missing
  * binary is reported with its install hint instead of a raw shell error.
  */
@@ -66,6 +68,13 @@ export interface AcpLaunch {
 }
 export type AcpLauncher = (args: string[], env: Record<string, string>, onLine: (line: string) => void) => AcpLaunch | null;
 
+/** Where the saved ACP session id lives (engine.ts builds it from engine_sessions, scoped per agent). */
+export interface AcpSessions {
+  of(): string | null;
+  save(id: string): void;
+  drop(): void;
+}
+
 /** Tool kinds the agent may do once with its own tools; everything else goes through Sklubot's MCP tools. */
 const ALLOW_ONCE_KINDS = new Set(["read", "think", "edit", "move", "search"]);
 export function acpPermissionChoice(toolCall: { kind?: string }, options: { optionId: string; kind: string }[]): string | null {
@@ -88,7 +97,7 @@ const toolSummary = (u: any): string => {
   return clip(parts.join("\n").trim(), 300);
 };
 
-export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, system: string, token: string, launch: AcpLauncher | null): Promise<void> {
+export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, system: string, token: string, launch: AcpLauncher | null, sessions: AcpSessions): Promise<void> {
   const { bot } = turn;
   const agent = acpAgentOf(bot.model);
   const fail = (text: string) => { t.notice(text); t.fatal = true; };
@@ -97,6 +106,7 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
 
   let seq = 0;
   let sessionId = "";
+  let loading = false;
   const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   let proc: AcpLaunch | null = null;
   const send = (obj: unknown) => { try { proc?.write(`${JSON.stringify(obj)}\n`); } catch { /* the process is gone */ } };
@@ -140,6 +150,7 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
     if (m.method !== "session/update") return;
     const u = m.params?.update;
     if (!u || typeof u !== "object") return;
+    if (loading) return; // session/load replay: history the agent already has, never re-streamed into the chat
     watchOutput(bot.id);
     if (u.sessionUpdate === "agent_message_chunk") {
       const text = contentText(u.content);
@@ -167,6 +178,7 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
 
   let failure = "";
   let stopReason = "";
+  let promptStage = false;
   try {
     const init = await request("initialize", {
       protocolVersion: 1,
@@ -179,23 +191,47 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
       fail(tr(turn.user.locale, "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.", { agent: agent.label }));
       return;
     }
-    const ses = await request("session/new", {
-      cwd: "/root/files",
-      mcpServers: [{
-        type: "http", name: "sklubot",
-        url: `${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}`,
-        headers: [{ name: "Authorization", value: `Bearer ${token}` }],
-      }],
-    }, 60_000);
-    sessionId = String(ses?.sessionId ?? "");
-    if (!sessionId) throw new Error("no session id");
+    const mcpServers = [{
+      type: "http", name: "sklubot",
+      url: `${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}`,
+      headers: [{ name: "Authorization", value: `Bearer ${token}` }],
+    }];
+    // Resume the saved session when the agent supports it (resume without replay, else load with replay
+    // suppressed above); a saved id the agent has forgotten falls back to a fresh session, said nowhere —
+    // the rebuilt history below carries the context either way.
+    let resumed = false;
+    const saved = sessions.of();
+    const caps = init?.agentCapabilities ?? {};
+    if (saved && caps.sessionCapabilities?.resume) {
+      try {
+        await request("session/resume", { sessionId: saved, cwd: "/root/files", mcpServers }, 60_000);
+        sessionId = saved;
+        resumed = true;
+      } catch { sessions.drop(); }
+    }
+    if (!resumed && saved && caps.loadSession === true) {
+      loading = true;
+      try {
+        await request("session/load", { sessionId: saved, cwd: "/root/files", mcpServers }, 60_000);
+        sessionId = saved;
+        resumed = true;
+      } catch { sessions.drop(); } finally { loading = false; }
+    }
+    if (!sessionId) {
+      const ses = await request("session/new", { cwd: "/root/files", mcpServers }, 60_000);
+      sessionId = String(ses?.sessionId ?? "");
+      if (!sessionId) throw new Error("no session id");
+      sessions.save(sessionId);
+    }
     if (turn.signal.aborted || t.switched) return;
-    const history = rebuiltContext(turn, prompt);
+    const history = resumed ? "" : rebuiltContext(turn, prompt);
     const full = [system, history ? `Conversation so far:\n${history}` : "", prompt].filter(Boolean).join("\n\n");
+    promptStage = true;
     const res = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: full }] });
     stopReason = String(res?.stopReason ?? "");
   } catch (err) {
     failure = (err as Error).message;
+    if (promptStage && !turn.signal.aborted) sessions.drop(); // the agent died mid-turn: its saved session is gone with it
   } finally {
     turn.signal.removeEventListener("abort", onAbort);
     proc.close();

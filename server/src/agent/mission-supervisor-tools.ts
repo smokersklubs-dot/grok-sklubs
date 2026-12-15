@@ -1,6 +1,8 @@
 import {db} from "../db.js";
 import { missionReportingTools, reporting } from "./mission-reporting-runtime.js";
 import {bots} from "../store.js";
+import {deliveryProofs} from "./receipt.js";
+import {fileRefs,onComputer} from "./claims.js";
 import {boards,missionActor,missionText} from "./mission-board-tools.js";
 import {createMissionPlanStore,validateMissionPlan} from "./mission-supervisor.js";
 import type {BuiltinTool,ToolContext} from "./tools.js";
@@ -27,6 +29,23 @@ export const missionSupervisorTools:BuiltinTool[]=[...missionReportingTools,
  run:async(a,c)=>{try{const m=leadMission(c,a.mission);const tasks=validateMissionPlan(a.tasks,m.participants,m.lead).map(t=>({...t,message:missionText(c,t.message,2000)}));const count=plans.create(m.id,tasks,m.participants,m.lead);return {content:JSON.stringify({mission:m.id,count,started:false}),summary:"Dependency plan stored"};}catch{return fail();}}},
  {spec:{name:"mission_supervisor_status",description:"Read the approved mission plan, dependencies and actual persisted bot queue state. Queue done is only turn termination, not verified task success. Accepted means coordinator reviewed the report, not external proof. Use the existing mission board to inspect reports.",inputSchema:obj({mission:str("Exact mission ID")},["mission"])},activity:"remembering",label:"Reading team mission plan",outside:true,
  run:async(a,c)=>{try{const m=boards.read(missionActor(c),a.mission);return {content:JSON.stringify(plans.status(m.id)),outside:true,summary:"Mission plan status"};}catch{return fail();}}},
- {spec:{name:"mission_supervisor_review",description:"Coordinator: accept or reject a finished task only after examining its matching result entry on the mission board and checking available evidence. Accepting unlocks dependencies; it does not prove external side effects. Exact result entry sequence required. Never accept a missing or unverified report.",inputSchema:obj({mission:str("Exact mission ID"),task:str("Exact task ID"),evidence:{type:"integer",minimum:1},accept:{type:"boolean"}},["mission","task","evidence","accept"])},activity:"messaging",label:"Reviewing team task evidence",audited:true,
- run:async(a,c)=>{try{const m=leadMission(c,a.mission);return {content:JSON.stringify(plans.review(m.id,a.task,a.evidence,a.accept)),summary:"Coordinator review recorded"};}catch{return fail();}}}
+ {spec:{name:"mission_supervisor_review",description:"Coordinator: accept or reject a finished task only after examining its matching result entry on the mission board and checking available evidence. Accepting unlocks dependencies; it does not prove external side effects. Exact result entry sequence required. Never accept a missing or unverified report. Explicit local deliverables in the report are checked against the assigned worker's own library; JSON format checks do not prove semantic correctness.",inputSchema:obj({mission:str("Exact mission ID"),task:str("Exact task ID"),evidence:{type:"integer",minimum:1},accept:{type:"boolean"}},["mission","task","evidence","accept"])},activity:"messaging",label:"Reviewing team task evidence",audited:true,
+ run:async(a,c)=>{try{
+  const m=leadMission(c,a.mission);
+  if(a.accept===true){
+   const candidate=plans.reviewCandidate(m.id,a.task,a.evidence,true);
+   const worker=bots.byId(candidate.bot);
+   if(!worker||worker.userId!==c.user.id||!m.participants.includes(worker.id))return fail();
+   const refs=fileRefs(candidate.text);
+   if(refs.some(ref=>!onComputer(ref).startsWith("/root/files/")))return {content:"Local result links must be exported into the assigned worker's files folder before acceptance.",isError:true};
+   if(refs.length){
+    const proof=await deliveryProofs(worker,candidate.text);
+    leadMission(c,m.id); // board, owner, roster and generation may have changed during the check
+    if(bots.byId(worker.id)?.generation!==worker.generation||c.signal.aborted)return fail();
+    if(proof.missing.length||proof.unverified.length||proof.formatIssues?.length||proof.formatUnverified?.length||proof.present.length!==refs.length)
+     return {content:"Worker deliverables are missing, invalid or unverified. Dependencies remain locked. Review and request correction of only the missing work; never replay an uncertain action.",isError:true};
+   }
+  }
+  return {content:JSON.stringify(plans.review(m.id,a.task,a.evidence,a.accept)),summary:"Coordinator review recorded; external effects and semantic correctness are not certified"};
+ }catch{return fail();}}}
 ];

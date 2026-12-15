@@ -154,7 +154,10 @@ def add_hyperframes_overlay(source, composition, motion, fps, temp):
                        HYPERFRAMES_NO_TELEMETRY="1", DO_NOT_TRACK="1")
     cli = "/opt/sklubot/video-tools/node_modules/.bin/hyperframes"
     if not os.access(cli, os.X_OK):
-        raise RuntimeError("HYPERFRAMES_UNAVAILABLE")
+        # Degrade honestly: without the HyperFrames binary (desktop image built without the tool),
+        # the export continues without the animated timeline overlay instead of failing entirely.
+        print("HYPERFRAMES_UNAVAILABLE: export without the animated timeline overlay", file=sys.stderr)
+        return source
     check = subprocess.run(
         [cli, "render", str(folder), "--output", str(overlay), "--format", "mov", "--fps", str(fps),
          "--workers", "1", "--no-browser-gpu", "--no-best-effort"],

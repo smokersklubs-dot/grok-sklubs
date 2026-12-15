@@ -41,12 +41,25 @@
     "jest-expo": "~58.0.14",
     "@types/jest": "30.0.0"
   },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.13"
+    },
+    "glob": "14.0.6",
+    "test-exclude": {
+      ".": "7.0.2",
+      "minimatch": "11.0.13"
+    },
+    "css-select@5.2.2": {
+      "css-what": "8.1.0"
+    }
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs",
+    "qa": "tsc --noEmit && jest && node --test scripts/store-check.test.mjs scripts/demo-watch.test.mjs scripts/store-listing.test.mjs && node --experimental-strip-types --test scripts/widget-summary.test.mjs scripts/team-activity.test.mjs && node --test scripts/live-companion-assets.test.cjs",
     "store:check": "node scripts/store-check.mjs",
     "store:shots": "node scripts/store-shots.mjs",
     "store:rules": "node scripts/store-rules-watch.mjs",
