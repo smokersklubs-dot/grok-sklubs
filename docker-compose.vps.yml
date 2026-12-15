@@ -440,40 +440,6 @@ services:
       - caddy_data:/data
       - caddy_config:/config
 
-  # Pocket TTS reste absent sans le profil pocket et désactivé sans SKLUBOT_POCKET=1.
-  # Aucun poids ni preset téléchargé. Voir docker/pocket/NOTICE.md pour le gate HF.
-  pocket:
-    profiles: [pocket]
-    build:
-      context: ./docker/pocket
-    image: "${POCKET_IMAGE:-sklubot-pocket:4.0.1}"
-    restart: unless-stopped
-    environment:
-      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
-      POCKET_ENABLED: "${SKLUBOT_POCKET:-0}"
-      POCKET_API_KEY: "${SKLUBOT_POCKET_API_KEY:-}"
-      POCKET_MODEL_CONFIG: /models/pocket/config.yaml
-      POCKET_MODELS_DIR: /models/pocket
-      POCKET_DATA: /data
-      POCKET_LANGUAGE: "${POCKET_LANGUAGE:-fr}"
-      POCKET_THREADS: "${POCKET_THREADS:-2}"
-      POCKET_PRESETS_FILE: "${POCKET_PRESETS_FILE:-}"
-    volumes:
-      - sklubot_pocket_data:/data
-      - "${POCKET_MODEL_DIR:-./models/pocket}:/models/pocket:ro"
-      - "${POCKET_PRESETS_DIR:-./models/pocket-presets}:/presets:ro"
-    read_only: true
-    tmpfs:
-      - /tmp:size=128m,mode=1777
-    mem_limit: "${POCKET_MEM_LIMIT:-4g}"
-    cpus: "${POCKET_CPUS:-2.0}"
-    cpu_shares: 256
-    pids_limit: 128
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    networks:
-      - voice
-
 networks:
   default:
     name: sklubot_net
