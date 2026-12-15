@@ -112,7 +112,7 @@ export function AgendaView() {
                       );
                     })}
                     {dues.filter((x) => dayIndex(x.due!) === i).map((x) => (
-                      <span key={"d" + x.id} className="agenda-due" style={{ top: Math.max(0, top(x.due!, i)) + 2 }} title={x.title}><Icon name="marker" size={12} />{x.title}</span>
+                      <span key={"d" + x.id} className="agenda-due" style={{ top: Math.max(0, top(x.due!, i)) + 2 }} title={x.title}><Icon name="marker" size={12} /><span className="agenda-due-title">{x.title}</span></span>
                     ))}
                   </div>
                 ))}
