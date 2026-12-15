@@ -4,7 +4,7 @@ import { sideText, useLocale, type Locale } from "../i18n";
 import { fill } from "../i18n/lookup";
 import { useStore } from "../store";
 import type { Bot, BotVoiceChoice, BotVoiceRow, FishVoice, KokoroVoice, OmniVoiceVoice, PiperVoiceInfo, VoiceStatus } from "../types";
-import type { PocketVoice } from "../../server/src/voice/pocket";
+import type { PocketVoice } from "../../../server/src/voice/pocket";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Modal } from "./ui";
 import "./VoicePicker.css";
