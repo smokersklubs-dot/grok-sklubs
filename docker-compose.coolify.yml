@@ -141,6 +141,9 @@ services:
       # votre propre sidecar GPU. Une autre adresse le remplace aussi.
       VOICE_OMNIVOICE_URL: "${SKLUBOT_VOICE_OMNIVOICE_URL:-http://omnivoice:8000}"
       VOICE_OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      # Pocket TTS (ci-dessous, actif par défaut) : voix CPU temps réel (français inclus), clonage si HF_TOKEN est posé.
+      VOICE_POCKET_URL: "${SKLUBOT_VOICE_POCKET_URL:-http://pocket:8000}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
       MAIL_DOMAIN: "${SKLUBOT_MAIL_DOMAIN:-}"
@@ -373,6 +376,37 @@ services:
     networks:
       - voice
 
+  # ── Pocket TTS : voix CPU temps réel (Kyutai, MIT), français et clonage inclus ──
+  # Notre sidecar (docker/pocket/, binaire officiel épinglé SHA-256 ; voir NOTICE.md). Labo déc. 2026 sur ce
+  # type de VPS : synthèse française ≈ 0,7–1,1× le temps réel (assistant résident par langue). Le clonage
+  # exige les poids gated : poser HF_TOKEN (compte HF ayant accepté les conditions Kyutai) pour l'activer ;
+  # sans jeton, les voix catalogue fonctionnent et le clonage répond 503.
+  # Mémoire : ≈ 1–2 Go en marche (plafond POCKET_MEM_LIMIT, 2g par défaut). Veille : SKLUBOT_POCKET=0.
+  # Réseau : seulement « voice » (interne) ; les poids se téléchargent au premier usage (cache sur le volume).
+  pocket:
+    build:
+      context: ./docker/pocket
+    image: "${POCKET_IMAGE:-sklubot-pocket:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
+      HF_HOME: /data/hf-cache
+      HF_TOKEN: "${POCKET_HF_TOKEN:-}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$VOICE_POCKET\" = 0 ]; then echo 'Pocket TTS en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]
+    volumes:
+      - sklubot_pocket_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: "${POCKET_MEM_LIMIT:-2g}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
 networks:
   # Qwen privé (docs/intelligence/QWEN-PRIVE.md) : réseau interne partagé avec la seule passerelle Qwen (alias qwen-gateway).
   qwen-private:
@@ -395,6 +429,8 @@ volumes:
     name: sklubot_data
   sklubot_omnivoice_data:
     name: sklubot_omnivoice_data
+  sklubot_pocket_data:
+    name: sklubot_pocket_data
   sklubot_crm:
     name: sklubot_crm
   whisper_models:

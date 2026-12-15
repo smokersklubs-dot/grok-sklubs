@@ -4,6 +4,7 @@ import { sideText, useLocale, type Locale } from "../i18n";
 import { fill } from "../i18n/lookup";
 import { useStore } from "../store";
 import type { Bot, BotVoiceChoice, BotVoiceRow, FishVoice, KokoroVoice, OmniVoiceVoice, PiperVoiceInfo, VoiceStatus } from "../types";
+import type { PocketVoice } from "../../../server/src/voice/pocket";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Modal } from "./ui";
 import "./VoicePicker.css";
@@ -78,6 +79,10 @@ const TX = {
     omniCreating: "Création en cours…",
     omniPasteDesign: "Ou décris une voix (ex. female, elderly, british accent)",
     providerOmniVoice: "OmniVoice (auto-hébergé, gratuit)",
+    tabPocket: "Pocket (gratuit)",
+    noPocket: "Pocket TTS n'est pas installé sur ce serveur (voir le guide d'installation, service « pocket »).",
+    rightsPocket: "Voix Pocket TTS servies par ton propre serveur : rien ne sort. Chaque voix du catalogue garde sa licence (fiche Hugging Face de la voix) ; un clone n'est créé que depuis un échantillon que tu fournis toi-même.",
+    providerPocket: "Pocket TTS (auto-hébergé, gratuit)",
     rightsPiper: "Voix Piper libres (licences CC BY / CC BY-SA, usage commercial permis), servies par ton propre serveur : rien ne sort, rien n'est payé.",
     noPiper: "Les voix gratuites (Piper) ne tournent pas sur ce serveur pour l'instant.",
     autoVoice: "Voix : {name}",
@@ -174,6 +179,10 @@ const TX = {
     omniCreating: "Creating…",
     omniPasteDesign: "Or describe a voice (e.g. female, elderly, british accent)",
     providerOmniVoice: "OmniVoice (self-hosted, free)",
+    tabPocket: "Pocket (free)",
+    noPocket: "Pocket TTS is not installed on this server (see the installation guide, \"pocket\" service).",
+    rightsPocket: "Pocket TTS voices served by your own server: nothing leaves it. Each catalog voice keeps its licence (its Hugging Face card); a clone is only made from a sample you provide yourself.",
+    providerPocket: "Pocket TTS (self-hosted, free)",
     rightsPiper: "Free Piper voices (CC BY / CC BY-SA licences, commercial use allowed), served by your own server: nothing leaves it, nothing is paid.",
     noPiper: "The free voices (Piper) are not running on this server yet.",
     autoVoice: "Voice: {name}",
@@ -218,9 +227,9 @@ export function useVT() {
 
 const LANGS = ["fr", "en", "es", "de", "it", "pt", "ja", "zh", "ko", "ar", "hi", "ru", "nl", "pl"];
 
-interface ChoiceInfo { choice: BotVoiceChoice | null; account: { provider: string; voice: string }; fish: { hasKey: boolean }; kokoro: { available: boolean }; omnivoice?: { available: boolean }; piper?: { available: boolean }; current?: BotVoiceRow; status: VoiceStatus }
-export type VoiceProvider = "fish" | "kokoro" | "piper" | "omnivoice";
-export const providerName = (p: string) => (p === "fish" ? "Fish Audio" : p === "kokoro" ? "Kokoro" : p === "piper" ? "Piper" : p === "omnivoice" ? "OmniVoice" : p);
+interface ChoiceInfo { choice: BotVoiceChoice | null; account: { provider: string; voice: string }; fish: { hasKey: boolean }; kokoro: { available: boolean }; omnivoice?: { available: boolean }; pocket?: { available: boolean }; piper?: { available: boolean }; current?: BotVoiceRow; status: VoiceStatus }
+export type VoiceProvider = "fish" | "kokoro" | "piper" | "omnivoice" | "pocket";
+export const providerName = (p: string) => (p === "fish" ? "Fish Audio" : p === "kokoro" ? "Kokoro" : p === "piper" ? "Piper" : p === "omnivoice" ? "OmniVoice" : p === "pocket" ? "Pocket TTS" : p);
 
 /** Plays the server-made sample of a voice (blob URL: the app's CSP allows blob: media). One at a time. */
 export function usePreview(botId: string) {
@@ -269,7 +278,7 @@ export function BotVoicePicker({ bot, onChanged }: { bot: Bot; onChanged?: () =>
         <span>
           {c ? <>{vt("current", { name: c.name || c.voiceId })} <span className="chip">{providerName(c.provider)}</span>{c.author ? <span className="muted small"> · {vt("by", { author: c.author })}</span> : null}</>
             : info.current?.auto ? <>{vt("autoVoice", { name: info.current.voiceName })} <span className="chip chip-soft">{vt("autoChip")}</span>{info.current.gender ? <span className="muted small"> · {vt(info.current.gender)}</span> : null}</>
-            : info.account.provider === "fish" || info.account.provider === "kokoro" || info.account.provider === "piper" || info.account.provider === "omnivoice" || info.account.provider === "openai" ? vt("accountDefault", { provider: info.account.provider }) : vt("none")}
+            : info.account.provider === "fish" || info.account.provider === "kokoro" || info.account.provider === "piper" || info.account.provider === "omnivoice" || info.account.provider === "pocket" || info.account.provider === "openai" ? vt("accountDefault", { provider: info.account.provider }) : vt("none")}
         </span>
       </div>
       {info.status.mode !== "server" && <p className="muted small">{vt("statusOff", { reason: info.status.reason })}</p>}
@@ -312,14 +321,15 @@ function VoicePickerModal({ bot, info, onClose, onPick }: { bot: Bot; info: Choi
     <Modal title={vt("pickTitle", { name: bot.name })} onClose={onClose} size="lg" className="voice-picker">
       <div className="modal-body">
         <div className="voice-tabs" role="tablist">
-          {(["piper", "fish", "kokoro", "omnivoice"] as const).map((p) => (
-            <button key={p} type="button" role="tab" aria-selected={tab === p} className={`voice-tab${tab === p ? " is-on" : ""}`} onClick={() => { preview.stop(); setTab(p); }}>{vt(p === "fish" ? "tabFish" : p === "piper" ? "tabPiper" : p === "omnivoice" ? "tabOmniVoice" : "tabKokoro")}</button>
+          {(["piper", "fish", "kokoro", "omnivoice", "pocket"] as const).map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={tab === p} className={`voice-tab${tab === p ? " is-on" : ""}`} onClick={() => { preview.stop(); setTab(p); }}>{vt(p === "fish" ? "tabFish" : p === "piper" ? "tabPiper" : p === "omnivoice" ? "tabOmniVoice" : p === "pocket" ? "tabPocket" : "tabKokoro")}</button>
           ))}
         </div>
         {tab === "fish"
           ? <FishTab bot={bot} info={info} botLang={botLang} preview={preview} onPick={onPick} />
           : tab === "piper" ? <PiperTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
           : tab === "omnivoice" ? <OmniVoiceTab info={info} preview={preview} onPick={onPick} />
+          : tab === "pocket" ? <PocketTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
           : <KokoroTab info={info} botLang={botLang} preview={preview} onPick={onPick} />}
         <ErrorNote onDismiss={preview.clearError}>{preview.error}</ErrorNote>
       </div>
@@ -594,6 +604,82 @@ function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Pr
           <input id="omni-design" className="input" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="female, young adult, british accent" autoComplete="off" />
           <button type="button" className="btn btn-small" disabled={!pasted.trim() || !!preview.playing} onClick={() => void preview.play("omnivoice", `design:${pasted.trim()}`)}><Icon name="play" size={12} /> {vt("listen")}</button>
           <button type="button" className="btn btn-small btn-primary" disabled={!pasted.trim()} onClick={() => onPick({ provider: "omnivoice", voiceId: `design:${pasted.trim()}`, name: pasted.trim(), author: "OmniVoice", language: "" })}>{vt("use")}</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLang: string; preview: Preview; onPick: (b: Record<string, unknown>) => void }) {
+  const vt = useVT();
+  const [voices, setVoices] = useState<PocketVoice[] | null>(null);
+  const [lang, setLang] = useState(botLang);
+  const [error, setError] = useState<string | null>(null);
+  const [cloneName, setCloneName] = useState("");
+  const [cloneFile, setCloneFile] = useState<File | null>(null);
+  const [creating, setCreating] = useState(false);
+  const load = useCallback(() => { if (info.pocket?.available) void api<{ voices: PocketVoice[] }>("GET", "/voice/pocket/voices").then((r) => setVoices(r.voices), (e) => setError(errText(e))); }, [info.pocket?.available]);
+  useEffect(load, [load]);
+  if (!info.pocket?.available) return <div className="voice-empty"><p>{vt("noPocket")}</p></div>;
+  const langs = [...new Set((voices ?? []).map((v) => v.language.slice(0, 2)).filter(Boolean))].sort();
+  const shown = (voices ?? []).filter((v) => !lang || v.language.toLowerCase().startsWith(lang));
+  const chosen = info.choice?.provider === "pocket" ? info.choice.voiceId : "";
+  const createClone = async () => {
+    if (!cloneFile || creating) return;
+    setCreating(true); setError(null);
+    try {
+      const form = new FormData();
+      form.set("audio", cloneFile);
+      form.set("name", cloneName.trim() || "Clone");
+      form.set("language", lang || "fr");
+      const res = await fetch("/api/voice/pocket/clones", { method: "POST", credentials: "same-origin", body: form });
+      if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? `HTTP ${res.status}`); }
+      setCloneFile(null); setCloneName("");
+      load();
+    } catch (e) { setError(errText(e)); }
+    finally { setCreating(false); }
+  };
+  return (
+    <>
+      <div className="voice-filters">
+        <select className="input input-small" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={vt("anyLang")}>
+          <option value="">{vt("anyLang")}</option>
+          {langs.map((l) => <option key={l} value={l}>{l}</option>)}
+        </select>
+      </div>
+      <p className="voice-rights small">{vt("rightsPocket")}</p>
+      <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      {!voices && !error && <Spinner />}
+      <ul className="voice-list">
+        {shown.map((v) => (
+          <li key={v.id} className={`voice-item${v.id === chosen ? " is-chosen" : ""}`}>
+            <div className="voice-item-main">
+              <p className="voice-item-title">{v.name} <span className="muted small mono">{v.id}</span></p>
+              <p className="voice-item-meta">
+                {v.language && <span className="chip">{v.language}</span>}
+                <span className="chip chip-soft">{v.kind === "clone" ? vt("omniCloneChip") : vt("omniDesignChip")}</span>
+                {v.gender && <span className="chip chip-soft">{vt(v.gender)}</span>}
+              </p>
+            </div>
+            <div className="voice-item-actions">
+              <button type="button" className="btn btn-small" disabled={!!preview.playing} onClick={() => void preview.play("pocket", v.id, v.language)}>
+                <Icon name="play" size={12} /> {vt(preview.playing === `pocket:${v.id}` ? "listening" : "listen")}
+              </button>
+              <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen} onClick={() => onPick({ provider: "pocket", voiceId: v.id, name: v.name, author: v.kind === "clone" ? "Pocket TTS clone" : "Pocket TTS", language: v.language })}>
+                {vt(v.id === chosen ? "chosen" : "choose")}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {voices && !shown.length && <p className="muted">{vt("empty")}</p>}
+      <div className="voice-paste">
+        <label className="field-label" htmlFor="pocket-clone">{vt("omniCreateTitle")}</label>
+        <p className="muted small">{vt("omniCreateHint")}</p>
+        <div className="row-gap">
+          <input id="pocket-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
+          <input className="input input-small" value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={vt("omniNamePh")} disabled={creating} autoComplete="off" />
+          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
         </div>
       </div>
     </>
