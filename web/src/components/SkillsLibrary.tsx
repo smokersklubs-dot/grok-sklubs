@@ -178,17 +178,68 @@ function GithubImport() {
 /* The gallery's themes, in this order (catalog.json "category"). */
 const CATEGORIES: LibraryCategory[] = ["method", "writing", "design", "animation", "seo", "business", "tools"];
 
+interface CatalogEntry { id: string; name: string; description: string; body: string; version: number; fromBot: string; updatedAt: number; addedTo: number; botCount: number }
+
+function CatalogCard({ entry, onAdded }: { entry: CatalogEntry; onAdded: () => void }) {
+  const t = useT();
+  const showToast = useStore((s) => s.showToast);
+  const uid = useId();
+  const [target, setTarget] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const all = entry.botCount > 0 && entry.addedTo >= entry.botCount;
+  const add = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ report: { added: string[]; already: string[] } }>("POST", `/skills-catalog/${encodeURIComponent(entry.id)}/add`, { target });
+      showToast(r.report.added.length ? t("skl.added", { name: entry.name, n: r.report.added.length }) : t("skl.already", { name: entry.name }));
+      onAdded();
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <li className="skl-card">
+      <div className="skl-card-head">
+        <span className="skl-mark is-community" aria-hidden="true"><Icon name="book" size={18} /></span>
+        <div className="skl-card-title">
+          <h3>{entry.name}</h3>
+          <p className="skl-meta">
+            <span className="skl-badge is-community">{t("skl.market.team")}</span>
+            <span>v{entry.version}</span>
+            {entry.fromBot && <span>{entry.fromBot}</span>}
+          </p>
+        </div>
+      </div>
+      <p className="skl-summary">{entry.description}</p>
+      <details className="skl-read">
+        <summary>{t("skl.read")}</summary>
+        <pre className="skl-body">{entry.body}</pre>
+      </details>
+      <p className="skl-count">{entry.botCount === 0 ? t("skl.noBots") : t("skl.count", { n: entry.addedTo, total: entry.botCount })}</p>
+      <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      <div className="skl-actions">
+        <label className="sr-only" htmlFor={`${uid}t`}>{t("skl.addTo")}</label>
+        <BotTarget id={`${uid}t`} value={target} onChange={setTarget} />
+        <button type="button" className="btn btn-small btn-primary" disabled={busy || entry.botCount === 0 || (all && target === "all")} onClick={() => void add()}>
+          {all && target === "all" ? <><Icon name="check" size={14} /> {t("skl.everyBot")}</> : <><Icon name="plus" size={14} /> {t(busy ? "common.working" : "skl.add")}</>}
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export function SkillsLibrarySection() {
   const t = useT();
   const [list, setList] = useState<LibrarySkill[] | null>(null);
   const [cat, setCat] = useState<LibraryCategory | null>(null);
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const [query, setQuery] = useState("");
   const [github, setGithub] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let dead = false;
-    api<{ skills: LibrarySkill[]; github: boolean }>("GET", "/skills-library").then(
-      (r) => { if (!dead) { setList(Array.isArray(r?.skills) ? r.skills : []); setGithub(!!r?.github); } },
+    api<{ library: LibrarySkill[]; catalog: CatalogEntry[]; github: boolean }>("GET", "/skills/marketplace").then(
+      (r) => { if (!dead) { setList(Array.isArray(r?.library) ? r.library : []); setCatalog(Array.isArray(r?.catalog) ? r.catalog : []); setGithub(!!r?.github); } },
       (e: unknown) => { if (!dead) { setError(errText(e)); setList((c) => c ?? []); } },
     );
     return () => { dead = true; };
@@ -202,27 +253,37 @@ export function SkillsLibrarySection() {
       {!list && <Loading />}
       {list && list.length === 0 && !error && <Empty icon="book" title={t("skl.emptyTitle")} />}
       {list && list.length > 0 && (() => {
-        const present = CATEGORIES.filter((c) => list.some((s) => (s.category ?? "method") === c));
+        const q = query.trim().toLowerCase();
+        const searched = q ? list.filter((s) => `${s.title} ${s.summary}`.toLowerCase().includes(q)) : list;
+        const present = CATEGORIES.filter((c) => searched.some((s) => (s.category ?? "method") === c));
         const shown = cat ? present.filter((c) => c === cat) : present;
         return (
           <>
+            <input className="input skl-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("skl.market.search")} aria-label={t("skl.market.search")} />
             <div className="filter-chips skl-filters" role="group" aria-label={t("skl.cat.filter")}>
               <button type="button" className={`filter-chip ${cat === null ? "is-selected" : ""}`} aria-pressed={cat === null} onClick={() => setCat(null)}>{t("skl.cat.all", { n: list.length })}</button>
               {present.map((c) => (
                 <button key={c} type="button" className={`filter-chip ${cat === c ? "is-selected" : ""}`} aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>
-                  {t(`skl.cat.${c}` as Key)} <span className="skl-filter-n">{list.filter((s) => (s.category ?? "method") === c).length}</span>
+                  {t(`skl.cat.${c}` as Key)} <span className="skl-filter-n">{searched.filter((s) => (s.category ?? "method") === c).length}</span>
                 </button>
               ))}
             </div>
+            {searched.length === 0 && <p className="muted">{t("skl.market.empty")}</p>}
             {shown.map((c) => (
               <section key={c} className="skl-theme" aria-labelledby={`skl-theme-${c}`}>
                 <h3 id={`skl-theme-${c}`} className="skl-theme-title">{t(`skl.cat.${c}` as Key)}</h3>
-                <ul className="skl-grid">{list.filter((s) => (s.category ?? "method") === c).map((s) => <LibraryCard key={s.id} skill={s} onAdded={() => setTick((n) => n + 1)} />)}</ul>
+                <ul className="skl-grid">{searched.filter((s) => (s.category ?? "method") === c).map((s) => <LibraryCard key={s.id} skill={s} onAdded={() => setTick((n) => n + 1)} />)}</ul>
               </section>
             ))}
           </>
         );
       })()}
+      {catalog.length > 0 && (
+        <section className="skl-theme" aria-labelledby="skl-market-team">
+          <h3 id="skl-market-team" className="skl-theme-title">{t("skl.market.team")}</h3>
+          <ul className="skl-grid">{catalog.filter((e) => !query.trim() || `${e.name} ${e.description}`.toLowerCase().includes(query.trim().toLowerCase())).map((e) => <CatalogCard key={e.id} entry={e} onAdded={() => setTick((n) => n + 1)} />)}</ul>
+        </section>
+      )}
       <TeamCatalogSection />
       <SkillsHealthSection />
       <SkillsCheckSection />

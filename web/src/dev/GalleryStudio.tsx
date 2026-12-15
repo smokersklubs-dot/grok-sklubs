@@ -160,7 +160,7 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
       { start: 3.2, end: 5.4, text: fr ? "Le montage s’est fait tout seul." : "The edit almost made itself." },
       { start: 8.6, end: 10.8, text: fr ? "Et la musique donne le rythme." : "And the music sets the pace." },
     ],
-    markers: [3, 8],
+    markers: [{ t: 3 }, { t: 8 }],
     clips: [
       { id: "logo", kind: "visual", name: "Logo", path: "uploads/appli.jpg", start: 11, inPoint: 0, outPoint: 2, x: 0.5, y: 0.2, scale: 0.35, opacity: 0.9,
         keys: [{ t: 0, scale: 0.2, opacity: 0 }, { t: 0.8, scale: 0.35, opacity: 0.9 }] },
