@@ -1,3 +1,5 @@
+import { DestinationHeader } from "./DestinationNav";
+import { OwnerKpis } from "./OwnerOverview";
 import { useCallback, useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useStore } from "../store";
@@ -39,7 +41,6 @@ export function WorkflowStudio() {
 }
 function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const t = useT();
-  const mobile = useStore(s => s.setMobileNav);
   const roster=useStore(s=>s.bots);
   const [eligibleIds,setEligibleIds]=useState<string[]>([]);
   const [drafts, setDrafts] = useState<Stored[] | null>(null);
@@ -220,19 +221,17 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
 
-  return <section className="main wf-studio" aria-labelledby="wf-title">
+  return <section className="main dest-page wf-studio" aria-labelledby="wf-title">
     <div className="wf-xfield" aria-hidden="true" />
-    <header className="wf-header">
-      <button className="btn only-mobile" onClick={() => mobile(true)} type="button" aria-label="Ouvrir le menu"><Icon name="menu" /></button>
-      <div>
-        <p className="wf-kicker"><Icon name="bolt" size={16}/> PRODUCTION · WF01</p>
-        <h1 id="wf-title">Automatisations</h1>
-        <p>Construis des workflows avec tes agents. Enregistre, simule et programme les traitements JSON locaux. Pour lancer les actions externes, prépare un chantier : tes agents les exécutent avec leurs connecteurs, après ton accord.</p>
-      </div>
+    <DestinationHeader titleId="wf-title" title="Automatisations" badge="Workflows" lead="Construis des workflows avec tes agents. Enregistre, simule et programme les traitements JSON locaux. Pour lancer les actions externes, prépare un chantier : tes agents les exécutent avec leurs connecteurs, après ton accord." actions={
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
-      </button>
-    </header>
+      </button>} />
+    <OwnerKpis items={[
+      { icon: "hook", label: "Brouillons", value: drafts ? drafts.length : null, tone: "violet" },
+      { icon: "layers", label: "Blocs au total", value: drafts ? drafts.reduce((n, d) => n + d.draft.nodes.length, 0) : null, tone: "neutral" },
+      { icon: "clock", label: "Modifiés cette semaine", value: drafts ? drafts.filter((d) => Date.now() - d.updatedAt < 7 * 86_400_000).length : null, tone: "ok" },
+    ]} />
     <div className="wf-actions wf-runtime-links">
       <button type="button" className="btn" onClick={()=>openBoard("automations")}><Icon name="bolt" size={16}/>{t("board.tab.automations")}</button>
       <button type="button" className="btn" onClick={()=>openBoard("flows")}><Icon name="hook" size={16}/>{t("board.tab.flows")}</button>

@@ -288,6 +288,92 @@ export function applyEffect(ctx: Ctx, fx: StudioEffect, w: number, h: number, t:
       ctx.putImageData(img, 0, 0);
       break;
     }
+    case "rain": {
+      const n = Math.max(1, Math.round(130 * a)), sp = Math.max(0.05, speed), slant = unit * 0.035;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = `rgba(174,194,224,${0.38 * a})`;
+      ctx.lineWidth = Math.max(1, unit * 0.0022);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x0 = hash01(i, seed) * (w + slant * 2) - slant;
+        const fall = h * (0.75 + 0.65 * hash01(i, seed, 1)) * sp;
+        const y = ((hash01(i, seed, 2) * h * 1.25 + t * fall) % (h * 1.25)) - h * 0.12;
+        const len = unit * (0.03 + 0.05 * hash01(i, seed, 3));
+        ctx.moveTo(x0, y); ctx.lineTo(x0 - slant, y + len);
+      }
+      ctx.stroke();
+      break;
+    }
+    case "snow": {
+      const n = Math.max(1, Math.round(140 * a)), sp = Math.max(0.05, speed);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const fall = h * (0.05 + 0.09 * hash01(i, seed, 1)) * sp;
+        const y = (hash01(i, seed, 2) * h + t * fall) % h;
+        const x = hash01(i, seed) * w + Math.sin(t * (0.6 + hash01(i, seed, 4)) * sp + i) * unit * 0.025;
+        const r = Math.max(0.7, unit * (0.0018 + 0.0042 * hash01(i, seed, 3)));
+        ctx.globalAlpha = a * (0.35 + 0.65 * hash01(i, seed, 5));
+        ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case "dust": {
+      const n = Math.max(1, Math.round(80 * a)), sp = Math.max(0.05, speed);
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = "#fff3d9";
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const ph = t * (0.12 + 0.25 * hash01(i, seed, 5)) * sp + hash01(i, seed, 6) * 6.28;
+        const x = (hash01(i, seed) + 0.08 * Math.sin(ph)) * w % w, y = (hash01(i, seed, 2) + 0.08 * Math.cos(ph * 0.8)) * h % h;
+        const r = Math.max(1, unit * (0.008 + 0.026 * hash01(i, seed, 3)));
+        ctx.globalAlpha = a * (0.10 + 0.22 * hash01(i, seed, 4));
+        ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case "sparks": {
+      const n = Math.max(1, Math.round(70 * a)), sp = Math.max(0.05, speed);
+      const [r, g, b] = rgbOf(fx.color ?? "#ffd27a");
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const fall = h * (0.25 + 0.5 * hash01(i, seed, 1)) * sp;
+        const y = (hash01(i, seed, 2) * h + t * fall) % h;
+        const x = hash01(i, seed) * w + Math.sin(t * 3 * sp + i * 1.7) * unit * 0.01;
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (5 + 9 * hash01(i, seed, 4)) * sp + i));
+        const rad = Math.max(0.8, unit * (0.0015 + 0.003 * hash01(i, seed, 3)));
+        ctx.globalAlpha = a * tw;
+        ctx.moveTo(x + rad, y); ctx.arc(x, y, rad, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      break;
+    }
+    case "wave": {
+      const src = snapshot(ctx, w, h, "fx:wave-src"), bands = 36, band = h / bands, sp = Math.max(0.05, speed);
+      ctx.globalCompositeOperation = "copy";
+      for (let i = 0; i < bands; i++) {
+        const dx = Math.sin(i * 0.55 + t * 2.2 * sp + seed) * unit * 0.018 * a;
+        ctx.drawImage(src, 0, i * band, w, band + 1, dx, i * band, w, band + 1);
+      }
+      break;
+    }
+    case "shake": {
+      const src = snapshot(ctx, w, h, "fx:shake-src"), frame = Math.floor(t * 24 * Math.max(0.05, speed));
+      const dx = (noise2(frame * 0.7, seed, 5) - 0.5) * unit * 0.035 * a;
+      const dy = (noise2(frame * 0.7, seed + 9, 6) - 0.5) * unit * 0.022 * a;
+      const mx = unit * 0.04 * a;
+      ctx.globalCompositeOperation = "copy";
+      ctx.drawImage(src, -mx + dx, -mx + dy, w + mx * 2, h + mx * 2);
+      break;
+    }
     case "shine": {
       // A bright diagonal band sweeping across what is drawn (only where something is drawn).
       const pos = ((t * 0.45 * Math.max(0.05, speed) + hash01(seed)) % 1.6) - 0.3;

@@ -89,7 +89,7 @@ export function updatePlan(user: UserRecord, id: string, b: Record<string, unkno
       if (problem) return fail(400, problem);
       setSlot(id, start, end, true, at);
       q.run("UPDATE task_continuity SET rev=rev+1 WHERE task=?", id);
-      event(id, "plan", start === null ? "slot removed" : `slot ${new Date(start).toISOString()}–${new Date(end!).toISOString()}`, null, at);
+      event(id, "plan", start === null ? "owner slot removed" : `owner slot ${new Date(start).toISOString()}–${new Date(end!).toISOString()}`, null, at);
     } else return fail(400, "Unknown action.");
     audit(user.id, "system", b.action === "verify" ? "Owner verified task result" : "Owner updated task plan", bot.id);
   });

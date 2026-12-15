@@ -45,7 +45,7 @@ const scripted: LlmProvider = {
     const said = last.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
     const resultText = result && result.type === "tool_result" ? result.content.map((c) => (c.type === "text" ? c.text : "")).join(" ") : "";
     if (result) seen.push({ tool: "result", text: resultText });
-    if (/"id":"[^"]+"/.test(resultText) && !resultText.startsWith("[")) ids.push(JSON.parse(resultText).id);
+    if (/"id":"[^"]+"/.test(resultText) && resultText.startsWith("{")) ids.push(JSON.parse(resultText).id);
     if (/Organise-moi ça/.test(said)) script = journey();
     else if (/plus disponible le mercredi/.test(said)) script = correction();
     const next = script.shift();
@@ -72,11 +72,14 @@ function journey() {
   ];
 }
 let listed: { id: string; starts_at: string | null; owner_set?: boolean }[] = [];
+let planText = "";
 function correction() {
   return [
+    () => ({ name: "availability_set", input: { day: "wednesday", off: true } }),
     () => ({ name: "task_plan_list", input: {} }),
     (r: string) => {
-      listed = JSON.parse(r);
+      planText = r;
+      listed = JSON.parse(r.split("\n").at(-1)!);
       const wed = listed.filter((t) => t.starts_at && new Date(t.starts_at).getTime() >= monday + WED * DAY - 3_600_000 && new Date(t.starts_at).getTime() < monday + THU * DAY - 3_600_000);
       script.unshift(...wed.slice(1).map((t, i) => () => ({ name: "task_schedule", input: { id: t.id, ...slot(THU, 20 + 2 * (i + 1), 21 + 2 * (i + 1)) } })));
       return { name: "task_schedule", input: { id: wed[0].id, ...slot(THU, 18, 20) } };
@@ -124,6 +127,8 @@ test("étudiant + musique: planned from the chat, corrected, the owner's change 
   await idle(bot.id);
   list = await tasksNow();
   assert.ok(listed.some((t) => t.owner_set), "the bot sees which plan the owner set");
+  assert.equal((await call("GET", "/continuity/availability")).json.days[WED], "off", "the agenda shows Wednesday as unavailable");
+  assert.match(planText, /wednesday: unavailable/, "the bot reads the availability before re-planning");
   assert.equal(by(/algèbre/).start, Date.parse(at(THU, 18)), "the bot's Wednesday revision moved to Thursday");
   assert.equal(by(/analyse/).start, Date.parse(at(MON, 18)), "Monday is untouched");
   assert.equal(by(/Répétition/).start, Date.parse(at(WED, 21)), "the owner's own change is kept");
@@ -132,10 +137,11 @@ test("étudiant + musique: planned from the chat, corrected, the owner's change 
   assert.match(replies.at(-1), /je ne l'ai pas changée/);
 
   // 7. A second server process on the same data finds the same plan (closing and reopening the app).
-  const probe = `process.env.NO_SCHEDULER="1";const {q}=await import("./src/db.js");console.log(JSON.stringify(q.all("SELECT t.title,c.deadline,p.starts_at,p.owner_at FROM tasks t JOIN task_continuity c ON c.task=t.id LEFT JOIN task_plan p ON p.task=t.id ORDER BY t.title")));`;
+  const probe = `process.env.NO_SCHEDULER="1";const {q}=await import("./src/db.js");console.log(JSON.stringify(q.get("SELECT days FROM owner_availability")));console.log(JSON.stringify(q.all("SELECT t.title,c.deadline,p.starts_at,p.owner_at FROM tasks t JOIN task_continuity c ON c.task=t.id LEFT JOIN task_plan p ON p.task=t.id ORDER BY t.title")));`;
   const out = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", probe], { cwd: path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), env: { ...process.env }, encoding: "utf8" });
   const again = JSON.parse(out.trim().split("\n").at(-1)!) as { title: string; deadline: number | null; starts_at: number | null; owner_at: number | null }[];
   assert.equal(again.length, 3);
+  assert.equal(JSON.parse(JSON.parse(out.trim().split("\n").at(-2)!).days)[WED], "off", "the availability is kept too");
   assert.equal(again.find((r) => /algèbre/.test(r.title))!.starts_at, Date.parse(at(THU, 18)));
   assert.ok(again.find((r) => /Répétition/.test(r.title))!.owner_at);
 });
@@ -163,4 +169,17 @@ test("task plan guard rails: explicit offsets, sane slots, another bot's task re
   const cur = (await tasksNow()).find((t) => t.id === mine.id)!;
   assert.equal((await call("POST", `/continuity/tasks/${mine.id}`, { action: "plan", rev: cur.rev, updated: cur.updated, next: "Chapitres 1 à 3", due: Date.parse(at(SAT, 8)), resume: null })).json?.ok, true);
   assert.equal((await tasksNow()).find((t) => t.id === mine.id)!.ownerPlanned, true);
+});
+
+test("availability: the owner edits the seven days in the agenda, with checks", async () => {
+  const put = (b: unknown) => call("PUT", "/continuity/availability", b);
+  assert.equal((await put({ days: [null] })).status, 400, "the seven days are required");
+  assert.equal((await put({ days: [[1200, 1100], null, null, null, null, null, null] })).status, 400, "a window ends after it starts");
+  assert.equal((await put({ days: Array(7).fill(null), tz: "Mars/Olympus" })).status, 400, "unknown time zone");
+  const days = [[1080, 1320], [1200, 1380], "off", [1080, 1380], [1020, 1200], null, null];
+  const ok = await put({ days, tz: "Europe/Paris" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  const got = (await call("GET", "/continuity/availability")).json;
+  assert.deepEqual(got.days, days);
+  assert.equal(got.tz, "Europe/Paris");
 });

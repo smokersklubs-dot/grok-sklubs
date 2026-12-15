@@ -53,6 +53,12 @@ const customer = users.create("customer@example.com", "Client", "unused", "fr");
 test("settings: found by itself at qwen-gateway:8000, overridable, switchable off, never a URL", () => {
   const d = qp.qwenSettings({});
   assert.equal(d.host, "qwen-gateway"); assert.equal(d.port, 8000); assert.equal(d.token, null); assert.equal(d.forCustomers, false);
+  assert.equal(d.maxTokens, 32768, "sortie au maximum de la passerelle par defaut");
+  assert.equal(d.contextTokens, 1_048_576, "fenetre commune au maximum entraine (35B) par defaut");
+  assert.equal(d.timeoutMs, 21_600_000, "six heures par defaut: aucun plafond court sur un plein contexte CPU");
+  assert.equal(qp.qwenBudgetContext("kimi-k3-9b", d.contextTokens!), 262_144, "chaque modele garde son propre maximum");
+  assert.equal(qp.qwenBudgetContext("qwen4-35b-a3b", d.contextTokens!), 1_048_576);
+  assert.deepEqual(qp.QWEN_MODEL_CONTEXT, { "qwen4-35b-a3b": 1_048_576, "deepseek-9b": 262_144, "kimi-k3-9b": 262_144 });
   assert.deepEqual(qp.qwenConfig(d), { problem: "no_token" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "off", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "off" });
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_HOST: "http://evil.example/x", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
@@ -60,6 +66,9 @@ test("settings: found by itself at qwen-gateway:8000, overridable, switchable of
   assert.deepEqual(qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_PORT: "80a", QWEN_GATEWAY_TOKEN: TOKEN })), { problem: "invalid" });
   const ok = qp.qwenConfig(qp.qwenSettings({ QWEN_GATEWAY_TOKEN: TOKEN }));
   assert.ok("config" in ok && ok.config.host === "qwen-gateway" && ok.config.port === 8000);
+  assert.ok("config" in ok && ok.config.timeoutMs === 21_600_000);
+  const orch = qp.qwenOrchestrator({ CONTABO_ORCHESTRATOR_HOST: "ai-orchestrator", CONTABO_ORCHESTRATOR_TOKEN: TOKEN, CONTABO_ORCHESTRATOR_TIMEOUT_MS: "21600000" });
+  assert.ok(orch !== null && orch !== "invalid" && orch.timeoutMs === 21_600_000, "le delai orchestrateur accepte six heures");
 });
 
 test("who may use it: the owner always, other accounts only when shared; never an implicit default", async () => {
@@ -136,7 +145,7 @@ test("a bot's turn: text only, no tools sent, streamed, usage at 0 $ with tokens
     assert.equal(call.body.model, "qwen4-35b-a3b");
     assert.equal(res.model, "qwen4-35b-a3b");
     assert.equal(call.body.stream, true);
-    assert.ok(call.body.max_tokens <= 2048);
+    assert.ok(call.body.max_tokens <= 32768);
     for (const m of call.body.messages) assert.deepEqual(Object.keys(m).sort(), ["content", "role"]);
     assert.equal(call.body.messages[0].role, "system");
     assert.match(call.body.messages[0].content, /no tools/);

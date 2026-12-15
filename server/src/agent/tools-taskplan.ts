@@ -4,6 +4,14 @@ import { canUpdateTask, event } from "../tasktracking.js";
 import { markOwnerPlan, parseMoment, planOf, PLAN_HORIZON, setSlot, slotProblem } from "../taskplan.js";
 import { now } from "../store.js";
 import type { BuiltinTool } from "./tools.js";
+import { availabilityOf, describeAvailability, saveAvailability, validZone, WEEKDAYS, type DayAvailability } from "../availability.js";
+
+const clock = (v: unknown): number | null => {
+  const m = typeof v === "string" ? /^(\d{1,2}):(\d{2})$/.exec(v.trim()) : null;
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  return h <= 24 && min < 60 && h * 60 + min <= 1440 ? h * 60 + min : null;
+};
 
 /** Planning tracked tasks (taskplan.ts): a due date and a time slot per task, kept in the user's task list.
  * Re-planning moves only what the bot planned: a date or slot the owner changed stays as the owner set it. */
@@ -53,7 +61,7 @@ export const taskPlanTools: BuiltinTool[] = [
   {
     spec: {
       name: "task_plan_list",
-      description: "List your open tracked tasks with their due date, time slot, and whether the owner locked their plan (owner_set). Read it before re-planning.",
+      description: "List your open tracked tasks with their due date, time slot, and whether the owner locked their plan (owner_set), after the owner's weekly availability. Read it before re-planning.",
       inputSchema: { type: "object", properties: {}, required: [] },
     },
     activity: "reading", label: "Reading the task plan", parallel: true,
@@ -63,12 +71,45 @@ export const taskPlanTools: BuiltinTool[] = [
          LEFT JOIN task_continuity c ON c.task=t.id LEFT JOIN task_plan p ON p.task=t.id
          WHERE t.bot_id=? AND t.state!='done' AND (c.generation IS NULL OR c.generation=?)
          ORDER BY coalesce(p.starts_at,c.deadline,9e15),t.updated_at LIMIT 100`, c.bot.id, c.bot.generation);
-      if (!rows.length) return { content: "You have no open tracked tasks.", summary: "0" };
+      const avail = describeAvailability(availabilityOf(c.bot.userId));
+      if (!rows.length) return { content: "You have no open tracked tasks.\n" + avail, summary: "0" };
       return {
-        content: JSON.stringify(rows.map((r) => ({ id: r.id, title: r.title, state: r.state, due: iso(r.deadline), starts_at: iso(r.starts_at), ends_at: iso(r.ends_at), owner_set: !!r.owner_at || undefined }))),
+        content: avail + "\n" + JSON.stringify(rows.map((r) => ({ id: r.id, title: r.title, state: r.state, due: iso(r.deadline), starts_at: iso(r.starts_at), ends_at: iso(r.ends_at), owner_set: !!r.owner_at || undefined }))),
         summary: `${rows.length}`,
       };
     },
   },
+  {
+    spec: {
+      name: "availability_set",
+      description: "Record the owner's weekly availability for one weekday, when they tell you (e.g. « je ne suis plus disponible le mercredi »): a window in their local time, unavailable, or cleared. It appears in their agenda (« Mes disponibilités »). Then re-plan your tasks with task_plan_list and task_schedule.",
+      inputSchema: { type: "object", properties: {
+        day: { type: "string", enum: [...WEEKDAYS], description: "Weekday" },
+        off: { type: "boolean", description: "The owner is unavailable that day" },
+        start: { type: "string", description: "Start of the window, local time HH:MM" },
+        end: { type: "string", description: "End of the window, local time HH:MM (24:00 for midnight)" },
+        clear: { type: "boolean", description: "Forget what was recorded for that day" },
+        time_zone: { type: "string", description: "IANA time zone of the owner, e.g. Europe/Paris, if they gave it" },
+      }, required: ["day"] },
+    },
+    activity: "planning", label: "Updating availability",
+    run: async (a, c) => {
+      if (c.user.id !== c.bot.userId) return { content: "Only the owner of this bot can change their availability.", isError: true };
+      const i = WEEKDAYS.indexOf(String(a.day ?? "").toLowerCase() as (typeof WEEKDAYS)[number]);
+      if (i < 0) return { content: "Give the weekday in English, e.g. wednesday.", isError: true };
+      const cur = availabilityOf(c.bot.userId);
+      if (a.time_zone !== undefined && !validZone(a.time_zone)) return { content: "Unknown time zone: use an IANA name such as Europe/Paris.", isError: true };
+      let day: DayAvailability;
+      if (a.clear === true) day = null;
+      else if (a.off === true) day = "off";
+      else {
+        const s = clock(a.start), e = clock(a.end);
+        if (s === null || e === null || e <= s) return { content: "Give start and end as HH:MM with the end after the start, or off: true.", isError: true };
+        day = [s, e];
+      }
+      const days = [...cur.days]; days[i] = day;
+      const saved = saveAvailability(c.bot.userId, days, (a.time_zone as string | undefined) ?? cur.tz, c.bot.id);
+      return { content: "Saved.\n" + describeAvailability(saved), summary: WEEKDAYS[i] };
+    },
+  },
 ];
-
