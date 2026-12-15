@@ -496,6 +496,24 @@ test("public pages: prices from the plans, legal templates marked as drafts, str
   assert.match(ml, /Brouillon/);
   assert.match(await (await site.request("/terms")).text(), /Draft — to be checked by a professional/);
   assert.match(await (await site.request("/legal-notice")).text(), /Exemple SAS/);
+  // Hosted mode: the privacy policy is the hosted service's draft (controller = the publisher, Paddle, retention), not
+  // the self-hosted apps' text ("la personne qui gère ton serveur").
+  const conf = await site.request("/confidentialite");
+  assert.equal(conf.status, 200);
+  assert.match(conf.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  const confHtml = await conf.text();
+  assert.match(confHtml, /Brouillon — à faire valider par un professionnel/);
+  assert.match(confHtml, /Politique de confidentialité du service Sklubot/);
+  assert.match(confHtml, /Exemple SAS/);
+  assert.match(confHtml, /Paddle/);
+  assert.match(confHtml, /CNIL/);
+  assert.match(confHtml, /\[À COMPLÉTER\]/);
+  assert.doesNotMatch(confHtml, /la personne qui gère ton serveur/i);
+  assert.doesNotMatch(confHtml, /aucun service de notification tiers/);
+  assert.doesNotMatch(confHtml, /<script/i);
+  const privEn = await (await site.request("/privacy")).text();
+  assert.match(privEn, /Sklubot service privacy policy/);
+  assert.match(privEn, /Draft — to be checked by a professional/);
   const hook = await other("POST", "/billing/webhook/stripe", { id: "evt_1" });
   assert.equal(hook.status, 501);
   assert.equal(hook.json.code, "not_implemented");

@@ -174,3 +174,75 @@ eventCallback:function(e){if(e&&e.name==="checkout.completed")done=true;if(e&&e.
  */
 export const payPageCsp = (nonce: string) =>
   `default-src 'none'; script-src 'nonce-${nonce}' https://cdn.paddle.com; style-src 'unsafe-inline' https:; img-src 'self' data: https:; font-src https:; frame-src https:; connect-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+/**
+ * The hosted service's privacy policy (/confidentialite, /privacy when hosted mode is on). privacy.ts describes a personal,
+ * self-hosted installation (the controller is "whoever runs your server", no processors): wrong for a service sold to
+ * customers. Same rules as the other templates: a draft banner, the owner's legal details or [À COMPLÉTER], and only
+ * what the code really does (docs/legal/POLITIQUE-CONFIDENTIALITE.md lists the sources). Processors depend on the keys
+ * configured in production, so they stay [À COMPLÉTER] rather than being guessed. Card CVC storage is deliberately not
+ * described until the code stops keeping it (docs/legal/ECARTS-PRODUIT-TEXTES.md, gap 1).
+ */
+export function hostedPrivacyPage(loc: Loc, l: HostedLegal): string {
+  const fr = loc === "fr";
+  const who = fill(l.company);
+  const address = fill(l.address);
+  const contact = fill(l.email);
+  const host = fill(l.host);
+  const T = `<mark>${TODO}</mark>`;
+  const body = fr ? `${draftBanner(loc)}<h1>Politique de confidentialité du service Sklubot</h1>
+<p class="muted">Service hébergé Sklubot (site, applis). Dernière mise à jour : ${T}.</p>
+<h2>1. Responsable du traitement</h2><p>${who}, ${address} (voir les <a href="/mentions-legales">mentions légales</a>). Contact pour tes données : ${contact}. Délégué à la protection des données : ${T}.</p>
+<h2>2. Données traitées, finalités et bases légales</h2><ul>
+<li><strong>Compte</strong> (e-mail, nom, offre, langue ; mot de passe conservé uniquement sous forme d'empreinte scrypt ; identifiant, e-mail et nom Google si tu te connectes avec Google) : créer et gérer ton compte — exécution du contrat.</li>
+<li><strong>Contenus</strong> (conversations, fichiers, souvenirs des bots, routines, missions, créations) : fournir le Service — exécution du contrat.</li>
+<li><strong>Coffre</strong> (mots de passe, clés d'API, jetons des applis connectées, cartes que tu confies à tes bots), chiffrés : permettre à tes bots d'agir pour toi — exécution du contrat.</li>
+<li><strong>Voix</strong> (enregistrement d'une dictée ou d'un appel) : transcription et voix des bots — exécution du contrat.</li>
+<li><strong>Usage et facturation</strong> (consommation d'IA, budget, crédits, statut d'abonnement, références des transactions Paddle) : appliquer ton offre — exécution du contrat.</li>
+<li><strong>Sécurité</strong> (empreinte du jeton de session, appareils connus, double authentification, journal d'activité, vérification anti-robot à l'inscription si elle est activée) : protéger les comptes — intérêt légitime.</li>
+<li><strong>Journal d'administration</strong> (actions des opérateurs sur ton compte, ligne d'inscription avec ton e-mail) : preuve et sécurité — intérêt légitime. Durée : ${T}.</li>
+</ul><p>Aucune donnée n'est vendue. Pas de publicité, pas de mesure d'audience, pas de traceur publicitaire. L'éditeur n'entraîne aucun modèle d'IA avec tes données, et les données d'un compte ne sont pas versées dans une mémoire commune à d'autres clients.</p>
+<h2>3. Destinataires et sous-traitants</h2><p>Hébergement : ${host}. Paiements : Paddle, revendeur et vendeur officiel, qui traite tes données de paiement comme responsable distinct selon sa propre politique. Selon la configuration du Service, le texte nécessaire est envoyé, depuis le serveur, aux fournisseurs suivants : modèles d'IA ${T} ; voix ${T} ; recherche web et génération de médias ${T} ; envoi des e-mails ${T} ; stockage des sauvegardes chiffrées ${T}. Les notifications passent par le service de notification d'Apple, de Google ou de ton navigateur si tu les actives. Avec l'offre « J'apporte ma clé », tes requêtes d'IA partent avec ta clé vers le fournisseur que tu as choisi. Les applis que tu connectes toi-même reçoivent ce que tes bots y envoient. Dans un espace de travail partagé, ses administrateurs peuvent consulter et exporter les messages écrits par les membres dans les bots partagés.</p>
+<h2>4. Transferts hors de l'Union européenne</h2><p>${T} (prestataires concernés et garanties : décision d'adéquation, clauses contractuelles types).</p>
+<h2>5. Durées de conservation</h2><ul>
+<li>Compte et contenus : tant que le compte existe ; supprimés immédiatement à la suppression du compte.</li>
+<li>Compte dont l'e-mail n'est pas confirmé : supprimé automatiquement après le délai indiqué dans l'e-mail de confirmation.</li>
+<li>Conversations : tu peux choisir leur suppression automatique après 30, 90 ou 365 jours (les conversations épinglées ou ouvertes sont gardées).</li>
+<li>Corbeille des souvenirs : 30 jours. Journal d'utilisation du coffre : 90 jours. Liens envoyés par e-mail : 30 minutes. Session : 30 jours.</li>
+<li>Sauvegardes chiffrées : les données d'un compte supprimé en disparaissent à leur rotation (${T}).</li>
+<li>Journal d'activité du compte : tant que le compte existe. Données de paiement et factures : conservées par Paddle selon ses obligations légales.</li>
+</ul>
+<h2>6. Sécurité</h2><p>Échanges chiffrés (HTTPS). Mots de passe en empreinte scrypt salée ; seule l'empreinte des jetons de session et des liens envoyés par e-mail est conservée. Secrets du coffre, jetons des applis connectées, clés d'API et seeds de double authentification chiffrés en AES-256-GCM. Pour une carte, seuls le réseau et les 4 derniers chiffres sont affichés, et chaque paiement demande ton accord. Sauvegardes chiffrées avant leur envoi hors du serveur. Aucune certification n'est revendiquée.</p>
+<h2>7. Cookies</h2><p>Uniquement des cookies nécessaires au fonctionnement : <code>sklubot_session</code> (connexion, 30 jours), <code>sklubot_device</code> (reconnaître un appareil déjà utilisé, 400 jours), <code>sklubot_2fa</code> (double authentification, 5 minutes), <code>sklubot_google_flow</code> (connexion Google, 10 minutes). Le navigateur garde aussi tes préférences et tes brouillons de messages. La page de paiement charge le script de Paddle ; la page d'inscription peut charger la vérification anti-robot de Cloudflare.</p>
+<h2>8. Tes droits</h2><p>Accès, rectification, effacement, limitation, portabilité, opposition, et directives après décès (articles 15 à 21 du RGPD). Export : Réglages → Compte → Tes données → Exporter mes données (fichier JSON de ton compte, sans les secrets ${T} : les fichiers et les données d'abonnement n'y figurent pas encore). Effacement : Réglages → Compte → Supprimer mon compte (mot de passe demandé) ; un abonnement en ligne actif doit d'abord être résilié. Pour le reste : ${contact}. Tu peux saisir la CNIL (www.cnil.fr).</p>
+<h2>9. Mineurs</h2><p>Le Service n'est pas destiné aux personnes de moins de ${T} ans.</p>
+<h2>10. Modifications</h2><p>${T}</p>`
+    : `${draftBanner(loc)}<h1>Sklubot service privacy policy</h1>
+<p class="muted">Hosted Sklubot service (website, apps). Last updated: ${T}.</p>
+<h2>1. Controller</h2><p>${who}, ${address} (see the <a href="/legal-notice">legal notice</a>). Contact about your data: ${contact}. Data protection officer: ${T}.</p>
+<h2>2. Data, purposes and legal bases</h2><ul>
+<li><strong>Account</strong> (email, name, plan, language; password kept only as a scrypt hash; Google id, email and name if you sign in with Google): create and run your account — performance of the contract.</li>
+<li><strong>Content</strong> (conversations, files, bot memories, routines, missions, creations): provide the Service — performance of the contract.</li>
+<li><strong>Vault</strong> (passwords, API keys, connected-app tokens, cards you give your bots), encrypted: let your bots act for you — performance of the contract.</li>
+<li><strong>Voice</strong> (recording of a dictation or call): transcription and bot voices — performance of the contract.</li>
+<li><strong>Usage and billing</strong> (AI consumption, budget, credits, subscription status, Paddle transaction references): apply your plan — performance of the contract.</li>
+<li><strong>Security</strong> (session token hash, known devices, two-factor, activity log, anti-bot check at sign-up when enabled): protect accounts — legitimate interest.</li>
+<li><strong>Administration log</strong> (operator actions on your account, sign-up line with your email): evidence and security — legitimate interest. Retention: ${T}.</li>
+</ul><p>No data is sold. No ads, no analytics, no advertising trackers. The publisher trains no AI model on your data, and one account's data is not put into a memory shared with other customers.</p>
+<h2>3. Recipients and processors</h2><p>Hosting: ${host}. Payments: Paddle, reseller and merchant of record, which processes your payment details as a separate controller under its own policy. Depending on the Service's configuration, the text needed is sent from the server to: AI model providers ${T}; voice ${T}; web search and media generation ${T}; email delivery ${T}; encrypted backup storage ${T}. Notifications go through Apple's, Google's or your browser's push service if you turn them on. With "Bring your own key", your AI requests go with your key to the provider you chose. Apps you connect yourself receive what your bots send them. In a shared workspace, its admins can read and export the messages members write to shared bots.</p>
+<h2>4. Transfers outside the European Union</h2><p>${T} (processors concerned and safeguards: adequacy decision, standard contractual clauses).</p>
+<h2>5. Retention</h2><ul>
+<li>Account and content: while the account exists; deleted at once when you delete the account.</li>
+<li>Account whose email is not confirmed: deleted automatically after the delay stated in the confirmation email.</li>
+<li>Conversations: you can have them deleted automatically after 30, 90 or 365 days (pinned or open conversations are kept).</li>
+<li>Memory bin: 30 days. Vault usage log: 90 days. Links sent by email: 30 minutes. Session: 30 days.</li>
+<li>Encrypted backups: a deleted account's data leaves them as they rotate (${T}).</li>
+<li>Account activity log: while the account exists. Payment data and invoices: kept by Paddle under its legal duties.</li>
+</ul>
+<h2>6. Security</h2><p>Encrypted connections (HTTPS). Passwords as salted scrypt hashes; only the hash of session tokens and emailed links is kept. Vault secrets, connected-app tokens, API keys and two-factor seeds encrypted with AES-256-GCM. For a card, only the network and last 4 digits are shown, and every payment needs your approval. Backups are encrypted before leaving the server. No certification is claimed.</p>
+<h2>7. Cookies</h2><p>Only cookies needed for the Service to work: <code>sklubot_session</code> (sign-in, 30 days), <code>sklubot_device</code> (recognise a device already used, 400 days), <code>sklubot_2fa</code> (two-factor, 5 minutes), <code>sklubot_google_flow</code> (Google sign-in, 10 minutes). Your browser also keeps your preferences and message drafts. The payment page loads Paddle's script; the sign-up page may load Cloudflare's anti-bot check.</p>
+<h2>8. Your rights</h2><p>Access, rectification, erasure, restriction, portability, objection, and instructions after death (GDPR articles 15 to 21). Export: Settings → Account → Your data → Export my data (a JSON file of your account, without secrets ${T}: files and subscription data are not in it yet). Erasure: Settings → Account → Delete my account (password required); an active online subscription must be cancelled first. Anything else: ${contact}. You can complain to the CNIL (www.cnil.fr).</p>
+<h2>9. Minors</h2><p>The Service is not meant for people under ${T}.</p>
+<h2>10. Changes</h2><p>${T}</p>`;
+  return page(loc, fr ? "Confidentialité" : "Privacy", body, fr ? ["/privacy", "English version"] : ["/confidentialite", "Version française"]);
+}

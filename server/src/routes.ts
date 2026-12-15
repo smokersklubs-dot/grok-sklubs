@@ -119,7 +119,7 @@ import { assertPublicUrl, BlockedAddressError, clientAddress } from "./net.js";
 import { apiProviders, cleanBaseUrl, cleanModels, fetchModels, PRESETS, testProvider, visiblePresets } from "./apimodels.js";
 import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, releaseMail } from "./botmail.js";
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
-import { privacyPage } from "./privacy.js";
+import { privacyPage } from "./privacy.js"; import { hostedPrivacyPage } from "./hostedpages.js";
 import { closeBotLink } from "./botlink.js";
 import { SharedComputerInUseError, linuxScreen } from "./linux.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
@@ -217,9 +217,10 @@ export const site = new Hono();
 // Pages published by bots, in a sandbox (their scripts run as a stranger to this site): pageroutes.ts, pagefiles.ts.
 registerPageSite(site);
 
-/** The apps' privacy policy (stores and visitors read it without a session): French and English. */
-site.get("/confidentialite", (c) => c.html(privacyPage("fr"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
-site.get("/privacy", (c) => c.html(privacyPage("en"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
+/** The privacy policy (stores and visitors read it without a session): French and English. In hosted mode, the hosted
+ * service's draft (hostedpages.ts), with the owner's legal details; otherwise the self-hosted apps' policy (privacy.ts). */
+site.get("/confidentialite", (c) => c.html(hostedMode() ? hostedPrivacyPage("fr", hostedSettings.get().legal) : privacyPage("fr"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
+site.get("/privacy", (c) => c.html(hostedMode() ? hostedPrivacyPage("en", hostedSettings.get().legal) : privacyPage("en"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
 
 /** Sklubot's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
 const mcpRoute = async (c: Context) => {

@@ -1,6 +1,8 @@
 # Textes juridiques — brouillons pour relecture
 
-> **Brouillons — à faire relire par un juriste avant publication.** Aucun n'est publié ni branché dans l'application.
+> **Brouillons — à faire relire par un juriste avant publication.** Seule la politique de confidentialité est branchée
+> dans l'application (mode hébergé, `/confidentialite` et `/privacy`, avec le bandeau « Brouillon ») ; les autres textes
+> ne le sont pas.
 
 | Fichier | Contenu |
 |---|---|
