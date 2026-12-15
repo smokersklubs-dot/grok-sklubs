@@ -3076,6 +3076,8 @@ export const fr: Dict = {
   "usage.subAt": "mis à jour {when}",
   "usage.subAttributed": "Dernier relevé attribué",
   "usage.subUnconfirmed": "Compte ou quota non confirmé",
+  "usage.subCheckAccount": "Vérifier le compte actif",
+  "usage.subCheckedAccount": "Compte #{account} vérifié à {when}",
   "usage.subLegacy": "Historique agrégé par fournisseur — non attribué",
 
   // Threads, reactions, video, demonstrations
@@ -10901,3 +10903,4 @@ export const fr: Dict = {
   "ownerUI.more": "Tout voir",
   "teamAsk.invalidData": "Le serveur a renvoyé des données inattendues (réglages inchangés).",
 };
+

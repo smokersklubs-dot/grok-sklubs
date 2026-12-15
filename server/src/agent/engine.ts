@@ -1192,8 +1192,9 @@ export async function engineStatus(bot: BotRecord, only?: Engine): Promise<Engin
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v claude >/dev/null || exit 9; claude auth status --json`], { timeoutMs: 30_000 });
     const auth = p.code === 9 ? {} : JSON.parse(p.stdout.toString("utf8"));
     const signedIn = p.code === 0 && !!auth.loggedIn && ["claude.ai", "oauth_token"].includes(auth.authMethod);
+    const identity = signedIn ? claudeAccountIdentity(bot.userId, config.sessionSecret, auth) : null;
     noteEngineSignIn(bot.userId, "claude-code", signedIn); // modellabels.ts
-    items.push({ engine: "claude-code", installed: p.code !== 9, signedIn, account: signedIn ? auth.email ?? auth.account?.email ?? null : null, detail: p.code === 9 ? "not installed" : null });
+    items.push({ engine: "claude-code", installed: p.code !== 9, signedIn, account: signedIn ? auth.email ?? auth.account?.email ?? null : null, activeAccount: identity ? { ...identity, checkedAt: Date.now() } : null, detail: p.code === 9 ? "not installed" : null });
   }
   if (only !== "claude-code") {
     const p = await docker(["exec", name, "sh", "-c", `${SUBSCRIPTION_ENV}; command -v codex >/dev/null || exit 9; codex login status 2>&1`], { timeoutMs: 30_000 });

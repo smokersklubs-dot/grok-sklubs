@@ -733,6 +733,8 @@ export interface ApiProviderModel { id: string; contextWindow: number | null; in
  */
 export interface ApiProvider { id: string; name: string; baseUrl: string; hasKey: boolean; models: ApiProviderModel[]; preset: string | null; images: boolean; createdAt: number; updatedAt: number }
 export type Engine = "claude-code" | "codex" | "acp";
+/** A point-in-time account check, not a quota reading or a guarantee about the next turn. */
+export interface ActiveSubscriptionAccount { accountId: string; source: "claude-cli" | "codex-personal"; plan: string | null; checkedAt: number }
 export interface EngineStatus {
   engine: Engine;
   /** The tool is present on the bot's computer. */
@@ -741,6 +743,7 @@ export interface EngineStatus {
   signedIn: boolean | null;
   /** Account shown by the tool when it says so (e.g. an e-mail or plan), else null. */
   account: string | null;
+  activeAccount?: ActiveSubscriptionAccount | null;
   detail: string | null;
 }
 /**

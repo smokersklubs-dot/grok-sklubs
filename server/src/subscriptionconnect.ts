@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js";
 import { engineLogin, engineModelsFor, engineStatus } from "./agent/engine.js";
-import { disconnectPersonal, personalActive, personalEnabled, verifyPersonal } from "./personalplan.js";
+import { disconnectPersonal, personalActive, personalEnabled, verifyPersonal, verifyPersonalAccount } from "./personalplan.js";
 import { startPersonalLogin, personalLoginState } from "./personalsignin.js";
 import { computerKind, screen } from "./computer.js";
 import { config } from "./config.js";
@@ -110,12 +110,12 @@ export function registerSubscriptionConnectRoutes(api: Hono<any>) {
     try {
       if (engine === "codex" && personalEnabled(u.id) && (c.req.query("personal") === "1" || personalActive(u.id))) {
         if (personalLoginState(u.id)?.error && c.req.query("poll") === "1") return err(c, 409, "The personal authorization expired or was declined. Try again.");
-        const signedIn = await verifyPersonal(u.id);
-        return c.json({ signedIn, account: signedIn ? "ChatGPT" : null, personal: true });
+        const { signedIn, activeAccount } = await verifyPersonalAccount(u.id);
+        return c.json({ signedIn, account: signedIn ? "ChatGPT" : null, activeAccount, personal: true });
       }
-      if (c.req.query("passive") === "1" && !screen.isOpen(bot.id)) return c.json({ signedIn: null, account: null });
+      if (c.req.query("passive") === "1" && !screen.isOpen(bot.id)) return c.json({ signedIn: null, account: null, activeAccount: null });
       const s = (await deps.status(bot, engine)).find((x) => x.engine === engine);
-      return c.json({ signedIn: s?.signedIn ?? null, account: s?.account ?? null });
+      return c.json({ signedIn: s?.signedIn ?? null, account: s?.account ?? null, activeAccount: s?.signedIn ? s.activeAccount ?? null : null });
     } catch { return err(c, 502, "Could not verify the subscription. Try again."); }
   });
   api.post("/connect-subscription/use", async (c) => {
