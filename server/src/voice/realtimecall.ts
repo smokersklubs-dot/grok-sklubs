@@ -11,12 +11,13 @@ import { isXaiModel, openUpstream, RealtimeBridge, realtimeKeyFor, realtimeStatu
  */
 export const DELEGATE_TIMEOUT_MS = () => (Number(process.env.REALTIME_DELEGATE_MS) > 0 ? Number(process.env.REALTIME_DELEGATE_MS) : 4 * 60_000);
 
-export interface RealtimeCall { bridge: RealtimeBridge; close(): void }
+export interface RealtimeCall { bridge: RealtimeBridge; cancelDelegations(): void; close(): void }
 
 export function startRealtimeCall(o: {
   bot: BotRecord; user: UserRecord; send: (d: string | Buffer) => void;
   /** Posts the words in the bot's chat as the caller's voice message; returns the row's seq. */
   post: (said: string) => number;
+  onUserTranscript?: (said: string) => boolean;
   /** Tests: a fake upstream instead of OpenAI's socket. */
   upstream?: Upstream;
 }): RealtimeCall | null {
@@ -29,8 +30,9 @@ export function startRealtimeCall(o: {
   const upstream: Upstream = o.upstream ?? openUpstream(key!.key, s.model);
   const waiting: { after: number; done: (text: string) => void }[] = [];
   const announced = new Set<string>();
+  let closed = false;
   const bridge = new RealtimeBridge({
-    upstream, send: o.send, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
+    upstream, send: o.send, onUserTranscript: o.onUserTranscript, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
     cost: (usd) => recordRealtimeCost(o.bot.userId, o.bot.id, s.model, usd, key?.payer ?? ""),
     delegate: (request) => new Promise<string>((resolve) => {
       const after = o.post(request);
@@ -62,7 +64,8 @@ export function startRealtimeCall(o: {
   upstream.on("open", () => bridge.start());
   if (o.upstream) bridge.start();
   upstream.on("close", () => { if (!bridge.closed) o.send(JSON.stringify({ type: "error", message: "realtime: the voice service closed the call" })); });
-  return { bridge, close: () => {
+  return { bridge, cancelDelegations: () => { for (const w of waiting.splice(0)) w.done("Interrupted; check the chat before any repeat."); }, close: () => {
+    if (closed) return; closed = true;
     off(); bridge.close(); for (const w of waiting.splice(0)) w.done("");
     // xAI bills Grok Voice per minute of session (not per token): charge the elapsed time once, at hang-up.
     if (isXaiModel(s.model)) recordRealtimeCost(o.bot.userId, o.bot.id, s.model, Math.max(0, (Date.now() - startedAt) / 60_000) * XAI_MINUTE_USD, key?.payer ?? "");

@@ -22,7 +22,7 @@ process.env.EMAIL_VERIFICATION = "0";
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { relayUpgrade, closeAllRelays } = await import("../src/relay.js");
+const { relayUpgrade, closeAllRelays, liveFrameForBot } = await import("../src/relay.js");
 const { attachLiveScreens } = await import("../src/vnc.js");
 const { q } = await import("../src/db.js");
 const { serve } = await import("@hono/node-server");
@@ -427,6 +427,13 @@ test("the live view: started when someone watches during a session, frames relay
   relay.send({ type: "frame", viewId: "v1", seq: 1, format: "jpeg", width: 1280, height: 800, data: JPEG });
   relay.send({ type: "frame", viewId: "v1", seq: 2, format: "jpeg", width: 1280, height: 800, data: JPEG });
   await until(() => seen.filter((m) => m.type === "frame" && m.seq > 0).length === 2, "two frames forwarded");
+  assert.equal(liveFrameForBot(userId, bot.id, id)?.seq, 2, "fresh frame belongs to the owner and controlling bot");
+  assert.equal(liveFrameForBot("other-owner", bot.id, id), null);
+  assert.equal(liveFrameForBot(userId, "another-bot", id), null);
+  relay.send({ type: "frame", viewId: "old-view", seq: 3, format: "jpeg", width: 1280, height: 800, data: JPEG });
+  await sleep(30);
+  assert.ok(!seen.some((m) => m.type === "frame" && m.seq === 3), "old view cannot inject frames");
+  assert.equal(liveFrameForBot(userId, bot.id, id)?.seq, 2);
   await sleep(100);
   assert.ok(!relay.msgs.some((m) => m.type === "view.ack"), "not acknowledged before the browser has shown them");
   viewer.send(JSON.stringify({ type: "ack", seq: 2 }));
@@ -438,6 +445,7 @@ test("the live view: started when someone watches during a session, frames relay
   assert.equal(last.headers.get("content-type"), "image/jpeg");
   viewer.close();
   await relay.waitReq("view.stop", from);
+  assert.equal(liveFrameForBot(userId, bot.id, id), null, "no model access after the view ends");
 });
 
 test("Stop in the web app ends the session on the computer and holds the bot back; Stop on the computer locks it", async () => {

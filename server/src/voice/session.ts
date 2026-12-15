@@ -18,6 +18,9 @@ import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance,
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
 import { voiceBudgetBlock } from "./budget.js";
+import { listDevices, stopSession } from "../relay.js";
+import { stopCommand } from "../agent/stopcommand.js";
+import { stopVoiceControl } from "./control-stop.js";
 
 /**
  * Server-mediated voice calls (wave 6). The browser streams the microphone as 16 kHz 16-bit mono PCM (from an
@@ -343,6 +346,11 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
   let session: VoiceSession | null = null;
   let rt: RealtimeCall | null = null;
   let rtMuted = false;
+  // Recheck the actual bot owner at the time of a direct caller Stop; members cannot stop owner devices.
+  const stopOwnerControl = () => {
+    const current = bots.byId(bot.id); if (member || !current || current.userId !== user.id) return false;
+    return stopVoiceControl({ actorId: user.id, ownerId: current.userId, botId: bot.id, devices: () => listDevices(user.id), interrupt: () => interrupt(laneKey(bot.id, 0)), stopDevice: (id) => stopSession(user.id, id) }).accepted;
+  };
   let callId = "";
   /** The owner's own call is counted (notifyrules.ts noteCall): the bot's replies do not buzz the phone meanwhile. */
   let onCall = false;
@@ -431,7 +439,10 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
       // L167: the real-time voice model, when the owner turned it on and has a key for it (voice/realtime.ts).
       const live = realtimeStatus(bot.userId);
       if (live.available && !usesPrivateVoice(bot.userId, bot.id)) {
-        rt = startRealtimeCall({ bot, user, send, post });
+        rt = startRealtimeCall({ bot, user, send, post, onUserTranscript: (said) => {
+          if (stopCommand(said) !== "stop" || !stopOwnerControl()) return false;
+          rt?.cancelDelegations(); return true;
+        } });
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
           if (!member) { noteCall(bot.id, true); onCall = true; }
@@ -464,14 +475,14 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     }
     if (rt) {
       if (msg.type === "played") rt.bridge.played(Number(msg.id));
-      else if (msg.type === "interrupt") rt.bridge.bargeIn();
+      else if (msg.type === "interrupt") { rt.bridge.stopTurn(); stopOwnerControl(); rt.cancelDelegations(); }
       else if (msg.type === "mute") rtMuted = msg.on === true;
       else if (msg.type === "bye") ws.close(1000, "bye");
       return;
     }
     if (!session) return;
     if (msg.type === "played") session.played(Number(msg.id));
-    else if (msg.type === "interrupt") session.bargeIn();
+    else if (msg.type === "interrupt") { session.bargeIn(); stopOwnerControl(); }
     else if (msg.type === "mute") session.setMuted(msg.on === true);
     else if (msg.type === "bye") ws.close(1000, "bye");
   });

@@ -70,7 +70,7 @@ export function CallBar({ botId }: { botId: string }) {
           </div>
         ) : (
           <div className="callbar-actions">
-            {call.speaking && (
+            {(call.speaking || (isLive && call.pipeline === "server" && live.running)) && (
               <button type="button" className="btn btn-small" onClick={bargeIn} title={t("call.interruptTitle")}>
                 {t("call.interrupt")}
               </button>

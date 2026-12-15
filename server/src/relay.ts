@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { freshLiveFrame, markLiveFrame } from "./relay-live-observation.js";
 import { readdirSync, statSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import path from "node:path";
@@ -552,7 +553,7 @@ function onEvent(conn: Conn, msg: Json) {
       for (const fn of outputHooks()) { try { fn(conn.userId, conn.deviceId, str(msg.ref, 64), msg.stream === "stderr" ? "stderr" : "stdout", typeof msg.text === "string" ? msg.text.slice(0, 64 * 1024) : ""); } catch (err) { console.error("[relay] output hook", err); } }
       return;
     case "view.stopped": {
-      if (conn.view && (conn.view.id === null || conn.view.id === msg.viewId)) {
+      if (conn.view?.id && conn.view.id === msg.viewId) {
         conn.view = null;
         clearFrameWaits(conn);
         tellViewers(conn.deviceId, { type: "status", view: "stopped", reason: str(msg.reason, 30) });
@@ -627,13 +628,14 @@ function tellViewers(deviceId: string, m: Json) {
 
 /** Start the live view when someone watches and a session is open; nobody watching → no view (§8). */
 function ensureView(conn: Conn) {
-  if (conn.phase !== "online" || !conn.session || conn.locked || conn.view || !viewers.get(conn.deviceId)?.size) return;
+  if (conn.phase !== "online" || !conn.session || conn.locked || heldBack(conn.session.botId, conn.deviceId) || conn.view || !viewers.get(conn.deviceId)?.size) return;
   if (!conn.info.capabilities.includes("view.start")) return;
   const s = conn.session;
-  conn.view = { id: null, starting: true };
+  const admission = { id: null, starting: true };
+  conn.view = admission;
   tellViewers(conn.deviceId, { type: "status", view: "starting" });
   void relayRequest(conn.deviceId, { id: s.botId, name: s.botName }, "view.start", { maxFps: 3, maxWidth: 1280, quality: 60 }, { timeoutMs: 15_000 }).then((r) => {
-    if (!conn.view || !conn.view.starting) return;
+    if (conn.view !== admission || conn.session !== s || conn.locked || heldBack(s.botId, conn.deviceId)) return;
     if (r.ok && typeof r.result.viewId === "string") {
       conn.view = { id: r.result.viewId, starting: false };
       tellViewers(conn.deviceId, { type: "status", view: "live" });
@@ -671,8 +673,14 @@ function onFrame(conn: Conn, msg: Json) {
     else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
     return;
   }
-  if (conn.view && conn.view.id === null) conn.view = { id: viewId, starting: false };
-  lastFrames.set(conn.deviceId, { seq, width, height, data: msg.data, at: now() });
+  // Late or pre-admission frames must never be shown or cached. Return credit while a new view starts.
+  if (!conn.session || conn.locked || heldBack(conn.session.botId, conn.deviceId) || !conn.view || conn.view.id !== viewId || conn.view.starting) {
+    if (conn.view?.starting && conn.session && !conn.locked && !heldBack(conn.session.botId, conn.deviceId)) conn.send({ type: "view.ack", viewId, seq });
+    return;
+  }
+  const frame = { seq, width, height, data: msg.data, at: now() };
+  markLiveFrame(frame, { session: conn.session, view: conn.view });
+  lastFrames.set(conn.deviceId, frame);
   const payload = JSON.stringify({ type: "frame", seq, width, height, data: msg.data });
   const waiting = new Set<Viewer>();
   for (const v of watching) {
@@ -845,6 +853,13 @@ export async function endForHandover(deviceId: string, to: RelayBot): Promise<bo
 export function noteSession(deviceId: string, bot: RelayBot, grant: unknown, sessionId: unknown) {
   const c = online.get(deviceId);
   if (c && (!c.session || c.session.botId !== bot.id)) setSession(c, { botId: bot.id, botName: bot.name, grant: grantOf(grant), since: now(), sessionId: str(sessionId, 64) });
+}
+
+/** Read-only reuse of the current, already consented live view by the controlling bot. No stream start or new capture. */
+export function liveFrameForBot(userId: string, botId: string, deviceId: string): Frame | null {
+  const c = online.get(deviceId);
+  if (!c || c.userId !== userId || c.phase !== "online" || c.locked || !c.session || c.session.botId !== botId || heldBack(botId, deviceId) || !c.view?.id || c.view.starting || !viewers.get(deviceId)?.size) return null;
+  return freshLiveFrame(lastFrames.get(deviceId), { session: c.session, view: c.view }, now());
 }
 
 /** Screenshot data for the web app's "last seen" picture, when no live view runs. */

@@ -69,7 +69,7 @@ export function CallPanel({ bot }: { bot: Bot }) {
       <View style={styles.controls}>
         <Round icon={call.muted ? "micOff" : "mic"} label={t(call.muted ? "call.unmute" : "call.mute")} on={call.muted} onPress={() => setMuted(!call.muted)} />
         <Round icon="speaker" label={t(call.speaker ? "call.speaker" : "call.earpiece")} on={call.speaker} onPress={() => setSpeaker(!call.speaker)} />
-        {call.speaking ? <Round icon="stop" label={t("call.interrupt")} onPress={bargeIn} /> : null}
+        {(call.speaking || (call.status === "live" && call.pipeline === "server")) ? <Round icon="stop" label={t("call.interrupt")} onPress={bargeIn} /> : null}
         <Round icon="hangup" label={t("call.hangUp")} danger onPress={endCall} />
       </View>
     </View>

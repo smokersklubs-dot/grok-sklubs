@@ -110,7 +110,9 @@ test("the bridge: barge-in cancels the response, captions ride with the audio, a
   ev({ type: "input_audio_buffer.speech_started" });
   assert.ok(toUp.some((e) => e.type === "response.cancel"), "the user speaking cuts the model off");
   assert.ok(toBrowser.some((d) => typeof d === "string" && JSON.parse(d).type === "barge_in"));
-  ev({ type: "response.done", response: { output: [{ type: "function_call", name: "rm_rf", call_id: "c9", arguments: "{}" }] } });
+  ev({ type: "input_audio_buffer.speech_stopped" });
+  ev({ type: "response.created", response: { id: "after_barge" } });
+  ev({ type: "response.done", response: { id: "after_barge", status: "completed", output: [{ type: "function_call", name: "rm_rf", call_id: "c9", arguments: "{}" }] } });
   await until(() => toUp.find((e) => e.type === "conversation.item.create" && e.item.call_id === "c9"), "refusal sent");
   assert.equal(b.delegations, 0, "only ask_bot reaches the bot");
 });
@@ -211,4 +213,29 @@ test("a call over the real-time model: the key goes in the header, the request i
   assert.ok(tr.some((l) => l.role === "user" && l.text.includes("Paris")) && tr.some((l) => l.role === "assistant" && l.text === "Il fait beau."));
   const cost = q.get<{ c: number }>("SELECT SUM(cost_usd) AS c FROM usage WHERE user_id = ? AND model LIKE 'openai realtime%'", u.id)!.c;
   assert.ok(cost > 0, "the response's cost is in the account's usage");
+});
+
+test("realtime: completed arguments dispatch once before response.done, and interrupted late responses cannot start tools", async () => {
+  const events: any[] = [], delegated: string[] = [];
+  const handlers: Record<string, (d: any) => void> = {};
+  const upstream = { send: (d: string) => events.push(JSON.parse(d)), close: () => {}, on: (ev: string, fn: (d: any) => void) => { handlers[ev] = fn; } };
+  let finish!: (value: string) => void;
+  const bridge = new RealtimeBridge({ upstream: upstream as never, send: () => {}, delegate: (request) => { delegated.push(request); return new Promise((resolve) => { finish = resolve; }); }, model: "gpt-realtime-mini", voice: "marin", botName: "Nova", locale: "fr" });
+  const ev = (o: unknown) => handlers.message(JSON.stringify(o));
+  bridge.start();
+  ev({ type: "response.created", response: { id: "r1" } });
+  ev({ type: "response.function_call_arguments.done", response_id: "r1", call_id: "c1", name: "ask_bot", arguments: JSON.stringify({ request: "Observe the screen" }) });
+  assert.deepEqual(delegated, ["Observe the screen"]);
+  ev({ type: "response.done", response: { id: "r1", status: "completed", output: [{ type: "function_call", call_id: "c1", name: "ask_bot", arguments: JSON.stringify({ request: "Observe the screen" }) }] } });
+  assert.equal(delegated.length, 1);
+  ev({ type: "input_audio_buffer.speech_started" });
+  ev({ type: "input_audio_buffer.speech_stopped" });
+  ev({ type: "response.created", response: { id: "r2" } });
+  ev({ type: "response.done", response: { id: "r1", status: "cancelled", output: [{ type: "function_call", call_id: "late", name: "ask_bot", arguments: JSON.stringify({ request: "repeat" }) }] } });
+  finish("old private result");
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(delegated.length, 1);
+  assert.ok(!events.some((e) => e.type === "response.create"), "late output did not trigger a response");
+  assert.ok(!JSON.stringify(events).includes("old private result"));
+  bridge.close();
 });
