@@ -191,7 +191,7 @@ test("the system prompt carries the connector-first and cadence rules (nod items
   await call("POST", `/bots/${bot.id}/messages`, { text: "Bonjour, que peux-tu faire pour moi ?" });
   for (let i = 0; i < 100 && !systems.length; i++) await new Promise((r) => setTimeout(r, 50));
   const sys = systems.at(-1) ?? "";
-  assert.match(sys, /come after connected apps: when a connected app or account can do the work, use it/);
+  assert.match(sys, /Prefer an authorized connected app\/account or approved API for the exact operation/);
   assert.match(sys, /send a progress message only when a new checked result helps the user/);
   assert.match(sys, /already gave a clear answer to a choice or an offer, act on it/);
   assert.match(sys, /in the conversation's language/);
