@@ -72,3 +72,11 @@ La préprod ne peut pas prouver ce correctif : son compose n'a pas les services 
 - État Coolify relu à 20:41:24 UTC (rafraîchi après le déploiement) : branche `main`, `running:healthy`.
 - Limite : la préprod utilise `docker-compose.preprod.yml` (service `sklubot` seul) ; ce résultat ne valide pas le
   correctif des services voix, qui ne s'appliquera qu'au compose de production.
+
+### Correction (21:23 UTC)
+
+Le relevé `running:healthy` de 20:41 n'est pas une preuve fiable : un autre déploiement de la préprod
+(`ufzez5mdmspriw9t57s2wjxa`, lancé à 20:36 par la session coordinatrice) tournait en même temps que le mien et ne s'est
+terminé qu'à 21:20. À 21:23, après d'autres déploiements, la préprod est `restarting:unknown` (boucle de redémarrages),
+au commit `4d3fe861`. Selon la session coordinatrice, la même boucle se produit avec l'ancienne branche, donc la cause
+viendrait de l'environnement ; ce n'est pas vérifié ici. La préprod n'est donc **pas** qualifiée saine sur `main`.
