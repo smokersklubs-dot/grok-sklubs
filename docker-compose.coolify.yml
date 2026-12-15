@@ -453,8 +453,6 @@ volumes:
     name: sklubot_data
   sklubot_omnivoice_data:
     name: sklubot_omnivoice_data
-  sklubot_pocket_data:
-    name: sklubot_pocket_data
   sklubot_crm:
     name: sklubot_crm
   whisper_models:
