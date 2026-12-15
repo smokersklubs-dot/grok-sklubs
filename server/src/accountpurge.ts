@@ -67,7 +67,7 @@ function ids(table: string, column: string, where: string, values: string[]): st
   const out: string[] = [];
   for (let i = 0; i < values.length; i += 400) {
     const part = values.slice(i, i + 400);
-    out.push(...q.all<{ v: unknown }>(`SELECT "${column}" AS v FROM "${table}" WHERE ${where} IN (${part.map(() => "?").join(",")})`, ...part).map((r) => String(r.v)));
+    out.push(...q.all<{ v: unknown }>(`SELECT "${column}" AS v FROM "${table}" WHERE ${where} IN (${part.map(() => "?").join(",")})`, ...part).filter((r) => r.v != null).map((r) => String(r.v)));
   }
   return out;
 }
