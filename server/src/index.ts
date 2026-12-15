@@ -54,6 +54,7 @@ import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
 import { apkRedirect } from "./apkdownload.js";
+import { forgetStoredCvc } from "./agent/payments.js";
 import { registerCompanionAnimRoute } from "./companions-r2.js";
 
 // The Sentinelle's error counter (sentinel/signals.ts): from here on, every console.error line counts.
@@ -136,6 +137,9 @@ closeLeftOpenWatchNotices();
 const uncertain = sweepUncertain();
 workflowResults.recover(Date.now());
 if (uncertain) console.log(`${uncertain} action(s) cut off by the restart are marked uncertain.`);
+// Saved cards no longer keep their security code (payments.ts): cards saved before are sealed again without it.
+const cvcForgotten = forgetStoredCvc();
+if (cvcForgotten) console.log(`${cvcForgotten} saved card(s): security code removed from storage.`);
 sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown, retryable (thirdparty.ts, mission § 7)
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.

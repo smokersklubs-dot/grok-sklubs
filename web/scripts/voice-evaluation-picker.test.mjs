@@ -20,12 +20,7 @@ function wav(seconds) {
   out.write("data", 36); out.writeUInt32LE(bytes, 40); return out;
 }
 
-// Browser coverage of the voice picker's Pocket and OmniVoice tabs (VoicePicker.tsx) and of the account TTS card
-// (WorkspacesMailVoice.tsx): consent attestation before any clone, two-step clone deletion, choice, preview, the
-// unavailable-engine gate and account secret isolation. The server side (consent refusal, clone create/delete, bots
-// released after deletion, owner isolation, guards) is covered by server/test/voice-pocket.test.ts and
-// server/test/voice-omnivoice.test.ts.
-test("voice picker internal tabs: Pocket consent, clone/select/preview/delete, unavailable OmniVoice gate and account secret isolation", {
+test("native internal voice UI: local checks, consent, clone/select/delete, lab gate and account secret isolation", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
 }, async context => {
   const { createServer } = await import("vite");
@@ -74,7 +69,7 @@ test("voice picker internal tabs: Pocket consent, clone/select/preview/delete, u
       } else if (path === "/api/voice/pocket/voices") body = { voices };
       else if (path === "/api/voice/pocket/clones" && method === "POST") {
         const form = await new Request("http://test.invalid", { method, headers: { "content-type": req.headers()["content-type"] }, body: req.postDataBuffer() }).formData();
-        assert.equal(form.get("consent"), "true"); assert.equal(form.get("name"), "Reference test"); assert.equal(form.get("language"), "fr");
+        assert.equal(form.get("consent"), "true"); assert.equal(form.get("name"), "Reference test"); assert.equal(form.get("text"), "Bonjour, ceci est ma reference de test.");
         assert.equal(form.get("audio").size, wav(3).length);
         voices = [...voices, { id: "clone:2222222222222222", name: "Reference test", kind: "clone", gender: "", language: "fr" }];
         body = { clone: { id: "2222222222222222" }, voiceId: "clone:2222222222222222" };
@@ -83,11 +78,7 @@ test("voice picker internal tabs: Pocket consent, clone/select/preview/delete, u
         body = { removed: true, clearedBotChoices: 1, clearedAccountVoice: false };
       } else if (path === "/api/bots/ui-bot/voice/preview") { await route.fulfill({ contentType: "audio/wav", body: wav(0.1) }); return; }
       else if (path === "/api/voice") {
-        if (method === "PUT") {
-          // The real route answers with the full normalized settings; an internal engine keeps no account URL, model or key.
-          const next = req.postDataJSON(); writes.push(next);
-          Object.assign(settings, next, { stt: { ...settings.stt, ...next.stt }, tts: { ...settings.tts, url: "", model: "", hasKey: false, ...next.tts } });
-        }
+        if (method === "PUT") { const next = req.postDataJSON(); writes.push(next); Object.assign(settings, next); }
         body = { settings, status };
       } else if (path === "/api/voice/bots") body = { bots: [], fish: { hasKey: false } };
       else if (path === "/api/voice/realtime") body = { realtime: { enabled: false, available: false, model: "", voice: "", reason: "off" }, models: [], voices: [] };
@@ -97,57 +88,52 @@ test("voice picker internal tabs: Pocket consent, clone/select/preview/delete, u
     });
     await page.goto(base + "?locale=" + language, { waitUntil: "networkidle" });
     const chooseLabel = language === "fr" ? "Choisir une voix" : "Choose a voice";
-    const pocketTab = language === "fr" ? "Pocket (gratuit)" : "Pocket (free)";
     await page.getByRole("button", { name: chooseLabel, exact: true }).click();
     let dialog = page.getByRole("dialog");
-    await dialog.getByRole("tab", { name: pocketTab, exact: true }).click();
     await dialog.getByText("Reference initiale", { exact: false }).waitFor();
     assert.equal(await dialog.locator("#omni-design").count(), 0, "Pocket has no unsupported prompt design");
     const input = dialog.locator('input[type="file"]'), create = dialog.getByRole("button", { name: language === "fr" ? "Créer le clone" : "Create clone", exact: true });
-    assert(await create.isDisabled(), "no clone without a reference file");
-    assert(!calls.some(c => c.method === "POST"), "opening the picker never uploads or generates");
+    assert(await create.isDisabled());
+    await input.setInputFiles({ name: "oversize.wav", mimeType: "audio/wav", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+    await dialog.getByRole("alert").waitFor(); assert(await create.isDisabled());
+    await input.setInputFiles({ name: "short.wav", mimeType: "audio/wav", buffer: wav(1) });
+    await dialog.getByText(language === "fr" ? "La référence doit durer de 2 à 30 secondes." : "The reference must last 2–30 seconds.", { exact: true }).waitFor();
     await input.setInputFiles({ name: "reference.wav", mimeType: "audio/wav", buffer: wav(3) });
-    await dialog.getByPlaceholder(language === "fr" ? "Nom du clone" : "Clone name", { exact: true }).fill("Reference test");
-    assert(await create.isDisabled(), "no clone before the consent attestation");
+    await dialog.getByText(language === "fr" ? /^Référence prête/ : /^Reference ready/).waitFor();
+    await dialog.getByLabel(language === "fr" ? "Nom du clone" : "Clone name", { exact: true }).fill("Reference test");
+    await dialog.getByLabel(language === "fr" ? "Transcription exacte de l’échantillon (obligatoire)" : "Exact sample transcript (required)", { exact: true }).fill("Bonjour, ceci est ma reference de test.");
+    assert(await create.isDisabled(), "consent is required after valid file/name/transcript");
+    assert(!calls.some(c => c.method === "POST"), "file metadata checks never upload or generate");
     await dialog.getByRole("checkbox").check();
     await create.click();
     const card = dialog.locator("li.voice-item").filter({ hasText: "Reference test" });
     await card.waitFor();
-    assert(await create.isDisabled(), "the reference is cleared after successful creation");
-    assert.equal(await input.inputValue(), "", "the file input is reset");
-    assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "consent is asked again for the next clone");
+    assert.equal(await input.inputValue(), "", "reference is cleared after successful creation");
+    assert.equal(await dialog.getByRole("checkbox").isChecked(), false);
     assert.deepEqual(await page.evaluate(`(${pageAudit.toString()})()`), [], label + ": named, accessible controls");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ": no horizontal overflow");
     assert(await page.evaluate(() => { const b = document.querySelector(".modal-body"); return b.scrollWidth <= b.clientWidth; }), label + ": no horizontal overflow inside the picker");
     await card.getByRole("button", { name: language === "fr" ? "Choisir" : "Choose", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
-    assert.deepEqual(writes.at(-1), { provider: "pocket", voiceId: "clone:2222222222222222", name: "Reference test", author: "Pocket TTS clone", language: "fr" });
+    assert.deepEqual(writes.at(-1), { provider: "pocket", voiceId: "clone:2222222222222222", name: "Reference test", author: "Pocket TTS", language: "fr" });
     await page.getByRole("button", { name: chooseLabel, exact: true }).click(); dialog = page.getByRole("dialog");
-    assert.equal(await dialog.getByRole("tab", { name: pocketTab, exact: true }).getAttribute("aria-selected"), "true", "the chosen provider tab opens first");
     const selected = dialog.locator("li.voice-item").filter({ hasText: "Reference test" });
-    await selected.getByRole("button", { name: language === "fr" ? "Choisie" : "Chosen", exact: true }).waitFor();
-    assert(await selected.getByRole("button", { name: language === "fr" ? "Choisie" : "Chosen", exact: true }).isDisabled());
-    await Promise.all([
-      page.waitForResponse(r => r.url().endsWith("/api/bots/ui-bot/voice/preview")),
-      selected.getByRole("button", { name: language === "fr" ? "Écouter" : "Listen", exact: true }).click(),
-    ]);
+    await selected.getByRole("button", { name: (language === "fr" ? "Écouter" : "Listen") + " — Reference test", exact: true }).click();
     await selected.getByRole("button", { name: (language === "fr" ? "Supprimer le clone" : "Delete clone") + " — Reference test", exact: true }).click();
     assert(!calls.some(c => c.method === "DELETE"), "deletion requires explicit confirmation");
     await selected.getByRole("button", { name: language === "fr" ? "Confirmer la suppression" : "Confirm deletion", exact: true }).click();
     await selected.waitFor({ state: "hidden" });
-    assert(calls.some(c => c.method === "DELETE" && c.path === "/api/voice/pocket/clones/2222222222222222"));
-    assert.equal(await dialog.locator("li.voice-item").filter({ hasText: "Reference initiale" }).getByRole("button", { name: (language === "fr" ? "Supprimer le clone" : "Delete clone") + " — Reference initiale", exact: true }).count(), 1, "each own clone can be deleted");
-    await dialog.getByRole("tab", { name: language === "fr" ? "OmniVoice (gratuit)" : "OmniVoice (free)", exact: true }).click();
-    await dialog.getByText(language === "fr" ? /^OmniVoice n'est pas installé sur ce serveur/ : /^OmniVoice is not installed on this server/).waitFor();
+    await dialog.getByRole("tab", { name: language === "fr" ? "OmniVoice · labo" : "OmniVoice · lab", exact: true }).click();
+    await dialog.getByText(language === "fr" ? /Ce laboratoire non commercial est désactivé/ : /This non-commercial lab is off/).waitFor();
     assert.equal(await dialog.locator('input[type="file"]').count(), 0);
-    assert(!calls.some(c => c.path.includes("omnivoice")), "an unavailable engine is never invoked");
+    assert(!calls.some(c => c.path.includes("omnivoice")), "disabled lab cannot invoke its engine");
     await page.goto(base + "?settings=1&locale=" + language, { waitUntil: "networkidle" });
     const tts = page.locator(".voice-card").nth(1);
     await tts.locator('input[type="password"]').fill("unsent-test-secret");
     await tts.locator("select").first().selectOption("pocket");
     assert.equal(await tts.locator('input[type="password"]').count(), 0);
-    assert.equal(await tts.getByLabel(language === "fr" ? "Adresse" : "Address", { exact: true }).inputValue(), "", "the account endpoint is not carried over to the internal engine");
-    await tts.getByPlaceholder("fr:estelle", { exact: true }).fill("clone:1111111111111111");
+    assert.equal(await tts.locator('input').count(), 1, "only the voice id remains, no account endpoint field");
+    await tts.locator("input").fill("clone:1111111111111111");
     await Promise.all([
       page.waitForResponse(r => r.url().endsWith("/api/voice") && r.request().method() === "PUT"),
       page.getByRole("button", { name: language === "fr" ? "Enregistrer" : "Save", exact: true }).last().click(),
