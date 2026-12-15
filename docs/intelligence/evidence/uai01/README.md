@@ -17,16 +17,16 @@ Le [rapport navigateur](qualification.json) enregistre `source.dirty=false`, les
 | Contrôle | Résultat | Preuve |
 | --- | --- | --- |
 | Nouveau parcours : API, base, droits, outils, export, corbeille et horloge | 18 tests réussis, 0 échec, 0 ignoré | [api-tests.tap](api-tests.tap) |
-| Régressions serveur ciblées | 180 tests réussis, 0 échec, 0 ignoré | [server-regressions.tap](server-regressions.tap) |
+| Régressions serveur ciblées | 180 tests réussis, 0 échec, 0 ignoré | `server-regressions.tap` (non versionné dans ce lot) |
 | Parcours dans l'application réelle | 9 étapes réussies, 0 échec | [qualification.json](qualification.json) |
-| Outillage d'évaluation hors ligne | 92 tests réussis, 0 échec, 0 ignoré | [intelligence-tests.log](intelligence-tests.log) |
-| Vérificateur de release et tests des exercices de restauration | 25 tests réussis, 0 échec, 0 ignoré | [release-check-tests.log](release-check-tests.log) |
-| Types serveur et web | Réussi | [typecheck.log](typecheck.log) |
-| Construction serveur et web | Réussi | [build.log](build.log) |
-| Limite de taille des fichiers | 2 tests réussis | [size.log](size.log) |
-| Contrôles de langues | 20 tests réussis | [languages.log](languages.log) |
-| Palette | 160 feuilles de style contrôlées, aucun écart signalé | [palette.log](palette.log) |
-| Contrastes des tokens | 142 paires validées | [contrast.log](contrast.log) |
+| Outillage d'évaluation hors ligne | 92 tests réussis, 0 échec, 0 ignoré | `intelligence-tests.log` (non versionné dans ce lot) |
+| Vérificateur de release et tests des exercices de restauration | 25 tests réussis, 0 échec, 0 ignoré | `release-check-tests.log` (non versionné dans ce lot) |
+| Types serveur et web | Réussi | `typecheck.log` (non versionné dans ce lot) |
+| Construction serveur et web | Réussi | `build.log` (non versionné dans ce lot) |
+| Limite de taille des fichiers | 2 tests réussis | `size.log` (non versionné dans ce lot) |
+| Contrôles de langues | 20 tests réussis | `languages.log` (non versionné dans ce lot) |
+| Palette | 160 feuilles de style contrôlées, aucun écart signalé | `palette.log` (non versionné dans ce lot) |
+| Contrastes des tokens | 142 paires validées | `contrast.log` (non versionné dans ce lot) |
 
 Les commandes, durées et codes de sortie des contrôles de construction sont conservés dans [validation.json](validation.json). Les régressions serveur couvrent notamment continuité, tâches, corbeille, synthèse quotidienne, commandes, reçus d'action, isolation des répertoires de tests et migrations. Elles ne constituent pas l'intégralité des tests serveur du dépôt.
 
@@ -48,8 +48,8 @@ Le retrait du vendredi dans l'interface laisse deux séances non placées visibl
 | [02-desktop-both-contexts.png](02-desktop-both-contexts.png) | Études et musique dans Missions, engagements fixes visibles |
 | [03-desktop-corrected-week.png](03-desktop-corrected-week.png) | Mercredi retiré ; séances replacées avec les mêmes identifiants |
 | [04-desktop-after-server-restart.png](04-desktop-after-server-restart.png) | Reprise après redémarrage du serveur et nouvelle session |
-| [05-mobile-real-planning.png](05-mobile-real-planning.png) | Vue mobile Chromium 390 × 844 |
-| [06-mobile-human-completion.png](06-mobile-human-completion.png) | Accomplissement d'une deuxième séance par un vrai geste tactile simulé |
+| `05-mobile-real-planning.png` (non versionnée dans ce lot) | Vue mobile Chromium 390 × 844 |
+| `06-mobile-human-completion.png` (non versionnée dans ce lot) | Accomplissement d'une deuxième séance par un vrai geste tactile simulé |
 
 ![Planning après correction du mercredi](03-desktop-corrected-week.png)
 
@@ -65,4 +65,4 @@ Restent à qualifier séparément : vrai modèle connecté, téléphone physique
 
 ## Reproduction
 
-Voir le [guide du parcours](../../UAI01-ADAPTIVE-JOURNEY.md) pour les commandes, les raccordements et le scénario manuel. Aucun modèle externe n'est nécessaire pour reproduire les preuves scriptées.
+Le guide du parcours `UAI01-ADAPTIVE-JOURNEY.md` n'est pas versionné dans ce dépôt ; les commandes, raccordements et le scénario manuel devront y être repris avant publication du guide. Aucun modèle externe n'est nécessaire pour reproduire les preuves scriptées.
