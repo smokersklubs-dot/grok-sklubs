@@ -20,8 +20,15 @@
  *   node server/dist/backupcheck.js extract --identity K ARCHIVE DATA_DIR [--meta DIR]
  *                                         → restores the data folder into DATA_DIR (data files, then the database at
  *                                           its dbPath), manifest.json and secrets.env into DIR (default: next to the
- *                                           archive, mode 600; never inside DATA_DIR). Run on an EMPTY data folder,
- *                                           with Sklubot stopped.
+ *                                           archive, mode 600; never inside DATA_DIR). Run on an EMPTY data folder
+ *                                           (refused otherwise, unless --force), with Sklubot stopped.
+ *   node server/dist/backupcheck.js backup --recipient age1… [--out DIR|FILE|-]
+ *                                         → MANUAL backup, run once by hand (no S3, no schedule, nothing saved in the
+ *                                           settings): the same encrypted archive as the in-app backup, for the owner's
+ *                                           age PUBLIC key, to stdout (default; refused on a terminal), to FILE, or to
+ *                                           DIR/sklubot-auto-<UTC stamp>.tar.gz.age. Never inside the data folder. Read
+ *                                           only: the server keeps running. Piped over SSH, the archive lands straight
+ *                                           off the server (docs/release/EXPLOITATION.md).
  *   node server/dist/backupcheck.js s3-list                          → the backups in the bucket
  *   node server/dist/backupcheck.js restore-from-s3 --identity K [--name NAME|latest] [--out DIR] [--extract DATA_DIR] [--meta DIR]
  *                                         → downloads one backup (the latest by default) to DIR, verifies it end to end,
@@ -32,7 +39,7 @@
  *
  * It never prints a secret: only which table/column was tried and whether it opened.
  */
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
@@ -158,11 +165,40 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
     const metaFlag = flag(argv, "meta");
     if (!argv[0] || !argv[1]) throw new Error("usage: backupcheck extract --identity <key file> <archive.tar.gz.age> <data folder> [--meta <folder>]");
     const identity = identityFrom(idFile);
+    const force = argv.includes("--force");
+    if (!force && existsSync(argv[1]) && readdirSync(argv[1]).length) throw new Error(`${argv[1]} is not empty: restore into an empty data folder (or add --force)`);
     const meta = metaFlag ?? `${argv[0]}.meta`;
     if (path.resolve(meta).startsWith(path.resolve(argv[1]) + path.sep)) throw new Error("--meta must not be inside the data folder (it receives the secrets)");
     const r = await readArchive(createReadStream(argv[0]), identity, { dest: argv[1], metaDir: meta, keepOwner: true });
     process.stdout.write(JSON.stringify({ ...summary(r), meta }) + "\n");
     return r.ok ? 0 : 3;
+  }
+  if (cmd === "backup") {
+    const recipient = (flag(argv, "recipient") ?? process.env.SKLUBOT_BACKUP_AGE_RECIPIENT ?? "").trim();
+    if (!recipient) throw new Error("usage: backupcheck backup --recipient <age1… public key> [--out <folder>|<file>|-]");
+    const { parseRecipient } = await import("./agecrypt.js");
+    parseRecipient(recipient);
+    const { config } = await import("./config.js");
+    const { objectName, writeAppArchive, TMP_DIR_NAME } = await import("./backuparchive.js");
+    const at = new Date();
+    const outArg = flag(argv, "out") ?? argv[0] ?? "-";
+    let file: string | null = null;
+    if (outArg !== "-") {
+      file = existsSync(outArg) && statSync(outArg).isDirectory() ? path.join(outArg, objectName(at)) : outArg;
+      const abs = path.resolve(file), data = path.resolve(config.dataDir);
+      if (abs === data || abs.startsWith(data + path.sep)) throw new Error("the backup must not be written inside the data folder (it would back itself up, and it would be lost with the server)");
+      if (existsSync(file)) throw new Error(`${file} already exists`);
+    } else if (process.stdout.isTTY) throw new Error("the archive is binary: redirect it to a file (… > sklubot.tar.gz.age) or give --out <folder>");
+    const t0 = Date.now();
+    const part = file ? `${file}.part` : null;
+    try {
+      const r = await writeAppArchive({ dataDir: config.dataDir, dbPath: config.dbPath, publicUrl: config.publicUrl, tmpDir: path.join(config.dataDir, `${TMP_DIR_NAME}-manual`) }, {
+        at, recipient, output: () => (part ? createWriteStream(part, { mode: 0o600 }) : process.stdout),
+      });
+      if (part && file) renameSync(part, file);
+      process.stderr.write(`${JSON.stringify({ ok: true, file: file ?? "(stdout)", stamp: r.manifest.stamp, files: r.stats.files, bytes: r.stats.bytes, db: r.manifest.db, durationMs: Date.now() - t0 })}\n`);
+      return 0;
+    } catch (err) { if (part) rmSync(part, { force: true }); throw err; }
   }
   if (cmd === "s3-list") { process.stdout.write(JSON.stringify(await listRemote()) + "\n"); return 0; }
   if (cmd === "restore-from-s3") {
@@ -176,7 +212,7 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
 }
 
 async function main(argv: string[]) {
-  if (["keygen", "decrypt", "verify", "extract", "s3-list", "restore-from-s3"].includes(argv[0])) {
+  if (["keygen", "backup", "decrypt", "verify", "extract", "s3-list", "restore-from-s3"].includes(argv[0])) {
     const code = await archiveCommand(argv[0], argv.slice(1));
     if (code) process.exitCode = code;
     return;
