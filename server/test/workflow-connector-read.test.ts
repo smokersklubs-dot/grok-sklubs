@@ -202,8 +202,13 @@ test("WF trace: per-node observation records executed, skipped and failed nodes,
  try{await assert.rejects(()=>runDataRoutine(r3,bot,p3,undefined,run3));}finally{mode="ok";}
  assert.deepEqual(runNodeTrace(run3).map(n=>[n.nodeId,n.state]),[["read","failed"]]);
  // Nothing from the connector answer or the graph input reached the table.
- const dump=JSON.stringify(q.all("SELECT * FROM routine_run_nodes"));
- assert.ok(!/A_42|IGNORE PREVIOUS|count/.test(dump),"no data in the trace table");
+ const rows=q.all<Record<string,unknown>>("SELECT * FROM routine_run_nodes");
+ assert.ok(rows.length>0);
+ const known=new Set(["start","gate","skip","read","pick","report"]);
+ for(const row of rows){
+  assert.deepEqual(Object.keys(row).sort(),["at","node_id","run_id","state"],"the table has no column that could hold data");
+  assert.ok(known.has(String(row.node_id))&&["done","read","skipped","failed"].includes(String(row.state)),"only graph node ids and states are stored");
+ }
  // Pruned with its run is covered by runs.start; a run with no trace reads as empty.
  assert.deepEqual(runNodeTrace("run_missing"),[]);
 });

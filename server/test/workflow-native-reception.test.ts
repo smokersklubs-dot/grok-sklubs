@@ -78,7 +78,7 @@ test("WF native: owner session, pinned activation, due slot, receipt, isolation 
  assert.equal(observed.status,200);
  assert.equal(observed.json.observed,"after-the-fact");
  assert.deepEqual(observed.json.nodes.map((n:any)=>[n.nodeId,n.state]),[["start","done"],["report","done"]]);
- assert.ok(!JSON.stringify(observed.json).includes("42"),"the observation carries no data");
+ for(const n of observed.json.nodes)assert.deepEqual(Object.keys(n).sort(),["at","nodeId","state"],"a node observation carries ids, state and time only, never data");
  assert.equal((await call("b","GET",nodesUrl)).status,404);
  const resultUrl="/routines/"+routine.id+"/automation/result/"+receipt.id;
  const result=await call("a","GET",resultUrl);
