@@ -84,6 +84,8 @@ export function evaluateRoutineGraph(draft:WorkflowDraft,ownerId:string):{steps:
  const result=results.get(sinks[0]!.id)!;
  return {steps:results.size,result,sha256:createHash("sha256").update(JSON.stringify(result)).digest("hex")};
 }
+/** The exact saved revision a routine target names (hash checked when given). */
+export function resolveRoutineGraph(ownerId:string,target:string,lookup:Lookup){return load(ownerId,target,lookup);}
 function load(ownerId:string,target:string,lookup:Lookup){
  const m=/^([A-Za-z0-9_-]{1,80})@([1-9][0-9]{0,9})(?:@([a-f0-9]{64}))?$/.exec(target);
  if(!m)return reject();

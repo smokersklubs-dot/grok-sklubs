@@ -33,6 +33,7 @@ import { typedByUser } from "./agent/grounding.js";
 import { memoryKeep } from "./agent/memorykeep.js";
 import { answerProposal, LessonError, weekReview, workLessons } from "./agent/worklessons.js";
 import { AutomationError, automationOf, setRoutineAutomation, triggers } from "./automations.js";
+import { isInternalEvent } from "./internalevents.js";
 import { approveStep, FlowError, flows, startReplay, stopRun } from "./flows.js";
 import { publicRoutine, routines, runs } from "./routines.js";
 import { schedule } from "./scheduler.js";
@@ -90,23 +91,35 @@ export function registerWorkRoutes(api: Hono<Env>) {
   api.post("/bots/:id/workflow-routine", (c) => guard(c, async () => {
     const b = await body(c);
     const bot = ownBot(c);
-    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 80 ||
-        typeof b.schedule !== "string" || b.schedule.length > 120 ||
-        typeof b.timezone !== "string" || b.timezone.length > 80 ||
-        typeof b.target !== "string" || b.target.length > 160)
+    // How the workflow starts: its schedule (cron), a web address (webhook: the call's data are its input) or an
+    // internal event (an event trigger fires the routine with the event as its input). Always created paused.
+    const start = b.trigger === undefined ? "cron" : String(b.trigger);
+    if (!["cron", "webhook", "event"].includes(start) ||
+        typeof b.name !== "string" || !b.name.trim() || b.name.length > 80 ||
+        typeof b.target !== "string" || b.target.length > 160 ||
+        (start === "cron" && (typeof b.schedule !== "string" || b.schedule.length > 120 || typeof b.timezone !== "string" || b.timezone.length > 80)))
       throw new AutomationError(400, "Invalid workflow routine settings.");
-    try {
-      parseCron(b.schedule);
-      if (!isValidTimezone(b.timezone) || belowFloor(b.schedule) || !nextRun(b.schedule, b.timezone, Date.now()))
-        throw Error("Invalid schedule.");
-    } catch { throw new AutomationError(400, "Choose a valid timezone and a cron schedule at least 15 minutes apart."); }
+    if (start === "cron") {
+      try {
+        parseCron(b.schedule);
+        if (!isValidTimezone(b.timezone) || belowFloor(b.schedule) || !nextRun(b.schedule, b.timezone, Date.now()))
+          throw Error("Invalid schedule.");
+      } catch { throw new AutomationError(400, "Choose a valid timezone and a cron schedule at least 15 minutes apart."); }
+    }
+    if (start === "event" && !isInternalEvent(b.event)) throw new AutomationError(400, "Unknown event.");
     if (routines.forBot(bot.id).length >= 100) throw new AutomationError(409, "Routine limit reached for this agent.");
-    const r = routines.create(bot.id, { name: b.name, prompt: "Deterministic JSON workflow", trigger: "cron", schedule: b.schedule, timezone: b.timezone, paused: true });
+    const r = start === "cron"
+      ? routines.create(bot.id, { name: b.name, prompt: "Deterministic JSON workflow", trigger: "cron", schedule: b.schedule, timezone: b.timezone, paused: true })
+      : routines.create(bot.id, { name: b.name, prompt: "Workflow started by " + (start === "webhook" ? "its web address" : "an event"), trigger: "webhook", paused: true });
+    let triggerId: string | null = null;
     try {
       const automation = setRoutineAutomation(uid(c), r.id, { mode: "workflow", target: b.target });
+      if (start === "event") triggerId = triggers.create(uid(c), { event: b.event, subject: b.subject, action: "routine", target: r.id, botId: bot.id }).id;
       emit(uid(c), { type: "routines", botId: bot.id });
-      return c.json({ routine: publicRoutine(r, c.get("user").locale), automation }, 201);
+      const created = routines.owned(uid(c), r.id) ?? r;
+      return c.json({ routine: publicRoutine(created, c.get("user").locale), automation, hookUrl: start === "webhook" ? publicRoutine(created).hookUrl ?? null : null, triggerId }, 201);
     } catch (err) {
+      if (triggerId) triggers.remove(uid(c), triggerId);
       routines.remove(r.id);
       throw err;
     }

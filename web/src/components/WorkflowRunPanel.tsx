@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, errText } from "../api";
+/** Same shape as server/src/workflow-runner.ts (kept here so the web bundle does not type-check server modules). */
+export type RunStep = { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: { attempt: number; status: number | null; ms: number; error: string | null }[]; output?: string; error?: string };
+export type WorkflowRun = { id: string; draftId: string; revision: number; source: "manual" | "schedule" | "webhook" | "event"; status: "running" | "ok" | "error"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null };
+
+type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; onRun: (run: WorkflowRun | null) => void };
+const SOURCE: Record<WorkflowRun["source"], string> = { manual: "Manuel", schedule: "Programmé", webhook: "Adresse web", event: "Événement" };
+const STEP: Record<RunStep["status"], string> = { ok: "Réussi", error: "Échec", skipped: "Ignoré" };
+const duration = (ms: number) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
+
+function StepLog({ run }: { run: WorkflowRun }) {
+  return <ol className="wf-run-steps">{run.steps.map((s) => <li key={s.nodeId} data-status={s.status}>
+    <div className="wf-run-step-head"><strong>{s.label}</strong><span className="wf-rf-badge" data-state={s.status}>{STEP[s.status]}</span>{s.status !== "skipped" && <small>{duration(s.ms)}</small>}</div>
+    {!!s.attempts?.length && <small className="wf-run-attempts">Essais : {s.attempts.map((a) => `${a.attempt} → ${a.status ?? a.error ?? "?"} (${duration(a.ms)})`).join(" · ")}</small>}
+    {s.error && <p role="alert">{s.error}</p>}
+    {s.output && <pre>{s.output}</pre>}
+  </li>)}</ol>;
+}
+
+/** « Exécuter maintenant » on the saved version, and the log of every run (manual, schedule, web address, event). */
+export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, onRun }: Props) {
+  const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
+  const [open, setOpen] = useState<string>("");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const r = await api<{ runs: WorkflowRun[] }>("GET", "/workflow-drafts/" + encodeURIComponent(draftId) + "/runs?limit=20", undefined, signal, accountId);
+    setRuns(r.runs);
+    return r.runs;
+  }, [accountId, draftId]);
+  useEffect(() => {
+    const c = new AbortController();
+    load(c.signal).then((list) => { const last = list.find((r) => r.revision === revision) ?? null; onRun(last); if (last) setOpen(last.id); }).catch((e) => { if (!c.signal.aborted) setError(errText(e)); });
+    return () => c.abort();
+  }, [load, revision]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function run() {
+    if (busy || disabled || dirty) return;
+    setBusy(true); setError("");
+    try {
+      let body: Record<string, unknown> = { expectedRevision: revision };
+      if (input.trim()) {
+        if (input.length > 64000) throw Error("Données de test trop volumineuses.");
+        try { body = { ...body, input: JSON.parse(input) }; } catch { throw Error("Les données de test ne sont pas un JSON valide."); }
+      }
+      const r = await api<{ run: WorkflowRun }>("POST", "/workflow-drafts/" + encodeURIComponent(draftId) + "/run", body, undefined, accountId);
+      onRun(r.run); setOpen(r.run.id);
+      setRuns((prev) => [r.run, ...(prev ?? []).filter((x) => x.id !== r.run.id)].slice(0, 20));
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  }
+  const last = runs?.[0];
+  return <section className="wf-runtime wf-run" aria-label="Exécutions">
+    <div className="wf-panel-head">
+      <h3>Exécution réelle</h3>
+      <button type="button" className="btn btn-primary btn-small" disabled={busy || disabled || dirty} onClick={() => void run()}>{busy ? "Exécution…" : "Exécuter maintenant"}</button>
+    </div>
+    <p>Exécute la version enregistrée : les appels à un service partent vraiment. Les blocs agent IA et validation humaine passent par un chantier.</p>
+    {dirty && <p role="status">Enregistre les modifications avant d’exécuter.</p>}
+    <details className="wf-run-input"><summary>Données de test (facultatif)</summary>
+      <label>JSON remplaçant les données du déclencheur<textarea className="input" rows={3} maxLength={64000} spellCheck={false} placeholder='{"ville": "Lyon"}' value={input} onChange={(e) => setInput(e.target.value)}/></label>
+    </details>
+    {error && <p role="alert">{error}</p>}
+    {busy && <p role="status">Exécution en cours : chaque bloc s’affichera avec son résultat.</p>}
+    {runs === null && !error && <p role="status">Chargement…</p>}
+    {runs?.length === 0 && <p>Aucune exécution pour l’instant.</p>}
+    {!!runs?.length && <ul className="wf-run-list">{runs.map((r) => <li key={r.id} data-status={r.status}>
+      <button type="button" className="wf-run-row" aria-expanded={open === r.id} onClick={() => { setOpen(open === r.id ? "" : r.id); if (r.revision === revision) onRun(r); }}>
+        <span className="wf-rf-badge" data-state={r.status}>{r.status === "ok" ? "Réussi" : r.status === "error" ? "Échec" : "En cours"}</span>
+        <span>{new Date(r.startedAt).toLocaleString("fr-FR")} · {SOURCE[r.source]} · version {r.revision}{r.endedAt ? " · " + duration(r.endedAt - r.startedAt) : ""}</span>
+      </button>
+      {open === r.id && <div className="wf-run-detail">
+        {r.error && <p role="alert">{r.error}</p>}
+        <StepLog run={r}/>
+        {r.result !== null && <><h4>Résultat</h4><pre>{r.result}</pre></>}
+      </div>}
+    </li>)}</ul>}
+    {last && last.revision !== revision && <p className="wf-http-note">La dernière exécution porte sur une version antérieure.</p>}
+  </section>;
+}

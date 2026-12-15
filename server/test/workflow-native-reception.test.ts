@@ -88,3 +88,38 @@ test("WF native: owner session, pinned activation, due slot, receipt, isolation 
  assert.equal((await call("a","PATCH",control,{enabled:true,expectedTarget:target})).status,409);
  assert.equal(routines.byId(routine.id)!.enabled,false);
 });
+test("WF webhook: a workflow started by its web address runs with the call's data as input, and logs each block",async()=>{
+ const bot=(await call("a","GET","/bots")).json.bots.find((b:any)=>b.kind==="agent");
+ const graph:WorkflowDraft={id:"hooked",ownerId:"ignored",version:1,status:"draft",nodes:[
+  {id:"start",kind:"trigger",label:"Entrée",config:{input:[{id:"sample",total:1}]}},
+  {id:"keep",kind:"action",label:"10 ou plus",config:{operation:{kind:"filter",test:{path:"/total",op:"gte",value:10}}}},
+  {id:"report",kind:"report",label:"Rapport"}
+ ],edges:[{id:"e1",source:"start",target:"keep"},{id:"e2",source:"keep",target:"report"}]};
+ assert.equal((await call("a","POST","/workflow-drafts",graph)).status,201);
+ const createUrl="/bots/"+bot.id+"/workflow-routine";
+ assert.equal((await call("a","POST",createUrl,{name:"WF hook",trigger:"event",event:"not.an.event",target:"hooked@1"})).status,400);
+ const binding=await call("a","POST",createUrl,{name:"WF hook",trigger:"webhook",target:"hooked@1"});
+ assert.equal(binding.status,201,JSON.stringify(binding.json));
+ assert.match(binding.json.hookUrl,/\/api\/hooks\/[A-Za-z0-9_-]+$/);
+ const routine=binding.json.routine;
+ const token=binding.json.hookUrl.split("/").pop();
+ // Paused until the owner turns it on: the address answers like an unknown hook.
+ const paused=await api.request("/hooks/"+token,{method:"POST",headers:{"content-type":"application/json"},body:"[]"});
+ assert.equal(paused.status,404);
+ assert.equal((await call("a","PATCH","/routines/"+routine.id+"/automation/enabled",{enabled:true,expectedTarget:binding.json.automation.target})).status,200);
+ const hit=await api.request("/hooks/"+token,{method:"POST",headers:{"content-type":"application/json","x-request-id":"wf-1"},body:JSON.stringify([{id:"A",total:3},{id:"B",total:30}])});
+ assert.equal(hit.status,200,await hit.text());
+ const done=await waitForDone(routine.id);
+ assert.match(done.note,/^Workflow run wrun_/);
+ const list=await call("a","GET","/workflow-drafts/hooked/runs");
+ assert.equal(list.json.runs.length,1);
+ const run=list.json.runs[0];
+ assert.equal(run.source,"webhook");assert.equal(run.status,"ok");
+ assert.deepEqual(JSON.parse(run.result),[{id:"B",total:30}]);
+ assert.equal(run.steps.length,3);
+ assert.equal((await call("b","GET","/workflow-drafts/hooked/runs")).status,404);
+ // An event start creates the routine and its event trigger together.
+ const ev=await call("a","POST",createUrl,{name:"WF event",trigger:"event",event:"routine.run_failed",target:"hooked@1"});
+ assert.equal(ev.status,201,JSON.stringify(ev.json));
+ assert.ok(ev.json.triggerId);assert.equal(ev.json.hookUrl,null);
+});
