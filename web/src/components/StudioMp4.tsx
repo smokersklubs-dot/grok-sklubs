@@ -106,9 +106,9 @@ export function StudioMp4({
   };
   return (
     <div className="studio-mp4">
-      {canNarrate && <details className="studio-export-options">
+      <details className="studio-export-options">
         <summary>{tr("studio.exportOptions")}</summary>
-        <label><input
+        {canNarrate && <label><input
           type="checkbox"
           checked={voice}
           disabled={busy}
@@ -119,11 +119,11 @@ export function StudioMp4({
           }}
         />{" "}
         {tr("studio.narrateCaptions")}
-        </label>
-      </details>}
-      <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
-        {tr("studio.markersCsv")}
-      </a>
+        </label>}
+        <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
+          {tr("studio.markersCsv")}
+        </a>
+      </details>
       {phone && job && (job.state === "working" || job.state === "queued") ? (
         <button type="button" className="btn btn-small studio-mp4-cancel is-phone" aria-label={tr("studio.export.stopLong")}
           title={tr("studio.export.stopLong")} onClick={() => void cancel()}>
