@@ -115,6 +115,10 @@ test("clone create/delete round-trip and studio take with a Pocket voice", async
   form.set("audio", new File([Buffer.from("RIFFfake-audio-bytes")], "voice.wav", { type: "audio/wav" }));
   form.set("name", "Ma voix");
   form.set("language", "fr");
+  const refused = await call("POST", "/voice/pocket/clones", owner, undefined, form);
+  assert.equal(refused.status, 400, "no clone without the consent attestation");
+  assert.ok(!seen.some((s) => s.url === "/v1/voices/clone"), "nothing reached the engine without consent");
+  form.set("consent", "true");
   const created = await call("POST", "/voice/pocket/clones", owner, undefined, form);
   assert.equal(created.status, 200, created.text);
   assert.equal(created.json.voiceId, "clone:0123456789abcdef");
@@ -122,8 +126,12 @@ test("clone create/delete round-trip and studio take with a Pocket voice", async
   assert.ok(post.body.includes("RIFFfake-audio-bytes"));
   assert.ok(post.body.toString().includes(ownerTag));
 
+  const pick = await call("PUT", `/bots/${bot.id}/voice/choice`, owner, { provider: "pocket", voiceId: "clone:0123456789abcdef", name: "Ma voix" });
+  assert.equal(pick.status, 200, pick.text);
   const removed = await call("DELETE", "/voice/pocket/clones/0123456789abcdef", owner);
   assert.equal(removed.status, 200, removed.text);
+  assert.equal(removed.json.clearedBotChoices, 1, "the bot that spoke with the deleted clone is released");
+  assert.equal((await call("GET", `/bots/${bot.id}/voice/choice`, owner)).json.choice, null);
 
   const take = await call("POST", `/bots/${bot.id}/voice/studio-take`, owner, { text: "Bonjour le studio", voice: "fr:estelle", provider: "pocket" });
   assert.equal(take.status, 200, take.text);

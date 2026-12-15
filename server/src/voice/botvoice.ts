@@ -37,4 +37,8 @@ export const botVoices = {
     );
     return botVoices.get(botId);
   },
+  /** After a clone is deleted: the account's bots that spoke with it fall back to their automatic voice. Returns how many. */
+  forgetClone(userId: string, provider: "omnivoice" | "pocket", voiceId: string): number {
+    return Number(q.run("DELETE FROM bot_voices WHERE provider = ? AND voice_id = ? AND bot_id IN (SELECT id FROM bots WHERE user_id = ?)", provider, voiceId, userId).changes ?? 0);
+  },
 };

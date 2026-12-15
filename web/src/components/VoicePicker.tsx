@@ -83,6 +83,10 @@ const TX = {
     noPocket: "Pocket TTS n'est pas installé sur ce serveur (voir le guide d'installation, service « pocket »).",
     rightsPocket: "Voix Pocket TTS servies par ton propre serveur : rien ne sort. Chaque voix du catalogue garde sa licence (fiche Hugging Face de la voix) ; un clone n'est créé que depuis un échantillon que tu fournis toi-même.",
     providerPocket: "Pocket TTS (auto-hébergé, gratuit)",
+    cloneConsent: "Je confirme que c'est ma propre voix, ou que la personne m'a donné son accord écrit pour la cloner.",
+    cloneDelete: "Supprimer le clone",
+    cloneDeleteConfirm: "Confirmer la suppression",
+    cloneDeleteCancel: "Annuler",
     rightsPiper: "Voix Piper libres (licences CC BY / CC BY-SA, usage commercial permis), servies par ton propre serveur : rien ne sort, rien n'est payé.",
     noPiper: "Les voix gratuites (Piper) ne tournent pas sur ce serveur pour l'instant.",
     autoVoice: "Voix : {name}",
@@ -183,6 +187,10 @@ const TX = {
     noPocket: "Pocket TTS is not installed on this server (see the installation guide, \"pocket\" service).",
     rightsPocket: "Pocket TTS voices served by your own server: nothing leaves it. Each catalog voice keeps its licence (its Hugging Face card); a clone is only made from a sample you provide yourself.",
     providerPocket: "Pocket TTS (self-hosted, free)",
+    cloneConsent: "I confirm this is my own voice, or that the person gave me their written consent to clone it.",
+    cloneDelete: "Delete clone",
+    cloneDeleteConfirm: "Confirm deletion",
+    cloneDeleteCancel: "Cancel",
     rightsPiper: "Free Piper voices (CC BY / CC BY-SA licences, commercial use allowed), served by your own server: nothing leaves it, nothing is paid.",
     noPiper: "The free voices (Piper) are not running on this server yet.",
     autoVoice: "Voice: {name}",
@@ -230,6 +238,32 @@ const LANGS = ["fr", "en", "es", "de", "it", "pt", "ja", "zh", "ko", "ar", "hi",
 interface ChoiceInfo { choice: BotVoiceChoice | null; account: { provider: string; voice: string }; fish: { hasKey: boolean }; kokoro: { available: boolean }; omnivoice?: { available: boolean }; pocket?: { available: boolean }; piper?: { available: boolean }; current?: BotVoiceRow; status: VoiceStatus }
 export type VoiceProvider = "fish" | "kokoro" | "piper" | "omnivoice" | "pocket";
 export const providerName = (p: string) => (p === "fish" ? "Fish Audio" : p === "kokoro" ? "Kokoro" : p === "piper" ? "Piper" : p === "omnivoice" ? "OmniVoice" : p === "pocket" ? "Pocket TTS" : p);
+
+/** App Store / Google Play rules and L30 (agent/consent.ts): a clone is only made once its owner attests consent. */
+function CloneConsent({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
+  const vt = useVT();
+  return <label className="check-row small"><input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{vt("cloneConsent")}</span></label>;
+}
+
+/** Deleting one of the account's own clones, in two steps; the server also releases the bots that spoke with it. */
+function CloneDelete({ engine, voice, onDeleted, onError }: { engine: "omnivoice" | "pocket"; voice: { id: string; name: string }; onDeleted: () => void; onError: (e: string) => void }) {
+  const vt = useVT();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    setBusy(true);
+    try { await api("DELETE", `/voice/${engine}/clones/${encodeURIComponent(voice.id.replace(/^clone:/, ""))}`); onDeleted(); }
+    catch (e) { onError(errText(e)); setConfirming(false); }
+    finally { setBusy(false); }
+  };
+  if (!confirming) return <button type="button" className="btn btn-small btn-ghost" aria-label={`${vt("cloneDelete")} — ${voice.name}`} onClick={() => setConfirming(true)}><Icon name="trash" size={12} /> {vt("cloneDelete")}</button>;
+  return (
+    <>
+      <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => void remove()}>{vt("cloneDeleteConfirm")}</button>
+      <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => setConfirming(false)}>{vt("cloneDeleteCancel")}</button>
+    </>
+  );
+}
 
 /** Plays the server-made sample of a voice (blob URL: the app's CSP allows blob: media). One at a time. */
 export function usePreview(botId: string) {
@@ -290,7 +324,7 @@ export function BotVoicePicker({ bot, onChanged }: { bot: Bot; onChanged?: () =>
       </div>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <ErrorNote onDismiss={preview.clearError}>{preview.error}</ErrorNote>
-      {open && <VoicePickerModal bot={bot} info={info} onClose={() => { preview.stop(); setOpen(false); }} onPick={(b) => void save(b)} />}
+      {open && <VoicePickerModal bot={bot} info={info} onClose={() => { preview.stop(); setOpen(false); }} onPick={(b) => void save(b)} onRefresh={() => { load(); onChanged?.(); }} />}
     </div>
   );
 }
@@ -299,20 +333,21 @@ export function BotVoicePicker({ bot, onChanged }: { bot: Bot; onChanged?: () =>
 export function BotVoiceChangeModal({ bot, onClose, onSaved }: { bot: Bot; onClose: () => void; onSaved: () => void }) {
   const [info, setInfo] = useState<ChoiceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { void api<ChoiceInfo>("GET", `/bots/${bot.id}/voice/choice`).then(setInfo, (e) => setError(errText(e))); }, [bot.id]);
+  const load = useCallback(() => { void api<ChoiceInfo>("GET", `/bots/${bot.id}/voice/choice`).then(setInfo, (e) => setError(errText(e))); }, [bot.id]);
+  useEffect(load, [load]);
   if (!info) return error ? <Modal title={bot.name} onClose={onClose}><div className="modal-body"><ErrorNote>{error}</ErrorNote></div></Modal> : null;
   const save = async (body: Record<string, unknown>) => {
     try { await api("PUT", `/bots/${bot.id}/voice/choice`, body); onSaved(); onClose(); } catch (e) { setError(errText(e)); }
   };
   return (
     <>
-      <VoicePickerModal bot={bot} info={info} onClose={onClose} onPick={(b) => void save(b)} />
+      <VoicePickerModal bot={bot} info={info} onClose={onClose} onPick={(b) => void save(b)} onRefresh={() => { load(); onSaved(); }} />
       {error && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
     </>
   );
 }
 
-function VoicePickerModal({ bot, info, onClose, onPick }: { bot: Bot; info: ChoiceInfo; onClose: () => void; onPick: (body: Record<string, unknown>) => void }) {
+function VoicePickerModal({ bot, info, onClose, onPick, onRefresh }: { bot: Bot; info: ChoiceInfo; onClose: () => void; onPick: (body: Record<string, unknown>) => void; onRefresh?: () => void }) {
   const vt = useVT();
   const [tab, setTab] = useState<VoiceProvider>(info.choice?.provider ?? (info.piper?.available ? "piper" : info.fish.hasKey || !info.kokoro.available ? "fish" : "kokoro"));
   const preview = usePreview(bot.id);
@@ -328,8 +363,8 @@ function VoicePickerModal({ bot, info, onClose, onPick }: { bot: Bot; info: Choi
         {tab === "fish"
           ? <FishTab bot={bot} info={info} botLang={botLang} preview={preview} onPick={onPick} />
           : tab === "piper" ? <PiperTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
-          : tab === "omnivoice" ? <OmniVoiceTab info={info} preview={preview} onPick={onPick} />
-          : tab === "pocket" ? <PocketTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
+          : tab === "omnivoice" ? <OmniVoiceTab info={info} preview={preview} onPick={onPick} onRefresh={onRefresh} />
+          : tab === "pocket" ? <PocketTab info={info} botLang={botLang} preview={preview} onPick={onPick} onRefresh={onRefresh} />
           : <KokoroTab info={info} botLang={botLang} preview={preview} onPick={onPick} />}
         <ErrorNote onDismiss={preview.clearError}>{preview.error}</ErrorNote>
       </div>
@@ -534,7 +569,7 @@ function KokoroTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
   );
 }
 
-function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Preview; onPick: (b: Record<string, unknown>) => void }) {
+function OmniVoiceTab({ info, preview, onPick, onRefresh }: { info: ChoiceInfo; preview: Preview; onPick: (b: Record<string, unknown>) => void; onRefresh?: () => void }) {
   const vt = useVT();
   const [voices, setVoices] = useState<OmniVoiceVoice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -543,21 +578,24 @@ function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Pr
   const [cloneText, setCloneText] = useState("");
   const [cloneFile, setCloneFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
   const load = useCallback(() => { if (info.omnivoice?.available) void api<{ voices: OmniVoiceVoice[] }>("GET", "/voice/omnivoice/voices").then((r) => setVoices(r.voices), (e) => setError(errText(e))); }, [info.omnivoice?.available]);
   useEffect(load, [load]);
   if (!info.omnivoice?.available) return <div className="voice-empty"><p>{vt("noOmniVoice")}</p></div>;
   const chosen = info.choice?.provider === "omnivoice" ? info.choice.voiceId : "";
   const createClone = async () => {
-    if (!cloneFile || creating) return;
+    if (!cloneFile || !consent || creating) return;
     setCreating(true); setError(null);
     try {
       const form = new FormData();
       form.set("audio", cloneFile);
+      form.set("consent", "true");
       form.set("name", cloneName.trim() || "Clone");
       if (cloneText.trim()) form.set("text", cloneText.trim());
       const res = await fetch("/api/voice/omnivoice/clones", { method: "POST", credentials: "same-origin", body: form });
       if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? `HTTP ${res.status}`); }
-      setCloneFile(null); setCloneName(""); setCloneText("");
+      setCloneFile(null); setCloneName(""); setCloneText(""); setConsent(false); setFileKey((k) => k + 1);
       load();
     } catch (e) { setError(errText(e)); }
     finally { setCreating(false); }
@@ -584,6 +622,7 @@ function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Pr
               <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen} onClick={() => onPick({ provider: "omnivoice", voiceId: v.id, name: v.name, author: v.kind === "clone" ? "OmniVoice clone" : "OmniVoice", language: v.language })}>
                 {vt(v.id === chosen ? "chosen" : "choose")}
               </button>
+              {v.kind === "clone" && <CloneDelete engine="omnivoice" voice={v} onError={setError} onDeleted={() => { load(); if (v.id === chosen) onRefresh?.(); }} />}
             </div>
           </li>
         ))}
@@ -592,11 +631,12 @@ function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Pr
         <label className="field-label" htmlFor="omni-clone">{vt("omniCreateTitle")}</label>
         <p className="muted small">{vt("omniCreateHint")}</p>
         <div className="row-gap">
-          <input id="omni-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
+          <input key={fileKey} id="omni-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
           <input className="input input-small" value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={vt("omniNamePh")} disabled={creating} autoComplete="off" />
           <input className="input input-small" value={cloneText} onChange={(e) => setCloneText(e.target.value)} placeholder={vt("omniTextPh")} disabled={creating} autoComplete="off" />
-          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
+          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || !consent || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
         </div>
+        <CloneConsent checked={consent} disabled={creating} onChange={setConsent} />
       </div>
       <div className="voice-paste">
         <label className="field-label" htmlFor="omni-design">{vt("omniPasteDesign")}</label>
@@ -610,7 +650,7 @@ function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Pr
   );
 }
 
-function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLang: string; preview: Preview; onPick: (b: Record<string, unknown>) => void }) {
+function PocketTab({ info, botLang, preview, onPick, onRefresh }: { info: ChoiceInfo; botLang: string; preview: Preview; onPick: (b: Record<string, unknown>) => void; onRefresh?: () => void }) {
   const vt = useVT();
   const [voices, setVoices] = useState<PocketVoice[] | null>(null);
   const [lang, setLang] = useState(botLang);
@@ -618,6 +658,8 @@ function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
   const [cloneName, setCloneName] = useState("");
   const [cloneFile, setCloneFile] = useState<File | null>(null);
   const [creating, setCreating] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [fileKey, setFileKey] = useState(0);
   const load = useCallback(() => { if (info.pocket?.available) void api<{ voices: PocketVoice[] }>("GET", "/voice/pocket/voices").then((r) => setVoices(r.voices), (e) => setError(errText(e))); }, [info.pocket?.available]);
   useEffect(load, [load]);
   if (!info.pocket?.available) return <div className="voice-empty"><p>{vt("noPocket")}</p></div>;
@@ -625,16 +667,17 @@ function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
   const shown = (voices ?? []).filter((v) => !lang || v.language.toLowerCase().startsWith(lang));
   const chosen = info.choice?.provider === "pocket" ? info.choice.voiceId : "";
   const createClone = async () => {
-    if (!cloneFile || creating) return;
+    if (!cloneFile || !consent || creating) return;
     setCreating(true); setError(null);
     try {
       const form = new FormData();
       form.set("audio", cloneFile);
+      form.set("consent", "true");
       form.set("name", cloneName.trim() || "Clone");
       form.set("language", lang || "fr");
       const res = await fetch("/api/voice/pocket/clones", { method: "POST", credentials: "same-origin", body: form });
       if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? `HTTP ${res.status}`); }
-      setCloneFile(null); setCloneName("");
+      setCloneFile(null); setCloneName(""); setConsent(false); setFileKey((k) => k + 1);
       load();
     } catch (e) { setError(errText(e)); }
     finally { setCreating(false); }
@@ -668,6 +711,7 @@ function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
               <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen} onClick={() => onPick({ provider: "pocket", voiceId: v.id, name: v.name, author: v.kind === "clone" ? "Pocket TTS clone" : "Pocket TTS", language: v.language })}>
                 {vt(v.id === chosen ? "chosen" : "choose")}
               </button>
+              {v.kind === "clone" && <CloneDelete engine="pocket" voice={v} onError={setError} onDeleted={() => { load(); if (v.id === chosen) onRefresh?.(); }} />}
             </div>
           </li>
         ))}
@@ -677,10 +721,11 @@ function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
         <label className="field-label" htmlFor="pocket-clone">{vt("omniCreateTitle")}</label>
         <p className="muted small">{vt("omniCreateHint")}</p>
         <div className="row-gap">
-          <input id="pocket-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
+          <input key={fileKey} id="pocket-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
           <input className="input input-small" value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={vt("omniNamePh")} disabled={creating} autoComplete="off" />
-          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
+          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || !consent || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
         </div>
+        <CloneConsent checked={consent} disabled={creating} onChange={setConsent} />
       </div>
     </>
   );

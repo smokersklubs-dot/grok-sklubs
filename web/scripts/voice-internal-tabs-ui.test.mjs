@@ -21,10 +21,11 @@ function wav(seconds) {
 }
 
 // Browser coverage of the voice picker's Pocket and OmniVoice tabs (VoicePicker.tsx) and of the account TTS card
-// (WorkspacesMailVoice.tsx). The server side (clone create/delete, owner isolation, guards) is covered by
-// server/test/voice-pocket.test.ts and server/test/voice-omnivoice.test.ts. The web UI has no consent checkbox and no
-// in-picker clone deletion, so neither is asserted here.
-test("voice picker internal tabs: Pocket clone/select/preview, unavailable OmniVoice gate and account secret isolation", {
+// (WorkspacesMailVoice.tsx): consent attestation before any clone, two-step clone deletion, choice, preview, the
+// unavailable-engine gate and account secret isolation. The server side (consent refusal, clone create/delete, bots
+// released after deletion, owner isolation, guards) is covered by server/test/voice-pocket.test.ts and
+// server/test/voice-omnivoice.test.ts.
+test("voice picker internal tabs: Pocket consent, clone/select/preview/delete, unavailable OmniVoice gate and account secret isolation", {
   skip: mustRun("SKLUBOT_REQUIRE_BROWSER", !chromium && "Playwright is not installed"), timeout: 120_000,
 }, async context => {
   const { createServer } = await import("vite");
@@ -73,7 +74,7 @@ test("voice picker internal tabs: Pocket clone/select/preview, unavailable OmniV
       } else if (path === "/api/voice/pocket/voices") body = { voices };
       else if (path === "/api/voice/pocket/clones" && method === "POST") {
         const form = await new Request("http://test.invalid", { method, headers: { "content-type": req.headers()["content-type"] }, body: req.postDataBuffer() }).formData();
-        assert.equal(form.get("name"), "Reference test"); assert.equal(form.get("language"), "fr");
+        assert.equal(form.get("consent"), "true"); assert.equal(form.get("name"), "Reference test"); assert.equal(form.get("language"), "fr");
         assert.equal(form.get("audio").size, wav(3).length);
         voices = [...voices, { id: "clone:2222222222222222", name: "Reference test", kind: "clone", gender: "", language: "fr" }];
         body = { clone: { id: "2222222222222222" }, voiceId: "clone:2222222222222222" };
@@ -107,12 +108,17 @@ test("voice picker internal tabs: Pocket clone/select/preview, unavailable OmniV
     assert(!calls.some(c => c.method === "POST"), "opening the picker never uploads or generates");
     await input.setInputFiles({ name: "reference.wav", mimeType: "audio/wav", buffer: wav(3) });
     await dialog.getByPlaceholder(language === "fr" ? "Nom du clone" : "Clone name", { exact: true }).fill("Reference test");
+    assert(await create.isDisabled(), "no clone before the consent attestation");
+    await dialog.getByRole("checkbox").check();
     await create.click();
     const card = dialog.locator("li.voice-item").filter({ hasText: "Reference test" });
     await card.waitFor();
     assert(await create.isDisabled(), "the reference is cleared after successful creation");
+    assert.equal(await input.inputValue(), "", "the file input is reset");
+    assert.equal(await dialog.getByRole("checkbox").isChecked(), false, "consent is asked again for the next clone");
     assert.deepEqual(await page.evaluate(`(${pageAudit.toString()})()`), [], label + ": named, accessible controls");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ": no horizontal overflow");
+    assert(await page.evaluate(() => { const b = document.querySelector(".modal-body"); return b.scrollWidth <= b.clientWidth; }), label + ": no horizontal overflow inside the picker");
     await card.getByRole("button", { name: language === "fr" ? "Choisir" : "Choose", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(writes.at(-1), { provider: "pocket", voiceId: "clone:2222222222222222", name: "Reference test", author: "Pocket TTS clone", language: "fr" });
@@ -125,6 +131,12 @@ test("voice picker internal tabs: Pocket clone/select/preview, unavailable OmniV
       page.waitForResponse(r => r.url().endsWith("/api/bots/ui-bot/voice/preview")),
       selected.getByRole("button", { name: language === "fr" ? "Écouter" : "Listen", exact: true }).click(),
     ]);
+    await selected.getByRole("button", { name: (language === "fr" ? "Supprimer le clone" : "Delete clone") + " — Reference test", exact: true }).click();
+    assert(!calls.some(c => c.method === "DELETE"), "deletion requires explicit confirmation");
+    await selected.getByRole("button", { name: language === "fr" ? "Confirmer la suppression" : "Confirm deletion", exact: true }).click();
+    await selected.waitFor({ state: "hidden" });
+    assert(calls.some(c => c.method === "DELETE" && c.path === "/api/voice/pocket/clones/2222222222222222"));
+    assert.equal(await dialog.locator("li.voice-item").filter({ hasText: "Reference initiale" }).getByRole("button", { name: (language === "fr" ? "Supprimer le clone" : "Delete clone") + " — Reference initiale", exact: true }).count(), 1, "each own clone can be deleted");
     await dialog.getByRole("tab", { name: language === "fr" ? "OmniVoice (gratuit)" : "OmniVoice (free)", exact: true }).click();
     await dialog.getByText(language === "fr" ? /^OmniVoice n'est pas installé sur ce serveur/ : /^OmniVoice is not installed on this server/).waitFor();
     assert.equal(await dialog.locator('input[type="file"]').count(), 0);
