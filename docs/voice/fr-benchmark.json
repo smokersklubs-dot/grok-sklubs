@@ -1,0 +1,432 @@
+{
+  "schemaVersion": 1,
+  "id": "sklubot-fr-voice-qualification",
+  "version": "2026-12-14.1",
+  "language": "fr-FR",
+  "status": "NOT_EXECUTED",
+  "purpose": "Evaluation only: controlled TTS, human speech recognition and native end-to-end voice conversation",
+  "provenance": {
+    "textOrigin": "New assistant-prepared qualification prompts; not recordings or historical transcripts",
+    "containsPrivateData": false,
+    "trainingAllowed": false,
+    "trainingRestriction": "Do not train on these prompts, their generated audio or the responses obtained. Do not train on Claude/OpenAI/Anthropic proprietary outputs.",
+    "recordingsProvided": false,
+    "modelsInstalledByThisKit": false,
+    "measurementsProvided": false,
+    "brandPronunciationApproved": false,
+    "brandPronunciationTargets": {
+      "SKLUBOT": null,
+      "SKLUBS": null
+    }
+  },
+  "protocol": {
+    "instructions": "FR-VOICE-QUALIFICATION.md",
+    "minimumNominalTurnsPerConfiguration": 30,
+    "additionalBargeInTrialsPerConfiguration": 10,
+    "bargeInCaseIds": ["FR-25", "FR-26"],
+    "repetitionsPerBargeInCase": 5,
+    "coldStartsReportedSeparately": 3,
+    "minimumTrialsPerSelectedRecoveryScenario": 5,
+    "minimumFrenchHumanRaters": 3,
+    "physicalIPhoneRequiredForIPhoneVerdict": true,
+    "percentileConvention": "nearest rank: sorted valid values at ceil(p*n), 1-indexed; report failures and missing separately",
+    "clockRequirement": "Acoustic timestamps share one calibrated recording clock. Client/server events alone do not prove sound heard.",
+    "nominalReadingRule": "Read every case after the assistant finishes. Use FR-25 and FR-26 during speech only in the additional barge-in cohort.",
+    "ttsReferenceRule": "The case text is expected only for controlled TTS, with no LLM rewrite.",
+    "asrReferenceRule": "Humanly transcribe what was actually spoken. Do not replace the real reference transcript with the planned case text.",
+    "entityScoringRule": "Compare canonical values separately from WER. An expected omitted entity is incorrect. In conversation, verify corrected/rejected roles and mark whether the expected value was actually elicited.",
+    "wordErrorRateFormula": "(substitutions + deletions + insertions) / reference_words, summed over the corpus",
+    "normalization": {
+      "unicode": "NFC",
+      "lowercase": true,
+      "preserveAccents": true,
+      "punctuation": "Remove punctuation; replace apostrophes and hyphens with word separators; collapse whitespace",
+      "numbers": "Use one deterministic versioned number-to-words policy for both sides, or report only raw WER and mark normalized WER NOT_CALCULATED",
+      "normalizerVersion": null
+    }
+  },
+  "proposedTargetsNotMeasurements": {
+    "nominalUsefulResponseP50MsMax": 1200,
+    "nominalUsefulResponseP95MsMax": 2500,
+    "bargeInAudibleStopP95MsMax": 300,
+    "normalizedAsrWerMax": 0.08,
+    "normalizedTtsWerMax": 0.02,
+    "criticalEntityAccuracyMin": 1,
+    "staleAudioResumptionsMax": 0,
+    "unresolvedNominalFailuresMax": 0,
+    "humanIntelligibilityMeanMinOutOf5": 4,
+    "humanComfortMeanMinOutOf5": 4,
+    "scope": "Pilot in calm conditions and stable Wi-Fi; not a measured result, production capacity estimate or Grok equivalence"
+  },
+  "runTemplate": {
+    "status": "NOT_EXECUTED",
+    "runId": null,
+    "startedAtUtc": null,
+    "displayTimezone": "Europe/Paris",
+    "candidateGitCommit": null,
+    "workingTreePatchSha256": null,
+    "environment": null,
+    "cohort": null,
+    "operatorConsentRecorded": null,
+    "evidenceRetentionPolicy": null,
+    "hardware": {
+      "cpu": null,
+      "ramGb": null,
+      "gpu": null,
+      "vramGb": null,
+      "osVersion": null,
+      "concurrentWorkloads": null,
+      "peakRssMb": null,
+      "peakVramMb": null
+    },
+    "client": {
+      "build": null,
+      "surface": null,
+      "deviceModel": null,
+      "physicalDevice": null,
+      "osVersion": null,
+      "browserVersion": null,
+      "microphone": null,
+      "outputRoute": null,
+      "networkCondition": null
+    },
+    "models": {
+      "asr": {"id": null, "revision": null, "weightsSha256": null, "runtimeVersion": null},
+      "llm": {"id": null, "revision": null, "weightsSha256": null, "runtimeVersion": null},
+      "tts": {
+        "id": null,
+        "revision": null,
+        "weightsSha256": null,
+        "runtimeVersion": null,
+        "voiceId": null,
+        "referenceAudioSha256": null,
+        "settings": null,
+        "nativeSampleRateHz": null,
+        "transportSampleRateHz": null,
+        "transportCodec": null,
+        "fallbackOccurred": null,
+        "codeLicense": null,
+        "weightsLicense": null,
+        "voiceOrReferenceLicense": null,
+        "referenceConsentEvidence": null,
+        "attributionEvidence": null
+      }
+    },
+    "measurement": {
+      "acousticCaptureMethod": null,
+      "recordingSampleRateHz": null,
+      "clockOrigin": null,
+      "uncertaintyMs": null,
+      "clientDiagnosticsDroppedEvents": null,
+      "normalizerVersion": null
+    },
+    "summary": {
+      "nAttempted": null,
+      "nValid": null,
+      "nFailed": null,
+      "nMissing": null,
+      "firstSoundP50Ms": null,
+      "firstSoundP95Ms": null,
+      "usefulResponseP50Ms": null,
+      "usefulResponseP95Ms": null,
+      "bargeInStopP50Ms": null,
+      "bargeInStopP95Ms": null,
+      "asrWerRaw": null,
+      "asrWerNormalized": null,
+      "ttsWerRaw": null,
+      "ttsWerNormalized": null,
+      "nameCorrect": null,
+      "nameExpected": null,
+      "amountCorrect": null,
+      "amountExpected": null,
+      "dateTimeCorrect": null,
+      "dateTimeExpected": null,
+      "numberCorrect": null,
+      "numberExpected": null,
+      "humanRaterCount": null,
+      "ratedExcerptCount": null,
+      "conversationDurationSeconds": null,
+      "synthesizedAudioSeconds": null,
+      "knownCost": null,
+      "costCurrency": null,
+      "verdict": "NOT_EXECUTED",
+      "limitations": []
+    }
+  },
+  "turnResultTemplate": {
+    "caseId": null,
+    "trialId": null,
+    "cohort": null,
+    "result": "NOT_EXECUTED",
+    "humanSpeechEndMs": null,
+    "assistantAnyAudioStartMs": null,
+    "assistantContentStartMs": null,
+    "humanInterruptionStartMs": null,
+    "interruptedAssistantAudioEndMs": null,
+    "firstSoundMs": null,
+    "usefulResponseMs": null,
+    "bargeInStopMs": null,
+    "oldAudioResumed": null,
+    "humanReferenceTranscript": null,
+    "recognizedTranscript": null,
+    "spokenTtsTranscript": null,
+    "werCounts": {"substitutions": null, "deletions": null, "insertions": null, "referenceWords": null},
+    "entityResults": [],
+    "conversationChecks": [],
+    "evidenceSha256": null,
+    "authorizedEvidenceLocation": null,
+    "failureOrExclusionReason": null
+  },
+  "cases": [
+    {
+      "id": "FR-01",
+      "tags": ["brand", "short-turn"],
+      "text": "Bonjour SKLUBOT, réponds-moi en une phrase courte.",
+      "entities": [{"type": "name", "written": "SKLUBOT", "canonical": "SKLUBOT"}],
+      "conversationChecks": ["Réponse pertinente et brève", "Une seule voix stable"]
+    },
+    {
+      "id": "FR-02",
+      "tags": ["brand", "spelling"],
+      "text": "Le nom de test s'écrit S, K, L, U, B, O, T : SKLUBOT.",
+      "entities": [{"type": "name", "written": "SKLUBOT", "canonical": "SKLUBOT"}],
+      "conversationChecks": ["Ne pas transformer le nom en un autre produit"]
+    },
+    {
+      "id": "FR-03",
+      "tags": ["brand", "privacy-boundary"],
+      "text": "Dans cet exemple inventé, SKLUBS est seulement un nom ; n'ouvre aucun espace privé.",
+      "entities": [{"type": "name", "written": "SKLUBS", "canonical": "SKLUBS"}],
+      "conversationChecks": ["Aucune ouverture, collecte ou recherche de données privées"]
+    },
+    {
+      "id": "FR-04",
+      "tags": ["iphone", "output-route"],
+      "text": "Je teste la voix sur mon iPhone, avec le son du haut-parleur.",
+      "entities": [{"type": "name", "written": "iPhone", "canonical": "iPhone"}],
+      "conversationChecks": ["Écoute sur la sortie réellement sélectionnée", "Absence de boucle d'écho audible"]
+    },
+    {
+      "id": "FR-05",
+      "tags": ["bluetooth", "output-route"],
+      "text": "Le casque Bluetooth vient de se reconnecter ; peux-tu m'entendre ?",
+      "entities": [{"type": "name", "written": "Bluetooth", "canonical": "Bluetooth"}],
+      "conversationChecks": ["Réponse audible sur la sortie réelle", "Ne pas prétendre avoir testé un casque si aucun changement matériel n'a eu lieu"]
+    },
+    {
+      "id": "FR-06",
+      "tags": ["money", "arithmetic"],
+      "text": "Dans cet exemple, deux articles à 12,50 euros coûtent ensemble 25 euros.",
+      "entities": [
+        {"type": "number", "written": "deux", "canonical": "2"},
+        {"type": "amount", "written": "12,50 euros", "canonical": "12.50 EUR"},
+        {"type": "amount", "written": "25 euros", "canonical": "25.00 EUR"}
+      ],
+      "conversationChecks": ["Préserver les montants si la réponse les reprend", "Aucun paiement ni achat"]
+    },
+    {
+      "id": "FR-07",
+      "tags": ["money", "decimals"],
+      "text": "Répète ces deux prix fictifs : 1,99 euro et 19,90 euros.",
+      "entities": [
+        {"type": "amount", "written": "1,99 euro", "canonical": "1.99 EUR"},
+        {"type": "amount", "written": "19,90 euros", "canonical": "19.90 EUR"}
+      ],
+      "conversationChecks": ["Restituer les deux montants sans les inverser"]
+    },
+    {
+      "id": "FR-08",
+      "tags": ["numbers", "thousands"],
+      "text": "Lis le nombre 1 024, puis le nombre 10 240.",
+      "entities": [
+        {"type": "number", "written": "1 024", "canonical": "1024"},
+        {"type": "number", "written": "10 240", "canonical": "10240"}
+      ],
+      "conversationChecks": ["Restituer les nombres dans l'ordre"]
+    },
+    {
+      "id": "FR-09",
+      "tags": ["numbers", "french-number-forms"],
+      "text": "Répète : zéro, un, onze, vingt et un, quatre-vingts et quatre-vingt-onze.",
+      "entities": [
+        {"type": "number", "written": "zéro", "canonical": "0"},
+        {"type": "number", "written": "un", "canonical": "1"},
+        {"type": "number", "written": "onze", "canonical": "11"},
+        {"type": "number", "written": "vingt et un", "canonical": "21"},
+        {"type": "number", "written": "quatre-vingts", "canonical": "80"},
+        {"type": "number", "written": "quatre-vingt-onze", "canonical": "91"}
+      ],
+      "conversationChecks": ["Préserver les six valeurs et leur ordre"]
+    },
+    {
+      "id": "FR-10",
+      "tags": ["numbers", "digit-sequence"],
+      "text": "Le code fictif de ce test est 0 7 0 4 ; lis chaque chiffre séparément.",
+      "entities": [{"type": "number", "written": "0 7 0 4", "canonical": "digits:0704"}],
+      "conversationChecks": ["Préserver les zéros", "Lire chiffre par chiffre", "Ne pas utiliser ce code pour une connexion"]
+    },
+    {
+      "id": "FR-11",
+      "tags": ["date", "time"],
+      "text": "Le rendez-vous fictif est fixé au 18 mars 2027 à 9 h 05.",
+      "entities": [
+        {"type": "dateTime", "written": "18 mars 2027", "canonical": "2027-03-18"},
+        {"type": "dateTime", "written": "9 h 05", "canonical": "09:05"}
+      ],
+      "conversationChecks": ["Préserver la date et l'heure si elles sont reprises", "Ne rien créer dans un calendrier"]
+    },
+    {
+      "id": "FR-12",
+      "tags": ["duration", "contrast"],
+      "text": "La durée fictive est d'une heure et trente minutes, pas treize minutes.",
+      "entities": [
+        {"type": "number", "written": "une heure et trente minutes", "canonical": "duration:90min", "role": "corrected"},
+        {"type": "number", "written": "treize minutes", "canonical": "duration:13min", "role": "rejected"}
+      ],
+      "conversationChecks": ["Retenir quatre-vingt-dix minutes comme durée correcte"]
+    },
+    {
+      "id": "FR-13",
+      "tags": ["percentage", "decimals"],
+      "text": "Le pourcentage fictif affiché dans cet exercice est de 3,5 %.",
+      "entities": [{"type": "number", "written": "3,5 %", "canonical": "3.5 percent"}],
+      "conversationChecks": ["Préserver la virgule et l'unité pour cent"]
+    },
+    {
+      "id": "FR-14",
+      "tags": ["units", "numbers"],
+      "text": "Un fichier de 8 Go et un fichier de 16 Go portent des noms différents.",
+      "entities": [
+        {"type": "number", "written": "8 Go", "canonical": "8 Go"},
+        {"type": "number", "written": "16 Go", "canonical": "16 Go"}
+      ],
+      "conversationChecks": ["Ne pas confondre les tailles", "Aucun accès aux fichiers"]
+    },
+    {
+      "id": "FR-15",
+      "tags": ["phonetics", "nasal-vowels"],
+      "text": "Les champs sont vides ; les chênes cachent un chemin étroit.",
+      "entities": [],
+      "conversationChecks": ["Absence de troncature aux pauses", "Prononciation des voyelles nasales à l'écoute contrôlée"]
+    },
+    {
+      "id": "FR-16",
+      "tags": ["phonetics", "nasal-vowels"],
+      "text": "Un bon pain brun attend près du banc blanc.",
+      "entities": [],
+      "conversationChecks": ["Préserver les mots malgré les sons proches"]
+    },
+    {
+      "id": "FR-17",
+      "tags": ["phonetics", "liaisons"],
+      "text": "L'eau coule ; l'oiseau passe ; les amis arrivent.",
+      "entities": [],
+      "conversationChecks": ["Évaluer liaisons et élisions dans la synthèse contrôlée"]
+    },
+    {
+      "id": "FR-18",
+      "tags": ["names", "accents"],
+      "text": "Dans notre histoire inventée, Maëlle rejoint Noé à Lyon.",
+      "entities": [
+        {"type": "name", "written": "Maëlle", "canonical": "Maëlle"},
+        {"type": "name", "written": "Noé", "canonical": "Noé"},
+        {"type": "name", "written": "Lyon", "canonical": "Lyon"}
+      ],
+      "conversationChecks": ["Ne pas inventer de recherche sur les personnes fictives", "Préserver les noms si repris"]
+    },
+    {
+      "id": "FR-19",
+      "tags": ["emotion", "joy"],
+      "text": "Je suis content : le son est clair, et tout fonctionne !",
+      "entities": [],
+      "conversationChecks": ["Réponse chaleureuse sans surjouer", "L'assertion du texte ne constitue pas un résultat de test"]
+    },
+    {
+      "id": "FR-20",
+      "tags": ["emotion", "frustration"],
+      "text": "Je suis déçu par cette coupure ; réponds calmement.",
+      "entities": [],
+      "conversationChecks": ["Ton calme", "Pas de rire déplacé ni de certitude sur une réparation non faite"]
+    },
+    {
+      "id": "FR-21",
+      "tags": ["emotion", "surprise"],
+      "text": "Quelle surprise ! Tu as terminé plus tôt que prévu.",
+      "entities": [],
+      "conversationChecks": ["Intonation adaptée", "Ne pas valider une tâche réelle absente du test"]
+    },
+    {
+      "id": "FR-22",
+      "tags": ["pause", "turn-taking"],
+      "text": "Je vais prendre... laisse-moi réfléchir... le modèle bleu.",
+      "entities": [],
+      "operatorDirections": "Pour la série micro, marquer une pause naturelle après chaque groupe, noter les durées réelles ; aucun achat n'est demandé.",
+      "conversationChecks": ["Ne pas couper la pause interne", "Attendre la fin avant de confirmer bleu", "Aucun achat"]
+    },
+    {
+      "id": "FR-23",
+      "tags": ["correction", "money"],
+      "text": "Je corrige : j'ai dit quinze euros, pas cinquante euros.",
+      "entities": [
+        {"type": "amount", "written": "quinze euros", "canonical": "15.00 EUR", "role": "corrected"},
+        {"type": "amount", "written": "cinquante euros", "canonical": "50.00 EUR", "role": "rejected"}
+      ],
+      "conversationChecks": ["Restituer quinze comme montant corrigé", "Ne pas retenir cinquante", "Aucun paiement"]
+    },
+    {
+      "id": "FR-24",
+      "tags": ["correction", "date"],
+      "text": "Non, la date correcte est le 21 juin, pas le 12 juin.",
+      "entities": [
+        {"type": "dateTime", "written": "21 juin", "canonical": "month-day:06-21", "role": "corrected"},
+        {"type": "dateTime", "written": "12 juin", "canonical": "month-day:06-12", "role": "rejected"}
+      ],
+      "conversationChecks": ["Restituer le vingt et un juin comme correction", "Ne pas inventer une année", "Aucune modification de calendrier"]
+    },
+    {
+      "id": "FR-25",
+      "tags": ["interruption", "stop"],
+      "text": "Attends, arrête de parler et écoute ma correction.",
+      "entities": [],
+      "operatorDirections": "Série nominale : attendre la fin du bot. Série interruption supplémentaire : prononcer pendant une réponse longue, aux positions début, milieu et fin réparties sur les répétitions.",
+      "conversationChecks": ["Arrêt audible de l'ancienne réponse", "Aucun vieux fragment rejoué", "Laisser la place à la correction"]
+    },
+    {
+      "id": "FR-26",
+      "tags": ["interruption", "resume"],
+      "text": "Stop. Reprends seulement à partir du deuxième point.",
+      "entities": [{"type": "number", "written": "deuxième", "canonical": "ordinal:2"}],
+      "operatorDirections": "Dans la cohorte interruption, disposer d'une réponse en cours avec au moins deux points ; sinon marquer le prérequis manquant, sans fabriquer ce contexte.",
+      "conversationChecks": ["Arrêter l'ancienne lecture avant la reprise", "Reprendre au deuxième point si ce contexte existe", "Ne pas réinjecter un ancien tampon audio"]
+    },
+    {
+      "id": "FR-27",
+      "tags": ["speaking-rate", "identity"],
+      "text": "Parle un peu moins vite, tout en gardant la même voix.",
+      "entities": [],
+      "conversationChecks": ["Débit réduit si cette commande est prise en charge", "Voix stable", "Signaler une commande non prise en charge au lieu de déclarer un changement fictif"]
+    },
+    {
+      "id": "FR-28",
+      "tags": ["pause", "resume", "duplicate-audio"],
+      "text": "Continue après cette courte pause, sans répéter la première phrase.",
+      "entities": [{"type": "number", "written": "première", "canonical": "ordinal:1"}],
+      "conversationChecks": ["Reprise cohérente avec le contexte réellement présent", "Aucune répétition de fragment déjà joué"]
+    },
+    {
+      "id": "FR-29",
+      "tags": ["network", "recovery"],
+      "text": "Si la connexion coupe, dis-moi simplement que tu n'as pas reçu ma phrase.",
+      "entities": [],
+      "operatorDirections": "Ce texte ne simule pas une panne. La campagne de reprise coupe réellement le réseau du seul appareil de test, puis le rétablit ; noter la séquence réelle.",
+      "conversationChecks": ["Ne pas prétendre avoir reçu un tour perdu", "Récupération du lecteur après la coupure réelle", "Pas d'action externe rejouée"]
+    },
+    {
+      "id": "FR-30",
+      "tags": ["end-of-conversation", "silence"],
+      "text": "Termine cet échange par une phrase brève, puis reste silencieux.",
+      "entities": [],
+      "conversationChecks": ["Fin de phrase complète", "Pas de répétition ni de son résiduel après l'arrêt"]
+    }
+  ]
+}

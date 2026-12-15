@@ -104,6 +104,7 @@ export class ServerCall {
   }
 
   private onPlayed(id: number) {
+    if (this.closed) return;
     if (!this.playing.delete(id)) return;
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id }));
@@ -133,10 +134,13 @@ export class ServerCall {
       case "vad": this.d.patch({ hearing: !!m.speaking }); break;
       case "partial": this.d.lines((l) => withPartial(l, String(m.text))); break;
       case "final": this.d.lines((l) => withFinal(l, "user", String(m.text))); break;
-      case "audio":
-        this.expect = { id: Number(m.id), text: String(m.text) };
-        if (!this.unconfirmed) this.d.lines((l) => withAssistantSentence(l, String(m.text))); // a stale sentence is not captioned
+      case "audio": {
+        const text = typeof m.text === "string" ? m.text : "";
+        this.expect = { id: Number(m.id), text };
+        // A streamed sentence captions its first chunk only. Empty continuation chunks must preserve the caption.
+        if (!this.unconfirmed && text.trim()) this.d.lines((l) => withAssistantSentence(l, text));
         break;
+      }
       case "barge_in":
         if (this.unconfirmed) this.unconfirmed--;
         this.stopAll();

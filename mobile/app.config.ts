@@ -10,6 +10,9 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const variant = process.env.SKLUBOT_VARIANT === "store" ? "store" : "complet";
 const store = variant === "store";
+/** Native iPhone voice qualification only; cannot enter a store build before physical acceptance. */
+const IOS_VOICE_PREVIEW = process.env.SKLUBOT_IOS_VOICE_PREVIEW === "1";
+if (store && IOS_VOICE_PREVIEW) throw new Error("SKLUBOT_IOS_VOICE_PREVIEW is only available in non-store qualification builds.");
 /**
  * Store submission (docs/BOUTIQUES.md). The owner's account values come from the environment, never from this file:
  * - SKLUBOT_IOS_BUNDLE_ID / SKLUBOT_ANDROID_PACKAGE: the identifiers registered with Apple / Google (default fr.sklubot.app;
@@ -74,7 +77,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: !store,
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
-    ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true } } : {}),
+    infoPlist: {
+      ...(LIVE_ACTIVITY ? { NSSupportsLiveActivities: true } : {}),
+      // Explicit false also clears an earlier preview flag during incremental prebuild (Info.plist is merged).
+      SKLUBOTVoicePreview: IOS_VOICE_PREVIEW,
+    },
     ...(LIVE_ACTIVITY || NATIVE_APNS ? { entitlements: { "aps-environment": APS_ENV, ...(LIVE_ACTIVITY ? { "com.apple.security.application-groups": [`group.${IOS_BUNDLE_ID}.live`] } : {}) } } : {}),
     // L160: the app's privacy manifest (written to PrivacyInfo.xcprivacy at prebuild; https://docs.expo.dev/guides/apple-privacy/).
     // One source, store/privacy-manifest.json, also copied to store/PrivacyInfo.xcprivacy; `npm run store:check` keeps them
@@ -110,8 +117,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
-    // The microphone is for voice calls with a bot (modules/sklubot-voice, Android only), asked at the first call; not for
-    // videos. The text promises no call, so it stays true on iPhone, where no voice feature exists yet (STORE.md).
+    // Permission is requested when a voice call starts. iPhone calls remain disabled in store/default builds;
+    // the native module is exercised only with SKLUBOT_IOS_VOICE_PREVIEW in a non-store build.
     ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",

@@ -154,6 +154,11 @@ d'abord pour sa qualité, puis Piper ; détails, licences et mémoire : [VOIX.md
   Kokoro n'est que sur le réseau interne `sklubot_voice` (sans Internet, rien n'est téléchargé au démarrage), que seule
   l'application rejoint : il n'est ni publié, ni joignable par les ordinateurs des bots. Système de fichiers en
   lecture seule, aucun privilège. **Coolify** : rien à faire (pas de profil) ; ne lui donne pas de domaine.
+- **OmniVoice laboratoire** : code Apache-2.0, **poids CC-BY-NC non commerciaux**. Désactivé par défaut,
+  réservé aux essais non commerciaux explicitement configurés (`SKLUBOT_OMNIVOICE=1` et
+  `SKLUBOT_OMNIVOICE_NONCOMMERCIAL_LAB=1`). Secret requis, poids locaux en lecture seule, worker CPU,
+  WAV complet sans streaming, transcription de référence obligatoire. Le GPU n’est pas activé par ce conteneur.
+  Voir `docker/omnivoice/NOTICE.md`. Il n’est pas la base de l’offre vendue.
 - **OmniVoice** (texte → voix, gratuit, auto-hébergé, **en veille par défaut**) : clonage de voix zéro-shot
   (3–10 s d'échantillon → ta voix, 600+ langues) et conception de voix par description (« female, young adult,
   british accent »), via notre sidecar `docker/omnivoice/` (moteur [k2-fsa/OmniVoice](https://github.com/k2-fsa/OmniVoice),

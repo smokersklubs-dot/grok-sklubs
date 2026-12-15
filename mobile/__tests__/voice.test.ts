@@ -4,6 +4,7 @@ import { fromBase64, toBase64 } from "../src/lib/screen";
 import type { Thread } from "../src/state/reducers";
 import { DeviceCall, type DeviceCallDeps } from "../src/voice/deviceCall";
 import { ServerCall, type CallPatch, type ServerCallDeps, type WsLike } from "../src/voice/serverCall";
+import { voiceCallAvailable } from "../src/voice/availability";
 import { cutLast, handshakeStatus, reconnectDelay, recognitionLang, speakable, transcriptOf, withAssistantSentence, withFinal, withPartial, type CallLine } from "../src/voice/text";
 
 setLocale("fr");
@@ -56,6 +57,42 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it("keeps one caption while playing and acknowledging each streamed chunk", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "ready", stt: "local", tts: "local" });
+    for (const id of [1, 2, 3]) {
+      ws.msg({ type: "audio", id, text: id === 1 ? "Bonjour, comment vas-tu ?" : "", mime: "audio/wav", ms: 200 });
+      ws.msg(new Uint8Array([id]).buffer);
+    }
+    expect(s.getLines().map((line) => line.text)).toEqual(["Bonjour, comment vas-tu ?"]);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1, 2, 3]);
+    expect(ws.json().filter((m) => m.type === "played")).toEqual([]);
+    s.audio.done!(1);
+    s.audio.done!(2);
+    expect(s.state.speaking).toBe(true);
+    s.audio.done!(3);
+    expect(s.state.speaking).toBe(false);
+    expect(ws.json().filter((m) => m.type === "played").map((m) => m.id)).toEqual([1, 2, 3]);
+  });
+
+  it("ignores a native played callback already queued when the call closes", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "audio", id: 1, text: "Réponse", mime: "audio/wav", ms: 200 });
+    ws.msg(new Uint8Array([1]).buffer);
+    const latePlayed = s.audio.done!;
+    s.call.stop();
+    const stateAfterClose = { ...s.state };
+    latePlayed(1);
+    expect(ws.json().filter((m) => m.type === "played")).toEqual([]);
+    expect(s.state).toEqual(stateAfterClose);
+  });
+
   it("says hello at 16 kHz, streams the microphone, plays and acknowledges the replies", () => {
     const s = serverSetup();
     expect(s.call.start()).toBe(true);
@@ -215,6 +252,22 @@ describe("server voice call (same protocol as the web)", () => {
     expect(s.audio.pcm).toBeNull();
     ws.drop(1000);
     expect(s.failures).toEqual([]);
+  });
+});
+
+describe("native voice availability", () => {
+  it("preserves Android and refuses missing or unsupported platform modules", () => {
+    expect(voiceCallAvailable("android", {})).toBe(true);
+    expect(voiceCallAvailable("android", null)).toBe(false);
+    expect(voiceCallAvailable("web", { iosPreviewEnabled: true, requestMicrophonePermission() {} })).toBe(false);
+  });
+
+  it("requires both the native iOS qualification flag and its microphone adapter", () => {
+    expect(voiceCallAvailable("ios", {})).toBe(false);
+    expect(voiceCallAvailable("ios", { requestMicrophonePermission() {} })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: true })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: false, requestMicrophonePermission() {} })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: true, requestMicrophonePermission() {} })).toBe(true);
   });
 });
 

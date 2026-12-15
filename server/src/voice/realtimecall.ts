@@ -1,3 +1,4 @@
+import { voiceBudgetBlock } from "./budget.js";
 import { subscribe } from "../bus.js";
 import type { BotRecord, UserRecord } from "../store.js";
 import { isXaiModel, openUpstream, RealtimeBridge, realtimeKeyFor, realtimeStatus, recordRealtimeCost, XAI_MINUTE_USD, type Upstream } from "./realtime.js";
@@ -20,6 +21,7 @@ export function startRealtimeCall(o: {
   upstream?: Upstream;
 }): RealtimeCall | null {
   // Effective settings: the account's own choice, or the internal engine (operator Grok key, realtime.ts).
+  if (voiceBudgetBlock(o.bot.userId, o.bot.id)) return null;
   const s = realtimeStatus(o.bot.userId);
   const key = realtimeKeyFor(s.model, o.bot.userId);
   if (!key && !o.upstream) return null;

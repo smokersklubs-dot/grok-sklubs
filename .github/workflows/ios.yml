@@ -58,6 +58,7 @@ jobs:
           xcodebuild -version
           npm ci
           npm run store:check
+          node scripts/test-voice-ios-codec.mjs
           # Dynamic app.config.ts already declares the plugin; do not ask Expo to rewrite it.
           npm install --no-save --package-lock=false @bacons/apple-targets@5.0.0 sharp@0.35.5
           npx expo prebuild -p ios --clean --no-install

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "kind": "sklubot.voice-evaluation",
+  "benchmark": { "id": "sklubot-fr-voice-qualification", "version": "2026-12-14.1", "language": "fr-FR" },
+  "evaluationMode": "conversation",
+  "run": {
+    "runId": "fr-pilot-not-measured",
+    "status": "BLOCKED",
+    "startedAtUtc": null,
+    "candidateGitCommit": null,
+    "workingTreePatchSha256": null,
+    "environment": null,
+    "cohort": "nominal",
+    "hardware": {},
+    "client": {},
+    "models": { "asr": {}, "llm": {}, "tts": {} },
+    "measurement": { "basis": "unknown", "calibratedCommonClock": null },
+    "summary": { "knownCost": null, "costCurrency": null }
+  },
+  "turns": [{ "caseId": "FR-01", "trialId": "FR-01-1", "cohort": "nominal", "result": "BLOCKED", "failureOrExclusionReason": "Capture acoustique et voix personnelle non fournies" }]
+}

@@ -68,6 +68,8 @@ const VOICE_FR: Record<string, string> = {
   "Pocket TTS is not set up on this server.": "Pocket TTS n'est pas installé sur ce serveur.",
   "Pocket TTS is not available on this server.": "Pocket TTS n'est pas disponible sur ce serveur.",
   "Reference audio is too large (25 MB at most).": "L'audio de référence est trop volumineux (25 Mo maximum).",
+  "This voice is unavailable for this account.": "Cette voix n’est pas disponible pour ce compte.",
+  "The voice catalogue is unavailable.": "Le catalogue vocal est indisponible.",
   "Invalid voice or line.": "Voix ou réplique invalide.",
   "The voice could not be generated.": "La voix n'a pas pu être générée.",
   "enabled must be true or false.": "enabled doit valoir true ou false.",
@@ -323,7 +325,7 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (voiceId && provider === "piper" && !piperEndpoint(user.id)) return err(c, 409, "The free voices (Piper) are not running on this server.", "no_piper");
     const lang = (typeof b.language === "string" && b.language) || (bot.voice.lang !== "auto" ? bot.voice.lang : "") || user.locale;
     const text = typeof b.text === "string" && b.text.trim() ? b.text.trim().slice(0, 200) : sampleText(lang, bot.name);
-    const tts = voiceId ? ttsFor(user.id, { botId: bot.id, voiceId, provider }) : ttsFor(user.id, { botId: bot.id });
+    const tts = voiceId ? ttsFor(user.id, { botId: bot.id, voiceId, provider, attended: true }) : ttsFor(user.id, { botId: bot.id, attended: true });
     if (!tts) return err(c, 409, "No speech service is configured.");
     try {
       const wav = await tts(text);
