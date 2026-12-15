@@ -24,6 +24,8 @@ services:
       COMPUTER: "browser"
       VOICE_LOCAL: "0"
       VOICE_KOKORO: "0"
+      VOICE_OMNIVOICE: "0"
+      VOICE_POCKET: "0"
       # Conversation privée avec Qwen (server/src/contabo-chat-routes.ts) : réservée au premier compte de cette copie.
       CONTABO_PILOT_ENABLED: "1"
       CONTABO_PILOT_OPERATOR_ID: "server-owner"

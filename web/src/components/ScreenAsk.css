@@ -1,0 +1,7 @@
+/* Screen-ask : capture d'écran, sélection de zone, masquage et annotation avant envoi au bot. */
+.screenask-stage { position: relative; background: var(--surface-2); border-radius: var(--r-lg); overflow: hidden; }
+.screenask-stage img { display: block; width: 100%; height: auto; }
+.screenask-overlay { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.screenask-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.screenask-q { width: 100%; margin-bottom: 10px; }
+.screenask-row { display: flex; flex-wrap: wrap; gap: 8px; }

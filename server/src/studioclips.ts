@@ -154,13 +154,52 @@ function validClean(c: StudioClip) {
     audio.test(c.cleanOf) && /^audio\/[^/\\]{1,180}\.m4a$/i.test(c.path) && c.cleanOf !== c.path;
 }
 
-/** Markers put on the timeline (M): sorted moments of the film, in seconds. */
-export function validMarkers(input: unknown, duration: number): input is number[] | undefined {
+/** A timeline marker (M): a moment of the film, optionally named and coloured (FilmCraft-style review notes). */
+export interface StudioMarker { t: number; name?: string; color?: string }
+const markerColor = /^#[0-9a-f]{6}$/i;
+const cleanMarkerName = (v: unknown) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) : "");
+
+/** Markers put on the timeline (M): sorted moments of the film. Plain numbers (older projects) or named objects. */
+export function validMarkers(input: unknown, duration: number): input is (number | StudioMarker)[] | undefined {
   if (input === undefined) return true;
   if (!Array.isArray(input) || input.length > MAX_MARKERS) return false;
   let last = -1;
-  for (const m of input) { if (!between(m, 0, duration + 0.000001) || m <= last) return false; last = m; }
+  for (const m of input) {
+    const t = typeof m === "number" ? m : m && typeof m === "object" ? (m as StudioMarker).t : NaN;
+    if (!between(t, 0, duration + 0.000001) || t <= last) return false;
+    if (typeof m === "object" && m !== null) {
+      const o = m as StudioMarker;
+      if (o.name !== undefined && (typeof o.name !== "string" || o.name.trim().length > 60 || cleanMarkerName(o.name) !== o.name.trim().slice(0, 60) || /[\u0000-\u001f\u007f]/.test(o.name))) return false;
+      if (o.color !== undefined && (typeof o.color !== "string" || !markerColor.test(o.color))) return false;
+    }
+    last = t;
+  }
   return true;
+}
+
+/** The markers as stored: objects (numbers from older projects become {t}). Input must have passed validMarkers. */
+export function cleanMarkers(input: readonly (number | StudioMarker)[] | undefined): StudioMarker[] | undefined {
+  if (!input?.length) return undefined;
+  return input.map((m) => typeof m === "number" ? { t: m } : {
+    t: m.t,
+    ...(cleanMarkerName(m.name) ? { name: cleanMarkerName(m.name) } : {}),
+    ...(m.color && markerColor.test(m.color) ? { color: m.color } : {}),
+  });
+}
+
+const csvCell = (v: string) => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+const timecode = (t: number) => {
+  const ms = Math.round(t * 1000), h = Math.floor(ms / 3_600_000), m = Math.floor(ms / 60_000) % 60, s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
+};
+/** Review-notes export (FilmCraft-style): one row per marker, with its duration to the next. */
+export function markersCsv(markers: readonly StudioMarker[]): string {
+  const rows = ["time_s,timecode,name,color,duration_s"];
+  markers.forEach((m, i) => {
+    const next = markers[i + 1];
+    rows.push([m.t.toFixed(3), timecode(m.t), csvCell(m.name ?? ""), csvCell(m.color ?? ""), next ? (next.t - m.t).toFixed(3) : ""].join(","));
+  });
+  return rows.join("\r\n") + "\r\n";
 }
 
 /** The montage as it is played and exported: layers switched off on the timeline are left out. */

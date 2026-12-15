@@ -9,6 +9,8 @@ import type { CreationKind, CreationStatus, CreationSummary } from "../types";
 import { CREATION_KINDS, CREATION_STATUSES } from "../../../server/src/missiontypes";
 import { CreationPage } from "./CreationPage";
 import { DestinationHeader } from "./DestinationNav";
+import { LiveDocsView } from "./LiveDocs";
+import { OwnerKpis } from "./OwnerOverview";
 import { Icon, type IconName } from "./Icon";
 import { BotName, CreationStatusChip, FilterSelect, KindLabel, SearchField } from "./WorkParts";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
@@ -24,10 +26,12 @@ import "./Work.css";
 export function CreationsView() {
   const open = useWorkRoute((s) => s.creation);
   const version = useWorkRoute((s) => s.version);
-  return open ? <CreationPage key={open} id={open} versionId={version} /> : <CreationCatalogue />;
+  const [docs, setDocs] = useState(false);
+  if (open) return <CreationPage key={open} id={open} versionId={version} />;
+  return docs ? <LiveDocsView onBack={() => setDocs(false)} /> : <CreationCatalogue onDocs={() => setDocs(true)} />;
 }
 
-function CreationCatalogue() {
+function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
   const online = useStore((s) => s.online);
@@ -44,8 +48,17 @@ function CreationCatalogue() {
 
   return (
     <section className="main dest-page work-view creations-view" aria-labelledby="creations-title">
-      <DestinationHeader titleId="creations-title" title={t("dest.creations")} lead={t("creations.lead")} actions={<IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />} />
+      <DestinationHeader titleId="creations-title" title={t("dest.creations")} badge={t("creations.badge")} lead={t("creations.lead")} actions={<>
+        <IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />
+        <button type="button" className="btn" onClick={onDocs}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
+      </>} />
       <div className="dest-body">
+        <OwnerKpis items={[
+          { icon: "layers", label: t("dest.creations"), value: list.data ? all.length : null, tone: "violet" },
+          { icon: "edit", label: t("creation.status.draft"), value: list.data ? all.filter((c) => c.status === "draft").length : null, tone: "warn", onClick: () => set({ status: "draft" }) },
+          { icon: "eye", label: t("creation.status.review"), value: list.data ? all.filter((c) => c.status === "review").length : null, tone: "violet", onClick: () => set({ status: "review" }) },
+          { icon: "check", label: t("creation.status.published"), value: list.data ? all.filter((c) => c.status === "published" || c.status === "approved").length : null, tone: "ok", onClick: () => set({ status: "published" }) },
+        ]} />
         <div className="work-toolbar">
           <div className="work-filters">
             <SearchField value={filter.q} onChange={(q) => set({ q })} label={t("creations.search")} />
@@ -64,7 +77,7 @@ function CreationCatalogue() {
         {list.data && all.length === 0 && (
           <div className="work-empty">
             <Empty icon="layers" title={t("creations.emptyTitle")}>{t("creations.emptyText")}</Empty>
-            <button type="button" className="btn btn-small btn-ghost" onClick={() => useStore.getState().setView("docs")}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
+            <button type="button" className="btn btn-small btn-ghost" onClick={onDocs}><Icon name="file" size={15} />{t("creations.openDocs")}</button>
           </div>
         )}
         {list.data && all.length > 0 && shown.length === 0 && (

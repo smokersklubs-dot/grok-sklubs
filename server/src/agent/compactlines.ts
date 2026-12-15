@@ -1,5 +1,6 @@
 import { apiProviders } from "../apimodels.js";
 import { config } from "../config.js";
+import { qwenPrivateContextOf } from "../qwen-models.js";
 import type { ChatMessage } from "../llm/index.js";
 import { rows, type BotRecord } from "../store.js";
 import { typedByUser } from "./grounding.js";
@@ -35,6 +36,9 @@ export function linesFor(o: { window?: number; reserve?: number; checkRatio?: nu
 
 /** The in-turn check line, in tokens, for a model's window (loop.ts compactIfLong). */
 export const compactAtTokens = (window: number) => linesFor({ window, checkRatio: config.compactRatio }).check;
+/** For the private Qwen models: the whole trained window, without the generic 380k-token ceiling or COMPACT_CHARS
+ * (owner decision 2026-12-15); every other model keeps the lines above. */
+export const compactAtTokensFor = (modelRef: string, window: number) => qwenPrivateContextOf(modelRef) !== null ? linesFor({ window, checkRatio: config.compactRatio, checkTokens: 10_000_000 }).check : compactAtTokens(window);
 /** The between-turns line, in characters (~4 per token): never above COMPACT_CHARS. */
 export const compactAtChars = (window: number) => Math.min(config.compactChars, compactAtTokens(window) * 4);
 /**
@@ -42,7 +46,7 @@ export const compactAtChars = (window: number) => Math.min(config.compactChars, 
  * (Settings → Models); COMPACT_CHARS as before when no window is declared (the server-wide default window is a guess,
  * and the in-turn compaction already follows it).
  */
-export const betweenTurnsChars = (userId: string, modelRef: string) => { const w = apiProviders.contextOf(userId, modelRef); return w ? compactAtChars(w) : config.compactChars; };
+export const betweenTurnsChars = (userId: string, modelRef: string) => { const qw = qwenPrivateContextOf(modelRef); if (qw) return compactAtTokensFor(modelRef, qw) * 4; const w = apiProviders.contextOf(userId, modelRef); return w ? compactAtChars(w) : config.compactChars; };
 
 // ── The user's words, word for word ──
 export const USER_WORDS_CHARS = 8_000;

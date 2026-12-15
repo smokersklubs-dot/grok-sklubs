@@ -56,6 +56,19 @@ services:
       DEFAULT_MODEL: "${SKLUBOT_DEFAULT_MODEL:-}"
       DEMO_MODE: "${SKLUBOT_DEMO_MODE:-0}"
       FALLBACK_MODEL: "${SKLUBOT_FALLBACK_MODEL:-}"
+      QWEN_GATEWAY_TOKEN: "${QWEN_GATEWAY_TOKEN:-}"
+      QWEN_GATEWAY_HOST: "${SKLUBOT_QWEN_GATEWAY_HOST:-}"
+      QWEN_GATEWAY_PORT: "${SKLUBOT_QWEN_GATEWAY_PORT:-}"
+      QWEN_GATEWAY_CONTEXT: "${SKLUBOT_QWEN_GATEWAY_CONTEXT:-}"
+      QWEN_GATEWAY_MAX_TOKENS: "${SKLUBOT_QWEN_GATEWAY_MAX_TOKENS:-}"
+      QWEN_GATEWAY_TIMEOUT_MS: "${SKLUBOT_QWEN_GATEWAY_TIMEOUT_MS:-21600000}"
+      CONTABO_ORCHESTRATOR_HOST: "${SKLUBOT_CONTABO_ORCHESTRATOR_HOST:-}"
+      CONTABO_ORCHESTRATOR_PORT: "${SKLUBOT_CONTABO_ORCHESTRATOR_PORT:-8000}"
+      CONTABO_ORCHESTRATOR_TOKEN: "${CONTABO_ORCHESTRATOR_TOKEN:-}"
+      CONTABO_ORCHESTRATOR_TIMEOUT_MS: "${SKLUBOT_CONTABO_ORCHESTRATOR_TIMEOUT_MS:-21600000}"
+      MODEL_CONNECT_TIMEOUT_SEC: "${SKLUBOT_MODEL_CONNECT_TIMEOUT_SEC:-0}"
+      MODEL_IDLE_TIMEOUT_SEC: "${SKLUBOT_MODEL_IDLE_TIMEOUT_SEC:-0}"
+      MODEL_CALL_TIMEOUT_MIN: "${SKLUBOT_MODEL_CALL_TIMEOUT_MIN:-0}" 
       BRAVE_API_KEY: "${BRAVE_API_KEY:-}"
       SEARXNG_URL: "${SEARXNG_URL:-}"
       OPEN_SIGNUP: "${SKLUBOT_OPEN_SIGNUP:-0}"
@@ -104,7 +117,7 @@ services:
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
-      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
+      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
       # bot_message avec attente : attente par défaut et maximale de la réponse d'un autre bot (secondes) ; disque d'un
       # ordinateur de bot rempli à ce pourcentage : carte « disque plein ».
       BOT_WAIT_DEFAULT_SECONDS: "${SKLUBOT_BOT_WAIT_DEFAULT_SECONDS:-180}"
@@ -140,6 +153,15 @@ services:
       # celles de Piper. SKLUBOT_KOKORO=0 le met en veille (Piper seul) ; une autre adresse le remplace.
       VOICE_KOKORO_URL: "${SKLUBOT_VOICE_KOKORO_URL:-http://kokoro:8880}"
       VOICE_KOKORO: "${SKLUBOT_KOKORO:-1}"
+      # OmniVoice (ci-dessous) : clonage/conception de voix zéro-shot, sans clé. EN VEILLE PAR DÉFAUT : mesuré
+      # en labo (2026-12-14, ce VPS) ≈ 15–25× le temps réel sur CPU — inutilisable en conversationnel ici.
+      # SKLUBOT_OMNIVOICE=1 l'active (machine GPU ou CPU très rapide) ; sinon, pointe Réglages → Voix vers
+      # votre propre sidecar GPU. Une autre adresse le remplace aussi.
+      VOICE_OMNIVOICE_URL: "${SKLUBOT_VOICE_OMNIVOICE_URL:-http://omnivoice:8000}"
+      VOICE_OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      # Pocket TTS (ci-dessous, actif par défaut) : voix CPU temps réel (français inclus), clonage si HF_TOKEN est posé.
+      VOICE_POCKET_URL: "${SKLUBOT_VOICE_POCKET_URL:-http://pocket:8000}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
       MAIL_DOMAIN: "${SKLUBOT_MAIL_DOMAIN:-}"
@@ -333,6 +355,69 @@ services:
     networks:
       - voice
 
+  # ── OmniVoice : clonage et conception de voix zéro-shot (600+ langues), auto-hébergé, sans clé ──
+  # Notre sidecar (docker/omnivoice/, voir NOTICE.md : moteur k2-fsa/OmniVoice Apache-2.0, poids intégrés à
+  # l'image au build). Voix « design » par description attributes et clones créés depuis un échantillon de
+  # 3–10 s, rattachés au compte qui les a créés. Génération CPU : quelques secondes par phrase — pensée pour
+  # les voix de bots choisies, les notes vocales et les voix off du studio vidéo, pas pour le temps réel
+  # conversationnel (Kokoro/Piper restent les voix par défaut).
+  # Mémoire : modèle ≈ 2,4 Go + PyTorch CPU, plafonnée par OMNIVOICE_MEM_LIMIT (6 Go par défaut).
+  # Veille : SKLUBOT_OMNIVOICE=0 (le conteneur dort sans charger le modèle) ou SKLUBOT_VOICE_LOCAL=0, puis redéploie.
+  # Réseau : seulement « voice » (interne, sans Internet), que seule l'application rejoint.
+  omnivoice:
+    build:
+      context: ./docker/omnivoice
+    image: "${OMNIVOICE_IMAGE:-sklubot-omnivoice:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      OMNIVOICE: "${SKLUBOT_OMNIVOICE:-0}"
+      OMNIVOICE_NUM_STEP: "${OMNIVOICE_NUM_STEP:-16}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$OMNIVOICE\" = 0 ]; then echo 'OmniVoice en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]
+    volumes:
+      - sklubot_omnivoice_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: "${OMNIVOICE_MEM_LIMIT:-6g}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
+  # ── Pocket TTS : voix CPU temps réel (Kyutai, MIT), français et clonage inclus ──
+  # Notre sidecar (docker/pocket/, binaire officiel épinglé SHA-256 ; voir NOTICE.md). Labo déc. 2026 sur ce
+  # type de VPS : synthèse française ≈ 0,7–1,1× le temps réel (assistant résident par langue). Le clonage
+  # exige les poids gated : poser HF_TOKEN (compte HF ayant accepté les conditions Kyutai) pour l'activer ;
+  # sans jeton, les voix catalogue fonctionnent et le clonage répond 503.
+  # Mémoire : ≈ 1–2 Go en marche (plafond POCKET_MEM_LIMIT, 2g par défaut). Veille : SKLUBOT_POCKET=0.
+  # Réseau : seulement « voice » (interne) ; les poids se téléchargent au premier usage (cache sur le volume).
+  pocket:
+    build:
+      context: ./docker/pocket
+    image: "${POCKET_IMAGE:-sklubot-pocket:latest}"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+      VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
+      HF_HOME: /data/hf-cache
+      HF_TOKEN: "${POCKET_HF_TOKEN:-}"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$VOICE_POCKET\" = 0 ]; then echo 'Pocket TTS en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]
+    volumes:
+      - sklubot_pocket_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: "${POCKET_MEM_LIMIT:-2g}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - voice
+
   # Reçoit le trafic web. Avec un nom de domaine, obtient et renouvelle seul le certificat HTTPS.
   caddy:
     image: "${CADDY_IMAGE:-caddy:2}"
@@ -369,6 +454,10 @@ networks:
 volumes:
   sklubot_data:
     name: sklubot_data
+  sklubot_omnivoice_data:
+    name: sklubot_omnivoice_data
+  sklubot_pocket_data:
+    name: sklubot_pocket_data
   sklubot_crm:
     name: sklubot_crm
   caddy_data:

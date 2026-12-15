@@ -11,7 +11,24 @@ export function isLocalSocialMime(mime:string):boolean{
  return ["image/jpeg","image/png","image/gif","image/webp","image/avif","video/mp4","video/webm","video/quicktime"].includes(mime);
 }
 
-/** The local-only release must not perform background provider calls either.
- * Change this policy only with qualified remote routes and tenant/network authorization.
+/**
+ * Remote publishing (provider calls, OAuth, the publisher worker, the public media route) stays OFF by default.
+ * It turns on when SOCIAL_REMOTE_NETWORKS lists the networks allowed (e.g. "facebook,instagram_login"), on a private
+ * or a public server alike (owner decision, 14 Dec 2026: the sign-up guard was lifted). Unknown names are ignored; an
+ * empty list keeps everything local.
  */
-export const socialRemoteEnabled = (): boolean => false;
+export function socialRemoteNetworks(env: Record<string, string | undefined> = process.env): string[] {
+ return [...new Set((env.SOCIAL_REMOTE_NETWORKS ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-z_]{2,32}$/.test(x)))];
+}
+export const socialRemoteEnabled = (env: Record<string, string | undefined> = process.env): boolean => socialRemoteNetworks(env).length > 0;
+export const socialRemoteNetworkAllowed = (network: string, env: Record<string, string | undefined> = process.env): boolean => socialRemoteNetworks(env).includes(network);
+/** With remote on, every Social route is admitted, but a route naming a network must name an allowed one. */
+export function remoteSocialAllowed(method: string, path: string, env: Record<string, string | undefined> = process.env): boolean {
+ if (!socialRemoteEnabled(env)) return false;
+ const p = path.replace(/^\/api(?=\/)/, "");
+ if (p.includes("..")) return false;
+ const m = /^\/social\/(?:apps|connect)\/([^/]+)$/.exec(p);
+ return m ? socialRemoteNetworkAllowed(m[1], env) : true;
+}
+/** Agents may read status, write/revise drafts and request approval (never approve or publish) when remote is on. */
+export const socialAgentToolsEnabled = (): boolean => socialRemoteEnabled();

@@ -90,6 +90,8 @@ Cerveau ; mets `FREE_PLAN_COMPUTER=personal` pour que la connexion reste), **sa 
   affiche une ligne « refund-unrecovered » avec le montant. Un remboursement « en attente d'approbation » ne change rien
   (ligne « refund-pending ») ; une contestation finalement gagnée (« chargeback_reverse ») n'est **pas** recréditée
   automatiquement (ligne « refund-reversed ») : à toi de décider avec « Ajouter des crédits IA ».
+- **Réconciliation des paiements** : un remboursement approuvé reçu avant sa confirmation de paiement, ou un montant/devise incohérent, répond 503 (`adjustment_reconciliation_required`) sans marquer l’événement comme traité. Paddle le retente ; après épuisement des tentatives, vérifier la transaction dans le tableau de bord Paddle, corriger la cause et rejouer la notification depuis Paddle. Ne pas ajouter/retirer les crédits manuellement en parallèle d’un rejeu non résolu. Avant ouverture, vérifier en sandbox l’ordre inversé, les doublons, les remboursements partiels et complets, la réception des alertes et la comparaison des écritures avec Paddle. Un paiement d’abonnement récurrent reste distinct de l’achat de crédits ; ne pas l’annoncer automatisé tant que son cycle complet n’est pas qualifié.
+
 
 ### Statuts (le planificateur les fait avancer toutes les 10 minutes)
 `trial` → fin de l'essai : `active` si un paiement couvre la suite, sinon `past_due` → après `graceDays` (7 par défaut)

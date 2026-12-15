@@ -61,7 +61,11 @@ ko() { line "  [ÉCHEC] $*"; FAIL=$((FAIL + 1)); }
 
 cleanup() {
   docker compose -p "$P" -f "$WORK/drill.yml" down -v --remove-orphans >/dev/null 2>&1 || true
-  docker volume rm -f "$VOLD" >/dev/null 2>&1 || true
+  # Docker can still be releasing the drill container when its volume is removed: try again for a few seconds.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    docker volume inspect "$VOLD" >/dev/null 2>&1 || break
+    docker volume rm -f "$VOLD" >/dev/null 2>&1 || sleep 1
+  done
   if [ -f "$REPORT" ]; then
     cp "$REPORT" "$DIR/restore-drill-dernier.txt" 2>/dev/null || true
     # L'état du dernier exercice, à côté de celui de la sauvegarde (volume de données de l'installation en service).
