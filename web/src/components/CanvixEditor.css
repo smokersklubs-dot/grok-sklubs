@@ -13,6 +13,8 @@
 .canvix-hint { margin: 0; color: var(--text-2); font-size: var(--fs-meta); line-height: 1.45; }
 .canvix-side label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
 .canvix-side input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
+.canvix-gen { display: flex; flex-direction: column; gap: 8px; }
+.canvix-side textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; resize: vertical; }
 .canvix-side input[type="range"] { width: 100%; accent-color: var(--ink); }
 .canvix-side input[type="color"] { width: 100%; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .canvix-side input[type="file"] { margin-top: 4px; font-weight: 400; }

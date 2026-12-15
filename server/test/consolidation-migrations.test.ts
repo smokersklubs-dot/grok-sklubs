@@ -21,7 +21,7 @@ const missions=["ma03_boards","ma03_members","ma03_entries","ma03_plan","ma03_ta
 const creative=["creative_director_projects","creative_jobs","creative_deliveries","creative_game_projects","creative_game_asset_bytes","creative_game_checkpoints","cm07_deliveries"];
 // Preserve the previously qualified native V39–44 numbering, and converge the existing MA03 DDL at V45.
 test("canonical native migrations and terminal/ask tables remain intact",()=>{
- assert.equal(LATEST_VERSION,50);
+ assert.equal(LATEST_VERSION,51);
  assert.equal(MIGRATIONS.find(m=>m.version===39)?.name,"native-terminal-registry");
  assert.equal(MIGRATIONS.find(m=>m.version===40)?.name,"agent-ask-receipts");
  assert.equal(MIGRATIONS.find(m=>m.version===44)?.name,"unified-current-creative-schema");
@@ -61,7 +61,7 @@ test("native V44 gains all mission tables and the V50 hold column without other 
  const db=open();try{
   migrate(db,":memory:",upto(44));
   db.exec("CREATE TABLE fixture_preserve(id TEXT PRIMARY KEY,payload TEXT); INSERT INTO fixture_preserve VALUES('old','keep')");
-  const before=schema(db);assert.deepEqual(migrate(db,":memory:").applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions"]);
+  const before=schema(db);assert.deepEqual(migrate(db,":memory:").applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
   assert.equal(version(db),LATEST_VERSION);
   assertPreservedSchema(db,before);
   for(const table of [...missions,...creative])assert.ok(has(db,table),table);
@@ -88,7 +88,7 @@ test("incompatible mission table at V44 refuses before writes",()=>{
 test("exact existing partial mission DDL converges without replacement",()=>{
  const db=open();try{
   migrate(db,":memory:",upto(44));missionBoards(db);const before=schema(db);
-  assert.deepEqual(migrate(db,":memory:").applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions"]);
+  assert.deepEqual(migrate(db,":memory:").applied,["45-unified-mission-schema","46-unified-social-schema","47-unified-design-schema","48-missions-creations","49-native-push","50-paddle-subscriptions","51-subscription-account-usage"]);
   assertPreservedSchema(db,before);
   assert.equal(migrate(db,":memory:").applied.length,0);
  }finally{db.close();}

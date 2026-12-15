@@ -12,6 +12,7 @@ import { Icon } from "./Icon";
 import { ConversationModelPicker } from "./ConversationModelPicker";
 import "./Comfort7.css";
 import { OPEN_MODEL_MENU } from "../lib/slashbuiltins";
+import { SubscriptionAccountMeta } from "./SubscriptionAccountMeta";
 import { ComposerReasoning } from "./ComposerReasoning"; // L150 reasoning per conversation
 import { ComposerMemory } from "./ComposerMemory"; import { memoryState, NO_LEARN_EVENT } from "../lib/memoryindicator"; // V1-081 kept or not
 
@@ -83,6 +84,7 @@ export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
           favorites={favs} onFavorite={star} onPick={(ref) => void pick(ref)} onClose={() => setMenu(false)} />, document.body)}
       </div>
       {bot.kind === "agent" && <ComposerReasoning bot={bot} />}
+      {bot.kind === "agent" && <SubscriptionAccountMeta botId={bot.id} model={current} />}
       {learn && <ComposerMemory bot={bot} state={memoryState(learn.noLearn, learn.autoLearn)} />}
       <span className="composer-gauge" data-level={level}>
         <Gloss term="context" />

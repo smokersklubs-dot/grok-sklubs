@@ -418,9 +418,11 @@ export function VoiceSection() {
             <option value="openai">{t("voice.provider.openai-tts")}</option>
             <option value="fish">{vt("providerFishTts")}</option>
             <option value="kokoro">{vt("providerKokoro")}</option>
+            <option value="omnivoice">{vt("providerOmniVoice")}</option>
+            <option value="pocket">{vt("providerPocket")}</option>
             <option value="elevenlabs">{vt("providerElevenTts")}</option>
           </select>
-          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : t("voice.urlServer")} aria-label={t("voice.url")} />}
+          {s.tts.provider !== "fish" && s.tts.provider !== "elevenlabs" && <input className="input" value={s.tts.url} onChange={(e) => set({ tts: { ...s.tts, url: e.target.value } })} placeholder={s.tts.provider === "openai" ? "https://api.openai.com" : s.tts.provider === "kokoro" ? vt("kokoroUrlPh") : s.tts.provider === "omnivoice" ? "http://omnivoice:8000" : s.tts.provider === "pocket" ? "http://pocket:8000" : t("voice.urlServer")} aria-label={t("voice.url")} />}
           {s.tts.provider === "elevenlabs" && (
             <div className="field-inline">
               {elevenVoices && elevenVoices.length > 0 ? (
@@ -438,7 +440,7 @@ export function VoiceSection() {
             </div>
           )}
           {s.tts.provider !== "elevenlabs" && <div className="field-inline">
-            <input className="input" value={s.tts.voice} onChange={(e) => set({ tts: { ...s.tts, voice: e.target.value } })} placeholder={s.tts.provider === "openai" ? "marin" : s.tts.provider === "fish" ? vt("fishVoicePh") : s.tts.provider === "kokoro" ? vt("kokoroVoicePh") : "fr_FR-siwis-medium"} aria-label={t("voice.voice")} />
+            <input className="input" value={s.tts.voice} onChange={(e) => set({ tts: { ...s.tts, voice: e.target.value } })} placeholder={s.tts.provider === "openai" ? "marin" : s.tts.provider === "fish" ? vt("fishVoicePh") : s.tts.provider === "kokoro" ? vt("kokoroVoicePh") : s.tts.provider === "omnivoice" ? "design:female, young adult, british accent" : s.tts.provider === "pocket" ? "fr:estelle" : "fr_FR-siwis-medium"} aria-label={t("voice.voice")} />
             {s.tts.provider === "openai" && <input className="input" value={s.tts.model} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} placeholder="gpt-4o-mini-tts" aria-label={t("voice.model")} />}
             {s.tts.provider === "fish" && (
               <select className="input" value={s.tts.model || "s3-pro"} onChange={(e) => set({ tts: { ...s.tts, model: e.target.value } })} aria-label={vt("fishModel")}>

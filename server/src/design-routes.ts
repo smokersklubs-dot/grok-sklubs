@@ -159,7 +159,7 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
   api.get("/design/image/status", (c) => {
     if(!images)return c.json({configured:false,model:null,ownKey:false,cost:{usd:0,known:false,free:false},higgsfield:false,localOnly});
     const svc = imageServiceFor(user(c).id);
-    return c.json({ configured: !!svc, model: svc?.model ?? null, ownKey: !!svc?.ownKey, cost: imageCost(), higgsfield: !!higgsfieldFor(user(c).id) });
+    return c.json({ configured: !!svc, model: svc?.model ?? null, ownKey: !!svc?.ownKey, cost: imageCost(svc?.kind ?? "api"), higgsfield: !!higgsfieldFor(user(c).id) });
   });
   api.post("/design/image", async (c) => {
     const u = user(c);
@@ -170,7 +170,7 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
     if (!bot) return err(c, 400, "design.err.bot");
     const svc = imageServiceFor(u.id);
     if (!svc) return err(c, 400, "design.err.image_unconfigured");
-    const cost = imageCost();
+    const cost = imageCost(svc.kind ?? "api");
     // Explicit opt-in for THIS call, at the price shown.
     if (b.confirm !== true || !(Number(b.acceptUsd) >= cost.usd)) return c.json({ error: "design.err.confirm", cost }, 402);
     const capped = imageCapRefusal(u.id);

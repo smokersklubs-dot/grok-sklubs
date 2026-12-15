@@ -24,7 +24,8 @@ export function modelChain(bot: Pick<BotRecord, "model" | "fallbackModels" | "us
   const account = reliability.fallbackModels;
   // Nothing chosen anywhere: the server's free models, when the free relay is on (never for a subscription engine, whose
   // usage limit has its own wait, sublimit.ts). An empty list on the bot means "no backup" and is kept as it is.
-  const backups = bot.fallbackModels ?? (account.length ? account : config.fallbackModels.length ? config.fallbackModels : reliability.freeRelay && !isEngineRef(own) ? defaultFreeBackups(bot.userId) : []);
+  // A subscription must never inherit an operator-selected fallback (which may be billed).
+  const backups = bot.fallbackModels ?? (account.length ? account : isEngineRef(own) ? [] : config.fallbackModels.length ? config.fallbackModels : reliability.freeRelay ? defaultFreeBackups(bot.userId) : []);
   const out = [own];
   for (const ref of backups) if (!out.includes(ref) && !isEngineRef(ref) && modelAvailable(ref, bot.userId)) out.push(ref);
   return out;
