@@ -33,10 +33,14 @@ function preflightReads(bot:BotRecord,target:string){
  const reads=pinnedReads(bot.userId,target,lookup);
  if(!reads.length)return;
  const sources=universalCapabilitySources(bot.userId,bot.id);
- const effects=new Map(capabilityProjection(sources).map(c=>[c.id,c.effect]));
+ const projection=capabilityProjection(sources);
+ const effects=new Map(projection.map(c=>[c.id,c.effect]));
+ const adapters=new Map(projection.map(c=>[c.id,c.adapter]));
  for(const n of reads){
   // Refused at activation, not only at the first run: a write or unknown effect is never a pinned read.
   if(effects.get(n.capabilityId)!=="read-declared")throw Error("Only a declared read-only operation can be pinned.");
+  // Built-in app tools (Gmail, Slack...) answer in text, not typed data: no deterministic value to hash, so not pinnable yet.
+  if(adapters.get(n.capabilityId)==="native")throw Error("Built-in app reads cannot be pinned in a workflow yet: they return text, not structured data.");
   preflightOperation(sources,n.capabilityId,n.schemaHash,n.input);
  }
 }

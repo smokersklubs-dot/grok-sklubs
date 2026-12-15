@@ -28,22 +28,24 @@ await new Promise<void>(r=>server.listen(0,"127.0.0.1",r));
 const origin="http://127.0.0.1:"+(server.address() as {port:number}).port;
 after(async()=>{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));});
 
-test("WF read SSRF: a connector aimed at this machine's private network is never called by a scheduled read",async()=>{
- const owner=users.create("wf-ssrf@example.test","Owner","x","en");
+// A name that resolves to a private address is what DNS rebinding relies on: the check must happen at connection time.
+for(const [label,name] of [["literal address","127.0.0.1"],["name resolving to loopback","localhost"]] as const)
+test("WF read SSRF: a connector aimed at this machine's private network is never called by a scheduled read ("+label+")",async()=>{
+ const owner=users.create(`wf-ssrf-${name}@example.test`,"Owner","x","en");
  const bot=bots.create(owner.id,{name:"SSRF"});
  let outcome="not created";
  try{
-  const pending=apiConnectors.create(owner.id,bot.id,{name:"Internal",baseUrl:origin+"/v1",host:"127.0.0.1",secret:"k",endpoints:[{method:"GET",path:"/items/{id}",description:"x"}]});
+  const pending=apiConnectors.create(owner.id,bot.id,{name:"Internal",baseUrl:origin.replace("127.0.0.1",name)+"/v1",host:name,secret:"k",endpoints:[{method:"GET",path:"/items/{id}",description:"x"}]});
   outcome=approveConnector(owner.id,pending,seal("t")).ok?"approved":"refused at approval";
   if(outcome==="approved"){
    const conn=apiConnectors.owned(owner.id,pending.id)!;
    const cap=capabilityProjection([{adapter:"http",connectionId:conn.id,connectionName:conn.name,connectionState:"approved-not-tested",operation:"GET /items/{id}",schema:httpReadSchema(conn,"/items/{id}")!,effect:"read-declared"}])[0]!;
-   store.create(owner.id,{id:"s1",ownerId:owner.id,version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"In",config:{input:{}}},{id:"x",kind:"action",label:"Read",config:{operation:{kind:"connector_read",capability_id:cap.id,schema_hash:cap.schemaHash,input:{id:"A_42"}}}},{id:"r",kind:"report",label:"Out"}],edges:[{id:"e1",source:"s",target:"x"},{id:"e2",source:"x",target:"r"}]});
+   store.create(owner.id,{id:"s1-"+label.replace(/[^a-z]/g,""),ownerId:owner.id,version:1,status:"draft",nodes:[{id:"s",kind:"trigger",label:"In",config:{input:{}}},{id:"x",kind:"action",label:"Read",config:{operation:{kind:"connector_read",capability_id:cap.id,schema_hash:cap.schemaHash,input:{id:"A_42"}}}},{id:"r",kind:"report",label:"Out"}],edges:[{id:"e1",source:"s",target:"x"},{id:"e2",source:"x",target:"r"}]});
    const r=routines.create(bot.id,{name:"ssrf",trigger:"cron",schedule:"0 * * * *",timezone:"UTC",prompt:"x",paused:true});
-   const pinned=pinDataRoutine(r,bot,"s1@1");
+   const pinned=pinDataRoutine(r,bot,"s1-"+label.replace(/[^a-z]/g,"")+"@1");
    await assert.rejects(()=>runDataRoutine(r,bot,pinned),/refused, unavailable or failed/);
   }
  }catch(e){outcome="refused: "+(e as Error).message.slice(0,80);}
  assert.equal(hits,0,"the private address was never contacted ("+outcome+")");
- console.log("SSRF outcome:",outcome);
+ assert.equal(outcome,"approved","the run itself must be reached and refused by the network guard, not stopped earlier");
 });
