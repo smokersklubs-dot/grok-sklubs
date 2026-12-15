@@ -225,6 +225,14 @@ services:
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     command: ["node", "server/dist/dockerproxy.js"]
+    # Sonde de santé (pour que Coolify affiche « healthy ») : /_ping est la seule route que le proxy transmet telle quelle ;
+    # elle répond si le proxy écoute et joint le socket Docker.
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:2375/_ping',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     restart: unless-stopped
     mem_limit: "${SKLUBOT_PROXY_MEM_LIMIT:-192m}" # L95
     environment:
@@ -297,6 +305,13 @@ services:
       WHISPER_THREADS: "${WHISPER_THREADS:-4}"
     # Sans modèle (téléchargement raté), il attend 5 min puis redémarre : Sklubot le voit injoignable et passe par le navigateur.
     command: ["if [ \"$$VOICE_LOCAL\" = 0 ]; then echo 'SKLUBOT_VOICE_LOCAL=0 : en veille.'; exec sleep infinity; fi; f=/models/ggml-$$WHISPER_MODEL.bin; if [ ! -s \"$$f\" ]; then echo \"Modèle absent ($$f) : redéploie pour le télécharger.\"; sleep 300; exit 1; fi; exec whisper-server --host 0.0.0.0 --port 8080 -t \"$$WHISPER_THREADS\" -m \"$$f\" -l auto"]
+    # Sonde de santé : en veille (SKLUBOT_VOICE_LOCAL=0) elle répond sain ; sinon GET /health de whisper-server.
+    healthcheck:
+      test: ["CMD-SHELL", "if [ \"$$VOICE_LOCAL\" = 0 ]; then exit 0; fi; curl -fsS -m 5 http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     volumes:
       - whisper_models:/models:ro
     read_only: true
@@ -320,6 +335,17 @@ services:
     restart: unless-stopped
     environment:
       VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
+    # Sonde de santé : en veille elle répond sain ; sinon GET /voices du serveur Piper (port 5000).
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ]; then exit 0; fi;
+          python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/voices', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     read_only: true
     tmpfs: [/tmp]
     mem_limit: "${PIPER_MEM_LIMIT:-1200m}"
@@ -353,6 +379,18 @@ services:
     # Point d'entrée de l'image : CMD ./entrypoint.sh (docker/cpu/Dockerfile.optimized au tag v0.10.0) ; en veille, il
     # dort au lieu de charger le modèle ($$ = « $ » pour le shell du conteneur).
     command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$KOKORO\" = 0 ]; then echo 'Kokoro en veille.'; exec sleep infinity; fi; exec ./entrypoint.sh"]
+    # Sonde de santé : en veille (SKLUBOT_VOICE_LOCAL=0 ou SKLUBOT_KOKORO=0) elle répond sain ; sinon GET /health de
+    # Kokoro-FastAPI (port 8880, sans clé ; il ne répond qu'une fois le modèle chargé).
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ] || [ "$$KOKORO" = 0 ]; then exit 0; fi;
+          python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8880/health', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
     read_only: true
     tmpfs:
       - /tmp
