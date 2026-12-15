@@ -6,6 +6,8 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  */
 const FR: Record<string, string> = {
   "Invalid action.": "Action invalide.",
+  "Give the seven days, Monday first.": "Donne les sept jours, en commençant par le lundi.",
+  "Unknown time zone.": "Fuseau horaire inconnu.",
   "Task unavailable.": "Tâche indisponible.",
   "Invalid text.": "Texte invalide.",
   "Project unavailable.": "Projet indisponible.",

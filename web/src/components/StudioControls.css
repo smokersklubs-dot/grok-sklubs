@@ -160,8 +160,9 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-room.is-phone .studio-save-text, .studio-room.is-phone .studio-history { border: 0; }
 .studio-room.is-phone .studio-save-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .studio-room.is-phone .studio-history { padding: 0; margin: 0; }
-.studio-room.is-phone .studio-workspace-actions { gap: .1rem; }
-.studio-room.is-phone .studio-mp4 { gap: .3rem; }
+.studio-room.is-phone .studio-workspace-actions { gap: .1rem; flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
+.studio-room.is-phone .studio-topbar { flex-wrap: wrap; }
+.studio-room.is-phone .studio-mp4 { gap: .3rem; flex-wrap: wrap; min-width: 0; }
 .studio-room.is-phone .studio-export-options { display: none; }
 .studio-room.is-phone .studio-mp4 .btn { min-height: 44px; padding-inline: .75rem; border-radius: 999px; font-size: .8rem; white-space: nowrap; }
 .studio-room.is-phone .studio-history .studio-tool, .studio-room.is-phone .studio-transport .studio-tool { min-width: 44px; min-height: 44px; }

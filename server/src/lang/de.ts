@@ -1,6 +1,8 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
   "The night window start must be an HH:MM time.": "Der Beginn des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
+  "Give the seven days, Monday first.": "Gib die sieben Tage an, beginnend mit Montag.",
+  "Unknown time zone.": "Unbekannte Zeitzone.",
   "The night window end must be an HH:MM time.": "Das Ende des Nachtfensters muss eine HH:MM-Uhrzeit sein.",
   "botIds must be a list of bot ids.": "botIds muss eine Liste von Bot-IDs sein.",
   "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.": "Meine Sklubot-Tools (Speicher, Tresor, Freigaben) können sich {agent} nicht anschließen (er spricht kein MCP über HTTP), also habe ich gestoppt, bevor ich ohne sie etwas tue. Wähle einen anderen Agenten oder ein anderes Modell für diesen Bot.",
