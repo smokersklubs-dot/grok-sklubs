@@ -136,3 +136,4 @@ Demande du propriétaire : « ajoute l'historique pour les courbes ».
   purge, routes) ; `web/scripts/kpi-history.test.mjs` 3/3 (tendance, courbe, jour local) ; tests web des pages 64/64 ;
   typecheck 0 erreur ; palette, i18n 20/20, taille 2/2 réussis.
 - Limite : sur un compte réel, les courbes se remplissent à partir d'aujourd'hui, au fil des jours où les pages sont ouvertes.
+- `check:responsive` (après la quatrième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
