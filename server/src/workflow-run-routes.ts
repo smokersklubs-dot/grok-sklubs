@@ -1,0 +1,89 @@
+/**
+ * Routes of the workflow runner (owner session only, registered after the auth / origin / account-isolation middleware):
+ *  - POST /workflow-drafts/:id/run      « Exécuter maintenant » on the saved revision (optional test input);
+ *  - GET  /workflow-drafts/:id/runs     the last runs of a workflow, with their step log;
+ *  - GET  /workflow-runs/:id            one run;
+ *  - GET/POST/DELETE /workflow-credentials  saved keys for the « Appel à un service » block (the secret is accepted on
+ *    creation and never returned);
+ *  - GET  /workflow-templates           ready-made workflows; POST /workflow-templates/use {template} copies one into a new draft.
+ */
+import type { Context, Hono } from "hono";
+import { db } from "./db.js";
+import type { UserRecord } from "./store.js";
+import { newId } from "./store.js";
+import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
+import { workflowCredentials, WorkflowCredentialError } from "./workflow-credentials.js";
+import { checkRunnable, runWorkflow, workflowRuns } from "./workflow-runner.js";
+import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
+
+type E = { Variables: { user: UserRecord } };
+const store = createWorkflowDraftStore(db);
+/** One manual run at a time per account: a second click waits for the first instead of doubling the calls. */
+const running = new Set<string>();
+
+async function json(c: Context<E>, max = 100_000): Promise<Record<string, unknown>> {
+  const size = Number(c.req.header("content-length") || 0);
+  if (!Number.isFinite(size) || size > max) throw new WorkflowStorageError(413, "Requête trop grande.");
+  const text = await c.req.text();
+  if (Buffer.byteLength(text) > max) throw new WorkflowStorageError(413, "Requête trop grande.");
+  if (!text.trim()) return {};
+  let data: unknown;
+  try { data = JSON.parse(text); } catch { throw new WorkflowStorageError(400, "JSON invalide."); }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new WorkflowStorageError(400, "Objet JSON attendu.");
+  return data as Record<string, unknown>;
+}
+function failure(c: Context<E>, e: unknown) {
+  if (e instanceof WorkflowStorageError || e instanceof WorkflowCredentialError) return c.json({ error: e.message }, e.status);
+  throw e;
+}
+
+export function registerWorkflowRunRoutes(api: Hono<E>) {
+  api.post("/workflow-drafts/:id/run", async (c) => {
+    const ownerId = c.get("user").id;
+    try {
+      const body = await json(c);
+      const item = store.get(ownerId, c.req.param("id"));
+      if (!item) throw new WorkflowStorageError(404, "Workflow introuvable.");
+      if (body.expectedRevision !== undefined && body.expectedRevision !== item.revision)
+        throw new WorkflowStorageError(409, "Le workflow a changé depuis ton dernier enregistrement : recharge-le avant de l'exécuter.");
+      try { checkRunnable(item.draft); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
+      if (running.has(ownerId)) return c.json({ error: "Une exécution est déjà en cours : attends qu'elle se termine." }, 409);
+      running.add(ownerId);
+      try {
+        const run = await runWorkflow(item.draft, ownerId, { source: "manual", revision: item.revision, ...(body.input !== undefined ? { input: body.input } : {}) });
+        return c.json({ run });
+      } finally { running.delete(ownerId); }
+    } catch (e) { return failure(c, e); }
+  });
+  api.get("/workflow-drafts/:id/runs", (c) => {
+    const ownerId = c.get("user").id;
+    if (!store.get(ownerId, c.req.param("id"))) return c.json({ error: "Workflow introuvable." }, 404);
+    return c.json({ runs: workflowRuns.list(ownerId, c.req.param("id"), Number(c.req.query("limit") ?? 20) || 20) });
+  });
+  api.get("/workflow-runs/:id", (c) => {
+    const run = workflowRuns.get(c.get("user").id, c.req.param("id"));
+    return run ? c.json({ run }) : c.json({ error: "Exécution introuvable." }, 404);
+  });
+
+  api.get("/workflow-credentials", (c) => c.json({ credentials: workflowCredentials.list(c.get("user").id) }));
+  api.post("/workflow-credentials", async (c) => {
+    try { return c.json({ credential: workflowCredentials.create(c.get("user").id, await json(c, 10_000)) }, 201); }
+    catch (e) { return failure(c, e); }
+  });
+  api.delete("/workflow-credentials/:id", (c) => {
+    try { workflowCredentials.remove(c.get("user").id, c.req.param("id")); return c.json({ ok: true }); }
+    catch (e) { return failure(c, e); }
+  });
+
+  api.get("/workflow-templates", (c) => c.json({ templates: WORKFLOW_TEMPLATES }));
+  api.post("/workflow-templates/use", async (c) => {
+    const ownerId = c.get("user").id;
+    try {
+      const body = await json(c, 2_000);
+      const t = WORKFLOW_TEMPLATES.find((x) => x.id === body.template);
+      if (!t) return c.json({ error: "Modèle introuvable." }, 404);
+      const item = store.create(ownerId, { id: newId("wf").replace(/[^a-zA-Z0-9_-]/g, ""), ownerId, version: 1, status: "draft", nodes: structuredClone(t.nodes), edges: structuredClone(t.edges) });
+      return c.json({ item, template: { id: t.id, name: t.name } }, 201);
+    } catch (e) { return failure(c, e); }
+  });
+}
