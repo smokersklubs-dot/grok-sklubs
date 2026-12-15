@@ -11,7 +11,7 @@ import { voiceStarted, voiceStopped, voiceWord } from "./voiceLevel";
 import { canCall, createRecognition, makeUtterance, micErrorText, recognitionLang, speakable, type Recognition } from "./speech";
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
-import type { VoiceStatus } from "../types";
+import type { RelayDevice, VoiceStatus } from "../types";
 
 let rec: Recognition | null = null;
 let recRunning = false;
@@ -375,7 +375,14 @@ function startBrowserCall(botId: string): void {
   startListening();
 }
 
-/** Stop the bot talking and go straight back to listening. */
+/** Keep manual interruption available even while an owner is waiting for speech recognition. */
+export function relayCanInterrupt(devices: readonly RelayDevice[] | null, botId: string): boolean {
+  return !!devices?.some(d => d.status === "online" && (d.session
+    ? d.session.botId === botId
+    : d.asking?.kind === "session" && d.asking.botId === botId));
+}
+
+/** Interrupt server control immediately without waiting for a transcript. Browser calls only stop speaking. */
 export function bargeIn(): void {
   if (serverCallActive()) { serverBargeIn(); patch({ bargedAt: Date.now() }); return; }
   queue = [];

@@ -14,7 +14,7 @@ const skip = browser ? false : mustRun("SKLUBOT_REQUIRE_BROWSER", why);
 
 const html = `<!doctype html><meta charset="utf-8"><button id="go">Call</button><script type="module">
 import { useStore } from "/src/store";
-import { startCall, endCall, setMuted } from "/src/lib/call";
+import { startCall, endCall, setMuted, bargeIn, relayCanInterrupt } from "/src/lib/call";
 import { serverCallActive } from "/src/lib/voice";
 const bot = { id: "mic", voice: { lang: "fr-FR" } };
 useStore.setState({ selectedId: bot.id, user: { id: "owner" }, bots: { mic: bot }, threads: {}, loadRows() {} });
@@ -29,7 +29,7 @@ navigator.mediaDevices.getUserMedia = async constraints => {
   return stream;
 };
 window.mic = {
-  grants, tracks, endCall, setMuted, serverCallActive, state: useStore.getState, change: useStore.setState
+  grants, tracks, endCall, setMuted, bargeIn, relayCanInterrupt, serverCallActive, state: useStore.getState, change: useStore.setState
 };
 document.querySelector("#go").onclick = () => startCall(bot.id);
 </script>`;
@@ -94,9 +94,18 @@ test("voice: late microphone grants cannot reopen a closed, replaced or reassign
   assert.equal(frames, 0);
   await page.evaluate(() => window.mic.setMuted(false));
   assert.equal(await resumed.promise, 640); // 20 ms, 16 kHz, Int16 mono
+  // The bot may hold the computer even when it is silent and no turn is running.
+  assert.deepEqual(await page.evaluate(() => {
+    const mine = { botId: "mic", kind: "session" }, other = { botId: "other" };
+    const enabled = d => window.mic.relayCanInterrupt([{ status: "online", ...d }], "mic");
+    const states = [enabled({ session: mine }), enabled({ asking: mine }), enabled({ session: other, asking: mine }),
+      enabled({ asking: { ...mine, kind: "command" } }), enabled({ session: mine, status: "offline" }), enabled({})];
+    window.mic.bargeIn();
+    return states;
+  }), [true, true, false, false, false, false]);
   await page.evaluate(() => window.mic.endCall());
   await bye.promise;
-  assert.deepEqual(messages, ["hello", "mute", "mute", "bye"]);
+  assert.deepEqual(messages, ["hello", "mute", "mute", "interrupt", "bye"]);
   assert.equal(await page.evaluate(() => window.mic.tracks.every(t => t.readyState === "ended")), true);
   assert.equal(await page.evaluate(() => window.mic.serverCallActive()), false);
   assert.deepEqual(errors, []);
