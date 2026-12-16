@@ -739,7 +739,7 @@ export const fr: Dict = {
   "apps.catalogLead": "Les applications et canaux que ton compte n’a pas encore reliés, et ce qu’il faut pour qu’ils marchent.",
   "apps.search": "Rechercher une appli",
   "apps.filterBy": "Filtrer par groupe",
-  "apps.shown": "{n} affichée(s)",
+  "apps.shown": "Résultats : {n}",
   "apps.noMatch": "Aucune appli ne correspond à « {q} ».",
   "apps.templates": "Modèles de workflows",
   "apps.templatesLead": "Des workflows prêts à l’emploi : copie-en un dans un nouveau brouillon, puis modifie-le dans Automatisations. Copier n’exécute rien et n’envoie rien.",
