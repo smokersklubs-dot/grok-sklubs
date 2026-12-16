@@ -6,7 +6,7 @@
  * The zip is never downloaded whole: HTTP Range reads fetch its central directory once
  * (bounded cache), then only the requested entry (bounded LRU of decoded loops, capped in bytes).
  * Served loops carry an ETag (304 on If-None-Match); R2 loops come from SHA-256-versioned
- * archives and are cached as immutable. Errors and 404 are never cacheable.
+ * archives and are cached for one day then revalidated by ETag. Errors and 404 are never cacheable.
  * Anything unavailable answers 404 and the clients fall back to the still portrait
  * (`companion.tsx` / mobile `Character.tsx` onError). The R2 fallback is off unless
  * CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN are set (config.ts).
@@ -177,7 +177,8 @@ function notModified(header: string | undefined, etag: string): boolean {
   });
 }
 
-const IMMUTABLE = "public, max-age=31536000, immutable";
+/** R2 loops sit at unversioned URLs: cached one day, then revalidated with the ETag (cheap 304), so a replaced archive reaches clients within a day. */
+const R2_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 /** Bundled loops live at unversioned paths of the web build: always revalidated (cheap 304). */
 const REVALIDATE = "public, no-cache";
 
@@ -293,7 +294,7 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
     if (hit) {
       entries.delete(cacheKey);
       entries.set(cacheKey, hit);
-      return reply(c, hit.bytes, hit.etag, IMMUTABLE);
+      return reply(c, hit.bytes, hit.etag, R2_CACHE);
     }
     const key = archiveKeys[parsed.id];
     if (!key) return notFound();
@@ -305,11 +306,11 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
       // The archive key carries its SHA-256: key + entry path + CRC + size identify the loop without reading it.
       const etag = etagOf(key, name, entry.crc, entry.uncompSize);
       if (notModified(c.req.header("if-none-match"), etag))
-        return new Response(null, { status: 304, headers: { etag, "cache-control": IMMUTABLE } });
+        return new Response(null, { status: 304, headers: { etag, "cache-control": R2_CACHE } });
       const bytes = await readEntry(key, entry);
       if (!bytes || !isWebp(bytes)) continue;
       remember(cacheKey, bytes, etag);
-      return reply(c, bytes, etag, IMMUTABLE);
+      return reply(c, bytes, etag, R2_CACHE);
     }
     return notFound();
   };

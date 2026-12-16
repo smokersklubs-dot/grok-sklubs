@@ -83,7 +83,7 @@ function appWith(deps: Partial<CompanionAnimDeps>) {
   return app;
 }
 
-const IMMUTABLE = "public, max-age=31536000, immutable";
+const R2_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 
 test("parseCompanionAnim: closed catalogues only", () => {
   assert.deepEqual(parseCompanionAnim("96", "boule-violet-idle.webp"), { id: "boule-violet", mood: "idle", px: "96" });
@@ -150,7 +150,7 @@ test("R2 fallback reads only the central directory and the entry by Range (neste
     const url = `/companions/anim/${px}/lune-nuit-wave.webp`;
     const first = await app.request(url);
     assert.equal(first.status, 200, label);
-    assert.equal(first.headers.get("cache-control"), IMMUTABLE);
+    assert.equal(first.headers.get("cache-control"), R2_CACHE);
     assert.equal(first.headers.get("content-type"), "image/webp");
     assert.match(first.headers.get("etag") ?? "", /^"[0-9a-f]{32}"$/);
     assert.equal((await first.text()).slice(12), label);
@@ -177,7 +177,7 @@ test("R2: 304 on If-None-Match, from the entry cache and from the directory alon
   const etag = first.headers.get("etag")!;
   const cached = await app.request("/companions/anim/96/lune-nuit-wave.webp", { headers: { "if-none-match": etag } });
   assert.equal(cached.status, 304);
-  assert.equal(cached.headers.get("cache-control"), IMMUTABLE);
+  assert.equal(cached.headers.get("cache-control"), R2_CACHE);
   assert.equal(cached.headers.get("etag"), etag);
   await app.request("/companions/anim/96/lune-nuit-idle.webp"); // evicts "wave" (20-byte cap)
   const before = log.ranges.length;
