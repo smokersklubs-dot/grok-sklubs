@@ -135,9 +135,10 @@ test("H3: lists are narrowed to Sklubot's containers; execs, networks and volume
 
 // ── The proxy itself, in front of a fake Docker daemon on a Unix socket ──────
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-proxy-"));
-const sock = path.join(dir, "docker.sock");
+const sock = process.platform === "win32" ? `\\\\.\\pipe\\sklubot-proxy-${process.pid}` : path.join(dir, "docker.sock");
 const seen: string[] = [];
-const containers: Record<string, Record<string, string>> = { "sklubot-bot_1": { sklubot: "desktop" }, coolify: { "coolify.managed": "true" } };
+const containers: Record<string, Record<string, string>> = { "sklubot-bot_1": { sklubot: "desktop" }, coolify: { "coolify.managed": "true" }, "sklubot-big": { sklubot: "desktop" }, "sklubot-bigexec": { sklubot: "desktop" } };
+const BIG = "x".repeat(50_000);
 const fake = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
@@ -147,8 +148,10 @@ const fake = http.createServer((req, res) => {
     if (m) {
       const labels = containers[m[1]];
       res.writeHead(labels ? 200 : 404, { "content-type": "application/json" });
-      return res.end(JSON.stringify(labels ? { Config: { Labels: labels } } : { message: "No such container" }));
+      return res.end(JSON.stringify(labels ? { Config: { Labels: labels }, ...(m[1] === "sklubot-big" ? { pad: BIG } : {}) } : { message: "No such container" }));
     }
+    if (/\/containers\/sklubot-bigexec\/exec$/.test(req.url ?? "")) { res.writeHead(201, { "content-type": "application/json" }); return res.end(JSON.stringify({ Id: "exec-big", pad: BIG })); }
+    if (/\/containers\/[^/]+\/logs/.test(req.url ?? "")) { res.writeHead(200, { "content-type": "application/octet-stream" }); return res.end(BIG); }
     if (/\/containers\/[^/]+\/exec$/.test(req.url ?? "")) { res.writeHead(201, { "content-type": "application/json" }); return res.end(JSON.stringify({ Id: "exec123" })); }
     if (/\/containers\/json/.test(req.url ?? "")) { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify([{ url: req.url }])); }
     res.writeHead(200, { "content-type": "application/json" });
@@ -222,4 +225,52 @@ test("H3: hijacked exec streams pass through both ways; unknown execs and foreig
   assert.match(await exchange("/v1.56/exec/never-made/start"), /404/);
   assert.match(await exchange("/v1.56/containers/coolify/attach?stream=1&stdout=1"), /404/);
   assert.match(await exchange("/v1.56/containers/sklubot-bot_1/attach?stream=1&stdout=1"), /101 UPGRADED/);
+});
+
+test("size limits: an oversized request gets a 413 (not a hung connection) and never reaches Docker", async () => {
+  seen.length = 0;
+  const big = desktopBody();
+  big.Env = ["PAD=" + "y".repeat(1_200_000)];
+  const res = await new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const r = http.request({ host: "127.0.0.1", port, method: "POST", path: "/v1.56/containers/create?name=sklubot-bot_1", headers: { "content-type": "application/json" } }, (res) => {
+      let text = "";
+      res.on("data", (c) => { text += c; });
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, text }));
+    });
+    r.on("error", () => { /* the proxy may close before the whole body is written */ });
+    setTimeout(() => reject(new Error("no answer: the connection hung")), 10_000).unref();
+    r.end(JSON.stringify(big));
+  });
+  assert.equal(res.status, 413);
+  assert.match(res.text, /body too large/);
+  assert.ok(!seen.some((s) => s.includes("containers/create")), "the oversized body never reached Docker");
+});
+
+test("size limits: Docker answers read whole are capped (502), streamed ones are not", async () => {
+  const small = createDockerProxy({ socketPath: sock, policy, log: (l) => logs.push(l), maxResponse: 10_000 });
+  await new Promise<void>((r) => small.listen(0, "127.0.0.1", () => r()));
+  try {
+    const p2 = (small.address() as net.AddressInfo).port;
+    const call = async (method: string, url: string, body?: unknown) => {
+      const res = await fetch(`http://127.0.0.1:${p2}${url}`, { method, headers: body ? { "content-type": "application/json" } : {}, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, text: await res.text() };
+    };
+    // The ownership check reads the container's inspect whole: an oversized one is refused, the operation never sent.
+    seen.length = 0;
+    const r1 = await call("POST", "/v1.56/containers/sklubot-big/stop");
+    assert.equal(r1.status, 502);
+    assert.match(r1.text, /too large/);
+    assert.ok(!seen.some((s) => s.includes("sklubot-big/stop")));
+    // exec create is read whole (to remember the exec id): an oversized answer is refused and the id not remembered.
+    const r2 = await call("POST", "/v1.56/containers/sklubot-bigexec/exec", { Cmd: ["id"] });
+    assert.equal(r2.status, 502);
+    assert.match(r2.text, /too large/);
+    assert.equal((await call("POST", "/v1.56/exec/exec-big/start", { Detach: true })).status, 404);
+    assert.ok(logs.some((l) => /refused POST \/v1\.56\/containers\/sklubot-bigexec\/exec: Docker's answer is too large/.test(l)));
+    // Normal answers still pass, and streamed ones (logs) are not capped.
+    assert.equal((await call("POST", "/v1.56/containers/sklubot-bot_1/exec", { Cmd: ["id"] })).status, 201);
+    const logsRes = await call("GET", "/v1.56/containers/sklubot-bot_1/logs?stdout=1");
+    assert.equal(logsRes.status, 200);
+    assert.equal(logsRes.text.length, BIG.length);
+  } finally { small.closeAllConnections(); small.close(); }
 });
