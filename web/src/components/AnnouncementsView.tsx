@@ -9,6 +9,7 @@ import type { AnnounceAudienceInput, AnnounceKind, AnnouncementAdminItem, Announ
 import { AnnouncementCard, KIND_ICON } from "./AnnouncementCard";
 import { Icon } from "./Icon";
 import { ConfirmButton, ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
+import { HomeTabs } from "./HomeView";
 
 /**
  * Page « Annonces » (the server's owner and hosted operators only; server: server/src/announcements.ts): write an
@@ -73,6 +74,8 @@ export function AnnouncementsView() {
 
   return (
     <section className="main tasks-view today-view ann-admin" aria-label={t("ann.admin.title")}>
+      {/* Accueil's tabs stay on every Accueil screen (they used to vanish on this one). */}
+      <div className="inbox-home-tabs"><HomeTabs current="announcements" menu={false} /></div>
       <header className="tasks-head today-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="today-heading">

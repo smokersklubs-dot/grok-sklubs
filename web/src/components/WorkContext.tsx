@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, enc } from "../api";
 import type { Bot, Engine } from "../types";
 import { useStore } from "../store";
-import { sideText, useLocale } from "../i18n";
+import { sideText, useLocale, useT } from "../i18n";
 import { Icon } from "./Icon";
 import { ENGINE_BRAND, engineOfRef, prettyModel } from "../lib/engines";
+import { CONVERSATION_MODEL_EVENT } from "./ComposerMeta";
 import "./WorkContext.css";
 
 interface Context { label: string; engine: Engine | null; state: string; target: string; shared?: string; limited: boolean; until: number | null }
@@ -36,6 +37,15 @@ export function WorkContext({bot}: {bot: Bot}) {
   const control = useRef<HTMLButtonElement>(null);
   const panel = useId();
   const [attempt, refresh] = useState(0);
+  const tr = useT();
+  // The model chosen for this conversation only (ComposerMeta announces it when it loads or changes).
+  const [chatModel, setChatModel] = useState("");
+  useEffect(() => {
+    setChatModel("");
+    const on = (e: Event) => { const d = (e as CustomEvent<{ botId: string; ref: string }>).detail; if (d?.botId === bot.id) setChatModel(d.ref || ""); };
+    window.addEventListener(CONVERSATION_MODEL_EVENT, on);
+    return () => window.removeEventListener(CONVERSATION_MODEL_EVENT, on);
+  }, [bot.id]);
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
@@ -59,7 +69,9 @@ export function WorkContext({bot}: {bot: Bot}) {
   const label = data?.label || bot.model;
   // No model set up at all: say so once, instead of a raw model name plus "unavailable" plus two links.
   const noModel = !!data && !data.engine && state === "unavailable";
-  const model = noModel ? w.noModel : engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
+  const botModel = engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
+  // A model chosen for this conversation only wins over the bot's default: it is the one that answers.
+  const model = noModel ? w.noModel : chatModel ? `${prettyModel(chatModel.split(":").slice(1).join(":") || chatModel)} · ${tr("c7.model.thisChat")}` : botModel;
   const status = noModel ? "" : (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
   const problem = ["missing", "unavailable", "demo"].includes(state);
   const attention = problem || data?.limited || state === "unknown";

@@ -10,6 +10,7 @@ import { isOperator } from "./hosted.js";
 import { pauses } from "./pauses.js";
 import { twoFactorOn } from "./twofactor.js";
 import { backupView } from "./autobackup.js";
+import { backupStatus } from "./monitor.js";
 import { bots, type UserRecord } from "./store.js";
 import { modelAvailable, resolveModel } from "./llm/index.js";
 import { botModelRef, cachedHealth } from "./modelhealth.js";
@@ -69,7 +70,10 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
       dataDir: perms(config.dataDir),
       database: perms(config.dbPath),
       envFile: perms(path.join(ROOT, ".env")),
-      backup: { configured: backup.configured, enabled: backup.enabled, lastOkAt: backup.lastOk?.startedAt ?? null, failures: backup.failures },
+      // The server's own backup script (deploy/backup.sh) counts too: with it working and the in-app backup off, Docteur
+      // said « sauvegarde désactivée » while Surveillance said « OK » (audit 16/12).
+      backup: scriptBackupOk(backup.configured && backup.enabled)
+        ?? { configured: backup.configured, enabled: backup.enabled, lastOkAt: backup.lastOk?.startedAt ?? null, failures: backup.failures },
     } : null,
     account: {
       twoFactor: twoFactorOn(user.id),
@@ -93,4 +97,11 @@ export function registerDoctorRoutes(api: Hono<any>) {
     const findings = doctorFindings(facts);
     return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null, build: buildInfo(), composition: facts.composition ?? null }); // build: the same as /api/health
   });
+}
+
+/** The backup script's last run, as Docteur's backup facts, when the in-app backup is off and the script did work. */
+function scriptBackupOk(inAppOn: boolean): { configured: boolean; enabled: boolean; lastOkAt: number; failures: number } | null {
+  if (inAppOn) return null;
+  const st = backupStatus();
+  return st && st.ok && st.source === "script" ? { configured: true, enabled: true, lastOkAt: st.at, failures: 0 } : null;
 }
