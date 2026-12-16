@@ -21,7 +21,7 @@ import { HomeTabs } from "./HomeView";
  * estimate (with its formula) and what the day cost. Data: GET /api/today (server/src/today.ts).
  */
 
-const NEED_ICON: Record<TodayNeed["kind"], IconName> = {
+export const NEED_ICON: Record<TodayNeed["kind"], IconName> = {
   approval: "shield", question: "chat", cap: "chart", spend: "chart", paused: "pause", stalled: "clock", silent: "clock", continue: "play",
   routine: "alert", connector: "plug", disk: "folder", takeover: "hand", secret: "key", uncertain: "alert", goal: "target", review: "eye", plan: "star", incident: "shield", failure: "alert",
 };

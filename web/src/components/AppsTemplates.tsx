@@ -3,7 +3,7 @@ import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { badgeColor, badgeLetters } from "../lib/appBadge";
-import { Icon } from "./Icon";
+import { XCard } from "./XField";
 import { ErrorNote, Loading } from "./ui";
 
 type Template = { id: string; name: string; description: string; category: string; needs: string[] };
@@ -35,12 +35,10 @@ export function AppsTemplates() {
   }
   const words = q.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const shown = (list ?? []).filter((x) => words.every((w) => `${x.name} ${x.description} ${x.category}`.toLocaleLowerCase().includes(w)));
-  return <section className="home-section" aria-labelledby="apps-templates">
-    <header className="home-section-head"><h2 id="apps-templates"><Icon name="layers" size={18} />{t("apps.templates")}</h2>{list && <span className="home-count">{list.length}</span>}</header>
-    <p className="dest-lead">{t("apps.templatesLead")}</p>
+  return <XCard id="apps-templates" icon="layers" title={t("apps.templates")} count={list?.length} sub={t("apps.templatesLead")} index={8}>
     {list && list.length > 6 && <div className="app-search"><input className="input" type="search" value={q} maxLength={80} aria-label={t("apps.templateSearch")} placeholder={t("apps.templateSearch")} onChange={(e) => setQ(e.target.value)} /></div>}
     {error && <ErrorNote>{error}</ErrorNote>}
-    {done && <p role="status" className="app-template-done">{t("apps.templateCopied", { name: done })} <button type="button" className="link" onClick={() => setView("workflow")}>{t("apps.templateOpen")}</button></p>}
+    {done && <p role="status" className="app-template-done">{t("apps.templateCopied", { name: done })} <button type="button" className="xf-link" onClick={() => setView("workflow")}>{t("apps.templateOpen")}</button></p>}
     {!list && !error ? <Loading label={t("apps.loading")} /> : <ul className="app-template-grid">
       {shown.map((x) => <li key={x.id} className="app-template-card">
         <span className="app-badge" aria-hidden="true" style={{ background: badgeColor("tpl-" + x.id) }}>{badgeLetters(x.name)}</span>
@@ -48,5 +46,5 @@ export function AppsTemplates() {
         <button type="button" className="btn btn-small" disabled={!!busy} onClick={() => void use(x)} aria-label={`${t("apps.templateUse")} — ${x.name}`}>{busy === x.id ? "…" : t("apps.templateUse")}</button>
       </li>)}
     </ul>}
-  </section>;
+  </XCard>;
 }
