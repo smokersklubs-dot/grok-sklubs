@@ -18,6 +18,9 @@ process.env.RETRY_BASE_MS = "10";
 process.env.FIRST_REPLY_RESCUE_SEC = "0";
 process.env.STALL_NOTICE_MIN = "0";
 delete process.env.FALLBACK_MODELS;
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 delete process.env.FALLBACK_MODEL;
 delete process.env.MAX_BOTS;
 delete process.env.FREELLMAPI_ENABLED;

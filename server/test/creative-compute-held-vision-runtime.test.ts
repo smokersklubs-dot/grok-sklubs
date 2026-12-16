@@ -46,24 +46,24 @@ async function setup(t:TestContext,mode:"held"|"lost"|"cancelled"|"denied",enabl
  return {runtime,queue,journal,registry,job,seen,db,facts};
 }
 const signal=()=>new AbortController().signal;
-test("held vision uses native queue registry and durable intent before socket; no executable claim",async t=>{
+test("held vision uses native queue registry and durable intent before socket; no executable claim",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const x=await setup(t,"held");assert.deepEqual(await x.runtime.reserveHeldVision(scope,x.job.id,signal()),{state:"held",executionAuthorized:false});
  assert.equal(x.journal.unresolved()[0]?.phase,"held");assert.equal(x.queue.readVision(scope,x.job.id).state,"vision-held");assert.equal(x.seen.length,1);
  await assert.rejects(x.runtime.reserveHeldVision(scope,x.job.id,signal()));assert.equal(x.seen.length,1);
 });
-test("socket loss preserves unresolved intent and refuses replay",async t=>{
+test("socket loss preserves unresolved intent and refuses replay",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const x=await setup(t,"lost");assert.equal((await x.runtime.reserveHeldVision(scope,x.job.id,signal())).state,"reconciliation-required");
  assert.equal(x.journal.unresolved()[0]?.phase,"intent");await assert.rejects(x.runtime.reserveHeldVision(scope,x.job.id,signal()));assert.equal(x.seen.length,1);
 });
-test("cancellation during transport preserves actual receipt for reconciliation",async t=>{
+test("cancellation during transport preserves actual receipt for reconciliation",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const x=await setup(t,"cancelled");assert.equal((await x.runtime.reserveHeldVision(scope,x.job.id,signal())).state,"reconciliation-required");
  assert.equal(x.journal.unresolved()[0]?.phase,"held");assert.equal(x.queue.readVision(scope,x.job.id).state,"cancelled");
 });
-test("central definitive denial recorded; disabled runtime never reserves",async t=>{
+test("central definitive denial recorded; disabled runtime never reserves",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const x=await setup(t,"denied");assert.equal((await x.runtime.reserveHeldVision(scope,x.job.id,signal())).state,"denied");assert.equal(x.journal.unresolved().length,0);
  const y=await setup(t,"held",false);assert.equal((await y.runtime.reserveHeldVision(scope,y.job.id,signal())).state,"disabled");assert.equal(y.seen.length,0);
 });
-test("corrupted descriptor, revoked grant or wrong owner cannot reach socket",async t=>{
+test("corrupted descriptor, revoked grant or wrong owner cannot reach socket",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const x=await setup(t,"held");
  await assert.rejects(x.runtime.reserveHeldVision({...scope,tenantId:"bob"},x.job.id,signal()));
  x.facts.visionGrant=null;assert.equal((await x.runtime.reserveHeldVision(scope,x.job.id,signal())).state,"denied");
