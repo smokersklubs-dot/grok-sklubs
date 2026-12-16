@@ -1,0 +1,22 @@
+# Verification only. Nothing here mounts the historical or the live application volume.
+services:
+  verify:
+    build:
+      context: .
+      dockerfile: review/Bootfile
+    network_mode: none
+    restart: "no"
+    read_only: true
+    mem_limit: 1g
+    cpus: "1"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m,mode=1777
+      - /data:rw,nosuid,nodev,size=3g,mode=0700
+    volumes:
+      - backup:/vault:ro
+volumes:
+  backup:
+    external: true
+    name: sklubot_preprod_v50_archive_20261216
