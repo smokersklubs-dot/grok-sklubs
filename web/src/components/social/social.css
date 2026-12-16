@@ -336,3 +336,25 @@
 .sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
 .sx-composer-nav .dest-tab { min-height:44px; }
 .sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }
+
+/* SO15 — feeds and signatures (tab « Flux et signatures ») and the composer's signature menu. */
+.sx-feeds { display: grid; gap: 18px; }
+.sx-feed-form > .btn { justify-self: start; }
+.sx-feed-form { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-lg); background: var(--surface-2); margin-block: 10px 14px; }
+.sx-feed-accounts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.sx-feed-accounts legend { font-size: 13px; font-weight: 600; color: var(--text-2); margin-block-end: 6px; padding: 0; }
+.sx-feed-account { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font-size: 13px; cursor: pointer; }
+.sx-feed-account:has(input:checked) { box-shadow: inset 0 0 0 2px var(--accent); }
+.sx-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.sx-feed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sx-feed-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface-2); }
+.sx-feed-list > li.is-paused { opacity: .7; }
+.sx-feed-main { display: grid; gap: 3px; min-inline-size: 0; flex: 1 1 280px; }
+.sx-feed-main strong { display: inline-flex; align-items: center; gap: 8px; }
+.sx-feed-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-feed-error { display: inline-flex; align-items: center; gap: 5px; color: var(--danger); font-size: 12.5px; }
+.sx-feed-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sx-sig-text { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.sx-sig-insert { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); margin-block-start: -4px; }
+.sx-sig-insert select { inline-size: auto; min-height: 36px; font-size: 13px; }
+@media (pointer: coarse) { .sx-feed-account, .sx-sig-insert select { min-height: 44px; } }

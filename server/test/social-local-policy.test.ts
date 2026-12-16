@@ -31,3 +31,8 @@ test("agent tools follow the same opt-in (draft-only even when on)",()=>{
  try{assert.equal(socialAgentToolsEnabled(),true);}finally{delete process.env.SOCIAL_REMOTE_NETWORKS;}
  assert.equal(socialAgentToolsEnabled(),false);
 });
+
+test("SO15 signatures and feeds are local (they only make drafts); publishing stays closed",()=>{
+ for(const [m,p] of [["GET","/social/signatures"],["POST","/social/signatures"],["PUT","/social/signatures/sg_a"],["DELETE","/social/signatures/sg_a"],["GET","/social/feeds"],["POST","/social/feeds"],["PUT","/social/feeds/fd_a"],["DELETE","/social/feeds/fd_a"],["POST","/social/feeds/fd_a/check"]])assert.equal(localSocialAllowed(m,"/api"+p),true,m+" "+p);
+ for(const [m,p] of [["POST","/social/feeds/fd_a/publish"],["POST","/social/feeds/../posts/x/approve"],["POST","/social/posts/sp_a/approve"]])assert.equal(localSocialAllowed(m,"/api"+p),false,m+" "+p);
+});

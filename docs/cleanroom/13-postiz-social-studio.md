@@ -81,7 +81,7 @@ Observation faite dans le compte Postiz du propriétaire, en lecture seule : une
 | SO12 | Contrôles avant publication par réseau : limite de caractères du plus strict, média obligatoire, format et durée vidéo ; pastille et raison sur le compte concerné | Un post Instagram sans média ne peut pas être programmé, et la raison est affichée sur l'onglet Instagram |
 | SO13 | Options propres à chaque réseau (type de publication, collaborateurs, audio, essai) et mention « fait avec l'IA » cochée d'office quand un média vient d'une génération IA | Un média généré par Sklubot coche la mention ; l'utilisateur peut la voir avant validation |
 | SO14 | Notifications de résultat : succès, échec avec la raison, rappel de régularité ; par l'appli et par e-mail | Un échec de publication envoie une notification avec la raison et un bouton « réessayer » |
-| SO15 | Publication automatique depuis un flux RSS et signatures réutilisables, toujours en brouillon à valider | Un nouvel article RSS crée un brouillon, jamais une publication directe |
+| SO15 | Publication automatique depuis un flux RSS et signatures réutilisables, toujours en brouillon à valider | Un nouvel article RSS crée un brouillon, jamais une publication directe  **Codé et testé hors ligne le 16/12/2026** (`social-feeds.ts`, onglet « Flux et signatures », `social-feeds.test.ts`) ; pas encore validé sur un vrai flux en production. |
 
 ## Règles
 
