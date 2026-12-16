@@ -69,6 +69,8 @@ Dans « Réglages du bloc » d'une étape de traitement, **Données épinglées*
 
 Dans le panneau d'exécution, **« Jusqu'où exécuter »** lance un test partiel : le bloc choisi et ceux qui le précèdent s'exécutent (les écritures qui le précèdent partent vraiment, comme dans une exécution manuelle), les suivants sont sautés. Épingle un bloc d'écriture pour ne pas l'envoyer pendant le test.
 
+Dans « Réglages du bloc », **Désactiver ce bloc** le met de côté sans le supprimer : il ne s'exécute jamais (ni à la main, ni en automatique), n'envoie rien, et les données reçues passent telles quelles au bloc suivant. Une **note** de 500 caractères au plus peut expliquer le rôle du bloc.
+
 ## 8. Démarrer automatiquement
 
 Dans le panneau « Routine » du Studio, choisis un agent et un départ : **à heure fixe** (toutes les 15 minutes, toutes les heures, chaque jour, ou une expression cron, avec fuseau), **adresse web** (webhook), ou **événement** (par exemple « une routine échoue »). La routine est créée **en pause** : tu l'actives toi-même. Un workflow qui doit réagir à un échec se déclenche sur l'événement « une routine échoue ».

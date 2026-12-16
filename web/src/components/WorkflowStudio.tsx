@@ -35,7 +35,7 @@ const LABELS: Record<WorkflowNodeKind, string> = {
 const CREATE_KINDS: WorkflowNodeKind[] = ["condition", "agent", "approval", "action", "report"];
 const HISTORY = 60;
 const isRead = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "connector_read";
-const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; if (c?.pinned !== undefined) o.pinned = c.pinned; return o; };
+const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; if (c?.pinned !== undefined) o.pinned = c.pinned; if (c?.disabled !== undefined) o.disabled = c.disabled; if (c?.note !== undefined) o.note = c.note; return o; };
 const isHttp = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "http";
 const uuid = () => crypto.randomUUID().replace(/-/g, "");
 function newDraft(ownerId: string): WorkflowDraft {

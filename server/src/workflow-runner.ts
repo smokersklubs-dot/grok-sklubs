@@ -79,6 +79,8 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
       }
     }
     if (n.config && has(n.config, "onError") && (n.kind !== "action" || !["stop", "continue"].includes(String(n.config.onError)))) fail(`Le bloc « ${n.label} » : « en cas d'erreur » doit être « arrêter » ou « continuer » (blocs de traitement seulement).`);
+    if (n.config && has(n.config, "disabled") && (n.kind !== "action" || n.config.disabled !== true)) fail(`Le bloc « ${n.label} » : « désactivé » ne s'applique qu'aux blocs de traitement.`);
+    if (n.config && has(n.config, "note") && (typeof n.config.note !== "string" || n.config.note.length > 500)) fail(`Le bloc « ${n.label} » : la note fait 500 caractères au plus.`);
     if (n.config && has(n.config, "pinned")) {
       // Épingler : une sortie fixe pour tester sans rappeler le service. Blocs de traitement seulement ; jamais utilisée hors d'une exécution manuelle.
       if (n.kind !== "action") fail(`Le bloc « ${n.label} » : seules les étapes de traitement peuvent avoir des données épinglées.`);
@@ -214,9 +216,11 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
         if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
         const named: Record<string, Json> = Object.create(null); for (const [nid, v] of results) named[byId.get(nid)!.label.trim()] = v;
         // Données épinglées : en exécution manuelle seulement, le bloc ne s'exécute pas (aucun appel, aucune écriture) et rend la sortie épinglée.
-        const pinned = opts.source === "manual" && node.kind === "action" && node.config && has(node.config, "pinned");
+        const off = node.kind === "action" && node.config?.disabled === true;
+        const pinned = !off && opts.source === "manual" && node.kind === "action" && node.config && has(node.config, "pinned");
+        if (off) step.output = "Bloc désactivé : il n'est pas exécuté, les données passent sans changement";
         if (pinned) { step.pinned = true; step.output = "Données épinglées : le bloc n'a pas été exécuté"; }
-        const value = pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
+        const value = off ? (inputs.length === 1 ? inputs[0]! : inputs) : pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);

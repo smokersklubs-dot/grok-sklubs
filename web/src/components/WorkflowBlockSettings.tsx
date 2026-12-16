@@ -9,10 +9,17 @@ export function WorkflowBlockSettings({ config, isHttp, disabled, lastOutput, on
   const each = config?.each && typeof config.each === "object" ? config.each as { max?: number } : null;
   const put = (patch: Record<string, unknown>) => { const next = { ...(config ?? {}), ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; onChange(next); };
   const method = String(((config?.operation as Record<string, unknown> | undefined)?.method) ?? "GET").toUpperCase();
-  const modified = onError === "continue" || !!each || pinned !== undefined;
+  const off = config?.disabled === true;
+  const note = typeof config?.note === "string" ? config.note : "";
+  const modified = onError === "continue" || !!each || pinned !== undefined || off || !!note;
   return <details className="wf-block-settings" open={modified || undefined}>
-    <summary>Réglages du bloc{onError === "continue" || each || pinned !== undefined ? " · modifiés" : ""}</summary>
+    <summary>Réglages du bloc{modified ? " · modifiés" : ""}</summary>
     <fieldset className="wf-ndv-simple" disabled={disabled}>
+      <label className="wf-ndv-check"><input type="checkbox" checked={off} onChange={(e) => put({ disabled: e.target.checked ? true : undefined })}/> Désactiver ce bloc</label>
+      {off && <p className="wf-ndv-hint">Le bloc n’est pas exécuté, en manuel comme en automatique : aucun appel, aucune écriture. Les données reçues passent telles quelles au bloc suivant.</p>}
+      <label className="wf-ndv-field">Note (facultatif)
+        <textarea className="input" rows={2} maxLength={500} placeholder="Ce que fait ce bloc, pour toi ou ton équipe" value={note} onChange={(e) => put({ note: e.target.value || undefined })}/>
+      </label>
       <label className="wf-ndv-field">En cas d’erreur
         <select className="input" value={onError} onChange={(e) => put({ onError: e.target.value === "continue" ? "continue" : undefined })}>
           <option value="stop">Arrêter le workflow</option>
