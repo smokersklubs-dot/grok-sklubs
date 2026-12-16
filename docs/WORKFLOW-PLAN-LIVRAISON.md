@@ -71,3 +71,12 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 - Les 28 échecs tiennent à 11 fichiers. Ils ont été rejoués sur `main` (copie propre) : **desk, elements, team-disk, browser-frames, browser-tabs, browser-text, bench-computer-browser-lab, artifact-sandbox-browser, artifacts-p0 échouent à l'identique**. Cause relevée : Docker et le navigateur du bureau ne sont pas disponibles dans ce conteneur (`COMPUTER=linux was requested but Docker is not installed`).
 - Les fichiers `privatebot-roundtable`, `provider-presets`, `public-signup-off` ont échoué dans la suite complète mais passent isolément ; la suite a été lancée pendant que je modifiais les sources, donc ce résultat n'est pas fiable. Une relance complète sans modification reste à faire.
 - Aucun échec n'est propre à cette branche. Ces tests (navigateur, Docker) restent **non qualifiés** : ils demandent un environnement qui les exécute.
+
+## G. État de la branche `claude/workflow-step-run-1797429214` (suite de la PR #271, fusionnée par le propriétaire)
+
+Ajouté depuis la fusion : test partiel « Jusqu'où exécuter » (B9), import/export testé et durci (B11), désactiver un bloc et notes (B11), sous-workflows limités au traitement de données (B7), modèles exécutés un à un (B12), clé Basic et clé en paramètre d'adresse (B10), message du Studio vers la sécurité du webhook (B6).
+
+- **Preuves :** tests serveur `workflow-*` + `isolation` (188 au dernier passage) ; vérifications Chromium à 1440 px (test partiel, désactivation, sous-workflow, clé) et 390 px (test partiel, clé). Pas de test avec de vrais services, pas de test sur appareil réel.
+- **CI :** `server` et `web-browser` verts sur la tête `d2fb0dbe` ; les commits suivants (sous-workflows, clé en paramètre) n'ont pas encore de verdict complet, plusieurs pushs ayant annulé les exécutions en cours.
+- **Non fait :** OAuth2, étiquettes, port d'erreur dessiné, 13 modèles, sous-workflows qui appellent des services, écritures natives Gmail/Slack (attendent le périmètre du propriétaire), passage dans Claude Design (outil indisponible dans cette session).
+- **Rien n'est « prêt pour le grand public » :** les critères du §C restent non atteints. Aucune fusion, aucun déploiement, aucune dépense, aucune dépendance ajoutée.
