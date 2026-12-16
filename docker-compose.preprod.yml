@@ -1,10 +1,12 @@
 # Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
-# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
+# Tout est séparé de la production : volume de données, secrets. Seul réseau commun : sklubot_net, pour que le tunnel
+# Cloudflare joigne la préprod par son nom de service « sklubot-preprod ». Ce service ne doit JAMAIS s'appeler « sklubot » :
+# sur sklubot_net, ce nom désigne la production (route du tunnel http://sklubot:3000). Pas d'ordinateurs de bots, pas de voix locale,
 # inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
 # pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
 # La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
 services:
-  sklubot:
+  sklubot-preprod:
     build:
       context: .
       dockerfile: Dockerfile.production
@@ -46,7 +48,10 @@ services:
     security_opt:
       - "no-new-privileges:true"
     # Seulement sur la machine (127.0.0.1) : l'accès public passe par une route du tunnel Cloudflare existant
-    # (sklubot-preprod.sklubs.fr → ce conteneur, port 3000), à ajouter dans le tableau de bord Cloudflare.
+    # (sklubot-preprod.sklubs.fr → http://sklubot-preprod:3000 sur sklubot_net), à ajouter dans le tableau de bord Cloudflare.
+    networks:
+      - default
+      - sklubot_net
     ports:
       - "127.0.0.1:13090:3000"
     healthcheck:
@@ -56,6 +61,11 @@ services:
       retries: 3
       start_period: 60s
 
+
+networks:
+  # Réseau de la production (créé par docker-compose.coolify.yml), où tourne le tunnel Cloudflare : seulement rejoint.
+  sklubot_net:
+    external: true
 
 volumes:
   # V2 (16/12/2026) : base vide, à la demande du propriétaire. L'ancien volume « sklubot_preprod_data » avait été migré

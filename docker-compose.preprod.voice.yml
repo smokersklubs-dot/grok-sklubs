@@ -2,12 +2,12 @@
 # docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml config --quiet
 # Dans la préproduction autorisée, vérifier le SHA attendu, les langues OCR et un aller-retour
 # vocal synthétique sans utiliser un compte ou un micro. SOURCE_COMMIT doit contenir le SHA complet.
-# docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml exec -T sklubot node --input-type=module - "$SOURCE_COMMIT" < scripts/intelligence/preprod-voice.mjs
+# docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml exec -T sklubot-preprod node --input-type=module - "$SOURCE_COMMIT" < scripts/intelligence/preprod-voice.mjs
 # Utiliser le même projet Compose que la préproduction privée, jamais celui de production.
 # Charger hors ligne les images Whisper et sklubot-piper du projet, avec les voix françaises
 # déjà intégrées à Piper. SKLUBOT_PREPROD_WHISPER_FILE désigne le fichier multilingue
 # ggml-small.bin vérifié par l'opérateur, hors du dépôt et lisible par l'UID 65534.
-# Pour revenir au profil initial, arrêter whisper et piper et recréer uniquement sklubot
+# Pour revenir au profil initial, arrêter whisper et piper et recréer uniquement sklubot-preprod
 # avec docker-compose.preprod.yml. Conserver le volume de préproduction.
 
 x-private-speech: &private-speech
@@ -25,8 +25,8 @@ x-private-speech: &private-speech
     driver: none
 
 services:
-  sklubot:
-    networks: [default, preprod_voice]
+  sklubot-preprod:
+    networks: [default, preprod_voice, sklubot_net]
     depends_on:
       whisper:
         condition: service_healthy
