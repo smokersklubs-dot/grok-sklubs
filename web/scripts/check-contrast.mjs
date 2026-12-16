@@ -103,6 +103,13 @@ export const PAIRS = [
   ["--text", "--highlight-soft", "text", "text on the soft violet fill"],
   ["--ink-accent", "--ink", "ui", "active navigation: the bleu ciel icon on the bleu nuit pill (signature.css)"],
   ["--ink-fg", "--ink", "text", "active navigation: the label on the ink pill"],
+  // X-Field pages (styles/xfield.css): pills, badges, tiles and icons on the mockups' pastels.
+  ["--xf-violet-ink", "--xf-violet-soft", "text", "X-Field: lavender pill badge, active filter, violet pills"],
+  ["--danger", "--xf-rose-soft", "text", "X-Field: rose pills (« À traiter »), incident tiles"],
+  ["--xf-sky-ink", "--xf-sky-soft", "text", "X-Field: sky pills and tiles"],
+  ["--text", "--xf-violet-soft", "text", "X-Field: an agent's current task, the primary quick action"],
+  ["--ok", "--ok-soft", "text", "X-Field: mint pills (« Opérationnel »)"],
+  ["--warn", "--sun-soft", "text", "X-Field: sun pills (« Requise », « À décider »)"],
 ];
 
 /** `--name: value;` declarations of a block body. */
