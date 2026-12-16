@@ -104,7 +104,7 @@ import { firstTaskIdeas } from "./ideas.js";
 import { guideIndex } from "./agent/guides.js";
 import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
-import { registerVoiceRoutes } from "./voice/routes.js";
+import { registerVoiceRoutes, removeVoiceClones } from "./voice/routes.js";
 import { registerTranscribeRoute } from "./voice/transcribe.js";
 import { registerSpeakRoute } from "./voice/speak.js";
 import { adminView, approversOf, botAccess, exportWorkspace, invites, resources, SHARED_SETTINGS, sharedBotsFor, sharedBotView, shares, workspaces, WorkspaceError, wsAudit, type BotAccess } from "./workspaces.js";
@@ -1365,12 +1365,13 @@ api.put("/account/password", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
+/** Removes an account and everything it owns (its bots and their computers, connectors, team folder, voice clones). */
 async function removeAccountData(userId: string) {
   assertSubscriptionDeletionSafe(userId);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   removeTeamFolder(userId);
+  await removeVoiceClones(userId);
   account.remove(userId);
 }
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).
