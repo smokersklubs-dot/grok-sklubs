@@ -4066,6 +4066,7 @@ export const en = {
   "pagePreview.label": "Preview of the page “{title}”",
   "workspace.web": "Browse the web",
   "studio.create": "Create a video",
+  "studio.phone.ok": "OK",
   "studio.tl.hintLength": "Length {seconds} s",
   "studio.tl.hintShot": "Becomes shot {n}",
   "studio.tl.hintSnap": "Snapped to {time}",

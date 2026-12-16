@@ -80,6 +80,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [help, setHelp] = useState(false),
     [keeping, setKeeping] = useState(false),
     [sheet, setSheet] = useState<Tab | null>(null),
+    // On a phone, « Texte » and « Son » open a sheet with their tools on top (CapCut-like) over the shot or film settings.
+    [sheetTools, setSheetTools] = useState<"text" | "sound" | "effects" | null>(null),
     [recording, setRecording] = useState(false),
     [group, setGroup] = useState<"sound" | "text" | null>(null),
     [error, setError] = useState(""),
@@ -496,13 +498,13 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const sel = chosen.length === 1 ? chosen[0] : null;
   const clip = sel?.kind === "clip" ? model.clips?.find(c => c.id === sel.id) : undefined;
   const open = (to: Tab, focusText = false) => () => {
-    setSheet(to);
+    setSheet(to); setSheetTools(null);
     if (focusText) requestAnimationFrame(() => document.querySelector<HTMLElement>(".studio-sheet-body input[type=text], .studio-sheet-body textarea, .studio-sheet-body input:not([type])")?.focus());
   };
   const canSplit = !!sel && !locked.includes(laneOf(sel)) && !!splitAt(model, sel, time);
   // CapCut-like two levels: the main bar scrolls sideways; « Son » and « Texte » open a second bar with a way back.
   // Every entry opens a real panel or does a real action; nothing is shown for tools the studio does not have.
-  const then = (run: () => void) => () => { setGroup(null); run(); };
+  const then = (run: () => void) => () => { setGroup(null); setSheet(null); setSheetTools(null); run(); };
   const addMusic = () => { setSheet("film"); requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({ block: "center" })); };
   const groups: Record<"sound" | "text", BarAction[]> = {
     sound: [
@@ -517,9 +519,12 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   };
   const barActions: BarAction[] = !editable ? [] : chosen.length === 0 ? group ? groups[group] : [
     { id: "media", icon: "image", label: tr("studio.add.media"), run: () => quickAdd("media") },
-    { id: "sound-group", icon: "music", label: tr("studio.phone.sound"), run: () => setGroup("sound") },
-    { id: "text-group", icon: "text", label: tr("studio.phone.text"), run: () => setGroup("text") },
-    { id: "effects", icon: "sparkle", label: tr("studio.phone.effects"), run: open("graphics") },
+    { id: "sound-group", icon: "music", label: tr("studio.phone.sound"), run: () => {
+      setSheet("film"); setSheetTools("sound");
+      requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({ block: "start" }));
+    } },
+    { id: "text-group", icon: "text", label: tr("studio.phone.text"), run: () => { setSheet("shot"); setSheetTools("text"); } },
+    { id: "effects", icon: "sparkle", label: tr("studio.phone.effects"), run: () => { setSheet("graphics"); setSheetTools("effects"); } },
     { id: "overlay", icon: "layers", label: tr("studio.phone.overlay"), run: open("layers") },
     { id: "captions", icon: "captions", label: tr("studio.phone.captions"), run: open("text") },
     { id: "filters", icon: "film", label: tr("studio.phone.filters"), run: open("film") },
@@ -564,7 +569,9 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         {timeline}
         {editable && <StudioPhoneBar label={chosen.length ? selName : group ? tr(group === "sound" ? "studio.phone.sound" : "studio.phone.text") : tr("studio.phone.add")} actions={barActions} onBack={!chosen.length && group ? () => setGroup(null) : undefined}
           onDone={chosen.length ? () => setSelection([]) : undefined} />}
-        {sheet && <StudioSheet title={tr(tabKey[sheet])} onClose={() => setSheet(null)}>{sheet === "media" ? bin : pane}</StudioSheet>}
+        {sheet && <StudioSheet title={sheetTools ? tr(sheetTools === "sound" ? "studio.phone.sound" : sheetTools === "effects" ? "studio.phone.effects" : "studio.phone.text") : tr(tabKey[sheet])}
+          tools={sheetTools && sheetTools !== "effects" ? groups[sheetTools] : undefined}
+          onClose={() => { setSheet(null); setSheetTools(null); }}>{sheet === "media" ? bin : pane}</StudioSheet>}
       </> : <div className="studio-room-grid">
         {side && <aside className="studio-bin-col" aria-label={tr("studio.bin.title")}>
           {rough && <div className="studio-tabs studio-bin-tabs" role="tablist" aria-label={tr("studio.bin.title")}>

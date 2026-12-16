@@ -319,3 +319,16 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 }
 
 .studio-mp4-player { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: .5rem; }
+
+/* The phone sheets as in the maquette (Texte, Son, Effets): a handle, the title, « OK », then a row of tools. */
+.studio-sheet { border-radius: 18px 18px 0 0; }
+.studio-sheet-handle { display: block; flex: none; width: 40px; height: 5px; margin: .5rem auto .1rem; border-radius: 3px; background: #46434c; }
+.studio-sheet-head { border-bottom: 0; padding: .25rem .75rem .5rem 1rem; }
+.studio-sheet-head h3 { font-family: var(--font-display); font-size: 1rem; font-weight: 600; }
+.studio-sheet-close { min-width: 44px; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 10px; background: var(--studio-primary, #f2eeea); color: var(--studio-primary-ink, #1e1c22); font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.studio-sheet-close:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.studio-sheet-tools { display: flex; gap: .5rem; overflow-x: auto; padding: 0 .75rem .75rem; border-bottom: 1px solid var(--studio-line); scrollbar-width: none; }
+.studio-sheet-tools button { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: .35rem; min-width: 5.2rem; min-height: 44px; padding: .25rem .25rem 0; border: 0; background: transparent; color: var(--studio-ink); font: inherit; font-size: .72rem; cursor: pointer; }
+.studio-sheet-tool-icon { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: 1px solid var(--studio-line); border-radius: 12px; background: var(--studio-raise); }
+.studio-sheet-tools button.is-danger { color: #e89aa6; }
+.studio-sheet-tools button:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; border-radius: 12px; }

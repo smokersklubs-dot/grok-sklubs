@@ -2986,6 +2986,7 @@ export const zh: PartialDict = {
   "pagePreview.label": "页面“{title}”的预览",
   "workspace.web": "浏览网页",
   "studio.create": "制作视频",
+  "studio.phone.ok": "完成",
   "studio.tl.hintLength": "时长 {seconds} 秒",
   "studio.tl.hintShot": "成为第 {n} 个镜头",
   "studio.tl.hintSnap": "吸附到 {time}",

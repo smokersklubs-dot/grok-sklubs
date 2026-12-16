@@ -3010,6 +3010,7 @@ export const it: PartialDict = {
   "pagePreview.label": "Anteprima della pagina «{title}»",
   "workspace.web": "Naviga sul web",
   "studio.create": "Crea un video",
+  "studio.phone.ok": "OK",
   "studio.tl.hintLength": "Durata {seconds} s",
   "studio.tl.hintShot": "Diventa l'inquadratura {n}",
   "studio.tl.hintSnap": "Agganciato a {time}",

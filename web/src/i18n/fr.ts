@@ -4068,6 +4068,7 @@ export const fr: Dict = {
   "pagePreview.label": "Aperçu de la page « {title} »",
   "workspace.web": "Naviguer sur le web",
   "studio.create": "Créer une vidéo",
+  "studio.phone.ok": "OK",
   "studio.tl.hintLength": "Durée {seconds} s",
   "studio.tl.hintShot": "Devient le plan {n}",
   "studio.tl.hintSnap": "Aimanté à {time}",
