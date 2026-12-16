@@ -25,15 +25,10 @@ RUN --network=none --mount=type=tmpfs,target=/tmp cd /app/server && \
 RUN npm run build && npm prune --omit=dev
 # Assemble the offline renderer while every shared TS dependency is available.
 RUN node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import { writeFileSync } from 'node:fs'; writeFileSync('server/dist/studio-canvas.mjs', studioCanvasSource(), {flag:'wx'})"
-# Which build this is (server/src/buildinfo.ts → GET /api/health, the doctor, `npm run release:check`). Declared after
-# the build so a new commit only re-runs this one small step. SOURCE_COMMIT is Coolify's predefined variable for the
-# deployed Git commit, passed as a build argument once « Advanced > Build > Source commit availability » is « Available
-# during build » (https://coolify.io/docs/knowledge-base/environment-variables). By hand or in CI:
-#   docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -f Dockerfile.production .
-# Missing: "unknown". SKLUBOT_BUILT_AT (ISO date) is optional: the date of this step otherwise.
-ARG SOURCE_COMMIT=unknown
-ARG SKLUBOT_BUILT_AT=
-RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_BUILT_AT||new Date().toISOString();require("fs").writeFileSync("build-info.json",JSON.stringify({commit:/^[0-9a-f]{7,40}$/i.test(c)?c:"unknown",builtAt:b})+"\n")'
+# Coolify does not pass its reserved SOURCE_COMMIT to this build. Recover the PR base from
+# a checked set of Git blobs, never from the runtime probe. The deployment SHA belongs to
+# the disposable wrapper. Only its Dockerfile, compose manifest and probe differ from the PR.
+RUN --network=none node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict");const pin={"023bf8fc29f8bf506efca350bf37f44da0f93fa9":{"server/src/agent/computerqueue.ts":"c72e16c2a97d1ba91a3c7b31470bbea014dc3755","server/src/buildinfo.ts":"abbe422234b8ff7646c00a33798948081a6effe4","server/src/relay.ts":"5fd00e2635864b0652501e974523e7441c81fcf6","server/src/voice/vad.ts":"a8ab168ebb3bf76b47ed50a891ec7267d695782e","server/test/computer-share.test.ts":"c756464ca7c6ab5828c5b56ba08fa909ef0a36e7","server/test/relay.test.ts":"09034364aef891d2a1901b7b76c4b932dfd518b8","server/test/voice-stop.test.ts":"765284a4ce199c69861c27aba1b76e502f6da6e9","server/src/voice/whisper-context.ts":"57bea730ef59dfee55b41a520604da3bf7aecca9","server/test/wave6-voice.test.ts":"74a5a7057773d2b294d18a92d36a4d08c3259ffc","server/src/index.ts":"f031f4eb61939e44a052bf5a8199bdad61022f0c","web/package.json":"37c96fdd533a0439154af6eeb32789b3e1439357","server/package.json":"845ce2abe92263f44db4a83c971051bc1b0ec0c7","server/src/voice/session.ts":"76058eca604e266505206c5df5e132f11fed868f","server/src/db.ts":"fed18763143be514534d813d5a534c2b9cc3f448","web/src/App.tsx":"5f24fb6d9013c4ef23cc2b9bfeac8d7ec9063163"}};const matches=Object.entries(pin).filter(([,files])=>Object.entries(files).every(([p,sha])=>{const b=fs.readFileSync(p);assert.equal(crypto.createHash("sha1").update("blob "+b.length+"\x00").update(b).digest("hex"),sha,"Unexpected Git blob: "+p);return true;}));assert.equal(matches.length,1);const commit=matches[0][0];fs.writeFileSync("build-info.json",JSON.stringify({commit,builtAt:new Date().toISOString(),verifiedBlobs:Object.keys(matches[0][1]).length})+"\n");console.log("Verified PR254 source files:",Object.keys(matches[0][1]).length);'
 
 FROM ${NODE_IMAGE}
 # The Docker command-line client only: the engine is the host's, reached through its socket.
