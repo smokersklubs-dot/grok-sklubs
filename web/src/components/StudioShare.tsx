@@ -48,7 +48,7 @@ export function StudioShare({ name }: { name: string }) {
           </div>
           {page.visibility === "link" && <div className="studio-share-link">
             <input readOnly value={page.url} aria-label={tr("studio.share.address")} onFocus={e => e.currentTarget.select()} />
-            <button type="button" className="btn btn-small btn-primary" onClick={() => { void navigator.clipboard?.writeText(page.url); setCopied(true); setTimeout(() => setCopied(false), 1600); }}>
+            <button type="button" className="btn btn-small btn-primary" onClick={() => { navigator.clipboard ? navigator.clipboard.writeText(page.url).then(() => { setError(""); setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => setError(tr("routine.copyFailed"))) : setError(tr("routine.copyFailed")); }}>
               {tr(copied ? "studio.share.copied" : "studio.share.copy")}</button>
           </div>}
           {error && <p role="alert">{error}</p>}

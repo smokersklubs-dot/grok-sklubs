@@ -80,6 +80,15 @@ test("desktop: every rail tool opens its panel, and its cards change the film", 
   assert.equal(await page.getByRole("radio", { name: "Privé" }).getAttribute("aria-checked"), "true");
   await page.getByRole("radio", { name: "Toute personne avec le lien" }).click();
   assert.equal(await page.getByRole("textbox", { name: "Adresse du montage" }).inputValue(), "https://pages.exemple.test/p/gallery-page");
+  // Copier: « Copié » only once the clipboard took it; a refusal says so instead.
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denied")); });
+  await page.getByRole("button", { name: "Copier" }).click();
+  await page.locator(".studio-share-panel [role=alert]").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Copié" }).count(), 0);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+  await page.getByRole("button", { name: "Copier" }).click();
+  await page.getByRole("button", { name: "Copié" }).waitFor();
+  assert.equal(await page.locator(".studio-share-panel [role=alert]").count(), 0);
   assert.deepEqual(errors, []);
 });
 
