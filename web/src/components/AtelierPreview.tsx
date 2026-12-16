@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useStore } from "../store";
 import { ArtifactFrame } from "./ArtifactFrame";
+import { InstallAppButton } from "./InstallAppButton";
 import { useT } from "../i18n";
 import { isEditable } from "../lib/atelier";
 import { renderMarkdown } from "../lib/markdown";
@@ -89,7 +90,10 @@ function CurrentArtifact({ account, token, ...props }: {
   const project = result.project;
   const first = project?.versions[0];
   const frame = project?.artifact && first?.current && first.id === props.f.pageVersion && first.preview
-    ? <ArtifactFrame className="version-page" token={activeToken} src={first.preview} botId={props.botId} title={props.f.name || props.f.path} />
+    ? <>
+        <div className="app-install-bar"><InstallAppButton token={activeToken} title={props.f.name || props.f.path} /></div>
+        <ArtifactFrame className="version-page" token={activeToken} src={first.preview} botId={props.botId} title={props.f.name || props.f.path} />
+      </>
     : undefined;
   return <VersionFileView {...props} f={{ ...props.f, pageToken: activeToken }} pagePreview={frame} />;
 }

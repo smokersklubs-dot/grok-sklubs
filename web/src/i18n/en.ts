@@ -1,5 +1,14 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
+  "appMode.untitled": "Sklubot application",
+  "appMode.signIn": "Sign in to Sklubot to open this application.",
+  "appMode.openSklubot": "Open Sklubot",
+  "appMode.missing": "This application is not available with this account, or it was deleted.",
+  "appMode.openAlone": "Open as an application",
+  "appMode.install": "Install as an application",
+  "appMode.installFailed": "The application could not be installed on this computer.",
+  "appMode.openInstalled": "Open the application",
+  "appMode.uninstall": "Uninstall",
   "atelier.title": "Workshop",
   "atelier.tabs": "Workshop views",
   "atelier.tab.preview": "Preview",

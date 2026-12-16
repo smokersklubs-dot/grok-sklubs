@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { api, ApiError, errText } from "../api";
 import { useStore } from "../store";
 import type { Row } from "../types";
-import { atelierUrl, parseCall, replyChoices, validHello, type ArtifactCall } from "../lib/artifactBridge";
+import { atelierUrl, parseCall, recordsPath, replyChoices, validHello, type ArtifactCall } from "../lib/artifactBridge";
 import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
 import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
@@ -29,6 +29,7 @@ function heading(r:ArtifactCall,label:Label) {
     case "copy": return label("sysCopy");
     case "saveFile": return label("sysSave");
     case "openFile": return label("sysOpen");
+    case "records": return label(r.scope);
   }
 }
 function details(p:Pending,label:Label) {
@@ -41,6 +42,7 @@ function details(p:Pending,label:Label) {
     case "openFile": return label("sysOpenLimit")+(r.accept?"\n"+label("sysAccept")+" "+r.accept:"");
     case "save": return JSON.stringify(r.value,null,2);
     case "load": return p.data?JSON.stringify(p.data.value,null,2):"";
+    case "records": return p.data?JSON.stringify(p.data.value,null,2):recordSummary(r);
   }
 }
 function action(p:Pending,label:Label) {
@@ -55,8 +57,15 @@ function action(p:Pending,label:Label) {
     case "copy": return label("sysCopyOk");
     case "saveFile": return label("sysSaveOk");
     case "openFile": return label("sysPick");
+    case "records": return r.op==="list"||r.op==="get"?label("frameRead"):r.op==="delete"?label("frameClear"):label("frameWrite");
     default: return label("frameSend");
   }
+}
+/** What a records request will do, shown before the person approves it (collection, entry, the value written). */
+function recordSummary(r:Extract<ArtifactCall,{action:"records"}>) {
+  const head=r.op+" · "+r.collection+(r.recordId?" / "+r.recordId:"");
+  if(r.op==="list")return head+(r.query&&Object.keys(r.query).length?"\n"+JSON.stringify(r.query,null,2):"");
+  return r.op==="create"||r.op==="update"?head+"\n"+JSON.stringify(r.value,null,2):head;
 }
 export function ArtifactFrame(props:FrameProps) {
   const account=useStore(s=>s.user?.id);
@@ -115,7 +124,7 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
       if(findSecrets(selection).length){setError(label("frameWarn"));return;}
       if(selection.trim())finish(true,selection);return;
     }
-    if(p.data){finish(true,p.data);return;}
+    if(p.data){finish(true,p.call.action==="records"?p.data.value:p.data);return;}
     if(p.file){
       if(findSecrets(p.file.text).length){setError(label("sysFileSecret"));return;}
       finish(true,p.file);return;
@@ -125,7 +134,16 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
     const controller=new AbortController();
     cancel.current=controller;loading.current=true;setBusy(true);setError("");
     try {
-      if(call.action==="save"||call.action==="load"){
+      if(call.action==="records"){
+        // ART-10: one structured entry or a page of them (server artifactdata.ts), after the person's approval.
+        const url=recordsPath(token,target.version,call);
+        const method=call.op==="list"||call.op==="get"?"GET":call.op==="create"?"POST":call.op==="update"?"PUT":"DELETE";
+        const body=call.op==="create"?{id:call.recordId,value:call.value}:call.op==="update"?{value:call.value,revision:call.revision}:undefined;
+        const result=await api<unknown>(method,url,body,controller.signal,account);
+        if(controller.signal.aborted)return;
+        if(method==="GET")setPending({...p,data:{revision:0,value:result}});
+        else finish(true,result);
+      } else if(call.action==="save"||call.action==="load"){
         const body=call.action==="save"?{revision:call.revision,value:call.value}:undefined;
         const data=await api<RecordValue>(body?"PUT":"GET","/pages/"+encodeURIComponent(token)+"/data/"+call.scope+"?version="+target.version,body,controller.signal,account);
         if(controller.signal.aborted)return;
