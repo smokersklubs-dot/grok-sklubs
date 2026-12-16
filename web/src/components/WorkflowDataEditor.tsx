@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
+import { useT } from "../i18n";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
 import { fromTransformLines, toTransformLines } from "./workflowTransformLines";
 export type FieldRow = { path: string; type: string; sample: string };
@@ -7,9 +8,12 @@ export type UpstreamFields = { label: string; fields: FieldRow[]; value?: unknow
 type Props = { kind: "trigger" | "action"; config?: Record<string, unknown>; disabled: boolean; onApply: (config: Record<string, unknown>) => void; upstream?: UpstreamFields; accountId?: string };
 type Op = Record<string, unknown>;
 type Mode = "path" | "lines" | "template";
-const KINDS: [string, string, string][] = [["select", "Prendre un champ", "→"], ["filter", "Filtrer la liste", "⏷"], ["map", "Extraire des champs", "▤"], ["set", "Modifier / ajouter des champs", "✎"], ["split", "Séparer une liste", "⑂"], ["sort", "Trier", "⇅"], ["limit", "Limiter", "⋯"], ["unique", "Retirer les doublons", "◇"], ["summarize", "Résumer / regrouper", "Σ"], ["format", "Mettre en forme", "☰"], ["merge", "Fusionner des listes", "⊕"], ["condition", "Condition (vrai / faux)", "?"], ["transform", "Texte, nombres, dates", "ƒ"]];
-const kinds = KINDS.map((k) => k[0]);
+const KINDS = [["select", "workflow.data.op.select", "→"], ["filter", "workflow.data.op.filter", "⏷"], ["map", "workflow.data.op.map", "▤"], ["set", "workflow.data.op.set", "✎"], ["split", "workflow.data.op.split", "⑂"], ["sort", "workflow.data.op.sort", "⇅"], ["limit", "workflow.data.op.limit", "⋯"], ["unique", "workflow.data.op.unique", "◇"], ["summarize", "workflow.data.op.summarize", "Σ"], ["format", "workflow.data.op.format", "☰"], ["merge", "workflow.data.op.merge", "⊕"], ["condition", "workflow.data.op.condition", "?"], ["transform", "workflow.data.op.transform", "ƒ"]] as const;
+const kinds: string[] = KINDS.map((k) => k[0]);
 const GLYPH: Record<string, string> = { texte: "Aa", nombre: "#", liste: "[ ]", objet: "{ }", "oui/non": "✓", vide: "∅" };
+/** The server names field types in French (workflow-data.ts describeFields): those ids stay, only their display is translated. */
+const TYPE_KEYS = { texte: "workflow.type.text", nombre: "workflow.type.number", liste: "workflow.type.list", objet: "workflow.type.object", "oui/non": "workflow.type.boolean", vide: "workflow.type.empty" } as const;
+const typeKey = (type: string) => (TYPE_KEYS as Record<string, (typeof TYPE_KEYS)[keyof typeof TYPE_KEYS]>)[type];
 const initial = (kind: Props["kind"], config?: Record<string, unknown>) => JSON.stringify(kind === "trigger" ? config?.input ?? {} : config?.operation ?? { kind: "select", path: "" }, null, 2);
 const toLines = (o: unknown) => o && typeof o === "object" ? Object.entries(o as Record<string, unknown>).map(([k, v]) => `${k}=${String(v)}`).join("\n") : "";
 const fromLines = (t: string) => Object.fromEntries(t.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf("="); return i < 1 ? [l, ""] : [l.slice(0, i).trim(), l.slice(i + 1).trim()]; }));
@@ -21,6 +25,7 @@ const canonical = (t: string): string | number | boolean => t === "true" ? true 
 const firstItem = (v: unknown) => Array.isArray(v) ? v[0] : v;
 
 export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream = [], accountId }: Props) {
+  const t = useT();
   const [raw, setRaw] = useState(initial(kind, config));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -52,14 +57,14 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
     const timer = setTimeout(() => {
       api<{ ok: boolean; value?: unknown; error?: string }>("POST", "/workflow-ops/preview", { sample, operation: op }, undefined, accountId)
         .then((r) => { if (mine === seq.current) setPreview(r.ok ? { state: "ok", value: r.value } : { state: "err", message: r.error }); })
-        .catch(() => { if (mine === seq.current) setPreview({ state: "err", message: "Aperçu indisponible." }); });
+        .catch(() => { if (mine === seq.current) setPreview({ state: "err", message: t("workflow.data.previewUnavailable") }); });
     }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, hasSample]);
 
   function insert(path: string) {
-    if (!op || !focus) { void navigator.clipboard?.writeText(path).catch(() => {}); setNotice(`Chemin ${path || "(tout)"} copié : clique d’abord dans un champ pour l’insérer.`); return; }
+    if (!op || !focus) { void navigator.clipboard?.writeText(path).catch(() => {}); setNotice(t("workflow.data.pathCopied", { path: path || t("workflow.data.all") })); return; }
     const { key, mode } = focus;
     if (mode === "path") { if (key === "test.path") setTest({ path }); else set({ [key]: path }); return; }
     if (mode === "template") { set({ template: String(op.template ?? "") + `{{${path}}}` }); return; }
@@ -71,85 +76,86 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
   function apply() {
     setError(""); setNotice("");
     try {
-      if (raw.length > 32000) throw Error("JSON trop volumineux.");
+      if (raw.length > 32000) throw Error(t("workflow.data.jsonTooBig"));
       const parsed: unknown = JSON.parse(raw);
-      if (kind === "action" && (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !kinds.includes(String((parsed as Record<string, unknown>).kind)))) throw Error("Opération inconnue pour ce bloc.");
+      if (kind === "action" && (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !kinds.includes(String((parsed as Record<string, unknown>).kind)))) throw Error(t("workflow.data.unknownOp"));
       onApply(kind === "trigger" ? { input: parsed } : { operation: parsed });
-      setNotice("Paramètres appliqués au brouillon. Enregistre le workflow.");
-    } catch (e) { setError(e instanceof Error ? e.message : "JSON invalide."); }
+      setNotice(t("workflow.common.applied"));
+    } catch (e) { setError(e instanceof Error ? e.message : t("workflow.data.jsonInvalid")); }
   }
-  const field = (label: string, key: string, hint = "/champ") => <label className="wf-ndv-field">{label}<input className="input wf-mono" list={id} placeholder={hint} value={String(op?.[key] ?? "")} onFocus={() => setFocus({ key, mode: "path" })} onChange={(e) => set({ [key]: e.target.value })}/></label>;
+  const field = (label: string, key: string, hint = "/" + t("workflow.ph.fieldName")) => <label className="wf-ndv-field">{label}<input className="input wf-mono" list={id} placeholder={hint} value={String(op?.[key] ?? "")} onFocus={() => setFocus({ key, mode: "path" })} onChange={(e) => set({ [key]: e.target.value })}/></label>;
   const tlines = (label: string, hint: string, rows = 5) => <label className="wf-ndv-field">{label}<textarea className="input wf-mono" rows={rows} placeholder={hint} value={drafts.transform ?? toTransformLines(op?.fields)} onFocus={() => setFocus({ key: "transform", mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, transform: e.target.value })); set({ fields: fromTransformLines(e.target.value) }, "transform"); }}/></label>;
   const lines = (label: string, key: string, hint: string, rows = 3) => <label className="wf-ndv-field">{label}<textarea className="input wf-mono" rows={rows} placeholder={hint} value={drafts[key] ?? toLines(op?.[key])} onFocus={() => setFocus({ key, mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, [key]: e.target.value })); set({ [key]: fromLines(e.target.value) }, key); }}/></label>;
   const test = (op?.test && typeof op.test === "object" ? op.test : {}) as Op;
   const head = KINDS.find((x) => x[0] === k);
+  const fieldPh = "/" + t("workflow.ph.fieldName");
 
   if (kind === "trigger") {
     return <fieldset className="wf-ndv wf-ndv-simple" disabled={disabled}>
-      <legend>Données initiales</legend>
-      <label className="wf-ndv-field">Valeur d’entrée (JSON)<textarea className="input wf-mono" rows={5} maxLength={32000} value={raw} onChange={(e) => { setRaw(e.target.value); setNotice(""); }}/></label>
-      <div className="wf-ndv-foot"><button type="button" className="btn btn-small" onClick={apply}>Appliquer les paramètres</button>{notice && <span role="status">{notice}</span>}{error && <span role="alert">{error}</span>}</div>
+      <legend>{t("workflow.data.initial")}</legend>
+      <label className="wf-ndv-field">{t("workflow.data.inputValue")}<textarea className="input wf-mono" rows={5} maxLength={32000} value={raw} onChange={(e) => { setRaw(e.target.value); setNotice(""); }}/></label>
+      <div className="wf-ndv-foot"><button type="button" className="btn btn-small" onClick={apply}>{t("workflow.data.apply")}</button>{notice && <span role="status">{notice}</span>}{error && <span role="alert">{error}</span>}</div>
     </fieldset>;
   }
   return <fieldset className="wf-ndv" disabled={disabled}>
-    <legend className="wf-ndv-legend">Traitement des données</legend>
-    <datalist id={id}>{fields.map((f, i) => <option key={i} value={f.path}>{f.from} · {f.type} · {f.sample}</option>)}</datalist>
+    <legend className="wf-ndv-legend">{t("workflow.block.data")}</legend>
+    <datalist id={id}>{fields.map((f, i) => <option key={i} value={f.path}>{f.from} · {typeKey(f.type) ? t(typeKey(f.type)!) : f.type} · {f.sample}</option>)}</datalist>
     <div className="wf-ndv-head">
       <span className="wf-ndv-glyph" aria-hidden="true">{head?.[2] ?? "?"}</span>
-      <label className="wf-ndv-op"><span>Opération</span>
-        <select className="input" value={k} onChange={(e) => { const nk = e.target.value; const carry = op?.path !== undefined && ["select", "split", "sort", "unique"].includes(nk) ? { path: op.path } : nk === "select" ? { path: "" } : {}; setDrafts({}); setRaw(JSON.stringify({ kind: nk, ...carry }, null, 2)); setNotice(""); }}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <label className="wf-ndv-op"><span>{t("workflow.data.operation")}</span>
+        <select className="input" value={k} onChange={(e) => { const nk = e.target.value; const carry = op?.path !== undefined && ["select", "split", "sort", "unique"].includes(nk) ? { path: op.path } : nk === "select" ? { path: "" } : {}; setDrafts({}); setRaw(JSON.stringify({ kind: nk, ...carry }, null, 2)); setNotice(""); }}>{KINDS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</select>
       </label>
-      <span className="wf-ndv-pill" data-state={preview.state}>{preview.state === "ok" ? "Aperçu à jour" : preview.state === "wait" ? "Calcul…" : preview.state === "err" ? "À corriger" : hasSample ? "—" : "Pas d’échantillon"}</span>
+      <span className="wf-ndv-pill" data-state={preview.state}>{preview.state === "ok" ? t("workflow.data.previewOk") : preview.state === "wait" ? t("workflow.data.previewWait") : preview.state === "err" ? t("workflow.data.previewErr") : hasSample ? "—" : t("workflow.data.noSample")}</span>
     </div>
     <div className="wf-ndv-body">
-      <section className="wf-ndv-pane" aria-label="Entrée">
-        <h5>Entrée <em>{upstream.map((u) => u.label).join(", ") || "aucune donnée"}</em></h5>
-        {partial && <p className="wf-ndv-warn" role="status">Échantillon partiel : la dernière exécution a produit plus de données que celles gardées pour l’aperçu (environ 4 Ko). L’aperçu et les calculs ne portent que sur les premiers éléments ; l’exécution réelle traite tout.</p>}
-        {itemMode && <p className="wf-ndv-hint">Liste reçue : chemins donnés pour un élément (ex. /client).</p>}
+      <section className="wf-ndv-pane" aria-label={t("workflow.data.input")}>
+        <h5>{t("workflow.data.input")} <em>{upstream.map((u) => u.label).join(", ") || t("workflow.data.noData")}</em></h5>
+        {partial && <p className="wf-ndv-warn" role="status">{t("workflow.data.partial")}</p>}
+        {itemMode && <p className="wf-ndv-hint">{t("workflow.data.itemMode")}</p>}
         {fields.length ? <>
-          <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={inTab === "schema"} onClick={() => setInTab("schema")}>Champs</button><button type="button" role="tab" aria-selected={inTab === "json"} onClick={() => setInTab("json")} disabled={!hasSample}>JSON</button></div>
+          <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={inTab === "schema"} onClick={() => setInTab("schema")}>{t("workflow.data.fields")}</button><button type="button" role="tab" aria-selected={inTab === "json"} onClick={() => setInTab("json")} disabled={!hasSample}>JSON</button></div>
           {inTab === "schema" || !hasSample
-            ? <ul className="wf-ndv-fields">{fields.map((f, i) => <li key={i}><button type="button" className="wf-field" title={focus ? "Insérer dans le champ actif" : "Copier le chemin"} onClick={() => insert(f.path)}><span className="wf-type" data-type={f.type} aria-label={f.type}>{GLYPH[f.type] ?? "·"}</span><code>{f.path || "(tout)"}</code><small>{f.sample}</small></button></li>)}</ul>
+            ? <ul className="wf-ndv-fields">{fields.map((f, i) => <li key={i}><button type="button" className="wf-field" title={focus ? t("workflow.data.insert") : t("workflow.data.copyPath")} onClick={() => insert(f.path)}><span className="wf-type" data-type={f.type} aria-label={typeKey(f.type) ? t(typeKey(f.type)!) : f.type}>{GLYPH[f.type] ?? "·"}</span><code>{f.path || t("workflow.data.all")}</code><small>{f.sample}</small></button></li>)}</ul>
             : <pre className="wf-ndv-json" tabIndex={0}>{JSON.stringify(firstItem(sample) !== undefined && Array.isArray(sample) ? sample.slice(0, 3) : sample, null, 2)}</pre>}
-          <p className="wf-ndv-hint">Clique un champ pour l’insérer là où se trouve ton curseur.</p>
-        </> : <p className="wf-ndv-empty">Lance le workflow une fois : les champs de l’étape précédente apparaîtront ici, avec un aperçu en direct du résultat.</p>}
+          <p className="wf-ndv-hint">{t("workflow.data.clickField")}</p>
+        </> : <p className="wf-ndv-empty">{t("workflow.data.runOnce")}</p>}
       </section>
-      <section className="wf-ndv-pane wf-ndv-params" aria-label="Paramètres">
-        <h5>Paramètres</h5>
-        {!op && <p role="alert" className="wf-ndv-warn">Le JSON ci-dessous n’est pas valide : corrige-le pour retrouver le formulaire.</p>}
+      <section className="wf-ndv-pane wf-ndv-params" aria-label={t("workflow.data.params")}>
+        <h5>{t("workflow.data.params")}</h5>
+        {!op && <p role="alert" className="wf-ndv-warn">{t("workflow.data.jsonBroken")}</p>}
         {op && <>
-          {(k === "select" || k === "split" || k === "sort" || k === "unique") && field(k === "split" ? "Liste à séparer" : k === "unique" ? "Champ de comparaison (vide = tout)" : "Champ", "path", k === "select" ? "/chemin (vide = tout)" : "/champ")}
-          {k === "sort" && <label className="wf-ndv-field">Ordre<select className="input" value={String(op.order ?? "asc")} onChange={(e) => set({ order: e.target.value })}><option value="asc">Croissant</option><option value="desc">Décroissant</option></select></label>}
-          {k === "limit" && <><label className="wf-ndv-field">Nombre d’éléments<input className="input" type="number" min={1} max={1000} value={Number(op.count ?? 1)} onChange={(e) => set({ count: Math.min(1000, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })}/></label><label className="wf-ndv-field">Garder<select className="input" value={String(op.from ?? "start")} onChange={(e) => set({ from: e.target.value })}><option value="start">les premiers</option><option value="end">les derniers</option></select></label></>}
-          {k === "split" && lines("Champs du parent à garder (nom=/chemin)", "keep", "commande=/id")}
-          {k === "map" && lines("Champs à extraire (nom=/chemin)", "fields", "client=/client\ntotal=/total", 4)}
-          {k === "set" && <>{lines("Champs à ajouter ou renommer (nom=/chemin)", "fields", "nom=/client")}{lines("Valeurs fixes (nom=texte)", "constants", "source=boutique", 2)}<label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> Garder aussi les autres champs</label></>}
-          {k === "transform" && <>{tlines("Champs calculés (nom=fonction:/champ:réglage)", "maj=upper:/nom\nttc=mul:/prix:1.2\njour=date:/date:fr\nfiche=concat:Client |/nom", 5)}<p className="wf-ndv-hint">Texte : upper, lower, trim, length, replace (:ancien|nouveau), substring (:début|fin), concat (parties séparées par |). Nombre : toNumber, round (:décimales), abs, add, sub, mul, div (:valeur ou :/champ). Date : date (:iso, date, time, fr, timestamp), addDays (:jours). Un calcul impossible arrête le bloc avec un message.</p><label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> Garder aussi les autres champs</label></>}
-          {k === "summarize" && <>{field("Regrouper par (vide = tout)", "groupBy", "/pays")}<label className="wf-ndv-field">Calculs (nom=fonction:/chemin · count, sum, avg, min, max)<textarea className="input wf-mono" rows={3} placeholder={"commandes=count\ntotal=sum:/total"} value={drafts.aggregates ?? aggLines(op.aggregates)} onFocus={() => setFocus({ key: "aggregates", mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, aggregates: e.target.value })); set({ aggregates: fromAgg(e.target.value) }, "aggregates"); }}/></label></>}
-          {k === "format" && <><label className="wf-ndv-field">Présentation<select className="input" value={String(op.mode ?? "table")} onChange={(e) => set({ mode: e.target.value })}><option value="table">Tableau</option><option value="list">Liste</option><option value="text">Texte (modèle)</option></select></label>
-            {(op.mode ?? "table") === "table" && lines("Colonnes (Titre=/chemin · vide = toutes)", "columns", "Client=/client\nTotal=/total", 3)}
-            {op.mode === "text" && <label className="wf-ndv-field">Modèle ({"{{/champ}}"})<textarea className="input wf-mono" rows={2} value={String(op.template ?? "")} onFocus={() => setFocus({ key: "template", mode: "template" })} onChange={(e) => set({ template: e.target.value })}/></label>}</>}
-          {k === "filter" && <><label className="wf-ndv-field">Garder si le champ<input className="input wf-mono" list={id} placeholder="/champ" value={String(test.path ?? "")} onFocus={() => setFocus({ key: "test.path", mode: "path" })} onChange={(e) => setTest({ path: e.target.value })}/></label>
-            <label className="wf-ndv-field">est<select className="input" value={String(test.op ?? "eq")} onChange={(e) => setTest({ op: e.target.value })}><option value="eq">égal à</option><option value="ne">différent de</option><option value="gt">supérieur à</option><option value="gte">supérieur ou égal à</option><option value="lt">inférieur à</option><option value="lte">inférieur ou égal à</option><option value="exists">présent</option></select></label>
-            {test.op !== "exists" && <><label className="wf-ndv-check"><input type="checkbox" checked={forceText} onChange={(e) => { setForceText(e.target.checked); const t = String(test.value ?? ""); setTest({ value: e.target.checked ? t : canonical(t) }); }}/> Comparer comme du texte (codes postaux, identifiants…)</label><label className="wf-ndv-field">Valeur<input className="input" value={String(test.value ?? "")} onChange={(e) => { const t = e.target.value; setTest({ value: forceText ? t : canonical(t) }); }}/></label></>}</>}
-          {(k === "merge" || k === "condition") && <p className="wf-ndv-hint">Ce bloc se règle dans le JSON avancé ci-dessous.</p>}
+          {(k === "select" || k === "split" || k === "sort" || k === "unique") && field(t(k === "split" ? "workflow.data.splitList" : k === "unique" ? "workflow.data.uniqueField" : "workflow.data.field"), "path", k === "select" ? t("workflow.data.selectPh") : fieldPh)}
+          {k === "sort" && <label className="wf-ndv-field">{t("workflow.data.order")}<select className="input" value={String(op.order ?? "asc")} onChange={(e) => set({ order: e.target.value })}><option value="asc">{t("workflow.data.asc")}</option><option value="desc">{t("workflow.data.desc")}</option></select></label>}
+          {k === "limit" && <><label className="wf-ndv-field">{t("workflow.data.count")}<input className="input" type="number" min={1} max={1000} value={Number(op.count ?? 1)} onChange={(e) => set({ count: Math.min(1000, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })}/></label><label className="wf-ndv-field">{t("workflow.data.keep")}<select className="input" value={String(op.from ?? "start")} onChange={(e) => set({ from: e.target.value })}><option value="start">{t("workflow.data.first")}</option><option value="end">{t("workflow.data.last")}</option></select></label></>}
+          {k === "split" && lines(t("workflow.data.splitKeep"), "keep", "commande=/id")}
+          {k === "map" && lines(t("workflow.data.mapFields"), "fields", "client=/client\ntotal=/total", 4)}
+          {k === "set" && <>{lines(t("workflow.data.setFields"), "fields", "nom=/client")}{lines(t("workflow.data.constants"), "constants", "source=boutique", 2)}<label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> {t("workflow.data.keepOthers")}</label></>}
+          {k === "transform" && <>{tlines(t("workflow.data.computed"), "maj=upper:/nom\nttc=mul:/prix:1.2\njour=date:/date:fr\nfiche=concat:Client |/nom", 5)}<p className="wf-ndv-hint">{t("workflow.data.transformHint")}</p><label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> {t("workflow.data.keepOthers")}</label></>}
+          {k === "summarize" && <>{field(t("workflow.data.groupBy"), "groupBy", "/pays")}<label className="wf-ndv-field">{t("workflow.data.aggregates")}<textarea className="input wf-mono" rows={3} placeholder={"commandes=count\ntotal=sum:/total"} value={drafts.aggregates ?? aggLines(op.aggregates)} onFocus={() => setFocus({ key: "aggregates", mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, aggregates: e.target.value })); set({ aggregates: fromAgg(e.target.value) }, "aggregates"); }}/></label></>}
+          {k === "format" && <><label className="wf-ndv-field">{t("workflow.data.layout")}<select className="input" value={String(op.mode ?? "table")} onChange={(e) => set({ mode: e.target.value })}><option value="table">{t("workflow.data.table")}</option><option value="list">{t("workflow.data.list")}</option><option value="text">{t("workflow.data.textTemplate")}</option></select></label>
+            {(op.mode ?? "table") === "table" && lines(t("workflow.data.columns"), "columns", "Client=/client\nTotal=/total", 3)}
+            {op.mode === "text" && <label className="wf-ndv-field">{t("workflow.data.template")} ({"{{" + fieldPh + "}}"})<textarea className="input wf-mono" rows={2} value={String(op.template ?? "")} onFocus={() => setFocus({ key: "template", mode: "template" })} onChange={(e) => set({ template: e.target.value })}/></label>}</>}
+          {k === "filter" && <><label className="wf-ndv-field">{t("workflow.data.keepIf")}<input className="input wf-mono" list={id} placeholder={fieldPh} value={String(test.path ?? "")} onFocus={() => setFocus({ key: "test.path", mode: "path" })} onChange={(e) => setTest({ path: e.target.value })}/></label>
+            <label className="wf-ndv-field">{t("workflow.data.is")}<select className="input" value={String(test.op ?? "eq")} onChange={(e) => setTest({ op: e.target.value })}><option value="eq">{t("workflow.data.eq")}</option><option value="ne">{t("workflow.data.ne")}</option><option value="gt">{t("workflow.data.gt")}</option><option value="gte">{t("workflow.data.gte")}</option><option value="lt">{t("workflow.data.lt")}</option><option value="lte">{t("workflow.data.lte")}</option><option value="exists">{t("workflow.data.present")}</option></select></label>
+            {test.op !== "exists" && <><label className="wf-ndv-check"><input type="checkbox" checked={forceText} onChange={(e) => { setForceText(e.target.checked); const v = String(test.value ?? ""); setTest({ value: e.target.checked ? v : canonical(v) }); }}/> {t("workflow.data.asText")}</label><label className="wf-ndv-field">{t("workflow.data.value")}<input className="input" value={String(test.value ?? "")} onChange={(e) => { const v = e.target.value; setTest({ value: forceText ? v : canonical(v) }); }}/></label></>}</>}
+          {(k === "merge" || k === "condition") && <p className="wf-ndv-hint">{t("workflow.data.advancedOnly")}</p>}
         </>}
-        <details className="wf-ndv-adv" open={!op}><summary>Avancé · JSON de l’opération</summary>
-          <textarea className="input wf-mono" aria-label="JSON de l’opération" rows={5} maxLength={32000} value={raw} onChange={(e) => { setRaw(e.target.value); setNotice(""); }}/>
+        <details className="wf-ndv-adv" open={!op}><summary>{t("workflow.data.advanced")}</summary>
+          <textarea className="input wf-mono" aria-label={t("workflow.data.opJson")} rows={5} maxLength={32000} value={raw} onChange={(e) => { setRaw(e.target.value); setNotice(""); }}/>
         </details>
-        <p className="wf-ndv-hint">Dans un appel à un service : {"{{@Nom de l’étape/chemin}}"} lit n’importe quelle étape déjà exécutée.</p>
+        <p className="wf-ndv-hint">{t("workflow.data.stepRef", { ref: "{{@" + t("workflow.ph.stepName") + "/" + t("workflow.ph.path") + "}}" })}</p>
       </section>
-      <section className="wf-ndv-pane wf-ndv-out" aria-label="Sortie" data-state={preview.state}>
-        <h5>Sortie <em>aperçu en direct</em></h5>
-        {preview.state === "idle" && <p className="wf-ndv-empty">{hasSample ? "Choisis une opération pour voir son résultat." : "L’aperçu se calcule sur le résultat de la dernière exécution de l’étape précédente."}</p>}
+      <section className="wf-ndv-pane wf-ndv-out" aria-label={t("workflow.data.output")} data-state={preview.state}>
+        <h5>{t("workflow.data.output")} <em>{t("workflow.data.live")}</em></h5>
+        {preview.state === "idle" && <p className="wf-ndv-empty">{t(hasSample ? "workflow.data.pickOp" : "workflow.data.previewFrom")}</p>}
         {preview.state === "err" && <p className="wf-ndv-warn" role="status">{preview.message}</p>}
         {(preview.state === "ok" || (preview.state === "wait" && preview.value !== undefined)) && <>
-          <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={outTab === "view"} onClick={() => setOutTab("view")}>Lisible</button><button type="button" role="tab" aria-selected={outTab === "json"} onClick={() => setOutTab("json")}>JSON</button></div>
+          <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={outTab === "view"} onClick={() => setOutTab("view")}>{t("workflow.data.readable")}</button><button type="button" role="tab" aria-selected={outTab === "json"} onClick={() => setOutTab("json")}>JSON</button></div>
           {outTab === "view" ? <WorkflowReadableResult result={JSON.stringify(preview.value)}/> : <pre className="wf-ndv-json" tabIndex={0}>{JSON.stringify(preview.value, null, 2)}</pre>}
-          {Array.isArray(preview.value) && <p className="wf-ndv-hint">{preview.value.length} élément(s)</p>}
+          {Array.isArray(preview.value) && <p className="wf-ndv-hint">{t("workflow.data.items", { n: preview.value.length })}</p>}
         </>}
       </section>
     </div>
-    <div className="wf-ndv-foot"><button type="button" className="btn btn-small" onClick={apply}>Appliquer les paramètres</button>{notice && <span role="status">{notice}</span>}{error && <span role="alert">{error}</span>}<span className="wf-ndv-hint">Aucun réseau, aucun code exécuté · 1000 éléments au plus.</span></div>
+    <div className="wf-ndv-foot"><button type="button" className="btn btn-small" onClick={apply}>{t("workflow.data.apply")}</button>{notice && <span role="status">{notice}</span>}{error && <span role="alert">{error}</span>}<span className="wf-ndv-hint">{t("workflow.data.footer")}</span></div>
   </fieldset>;
 }

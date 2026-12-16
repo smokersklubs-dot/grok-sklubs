@@ -161,6 +161,24 @@ test("refuses before any effect: agent blocks, unknown operations, forbidden hea
   assert.throws(() => checkRunnable(one({ id: "a", kind: "action", label: "X" })), /opération/);
 });
 
+test("the studio's « direct or chantier » rule (workflowExecutionMode) is exactly what the runner refuses", async () => {
+  const { WORKFLOW_NODE_KINDS, CHANTIER_ONLY_KINDS, workflowExecutionMode } = await import("../src/workflow-draft.js");
+  assert.deepEqual([...CHANTIER_ONLY_KINDS].sort(), ["agent", "approval"]);
+  const one = (node: WorkflowDraft["nodes"][number]) => draft([{ id: "start", kind: "trigger", label: "Démarrage" }, node], [{ id: "e1", source: "start", target: node.id }]);
+  for (const kind of WORKFLOW_NODE_KINDS.filter((k) => k !== "trigger")) {
+    // A valid block of each kind: the only refusal left is the chantier one, or none.
+    const node = kind === "action" ? { id: "a", kind, label: "X", config: { operation: { kind: "select", path: "" } } }
+      : kind === "condition" ? { id: "a", kind, label: "X", config: { test: { path: "", op: "exists" } } }
+      : { id: "a", kind, label: "X" };
+    const d = one(node as WorkflowDraft["nodes"][number]);
+    const mode = workflowExecutionMode(d);
+    let refused = "";
+    try { checkRunnable(d); } catch (e) { refused = (e as Error).message; }
+    assert.equal(mode.mode === "chantier", /passe par un chantier/.test(refused), `${kind}: studio says ${mode.mode}, runner says « ${refused} »`);
+    assert.deepEqual(mode.chantierOnly.map((n) => n.id), mode.mode === "chantier" ? ["a"] : []);
+  }
+});
+
 test("routes: template → draft → run now → runs history, owner-scoped", async () => {
   const templates = await call("GET", "/workflow-templates");
   assert.ok(templates.json.templates.length >= 5);
