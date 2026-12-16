@@ -86,7 +86,7 @@ test("Docker Compose keeps speech private and opt-in on the preprod project", t 
     assert.equal(r.status, 0, "docker compose config must resolve");
     return JSON.parse(r.stdout);
   };
-  const original = config().services.sklubot;
+  const original = config().services["sklubot-preprod"];
   assert.equal(original.environment.VOICE_LOCAL, "0");
   assert.notEqual(original.environment.SKLUBOT_FAST_VOICE_STT, "1");
   assert.notEqual(original.environment.SKLUBOT_FAST_COMPUTER_OBSERVATION, "1");
@@ -95,7 +95,7 @@ test("Docker Compose keeps speech private and opt-in on the preprod project", t 
   assert.notEqual(run().status, 0, "a local Whisper file is required");
   options.env.SKLUBOT_PREPROD_WHISPER_FILE = "/tmp/preprod-check/ggml-small.bin";
   const { services, networks } = config();
-  const app = services.sklubot;
+  const app = services["sklubot-preprod"];
   requireProfile(app.environment);
   assert.equal(networks.preprod_voice.internal, true);
   assert.deepEqual(app.volumes, original.volumes);
