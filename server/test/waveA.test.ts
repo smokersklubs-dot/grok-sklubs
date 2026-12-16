@@ -374,8 +374,14 @@ test("video (xAI): asks the first time per bot, polls with progress, saves the f
   const cost = q.get<{ c: number }>("SELECT cost_usd AS c FROM usage WHERE model = 'grok-imagine-video-1.5'")!.c;
   assert.equal(cost, 0.5);
   // "Always" for this bot: the next video goes ahead without a card.
+  // Waits for this second video itself: the last reply already says "Created and shown" (the first video), and a
+  // generation still running would be caught by the next test's stuck service and stopped ("uncertain").
+  const asked = xai.created.length;
   await say(bot, 'call video_generate {"prompt": "Again"}');
+  await until(async () => xai.created.length > asked, "the second video is asked for");
+  await idle(bot);
   await replied(bot, "Created and shown");
+  assert.equal(xai.created.at(-1).prompt, "Again");
 });
 
 test("video: a stopped turn stops the polling; the video tool family can be switched off", async () => {
