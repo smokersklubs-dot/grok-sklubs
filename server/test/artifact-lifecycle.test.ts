@@ -95,7 +95,11 @@ test("ART-11: an installed app follows updates and restores, keeps its data and 
   const third = await ownerWindow();
   assert.ok(third.id !== first.id && third.id !== second.id && third.current);
   assert.equal(ok(await call(owner.cookie, `${P}/versions`)).json.versions.length, 3);
-  assert.equal(ok(await call(owner.cookie, `${P}/export`)).text, V1);
+  // ART-14 (#292): an export carries the offline runtime as one leading <script data-sklubot-standalone>; apart from it,
+  // the restored export is exactly the first version.
+  const exported = ok(await call(owner.cookie, `${P}/export`)).text, standalone = /<script data-sklubot-standalone>[\s\S]*?<\/script>/;
+  assert.ok(standalone.test(exported), "the export carries the offline runtime (ART-14)");
+  assert.equal(exported.replace(standalone, ""), V1);
   assert.equal((await guestWindow()).version, third.id);
   assert.equal(ok(await call(owner.cookie, `${P}/records/personal/quotes/q1`)).json.value.total, 318.5, "personal data kept by the restore");
   assert.equal(ok(await call(owner.cookie, `${P}/records/shared/tarifs/boite`)).json.value.prix, 1.25, "shared data kept by the restore");
