@@ -34,7 +34,13 @@ test("offline while editing: note shown, nothing lost, saved again when the netw
   // An edit while offline: the shot is cut. The save fails; the cut stays.
   const shots = page.locator('.studio-lane[aria-label="Vidéo"] [data-seg]');
   const before = await shots.count();
-  await shots.first().tap();
+  // 1.5 s into the first shot (the tracks scroll under the centre playhead), then a tap on that shot.
+  await page.locator(".studio-timeline-scroll").evaluate(el => {
+    el.scrollLeft = el.querySelector(".studio-timeline-content").getBoundingClientRect().width * 1.5 / 13;
+  });
+  await page.waitForFunction(() => /^0:01/.test(document.querySelector(".studio-timecode b")?.textContent ?? ""));
+  const first = await shots.first().boundingBox();
+  await page.touchscreen.tap(first.x + first.width - 8, first.y + first.height / 2);
   await page.locator(".studio-phone-bar.is-context").waitFor();
   await page.locator('[data-action="split"]').tap();
   await page.waitForFunction(n => document.querySelectorAll('.studio-lane[aria-label="Vidéo"] [data-seg]').length === n + 1, before);

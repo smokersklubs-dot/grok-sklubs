@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t as tr } from "../i18n";
 import { useStore } from "../store";
 import { drawFrame, duration, visualRates, visualSources, visualTimes, mediaUrl, type Story, type Visual } from "../lib/studioStory";
@@ -33,6 +33,9 @@ export function StudioPlayback({
   solo = "",
   control,
   onPlaying,
+  desk = false,
+  cuts,
+  extra,
 }: {
   story: Story;
   bot: string;
@@ -45,6 +48,12 @@ export function StudioPlayback({
   control?: { current: PlayerControl | null };
   /** Told when the preview starts or stops playing (the timeline then follows the playhead). */
   onPlaying?: (playing: boolean) => void;
+  /** The computer layout of the maquette: a « Lecteur » bar above, the three-part transport below. */
+  desk?: boolean;
+  /** Where the shots start, for « plan précédent / suivant ». */
+  cuts?: number[];
+  /** A control placed before « play » on a phone (undo, as in the maquette). */
+  extra?: ReactNode;
 }) {
   const locale = useStore(s => s.locale);
   const player = useRef<HTMLDivElement>(null);
@@ -326,7 +335,13 @@ export function StudioPlayback({
   const motion = story.motion;
   const showMotion = motion && time >= motion.start && time < motion.end;
   return (
-    <div className="studio-player" ref={player}>
+    <div className={"studio-player" + (desk ? " is-desk" : "")} ref={player}>
+      {desk && <div className="studio-player-bar">
+        <span className="studio-player-bar-title">{tr("studio.player.title")}</span>
+        <span className="studio-player-bar-gap" />
+        <span className="studio-player-chip">{story.aspect === "wide" ? "16:9" : story.aspect === "square" ? "1:1" : "9:16"}</span>
+        <button type="button" className="studio-player-chip" aria-pressed={guides} onClick={() => { setGuides(!guides); keep("studio.guides", !guides); }}>{tr("studio.view.guides")}</button>
+      </div>}
       <div className="studio-stage-area">
       <div className="studio-stage" style={{ "--studio-aspect": width / height } as CSSProperties}>
         <canvas ref={canvas} width={width} height={height} aria-label={story.title} />
@@ -340,7 +355,7 @@ export function StudioPlayback({
       </div>
       </div>
       <StudioTransport time={time} total={total} playing={mode === "play"} ready={ready} locked={mode === "export"}
-        loop={loop} guides={guides} fullscreen={document.fullscreenEnabled} full={full}
+        loop={loop} guides={guides} fullscreen={document.fullscreenEnabled} full={full} desk={desk} cuts={cuts} extra={extra}
         onToggle={() => (mode ? stop.current() : void start(false))}
         onSeek={(seconds) => { stop.current(); onTime(seconds); }}
         onLoop={() => { setLoop(!loop); keep("studio.loop", !loop); }}
