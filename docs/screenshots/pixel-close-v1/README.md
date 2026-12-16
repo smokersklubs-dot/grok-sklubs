@@ -152,3 +152,16 @@ Demande du propriétaire : avoir des courbes dès maintenant.
 - Limite assumée : une mission terminée puis rouverte n'est plus comptée « terminée » les jours passés (on ne connaît
   que son statut actuel).
 - Tests : `server/test/kpi-history.test.ts` 5/5 ; tests serveur missions-créations et isolation 31/31.
+
+## Sixième passe — cartes de décision (Décisions)
+
+- Carte selon la maquette Claude Design 08 : agent (avatar + nom) à gauche ; question, « Demandé il y a … » et choix en
+  pastilles au milieu ; réponses empilées à droite (Autoriser / Refuser, ou Passer) ; « Ouvrir » vers la discussion.
+- Mêmes routes et mêmes règles qu'avant : un brouillon modifiable ou une action irréversible se traite toujours dans la
+  discussion ; raccourcis clavier inchangés (listés dans le panneau).
+- Corrigé au passage (défaut existant, visible seulement avec beaucoup de décisions) : la rangée de filtres
+  Tout / Accords / Questions était écrasée à 6 px de haut quand la liste dépassait l'écran.
+- Vérifié dans le navigateur avec 3 décisions de test (données fictives) : répondre « PackPro » retire la carte
+  (3 → 2), « Passer » aussi (2 → 1). Captures : `v3/proposition-08-decisions-cartes.png`, `v3/08-decisions-cartes-390.png`.
+- Tests : destinations, inbox-keys, native-destinations, touch-targets, contrast, palette 29/29 ; typecheck 0 erreur ;
+  i18n 20/20 ; palette sans couleur hors palette.
