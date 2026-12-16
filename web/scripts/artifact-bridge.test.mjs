@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {atelierUrl, validHello, parseCall, replyChoices} from "../src/lib/artifactBridge.ts";
+import {atelierUrl, validHello, parseCall, replyChoices, recordsPath} from "../src/lib/artifactBridge.ts";
 import {setPagesOrigin} from "../src/lib/pagesOrigin.ts";
 import {withArtifactSDK} from "../../server/src/artifacts/sdk.ts";
 
@@ -43,4 +43,22 @@ test("reply choices stop at the next user message and exclude other threads, bot
   const rows=[sent,{...r,seq:9},{...r,botId:"b"},{...r,generation:2},{...r,thread:2},
     ...["streaming","deleted","editedTo","page"].map(k=>({...r,body:{...r.body,[k]:true}})),r,{...sent,seq:12},{...r,seq:13}];
   assert.deepEqual(replyChoices(rows,sent),[{seq:11,text:"OK"}]);
+});
+
+test("ART-10: records requests are bounded, named and addressed only under the page's own records",()=>{
+  const ok=(x)=>parseCall({id:1,action:"records",scope:"personal",...x});
+  assert.deepEqual(ok({op:"list",collection:"quotes",query:{q:"alpha",limit:50,offset:100,where:{client:"alpha",vip:true,total:3}}}),
+    {id:1,action:"records",scope:"personal",op:"list",collection:"quotes",query:{q:"alpha",limit:50,offset:100,where:{client:"alpha",vip:true,total:3}}});
+  assert.deepEqual(ok({op:"create",collection:"quotes",value:{total:1}}),{id:1,action:"records",scope:"personal",op:"create",collection:"quotes",value:{total:1}});
+  assert.equal(ok({op:"update",collection:"quotes",recordId:"q1",revision:2,value:{}}).revision,2);
+  assert.equal(ok({op:"delete",collection:"quotes",recordId:"q1",revision:1}).op,"delete");
+  for(const bad of [
+    {op:"list",collection:"9x"},{op:"list",collection:"../x"},{op:"list",collection:"q",query:{limit:501}},{op:"list",collection:"q",query:{where:{"a b":1}}},
+    {op:"list",collection:"q",query:{where:{a:{nested:1}}}},{op:"get",collection:"q"},{op:"get",collection:"q",recordId:"../x"},
+    {op:"update",collection:"q",recordId:"a",revision:0,value:1},{op:"delete",collection:"q",recordId:"a"},{op:"create",collection:"q"},
+    {op:"create",collection:"q",value:"x".repeat(70000)},{op:"drop",collection:"q"},{op:"list",collection:"q",scope:"everyone"},
+  ]) assert.equal(parseCall({id:1,action:"records",scope:"personal",...bad}),null,JSON.stringify(bad).slice(0,80));
+  assert.equal(recordsPath("tok",3,ok({op:"list",collection:"quotes",query:{q:"a b",where:{client:"x&y=z"}}})),"/pages/tok/records/personal/quotes?version=3&q=a+b&where.client=x%26y%3Dz");
+  assert.equal(recordsPath("tok",3,ok({op:"delete",collection:"quotes",recordId:"q1",revision:4})),"/pages/tok/records/personal/quotes/q1?version=3&revision=4");
+  assert.match(withArtifactSDK("<!doctype html><p>x</p>",nonce),/records:\(collection,scope="personal"\)/);
 });
