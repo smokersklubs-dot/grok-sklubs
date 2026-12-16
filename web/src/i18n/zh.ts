@@ -6001,6 +6001,9 @@ export const zh: PartialDict = {
   "modelHealth.reconnect": "重新连接",
   "modelHealth.addCredit": "充值额度",
   "modelHealth.openModels": "打开模型设置",
+  "modelHealth.noneTitle": "连接一个 AI 模型即可开始",
+  "modelHealth.noneText": "助手需要一个模型才能回答。请选择免费账号或你自己的订阅。",
+  "modelHealth.connect": "连接模型",
   "modelHealth.retry": "再检查一次",
   "modelHealth.checking": "检查中…",
   "modelHealth.testing": "正在用一个很小的真实请求测试模型…",
@@ -12045,5 +12048,7 @@ export const side: SideTexts = {
     "quota": " · 已报告配额",
     "models": "模型",
     "check": "检查",
+    "noModel": "未连接模型",
+    "connect": "连接模型",
   },
 };

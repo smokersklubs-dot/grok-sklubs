@@ -6052,6 +6052,9 @@ export const es: PartialDict = {
   "modelHealth.reconnect": "Reconectar",
   "modelHealth.addCredit": "Añadir crédito",
   "modelHealth.openModels": "Abrir los ajustes de modelos",
+  "modelHealth.noneTitle": "Conecta un modelo de IA para empezar",
+  "modelHealth.noneText": "Tu asistente necesita un modelo para responder. Elige una cuenta gratuita o tu propia suscripción.",
+  "modelHealth.connect": "Conectar un modelo",
   "modelHealth.retry": "Volver a comprobar",
   "modelHealth.checking": "Comprobando…",
   "modelHealth.testing": "Probando el modelo con una petición real pequeñita…",
@@ -12046,5 +12049,7 @@ export const side: SideTexts = {
     "quota": " · cuota señalada",
     "models": "Modelos",
     "check": "Comprobar",
+    "noModel": "Ningún modelo conectado",
+    "connect": "Conectar un modelo",
   },
 };

@@ -6052,6 +6052,9 @@ export const de: PartialDict = {
   "modelHealth.reconnect": "Neu verbinden",
   "modelHealth.addCredit": "Guthaben aufladen",
   "modelHealth.openModels": "Modell-Einstellungen öffnen",
+  "modelHealth.noneTitle": "Verbinde ein KI-Modell, um loszulegen",
+  "modelHealth.noneText": "Dein Assistent braucht ein Modell, um zu antworten. Wähle ein kostenloses Konto oder dein eigenes Abo.",
+  "modelHealth.connect": "Modell verbinden",
   "modelHealth.retry": "Erneut prüfen",
   "modelHealth.checking": "Wird geprüft…",
   "modelHealth.testing": "Teste das Modell mit einer winzigen echten Anfrage…",
@@ -12046,5 +12049,7 @@ export const side: SideTexts = {
     "quota": " · Kontingent gemeldet",
     "models": "Modelle",
     "check": "Prüfen",
+    "noModel": "Kein Modell verbunden",
+    "connect": "Modell verbinden",
   },
 };
