@@ -93,7 +93,8 @@ function AppCard({ app }: { app: AppEntry }) {
       {who && <p className="app-card-line"><Icon name="user" size={13} /><span>{who}</span></p>}
       {use.total > 0 && <p className="app-card-line"><Icon name="users" size={13} /><span>{t("apps.usedBy", { n: use.n, total: use.total })}</span></p>}
       {app.capability.state !== "available" && <p className="app-card-why">{capabilityReason(app.capability, t)}</p>}
-      <div className="owner-app-avatars">{allowed.slice(0,4).map(a=>bots[a.botId]?<BotAvatar key={a.botId} bot={bots[a.botId]} size={23} named/>:null)}{allowed.length>4&&<span className="home-count">+{allowed.length-4}</span>}</div>
+      {/* No name is written beside these avatars: each one says « <name>, <state> » (not `named`), in a labelled group. */}
+      <div className="owner-app-avatars" role="group" aria-label={t("ownerUI.authorized")}>{allowed.slice(0,4).map(a=>bots[a.botId]?<BotAvatar key={a.botId} bot={bots[a.botId]} size={23}/>:null)}{allowed.length>4&&<span className="home-count">+{allowed.length-4}</span>}</div>
       <div className="owner-app-actions"><button type="button" className="btn btn-small" onClick={() => openApp(app.id)}>{t("apps.open")}<Icon name="external" size={14}/><span className="sr-only"> — {name}</span></button><button type="button" className="icon-btn" aria-label={t("apps.manageApp")+" — "+name} onClick={()=>openApp(app.id)}><Icon name="more" size={17}/></button></div>
     </li>
   );

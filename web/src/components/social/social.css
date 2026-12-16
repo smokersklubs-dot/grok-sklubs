@@ -332,3 +332,7 @@
 .sx-stat:has(.owner-kpi-spark) { grid-template-columns: auto 1fr auto; }
 .sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 2 / span 2; }
 .sx-stat .owner-kpi-spark { position: static; grid-column: 3; grid-row: 1; }
+
+.sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
+.sx-composer-nav .dest-tab { min-height:44px; }
+.sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }

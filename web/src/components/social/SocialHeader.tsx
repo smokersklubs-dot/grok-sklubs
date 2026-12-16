@@ -12,7 +12,7 @@ import { KpiSpark } from "../OwnerOverview";
 import { sparkPoints, useKpiHistory } from "../../lib/kpiHistory";
 import type { Stats } from "./socialApi";
 
-export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; actions: ReactNode; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
+export function SocialHeader({ stats, actions, onStat, remoteEnabled = true }: { stats: Stats | null; actions: ReactNode; remoteEnabled?: boolean; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
   const t = useT();
   const cards = [
     { id: "calendar" as const, icon: "publish" as const, n: stats?.scheduled, label: t("social.stat.scheduled") },
@@ -30,7 +30,7 @@ export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; 
         <div className="sx-hero-text">
           <div className="sx-hero-title">
             <h1 id="sx-title">Social Studio</h1>
-            <span className="sx-pill">{t("social.pill")}</span>
+            <span className="sx-pill">{t(remoteEnabled ? "social.pill" : "social.pill.local")}</span>
           </div>
           <p className="sx-lead">{t("social.lead")}</p>
         </div>

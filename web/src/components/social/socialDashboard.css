@@ -1,0 +1,19 @@
+.sx-dash-kpis { list-style:none; margin:var(--sp-5) 0 0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--sp-4); }
+.sx-dash-kpi { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:2px var(--sp-3); padding:var(--sp-4); border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); }
+.sx-dash-kpi > span { font-weight:600; }
+.sx-dash-kpi strong { grid-column:2; font-size:1.6rem; line-height:1.1; }
+.sx-dash-kpi small { grid-column:1 / -1; color:var(--text-muted); font-size:.78rem; }
+.sx-dash-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--sp-4); }
+.sx-dash-grid .home-section { margin-block:var(--sp-4) 0; }
+.sx-dash-wide { grid-column:span 2; }
+.sx-dash-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--sp-3); }
+.sx-dash-list li { display:flex; align-items:center; gap:var(--sp-3); min-width:0; }
+.sx-dash-main { display:flex; flex-direction:column; min-width:0; flex:1; }
+.sx-dash-main strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sx-dash-main small { color:var(--text-muted); }
+.sx-dash-row { display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:44px; padding:0; background:none; border:0; text-align:start; color:inherit; cursor:pointer; }
+.sx-dash-action { display:flex; width:100%; margin-block-start:var(--sp-3); justify-content:flex-start; }
+.sx-dash-week { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:var(--sp-2); text-align:center; }
+.sx-dash-week li { display:flex; flex-direction:column; gap:2px; padding:var(--sp-2); border:1px solid var(--border); border-radius:var(--r-md); min-width:0; }
+.sx-dash-week em { font-style:normal; font-size:.75rem; color:var(--text-muted); }
+@media (max-width:900px) { .sx-dash-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } .sx-dash-grid { grid-template-columns:1fr; } .sx-dash-wide { grid-column:auto; } }

@@ -12,6 +12,7 @@ import { intlLocale, useT } from "../i18n";
 import { useStore } from "../store";
 import type { User } from "../types";
 import { Icon } from "./Icon";
+import { TurnstileWidget } from "./Turnstile";
 import { CopyButton, ErrorNote, Loading } from "./ui";
 import "./AccountRecovery.css";
 
@@ -77,6 +78,10 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
   const [retry, setRetry] = useState(0);
+  // Open servers with Turnstile (server publicsignup.ts): the same anti-robot check as the e-mail link; a token is single use.
+  const turnstileKey = useStore((s) => s.publicSignup.turnstileSiteKey);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileRound, setTurnstileRound] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setChecking(true); setError(null);
@@ -90,15 +95,17 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
     e.preventDefault();
     if (busy || mail !== true) return;
     if (!email.trim().includes("@")) { setError(t("signin.errEmail")); return; }
+    if (turnstileKey && !turnstileToken) { setError(t("signin.errTurnstile")); return; }
     setBusy(true);
     setError(null);
     try {
-      await api("POST", "/auth/password/forgot", { email: email.trim(), locale });
+      await api("POST", "/auth/password/forgot", { email: email.trim(), locale, ...(turnstileKey ? { turnstileToken } : {}) });
       setSent(true);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setMail(false);
       else setError(errText(err));
     }
+    if (turnstileKey) setTurnstileRound((n) => n + 1);
     setBusy(false);
   };
 
@@ -116,6 +123,7 @@ export function ForgotPassword({ initialEmail, onBack }: { initialEmail: string;
             <label className="field-label" htmlFor={`${uid}e`}>{t("signin.email")}</label>
             <input id={`${uid}e`} className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus placeholder={t("signin.emailPlaceholder")} />
           </div>
+          {turnstileKey && <TurnstileWidget siteKey={turnstileKey} onToken={setTurnstileToken} resetKey={turnstileRound} />}
           <button type="submit" className="btn btn-primary btn-block" disabled={busy || mail === null}>{t(busy ? "recovery.sending" : "recovery.send")}</button>
         </form>
       )}
