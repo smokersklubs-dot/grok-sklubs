@@ -87,7 +87,9 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
   const builtEdges = useMemo<Edge[]>(() => draft.edges.map((e) => {
     const from = draft.nodes.find((n) => n.id === e.source);
     const b = from?.kind === "condition" ? from.config?.branches as Record<string, unknown> | undefined : undefined;
-    const branch = b?.yes === e.target ? "VRAI" : b?.no === e.target ? "FAUX" : undefined;
+    const cases = from?.kind === "condition" && Array.isArray(from.config?.cases) ? from.config!.cases as Record<string, unknown>[] : null;
+    const caseIdx = cases ? cases.findIndex((c) => c.target === e.target) : -1;
+    const branch = b?.yes === e.target ? "VRAI" : b?.no === e.target ? "FAUX" : caseIdx >= 0 ? "CAS " + (caseIdx + 1) : cases && from?.config?.default === e.target ? "SINON" : undefined;
     const ran = marks ? marks[e.source] === "ok" && (marks[e.target] === "ok" || marks[e.target] === "error") : false;
     return {
       id: e.id, source: e.source, target: e.target, label: branch, deletable: !disabled,

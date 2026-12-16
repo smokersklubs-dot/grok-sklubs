@@ -12,6 +12,7 @@ import { WorkflowWriteApprovals } from "./WorkflowWriteApprovals";
 import { WorkflowTemplates } from "./WorkflowTemplates";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
+import { WorkflowBlockSettings } from "./WorkflowBlockSettings";
 import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
 import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
@@ -33,6 +34,7 @@ const LABELS: Record<WorkflowNodeKind, string> = {
 const CREATE_KINDS: WorkflowNodeKind[] = ["condition", "agent", "approval", "action", "report"];
 const HISTORY = 60;
 const isRead = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "connector_read";
+const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; return o; };
 const isHttp = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "http";
 const uuid = () => crypto.randomUUID().replace(/-/g, "");
 function newDraft(ownerId: string): WorkflowDraft {
@@ -228,6 +230,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     if (!gone.size) return;
     const nodes = edited.nodes.filter(n => !gone.has(n.id)).map(n => {
       const b = n.kind === "condition" ? n.config?.branches as Record<string, unknown> | undefined : undefined;
+      if (n.kind === "condition" && Array.isArray(n.config?.cases) && ((n.config!.cases as Record<string, unknown>[]).some(c => gone.has(String(c.target))) || gone.has(String(n.config!.default)))) {
+        // A removed output breaks the Switch: its cases are cleared (a condition without a test is refused at run, never half-run).
+        const { cases: _c, default: _d, ...config } = n.config!;
+        return { ...n, config: { ...config, test: { path: "", op: "exists" } } };
+      }
       if (!b || (!gone.has(String(b.yes)) && !gone.has(String(b.no)))) return n;
       const { branches: _b, ...config } = n.config!;
       return { ...n, config };
@@ -390,10 +397,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
-              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
               {isRead(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>Lecture de connecteur · épinglée</legend><p>Capacité {String((node.config?.operation as Record<string,unknown>).capability_id).slice(0,12)}… Lecture seule : le contrat est revérifié avant chaque exécution, un contrat modifié l’arrête.</p><button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{operation:{kind:"select",path:""}})}>Retirer la lecture</button></fieldset>}
-              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value}];})} onApply={config=>changeConfig(node.id,config)}/>}
-              {node.kind==="condition"&&<WorkflowConditionEditor key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value,partial:st.partial}];})} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+              {node.kind==="condition"&&<WorkflowConditionEditor fields={edited.edges.filter(e=>e.target===node.id).flatMap(e=>lastRun?.steps.find(x=>x.nodeId===e.source)?.fields??[])} key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {node.kind==="action"&&<WorkflowBlockSettings key={"set:"+edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} isHttp={isHttp(node)} disabled={busy} onChange={config=>changeConfig(node.id,config)}/>}
               {(node.kind==="agent"||node.kind==="action"||node.kind==="report")&&<label className="wf-agent-picker">Agent associé<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">Non attribué</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>Agent indisponible</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
           </ol>

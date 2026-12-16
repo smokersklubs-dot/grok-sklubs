@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
 export type FieldRow = { path: string; type: string; sample: string };
-export type UpstreamFields = { label: string; fields: FieldRow[]; value?: unknown }[];
+export type UpstreamFields = { label: string; fields: FieldRow[]; value?: unknown; partial?: boolean }[];
 type Props = { kind: "trigger" | "action"; config?: Record<string, unknown>; disabled: boolean; onApply: (config: Record<string, unknown>) => void; upstream?: UpstreamFields; accountId?: string };
 type Op = Record<string, unknown>;
 type Mode = "path" | "lines" | "template";
@@ -38,6 +38,7 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
   const fields = itemMode ? rawFields.filter((f) => f.path.startsWith("/0/")).map((f) => ({ ...f, path: f.path.slice(2) })) : rawFields;
   const sample = upstream.find((u) => u.value !== undefined)?.value;
   const hasSample = upstream.some((u) => u.value !== undefined);
+  const partial = upstream.some((u) => u.partial);
   const set = (patch: Op, keepDraft?: string) => { if (!op) return; setDrafts((d) => { const n = { ...d }; for (const key of Object.keys(patch)) if (key !== keepDraft) delete n[key]; return n; }); const next = { ...op, ...patch }; for (const key of Object.keys(next)) if (next[key] === undefined || (next[key] === "" && key !== "path")) delete next[key]; setRaw(JSON.stringify(next, null, 2)); setNotice(""); };
   const setTest = (patch: Op) => set({ test: { ...((op?.test as Op) ?? {}), ...patch } });
 
@@ -101,6 +102,7 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
     <div className="wf-ndv-body">
       <section className="wf-ndv-pane" aria-label="Entrée">
         <h5>Entrée <em>{upstream.map((u) => u.label).join(", ") || "aucune donnée"}</em></h5>
+        {partial && <p className="wf-ndv-warn" role="status">Échantillon partiel : la dernière exécution a produit plus de données que celles gardées pour l’aperçu (environ 4 Ko). L’aperçu et les calculs ne portent que sur les premiers éléments ; l’exécution réelle traite tout.</p>}
         {itemMode && <p className="wf-ndv-hint">Liste reçue : chemins donnés pour un élément (ex. /client).</p>}
         {fields.length ? <>
           <div className="wf-ndv-tabs" role="tablist"><button type="button" role="tab" aria-selected={inTab === "schema"} onClick={() => setInTab("schema")}>Champs</button><button type="button" role="tab" aria-selected={inTab === "json"} onClick={() => setInTab("json")} disabled={!hasSample}>JSON</button></div>
