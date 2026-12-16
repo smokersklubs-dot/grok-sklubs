@@ -8,6 +8,7 @@ import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
 import { setMediaSource, type Story } from "../lib/studioStory";
 import { StudioEditor } from "../components/StudioEditor";
+import { VideoStudio } from "../components/VideoStudio";
 import type { FixtureOptions } from "./fixtures";
 import { buildPreset } from "../../../server/src/studiomotionpresets";
 import { newEffect } from "../../../server/src/studioeffects";
@@ -169,6 +170,20 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
   };
 }
 
+/** Sample projects for the Studio's home (`home=1`): two exported, one without any picture. */
+function homeProjects(en: boolean) {
+  const hour = 3_600_000, now = Date.now();
+  const p = (title: string, thumb: string | undefined, seconds: number, aspect: string, ago: number, exported: boolean, i: number) =>
+    ({ token: "gallery-" + i, title, botId: "gallery-bot", thumb, seconds, aspect, updatedAt: now - ago, exported });
+  return [
+    p(en ? "Summer getaway" : "Escapade d’été", "uploads/coucher.jpg", 13, "vertical", 4 * 60_000, false, 1),
+    p(en ? "Cliff walk" : "Balade sur la falaise", "uploads/falaise.jpg", 48, "vertical", 26 * hour, true, 2),
+    p(en ? "City by night" : "La ville la nuit", "uploads/ville.jpg", 12, "square", 4 * 24 * hour, true, 3),
+    p(en ? "App launch" : "Lancement de l’appli", "uploads/appli.jpg", 20, "wide", 6 * 24 * hour, false, 4),
+    p(en ? "Untitled test" : "Essai sans titre", undefined, 8, "wide", 9 * 24 * hour, false, 5),
+  ];
+}
+
 export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [ready, setReady] = useState(false);
   const [tab] = useState(() => new URLSearchParams(location.search).get("tab")); // read before the gallery rewrites the address
@@ -178,12 +193,17 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [cutaways] = useState(() => new URLSearchParams(location.search).get("cutaways") === "1");
   // `exported=1`: the film was already exported (a finished job), for web/scripts/studio-export-done.test.mjs.
   const [exported] = useState(() => new URLSearchParams(location.search).get("exported") === "1");
+  // `home=1`: the Studio's home (« Commencer », « Mes montages ») on sample projects; `home=empty` without any.
+  const [home] = useState(() => new URLSearchParams(location.search).get("home"));
+  // `bare=1`: a new film without any media and an empty library (the empty bin), for web/scripts/studio-states.test.mjs.
+  const [bare] = useState(() => new URLSearchParams(location.search).get("bare") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : cutaways ? cutawayFilm(plain, o.lang !== "en") : plain;
+    const film: Story = bare ? { title: o.lang === "en" ? "New video" : "Nouvelle vidéo", aspect: "vertical", audio: "", offset: 0, muted: false,
+      scenes: [{ style: "draw", text: "", seconds: 3, media: "" }] } : planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : cutaways ? cutawayFilm(plain, o.lang !== "en") : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -200,6 +220,8 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         uploads.push({ name: file.name, type: file.type, size: file.size });
         return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
       }
+      if (bare && url.includes("/api/bots/gallery-bot/files?path=uploads")) return json({ entries: [] });
+      if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en") });
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
       if (exported && url.includes("/bots/gallery-bot/studio-mp4?"))
@@ -229,7 +251,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned, follow, cutaways, exported]);
+  }, [o.lang, o.long, motion, planned, follow, cutaways, exported, home, bare]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
@@ -242,6 +264,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     return () => clearInterval(timer);
   }, [ready, tab]);
   if (!ready) return null;
+  if (home) return <VideoStudio onClose={() => undefined} />;
   return <div className="gallery-studio" style={{ height: "100dvh", display: "flex", flexDirection: "column" }}>
     <StudioEditor bot="gallery-bot" name="artifact-video-00000000-0000-4000-8000-000000000000" preview="/gallery-studio/" version={1} editable mp4 />
   </div>;

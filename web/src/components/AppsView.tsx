@@ -51,7 +51,7 @@ function AppsCatalogue() {
         </>
       } />
       <div className="dest-body owner-app-grid">
-        <OwnerKpis items={[{icon:"plug",label:t("apps.connected"),value:known?apps.data!.apps.length:null},{icon:"layers",label:t("ownerUI.authorized"),value:known?authorized.size+" / "+listedAgents.size:null,tone:"warn",onClick:()=>openModal({kind:"connectors"})},{icon:"bolt",label:t("ownerUI.channels"),value:known?channels:null},{icon:"layers",label:t("ownerUI.services"),value:online&&caps.ready&&!caps.failed?services.length:null}]}/>
+        <OwnerKpis page="apps" curves={false} labelFirst items={[{icon:"plug",label:t("apps.connected"),value:known?apps.data!.apps.length:null},{icon:"layers",label:t("ownerUI.authorized"),value:known?authorized.size+" / "+listedAgents.size:null,hvalue:known?authorized.size:null,tone:"warn",pill:known?{tone:"violet",text:t("ownerUI.kpiManage")}:undefined,onClick:()=>openModal({kind:"connectors"})},{icon:"bolt",label:t("ownerUI.channels"),value:known?channels:null,pill:known&&channels?{tone:"ok",icon:"check",text:t("ownerUI.kpiOperational")}:undefined},{icon:"layers",label:t("ownerUI.services"),value:online&&caps.ready&&!caps.failed?services.length:null,pill:online&&caps.ready&&!caps.failed&&services.some(c=>c.state==="available")?{tone:"violet",icon:"check",text:t("ownerUI.kpiAvailable")}:undefined}]}/>
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
         <section className="home-section" aria-labelledby="apps-connected">
           <header className="home-section-head"><h2 id="apps-connected"><Icon name="plug" size={19}/>{t("apps.connected")}</h2>{apps.data && <span className="home-count">{apps.data.apps.length}</span>}</header>

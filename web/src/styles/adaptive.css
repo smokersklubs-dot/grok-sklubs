@@ -7,8 +7,9 @@
 .chat-head-right > * { flex-shrink: 0; }
 .chat-head-right { max-width: 100%; }
 @media (min-width: 721px) {
-  .main.chat .chat-head { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
-  .main.chat .chat-head-center { max-width: min(38vw, 360px); }
+  /* Pixel Close V1 (mockups-claude-design/07-conversations.png): the agent's name at the left of the header. */
+  .main.chat .chat-head { grid-template-columns: 0 minmax(0, 1fr) auto; gap: 4px; }
+  .main.chat .chat-head-center { justify-self: start; max-width: min(60%, 420px); }
   .shell { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .shell > .sidebar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .shell > .details { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -215,3 +216,15 @@
   .chat .jump { left: auto; right: 12px; transform: none; }
   .chat .page-preview-actions { padding: 6px; gap: 4px; }
 }
+/* Pixel Close V1 (mockups-claude-design/07-conversations.png): the agent's real state beside its name in the header. */
+.main.chat .chat-head-center { display: flex; align-items: center; gap: 8px; }
+.chat-head-state { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 9px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chat-head-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+.chat-head-state.is-working { background: var(--ok-soft); color: var(--ok); }
+.chat-head-state.is-working .chat-head-dot { background: var(--ok); }
+.chat-head-state.is-waiting { background: var(--warn-soft); color: var(--warn); }
+.chat-head-state.is-waiting .chat-head-dot { background: var(--warn); }
+.chat-head-state.is-error { background: var(--danger-soft); color: var(--danger); }
+.chat-head-state.is-error .chat-head-dot { background: var(--danger); }
+@media (max-width: 480px) { .chat-head-state { display: none; } }
+@media (forced-colors: active) { .chat-head-state { border: 1px solid CanvasText; } .chat-head-dot { background: CanvasText; } }

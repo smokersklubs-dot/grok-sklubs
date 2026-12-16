@@ -318,6 +318,20 @@
   .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
   .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
 }
+/* Pixel Close V1: the title sits at the top like on the mockup pages (it was pushed 50 px down by a 168 px hero). */
+.sx-hero { min-height: 0; align-items: flex-start; padding-block: 22px 14px; }
+/* Pixel Close V1 — the « À valider » panel beside the calendar (mockups-claude-design/11-social-studio.png). */
+.sx-cal-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: var(--sp-5); align-items: start; }
+.sx-cal-layout > * { min-width: 0; margin-block: var(--sp-5); }
+.sx-awaiting-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
+.sx-awaiting-list li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-2); }
+.sx-awaiting-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-awaiting-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-awaiting-text small { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; }
+@media (max-width: 1050px) { .sx-cal-layout { grid-template-columns: minmax(0, 1fr); } .sx-cal-layout > * + * { margin-top: 0; } }
+.sx-stat:has(.owner-kpi-spark) { grid-template-columns: auto 1fr auto; }
+.sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 2 / span 2; }
+.sx-stat .owner-kpi-spark { position: static; grid-column: 3; grid-row: 1; }
 
 .sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
 .sx-composer-nav .dest-tab { min-height:44px; }

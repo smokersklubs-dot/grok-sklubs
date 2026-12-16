@@ -17,6 +17,7 @@ import type { ImageBlock, TextBlock } from "../llm/index.js";
 import { imagePreview } from "../visionpayload.js";
 import { contextWindowOf } from "./context.js";
 import type { ToolOutput } from "./tools.js";
+import { workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
 import { lt } from "./looptext.js";
 
 export const RESULT_SHARE = 0.3;
@@ -68,10 +69,10 @@ const started = new WeakMap<object, number>();
  * At a safe point between two steps: true when the turn used up its time budget — it then stops with a notice and
  * « Continuer » (what it did is kept).
  */
-export function overTimeBudget(turn: { bot: BotRecord; user: UserRecord; thread: number }, now = Date.now()): boolean {
+export function overTimeBudget(turn: { bot: BotRecord; user: UserRecord; thread: number; workshop?: WorkshopScope }, now = Date.now()): boolean {
   const budget = turnTimeBudgetMs();
   if (!started.has(turn)) started.set(turn, now);
   if (!budget || now - started.get(turn)! < budget) return false;
-  rows.append(turn.bot, { kind: "notice", tone: "warn", text: lt(turn.user.locale, "I stopped this turn after {min} minutes: that is the time budget for one turn. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.", { min: Math.round(budget / 60_000) }), action: { kind: "continue", status: "pending", reason: "timeout" } }, turn.thread);
+  rows.append(turn.bot, turn.workshop ? workshopStopped(turn.user.locale) : { kind: "notice", tone: "warn", text: lt(turn.user.locale, "I stopped this turn after {min} minutes: that is the time budget for one turn. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.", { min: Math.round(budget / 60_000) }), action: { kind: "continue", status: "pending", reason: "timeout" } }, turn.thread);
   return true;
 }

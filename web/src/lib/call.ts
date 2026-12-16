@@ -11,12 +11,13 @@ import { voiceStarted, voiceStopped, voiceWord } from "./voiceLevel";
 import { canCall, createRecognition, makeUtterance, micErrorText, recognitionLang, speakable, type Recognition } from "./speech";
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
-import type { VoiceStatus } from "../types";
+import type { RelayDevice, VoiceStatus } from "../types";
 
 let rec: Recognition | null = null;
 let recRunning = false;
 let restartTimer: number | undefined;
 let unsubscribe: (() => void) | null = null;
+let callEpoch = 0;
 let spokenUpTo: number | null = null; // speak assistant messages with seq above this
 let generation = -1;
 let lastThread: Thread | undefined;
@@ -278,36 +279,41 @@ function checkReplies(): void {
 export function startCall(botId: string): void {
   const store = useStore.getState();
   const bot = store.bots[botId];
-  if (!bot) return;
+  const owner = store.user?.id;
+  if (!bot || !owner) return;
   endCall();
+  // The same bot can be called again while its previous status request or permission prompt is pending.
+  const epoch = callEpoch;
+  const current = () => epoch === callEpoch && getCall()?.botId === botId && useStore.getState().user?.id === owner;
   useStore.setState({
     call: { botId, status: "connecting", error: null, muted: false, speaking: false, listening: false, startedAt: null, lines: [], pipeline: "browser", bargedAt: null },
   });
+  unsubscribe = useStore.subscribe(state => {
+    if (!current() || state.selectedId !== botId) { endCall(); return; }
+    if (rec) checkReplies();
+  });
   void store.loadRows(botId);
+  if (!current()) return;
   // Still inside the click: unlock audio now (phones refuse to start it after the network round-trips below).
   if (typeof AudioWorkletNode !== "undefined") primeCallAudio();
   // The server's voice stopped answering between the check and the call: the browser's own speech, when it has one.
   const fallBack = () => {
-    if (getCall()?.botId !== botId || !canCall()) return false;
+    if (!current() || !canCall()) return false;
     useStore.setState((s) => (s.call ? { call: { ...s.call, status: "connecting", pipeline: "browser", providers: undefined } } : {}));
-    unsubscribe?.();
-    unsubscribe = null;
     startBrowserCall(botId);
     return true;
   };
-  void api<{ status: VoiceStatus; noModel?: boolean }>("GET", `/bots/${botId}/voice`).then(
+  void api<{ status: VoiceStatus; noModel?: boolean }>("GET", `/bots/${botId}/voice`, undefined, undefined, owner).then(
     async (r) => {
-      if (getCall()?.botId !== botId) { dropPrimedAudio(); return; }
+      if (!current()) return;
       // Audit 7: no AI model to answer — say so at once instead of « Connexion… » until the call gives up.
       if (r.noModel) { dropPrimedAudio(); fail(t("call.noModel"), "models"); return; }
-      if (r.status.mode === "server" && typeof AudioWorkletNode !== "undefined" && (await startServerCall(botId, recognitionLang(bot.voice), fallBack))) {
-        unsubscribe = useStore.subscribe(() => { if (useStore.getState().selectedId !== botId) endCall(); });
-        return;
-      }
+      if (r.status.mode === "server" && typeof AudioWorkletNode !== "undefined" && (await startServerCall(botId, recognitionLang(bot.voice), fallBack))) return;
+      if (!current()) return;
       dropPrimedAudio();
       startBrowserCall(botId);
     },
-    () => { dropPrimedAudio(); startBrowserCall(botId); },
+    () => { if (current()) { dropPrimedAudio(); startBrowserCall(botId); } },
   );
 }
 
@@ -340,7 +346,7 @@ function startBrowserCall(botId: string): void {
     patch({ status: "live", listening: true, startedAt: c?.startedAt ?? Date.now() });
   };
   r.onresult = (e) => {
-    if (rec !== r || speakingNow) return;
+    if (rec !== r || speakingNow || getCall()?.muted) return;
     let partial = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i];
@@ -366,11 +372,17 @@ function startBrowserCall(botId: string): void {
   spokenUpTo = null;
   generation = useStore.getState().threads[botId]?.generation ?? -1;
   lastThread = useStore.getState().threads[botId];
-  unsubscribe = useStore.subscribe(checkReplies);
   startListening();
 }
 
-/** Stop the bot talking and go straight back to listening. */
+/** Keep manual interruption available even while an owner is waiting for speech recognition. */
+export function relayCanInterrupt(devices: readonly RelayDevice[] | null, botId: string): boolean {
+  return !!devices?.some(d => d.status === "online" && (d.session
+    ? d.session.botId === botId
+    : d.asking?.kind === "session" && d.asking.botId === botId));
+}
+
+/** Interrupt server control immediately without waiting for a transcript. Browser calls only stop speaking. */
 export function bargeIn(): void {
   if (serverCallActive()) { serverBargeIn(); patch({ bargedAt: Date.now() }); return; }
   queue = [];
@@ -400,12 +412,13 @@ export function setMuted(muted: boolean): void {
 }
 
 export function endCall(): void {
+  callEpoch++;
+  unsubscribe?.();
+  unsubscribe = null;
   endServerCall();
   dropPrimedAudio();
   endTrace();
   window.clearTimeout(restartTimer);
-  unsubscribe?.();
-  unsubscribe = null;
   queue = [];
   speakingNow = false;
   currentUtterance = null;

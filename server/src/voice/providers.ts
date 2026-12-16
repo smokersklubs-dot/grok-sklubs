@@ -7,6 +7,7 @@ import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
 import { turnAttended } from "../usagecaps.js";
 import { assertVoiceBudget } from "./budget.js";
+import { whisperFields, whisperText } from "./whisper-context.js";
 import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, type SttProvider, type TtsProvider, type VoiceSettings, type VoiceStatus } from "../shared.js";
 import { assignVoices, type AutoVoice } from "./autovoice.js";
 import { botVoices } from "./botvoice.js";
@@ -314,7 +315,7 @@ function wavSeconds(wav: Buffer): number {
   return byteRate > 0 ? Math.max(0, wav.length - 44) / byteRate : 0;
 }
 
-export function sttFor(userId: string, lang?: string, botId?: string | null): Stt | null {
+export function sttFor(userId: string, lang?: string, botId?: string | null, purpose?: "call"): Stt | null {
   const s = voiceSettings(userId);
   const e = endpoint(userId, "stt");
   if (!e) return null;
@@ -332,10 +333,10 @@ export function sttFor(userId: string, lang?: string, botId?: string | null): St
       return (await elevenStt(e.key!, wav, { language, model: elevenSttModel(s.stt.model) }, signal)).text;
     }
     if (s.stt.provider === "whisper-cpp") {
-      const form = multipart({ response_format: "json", temperature: "0.0", ...(language ? { language } : { language: "auto" }) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
+      const form = multipart(whisperFields(wav, language, e.trusted, purpose === "call"), { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
       const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
-      return String(((await res.json()) as { text?: string }).text ?? "").trim();
+      return whisperText(((await res.json()) as { text?: string }).text);
     }
     const form = multipart({ model: s.stt.model || "gpt-4o-mini-transcribe", response_format: "json", ...(language ? { language } : {}) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
     const res = await go(e, `${e.url}/v1/audio/transcriptions`, { method: "POST", headers: { "content-type": form.type, ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });

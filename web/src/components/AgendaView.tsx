@@ -84,7 +84,7 @@ export function AgendaView() {
         <button type="button" className="btn btn-small btn-accent" disabled={!items.length} onClick={() => setEditing("new")}><Icon name="plus" size={15} />{t("agenda.newSlot")}</button>
       </>} />
       <div className="dest-body agenda-grid">
-        <OwnerKpis items={[
+        <OwnerKpis page="agenda" items={[
           { icon: "bolt", tone: "violet", label: t("agenda.kpi.slots"), value: known ? slots.length : null },
           { icon: "alert", tone: "warn", label: t("agenda.kpi.due"), value: known ? dues.length : null },
           { icon: "check", tone: "ok", label: t("agenda.kpi.mine"), value: known ? slots.filter((s) => s.ownerPlanned).length : null },

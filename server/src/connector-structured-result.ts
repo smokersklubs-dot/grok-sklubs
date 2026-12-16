@@ -1,6 +1,6 @@
 import { boundedJson, type Json } from "./workflow-data.js";
 
-export type ConnectorStructuredResult={source:"mcp"|"http-json";value:Json;trust:"external-untrusted"};
+export type ConnectorStructuredResult={source:"mcp"|"http-json"|"native-text";value:Json;trust:"external-untrusted"};
 export type ConnectorToolResult={text:string;isError:boolean;structured?:ConnectorStructuredResult};
 /** The native tool path keeps its existing text. A separate bounded value is available to future typed consumers.
  * Never infer structured output from arbitrary MCP text or provider error responses.
@@ -8,6 +8,11 @@ export type ConnectorToolResult={text:string;isError:boolean;structured?:Connect
 export function structuredResult(source:ConnectorStructuredResult["source"],value:unknown,isError=false):ConnectorStructuredResult|undefined{
  if(isError||value===undefined)return undefined;
  try{return {source,value:boundedJson(value),trust:"external-untrusted"};}catch{return undefined;}
+}
+/** A built-in app read (Gmail, Slack...): the same already-sanitised, bounded text the agent sees, wrapped verbatim as
+ * {text,summary}. It is an envelope around text, not typed fields: nothing is parsed or inferred from the vendor's answer. */
+export function nativeTextResult(text:string,summary:string):ConnectorStructuredResult|undefined{
+ return structuredResult("native-text",{text,summary});
 }
 export function mcpResult(value:unknown):ConnectorToolResult{
  if(!value||typeof value!=="object"||Array.isArray(value))return {text:"Unsupported MCP result.",isError:true};

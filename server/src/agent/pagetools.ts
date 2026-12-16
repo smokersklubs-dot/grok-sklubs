@@ -11,6 +11,7 @@ import { withPageCheck } from "../pagecheck.js"; // L56
 import { checkNothingLost } from "../pagekeep.js"; import { designJournalTools, journalNoteForNewPage } from "../designjournal.js"; import { creditsNote, photoTools, withCommonsCredits } from "../commonsphotos.js"; // L157
 import type { BuiltinTool, ToolContext } from "./tools.js";
 import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a published page/artifact joins the turn's mission
+import { changedPage, pageUnchanged } from "../artifacts/revision.js";
 
 /**
  * page_publish / page_edit: a bot publishes a web page (HTML, plus text files next to it) and changes it with exact
@@ -20,6 +21,7 @@ import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a pu
  */
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });
+const version = { type: "integer", minimum: 1, description: "Pass the version returned by page_source to reject a stale read or edit." };
 const tool = (name: string, description: string, schema: ToolSpec["inputSchema"], rest: Omit<BuiltinTool, "spec">): BuiltinTool => ({ spec: { name, description, inputSchema: schema }, ...rest });
 export function pathOf(botId: string, name: unknown, creatingArtifact = false): string {
   const slug = String(name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60) || "page";
@@ -35,14 +37,20 @@ const publish = tool("page_publish", `Publish a web page (a report, a dashboard,
   obj({
     name: str("Short file name without extension, e.g. weekly-report"), title: str("Page title"), html: str("The full HTML document"),
     visibility: { type: "string", enum: ["link", "private"], description: "link (default): anyone with the address; private: only the user, signed in" },
-    files: fileSchema,
+    files: fileSchema, version,
   }, ["name", "title", "html"]), {
   activity: "saving", label: "Publishing a page", group: "pages", audited: true, detail: (a) => String(a.title ?? ""),
   // L56: once saved, the page is checked (phone and computer pictures, console, rules) and the report goes back to the bot.
   run: async (a, c) => {
-    if (pageFiles.get(c.bot.id, pathOf(c.bot.id, a.name), "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update to preserve its sources, version and preview." };
+    const path = pathOf(c.bot.id, a.name);
+    const page = pages.forPath(c.bot.id, path, appConfig.publicUrl);
+    if (page && page.userId !== c.user.id) return changedPage();
+    if (pageFiles.get(c.bot.id, path, "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update to preserve its sources, version and preview." };
+    const baseVersion = page ? pageVersions.list(c.bot.id, path)[0]?.id : undefined;
+    if (a.version !== undefined && a.version !== baseVersion) return changedPage();
     // L157: the credits of its Wikimedia Commons photos are kept at the end of the page (commonsphotos.ts).
     const credits = await withCommonsCredits(c.bot, String(a.html ?? ""), (Array.isArray(a.files) ? a.files : []).filter((f) => /\.css$/i.test(String(f?.path ?? ""))).map((f) => String(f?.content ?? "")).join("\n"));
+    if (pathOf(c.bot.id, a.name) !== path || (page ? !pageUnchanged(page, baseVersion) : pages.forPath(c.bot.id, path, appConfig.publicUrl))) return changedPage();
     const r = publishPage({ ...a, html: credits.html }, c);
     return r.isError ? r : withPageCheck({ ...r, content: r.content + creditsNote(credits) }, c, credits.html, filesOf(c.bot.id, pathOf(c.bot.id, a.name)));
   },
@@ -130,36 +138,42 @@ export const pageTools: BuiltinTool[] = [
       return result.isError ? result : { ...result, content: `Artifact name: ${name}. ${result.content}` };
     },
   }),
-  tool("page_source", "Read your saved page's current HTML or one of its relative files before revising it. Returns the file list and a bounded chunk of source.", obj({
-    name: str("Saved page name"), file: str("Optional relative asset path"), offset: { type: "integer", minimum: 0 },
+  tool("page_source", "Read your saved page's current HTML or one of its relative files before revising it. Returns the version, visibility, file list and a bounded chunk of source. Use that version for further reads and edits.", obj({
+    name: str("Saved page name"), file: str("Optional relative asset path"), offset: { type: "integer", minimum: 0 }, version,
   }, ["name"]), {
     activity: "reading", label: "Reading artifact source", group: "pages", outside: true,
     run: async (a, c) => {
       const path = pathOf(c.bot.id, a.name);
-      if (!pages.forPath(c.bot.id, path, appConfig.publicUrl)) { // « doit marcher »: the bot is told which pages it has, so it can read them back
+      const page = pages.forPath(c.bot.id, path, appConfig.publicUrl);
+      if (!page || page.userId !== c.user.id) { // « doit marcher »: the bot is told which pages it has, so it can read them back
         const mine = pages.list(c.user.id, appConfig.publicUrl).filter((p) => p.botId === c.bot.id).slice(0, 30).map((p) => `${p.path.split("/").pop()!.replace(/\.html$/, "")} (“${p.title}”)`);
         return { content: `Page not found.${mine.length ? ` Your saved pages (name to give): ${mine.join(", ")}.` : " You have no saved page."}`, isError: true };
       }
       const file = a.file ? cleanFileName(a.file) : null;
-      const source = a.file ? (file && pageFiles.get(c.bot.id, path, file)) : currentHtml(pages.forPath(c.bot.id, path, appConfig.publicUrl)!); // S1: the stored version
+      const html = currentHtml(page); // Also materialises a legacy page's first stored version.
+      const version = pageVersions.list(c.bot.id, path)[0]?.id;
+      if (version === undefined || (a.version !== undefined && a.version !== version)) return changedPage();
+      const source = a.file ? (file && pageFiles.get(c.bot.id, path, file)) : html;
       if (source == null) return { content: "File not found.", isError: true };
       const offset = Math.max(0, Math.trunc(Number(a.offset) || 0));
-      return { content: JSON.stringify({ files: pageFiles.names(c.bot.id, path), length: source.length, offset, source: source.slice(offset, offset + 20000) }) };
+      return { content: JSON.stringify({ version, visibility: page.visibility, files: pageFiles.names(c.bot.id, path), length: source.length, offset, source: source.slice(offset, offset + 20000) }) };
     },
   }),
   tool("page_edit", "Change a page you already published with targeted edits instead of rewriting it: each edit replaces one exact piece of text (which must appear exactly once) with new text. By default the edits apply to the page's HTML; give `file` to change one of its files instead (or to add a new file: one edit with an empty find and the whole content as replace). All or nothing; a version is kept. The address stays the same.",
     obj({
-      name: str("The page's file name, as given to page_publish"), file: str("Optional: a file of the page (e.g. css/site.css) instead of its HTML"),
+      name: str("The page's file name, as given to page_publish"), file: str("Optional: a file of the page (e.g. css/site.css) instead of its HTML"), version,
       edits: { type: "array", description: "[{\"find\": \"exact old text\", \"replace\": \"new text\"}], applied in order (at most 20)", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" } }, required: ["find", "replace"] } },
     }, ["name", "edits"]), {
     activity: "saving", label: "Editing a page", group: "pages", audited: true, detail: (a) => String(a.file ? `${a.name} · ${a.file}` : a.name ?? ""),
     run: async (a, c) => {
       const rel = pathOf(c.bot.id, a.name);
       const page = pages.forPath(c.bot.id, rel, appConfig.publicUrl);
-      if (!page) return { content: `You have no published page called "${a.name}". Publish it first with page_publish.`, isError: true };
+      if (!page || page.userId !== c.user.id) return { content: `You have no published page called "${a.name}". Publish it first with page_publish.`, isError: true };
       if (pageFiles.get(c.bot.id, rel, "artifact-project.json") !== null) return { isError: true, content: "This is a compiled React artifact. Use artifact_react_source and artifact_react_update; editing compiled files would detach the preview from its source." };
       let html = currentHtml(page) as string; // S1: the stored version, not the library copy
       if (html === null) return { content: "That page's file is gone. Publish it again with page_publish.", isError: true };
+      const baseVersion = pageVersions.list(c.bot.id, rel)[0]?.id;
+      if (baseVersion === undefined || (a.version !== undefined && a.version !== baseVersion)) return changedPage();
       const file = a.file ? cleanFileName(a.file) : null; const before = { html, files: pageFiles.list(c.bot.id, rel) }; // L157 « rien de perdu »
       if (a.file && !file) return { content: `"${String(a.file).slice(0, 80)}" is not an accepted file name (a relative name ending in ${EXTS}). Nothing was changed.`, isError: true };
       const current = file ? pageFiles.get(c.bot.id, rel, file) : html;
@@ -186,6 +200,7 @@ export const pageTools: BuiltinTool[] = [
       const others = pageFiles.list(c.bot.id, rel).filter((f) => f.file !== file).map((f) => ({ path: f.file, content: f.content }));
       try { checkFiles(c.user.id, file ? [...others, { path: file, content: text }] : others, Buffer.byteLength(file ? html : text)); }
       catch (err) { if (err instanceof PageFileError) return { content: `${err.message} Nothing was changed.`, isError: true }; throw err; }
+      if (!pageUnchanged(page, baseVersion)) return changedPage();
       if (file) pageFiles.put(c.bot.id, rel, file, text); else { saveFile(c.bot.id, rel, text); html = text; }
       pageVersions.record(c.user.id, c.bot.id, rel, html, file ? `edited ${file}` : "edited");
       emit(c.user.id, { type: "pages", token: page.token });

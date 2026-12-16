@@ -23,8 +23,11 @@ export function StudioPhoneBar({ label, actions, onDone, onBack }: { label: stri
   </nav>;
 }
 
-/** A panel that slides up over the timeline on a phone (the preview stays visible above it). */
-export function StudioSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * A panel that slides up over the timeline on a phone (the preview stays visible above it), like the editors people
+ * know: a handle, its title, « OK » to close it, an optional row of tools (Texte, Son), then the settings.
+ */
+export function StudioSheet({ title, onClose, tools, children }: { title: string; onClose: () => void; tools?: BarAction[]; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -33,10 +36,16 @@ export function StudioSheet({ title, onClose, children }: { title: string; onClo
   }, []);
   return <div className="studio-sheet" role="dialog" aria-label={title} ref={box}
     onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+    <span className="studio-sheet-handle" aria-hidden="true" />
     <header className="studio-sheet-head">
       <h3>{title}</h3>
-      <button type="button" className="studio-tool studio-sheet-close" onClick={onClose} aria-label={tr("studio.phone.closePanel")}><Icon name="chevronDown" size={22} /></button>
+      <button type="button" className="studio-sheet-close" onClick={onClose} aria-label={tr("studio.phone.closePanel")}>{tr("studio.phone.ok")}</button>
     </header>
+    {tools && tools.length > 0 && <div className="studio-sheet-tools" role="group" aria-label={title}>
+      {tools.map(a => <button key={a.id} type="button" data-action={a.id} className={a.danger ? "is-danger" : undefined} disabled={a.disabled} onClick={a.run}>
+        <span className="studio-sheet-tool-icon"><Icon name={a.icon} size={20} /></span><span>{a.label}</span>
+      </button>)}
+    </div>}
     <div className="studio-sheet-body">{children}</div>
   </div>;
 }

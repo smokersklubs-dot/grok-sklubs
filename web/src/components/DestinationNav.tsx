@@ -163,6 +163,7 @@ export function PlusSheet({ onClose }: { onClose: () => void }) {
   const view = useStore((s) => historicalForNative(s.view));
   const user = useStore((s) => s.user);
   const pausedAll = useStore((s) => !!s.pauses.all);
+  const canMakeVideo = useStore((st) => Object.values(st.bots).some((b) => b.kind === "agent" && !b.access));
   const s = useStore.getState();
   const go = (run: () => void) => { onClose(); run(); };
   return (
@@ -180,6 +181,7 @@ export function PlusSheet({ onClose }: { onClose: () => void }) {
         </ul>
         <h3 className="plus-heading">{t("dest.utilities")}</h3>
         <ul className="plus-list">
+          <li><button type="button" className="menu-item" data-tool="video-studio" disabled={!canMakeVideo} onClick={() => go(() => s.openModal({ kind: "videoStudio" }))}><Icon name="play" size={17} /><span className="menu-item-label">{t("studio.videoStudio")}</span></button></li>
           <li><button type="button" className="menu-item" onClick={() => go(() => s.openModal({ kind: "search" }))}><Icon name="search" size={17} /><span className="menu-item-label">{t("palette.open")}</span><kbd>{modKey}K</kbd></button></li>
           <li><button type="button" className="menu-item" onClick={() => go(() => s.openAppSettings())}><Icon name="settings" size={17} /><span className="menu-item-label">{t("sidebar.settings")}</span></button></li>
           <li><button type="button" className="menu-item" onClick={() => go(() => s.openModal({ kind: "connectors" }))}><Icon name="plug" size={17} /><span className="menu-item-label">{t("sidebar.connectApps")}</span></button></li>

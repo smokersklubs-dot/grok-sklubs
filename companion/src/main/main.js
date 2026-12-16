@@ -802,6 +802,7 @@ function registerIpc() {
     if (granting && (core.session || prompts.size)) return false;
     const bot = { id, name: /** @type {any} */ (store.getBot(id)).name };
     store.setBotPerm(bot, key, key === 'control' ? (granting ? 'always' : null) : granting);
+    if (!granting && key === 'control' && core.session?.botId === id && core.session.grant === 'always') core.endSession('revoked');
     log({ kind: 'permission.changed', bot, key, value: granting });
     pushState();
     return true;
@@ -811,6 +812,7 @@ function registerIpc() {
     if (!fromMain(ev) || typeof value !== 'boolean') return false;
     if (value && (core.session || prompts.size)) return false;
     store.setAllBots(value);
+    if (!value && core.session?.grant === 'account') core.endSession('revoked');
     log({ kind: 'permission.changed', key: 'allBots', value });
     pushState();
     return true;
@@ -818,6 +820,7 @@ function registerIpc() {
   ipcMain.handle('bot:remove', (ev, id) => {
     if (!fromMain(ev) || typeof id !== 'string') return false;
     store.removeBot(id);
+    if (core.session?.botId === id) core.endSession('revoked');
     log({ kind: 'permission.removed', botId: id });
     pushState();
     return true;

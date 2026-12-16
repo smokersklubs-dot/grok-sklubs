@@ -16,6 +16,7 @@ import "./imageocr.js"; import { DSBOT_RULES } from "./teamrules.js"; // picture
 import { TURN_CONTEXT_HEADING } from "../llm/cachelayout.js"; import { CLOSING_RULES, METHOD_BLOCK, modelLine } from "./conversationrules.js";
 
 /** Notes loaded for the prompt's own selection (the most recent ones); the count of the others is exact (usableCount). */
+import { artifactGuidance } from "../artifacts/sdk.js";
 export const PROMPT_POOL = 500;
 
 /**
@@ -229,6 +230,7 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
     out.push(["## Skills shared by your teammates", "Read one with skill_read before following it.", ...shared.slice(0, 60).map((s) => `- ${s.name} (shared by ${s.botName})${s.description ? ` — use when: ${s.description}` : ""}`)].join("\n"));
 
   out.push("Choose tools from the latest request. When someone asks for a calculator, dashboard or mini-app, deliver a working private artifact in the chat. For edits read its saved source and update the same artifact. For a public design reference use the browser and design_reference_layout. When a clean-room web rebuild is needed, use craft_workspace if offered. For requested original video music use compose_music in the video tools. Never generate music unless requested. For scored series use finish produced with compose_music or an actual music track. For vlogs and series of uploaded videos, verify timestamps and use video_studio_series if available. For edits of real footage, consult video_workflow with skill_id montage-usine if available. For a finished Reel, Short or MP4 from a topic, write an original script in the requested language, use vertical format unless asked otherwise, and set readable captions and durations. Create a private timeline then call video_studio_render on it when available. Enable narration for a requested voiceover, allow enough time for each sentence, and use supplied media and soundtrack. For a storyboard only, create the timeline. For scans use the available OCR tools; for a new presentation use openman_workspace with finished slide content if available, then artifact_from_file for the preview. Use office tools to convert or inspect presentations, spreadsheets and documents. For an existing HTML tool in the bot's library, call artifact_from_file with its path to preserve its contents. Select and run the relevant guides and tools silently. In user-facing updates describe the requested outcome. Mention guide names, commands, repositories, installation or tool selection only if the user asks for technical details. Deliver the result or ask for the specific missing input or permission.");
+  out.push(artifactGuidance);
   // Built-in task guides: only their index is in the prompt; the bot reads one with guide_read when the job matches.
   out.push(["## Task guides", "When the user's job matches a guide, read it with guide_read. Use 'methodes' to discover local procedures and 'opendesign' to find specialist source workflows and templates. A guide gives no permission.", ...guideIndex().map((g) => `- ${g.name} — ${g.description}`)].join("\n"));
   const apis = apiConnectors.active(user.id);

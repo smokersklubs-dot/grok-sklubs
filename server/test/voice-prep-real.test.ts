@@ -14,13 +14,18 @@ process.env.COMPUTER = "browser";
 for (const key of ["OPEN_SIGNUP", "ALLOWED_EMAILS", "HOSTED_MODE"]) delete process.env[key];
 const { voicePrepArgs, parseVoicePrepOutput } = await import("../src/voice/voiceprep.js");
 const { voiceVariant, VOICE_VARIANT_PRESETS } = await import("../src/voice/voicevariants.js");
-after(() => rmSync(directory, { recursive: true, force: true }));
+// On Windows the test's own database is still open here, and an open file cannot be removed: the temporary folder stays.
+after(() => { try { rmSync(directory, { recursive: true, force: true }); } catch (e) { if (process.platform !== "win32") throw e; } });
 
 const ffmpeg = spawnSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8" });
 const available = ffmpeg.status === 0 && spawnSync("python3", ["--version"]).status === 0;
 const hasRubberband = available && /\brubberband\s+A->A/.test(ffmpeg.stdout);
-const skip = !available ? "Real FFmpeg/Python unavailable; audio conversion is not qualified" : false;
-const variantSkip = !hasRubberband ? "FFmpeg rubberband unavailable; variants are not qualified" : false;
+// The script runs on the bot's Linux computer (voiceprep.ts linuxExec). On a Windows host, Git Bash's sh receives the
+// multi-line script as one command-line argument and loses part of it: not a qualification of the real target.
+const windows = process.platform === "win32";
+const skip = windows ? "Windows host: voice preparation runs on the bot's Linux computer, qualified on Linux (CI)"
+  : !available ? "Real FFmpeg/Python unavailable; audio conversion is not qualified" : false;
+const variantSkip = skip || (!hasRubberband ? "FFmpeg rubberband unavailable; variants are not qualified" : false);
 const sha = (filename: string) => createHash("sha256").update(readFileSync(filename)).digest("hex");
 
 function makeTone(filename: string, seconds = 3, frequency = 220) {
