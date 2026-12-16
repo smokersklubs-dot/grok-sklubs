@@ -242,9 +242,10 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn btn-small" onClick={rush.forget}>{tr("studio.job.close")}</button>
           </div>
         </div>}
-        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !title.trim() || !bot}>
+        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !title.trim() || !bot} aria-describedby={!title.trim() ? "studio-need-title" : undefined}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}
         </button>
+        {!title.trim() && !busy && <p id="studio-need-title" className="studio-need-title">{tr("studio.needTitle")}</p>}
       </form>
     </Modal>
   );
