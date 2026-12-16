@@ -31,3 +31,8 @@
   .app-settings-title .dest-lead { display: none; }
 }
 @media (forced-colors: active) { .app-settings-nav, .app-settings .app-settings-main { border: 1px solid CanvasText; box-shadow: none; } }
+/* Docked beside the app's sidebar on a computer (AppSettings.tsx sets --settings-left to the sidebar's right edge). */
+@media (min-width: 721px) {
+  .app-settings.is-docked { left: var(--settings-left, 0px); padding-left: var(--gutter); }
+  .app-settings.is-docked:focus { outline: none; }
+}

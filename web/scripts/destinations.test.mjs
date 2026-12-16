@@ -85,9 +85,15 @@ test("⌘K: the old names and synonyms find their destination", () => {
   assert.match(palette, /matchesNavigation\(`\$\{c\.label\} \$\{c\.keywords\}`/, "the palette matches the destinations' keywords");
 });
 
-test("the sidebar holds the seven destinations of the mockups; the studios and the Accueil screens stay one search away", () => {
+test("the sidebar holds the seven destinations of the mockups, then a Production group with every studio; À valider and the Accueil screens stay one search away", () => {
   const nav = read("../src/components/NativeDestinationNav.tsx");
-  assert.doesNotMatch(nav, /"production"|InboxNavRow|"workflow"|"design"|"developer"|"social"/);
+  // The owner asked to see every tool in the sidebar (it used to stop at the seven destinations).
+  assert.match(nav, /destinationLabel\(locale,"production"\)/, "the Production heading");
+  for (const [id, view] of [["social", "social"], ["workflow", "workflow"], ["design", "design"], ["developer", "developer"]]) assert.match(nav, new RegExp(`id:"${id}"[^}]*view:"${view}"`), id);
+  assert.match(nav, /id:"video-studio"[^}]*icon:"play"/, "the Studio vidéo row");
+  assert.match(nav, /openModal\(\{kind:"videoStudio"\}\)/, "the Studio vidéo row opens its window");
+  assert.doesNotMatch(nav, /InboxNavRow/, "À valider stays out of the sidebar");
+  assert.equal([...nav.matchAll(/id:"(home|conversations|missions|creations|knowledge|agents|apps)"/g)].length, 0, "the seven destinations still come from CORE_DESTINATIONS");
   const palette = read("../src/components/CommandPalette.tsx");
   for (const v of ["inbox", "workflow", "social", "design", "developer", "surveillance", "announcements"]) assert.match(palette, new RegExp(`s\\.setView\\("${v}"\\)`), v);
 });

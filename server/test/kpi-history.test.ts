@@ -58,3 +58,43 @@ test("routes: the signed-in account only, unknown pages refused", async () => {
   assert.equal((await app.request("/kpi-history?page=secret")).status, 400);
   assert.equal((await app.request("/kpi-history", { method: "POST", body: "{}" })).status, 400);
 });
+
+test("past days of « Créations » and « Terminées » are estimated when read, never stored, never over a seen value", async () => {
+  const { q } = await import("../src/db.js");
+  const { bots } = await import("../src/store.js");
+  const c = users.create("c@kpi.test", "C", "x$not-a-password", "fr");
+  const other = users.create("d@kpi.test", "D", "x$not-a-password", "fr");
+  const t = (day: string, h = 12) => Date.parse(`${day}T${String(h).padStart(2, "0")}:00:00Z`);
+  q.run("UPDATE users SET created_at = ? WHERE id = ?", t("2026-12-10"), c.id);
+  const bot = bots.create(c.id, { name: "Atlas" });
+  const otherBot = bots.create(other.id, { name: "Nova" });
+  const creation = (id: string, botId: string, day: string) => q.run("INSERT INTO creations (id, bot_id, slug, title, stage, created_at, updated_at, kind, status, created_by) VALUES (?, ?, ?, ?, 'final', ?, ?, 'document', 'draft', ?)", id, botId, id, id, t(day), t(day), botId === bot.id ? c.id : other.id);
+  creation("cr1", bot.id, "2026-12-11"); creation("cr2", bot.id, "2026-12-13"); creation("cr3", bot.id, "2026-12-13"); creation("crx", otherBot.id, "2026-12-11");
+  const mission = (id: string, status: string, created: string, ended: string | null) => q.run("INSERT INTO missions (id, user_id, created_by, title, status, bot_id, created_at, updated_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", id, c.id, c.id, id, status, bot.id, t(created), t(ended ?? created), ended ? t(ended) : null);
+  mission("m1", "done", "2026-12-11", "2026-12-12"); mission("m2", "done", "2026-12-11", "2026-12-14"); mission("m3", "running", "2026-12-12", null); mission("m4", "cancelled", "2026-12-11", "2026-12-12");
+  recordKpis(c.id, "creations", "2026-12-14", { k0: 9 }, t("2026-12-14"));            // seen that day: kept as seen
+  const cr = readKpis(c.id, "creations", "2026-12-15", 7);
+  assert.deepEqual(cr.days[0], "2026-12-09");
+  assert.deepEqual(cr.series.k0, [null, 0, 1, 1, 3, 9, null]);                        // before the account: none; today: the page's
+  assert.deepEqual(cr.rebuilt.k0, [false, true, true, true, true, false, false]);
+  const ms = readKpis(c.id, "missions", "2026-12-15", 7);
+  assert.deepEqual(ms.series.k2, [null, 0, 0, 1, 1, 2, null]);                         // done missions by end date only
+  assert.equal(ms.series.k0, undefined);                                               // « En cours » is never rebuilt
+  assert.equal(readKpis(other.id, "creations", "2026-12-15", 7).series.k0, undefined);  // another account: untouched
+  assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM kpi_history WHERE user_id = ? AND source <> 'seen'", c.id)?.n, 0); // reading stores nothing
+  recordKpis(c.id, "creations", "2026-12-12", { k0: 5 }, t("2026-12-15"));            // a later seen value replaces an estimate
+  assert.equal(readKpis(c.id, "creations", "2026-12-15", 7).rebuilt.k0[3], false);
+  q.run("DELETE FROM creations WHERE id = 'cr2'");                                     // estimates follow the current items
+  assert.deepEqual(readKpis(c.id, "creations", "2026-12-15", 7).series.k0, [null, 0, 1, 5, 2, 9, null]);
+});
+
+test("estimates count every item the account can read, beyond the pages' 100-item cap", async () => {
+  const { q } = await import("../src/db.js");
+  const { bots } = await import("../src/store.js");
+  const e = users.create("e@kpi.test", "E", "x$not-a-password", "fr");
+  const day = Date.parse("2026-12-11T12:00:00Z");
+  q.run("UPDATE users SET created_at = ? WHERE id = ?", day - 86_400_000, e.id);
+  const bot = bots.create(e.id, { name: "Atlas" });
+  for (let i = 0; i < 130; i++) q.run("INSERT INTO creations (id, bot_id, slug, title, stage, created_at, updated_at, kind, status, created_by) VALUES (?, ?, ?, ?, 'final', ?, ?, 'document', 'draft', ?)", `big${i}`, bot.id, `big${i}`, `big${i}`, day, day + i, e.id);
+  assert.deepEqual(readKpis(e.id, "creations", "2026-12-13", 3).series.k0, [130, 130, null]);
+});

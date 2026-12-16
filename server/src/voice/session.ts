@@ -20,7 +20,7 @@ import { SpeechQueue } from "./speechqueue.js";
 import { voiceBudgetBlock } from "./budget.js";
 import { cancelPendingStarts, listDevices, stopSession } from "../relay.js";
 import { stopCommand } from "../agent/stopcommand.js";
-import { stopVoiceControl, trackOwnerSpeech } from "./control-stop.js";
+import { plainVoiceReply, stopVoiceControl, trackOwnerSpeech } from "./control-stop.js";
 import { previewSpokenTarget } from "../relay-scene.js";
 
 /**
@@ -31,8 +31,8 @@ import { previewSpokenTarget } from "../relay-scene.js";
  *
  * Barge-in: when the user starts speaking while the bot talks (or is still working on its answer to the call), the
  * server tells the browser to stop playback at once (`barge_in`) and drops every sentence not yet played. On the
- * owner's call the final words steer the same turn. Only a confirmed Stop interrupts that lane. The browser also
- * stops playback as soon as it hears the user.
+ * owner's call a plain spoken answer can stop generating immediately. Ongoing work waits for a confirmed Stop or
+ * correction. The browser also stops playback as soon as it hears the user.
  *
  * Protocol (`GET /api/voice/:botId`, WebSocket, same-site Origin and the session cookie; docs/API.md):
  *  client → server  text  {"type":"hello","sampleRate":16000,"lang":"fr-FR"}   then binary PCM frames (Int16 LE)
@@ -98,6 +98,8 @@ export interface SessionDeps {
   onPartial?(text: string): void;
   /** Keep the active lane so submitUserMessage can steer it on the next confirmed utterance. */
   steerOnSpeech?: boolean;
+  /** May this call cut off a plain answer while the model is still writing it? */
+  canInterruptReply?(): boolean;
   /** Cancels the bot's current generation. */
   interrupt(): void;
   /** Whether the bot is working on something right now. */
@@ -195,7 +197,13 @@ export class VoiceSession {
         this.approvalAtStart = this.approval?.announcement ? null : this.approval;
         this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
-        if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) this.bargeIn(!this.d.steerOnSpeech);
+        if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) {
+          // Don't cancel work on a syllable or discard an unresolved Stop. Only a streamed answer
+          // to this call may be cut short, never the acknowledgement or question preceding it.
+          const plainReply = this.awaitingReply && this.speaking && this.cursor.size > 0 && !this.approval &&
+            this.pendingFinals.size === 0 && this.d.canInterruptReply?.() === true;
+          this.bargeIn(!this.d.steerOnSpeech || plainReply);
+        }
         this.startPartials();
       } else {
         this.stopPartials();
@@ -625,6 +633,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
       session = new VoiceSession({
         send, stt, tts, partials: settings.stt.provider === "whisper-cpp", bargeIn: settings.bargeIn,
         submit: (said) => { post(said); }, onUserTranscript: spokenStop, onPartial: preview, steerOnSpeech: !member,
+        canInterruptReply: () => !member && !!currentAccess()?.owner && plainVoiceReply(getLive(bot.id), bot.id, listDevices(user.id)),
         interrupt: () => { if (!member && currentAccess()?.owner) interrupt(laneKey(bot.id, 0)); }, // a voice call is the main chat: only its turn stops (lanes.ts)
         botBusy: () => getLive(bot.id).running,
         phrases: callPhrases(user.locale),

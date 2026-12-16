@@ -10,6 +10,7 @@ import { WorkflowKeys } from "./WorkflowKeys";
 import { WorkflowRunPanel, type WorkflowRun } from "./WorkflowRunPanel";
 import { WorkflowWriteApprovals } from "./WorkflowWriteApprovals";
 import { WorkflowTemplates } from "./WorkflowTemplates";
+import { FlowPreview, RecentRuns } from "./WorkflowOverview";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
 import { WorkflowBlockSettings } from "./WorkflowBlockSettings";
@@ -333,6 +334,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("localTools.retry")}</button>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
+      <div className="wf-side">
       <aside className="wf-list wf-card" aria-label="Mes workflows">
         <h2>Mes brouillons {drafts && <span>{drafts.length}</span>}</h2>
         {!drafts && !error && <p role="status">{t("common.loading")}</p>}
@@ -343,6 +345,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           <Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label || "Workflow"}</strong><small>Version {item.revision} · {item.draft.nodes.length} blocs</small></span>
         </button>)}
       </aside>
+        {!!drafts?.length && <RecentRuns accountId={accountId} drafts={drafts} onOpen={(id) => { const it = drafts.find((d) => d.draft.id === id); if (it && !dirty && !busy) select(it); }} />}
+      </div>
       <div className="wf-editor wf-card">
         {!edited || !current ? <div className="wf-empty-state">
           <Icon name="hook" size={32}/><h2>Studio de workflows</h2>
@@ -360,6 +364,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Tout annuler</button>}
             </div>
           </div>
+          <FlowPreview draft={edited} labels={LABELS} />
           <WorkflowFlowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots}
             runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null}
             marks={!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,(s.uncertain?"uncertain":s.status) as RunMark])):null}

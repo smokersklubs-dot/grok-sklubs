@@ -318,10 +318,6 @@
   .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
   .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
 }
-
-.sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
-.sx-composer-nav .dest-tab { min-height:44px; }
-.sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }
 /* Pixel Close V1: the title sits at the top like on the mockup pages (it was pushed 50 px down by a 168 px hero). */
 .sx-hero { min-height: 0; align-items: flex-start; padding-block: 22px 14px; }
 /* Pixel Close V1 — the « À valider » panel beside the calendar (mockups-claude-design/11-social-studio.png). */
@@ -336,3 +332,7 @@
 .sx-stat:has(.owner-kpi-spark) { grid-template-columns: auto 1fr auto; }
 .sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 2 / span 2; }
 .sx-stat .owner-kpi-spark { position: static; grid-column: 3; grid-row: 1; }
+
+.sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
+.sx-composer-nav .dest-tab { min-height:44px; }
+.sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }
