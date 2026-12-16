@@ -28,3 +28,15 @@ workflow-draft.ts validator (single trigger, acyclic graph), workflow-draft-stor
 
 ## Execution rules
 A draft cannot run or publish. Validate structure and typed settings server-side; on activation require owner authority and exact version. All externally consequential actions use existing approval policies with run/node/payload binding; unknown state is not success and cannot be replayed automatically. Use existing authorization, quotas, sandbox and CM07; no new paid calls, no production deployment without qualification. Exclude private SKLUBS data from Deep Scanner and collective memory; private space only with explicit distinct authorization. A connector or scheduler enqueue acknowledgement is not proof of final completion. Existing recorded flows and automations retain their contracts. Keep graph editor separate from live constellation; share real activity projection and existing visual identity. Use independent behavior tests, report written vs executed and actual call sites. 
+
+## Avancement constaté le 2026-12-16 (audit en production)
+Indépendance commerciale : l'instance n8n du propriétaire (n8n.sklubs.fr, 2.41.0, licence Sustainable Use) reste un outil personnel ; aucune fonction vendue de Sklubot ne l'appelle ni ne l'embarque. Le pont WF13 vers une API n8n reste optionnel et désactivé dans l'offre commerciale.
+
+| ID | État | Constat |
+|---|---|---|
+| WF01 | Partiel | Éditeur visuel en blocs et 35 modèles ; nom de brouillon tronqué, « Exporter » grisé sans raison |
+| WF03 | Partiel | `workflow-runner.ts` exécute réellement (journal des 50 dernières exécutions, 50 blocs, 5 min) |
+| WF04 | **Bloquant** | Le moteur refuse tout graphe qui contient un bloc Agent ou Validation humaine ; ils passent par un « chantier » séparé. Le cas d'usage principal ne s'exécute donc pas depuis le studio. Cible : l'agent comme bloc exécuté, la validation humaine comme simple pause |
+| WF05 | Fait en partie | Déclencheurs manuel, planifié, adresse web et événement interne via les routines ; à fusionner avec les déclencheurs du Tableau de travail (doublon d'interface) |
+| WF08 | **Manquant** | Aucun connecteur natif prêt ; 0 identifiant enregistré. Priorité : Gmail, Google Sheets, Notion, Slack, Shopify, construits par Sklubot sur les API officielles |
+| WF11 | Partiel | Journal par bloc présent ; pas encore de test pas à pas avec données d'exemple |

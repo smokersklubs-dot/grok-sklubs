@@ -24,9 +24,14 @@ import { ComposerMemory } from "./ComposerMemory"; import { memoryState, NO_LEAR
  */
 const FAVS_KEY = "sklubot.models.favs";
 
+export const CONVERSATION_MODEL_EVENT = "sklubot:conversation-model";
+
 export function ComposerMeta({ bot, live }: { bot: Bot; live: Live }) {
   const t = useT();
-  const [chosen, setChosen] = useState<string>("");
+  const [chosen, setChosenState] = useState<string>("");
+  // The header (WorkContext) shows the model this conversation really uses, not only the bot's default (audit 16/12:
+  // the header said « NVIDIA Nemotron » while the conversation ran on the private Qwen and never answered).
+  const setChosen = (ref: string) => { setChosenState(ref); window.dispatchEvent(new CustomEvent(CONVERSATION_MODEL_EVENT, { detail: { botId: bot.id, ref } })); };
   const [percent, setPercent] = useState<number | null>(null);
   const [learn, setLearn] = useState<{ noLearn: boolean; autoLearn: boolean } | null>(null);
   const [menu, setMenu] = useState(false);

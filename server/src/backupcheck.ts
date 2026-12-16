@@ -192,7 +192,7 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
     const t0 = Date.now();
     const part = file ? `${file}.part` : null;
     try {
-      const r = await writeAppArchive({ dataDir: config.dataDir, dbPath: config.dbPath, publicUrl: config.publicUrl, tmpDir: path.join(config.dataDir, `${TMP_DIR_NAME}-manual`) }, {
+      const r = await writeAppArchive({ dataDir: config.dataDir, dbPath: config.dbPath, publicUrl: config.publicUrl, tmpDir: path.join(config.dataDir, `${TMP_DIR_NAME}-manual-${process.pid}`) }, {
         at, recipient, output: () => (part ? createWriteStream(part, { mode: 0o600 }) : process.stdout),
       });
       if (part && file) renameSync(part, file);

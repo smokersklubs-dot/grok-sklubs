@@ -25,14 +25,28 @@ export type { CompanionMood } from "../../../../server/src/clientshared/companio
 
 const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
 
-/** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104). */
+/**
+ * Which companions really have loops on this server, learnt while the page lives: a loop that loaded confirms its
+ * companion, a loop that failed (404: not bundled and the R2 vault cannot serve it) marks it unavailable, and no
+ * loop of it is asked for again (its still picture shows) — instead of 16 warm-up requests and a 404 on every render.
+ */
+const confirmedLoops = new Set<string>();
+const unavailableLoops = new Set<string>();
+
+/** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104) — once one of its loops is known to load. */
 const warmed = new Set<string>();
+const markMissing = (id: string) => { unavailableLoops.add(id); };
 export function warmCompanionLoops(id: string, size: number) {
   const px = size * (window.devicePixelRatio || 1) > 120 ? 256 : 96;
   const key = `${id}@${px}`;
-  if (warmed.has(key) || !ANIMATED_COMPANIONS[id]) return;
+  if (warmed.has(key) || !ANIMATED_COMPANIONS[id] || !confirmedLoops.has(id) || unavailableLoops.has(id)) return;
   warmed.add(key);
-  for (const m of ANIMATED_COMPANIONS[id]) { const img = new Image(); img.decoding = "async"; img.src = animSrc(id, m, px); }
+  // One loop first: when it is missing, the others are not asked for.
+  const [first, ...rest] = ANIMATED_COMPANIONS[id];
+  const probe = new Image(); probe.decoding = "async";
+  probe.onerror = () => markMissing(id);
+  probe.onload = () => { for (const m of rest) { const img = new Image(); img.decoding = "async"; img.onerror = () => markMissing(id); img.src = animSrc(id, m, px); } };
+  probe.src = animSrc(id, first, px);
 }
 
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
@@ -53,12 +67,13 @@ export function CompanionImg({ id, size, className, mood }: { id: string; size: 
     const io=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));
     io.observe(el);return ()=>io.disconnect();
   },[id,!!desired]);
-  const loop=visible&&!reduced&&inView&&failed!==key?desired:null;
+  const loop=visible&&!reduced&&inView&&failed!==key&&!unavailableLoops.has(id)?desired:null;
   const src = (px: (typeof COMPANION_PX)[number]) => (loop ? animSrc(id, loop, px) : companionSrc(id, px));
   return (
     <img
       ref={ref}
-      onError={()=>{if(loop)setFailed(key);}}
+      onError={()=>{if(loop){unavailableLoops.add(id);setFailed(key);}}}
+      onLoad={()=>{if(loop&&!confirmedLoops.has(id)){confirmedLoops.add(id);warmCompanionLoops(id,size);}}}
       className={className}
       src={src(96)}
       srcSet={`${src(96)} 96w, ${src(256)} 256w`}

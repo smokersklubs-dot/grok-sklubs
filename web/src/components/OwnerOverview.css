@@ -190,3 +190,6 @@
 .owner-kpi-spark.tone-ok{color:var(--ok);}
 .owner-kpi-spark.tone-neutral{color:var(--text-3);}
 @media(max-width:720px){.owner-kpi-spark{display:none;}}
+/* Audit 16/12: with 5 KPIs (Agents) a card is ~136 px wide and the pill was cut (« Au trava », « En paus »).
+   The label may now go to a second line instead of being cut. */
+.owner-kpi-pill{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
