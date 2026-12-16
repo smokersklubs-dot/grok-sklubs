@@ -1,5 +1,5 @@
 {
- "date": "2026-12-16T17:54:24.828Z",
+ "date": "2026-12-16T20:54:26.924Z",
  "results": [
   {
    "name": "desktop/light theme really applied",
@@ -44,7 +44,7 @@
   {
    "name": "mouse drag moves the layer by the dragged distance",
    "ok": true,
-   "extra": "ellipse: 270,270 -> 377,341 (expected ~+107,+71)"
+   "extra": "ellipse: 270,270 -> 388,349 (expected ~+118,+79)"
   },
   {
    "name": "reload restores identical document",
@@ -54,7 +54,7 @@
   {
    "name": "PNG export is a real PNG",
    "ok": true,
-   "extra": "50361 bytes"
+   "extra": "45219 bytes"
   },
   {
    "name": "JSON export is valid versioned document",

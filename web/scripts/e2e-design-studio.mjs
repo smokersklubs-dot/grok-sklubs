@@ -27,9 +27,10 @@ try {
       check(`${tag} theme really applied`, (await p.evaluate(() => document.documentElement.dataset.theme)) === theme, await p.evaluate(() => document.documentElement.dataset.theme));
       check(`${tag} title is SKLUBS`, (await p.locator(".ds-modal, [role=dialog]").first().innerText()).includes("Design Studio SKLUBS"));
       check(`${tag} no 'canvix' visible`, !/canvix/i.test(await p.locator("body").innerText()));
-      await p.getByRole("button", { name: "Rectangle" }).first().click();
-      await p.getByRole("button", { name: "Texte" }).first().click();
-      await p.getByRole("button", { name: "Ellipse" }).first().click();
+      // Maquette : le rail ouvre un panneau (Formes, Texte) ; on y choisit l'élément.
+      await p.getByRole("button", { name: "Formes" }).click(); await p.getByRole("button", { name: "Rectangle" }).first().click();
+      await p.getByRole("button", { name: "Texte", exact: true }).click(); await p.getByRole("button", { name: "Titre", exact: true }).click();
+      await p.getByRole("button", { name: "Formes" }).click(); await p.getByRole("button", { name: "Ellipse" }).first().click();
       await p.waitForTimeout(900);
       let d = await doc(p);
       check(`${tag} 3 layers saved`, d?.layers?.length === 3, JSON.stringify(d?.layers?.map((l) => l.type)));
@@ -41,6 +42,7 @@ try {
         await p.getByRole("button", { name: "Rétablir" }).click(); await p.waitForTimeout(900);
         check("redo restores it", (await doc(p)).layers.length === 3);
         // independent layer: hide the rectangle, others unchanged
+        await p.getByRole("button", { name: /^Calques/ }).click();
         const before = (await doc(p)).layers; await p.locator(".ds-layers li").nth(2).getByRole("button", { name: /Afficher/ }).click(); await p.waitForTimeout(900);
         const after = (await doc(p)).layers;
         check("layer visibility is independent", after[0].visible === false && after[1].visible === true && after[2].visible === true && before[1].x === after[1].x);
@@ -55,6 +57,7 @@ try {
         const saved = await doc(p); await p.reload(); await p.waitForSelector('[data-testid="design-studio"] canvas');
         await p.waitForTimeout(900); check("reload restores identical document", JSON.stringify(await doc(p)) === JSON.stringify(saved));
         // exports
+        await p.getByRole("button", { name: "Télécharger" }).click();
         const [png] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Exporter PNG" }).click()]);
         const pf = join(OUT, "design-studio-export.png"); await png.saveAs(pf); const head = readFileSync(pf).subarray(0, 8).toString("hex");
         check("PNG export is a real PNG", head === "89504e470d0a1a0a", `${readFileSync(pf).length} bytes`);
@@ -86,7 +89,7 @@ try {
   await q.getByRole("button", { name: "Ajouter un titre" }).click(); await q.waitForTimeout(900);
   let dd = await doc(q); check("empty-state action adds a text layer", dd.layers.length === 1 && dd.layers[0].type === "text");
   check("empty state disappears once a layer exists", !(await q.getByRole("button", { name: "Ajouter un titre" }).isVisible()));
-  await q.getByRole("button", { name: "Style" }).click();
+  await q.getByRole("button", { name: "Position", exact: true }).click();
   await q.locator(".ds-num label").nth(0).locator("input").fill("123"); await q.waitForTimeout(900);
   check("numeric X field moves the layer exactly", (await doc(q)).layers[0].x === 123);
   const w0 = (await doc(q)).layers[0].width; await q.locator(".ds-num label").nth(2).locator("input").fill("0"); await q.waitForTimeout(300);
@@ -96,9 +99,8 @@ try {
   {
     const b64 = await q.evaluate(() => { const c = document.createElement("canvas"); c.width = 200; c.height = 150; const x = c.getContext("2d"); x.fillStyle = "#1e3cb4"; x.fillRect(0, 0, 200, 150); x.fillStyle = "#c81e28"; x.beginPath(); x.arc(100, 60, 35, 0, 7); x.fill(); x.fillStyle = "#f0d228"; x.fillRect(20, 120, 160, 20); return c.toDataURL("image/png").split(",")[1]; });
     const pf = join(tmpdir(), "sklubs-magic-source.png"); writeFileSync(pf, Buffer.from(b64, "base64"));
-    await q.getByRole("button", { name: "Calques" }).first().click();
     await q.locator('input[type=file][accept="image/png,image/jpeg,image/webp"]').setInputFiles(pf); await q.waitForTimeout(900);
-    await q.getByRole("button", { name: "Style" }).click();
+    await q.getByRole("button", { name: "Magic Layers" }).click();
     check("image layer shows the Magic Layers panel", await q.getByTestId("design-magic").isVisible());
     const n0 = (await doc(q)).layers.length;
     await q.getByRole("button", { name: "Séparer en calques" }).click();
