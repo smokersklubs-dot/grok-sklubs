@@ -222,3 +222,10 @@ Demande du propriétaire : avoir des courbes dès maintenant.
 - Tests : a11y-v1, agent-profile, apps-knowledge, destinations, settings-recovery, touch-targets, contrast, palette,
   chat-navigation-reliability 58/58 ; typecheck 0 erreur ; palette ; taille 2/2.
 - Avec cette passe, tous les écarts relevés avec les maquettes sont traités.
+- `check:responsive` sur le code final (lancé après la dernière modification, commit `aa100d6`) : « 180 pages × 4 widths:
+  nothing wider than the screen, every end reachable by scrolling ». Ce résultat couvre les passes six à dix.
+
+## Validation du propriétaire
+
+Les 13 écrans ont été validés visuellement par le propriétaire (« Tout est bon ») sur la page de validation qui montre
+les planches maquette | appli du code `aa100d6`. Validation de l'aspect, pas un ordre de fusion ni de déploiement.
