@@ -251,7 +251,10 @@ async function runPhase() {
     const leaks = ["Client Alpha", "Client Bêta", "Client Gamma", "Nantes", "Lille", String(QUOTES[1].value.price), String(QUOTES[2].value.price), "modele"].filter((s) => exported.text.includes(s));
     assert.deepEqual(leaks, [], "the export carries none of the saved values");
     await strangerSeesNothing(strangerCookie, token, botId, "8", firstVersion);
-    out({ afterRestart, versions: await versionsCount(), exportedIsFirstVersion: exported.text === APP_HTML, sawName: update!.sawName });
+    // ART-14 (#292): a downloaded creation carries the offline runtime as one leading <script data-sklubot-standalone>.
+    // Apart from that tag, the export is exactly the code the model first wrote.
+    const standalone = /<script data-sklubot-standalone>[\s\S]*?<\/script>/;
+    out({ afterRestart, versions: await versionsCount(), exportedIsFirstVersion: exported.text.replace(standalone, "") === APP_HTML, exportCarriesRuntime: standalone.test(exported.text), sawName: update!.sawName });
   }
   process.exit(0);
 }
@@ -275,4 +278,5 @@ else test("ART-15: the owner's quote-app scenario, end to end, through the chat,
   assert.equal(after.sawName, created.name);
   assert.equal(after.versions, 3);
   assert.equal(after.exportedIsFirstVersion, true, "after the restore, the export is exactly the code the model first wrote");
+  assert.equal(after.exportCarriesRuntime, true, "the export carries the offline runtime (ART-14)");
 });
