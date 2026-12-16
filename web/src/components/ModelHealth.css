@@ -5,9 +5,12 @@
   border-radius: var(--r-lg); background: var(--warn-soft); color: var(--text); border: 1px solid var(--border);
   font-size: 14px; line-height: 1.4;
 }
-.model-health-banner.is-reconnect, .model-health-banner.is-none { background: var(--danger-soft); }
+.model-health-banner.is-reconnect { background: var(--danger-soft); }
+/* No model yet: a first step, so a calm surface, not the red of a fault. */
+.model-health-banner.is-none { background: var(--surface-2); }
 .model-health-banner > svg { flex: none; margin-top: 2px; color: var(--warn); }
-.model-health-banner.is-reconnect > svg, .model-health-banner.is-none > svg { color: var(--danger); }
+.model-health-banner.is-reconnect > svg { color: var(--danger); }
+.model-health-banner.is-none > svg { color: var(--text-2); }
 .model-health-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .model-health-reason { color: var(--text-2); }
 .model-health-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

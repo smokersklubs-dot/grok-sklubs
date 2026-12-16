@@ -15,13 +15,13 @@ const TEXT = {
     checking: "Vérification…", unknown: "Connexion à vérifier", connected: "Abonnement connecté", personal: "Abonnement personnel connecté",
     missing: "Abonnement à connecter", demo: "Mode démo", configured: "API configurée", unavailable: "Modèle indisponible",
     own: "Bureau de {name}", shared: "Bureau partagé", pool: "Bureau temporaire", browser: "Navigateur du bot", none: "Aucun bureau",
-    unverified: "Bureau à vérifier", defaultModel: "modèle par défaut", aria: "Contexte de travail", quota: " · quota signalé", models: "Modèles", check: "Vérifier",
+    unverified: "Bureau à vérifier", defaultModel: "modèle par défaut", aria: "Contexte de travail", quota: " · quota signalé", models: "Modèles", check: "Vérifier", noModel: "Aucun modèle connecté", connect: "Connecter un modèle",
   },
   en: {
     checking: "Checking…", unknown: "Connection unverified", connected: "Subscription connected", personal: "Personal subscription connected",
     missing: "Sign-in required", demo: "Demo mode", configured: "API configured", unavailable: "Model unavailable",
     own: "{name}'s desktop", shared: "Shared desktop", pool: "Temporary desktop", browser: "Bot browser", none: "No desktop",
-    unverified: "Desktop unverified", defaultModel: "default model", aria: "Work context", quota: " · quota reported", models: "Models", check: "Check",
+    unverified: "Desktop unverified", defaultModel: "default model", aria: "Work context", quota: " · quota reported", models: "Models", check: "Check", noModel: "No model connected", connect: "Connect a model",
   },
 };
 const STATES = new Set(["checking", "unknown", "connected", "personal", "missing", "demo", "configured", "unavailable"]);
@@ -57,8 +57,10 @@ export function WorkContext({bot}: {bot: Bot}) {
   const target = relay?.name ?? data?.shared ?? (TARGETS.has(t) ? w[t as keyof typeof w].replace("{name}", bot.name) : w.unverified);
   const engine = data ? data.engine : engineOfRef(bot.model);
   const label = data?.label || bot.model;
-  const model = engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
-  const status = (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
+  // No model set up at all: say so once, instead of a raw model name plus "unavailable" plus two links.
+  const noModel = !!data && !data.engine && state === "unavailable";
+  const model = noModel ? w.noModel : engine ? ENGINE_BRAND[engine] + (label.endsWith(":default") ? "" : " · " + prettyModel(label.split(":").slice(1).join(":") || label)) : label;
+  const status = noModel ? "" : (STATES.has(state) ? w[state as keyof typeof w] : w.unknown) + (data?.limited ? w.quota : "");
   const problem = ["missing", "unavailable", "demo"].includes(state);
   const attention = problem || data?.limited || state === "unknown";
   const signedIn = state === "personal" || state === "connected";
@@ -67,23 +69,23 @@ export function WorkContext({bot}: {bot: Bot}) {
       if (e.key === "Escape" && expanded) { e.stopPropagation(); setExpanded(false); control.current?.focus(); }
     }}>
       <button type="button" ref={control} className="work-summary" aria-expanded={expanded} aria-controls={panel}
-        aria-label={[w.aria, model, target, status].join(" · ")} onClick={() => setExpanded(v => !v)}>
+        aria-label={[w.aria, model, target, status].filter(Boolean).join(" · ")} onClick={() => setExpanded(v => !v)}>
         <span className="work-model">{model}</span>
         <span className="work-device"><Icon name="monitor" size={14} /><span>{target}</span></span>
-        <span className="work-state" data-connected={signedIn || undefined} title={status}>
+        <span className="work-state" data-connected={signedIn || undefined} title={status || model}>
           <Icon name={attention ? "alert" : signedIn ? "check" : "refresh"} size={14} />
-          <span>{status}</span>
+          {status && <span>{status}</span>}
         </span>
         <Icon name="chevronDown" size={13} />
       </button>
-      <span className="work-announcement" role="status">{status}</span>
+      <span className="work-announcement" role="status">{status || model}</span>
       <div id={panel} hidden={!expanded && !attention} className="work-controls">
         {expanded && <span>{model} · {target}</span>}
-        <span className="work-detail-status">{status}</span>
-        {problem && <button type="button" className="link" onClick={() => useStore.getState().openAppSettings("models")}>{w.models}</button>}
-        <button type="button" className="link" disabled={state === "checking"} onClick={() => refresh(n => n + 1)}>
+        {status && <span className="work-detail-status">{status}</span>}
+        {problem && <button type="button" className="link" onClick={() => useStore.getState().openAppSettings("models")}>{noModel ? w.connect : w.models}</button>}
+        {!noModel && <button type="button" className="link" disabled={state === "checking"} onClick={() => refresh(n => n + 1)}>
           <Icon name="refresh" size={14} /> {w.check}
-        </button>
+        </button>}
       </div>
     </div>
   );

@@ -6052,6 +6052,9 @@ export const it: PartialDict = {
   "modelHealth.reconnect": "Riconnetti",
   "modelHealth.addCredit": "Aggiungi credito",
   "modelHealth.openModels": "Apri le impostazioni del modello",
+  "modelHealth.noneTitle": "Collega un modello di IA per iniziare",
+  "modelHealth.noneText": "L'assistente ha bisogno di un modello per rispondere. Scegli un account gratuito o il tuo abbonamento.",
+  "modelHealth.connect": "Collega un modello",
   "modelHealth.retry": "Verifica di nuovo",
   "modelHealth.checking": "Verifica…",
   "modelHealth.testing": "Provo il modello con una piccolissima richiesta vera…",
@@ -12046,5 +12049,7 @@ export const side: SideTexts = {
     "quota": " · quota comunicata",
     "models": "Modelli",
     "check": "Verifica",
+    "noModel": "Nessun modello collegato",
+    "connect": "Collega un modello",
   },
 };
