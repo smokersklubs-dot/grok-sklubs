@@ -16,6 +16,7 @@ import { onPagesHost, pageFrameAncestors, pageFrameOptions, pagesBase, pagesOrig
 import { verifiedRapierDocument } from "./creative-rapier-document.js";
 import { registerRuntimeLibs } from "./runtimelibs.js";
 import { registerVideoStudio } from "./videostudio.js";
+import { registerStudioProjects } from "./studioprojects.js";
 import { registerStudioPlan } from "./studioplantools.js";
 import { registerStudioReframe } from "./studioreframetools.js";
 import { registerStudioClean } from "./studioclean.js";
@@ -154,6 +155,7 @@ export function registerPageSite(site: Hono<any>) {
 const restores = new RateWindow(30, 60_000);
 export function registerPageApi(api: Hono<any>) {
   registerVideoStudio(api);
+  registerStudioProjects(api);
   registerStudioPlan(api);
   registerStudioReframe(api);
   registerStudioClean(api);
