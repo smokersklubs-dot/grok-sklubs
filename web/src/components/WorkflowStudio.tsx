@@ -8,9 +8,12 @@ import { WorkflowFlowCanvas, type RunMark } from "./WorkflowFlowCanvas";
 import { WorkflowHttpEditor, NEW_HTTP_OPERATION, type WorkflowKey } from "./WorkflowHttpEditor";
 import { WorkflowKeys } from "./WorkflowKeys";
 import { WorkflowRunPanel, type WorkflowRun } from "./WorkflowRunPanel";
+import { WorkflowWriteApprovals } from "./WorkflowWriteApprovals";
 import { WorkflowTemplates } from "./WorkflowTemplates";
+import { FlowPreview, RecentRuns } from "./WorkflowOverview";
 import { WorkflowConditionEditor } from "./WorkflowConditionEditor";
 import { WorkflowDataEditor } from "./WorkflowDataEditor";
+import { WorkflowBlockSettings } from "./WorkflowBlockSettings";
 import { WorkflowConnectorInspector } from "./WorkflowConnectorInspector";
 import { WorkflowRoutineBinding } from "./WorkflowRoutineBinding";
 import { WorkflowResultHistory } from "./WorkflowResultHistory";
@@ -31,6 +34,8 @@ const LABELS: Record<WorkflowNodeKind, string> = {
 };
 const CREATE_KINDS: WorkflowNodeKind[] = ["condition", "agent", "approval", "action", "report"];
 const HISTORY = 60;
+const isRead = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "connector_read";
+const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; if (c?.pinned !== undefined) o.pinned = c.pinned; return o; };
 const isHttp = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "http";
 const uuid = () => crypto.randomUUID().replace(/-/g, "");
 function newDraft(ownerId: string): WorkflowDraft {
@@ -67,6 +72,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
   const [future, setFuture] = useState<WorkflowDraft[]>([]);
   const [keys, setKeys] = useState<WorkflowKey[] | null>(null);
   const [lastRun, setLastRun] = useState<WorkflowRun | null>(null);
+  const [runTick, setRunTick] = useState(0);
   const editedRef = useRef<WorkflowDraft | null>(null);
   editedRef.current = edited;
   const request = useCallback(<T,>(method: string, path: string, body?: unknown) =>
@@ -226,6 +232,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     if (!gone.size) return;
     const nodes = edited.nodes.filter(n => !gone.has(n.id)).map(n => {
       const b = n.kind === "condition" ? n.config?.branches as Record<string, unknown> | undefined : undefined;
+      if (n.kind === "condition" && Array.isArray(n.config?.cases) && ((n.config!.cases as Record<string, unknown>[]).some(c => gone.has(String(c.target))) || gone.has(String(n.config!.default)))) {
+        // A removed output breaks the Switch: its cases are cleared (a condition without a test is refused at run, never half-run).
+        const { cases: _c, default: _d, ...config } = n.config!;
+        return { ...n, config: { ...config, test: { path: "", op: "exists" } } };
+      }
       if (!b || (!gone.has(String(b.yes)) && !gone.has(String(b.no)))) return n;
       const { branches: _b, ...config } = n.config!;
       return { ...n, config };
@@ -305,11 +316,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
 
   return <section className="main dest-page wf-studio" aria-labelledby="wf-title">
     <div className="wf-xfield" aria-hidden="true" />
-    <DestinationHeader titleId="wf-title" title="Automatisations" badge="Workflows" lead="Construis tes workflows sur la carte : relie les blocs à la souris, appelle de vrais services, transforme les données, puis exécute maintenant, à heure fixe, par adresse web ou sur un événement. Les blocs agent IA passent par un chantier, après ton accord." actions={
+    <DestinationHeader titleId="wf-title" title="Automatisations" badge="Workflows" lead="Construis tes workflows avec tes agents : relie les blocs sur la carte, puis exécute-les maintenant, à heure fixe ou sur un événement. Rien d’externe ne part sans ton accord." actions={
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>} />
-    <OwnerKpis items={[
+    <OwnerKpis page="workflows" items={[
       { icon: "hook", label: "Brouillons", value: drafts ? drafts.length : null, tone: "violet" },
       { icon: "layers", label: "Blocs au total", value: drafts ? drafts.reduce((n, d) => n + d.draft.nodes.length, 0) : null, tone: "neutral" },
       { icon: "clock", label: "Modifiés cette semaine", value: drafts ? drafts.filter((d) => Date.now() - d.updatedAt < 7 * 86_400_000).length : null, tone: "ok" },
@@ -323,6 +334,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     {!drafts && error && <button className="btn btn-small" type="button" disabled={busy} onClick={()=>{setBusy(true);setError("");void refresh().catch(e=>setError(errText(e))).finally(()=>setBusy(false));}}>{t("localTools.retry")}</button>}
     {notice && <div className="wf-success" role="status">{notice}</div>}
     <div className="wf-layout">
+      <div className="wf-side">
       <aside className="wf-list wf-card" aria-label="Mes workflows">
         <h2>Mes brouillons {drafts && <span>{drafts.length}</span>}</h2>
         {!drafts && !error && <p role="status">{t("common.loading")}</p>}
@@ -333,6 +345,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
           <Icon name="hook" size={18}/><span><strong>{item.draft.nodes[0]?.label || "Workflow"}</strong><small>Version {item.revision} · {item.draft.nodes.length} blocs</small></span>
         </button>)}
       </aside>
+        {!!drafts?.length && <RecentRuns accountId={accountId} drafts={drafts} onOpen={(id) => { const it = drafts.find((d) => d.draft.id === id); if (it && !dirty && !busy) select(it); }} />}
+      </div>
       <div className="wf-editor wf-card">
         {!edited || !current ? <div className="wf-empty-state">
           <Icon name="hook" size={32}/><h2>Studio de workflows</h2>
@@ -350,9 +364,10 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
               {dirty && <button className="btn" type="button" disabled={busy} onClick={() => select(current)}>Tout annuler</button>}
             </div>
           </div>
+          <FlowPreview draft={edited} labels={LABELS} />
           <WorkflowFlowCanvas key={edited.id} draft={edited} selected={source?.id ?? ""} disabled={busy} labels={LABELS} agents={eligibleBots}
             runtime={!dirty&&runtime?.workflowId===edited.id&&runtime.revision===current.revision&&runtime.state==="linked"?runtime:null}
-            marks={!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,s.status as RunMark])):null}
+            marks={!dirty&&lastRun&&lastRun.revision===current.revision?Object.fromEntries(lastRun.steps.map(s=>[s.nodeId,(s.uncertain?"uncertain":s.status) as RunMark])):null}
             onSelect={setSourceId} onMove={moveNode} onConnect={connect} onRemoveEdges={removeEdges} onRemoveNodes={removeNodes}/>
           <div className="wf-add">
             <span>Ajouter après « {source?.label ?? "le bloc choisi"} » :</span>
@@ -360,7 +375,8 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100 || edited.edges.length >= 300}>{kind === "action" ? "Traitement des données" : LABELS[kind]}</button>)}
             <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>Retirer le dernier</button>
           </div>
-          <WorkflowRunPanel key={accountId+":"+current.draft.id} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} onRun={setLastRun}/>
+          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} onRun={setLastRun}/>
+          <WorkflowWriteApprovals key={accountId+":"+current.draft.id+":approvals"} accountId={accountId} draftId={current.draft.id} disabled={busy} onDecided={()=>setRunTick(t=>t+1)}/>
           <WorkflowKeys accountId={accountId} keys={keys} disabled={busy} onChange={setKeys}/>
           <section className="wf-runtime" aria-label="Programmation native">
             <h3>Déclenchement automatique</h3>
@@ -370,7 +386,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             <button type="button" className="btn btn-small" disabled={dirty||busy} onClick={()=>openBoard("automations")}>Configurer dans les automatisations natives</button>
             {dirty&&<p role="status">Enregistre les modifications avant de programmer cette version.</p>}
           </section>
-          <WorkflowConnectorInspector key={accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy}/>
+          <WorkflowConnectorInspector key={"read:"+accountId+":"+current.draft.id} accountId={accountId} agents={eligibleBots.map(b=>({id:b.id,name:b.name}))} disabled={busy} actions={edited.nodes.filter(n=>n.kind==="action"&&!isHttp(n)).map(n=>({id:n.id,label:n.label}))} onBind={changeConfig}/>
           <p>Préparer un chantier importe tous les blocs : agents, actions, rapports, conditions et approbations. Une action ou un rapport sans agent revient à l’agent qui le précède. Une condition FAUSSE arrête ce qui la suit ; avec deux sorties, seule la branche choisie s’exécute. Complète et approuve les contrats dans le chantier natif ; aucun agent ne démarre ici.</p>
           {!dirty&&<section className="wf-runtime" aria-label="Suivi du chantier">
             <h3>Suivi natif</h3>
@@ -383,13 +399,15 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
-                <span>{isHttp(node) ? "Appel à un service" : node.kind === "action" ? "Traitement des données" : LABELS[node.kind]}</span>
+                <span>{isHttp(node) ? "Appel à un service" : isRead(node) ? "Lecture de connecteur · épinglée (aucune écriture)" : node.kind === "action" ? "Traitement des données" : LABELS[node.kind]}</span>
                 <input className="input" aria-label={"Nom de l'étape " + (idx + 1)} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
-              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
-              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
-              {node.kind==="condition"&&<WorkflowConditionEditor key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+              {isRead(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>Lecture de connecteur · épinglée</legend><p>Capacité {String((node.config?.operation as Record<string,unknown>).capability_id).slice(0,12)}… Lecture seule : le contrat est revérifié avant chaque exécution, un contrat modifié l’arrête.</p><button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{operation:{kind:"select",path:""}})}>Retirer la lecture</button></fieldset>}
+              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value,partial:st.partial}];})} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+              {node.kind==="condition"&&<WorkflowConditionEditor fields={edited.edges.filter(e=>e.target===node.id).flatMap(e=>lastRun?.steps.find(x=>x.nodeId===e.source)?.fields??[])} key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
+              {node.kind==="action"&&<WorkflowBlockSettings key={"set:"+edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} isHttp={isHttp(node)} disabled={busy} lastOutput={(()=>{const st=lastRun?.steps.find(x=>x.nodeId===node.id);if(!st?.output||st.partial||st.status!=="ok"||st.pinned)return undefined;try{JSON.parse(st.output);return st.output;}catch{return undefined;}})()} onChange={config=>changeConfig(node.id,config)}/>}
               {(node.kind==="agent"||node.kind==="action"||node.kind==="report")&&<label className="wf-agent-picker">Agent associé<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">Non attribué</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>Agent indisponible</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
             </li>)}
           </ol>

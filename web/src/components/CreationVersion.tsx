@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { renderMarkdown } from "../lib/markdown";
@@ -39,7 +39,7 @@ export function CreationVersionView({ creationId, botId, versionId }: { creation
   );
 }
 
-export function VersionFileView({ botId, creationId, versionId, f, files = [f], onSaved }: { botId: string; creationId: string; versionId?: string; f: VersionFile; files?: VersionFile[]; onSaved?: () => void }) {
+export function VersionFileView({ botId, creationId, versionId, f, files = [f], onSaved, pagePreview }: { botId: string; creationId: string; versionId?: string; f: VersionFile; files?: VersionFile[]; onSaved?: () => void; pagePreview?: ReactNode }) {
   const t = useT();
   const shape = fileShape(f);
   const src = fileSource(botId, creationId, f);
@@ -62,7 +62,7 @@ export function VersionFileView({ botId, creationId, versionId, f, files = [f], 
         shape === "image" ? <img className="version-media" src={src} alt={f.name || f.path} loading="lazy" decoding="async" />
         : shape === "video" ? <video className="version-media" src={src} controls preload="metadata" aria-label={f.name || f.path} />
         : shape === "audio" ? <audio src={src} controls preload="metadata" aria-label={f.name || f.path} />
-        : shape === "page" ? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
+        : shape === "page" ? pagePreview ?? <iframe className="version-page" src={src} title={f.name || f.path} sandbox="allow-scripts" loading="lazy" referrerPolicy="no-referrer" />
         : null
       )}
       {canvixInput && <CanvixEditor input={canvixInput} title={canvixInput.preview.name || canvixInput.preview.path} botId={botId} creationId={creationId} onClose={() => setCanvixInput(null)} onSaved={onSaved} />}

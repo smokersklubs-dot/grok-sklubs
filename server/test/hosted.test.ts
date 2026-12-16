@@ -22,8 +22,10 @@ process.env.ALLOW_PRIVATE_FETCH = "1";
 process.env.HOSTED_MODE = "1";
 process.env.PUBLIC_URL = "https://bots.example.test";
 process.env.DEFAULT_MODEL = "opscript:op-1";
-for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY"]) delete process.env[k];
+for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) delete process.env[k];
 
+// OPENROUTER_API_KEY: with it, the free OpenRouter models (freemodels.ts) answer once the budget is spent, instead of the
+// budget notice these tests expect (a developer machine may have it set).
 const { registerProvider, resolveModel, modelAvailable } = await import("../src/llm/index.js");
 const { api, site } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");

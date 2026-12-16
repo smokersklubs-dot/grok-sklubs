@@ -1,3 +1,6 @@
+import { verifiedPreview } from "./artifacts/invited-view.js";
+import { registerArtifactData } from "./artifactdata.js";
+import { withArtifactSDK } from "./artifacts/sdk.js";
 import { registerRichReportRoutes } from "./rich-report-routes.js";
 import type { Context, Hono } from "hono"; import { tr } from "./i18n.js";
 import { getCookie } from "hono/cookie";
@@ -13,6 +16,7 @@ import { onPagesHost, pageFrameAncestors, pageFrameOptions, pagesBase, pagesOrig
 import { verifiedRapierDocument } from "./creative-rapier-document.js";
 import { registerRuntimeLibs } from "./runtimelibs.js";
 import { registerVideoStudio } from "./videostudio.js";
+import { registerStudioProjects } from "./studioprojects.js";
 import { registerStudioPlan } from "./studioplantools.js";
 import { registerStudioReframe } from "./studioreframetools.js";
 import { registerStudioClean } from "./studioclean.js";
@@ -20,7 +24,8 @@ import { registerStudioPacing } from "./studiopacingroutes.js";
 import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { rotateWorkshopLink, workshopToken } from "./pagehistory.js";
 import { PAGE_COMMENT_PARAM, withCommentLayer } from "./clientshared/pagecomment.js"; import { withWebglFallback } from "./pagewebgl.js";
 
 /**
@@ -59,7 +64,9 @@ export function revisionTarget(userId: string, botId: string, token: string) {
     ? `Edit video project ${name} from version ${version.id}. Read studio.json and use video_studio_update. For an advanced render consult production.md.`
     : pageFiles.get(page.botId, page.path, "artifact-project.json") !== null
       ? `Revise React artifact ${name} from version ${version.id}. Read its files with artifact_react_source, then compile the complete updated project with artifact_react_update and expectedVersionId. Preserve its existing address and unchanged source files.`
-      : `Revise the open artifact ${name} from version ${version.id}. Read its saved source (page_source), then change only the files concerned in one artifact_update call with version ${version.id}; files you do not list stay as they are, at the same address.`;
+      : page.visibility === "link"
+        ? `Revise the shared artifact ${name} from version ${version.id}. Read page_source with version ${version.id}. Use page_edit with that version for one file at a time, following the usual approval rules. After each edit read page_source again for the next version. Preserve the address and visibility.`
+        : `Revise the open artifact ${name} from version ${version.id}. Read its saved source with page_source and version ${version.id}, then change only the files concerned in one artifact_update call with version ${version.id}; files you do not list stay as they are, at the same address.`;
   return { version: version.id, instruction };
 }
 function documentHeaders(page: PageRow, directory: string, raw?: string) {
@@ -114,14 +121,15 @@ export function registerPageSite(site: Hono<any>) {
     if (away(c)) return c.redirect(toPagesHost(c), 302);
     const { token, id, sig } = c.req.param();
     const page = pages.byToken(token, config.publicUrl);
-    if (!page || !verifySigned(`version:${token}:${id}`, sig)) return c.text(NOT_SHARED, 404, pageHeaders());
+    if (!page || !verifiedPreview(page, id, sig)) return c.text(NOT_SHARED, 404, pageHeaders());
     const snapshot = pageVersions.get(page.botId, page.path, Number(id));
     if (!snapshot) return c.text(NOT_SHARED, 404, pageHeaders());
     const dir = `/p/${token}/v/${id}/${sig}/`;
     const rest = c.req.path.slice(dir.length);
     const file = rest ? snapshot.files.find((f) => f.file === cleanFileName(rest)) : null;
     if (rest && !file) return c.text("Not found.", 404, pageHeaders());
-    return c.body(file ? file.content : snapshot.html, 200, {
+    const preview = !file && isArtifact(page) ? withArtifactSDK(snapshot.html, c.req.query("atelier")) : snapshot.html;
+    return c.body(file ? file.content : preview, 200, {
       ...documentHeaders(page, dir, file ? undefined : snapshot.html), "content-type": file ? contentTypeOf(file.file) : "text/html; charset=utf-8",
       ...pageFrameOptions(), "cache-control": "private, no-store", ...(file ? { "access-control-allow-origin": "*" } : {}),
     });
@@ -147,12 +155,14 @@ export function registerPageSite(site: Hono<any>) {
 const restores = new RateWindow(30, 60_000);
 export function registerPageApi(api: Hono<any>) {
   registerVideoStudio(api);
+  registerStudioProjects(api);
   registerStudioPlan(api);
   registerStudioReframe(api);
   registerStudioClean(api);
   registerStudioPacing(api);
   registerReactArtifactRoutes(api);
   registerRichReportRoutes(api);
+  registerArtifactData(api);
   const mine = (c: Context): PageRow | null => {
     const user = c.get("user") as UserRecord;
     const page = pages.byToken(c.req.param("token")!, config.publicUrl);
@@ -172,12 +182,18 @@ export function registerPageApi(api: Hono<any>) {
     return exportArtifact(artifactName(page).replace(/[^\w-]/g, "-"), snapshot.html, snapshot.files, c.req.query("format") === "zip" ? "zip" : "tar");
   });
   api.get("/pages/:token/versions", (c) => {
-    const page = mine(c);
-    if (!page) return gone(c);
+    const owner = (c.get("user") as UserRecord).id;
+    let page = mine(c);
+    if (!page) {
+      const current = workshopToken(db, owner, c.req.param("token"));
+      if (current) page = pages.byToken(current, config.publicUrl);
+    }
+    if (!page || page.userId !== owner) return gone(c);
+    const opened = page;
     currentHtml(page); // a page from before versions gets its first one (pagestore.ts)
-    const versions = pageVersions.list(page.botId, page.path).map((v) => ({ ...v, preview: versionUrl(page, v.id) }));
+    const versions = pageVersions.list(page.botId, page.path).map((v) => ({ ...v, preview: versionUrl(opened, v.id) }));
     c.header("Cache-Control", "private, no-store");
-    return c.json({ name: artifactName(page), botId: page.botId, title: page.title, studioMp4: computerKind() === "linux", versions, files: pageFiles.names(page.botId, page.path),
+    return c.json({ token: page.token, name: artifactName(page), botId: page.botId, title: page.title, studioMp4: computerKind() === "linux", versions, files: pageFiles.names(page.botId, page.path),
       artifact: isArtifact(page), library: libraryChanged(page), legacy: legacyPages.get(page.botId, page.path) });
   });
   api.get("/pages/:token/versions/:id/view", (c) => {
@@ -187,18 +203,35 @@ export function registerPageApi(api: Hono<any>) {
     if (v.files.length || isArtifact(page) || pagesOrigin()) return c.redirect(versionUrl(page, Number(c.req.param("id"))), 302);
     return c.body(v.html, 200, pageHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "x-frame-options": "SAMEORIGIN" }, { legacy: !!legacyPages.get(page.botId, page.path) }));
   });
-  api.post("/pages/:token/versions/:id/restore", (c) => {
+  api.post("/pages/:token/versions/:id/restore", async (c) => {
     const user = c.get("user") as UserRecord;
     if (restores.over(user.id)) return c.json({ error: tr(loc(c), "Too many requests. Wait a minute.") }, 429);
-    const page = mine(c);
-    const v = page ? pageVersions.get(page.botId, page.path, Number(c.req.param("id"))) : null;
-    if (!page || !v) return gone(c);
-    const n = pageVersions.list(page.botId, page.path).find((x) => x.id === Number(c.req.param("id")))?.n ?? 0;
-    saveFile(page.botId, page.path, v.html);
-    pageFiles.replace(page.botId, page.path, v.files);
-    pageVersions.record(user.id, page.botId, page.path, v.html, `restored version ${n}`, "owner");
-    audit(user.id, "account", `Page ${page.title}: version ${n} restored`, page.botId);
-    emit(user.id, { type: "pages", token: page.token });
+    // Empty bodies remain valid for older clients. Read before acquiring the write lock.
+    let expected: unknown;
+    try {
+      const body = JSON.parse((await c.req.text()) || "{}");
+      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
+      expected = body.expectedVersionId;
+      if (expected !== undefined && (!Number.isSafeInteger(expected) || Number(expected) < 1)) throw new Error();
+    } catch { return c.json({ error: tr(loc(c), "Invalid restore request.") }, 400); }
+    const restored = q.tx(() => {
+      const page = mine(c);
+      if (!page) return null;
+      const list = pageVersions.list(page.botId, page.path);
+      if (expected !== undefined && expected !== list[0]?.id) return "conflict" as const;
+      const id = Number(c.req.param("id"));
+      const v = pageVersions.get(page.botId, page.path, id);
+      if (!v) return null;
+      const n = list.find((x) => x.id === id)?.n ?? `#${id}`;
+      saveFile(page.botId, page.path, v.html);
+      pageFiles.replace(page.botId, page.path, v.files);
+      pageVersions.record(user.id, page.botId, page.path, v.html, `restored version ${n}`, "owner");
+      audit(user.id, "account", `Page ${page.title}: version ${n} restored`, page.botId);
+      return page;
+    });
+    if (!restored) return gone(c);
+    if (restored === "conflict") return c.json({ error: tr(loc(c), "This creation changed since you opened it."), code: "version_conflict" }, 409);
+    emit(user.id, { type: "pages", token: restored.token });
     return c.json({ ok: true });
   });
   // S1: the library copy, changed by a program of the bot's computer, becomes a version only by the owner's gesture.
@@ -243,7 +276,12 @@ export function registerPageApi(api: Hono<any>) {
     const page = mine(c);
     if (!page) return gone(c);
     const token = randomToken(18);
-    q.run("UPDATE pages SET token = ? WHERE token = ? AND user_id = ?", token, page.token, user.id);
+    const rotated = q.tx(() => {
+      if (!rotateWorkshopLink(db, user.id, page.token, token)) return false;
+      pageLinks.revoke(page.token, "all");
+      return true;
+    });
+    if (!rotated) return gone(c);
     audit(user.id, "account", `Page ${page.title}: new address, the old link no longer works`, page.botId);
     emit(user.id, { type: "pages", token: page.token });
     return c.json({ url: `${config.publicUrl}/p/${token}`, token });
