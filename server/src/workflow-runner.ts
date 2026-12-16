@@ -41,7 +41,7 @@ export interface WorkflowRun { id: string; draftId: string; revision: number; so
 const PREVIEW = 4000;
 const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
-class WriteHeld extends Error { constructor(public approvalId: string, public what: string) { super("write held"); } }
+class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
 
@@ -138,30 +138,55 @@ const sha = (v: Json) => createHash("sha256").update(JSON.stringify(v)).digest("
 
 export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof sendRequest>[3]; deadlineMs?: number }
 
+/** Where a run stands: enough to continue it after the owner answered a held write. */
+interface RunState {
+  runId: string; draft: WorkflowDraft; ownerId: string; opts: RunOptions;
+  order: string[]; routes: Map<string, { yes: string; no: string }>; switches: Map<string, Switch>;
+  results: Map<string, Json>; choices: Map<string, string>; steps: RunStep[]; total: number; calls: { n: number };
+}
+type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number };
+
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
   assertWorkflowOwner(draft, ownerId);
   const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const id = newId("wrun");
-  const startedAt = now();
   q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
-    id, ownerId, draft.id, opts.revision, opts.source, startedAt, opts.routineRunId ?? null);
+    id, ownerId, draft.id, opts.revision, opts.source, now(), opts.routineRunId ?? null);
+  return drive({ runId: id, draft, ownerId, opts, order, routes, switches, results: new Map(), choices: new Map(), steps: [], total: 0, calls: { n: 0 } }, 0);
+}
+
+/** The owner approved every write of a held block: the run continues after it, with what the service answered. */
+export async function resumeAfterApproval(ownerId: string, runId: string, nodeId: string, snap: Snapshot, outputs: Json[], fetcher?: RunOptions["fetcher"]): Promise<void> {
+  const run = q.get<{ status: string }>("SELECT status FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, runId);
+  if (!run || run.status !== "awaiting_approval") return; // already closed (replaced, expired…): nothing to resume
+  const draft = snap.draft;
+  assertWorkflowOwner(draft, ownerId);
+  const { order, routes, switches } = checkRunnableFor(draft, ownerId);
+  const node = draft.nodes.find((n) => n.id === nodeId)!;
+  const value: Json = (node.config?.each ? outputs : outputs[0]) ?? null;
+  const results = new Map<string, Json>(snap.results); results.set(nodeId, value);
+  const t0 = now();
+  const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: "ok" as const, startedAt: t0, ms: 0, output: `Envoyé après ton approbation · ${preview(value, [])}` }];
+  q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ?", ownerId, runId);
+  await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: snap.calls } }, snap.heldIndex + 1);
+}
+
+async function drive(st: RunState, from: number): Promise<WorkflowRun> {
+  const { runId: id, draft, ownerId, opts, order, routes, switches, results, choices, steps, calls } = st;
   const byId = new Map(draft.nodes.map((n) => [n.id, n]));
   const parents = new Map(draft.nodes.map((n) => [n.id, [] as string[]]));
   for (const e of draft.edges) parents.get(e.target)!.push(e.source);
   const sinks = new Set(draft.nodes.filter((n) => !draft.edges.some((e) => e.source === n.id)).map((n) => n.id));
-  const results = new Map<string, Json>();
-  const choices = new Map<string, string>();
-  const steps: RunStep[] = [];
   const secrets: string[] = [];
-  const calls = { n: 0 };
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), opts.deadlineMs ?? RUN_LIMITS.ms);
-  let total = 0;
+  let total = st.total;
   let error = "";
   let held = false;
   try {
-    for (const nodeId of order) {
+    for (let idx = from; idx < order.length; idx++) {
+      const nodeId = order[idx]!;
       const node = byId.get(nodeId)!;
       const incoming = [...parents.get(nodeId)!].sort();
       const active = incoming.filter((p) => results.has(p) && (!choices.has(p) || choices.get(p) === nodeId));
@@ -183,7 +208,10 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
         if (err instanceof WriteHeld) {
           step.status = "waiting"; held = true;
           step.output = `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
-          step.ms = now() - t0; steps.push(step);
+          step.ms = now() - t0;
+          // What is needed to continue after the answer, sealed with the first approval of this block.
+          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx } satisfies Snapshot);
+          steps.push(step);
           continue;
         }
         step.status = "error";
@@ -205,7 +233,7 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
   const resultText = error || held ? null : preview(result, secrets);
   const resultSha = error || held ? null : sha(result);
   q.run("UPDATE workflow_runs SET status = ?, ended_at = ?, steps = ?, result = ?, error = ?, result_sha256 = ? WHERE id = ?",
-    status, now(), JSON.stringify(steps), resultText, error.slice(0, 600), resultSha, id);
+    status, held ? null : now(), JSON.stringify(steps), resultText, error.slice(0, 600), resultSha, id);
   // Keep the last runs of this workflow only.
   q.run(`DELETE FROM workflow_runs WHERE owner_id = ? AND draft_id = ? AND id NOT IN (
     SELECT id FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ${RUN_LIMITS.keep})`, ownerId, draft.id, ownerId, draft.id);
@@ -249,8 +277,8 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
         const reqs = items.map((item, i) => { try { return resolveRequest(op, item, ctx.named); } catch (e) { return fail(`Élément ${i + 1} : ${(e as Error).message}`); } });
         if (reqs.some(isWriteRequest) && opts.source !== "manual") {
           if (writeApprovals.pendingCount(ownerId) + reqs.length > WRITE_APPROVAL.maxPending) fail(`${reqs.length} écritures à approuver dépasseraient la limite de ${WRITE_APPROVAL.maxPending} en attente : réponds d'abord aux écritures en attente.`);
-          const held = reqs.map((r) => writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, r));
-          throw new WriteHeld(held[0]!.id, `${reqs.length} écritures vers ${new URL(reqs[0]!.url).host}`);
+          const held = reqs.map((r, seq) => writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source, seq }, r));
+          throw new WriteHeld(held.map((h) => h.id), `${reqs.length} écritures vers ${new URL(reqs[0]!.url).host}`);
         }
         const outs: Json[] = [];
         for (let i = 0; i < reqs.length; i++) {
@@ -269,7 +297,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
       // Nobody is watching a scheduled / web-address / event run: a write waits for the owner's answer (workflow-write-approvals.ts).
       if (isWriteRequest(req) && opts.source !== "manual") {
         const a = writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, req);
-        throw new WriteHeld(a.id, `${req.op.method} ${new URL(req.url).host}`);
+        throw new WriteHeld([a.id], `${req.op.method} ${new URL(req.url).host}`);
       }
       const out = await sendRequest(ownerId, req, signal, opts.fetcher);
       secrets.push(...out.secrets);

@@ -33,7 +33,7 @@ export function WorkflowWriteApprovals({ accountId, draftId, disabled }: { accou
       <h3>Écritures à approuver</h3>
       <button type="button" className="btn btn-small" disabled={!!busy} onClick={() => void load().catch((e) => setError(errText(e)))}>Actualiser</button>
     </div>
-    <p>Une exécution programmée, par adresse web ou sur événement n’écrit jamais seule : elle s’arrête et attend ici. Approuver envoie cette requête exacte une seule fois ; si le résultat est incertain, elle n’est jamais renvoyée.</p>
+    <p>Une exécution programmée, par adresse web ou sur événement n’écrit jamais seule : elle s’arrête et attend ici. Approuver envoie cette requête exacte une seule fois ; si le résultat est incertain, elle n’est jamais renvoyée. Quand toutes les écritures d’un bloc sont envoyées, la suite du workflow reprend toute seule avec la réponse du service ; un refus, un échec ou une expiration arrête l’exécution.</p>
     {error && <p role="alert">{error}</p>}
     {items === null && !error && <p role="status">Chargement…</p>}
     {items?.length === 0 && <p>Aucune écriture en attente pour ce workflow.</p>}
