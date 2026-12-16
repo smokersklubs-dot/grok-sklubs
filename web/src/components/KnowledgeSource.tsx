@@ -9,6 +9,7 @@ import type { KnowledgeItem, KnowledgeKind, KnowledgeSource } from "../../../ser
 import { capabilityReason, CapabilityStateChip } from "./Capability";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading } from "./ui";
+import { DocForm } from "./MemoryPlaces";
 
 /** The account's events after which the Connaissances pages read again. */
 export const KNOWLEDGE_EVENTS = ["memories", "roster", "workspaces", "computer"] as const;
@@ -32,7 +33,8 @@ export function KnowledgeSourcePage({ id }: { id: string }) {
   const [asked, setAsked] = useState("");
   const [path, setPath] = useState("");
   const [offset, setOffset] = useState(0);
-  useEffect(() => { setQ(""); setAsked(""); setPath(""); setOffset(0); document.getElementById("source-title")?.focus({ preventScroll: true }); }, [id]);
+  const [adding, setAdding] = useState(false);
+  useEffect(() => { setQ(""); setAsked(""); setPath(""); setOffset(0); setAdding(false); document.getElementById("source-title")?.focus({ preventScroll: true }); }, [id]);
   const qs = new URLSearchParams({ ...(asked ? { q: asked } : {}), ...(path ? { path } : {}), ...(offset ? { offset: String(offset) } : {}) }).toString();
   const res = useServerData(`/knowledge/sources/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`, parseSourcePage, KNOWLEDGE_EVENTS);
   const page = res.data;
@@ -47,7 +49,7 @@ export function KnowledgeSourcePage({ id }: { id: string }) {
           <h1 id="source-title" tabIndex={-1}>{title}</h1>
           {source && <p className="muted">{t(`knowledge.kindLead.${source.kind === "teamFolder" ? "files" : source.kind}` as Key)}</p>}
         </div>
-        {source && <SourceActions source={source} />}
+        {source && <SourceActions source={source} onAddDoc={() => setAdding((v) => !v)} />}
       </header>
       <div className="dest-body">
         {res.notFound ? <Empty icon="brain" title={t("knowledge.goneTitle")}>{t("knowledge.goneText")}</Empty>
@@ -58,6 +60,7 @@ export function KnowledgeSourcePage({ id }: { id: string }) {
               {source.capability.state !== "available" && (
                 <p className="cap-row-reason"><CapabilityStateChip state={source.capability.state} /> {capabilityReason(source.capability, t)}</p>
               )}
+              {adding && source.kind === "docs" && source.botId && <AddDocument botId={source.botId} onAdded={res.reload} onClose={() => setAdding(false)} />}
               <section className="home-section" aria-labelledby="source-readers">
                 <header className="home-section-head"><h2 id="source-readers">{t("knowledge.whoReads")}</h2></header>
                 {source.readers.length ? (
@@ -95,9 +98,11 @@ export function KnowledgeSourcePage({ id }: { id: string }) {
   );
 }
 
-function SourceActions({ source }: { source: KnowledgeSource }) {
+function SourceActions({ source, onAddDoc }: { source: KnowledgeSource; onAddDoc: () => void }) {
   const t = useT();
   const s = useStore.getState();
+  if (source.kind === "docs" && source.botId && s.bots[source.botId] && !s.bots[source.botId].access)
+    return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={onAddDoc}><Icon name="plus" size={15} />{t("knowledge.addDoc")}</button></div>;
   if ((source.kind === "memory" || source.kind === "archives") && source.botId && s.bots[source.botId] && !s.bots[source.botId].access)
     return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => s.openBotSettings(source.botId!, "memories")}>{t("knowledge.edit")}</button></div>;
   if (source.kind === "files" && source.botId) return <div className="dest-head-actions"><button type="button" className="btn btn-small" onClick={() => { s.selectBot(source.botId!); s.toggleDetails(true); }}>{t("knowledge.openLibrary")}</button></div>;
@@ -135,5 +140,46 @@ function ItemRow({ item, source, onFolder }: { item: KnowledgeItem; source: Know
         </p>
       )}
     </li>
+  );
+}
+
+/** The agents of the account a document can be given to (its own agents, not the ones shared with it). */
+export function useDocAgents(): { id: string; name: string }[] {
+  const bots = useStore((s) => s.bots);
+  return Object.values(bots).filter((b) => b.kind === "agent" && !b.access).sort((a, b) => Number(!!b.primary) - Number(!!a.primary) || a.name.localeCompare(b.name)).map((b) => ({ id: b.id, name: b.name }));
+}
+
+/**
+ * « Ajouter un document » from Connaissances: the same form and the same call as an agent's memory settings (MemoryPlaces,
+ * POST /docbase), with the agent to give it to when the account has several and none is set by the page.
+ */
+export function AddDocument({ botId, onAdded, onClose }: { botId?: string; onAdded: () => void; onClose: () => void }) {
+  const t = useT();
+  const agents = useDocAgents();
+  const [chosen, setChosen] = useState(botId ?? agents[0]?.id ?? "");
+  const [done, setDone] = useState(false);
+  const target = botId ?? (agents.some((a) => a.id === chosen) ? chosen : agents[0]?.id ?? "");
+  return (
+    <section className="home-section" aria-labelledby="k-add-doc">
+      <header className="home-section-head">
+        <h2 id="k-add-doc">{t("knowledge.addDoc")}</h2>
+        <IconButton icon="close" label={t("knowledge.addDocClose")} onClick={onClose} />
+      </header>
+      <p className="dest-lead">{t("knowledge.addDocLead")}</p>
+      {!target ? <p className="muted">{t("knowledge.needsBot")}</p> : (
+        <>
+          {!botId && agents.length > 1 && (
+            <label className="field">
+              <span className="field-label">{t("knowledge.addDocAgent")}</span>
+              <select className="input" value={target} onChange={(e) => { setChosen(e.target.value); setDone(false); }}>
+                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+          )}
+          <DocForm key={target} botId={target} onAdded={() => { setDone(true); onAdded(); }} />
+          {done && <p className="muted" role="status"><Icon name="check" size={14} /> {t("knowledge.addDocDone", { name: agents.find((a) => a.id === target)?.name ?? "" })}</p>}
+        </>
+      )}
+    </section>
   );
 }

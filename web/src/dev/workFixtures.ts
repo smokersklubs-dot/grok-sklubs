@@ -64,7 +64,7 @@ export function workFixture(o: FixtureOptions): WorkFixture {
   const tickets = base("demo_mis_tickets", { title: L("Répondre aux tickets du matin", "Answer the morning tickets"), botId: ORBIT, status: "done", state: "done", progress: 100, updatedAt: NOW - 2 * H, endedAt: NOW - 2 * H });
   const draft = base("demo_mis_draft", { title: L("Préparer les soldes de janvier", "Prepare the January sale"), status: "draft", state: "draft", updatedAt: NOW - 30 * H });
 
-  const detail = (m: MissionSummary, extra: Partial<MissionDetail> = {}): MissionDetail => ({ ...m, links: [], decisions: [], creations: summaries(m.id), activity: [], access: { canEdit: true, owner: true }, ...extra });
+  const detail = (m: MissionSummary, extra: Partial<MissionDetail> = {}): MissionDetail => ({ ...m, links: [], decisions: [], creations: summaries(m.id), activity: [], access: { canEdit: true, owner: true }, ...extra, launch: extra.launch ?? null });
   const missions: MissionDetail[] = [
     detail(pack, {
       decisions: [
