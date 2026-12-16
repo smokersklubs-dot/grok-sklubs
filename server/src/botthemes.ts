@@ -32,6 +32,8 @@ export const BASE: Record<"light" | "dark", Record<string, string>> = {
     "--ok": "#0d7a45", "--ok-soft": "#e2f4e9", "--info": "#0b6a66", "--info-soft": "#dcf2ef", "--on-strong": "#ffffff", "--focus": "#34569f",
     "--canvas": "#eee9e3", "--viz-1": "#34569f", "--viz-2": "#1cafa8", "--viz-3": "#b46ddb", "--viz-4": "#f17322", "--viz-5": "#0f8b4f",
     "--viz-6": "#f1829f", "--viz-7": "#f7c12c", "--viz-8": "#8ab9ea",
+    // Not a colour: tokens.css defines it as a reference (var), kept here so the two lists stay identical.
+    "--shadow-card": "var(--e-1)",
   },
   dark: {
     "--bot-violet": "#b46ddb", "--bot-lilas": "#cb9be4", "--bot-rose": "#f1829f", "--bot-corail": "#f06f72", "--bot-peche": "#f59d83",
@@ -46,6 +48,8 @@ export const BASE: Record<"light" | "dark", Record<string, string>> = {
     "--ok": "#85d6a5", "--ok-soft": "#142a1e", "--info": "#5fcfc7", "--info-soft": "#102b2a", "--on-strong": "#121115", "--focus": "#9cc4f0",
     "--canvas": "#0c0b0e", "--viz-1": "#8ab9ea", "--viz-2": "#3cc7bf", "--viz-3": "#cb9be4", "--viz-4": "#f59d83", "--viz-5": "#85d6a5",
     "--viz-6": "#f1829f", "--viz-7": "#f6cd58", "--viz-8": "#6c8fd6",
+    // Not a colour: tokens.css defines it as a reference (var), kept here so the two lists stay identical.
+    "--shadow-card": "var(--e-1)",
   },
 };
 
