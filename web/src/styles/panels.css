@@ -349,6 +349,36 @@ a.btn { text-decoration: none; }
 .relay-stage .relay-frame.is-still { filter: brightness(0.4) grayscale(0.5); }
 .relay-stage .viewer-empty.relay-over { position: absolute; inset: 0; margin: auto; height: fit-content; background: rgba(18, 17, 21, 0.72); border-radius: 14px; }
 .viewer-control-bar.is-relay { background: rgba(224, 72, 90, 0.2); border-top-color: rgba(224, 72, 90, 0.45); color: #fbd9de; gap: 6px; }
+
+/* Annotations stay on the viewer. Keep Stop reachable when speech, notes and local descriptions are open together. */
+.relay-annotation-action:empty { display: none; }
+.relay-annotation-tools > [role="group"], .relay-reading {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 4px 10px;
+}
+.relay-reading { max-height: 28dvh; overflow-y: auto; gap: 8px; }
+@media (orientation: portrait) and (min-height: 560px) {
+  .relay-reading { max-height: 37dvh; }
+}
+.relay-reading .btn, .relay-annotation-tools .btn { max-width: 100%; white-space: normal; height: auto; min-height: 34px; }
+@media (pointer: coarse) {
+  .relay-reading .btn, .relay-annotation-tools .btn { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .viewer.relay-viewer {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "head stop" "tools tools" "picture picture" "reading reading" "control control";
+  }
+  .relay-viewer .viewer-bar { grid-area: head; padding: 3px 8px; gap: 8px; }
+  .relay-viewer .viewer-foot { grid-area: stop; padding: 3px 8px 3px 0; }
+  .relay-viewer .viewer-foot > :not(.relay-stop) { display: none; }
+  .relay-viewer .relay-annotation-tools { grid-area: tools; min-width: 0; }
+  .relay-annotation-tools > [role="group"] { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; }
+  .relay-annotation-tools > [role="group"] > * { flex: none; }
+  .relay-viewer .relay-stage { grid-area: picture; min-width: 0; }
+  .relay-viewer .relay-reading { grid-area: reading; max-height: 25dvh; }
+  .relay-viewer .viewer-control-bar { grid-area: control; padding-block: 4px; }
+}
 .relay-pair { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; margin: 12px 0 18px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
 .relay-pair .pane-heading { margin: 0; padding-top: 0; border-top: 0; }
 .relay-phone { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }

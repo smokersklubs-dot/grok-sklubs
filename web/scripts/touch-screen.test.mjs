@@ -44,16 +44,36 @@ after(async () => { await browser?.close(); await server?.close(); });
  * The viewer on a phone. Opened in control mode a phone goes straight to full screen (ComputerViewer.tsx, lib/phoneFit.ts);
  * most tests start from the page view, so that full screen is left first unless `phoneFull` keeps it.
  */
-async function open({ viewer = "live", control = true, width = 390, height = 844, init = null, phoneFull = false } = {}) {
+async function open({ viewer = "live", control = true, width = 390, height = 844, init = null, phoneFull = false, onFail = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: "fr-FR", userAgent: ANDROID });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
+  const consoleLog = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`, { waitUntil: "domcontentloaded", timeout: 90000 });
+  if (onFail) page.on("console", (m) => { if (consoleLog.length < 200) consoleLog.push(`${m.type()}: ${m.text().slice(0, 300)}`); });
+  // The desktop container (docker run) creates a network interface while the page loads, and Chromium then fails its requests with
+  // net::ERR_NETWORK_CHANGED (seen on CI, reproduced locally by creating Docker networks during the load: the page never rendered,
+  // no WebSocket opened — not a VNC problem). Retry the load after such a change; nothing else is relaxed.
+  const url = `${base}?dev=gallery&embed=1&section=ecran&lang=fr&viewer=${viewer}&control=${control ? 1 : 0}`;
+  let reloads = 0, reloadTimer = null;
+  page.on("requestfailed", (r) => {
+    if (!/ERR_NETWORK_CHANGED/.test(r.failure()?.errorText ?? "") || reloads >= 40) return;
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => { reloads++; for (let i = errors.length - 1; i >= 0; i--) if (/Failed to fetch dynamically imported module/.test(errors[i])) errors.splice(i, 1); /* the same network change, reloaded below */ page.reload({ waitUntil: "domcontentloaded" }).catch(() => {}); }, 700);
+  });
+  for (let attempt = 1; ; attempt++) {
+    try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); break; }
+    catch (e) { if (!/ERR_NETWORK_CHANGED/.test(String(e)) || attempt >= 40) throw e; await new Promise((r) => setTimeout(r, 700)); }
+  }
   // 240 s, not 120: in CI the real bot computer (Docker) can be slow to draw its first frame under load (flaked repeatedly at 15 s, then 60 s, then 120 s when several runs queue at once).
+  try {
   if (viewer === "live") await page.waitForFunction(() => { const c = document.querySelector(".live-screen canvas"); return !!c && c.width === 1280 && (window.__sklubotRealScreen || (!!window.__vnc && window.__vnc.encodings.length > 0)); }, null, { timeout: 240000 });
   else await page.waitForFunction(() => { const i = document.querySelector(".viewer-shot img"); return !!i && i.naturalWidth > 0; }, null, { timeout: 60000 });
+  } catch (e) { // diagnostics only (no change to what is waited for): say WHERE the first frame is stuck, then fail as before
+    if (onFail) { try { await onFail(page, consoleLog, errors); } catch (d) { console.error("diagnostics failed:", d?.message); } }
+    throw e;
+  }
   await page.waitForTimeout(300);
   if (control && !phoneFull && (await page.locator(".screen-frame.is-full").count())) {
     await page.getByRole("button", { name: "Afficher les commandes" }).click();
@@ -527,11 +547,12 @@ test("a real bot computer (Docker): a tap, at fit and at real size, puts the rem
   const name = `sk-touch-${process.pid}`;
   execFileSync("docker", ["run", "-d", "--rm", "--name", name, "--init", "--shm-size", "256m", "sklubot-desktop"], { stdio: "ignore", timeout: 60000 });
   const { WebSocketServer } = await import("ws");
+  let bytesOut = 0, bytesIn = 0;
   const wss = new WebSocketServer({ port: 0 });
   wss.on("connection", (ws) => {
     const relay = spawn("docker", ["exec", "-i", name, "/opt/sklubot/screen-relay.sh", "control"]);
-    relay.stdout.on("data", (b) => { if (ws.readyState === 1) ws.send(b); });
-    ws.on("message", (m) => relay.stdin.write(m));
+    relay.stdout.on("data", (b) => { bytesOut += b.length; if (ws.readyState === 1) ws.send(b); });
+    ws.on("message", (m) => { bytesIn += m.length; relay.stdin.write(m); });
     ws.on("close", () => relay.kill());
     relay.on("exit", () => ws.close());
   });
@@ -556,9 +577,14 @@ while time.monotonic() < end:
 sys.exit("desktop did not return an RFB greeting on display :1")
 `;
     execFileSync("docker", ["exec", name, "python3", "-c", ready], { timeout: 60000 });
+    const onFail = async (page, consoleLog, pageErrors) => {
+      const sh = (cmd) => { try { return execFileSync("docker", ["exec", name, "sh", "-c", cmd], { encoding: "utf8", timeout: 20000 }).slice(-1500); } catch (e) { return `(${String(e.message).split("\n")[0]})`; } };
+      const dom = await page.evaluate(() => { const c = document.querySelector(".live-screen canvas"); return { canvas: c ? [c.width, c.height] : null, liveScreen: !!document.querySelector(".live-screen"), status: document.querySelector(".live-screen")?.textContent?.slice(0, 200) ?? null, bodyClass: document.body.className }; }).catch((e) => ({ evalError: String(e) }));
+      console.error("[touch-diag]", JSON.stringify({ dom, wsClients: wss.clients.size, relayBytesToViewer: bytesOut, relayBytesFromViewer: bytesIn, console: consoleLog.slice(-40), pageErrors, xvnc: sh("tail -5 /tmp/xvnc.log"), x11vnc: sh("tail -15 /tmp/x11vnc-5900.log; pgrep -af 'x11vnc|Xvnc|socat' | head"), geometry: sh("DISPLAY=:1 xdpyinfo | grep dimensions"), load: sh("cat /proc/loadavg") }, null, 1));
+    };
     // The relay sometimes never draws its first frame on a cold start (seen in CI at 15 s, 60 s and 120 s alike):
     // reopening the view once — fresh page, same assertions — is the honest retry for that startup race.
-    const openReal = () => open({ viewer: "live", init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
+    const openReal = () => open({ viewer: "live", onFail, init: `window.__sklubotRealScreen = "ws://127.0.0.1:${port}"` });
     let opened;
     try { opened = await openReal(); } catch (e) { if (!/Timeout/.test(String(e?.message ?? e))) throw e; opened = await openReal(); }
     const { ctx, page, cdp, errors } = opened;

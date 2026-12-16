@@ -186,3 +186,10 @@
 .wf-check { display:flex!important; align-items:center; gap:var(--sp-3); margin:var(--sp-3) 0; color:var(--text-2); }
 .wf-hook-url { display:grid; gap:var(--sp-2); grid-column:1/-1; }
 @media (max-width:550px) { .wf-http-url { grid-column:auto; } }
+/* Pixel Close V1: same title position and side margin as the mockup pages (dest-head: 22 px top, --gutter on the sides). */
+@media (min-width: 551px) { .wf-studio { padding: 22px var(--gutter) var(--sp-10); } .wf-header { margin-bottom: var(--sp-6); } }
+/* Pixel Close V1 (mockups-claude-design/10-automatisations.png): the editor's actions as a compact row beside its title. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .wf-editor-head .wf-actions { gap: var(--sp-2); }
+  .wf-editor-head .wf-actions .btn { min-height: 32px; padding-inline: 10px; font-size: 13px; }
+}

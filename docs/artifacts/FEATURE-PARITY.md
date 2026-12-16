@@ -1,3 +1,45 @@
+# Atelier SKLUBOT · ART-01 à ART-07
+
+**Candidat du 15 décembre 2026 à valider avant déploiement.** Le relevé du 29 novembre est conservé plus bas pour l’historique.
+
+## Du chat à la création
+
+1. Dans **Créations**, ouvrir une page provenant du chat ou choisir un modèle privé. Le compteur, la calculatrice, le tableau de tâches, les contacts, le tableau blanc et l’assistant compilent avec le moteur React existant. Les briefs guidés envoyés au bot dépendent des studios et des outils configurés sur l’instance.
+2. Modifier dans **Code**, vérifier le brouillon puis enregistrer. L’aperçu affiche la version enregistrée. Pour le HTML, le bot choisit la mise à jour privée ou l’édition de la page partagée. Une écriture concurrente peut imposer de recharger.
+3. Depuis **Partage et données**, inviter un membre d’un espace commun. Un lecteur peut consulter et faire une copie privée. Le commentateur peut discuter, le contributeur peut aussi modifier les données partagées et l’éditeur peut proposer du code HTML ou React sur une création privée compatible. Le propriétaire examine et applique la proposition. Les créations Studio spécialisées conservent leur propre éditeur.
+4. Sur mobile, retrouver la création dans le chat ou la bibliothèque du bot. L’aperçu interactif utilise un lien de version signé dans le navigateur système intégré. Les demandes au bot depuis une mini-app passent par l’Atelier web.
+
+La copie reçoit le code et les fichiers embarqués. Les valeurs enregistrées séparément, invitations, commentaires, propositions et connexions du propriétaire en sont exclus. Un lien de consultation peut être transféré pendant sa validité. Retirer un accès bloque les nouvelles lectures invitées et efface les commentaires, propositions et données personnelles de cet invité. Cela ne récupère pas les fichiers déjà téléchargés, les copies privées ou les liens publics indépendants. Pour retirer un lien public, utiliser la révocation ou la rotation des pages.
+
+## Interface destinée aux mini-applications
+
+Le serveur ajoute `window.sklubot` à la prévisualisation signée actuelle ouverte par l’Atelier. La communication passe par `ArtifactFrame` et un port dédié à cette iframe. Les exports et les pages ordinaires restent autonomes. Vérifier la disponibilité, déclencher chaque demande après un geste explicite et traiter le refus, le délai de cinq minutes et les conflits. Une seule demande peut être en attente.
+
+```js
+async function ajouterLigne(ligne) {
+  const api = window.sklubot;
+  if (!api) throw new Error("Ouvrir cette création dans l’Atelier");
+  const { revision, value } = await api.load("personal");
+  if (value !== null && !Array.isArray(value)) throw new Error("Format à vérifier");
+  return api.save([...(value ?? []), ligne], revision, "personal");
+}
+```
+
+- `load(scope)` et `save(value, revision, scope)` utilisent `/pages/:token/data/:scope`. Le mode par défaut est `personal`. Choisir délibérément `shared` pour les personnes invitées. Limites de 64 Kio par valeur et 8 Mio par compte. Une valeur nulle efface les données et avance la révision. Recharger après conflit, sans réessayer automatiquement. Une restauration du code conserve les valeurs. Vérifier leur compatibilité.
+- `ask(text)` propose une demande de texte au bot propriétaire. `connect(app, text)` attend le nom d’un connecteur MCP actif, sans ambiguïté et autorisé pour le bot. La demande passe par la route des messages, la déduplication, les plafonds, la file et les autorisations du produit. Le premier mode retire les outils. Le second limite la liste au connecteur choisi, y compris au retour d’une approbation. Les moteurs CLI externes ne garantissent pas ce cloisonnement. Utiliser un modèle natif pour ces deux méthodes.
+- Vérifier le texte et les coûts avant d’envoyer la demande. Les éventuelles autorisations complémentaires apparaissent dans le chat. Seul le texte sélectionné et confirmé par le propriétaire revient à la mini-app. Fermer le panneau après l’envoi interrompt le retour de la réponse. Pour arrêter le travail en cours, utiliser l’arrêt du chat. Un invité n’utilise pas le bot de l’auteur.
+- Les données saisies sont séparées des sources. Ne placer ni secrets ni données privées dans le code ou les fichiers embarqués. La détection des formats sensibles est une aide et ne remplace pas la vérification humaine.
+
+## Qualification et retour arrière
+
+`pagefiles` installe les index de rendus et la correspondance des anciennes adresses pour le propriétaire. `registerPageApi` installe les tables SQLite de droits, données, commentaires et propositions. Les ajouts sont idempotents. Les 5 ou 20 versions actives sont complétées par au plus 40 instantanés référencés hors fenêtre par page. Les rotations sont suivies à partir de cette installation. Une version déjà purgée reste irrécupérable.
+
+Avant toute mise en service, sauvegarder ensemble la base et les fichiers des bots et vérifier la restauration sur une instance isolée. Pour revenir en arrière, suspendre les écritures, revenir à la version précédente et conserver les tables de l’extension. Évaluer les écritures survenues entre-temps avant toute restauration de sauvegarde. L’ancienne purge ignore les instantanés épinglés.
+
+Les tests ciblés couvrent notamment les conflits de versions, le catalogue de 1 001 fiches, les portées de données, la révocation et les modèles. Le scénario Chromium `artifact-sdk-browser.test.ts` utilise le vrai composant, le compilateur et une API simulée. La réception finale exige un aller-retour sur une instance isolée avec deux comptes, des téléphones physiques, un modèle et un connecteur autorisés. Vérifier aussi les refus, les plafonds, la révocation, la restauration et l’export hors ligne.
+
+---
+
 # Atelier d'artefacts — où en est Sklubot (relevé du 29/11/2026)
 
 Ce relevé compare les 15 fonctions voulues par le propriétaire avec ce qui existe **déjà** dans le dépôt.

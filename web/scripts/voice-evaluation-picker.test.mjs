@@ -112,6 +112,7 @@ test("native internal voice UI: local checks, consent, clone/select/delete, lab 
     assert.equal(await dialog.getByRole("checkbox").isChecked(), false);
     assert.deepEqual(await page.evaluate(`(${pageAudit.toString()})()`), [], label + ": named, accessible controls");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ": no horizontal overflow");
+    assert(await page.evaluate(() => { const b = document.querySelector(".modal-body"); return b.scrollWidth <= b.clientWidth; }), label + ": no horizontal overflow inside the picker");
     await card.getByRole("button", { name: language === "fr" ? "Choisir" : "Choose", exact: true }).click();
     await dialog.waitFor({ state: "hidden" });
     assert.deepEqual(writes.at(-1), { provider: "pocket", voiceId: "clone:2222222222222222", name: "Reference test", author: "Pocket TTS", language: "fr" });

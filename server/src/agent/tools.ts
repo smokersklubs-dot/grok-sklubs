@@ -88,6 +88,7 @@ import { writeComputerFile } from "../linux.js";
 import { workspaceOf } from "../computer.js";
 import { JobLimitError, runCommand } from "../jobs.js";
 import { jobTools } from "./tools-jobs.js";
+import { codeLookupTools } from "./tools-lsp.js";
 import { officeAvailable, officeTools } from "../office.js"; import { voicePrepAvailable, voicePrepTools } from "../voice/voiceprep.js"; import { videoBreakdownAvailable, videoBreakdownTool } from "../videobreakdown.js";
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
@@ -1042,7 +1043,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(computerKind() === "linux" ? inGroup("computer", [...elementTools, ...browserTabTools, ...browserDownloadTools, ...appTreeTools, ...browserPlusTools]).map(respectDriver).map(noteShots).map(recordable) : []), ...(computerKind() === "linux" ? inGroup("computer", pageAuditTools) : []),
     // On its own Linux computer a bot's commands are contained, so they do not need a permission card.
     // Background jobs and office documents: on the bots' own Linux computers only (shell_run starts the jobs).
-    ...(computerKind() === "linux" && shellAvailable() ? [...inGroup("shell", jobTools), craftReady, openmanWorkspace] : []),
+    ...(computerKind() === "linux" && shellAvailable() ? [...inGroup("shell", [...jobTools, ...codeLookupTools]), craftReady, openmanWorkspace] : []),
     ...(officeAvailable() ? officeTools : []), ...(voicePrepAvailable() ? voicePrepTools : []), ...(videoBreakdownAvailable() ? [videoBreakdownTool] : []),
     // Listening, watching a video, downloading one, OCR: on the bots' own Linux computers only (media.ts).
     ...(mediaAvailable() ? inGroup("computer", [...mediaTools, meetingTranscribe, ...meetingBotTools]) : []),

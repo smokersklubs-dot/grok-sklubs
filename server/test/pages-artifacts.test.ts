@@ -207,6 +207,16 @@ test("private native artifact, OpenDesign theme, source, revision and owner-only
   const request = { text: "Ajoute une remise.", artifact: page.token, artifactVersion: first.id };
   assert.equal((await B.api("POST", `/bots/${ids.bBot}/messages`, request)).status, 404);
   assert.equal((await A.api("POST", `/bots/${ids.aBot}/messages`, { ...request, artifactVersion: -1 })).status, 409);
+  const workshop={...request,artifactAction:"ask",text:"[Atelier] Describe this project.",clientKey:"workshop-request-1"};
+  const messages=`/bots/${ids.aBot}/messages`;
+  assert.equal((await A.api("POST",messages,{...workshop,clientKey:""})).status,403);
+  assert.equal((await A.api("POST",messages,{...workshop,artifactVersion:first.id+1})).status,409);
+  assert.equal((await A.api("POST",messages,{...workshop,artifactAction:"connect",artifactApp:"Missing",text:"[Atelier] @Missing List"})).status,403);
+  const once=await A.api("POST",messages,workshop);
+  assert.equal(once.status,200);
+  const again=await A.api("POST",messages,workshop);
+  assert.equal(again.json.duplicate,true);
+  assert.equal(again.json.row.seq,once.json.row.seq);
   const revisionRequest = await A.api("POST", `/bots/${ids.aBot}/messages`, request);
   assert.equal(revisionRequest.status, 200);
   assert.equal(revisionRequest.json.row.body.text, request.text);
@@ -287,4 +297,55 @@ test("a published Craft file is private and scoped to its bot library", async ()
   assert.equal(project.visibility, "private");
   assert.match((await A.site(project.url)).text, /Generated calculator/);
   await assert.rejects(create.run({ title: "Another bot's file", file }, ctx("b")));
+});
+
+test("ART-01: an owner reopens the original creation after rotation and pruning, without reviving old links", async () => {
+  const { recordRender } = await import("../src/agent/creations.js");
+  const create = pageTools.find((tool) => tool.spec.name === "artifact_create")!;
+  const title = "History ART-01", context = ctx("a");
+  const result = await create.run({ title, html: HTML, files: [{ path: "css/site.css", content: "body{color:#123}" }] }, context);
+  assert.equal(result.isError, undefined, String(result.content));
+  const page = pages.list(ids.a, "").find((p) => p.title === title)!;
+  const old = "/pages/" + page.token;
+  const first = (await A.api("GET", old + "/versions")).json.versions[0];
+  const recorded = recordRender(context.bot, { title, stage: "build", path: page.path });
+  if ("error" in recorded) assert.fail(recorded.error);
+  const detail = "/creations/" + recorded.creation.id;
+  const render = "/bots/" + page.botId + detail + "/renders/" + recorded.render.id;
+  const { q } = await import("../src/db.js");
+  q.run("INSERT INTO work_links(object_kind,object_id,kind,ref,created_at) VALUES ('creation',?,'page',?,?)", recorded.creation.id, page.token, Date.now());
+  assert.equal((await A.api("GET", detail)).json.creation.cover.pageToken, page.token);
+
+  const limit = pf.pageLimits(ids.a).versions;
+  pf.pageFiles.replace(page.botId, page.path, []);
+  for (let i = 0; i < limit; i++) pf.pageVersions.record(ids.a, page.botId, page.path, "<p>Change " + i + "</p>", "changed");
+  const token = (await A.api("POST", old + "/rotate")).json.token;
+  const reopened = (await A.api("GET", old + "/versions")).json;
+  assert.equal(reopened.token, token);
+  assert.equal(reopened.versions.length, limit);
+  assert.ok(reopened.versions.every((v: { id: number }) => v.id !== first.id));
+  assert.equal((await A.site(first.preview, false)).status, 404);
+  assert.equal((await A.site("/p/" + page.token, false)).status, 404);
+  assert.equal((await A.api("POST", old + "/versions/" + first.id + "/restore")).status, 404);
+  for (const address of [old + "/versions", detail, render]) assert.equal((await B.api("GET", address)).status, 404);
+
+  const creation = (await A.api("GET", detail)).json.creation;
+  assert.equal(creation.cover.pageToken, token);
+  assert.equal(creation.links.find((l: { kind: string }) => l.kind === "page").ref, token);
+  assert.equal(creation.versions[0].files[0].pageToken, token);
+  assert.equal(creation.versions[0].files[0].available, true);
+  const snapshot = "/pages/" + token + "/versions/" + first.id;
+  const redirect = await A.api("GET", render);
+  assert.equal(redirect.headers.get("location"), "/api" + snapshot + "/view");
+  const preview = (await A.api("GET", snapshot + "/view")).headers.get("location")!;
+  assert.match((await A.site(preview, false)).text, /Calculette/);
+  assert.equal((await A.site(preview + "css/site.css", false)).text, "body{color:#123}");
+
+  const restore = snapshot + "/restore";
+  assert.equal((await A.api("POST", restore, { expectedVersionId: "bad" })).status, 400);
+  assert.equal((await A.api("POST", restore, { expectedVersionId: first.id })).status, 409);
+  assert.equal(pf.pageFiles.get(page.botId, page.path, "css/site.css"), null);
+  const guarded = await A.api("POST", restore, { expectedVersionId: reopened.versions[0].id });
+  assert.equal(guarded.status, 200, guarded.text);
+  assert.equal(pf.pageFiles.get(page.botId, page.path, "css/site.css"), "body{color:#123}");
 });

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { fileTree, indent, isEditable, type TreeNode } from "../lib/atelier";
+import { leaveArtifactFile } from "../lib/reactArtifact";
 import type { Atelier } from "../lib/useAtelier";
 import { useStore } from "../store";
 import type { CreationDetail, VersionFile } from "../types";
@@ -22,6 +23,13 @@ export function AtelierCode({ cr, a }: { cr: CreationDetail; a: Atelier }) {
   const firstEditable = files.find(isEditable) ?? files.find((f) => f.kind === "page") ?? files[0];
   const [path, setPath] = useState<string | null>(null);
   const selected = files.find((f) => f.path === path) ?? firstEditable;
+  const pick = (next: string) => {
+    if (next === selected?.path) return;
+    leaveArtifactFile(selected?.pageToken, () => {
+      a.setPageDirty(false);
+      setPath(next);
+    });
+  };
   const tree = useMemo(() => fileTree(files.map((f) => f.path)), [files]);
   if (a.baseError) return <ErrorNote>{a.baseError}</ErrorNote>;
   if (!a.base) return a.baseVersionId ? <Loading label={t("creation.version.loading")} /> : <p className="muted">{t("creations.noVersion")}</p>;
@@ -30,7 +38,7 @@ export function AtelierCode({ cr, a }: { cr: CreationDetail; a: Atelier }) {
     <div className={`atelier-code${files.length > 1 ? " has-tree" : ""}`}>
       {files.length > 1 && (
         <nav className="atelier-tree" aria-label={t("atelier.files")}>
-          <FileTree nodes={tree} selected={selected?.path ?? null} changed={a.changed} onPick={setPath} files={files} />
+          <FileTree nodes={tree} selected={selected?.path ?? null} changed={a.changed} onPick={pick} files={files} />
         </nav>
       )}
       <div className="atelier-code-main">
@@ -146,7 +154,7 @@ function PageCode({ cr, a, f }: { cr: CreationDetail; a: Atelier; f: VersionFile
   return (
     <>
       {!current && <p className="dest-note"><Icon name="info" size={14} />{t("atelier.pageNewer")}</p>}
-      <ReactArtifactEditor token={f.pageToken} versionId={f.pageVersion} editable={current && a.state !== "conflict"} newerVersion={false}
+      <ReactArtifactEditor token={f.pageToken} versionId={f.pageVersion} editable={current && a.state !== "conflict" && a.state !== "saving"} newerVersion={false}
         onDirtyChange={a.setPageDirty} onCurrent={() => undefined} onSaved={() => void a.savePage(t("atelier.pageSummary", { file: f.name || f.path }))} />
     </>
   );

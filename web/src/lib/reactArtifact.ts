@@ -56,5 +56,10 @@ function confirmThen(list: ArtifactChangeGuard[], retry?: () => void): boolean {
 }
 /** True when the editor `token` can be left now; otherwise asks, and runs `retry` once the person agreed. */
 export function mayLeaveArtifact(token: string, retry?: () => void): boolean { const g = guards.get(token); return g ? confirmThen([g], retry) : true; }
+/** A file selection in Créations would unmount the source editor. Use the same confirmation as the dock. */
+export function leaveArtifactFile(token: string | null | undefined, select: () => void): void {
+  const change = () => { if (!token || mayLeaveArtifact(token, change)) select(); };
+  change();
+}
 /** Changing bot/view unmounts the entire dock, including inactive source tabs. */
 export function mayLeaveAllArtifacts(retry?: () => void): boolean { return confirmThen([...guards.values()], retry); }

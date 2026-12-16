@@ -51,7 +51,7 @@ function MissionList() {
     <section className="main dest-page work-view missions-view" aria-labelledby="missions-title">
       <DestinationHeader titleId="missions-title" title={t("dest.missions")} badge={t("ownerUI.summary")} lead={lead} actions={<IconButton icon="refresh" label={t("missions.refresh")} onClick={list.reload} />} />
       <div className="dest-body owner-missions-grid">
-        <OwnerKpis items={groups.map((g,i)=>({icon:(["bolt","layers","check","pause"] as const)[i],tone:(["violet","warn","ok","violet"] as const)[i],label:t(("missions.group."+g) as Key),value:known?counts[g]:null,onClick:()=>set({group:g})}))}/>
+        <OwnerKpis page="missions" items={groups.map((g,i)=>({icon:(["bolt","layers","check","pause"] as const)[i],tone:(["violet","warn","ok","violet"] as const)[i],label:t(("missions.group."+g) as Key),value:known?counts[g]:null,onClick:()=>set({group:g})}))}/>
         <div className="owner-mission-list"><div className="work-toolbar">
           <div className="owner-mission-tabs">
             <div className="segmented work-groups" role="group" aria-label={t("missions.filter.state")}>

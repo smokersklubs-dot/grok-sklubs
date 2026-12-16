@@ -61,6 +61,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
   const remove = () => { if (current && window.confirm(t("social.confirm.delete"))) void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(ok=>{if(ok)onClose();}); };
   const cancel = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/cancel`)).post, "social.notice.cancelled");
   const reopen = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/reopen`)).post, "social.notice.reopened");
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   const variantAccount = usable.find((a) => a.id === variantFor);
   const variantNet = variantAccount && overview.networks.find((n) => n.id === variantAccount.network);
 
@@ -75,8 +76,13 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
       </div>
       {pending && dirty && <p className="sx-warn" role="status"><Icon name="alert" size={14} />{t("social.composer.revokes")}</p>}
       {locked && <p className="dest-note"><Icon name="lock" size={14} />{t("social.composer.locked")}</p>}
+      <nav className="sx-composer-nav" aria-label={t("social.composer.sections")}>
+        <button type="button" className="dest-tab" onClick={() => jump("sx-c-form")}><Icon name="edit" size={14} />{t("social.composer.nav.compose")}</button>
+        <button type="button" className="dest-tab" disabled={!chosenAccounts.length} title={!chosenAccounts.length ? t("social.composer.adaptNone") : undefined} onClick={() => jump("sx-c-variants")}><Icon name="layers" size={14} />{t("social.composer.nav.variants")}</button>
+        <button type="button" className="dest-tab" onClick={() => jump("sx-c-plan")}><Icon name="calendar" size={14} />{t("social.composer.nav.plan")}</button>
+      </nav>
       <div className="sx-composer-grid">
-        <div className="sx-composer-form">
+        <div className="sx-composer-form" id="sx-c-form">
           <fieldset className="sx-accounts" disabled={locked}>
             <legend>{t("social.composer.accounts")}</legend>
             {usable.length === 0 && <p className="muted">{t("social.composer.noAccounts")}</p>}
@@ -93,7 +99,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             <input className="input" value={draft.title} maxLength={300} onChange={(e) => set({ title: e.target.value })} disabled={locked} /></label>
           <label className="sx-field"><span>{t("social.composer.text")}</span>
             <textarea className="input sx-text" rows={7} value={draft.text} onChange={(e) => set({ text: e.target.value })} disabled={locked} /></label>
-          <div className="sx-fields-2">
+          <div className="sx-fields-2" id="sx-c-plan">
             <label className="sx-field"><span>{t("social.composer.link")}</span>
               <input className="input" type="url" placeholder="https://…" value={draft.link} onChange={(e) => set({ link: e.target.value })} disabled={locked} /></label>
             <label className="sx-field"><span>{t("social.composer.when")}</span>
@@ -121,7 +127,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             {picker && <SocialMediaPicker remoteEnabled={overview.remoteEnabled} onClose={() => setPicker(false)} onPick={(m) => { set({ media: [...draft.media, { id: m.id, alt: "", name: m.name, kind: m.kind, mime: m.mime, url: m.url }] }); setPicker(false); }} />}
           </div>
           {chosenAccounts.length > 0 && (
-            <div className="sx-variants">
+            <div className="sx-variants" id="sx-c-variants">
               <label className="sx-field"><span>{t("social.composer.adapt")}</span>
                 <select className="input" value={variantFor} onChange={(e) => setVariantFor(e.target.value)}>
                   <option value="">{t("social.composer.adaptNone")}</option>

@@ -1,0 +1,30 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readingClient } from "../src/lib/relayReading.ts";
+
+test("local AI is never implicit, aligns captions to displayed sequence and clears them on opt-out", () => {
+  let state;
+  const wire = [], c = readingClient("bot", m => wire.push(m), s => state = s);
+  const scene = { state: "changed", regions: 5, description: "Menu", target: "Invoice" };
+  c.displayed(1, "picture", 0);
+  c.receive({ state: "available", bot: "bot", id: "lease" });
+  c.toggle(); c.receive({ state: "active", id: "lease", visionAvailable: true });
+  c.receive({ state: "scene", id: "lease", seq: 1, scene });
+  assert.equal(state.scene.description, undefined);
+  assert.deepEqual(wire.map(m => m.op), ["probe","start"]);
+  c.toggleVision(); assert.deepEqual(wire.at(-1), { type: "reading", op: "vision", enabled: true, id: "lease" });
+  c.receive({ state: "vision", id: "lease", enabled: true });
+  c.receive({ state: "words", id: "lease", seq: 2, words: [{text:"Invoice"}] });
+  c.receive({ state: "scene", id: "lease", seq: 2, scene });
+  assert.equal(state.scene.description, undefined);
+  c.displayed(2, "next", 50);
+  assert.deepEqual(state.scene, scene); assert.equal(state.boxes[0].text, "Invoice");
+  c.receive({ state: "target-clear", id: "lease" });
+  assert.equal(state.scene.target, undefined); assert.equal(state.scene.description, "Menu");
+  c.toggleVision(); assert.equal(wire.at(-1).enabled, false);
+  c.receive({ state: "vision", id: "lease", enabled: false });
+  assert.equal(state.scene.description, undefined);
+  c.displayed(3, "new", 100); assert.equal(state.scene, undefined);
+  c.receive({ state: "scene", id: "lease", seq: 2, scene }); assert.equal(state.scene, undefined);
+  c.stop(); c.receive({ state: "vision", id: "lease", enabled: true }); assert.equal(state, null);
+});

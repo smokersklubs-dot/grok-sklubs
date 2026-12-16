@@ -22,7 +22,7 @@ process.env.EMAIL_VERIFICATION = "0";
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { relayUpgrade, closeAllRelays } = await import("../src/relay.js");
+const { relayUpgrade, closeAllRelays, liveFrameForBot, liveViewToken, lastFrame, relayRequest, cancelPendingStarts, heldBack } = await import("../src/relay.js");
 const { attachLiveScreens } = await import("../src/vnc.js");
 const { q } = await import("../src/db.js");
 const { serve } = await import("@hono/node-server");
@@ -94,9 +94,10 @@ const replied = (bot: Bot, part: string | RegExp) => until(async () => { const r
 const relayLines = async (bot: Bot) => (await rowsOf(bot.id)).filter((r) => r.body.kind === "event" && r.body.event === "relay").map((r) => (r.body as { text: string }).text);
 const devicesNow = async (): Promise<RelayDevice[]> => (await call("GET", "/relay/devices")).json.devices;
 
-const JPEG = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+const JPEG = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 
-type Answer = { result?: any; error?: { code: string; message?: string; retryAfterMs?: number } } | undefined | Promise<Answer>;
+type RelayReply = { result?: any; error?: { code: string; message?: string; retryAfterMs?: number } } | undefined;
+type Answer = RelayReply | Promise<RelayReply>;
 
 /** A relay as the protocol describes it: hello, pairing, tokens, requests, events and frames. */
 class TestRelay {
@@ -110,6 +111,7 @@ class TestRelay {
   pendingToken = "";
   ackRotation = true;
   session: { botId: string; botName: string } | null = null;
+  sessionId = "s1";
   handlers: Record<string, (args: any, msg: any) => Answer> = {
     "session.start": (_a, m) => {
       this.session = { botId: m.bot.id, botName: m.bot.name };
@@ -117,12 +119,12 @@ class TestRelay {
       return { result: { sessionId: "s1", grant: "once" } };
     },
     "session.end": (_a, m) => {
-      if (this.session) setTimeout(() => this.event("session.ended", { bot: m.bot, reason: "bot", sessionId: "s1" }), 5);
+      if (this.session) setTimeout(() => this.event("session.ended", { bot: m.bot, reason: "bot", sessionId: this.sessionId }), 5);
       this.session = null;
       return { result: {} };
     },
     "screen.capture": () => ({ result: { format: "jpeg", width: 640, height: 400, screenWidth: 1280, screenHeight: 800, data: JPEG } }),
-    "view.start": () => ({ result: { viewId: "v1", maxFps: 3 } }),
+    "view.start": () => ({ result: { viewId: "v1", maxFps: 3, guarded: true } }),
     "view.stop": (a) => { setTimeout(() => this.event("view.stopped", { viewId: a.viewId ?? "v1", reason: "requested" }), 5); return { result: {} }; },
     // Protocol 1.3 (§14): the window in front, read before each click or key.
     "window.active": () => ({ result: { active: { app: "gedit", bundle: "gedit", pid: 1, windowId: "0x1", title: "facture.txt - gedit", passwordField: false } } }),
@@ -275,6 +277,30 @@ function relayDeviceId(): string {
   return deviceIdCache;
 }
 
+test("owner Stop cancels only the named pending start before consent is visible", async () => {
+  const previous = relay.handlers["session.start"];
+  const id = relayDeviceId(), other = { id: "pendingbot", name: "Pending" };
+  const from = relay.reqs.length;
+  try {
+    relay.handlers["session.start"] = () => undefined;
+    const request = relayRequest(id, other, "session.start", { reason: "test" });
+    const start = await relay.waitReq("session.start", from);
+    cancelPendingStarts("another-owner", other.id);
+    cancelPendingStarts(userId, bot.id);
+    assert.equal(heldBack(other.id, id), false);
+    cancelPendingStarts(userId, other.id);
+    const result = await request;
+    assert.ok(!result.ok && result.code === "stopped");
+    const end = await relay.waitReq("session.end", from);
+    assert.equal(end.bot.id, other.id);
+    relay.send({ type: "res", id: start.id, ok: true, result: { sessionId: "late" } });
+    relay.event("session.started", { bot: other, sessionId: "late", grant: "once" });
+    await until(() => relay.reqs.slice(from).filter(r => r.op === "session.end").length === 2, "late grant cancelled");
+    assert.ok(!(await devicesNow())[0].session);
+    assert.equal(heldBack(bot.id, id), false);
+  } finally { relay.handlers["session.start"] = previous; }
+});
+
 test("a bot looks at the user's computer: approval card first, then the relay's session, then the picture reaches the model", async () => {
   requests.length = 0;
   await say(bot, 'call my_screen {"reason":"Check the invoice"}');
@@ -302,10 +328,25 @@ test("a bot looks at the user's computer: approval card first, then the relay's 
 });
 
 test("a click inside the session: no new card, coordinates scaled from the screenshot to the screen", async () => {
+  const beforeWindow = relay.reqs.length;
+  await say(bot, 'call my_screen {"window":true}');
+  await relay.waitReq("screen.capture", beforeWindow);
+  await replied(bot, "Picture of one window");
+  await idle(bot);
+  await say(bot, 'call my_point {"x":80,"y":40}');
+  await replied(bot, "Take a full my_screen");
+  await idle(bot);
+  assert.ok(!relay.reqs.slice(beforeWindow).some((r) => r.op === "mouse.move"));
+  const beforeFull = relay.reqs.length;
+  await say(bot, 'call my_screen {}');
+  await relay.waitReq("screen.capture", beforeFull);
+  await replied(bot, "Screenshot of");
+  await idle(bot);
   const beforePoint = relay.reqs.length;
   await say(bot, 'call my_point {"x":80,"y":40}');
   const move = await relay.waitReq("mouse.move", beforePoint);
   assert.deepEqual([move.args.x, move.args.y], [160, 80]);
+  assert.deepEqual(move.args.expect, { app: "gedit", pid: 1, windowId: "0x1" });
   await replied(bot, "Pointed at (80, 40)");
   assert.ok(!relay.reqs.slice(beforePoint).some((r) => r.op === "mouse.click"));
   await idle(bot);
@@ -401,6 +442,7 @@ test("a refusal on the computer is surfaced to the bot and the user, and never r
   await idle(bot);
   relay.handlers["session.start"] = (_a, m) => {
     relay.session = { botId: m.bot.id, botName: m.bot.name };
+    relay.sessionId = "s2";
     setTimeout(() => relay.event("session.started", { bot: m.bot, grant: "once", sessionId: "s2" }), 5);
     return { result: { sessionId: "s2", grant: "once" } };
   };
@@ -424,9 +466,20 @@ test("the live view: started when someone watches during a session, frames relay
   assert.equal(start.bot.id, bot.id, "the view runs under the session's bot");
   assert.ok(start.args.maxFps >= 1 && start.args.maxFps <= 5 && start.args.maxWidth <= 1600);
   await until(() => seen.some((m) => m.type === "status" && m.view === "live"), "viewer told the view is live");
-  relay.send({ type: "frame", viewId: "v1", seq: 1, format: "jpeg", width: 1280, height: 800, data: JPEG });
-  relay.send({ type: "frame", viewId: "v1", seq: 2, format: "jpeg", width: 1280, height: 800, data: JPEG });
+  relay.send({ type: "frame", viewId: "v1", seq: 1, ageMs: 0, format: "jpeg", width: 1280, height: 800, data: JPEG });
+  relay.send({ type: "frame", viewId: "v1", seq: 2, ageMs: 0, format: "jpeg", width: 1280, height: 800, data: JPEG });
   await until(() => seen.filter((m) => m.type === "frame" && m.seq > 0).length === 2, "two frames forwarded");
+  const token = liveViewToken(userId, bot.id, id);
+  assert.ok(token);
+  assert.equal(liveFrameForBot(userId, bot.id, id, token)?.seq, 2, "fresh frame belongs to the owner and controlling bot");
+  assert.equal(liveFrameForBot(userId, bot.id, id, { ...token, view: {} }), null, "wrong admission");
+  relay.send({ type: "frame", viewId: "v1", seq: 1, ageMs: 0, format: "jpeg", width: 640, height: 480, data: JPEG });
+  assert.equal(liveFrameForBot("other-owner", bot.id, id), null);
+  assert.equal(liveFrameForBot(userId, "another-bot", id), null);
+  relay.send({ type: "frame", viewId: "old-view", seq: 3, format: "jpeg", width: 1280, height: 800, data: JPEG });
+  await sleep(30);
+  assert.ok(!seen.some((m) => m.type === "frame" && m.seq === 3), "old view cannot inject frames");
+  assert.equal(liveFrameForBot(userId, bot.id, id)?.seq, 2);
   await sleep(100);
   assert.ok(!relay.msgs.some((m) => m.type === "view.ack"), "not acknowledged before the browser has shown them");
   viewer.send(JSON.stringify({ type: "ack", seq: 2 }));
@@ -436,18 +489,31 @@ test("the live view: started when someone watches during a session, frames relay
   const last = await api.request(`/relay/devices/${id}/last`, { headers: { cookie } });
   assert.equal(last.status, 200);
   assert.equal(last.headers.get("content-type"), "image/jpeg");
+  assert.equal(seen.filter((m) => m.type === "frame" && m.seq === 1).length, 1, "late sequence was dropped");
+  relay.send({ type: "frame", viewId: "v1", seq: 3, ageMs: 2000, format: "jpeg", width: 1280, height: 800, data: JPEG });
+  await until(() => seen.some((m) => m.type === "frame" && m.seq === 3), "old capture display");
+  assert.equal(liveFrameForBot(userId, bot.id, id, token), null, "slow capture cannot feed the model");
   viewer.close();
   await relay.waitReq("view.stop", from);
+  assert.equal(liveFrameForBot(userId, bot.id, id), null, "no model access after the view ends");
 });
 
 test("Stop in the web app ends the session on the computer and holds the bot back; Stop on the computer locks it", async () => {
   const id = relayDeviceId();
   let from = relay.reqs.length;
+  const captureHandler = relay.handlers["screen.capture"];
+  relay.handlers["screen.capture"] = () => undefined;
+  const waiting = relayRequest(id, { id: bot.id, name: bot.name }, "screen.capture", {});
+  const captureReq = await relay.waitReq("screen.capture", from);
+  relay.handlers["screen.capture"] = captureHandler;
   assert.equal((await call("POST", `/relay/devices/${id}/stop`)).status, 200);
+  assert.equal((await waiting).ok, false, "Stop rejects the pending capture");
+  relay.send({ type: "res", id: captureReq.id, ok: true, result: { format: "jpeg", width: 640, height: 400, data: JPEG } });
   const end = await relay.waitReq("session.end", from);
   assert.equal(end.bot.id, bot.id);
   await until(async () => (await relayLines(bot)).some((l) => /Tu as arrêté le contrôle de portable-lea/.test(l)), "chat line: you stopped it");
   await until(async () => !(await devicesNow())[0].session, "no session");
+  assert.equal(lastFrame(id), null, "late capture cannot refill the panel cache after Stop");
   // The bot may not take it back on its own, even though control is allowed always.
   from = relay.reqs.length;
   // A routine-like turn (not a message from the user) tries to look again.

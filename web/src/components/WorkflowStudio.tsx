@@ -305,11 +305,11 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
 
   return <section className="main dest-page wf-studio" aria-labelledby="wf-title">
     <div className="wf-xfield" aria-hidden="true" />
-    <DestinationHeader titleId="wf-title" title="Automatisations" badge="Workflows" lead="Construis tes workflows sur la carte : relie les blocs à la souris, appelle de vrais services, transforme les données, puis exécute maintenant, à heure fixe, par adresse web ou sur un événement. Les blocs agent IA passent par un chantier, après ton accord." actions={
+    <DestinationHeader titleId="wf-title" title="Automatisations" badge="Workflows" lead="Construis tes workflows avec tes agents : relie les blocs sur la carte, puis exécute-les maintenant, à heure fixe ou sur un événement. Rien d’externe ne part sans ton accord." actions={
       <button className="btn btn-primary" type="button" onClick={() => void create()} disabled={busy || dirty || !accountId}>
         <Icon name="plus" size={16}/> Nouveau workflow
       </button>} />
-    <OwnerKpis items={[
+    <OwnerKpis page="workflows" items={[
       { icon: "hook", label: "Brouillons", value: drafts ? drafts.length : null, tone: "violet" },
       { icon: "layers", label: "Blocs au total", value: drafts ? drafts.reduce((n, d) => n + d.draft.nodes.length, 0) : null, tone: "neutral" },
       { icon: "clock", label: "Modifiés cette semaine", value: drafts ? drafts.filter((d) => Date.now() - d.updatedAt < 7 * 86_400_000).length : null, tone: "ok" },

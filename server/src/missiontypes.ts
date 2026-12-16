@@ -15,6 +15,10 @@ export const OPEN_MISSION_STATUSES: readonly MissionStatus[] = ["draft", "waitin
 
 export const CREATION_KINDS = ["document", "code", "app", "artifact", "page", "image", "video", "audio", "files", "report", "other"] as const;
 export type CreationKind = (typeof CREATION_KINDS)[number];
+export type CreationGroup = "all" | "pages" | "documents" | "visuals";
+export const CREATION_GROUPS: Record<CreationGroup, readonly CreationKind[] | null> = {
+  all: null, pages: ["page", "code", "app", "artifact"], documents: ["document", "report", "files"], visuals: ["image", "video"],
+};
 /** brouillon, en revue, validée, publiée. */
 export const CREATION_STATUSES = ["draft", "review", "approved", "published"] as const;
 export type CreationStatus = (typeof CREATION_STATUSES)[number];
@@ -111,7 +115,19 @@ export interface CreationVersion {
   createdAt: number;
 }
 
+export interface CreationCatalogue {
+  creations: CreationSummary[];
+  stats: { total: number; draft: number; review: number; published: number; groups?: Record<CreationGroup, number> };
+  matches: number;
+  offset: number;
+  limit: number;
+  botIds: string[];
+  missionIds: string[];
+}
+
 export interface CreationSummary {
+  /** Owner's chat artifact in the catalogue. Opens in its bot's existing workshop, never as a creation id. */
+  workshopToken?: string;
   id: string;
   title: string;
   kind: CreationKind;
