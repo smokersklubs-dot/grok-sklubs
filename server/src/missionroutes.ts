@@ -18,6 +18,7 @@ import { fail, body, HttpError } from "./routeinput.js";
 import { emit } from "./bus.js";
 import { botAccess, sharedBotsFor } from "./workspaces.js";
 import { pickCoordinatorBot } from "./workboardroles.js";
+import { hookMissionGoals, launchMission, launchOf } from "./missionlaunch.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
 import { textAtDigest } from "./botfileops.js";
@@ -305,7 +306,9 @@ export function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
   const creationsList = q.all<CreationRow>("SELECT * FROM creations WHERE mission_id = ? ORDER BY updated_at DESC", m.id)
     .filter((c) => creationAccess(user.id, c).read)
     .map((c) => creationSummary(ensureCreationVersions(c), user.id));
-  return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner } };
+  const l = launchOf(m.id, m.bot_id);
+  const launch = l ? { at: l.at, botId: l.botId, target: { botId: l.botId, generation: l.generation, thread: l.thread, seq: l.thread } } : null;
+  return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner }, launch };
 }
 export function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
   const c = ensureCreationVersions(cIn);
@@ -442,6 +445,7 @@ export function insertCreationVersion(a: {
 
 export function registerMissionRoutes(api: Hono<any>): void {
   const userOf = (c: Context): UserRecord => c.get("user") as UserRecord;
+  hookMissionGoals();
 
   api.get("/missions", (c) => {
     const user = userOf(c);
@@ -505,6 +509,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     };
     insertMissionRow(m);
     recordEvent("mission", m.id, 1, user, "created", title, {}, missionReaders(m));
+    launchMission(user, m, true); // created « en cours »: entrusted to its bot now; a draft starts nothing
     return c.json({ mission: missionDetail(user, m) }, 201);
   });
 
@@ -541,6 +546,8 @@ export function registerMissionRoutes(api: Hono<any>): void {
     }
     updateMissionRow(next);
     recordEvent("mission", m.id, next.rev, user, change, next.title, {}, missionReaders(next));
+    // « En cours » entrusts the mission to its bot (once per bot: saving the same state again sends nothing).
+    if (next.status === "running") launchMission(user, next, m.status !== "running" || m.bot_id !== next.bot_id);
     return c.json({ mission: missionDetail(user, next) });
   });
 

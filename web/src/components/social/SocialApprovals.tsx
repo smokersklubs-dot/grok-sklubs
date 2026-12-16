@@ -29,6 +29,10 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [note, setNote] = useState<Record<string, string>>({});
+  // Local mode (SOCIAL_REMOTE_NETWORKS empty, server/src/social-local-policy.ts): the server refuses both decisions, so both
+  // buttons are off, with the same reason said beside them and on each button.
+  const local = !overview.remoteEnabled;
+  const localWhy = local ? t("social.localOnly") : undefined;
   const waiting = posts.filter((p) => p.deliveries.some((d) => d.status === "awaiting_approval"));
   const decide = async (p: Post, approve: boolean) => {
     setBusy(p.id); setError("");
@@ -44,6 +48,7 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
     <section className="home-section sx-approvals" aria-labelledby="sx-appr-title">
       <div className="home-section-head"><h2 id="sx-appr-title"><Icon name="hand" size={18} />{t("social.approvals.title")}<span className="home-count">{waiting.length}</span></h2></div>
       <p className="dest-note"><Icon name="shield" size={14} />{t("social.approvals.rule")}</p>
+      {local && <p className="dest-note" role="status"><Icon name="info" size={14} />{localWhy}</p>}
       {error && <p className="sx-error" role="alert">{error}</p>}
       <ul className="sx-appr-list">
         {waiting.map((p) => (
@@ -76,8 +81,8 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
             <div className="sx-row">
               <button type="button" className="btn btn-small btn-ghost" onClick={() => onOpen(p)}><Icon name="edit" size={14} />{t("social.approvals.edit")}</button>
               <span className="sx-spacer" />
-              <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy === p.id} onClick={() => void decide(p, false)}>{t("social.approvals.reject")}</button>
-              <button type="button" className="btn btn-small btn-primary" disabled={busy === p.id} onClick={() => void decide(p, true)}><Icon name="check" size={14} />{t("social.approvals.approve")}</button>
+              <button type="button" className="btn btn-small" disabled={local || busy === p.id} title={localWhy} onClick={() => void decide(p, false)}>{t("social.approvals.reject")}</button>
+              <button type="button" className="btn btn-small btn-primary" disabled={local || busy === p.id} title={localWhy} onClick={() => void decide(p, true)}><Icon name="check" size={14} />{t("social.approvals.approve")}</button>
             </div>
           </li>
         ))}
