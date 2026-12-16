@@ -10626,7 +10626,7 @@ export const es: PartialDict = {
   "finalHome.newMission": "Nueva misión",
   "finalHome.createAgent": "Crear un agente",
   "finalHome.addKnowledge": "Añadir conocimiento",
-  "finalHome.openWorkshop": "Abrir el taller",
+  "finalHome.openDesignStudio": "Abrir Design Studio",
   "finalHome.all": "Ver todo",
   "finalHome.noItems": "Nada que mostrar",
   "finalHome.unknown": "Datos no disponibles",

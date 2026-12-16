@@ -10569,7 +10569,7 @@ export const zh: PartialDict = {
   "finalHome.newMission": "新建任务",
   "finalHome.createAgent": "创建智能体",
   "finalHome.addKnowledge": "添加知识",
-  "finalHome.openWorkshop": "打开工作台",
+  "finalHome.openDesignStudio": "打开 Design Studio",
   "finalHome.all": "查看全部",
   "finalHome.noItems": "暂无内容",
   "finalHome.unknown": "数据不可用",

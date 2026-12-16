@@ -784,7 +784,7 @@ export const fr: Dict = {
   "finalHome.newMission": "Nouvelle mission",
   "finalHome.createAgent": "Créer un agent",
   "finalHome.addKnowledge": "Ajouter une connaissance",
-  "finalHome.openWorkshop": "Ouvrir l'atelier",
+  "finalHome.openDesignStudio": "Ouvrir le Design Studio",
   "finalHome.all": "Tout voir",
   "finalHome.noItems": "Aucun élément",
   "finalHome.unknown": "Données indisponibles",

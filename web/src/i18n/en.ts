@@ -782,7 +782,7 @@ export const en = {
   "finalHome.newMission": "New mission",
   "finalHome.createAgent": "Create an agent",
   "finalHome.addKnowledge": "Add knowledge",
-  "finalHome.openWorkshop": "Open workshop",
+  "finalHome.openDesignStudio": "Open Design Studio",
   "finalHome.all": "View all",
   "finalHome.noItems": "Nothing to show",
   "finalHome.unknown": "Data unavailable",
