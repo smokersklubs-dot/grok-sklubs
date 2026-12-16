@@ -4,15 +4,20 @@
  * the server keeps the latest value of the day, and the page reads the last days back to draw its curves.
  *
  *   POST /api/kpi-history  { page, day: "YYYY-MM-DD" (the viewer's local day), values: { key: number } }  → { ok }
- *   GET  /api/kpi-history?page=missions&days=7&day=YYYY-MM-DD  → { days: string[], series: { key: (number|null)[] } }
+ *   GET  /api/kpi-history?page=missions&days=7&day=YYYY-MM-DD&tz=<getTimezoneOffset>
+ *        → { days: string[], series: { key: (number|null)[] }, rebuilt: { key: boolean[] } }
  *
  * Only the account's own numbers (counts it already sees), never content. Kept 120 days. A day the account did not open
- * the page has no value (null): the curve shows a gap rather than an invented number. The table is created on first
- * use (no migration step), like the creations trajectory table in agent/creations.ts.
+ * the page has no value (null): the curve shows a gap rather than an invented number — except the two indicators that
+ * the stored dates give exactly: the number of créations (each one's creation date) and the finished missions (status
+ * « done » with its end date). Those past days are rebuilt from the same lists the pages show (missionroutes.ts
+ * visibleWorkDates), marked `rebuilt`, and never overwrite a value that was seen. The table is created on first use (no
+ * migration step), like the creations trajectory table in agent/creations.ts.
  */
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
 import type { UserRecord } from "./store.js";
+import { visibleWorkDates } from "./missionroutes.js";
 
 type Env = { Variables: { user: UserRecord } };
 export const KPI_PAGES = ["home", "apps", "missions", "agents", "creations", "decisions", "social", "workflows", "agenda"] as const;
@@ -25,7 +30,10 @@ function ensure(): void {
   if (ready) return;
   q.run(`CREATE TABLE IF NOT EXISTS kpi_history (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, page TEXT NOT NULL, key TEXT NOT NULL,
-    day TEXT NOT NULL, value REAL NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (user_id, page, key, day))`);
+    day TEXT NOT NULL, value REAL NOT NULL, updated_at INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'seen',
+    PRIMARY KEY (user_id, page, key, day))`);
+  const cols = new Set(q.all<{ name: string }>("PRAGMA table_info(kpi_history)").map((c) => c.name));
+  if (!cols.has("source")) q.run("ALTER TABLE kpi_history ADD COLUMN source TEXT NOT NULL DEFAULT 'seen'");
   ready = true;
 }
 
@@ -43,27 +51,61 @@ export function recordKpis(userId: string, page: string, day: string, values: Re
   let n = 0;
   for (const [key, value] of Object.entries(values).slice(0, MAX_KEYS)) {
     if (!KEY.test(key) || typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1e9) continue;
-    q.run(`INSERT INTO kpi_history (user_id, page, key, day, value, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT (user_id, page, key, day) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, userId, page, key, day, value, now);
+    q.run(`INSERT INTO kpi_history (user_id, page, key, day, value, updated_at, source) VALUES (?, ?, ?, ?, ?, ?, 'seen')
+      ON CONFLICT (user_id, page, key, day) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, source = 'seen'`, userId, page, key, day, value, now);
     n++;
   }
   q.run("DELETE FROM kpi_history WHERE user_id = ? AND day < ?", userId, utcDay(now - KEEP_DAYS * DAY_MS));
   return n;
 }
 
-export function readKpis(userId: string, page: string, lastDay: string, days: number): { days: string[]; series: Record<string, (number | null)[]> } {
+/** The keys the pages give these indicators (web OwnerKpis: k + position). Créations: « Créations » first; Missions:
+ *  « Terminées » third (groups open, decision, done, ended). */
+const REBUILT: Record<string, Record<string, (w: ReturnType<typeof visibleWorkDates>, end: number) => number>> = {
+  creations: { k0: (w, end) => w.creations.filter((c) => c.createdAt <= end).length },
+  missions: { k2: (w, end) => w.missions.filter((m) => m.status === "done" && m.endedAt !== null && m.endedAt <= end).length },
+};
+
+/** Fills the days before `lastDay` that have no value for the rebuildable indicators (never today, never a seen value).
+ *  `tzOffset`: the viewer's getTimezoneOffset() in minutes, so a day ends at the viewer's midnight. */
+export function rebuildKpis(userId: string, page: string, lastDay: string, days: number, tzOffset = 0, now = Date.now()): number {
+  const rules = REBUILT[page];
+  if (!rules) return 0;
+  ensure();
+  const created = q.get<{ created_at: number }>("SELECT created_at FROM users WHERE id = ?", userId)?.created_at ?? 0;
+  const last = Date.parse(lastDay + "T12:00:00Z");
+  let work: ReturnType<typeof visibleWorkDates> | null = null;
+  let n = 0;
+  for (let i = 1; i < days; i++) {
+    const day = utcDay(last - i * DAY_MS);
+    const end = Date.parse(day + "T23:59:59.999Z") + tzOffset * 60_000;
+    if (end < created) break; // no day before the account existed
+    for (const [key, count] of Object.entries(rules)) {
+      if (q.get("SELECT 1 FROM kpi_history WHERE user_id = ? AND page = ? AND key = ? AND day = ?", userId, page, key, day)) continue;
+      work ??= visibleWorkDates(userId);
+      q.run("INSERT OR IGNORE INTO kpi_history (user_id, page, key, day, value, updated_at, source) VALUES (?, ?, ?, ?, ?, ?, 'rebuilt')",
+        userId, page, key, day, count(work, end), now);
+      n++;
+    }
+  }
+  return n;
+}
+
+export function readKpis(userId: string, page: string, lastDay: string, days: number): { days: string[]; series: Record<string, (number | null)[]>; rebuilt: Record<string, boolean[]> } {
   ensure();
   const end = Date.parse(lastDay + "T12:00:00Z");
   const list = Array.from({ length: days }, (_, i) => utcDay(end - (days - 1 - i) * DAY_MS));
-  const rows = q.all<{ key: string; day: string; value: number }>(
-    "SELECT key, day, value FROM kpi_history WHERE user_id = ? AND page = ? AND day >= ? AND day <= ?", userId, page, list[0], list[list.length - 1]);
+  const rows = q.all<{ key: string; day: string; value: number; source: string }>(
+    "SELECT key, day, value, source FROM kpi_history WHERE user_id = ? AND page = ? AND day >= ? AND day <= ?", userId, page, list[0], list[list.length - 1]);
   const series: Record<string, (number | null)[]> = {};
+  const rebuilt: Record<string, boolean[]> = {};
   for (const r of rows) {
     const at = list.indexOf(r.day);
     if (at < 0) continue;
     (series[r.key] ??= list.map(() => null))[at] = r.value;
+    (rebuilt[r.key] ??= list.map(() => false))[at] = r.source === "rebuilt";
   }
-  return { days: list, series };
+  return { days: list, series, rebuilt };
 }
 
 export function registerKpiHistoryRoutes(api: Hono<Env>): void {
@@ -79,6 +121,9 @@ export function registerKpiHistoryRoutes(api: Hono<Env>): void {
     const page = c.req.query("page");
     if (!isPage(page)) return c.json({ error: "invalid" }, 400);
     const days = Math.min(MAX_DAYS, Math.max(2, Number(c.req.query("days")) || 7));
-    return c.json(readKpis(user(c).id, page, acceptDay(c.req.query("day")), days));
+    const day = acceptDay(c.req.query("day"));
+    const tz = Math.max(-840, Math.min(840, Math.trunc(Number(c.req.query("tz")) || 0)));
+    rebuildKpis(user(c).id, page, day, days, tz);
+    return c.json(readKpis(user(c).id, page, day, days));
   });
 }

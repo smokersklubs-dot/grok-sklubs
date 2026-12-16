@@ -23,7 +23,7 @@ export function useKpiHistory(page: KpiPage, values: Record<string, number | nul
     let gone = false;
     const timer = window.setTimeout(() => {
       api("POST", "/kpi-history", { page, day, values: JSON.parse(sig) })
-        .then(() => api<{ series: KpiSeries }>("GET", `/kpi-history?page=${page}&days=7&day=${day}`))
+        .then(() => api<{ series: KpiSeries }>("GET", `/kpi-history?page=${page}&days=7&day=${day}&tz=${new Date().getTimezoneOffset()}`))
         .then((r) => { if (!gone) setSeries(r.series ?? {}); })
         .catch(() => { /* the curves are a bonus: the indicators stay as they are */ });
     }, 400);
