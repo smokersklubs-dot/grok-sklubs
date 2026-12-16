@@ -4,6 +4,8 @@ import { BotAvatar } from "./Avatar";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
+import { badgeColor, badgeLetters } from "../lib/appBadge";
+import { categoriesOf, filterCatalog } from "../lib/appsFilter";
 import { agentsUsing, APP_EVENTS, appIcon, appName, catalogGroups, parseAppsView } from "../lib/appsKnowledge";
 import { useServerData } from "../lib/useServerData";
 import { openApp, useWorkRoute } from "../lib/workRoute";
@@ -12,6 +14,7 @@ import { OPTION_ROWS } from "../../../server/src/clientshared/optionscatalog";
 import type { AppCatalogEntry, AppEntry } from "../../../server/src/apptypes";
 import { capabilityReason, CapabilityRow, CapabilityStateChip, runCapabilityAction, actionLabel } from "./Capability";
 import { AppPage } from "./AppPage";
+import { AppsTemplates } from "./AppsTemplates";
 import { DestinationHeader } from "./DestinationNav";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading } from "./ui";
@@ -69,6 +72,7 @@ function AppsCatalogue() {
           {!caps.ready ? <Loading /> : <ul className="cap-list">{services.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
         </section>
         {apps.data && apps.data.catalog.length > 0 && <CatalogSection entries={apps.data.catalog} reload={reload} />}
+        <AppsTemplates />
         {caps.ready && <OptionsSection options={caps.options} failed={caps.failed} reload={caps.reload} />}
       </div>
     </section>
@@ -103,21 +107,34 @@ function AppCard({ app }: { app: AppEntry }) {
 function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reload: () => void }) {
   const t = useT();
   const [expanded,setExpanded]=useState(false);
-  const groups=catalogGroups(entries);
-  const visible=expanded?groups:catalogGroups(groups.flatMap(g=>g.entries).slice(0,3));
+  const [q,setQ]=useState("");
+  const [cat,setCat]=useState("");
+  const active=!!q.trim()||!!cat;
+  const matches=filterCatalog(entries,q,cat);
+  const groups=catalogGroups(matches);
+  const visible=expanded||active?groups:catalogGroups(groups.flatMap(g=>g.entries).slice(0,3));
+  const label=(k:string)=>k==="channels"?t("apps.group.channels"):k==="native"?t("apps.group.native"):k;
   return (
     <section className="home-section" aria-labelledby="apps-catalog">
       <header className="home-section-head"><h2 id="apps-catalog"><Icon name="plug" size={18}/>{t("apps.catalog")}</h2><span className="home-count">{entries.length}</span></header>
       <p className="dest-lead">{t("apps.catalogLead")}</p>
+      <div className="app-search">
+        <input className="input" type="search" value={q} maxLength={80} aria-label={t("apps.search")} placeholder={t("apps.search")} onChange={(e)=>setQ(e.target.value)} />
+        <ul className="app-chips" aria-label={t("apps.filterBy")}>
+          <li><button type="button" className={"owner-filter "+(cat===""?"is-active":"")} aria-pressed={cat===""} onClick={()=>setCat("")}>{t("ownerUI.all")}</button></li>
+          {categoriesOf(entries).map((g)=><li key={g.key}><button type="button" className={"owner-filter "+(cat===g.key?"is-active":"")} aria-pressed={cat===g.key} onClick={()=>setCat(cat===g.key?"":g.key)}>{label(g.key)} <strong>{g.n}</strong></button></li>)}
+        </ul>
+        {active&&<p className="app-search-count" role="status">{matches.length?t("apps.shown",{n:matches.length}):t("apps.noMatch",{q:q.trim()||label(cat)})}</p>}
+      </div>
       {visible.map((g) => (
         <div key={g.key} className="app-catalog-group">
-          {expanded&&<h3 className="app-catalog-title">{g.key === "channels" ? t("apps.group.channels") : g.key === "native" ? t("apps.group.native") : g.key}</h3>}
+          {(expanded||active)&&<h3 className="app-catalog-title">{label(g.key)}</h3>}
           <ul className="cap-list">
             {g.entries.map((c) => {
               const name = c.kind === "telephony" ? t("cap.name.telephony") : c.id === "channel-email" ? t("cap.name.email") : c.name;
               return (
                 <li key={c.id} className={`cap-row is-${c.capability.state}`}>
-                  <span className="cap-row-icon" aria-hidden="true"><Icon name={(c.kind === "channel" ? "chat" : c.kind === "telephony" ? "phone" : c.kind === "native" ? "mail" : "plug") as IconName} size={18} /></span>
+                  <span className="cap-row-icon app-badge" aria-hidden="true" style={{background:badgeColor(c.id)}}>{badgeLetters(name)}</span>
                   <span className="cap-row-text">
                     <span className="cap-row-title"><span className="cap-row-name">{name}</span><CapabilityStateChip state={c.capability.state} /></span>
                     <span className="cap-row-reason">{c.description || capabilityReason({ ...c.capability, params: { ...c.capability.params, name } }, t)}</span>
@@ -129,7 +146,7 @@ function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reloa
           </ul>
         </div>
       ))}
-      {entries.length>3&&<button type="button" className="link" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?t("common.close"):t("ownerUI.more")} ({entries.length})<Icon name="chevronRight" size={14}/></button>}
+      {!active&&entries.length>3&&<button type="button" className="link" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?t("common.close"):t("ownerUI.more")} ({entries.length})<Icon name="chevronRight" size={14}/></button>}
     </section>
   );
 }

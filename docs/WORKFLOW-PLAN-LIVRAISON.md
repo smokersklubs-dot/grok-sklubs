@@ -80,3 +80,9 @@ Ajouté depuis la fusion : test partiel « Jusqu'où exécuter » (B9), import/e
 - **CI :** `server` et `web-browser` verts sur la tête `d2fb0dbe` ; les commits suivants (sous-workflows, clé en paramètre) n'ont pas encore de verdict complet, plusieurs pushs ayant annulé les exécutions en cours.
 - **Non fait :** OAuth2, étiquettes, port d'erreur dessiné, 13 modèles, sous-workflows qui appellent des services, écritures natives Gmail/Slack (attendent le périmètre du propriétaire), passage dans Claude Design (outil indisponible dans cette session).
 - **Rien n'est « prêt pour le grand public » :** les critères du §C restent non atteints. Aucune fusion, aucun déploiement, aucune dépense, aucune dépendance ajoutée.
+
+### G.1 Page Applications (catalogue et modèles)
+
+- **Fait :** recherche et filtres par catégorie sur le catalogue « À connecter », pastille d'initiales colorée calculée (aucun fichier ajouté, lisibilité contrôlée par test), section « Modèles de workflows » qui réutilise les 13 modèles et les copie dans un nouveau brouillon (rien n'est exécuté ni envoyé).
+- **Preuves :** `app-badge.test.mjs` (4), `tsc` propre, contrôle des 7 langues, Chromium à 1440 et 390 px (recherche, filtres, 13 cartes, « Utiliser ce modèle », pas de défilement horizontal). Les 5 langues autres que en/fr sont de ma traduction, à faire relire.
+- **Non fait, décision du propriétaire :** vrais logos de marque (fichiers à ajouter, question de marque déposée) et hub de centaines d'outils de type Composio (compte, coût possible).
