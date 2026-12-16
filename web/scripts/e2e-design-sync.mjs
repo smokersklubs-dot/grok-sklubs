@@ -67,7 +67,7 @@ try {
   await ds(tabB).getByRole("button", { name: "Garder le mien en copie" }).click(); await waitSaved(tabB);
   const after = (await api(A, "GET", "/designs")).json.designs;
   check("keeping a copy creates a second design, original intact", after.length === 2 && after.some((d) => /\(copie\)/.test(d.title)) && (await api(A, "GET", `/designs/${id}`)).json.design.doc.layers.length === 3);
-  // 4b. companions: per-project grant from the UI, then a REAL design_edit tool call, then the owner's conflict
+  // 4b. companions: per-project grant from the UI, then a REAL canvix_edit tool call, then the owner's conflict
   for (const b of (await api(A, "GET", "/bots")).json.bots ?? []) if (b.name === "Boule test") await api(A, "DELETE", `/bots/${b.id}`); // replayable
   const botId = (await api(A, "POST", "/bots", { name: "Boule test" })).json.bot.id;
   const sA = await ds(tabA).getByRole("button", { name: "Compagnons" }); await sA.click();

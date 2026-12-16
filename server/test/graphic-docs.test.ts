@@ -185,20 +185,20 @@ test("companion tools: run through the tool layer as the owner's companion, neve
   const tool = (n: string) => designStudioBotTools.find((t) => t.spec.name === n)!;
   const ctx = (bot: typeof aBot, user: typeof alice) => ({ bot, user, depth: 0, signal: new AbortController().signal }) as never;
   const mine = ctx(bots.byId(aBot.id)!, alice);
-  const created = JSON.parse((await tool("design_create").run({ title: "Via outil" }, mine)).content);
+  const created = JSON.parse((await tool("canvix_create").run({ title: "Via outil" }, mine)).content);
   assert.equal(created.version, 1);
-  const edited = await tool("design_edit").run({ id: created.id, expectedVersion: 1, commands: [{ op: "add", layer: textLayer({ id: "o1" }) }] }, mine);
+  const edited = await tool("canvix_edit").run({ id: created.id, expectedVersion: 1, commands: [{ op: "add", layer: textLayer({ id: "o1" }) }] }, mine);
   assert.ok(!edited.isError, edited.content);
-  const read = JSON.parse((await tool("design_read").run({ id: created.id }, mine)).content);
+  const read = JSON.parse((await tool("canvix_read").run({ id: created.id }, mine)).content);
   assert.deepEqual([read.version, read.layers.length, read.layers[0].id], [2, 1, "o1"]);
   assert.ok(!("src" in read.layers[0]), "no image bytes in the view");
-  assert.ok(JSON.parse((await tool("design_list").run({}, mine)).content).designs.some((d: { id: string }) => d.id === created.id));
-  const stale = await tool("design_edit").run({ id: created.id, expectedVersion: 1, commands: [{ op: "remove", id: "o1" }] }, mine);
+  assert.ok(JSON.parse((await tool("canvix_list").run({}, mine)).content).designs.some((d: { id: string }) => d.id === created.id));
+  const stale = await tool("canvix_edit").run({ id: created.id, expectedVersion: 1, commands: [{ op: "remove", id: "o1" }] }, mine);
   assert.equal(stale.isError, true); assert.match(stale.content, /conflict/i);
   // a companion of another account (even bound to alice's id by mistake) is refused
   const stranger = ctx(bots.byId(bBot.id)!, bob);
-  const r = await tool("design_read").run({ id: created.id }, stranger);
+  const r = await tool("canvix_read").run({ id: created.id }, stranger);
   assert.equal(r.isError, true);
   const forged = ctx(bots.byId(bBot.id)!, alice);
-  assert.equal((await tool("design_read").run({ id: created.id }, forged)).isError, true, "bot/user mismatch is refused");
+  assert.equal((await tool("canvix_read").run({ id: created.id }, forged)).isError, true, "bot/user mismatch is refused");
 });

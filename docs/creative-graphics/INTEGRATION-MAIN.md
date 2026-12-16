@@ -8,7 +8,7 @@ Branche locale `integration/canvix-on-main` : `origin/main` (29db539c) + le trav
 - **L'écran « Design » (`view === "design"`)** affiche maintenant le Design Studio Canvix
   (`web/src/components/DesignStudio.tsx`, éditeur Konva, document `sklubs.graphic.v1`) à la place du studio de `main`.
   Le lien `/?studio=design` et la section `design` de la galerie de développement ouvrent le même éditeur.
-- **Compagnons** : quatre outils `design_list`, `design_read`, `design_create`, `design_edit`
+- **Compagnons** : quatre outils `canvix_list`, `canvix_read`, `canvix_create`, `canvix_edit`
   (`server/src/agent/design-studio-bot-tools.ts`) agissent directement sur les designs du compte, un design après
   l'autre (accord par design), par lots atomiques avec numéro de version attendu (409 si le design a changé).
 - **Stockage** : table `graphic_docs` par compte (`server/src/graphicdocs.ts`, routes `/api/designs`,
@@ -26,10 +26,9 @@ Branche locale `integration/canvix-on-main` : `origin/main` (29db539c) + le trav
   l'interface. Aucune migration n'est supprimée ni renumérotée : Canvix crée ses tables lui-même.
 - Le Canvix V1 de l'Atelier (`CanvixEditor.tsx`, `creative-graphics/project.ts`, `editor.ts`, `render.ts`) est inchangé.
 - Les outils `design_list`, `design_read`, `design_propose` de `server/src/design-agent.ts` (studio de `main`, commit
-  4d31e5ed) portent les mêmes noms que ceux de Canvix. Sur cette branche, le registre des outils
-  (`server/src/agent/tools.ts`) enregistre ceux de Canvix à la place : les compagnons agissent sur les designs affichés
-  par l'interface. Le code de `main` et ses tests restent en place, non enregistrés. Pour revenir en arrière, enregistrer
-  `designTools` au lieu de `designStudioBotTools`.
+  4d31e5ed) restent enregistrés, inchangés. Pour éviter la collision de noms, les outils Canvix s'appellent
+  `canvix_list`, `canvix_read`, `canvix_create`, `canvix_edit` : un compagnon dispose des deux jeux, ceux de `main`
+  ne font que proposer sur les designs de l'ancien studio, ceux de Canvix agissent sur les designs de l'écran Design.
 
 ## Revenir en arrière
 
