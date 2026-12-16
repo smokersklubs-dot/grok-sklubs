@@ -117,6 +117,14 @@ export const PATHS = {
   help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 014.6.9c0 1.6-2.3 2-2.3 3.4" /><path d="M12 16.8h.01" strokeWidth="2.6" /></>,
   bookmark: <path d="M7 4.5h10v15l-5-3.5-5 3.5z" />,
   film: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M7.5 5.5v13M16.5 5.5v13M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></>,
+  // Design Studio (rail and selection bar).
+  shapes: <><rect x="4" y="12.5" width="7.5" height="7.5" rx="1.5" /><circle cx="16.5" cy="7.5" r="3.5" /><path d="M16.5 13.5l4 6.5h-8z" /></>,
+  pages: <><rect x="7.5" y="3.5" width="12" height="14" rx="2" /><path d="M4.5 7v11.5a2 2 0 002 2H15" /></>,
+  alignStart: <path d="M4.5 6h15M4.5 10h9M4.5 14h15M4.5 18h9" />,
+  alignMiddle: <path d="M4.5 6h15M7.5 10h9M4.5 14h15M7.5 18h9" />,
+  alignEnd: <path d="M4.5 6h15M10.5 10h9M4.5 14h15M10.5 18h9" />,
+  bold: <path d="M7.5 5h5.5a3.5 3.5 0 010 7H7.5zM7.5 12h6.5a3.5 3.5 0 010 7H7.5z" />,
+  minus: <path d="M5 12h14" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

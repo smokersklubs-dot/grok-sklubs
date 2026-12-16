@@ -1,6 +1,6 @@
 /**
- * Design Studio (DS02) — the editor of one design: tools and layers on the left, the canvas (or the live preview) in
- * the middle, and on the right the properties, the agent's proposals, the versions, the verified exports and the
+ * Design Studio (DS02) — the editor of one design: a rail of icons and one panel at a time on the left (elements, text,
+ * import, pages, layers), the bar of the selection's settings above the canvas (or the live preview) in the middle, and on the right the properties, the agent's proposals, the versions, the verified exports and the
  * optional AI picture. Undo/redo (Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y), Delete, arrows (Shift: 10 px), Ctrl+D duplicate,
  * Ctrl+A select all, Ctrl+S save, Escape clears the selection, [ and ] change the layer order. Saving makes a new
  * version on the server (a « Création » render when a bot is linked); an older editor cannot overwrite a newer version.
@@ -10,7 +10,8 @@ import type { ApiError } from "../../api";
 import { tn, useT, type Key } from "../../i18n";
 import { DesignCanvas } from "./DesignCanvas";
 import { DesignProps } from "./DesignProps";
-import { DesignSidebar } from "./DesignSidebar";
+import { DesignRail, DesignSidebar, type RailId } from "./DesignSidebar";
+import { DesignToolbar } from "./DesignToolbar";
 import { DesignPanels, type PanelId } from "./DesignPanels";
 import { DesignMascot } from "./DesignMascot";
 import { useDesignApi, errText, type DesignFull, type DesignSystem } from "./designApi";
@@ -29,6 +30,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
   const [zoom, setZoom] = useState(0);
   const [preview, setPreview] = useState(false);
   const [panel, setPanel] = useState<PanelId>("props");
+  const [rail, setRail] = useState<Exclude<RailId, "agent"> | null>(() => (typeof window !== "undefined" && window.innerWidth < 860 ? null : "elements"));
   const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
   const [systems, setSystems] = useState<DesignSystem[]>([]);
@@ -150,22 +152,27 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
         </div>
       </header>
       {message && <p className="ds-message" role="status">{message}</p>}
-      <div className="ds-workspace">
-        <DesignSidebar doc={doc} pageId={page.id} selection={selection} tokens={tokens} studio={studio.id} onPage={(p) => { setPageId(p); setSelection([]); }} onSelect={setSelection} onChange={change} onAdd={add} />
+      <div className={`ds-workspace${rail ? " has-drawer" : ""}`}>
+        <DesignRail open={rail} agentOn={panel === "agent"} onOpen={(id) => {
+          if (id === "agent") { setPanel("agent"); document.getElementById("ds-panel-agent")?.focus(); return; }
+          setRail((r) => (r === id ? null : id));
+        }} />
+        {rail && <DesignSidebar view={rail} doc={doc} pageId={page.id} selection={selection} tokens={tokens} onPage={(p) => { setPageId(p); setSelection([]); }} onSelect={setSelection} onChange={change} onAdd={add} />}
         <section className="ds-stage" aria-label={t("design.stage")}>
-          <div className="ds-stage-bar">
-            <span dir="ltr">{doc.width} × {doc.height}</span>
-            <label className="ds-zoom">{t("design.zoom")}
-              <input type="range" min={0.05} max={2} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
-              <output>{Math.round(zoom * 100)} %</output>
-            </label>
-          </div>
+          <DesignToolbar doc={doc} pageId={page.id} selection={selection} tokens={tokens} onChange={change} onSelect={setSelection} />
           <div className="ds-stage-scroll" ref={stageRef}>
             {preview
               ? <img className="ds-preview" src={previewSrc} width={doc.width * zoom} height={doc.height * zoom} alt={t("design.preview.alt", { name: page.name })} />
               : <DesignCanvas doc={doc} pageId={page.id} selection={selection} zoom={zoom} onSelect={setSelection} onChange={change} onEditText={(nid) => { setSelection([nid]); setPanel("props"); setFocusText((n) => n + 1); }} />}
           </div>
-          <DesignMascot mood={saving === "saving" ? "working" : selection.length ? "listening" : "idle"} text={selection.length ? tn("design.mascot.selected", selection.length) : t("design.mascot.hint")} />
+          <div className="ds-stage-foot">
+            <DesignMascot mood={saving === "saving" ? "working" : selection.length ? "listening" : "idle"} text={selection.length ? tn("design.mascot.selected", selection.length) : t("design.mascot.hint")} />
+            <label className="ds-zoom">
+              <span>{t("design.zoom")}</span>
+              <input type="range" min={0.05} max={2} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
+              <output>{Math.round(zoom * 100)} %</output>
+            </label>
+          </div>
         </section>
         <aside className="ds-right" aria-label={t("design.panels")}>
           <div className="ds-tabs" role="tablist" aria-label={t("design.panels")}>
@@ -173,7 +180,7 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
               <button key={p} type="button" role="tab" id={`ds-tab-${p}`} aria-controls={`ds-panel-${p}`} aria-selected={panel === p} className="ds-tab" onClick={() => setPanel(p)}>{t(`design.tab.${p}` as Key)}</button>
             ))}
           </div>
-          <div className="ds-panel" role="tabpanel" id={`ds-panel-${panel}`} aria-labelledby={`ds-tab-${panel}`}>
+          <div className="ds-panel" role="tabpanel" tabIndex={-1} id={`ds-panel-${panel}`} aria-labelledby={`ds-tab-${panel}`}>
             {panel === "props"
               ? <DesignProps doc={doc} pageId={page.id} selection={selection} tokens={tokens} systems={systems} systemId={design.systemId} focusText={focusText} onChange={change} onAssistSystem={() => setPanel("agent")} />
               : <DesignPanels panel={panel} design={design} doc={doc} pageId={page.id} dirty={dirty} studio={studio} tokens={tokens} onSave={save} onAdd={add} onReplaced={(d) => { setDesign(d); setHist(historyOf(d.doc)); setSavedDoc(d.doc); setLive(null); }} onBot={(botId) => setDesign({ ...design, botId })} />}

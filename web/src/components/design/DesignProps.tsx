@@ -37,7 +37,7 @@ function Num({ label, value, min, max, step = 1, onChange }: { label: string; va
   );
 }
 
-const FONTS = ["Inter, system-ui, sans-serif", "Georgia, Times New Roman, serif", "Arial Black, Impact, sans-serif", "Courier New, monospace", "Trebuchet MS, sans-serif"];
+export const FONTS = ["Inter, system-ui, sans-serif", "Georgia, Times New Roman, serif", "Arial Black, Impact, sans-serif", "Courier New, monospace", "Trebuchet MS, sans-serif"];
 const ALIGNS: Align[] = ["left", "hcenter", "right", "top", "vcenter", "bottom"];
 
 export function DesignProps({ doc, pageId, selection, tokens, systems, systemId, focusText, onChange, onAssistSystem }: Props) {
