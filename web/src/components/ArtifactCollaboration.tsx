@@ -11,6 +11,7 @@ import {
 import { useSharingText } from "./artifactSharingText";
 import { ArtifactDataEditor } from "./ArtifactDataEditor";
 import { ArtifactFrame } from "./ArtifactFrame";
+import { InstallAppButton } from "./InstallAppButton";
 import { ConfirmButton, ErrorNote, Loading, Modal } from "./ui";
 
 export function ArtifactCollaboration({ token }: { token: string }) {
@@ -106,6 +107,7 @@ export function SharingDialog({ token, account, guest = false, onClose }: Dialog
     <div className="modal-body">
       <div className="modal-foot">
         {info && <span className="chip">{t(info.role)}</span>}
+        {info && preview && <InstallAppButton token={token} title={info.title} />}
         <button type="button" className="btn btn-small" onClick={refresh} disabled={busy}>{t("refresh")}</button>
         {busy ? <Loading /> : saved && !error && <span role="status">{t("saved")}</span>}
       </div>

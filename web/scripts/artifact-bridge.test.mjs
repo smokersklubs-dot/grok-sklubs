@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {atelierUrl, validHello, parseCall, replyChoices, fileName, fileMime, recordsPath} from "../src/lib/artifactBridge.ts";
 import {setPagesOrigin} from "../src/lib/pagesOrigin.ts";
 import {withArtifactSDK} from "../../server/src/artifacts/sdk.ts";
+import {artifactNotice, frameChange, handleArtifactDataEvent, onArtifactData} from "../src/lib/artifactLive.ts";
+import vm from "node:vm";
 
 const nonce="a".repeat(32);
 test("capabilities are opt-in and limited to the expected page, version and host",()=>{
@@ -84,4 +86,44 @@ test("ART-10: records requests are bounded, named and addressed only under the p
   assert.equal(recordsPath("tok",3,ok({op:"list",collection:"quotes",query:{q:"a b",where:{client:"x&y=z"}}})),"/pages/tok/records/personal/quotes?version=3&q=a+b&where.client=x%26y%3Dz");
   assert.equal(recordsPath("tok",3,ok({op:"delete",collection:"quotes",recordId:"q1",revision:4})),"/pages/tok/records/personal/quotes/q1?version=3&revision=4");
   assert.match(withArtifactSDK("<!doctype html><p>x</p>",nonce),/records:\(collection,scope="personal"\)/);
+});
+
+test("ART-13: a data-change event reaches open frames as a notice with no data, and never as a call",()=>{
+  const got=[];
+  const off=onArtifactData(n=>got.push(n));
+  assert.equal(handleArtifactDataEvent({type:"rows"}),false);
+  assert.equal(handleArtifactDataEvent({type:"artifactData",token:"tok",scope:"shared",collection:"rdv",revision:3,value:{secret:1}}),true);
+  assert.equal(handleArtifactDataEvent({type:"artifactData",token:"tok",scope:"everyone"}),true,"consumed but dropped");
+  assert.equal(handleArtifactDataEvent({type:"artifactData",token:"tok",scope:"shared",collection:"../x"}),true);
+  off();
+  handleArtifactDataEvent({type:"artifactData",token:"tok",scope:"personal"});
+  assert.deepEqual(got,[{token:"tok",scope:"shared",collection:"rdv",revision:3}]);
+  assert.deepEqual(frameChange(got[0]),{type:"change",scope:"shared",collection:"rdv"});
+  assert.deepEqual(frameChange(artifactNotice({token:"t",scope:"personal"})),{type:"change",scope:"personal"});
+  assert.equal(parseCall({...frameChange(got[0]),id:1}),null,"a notice is a message TO the app, never a call from it");
+});
+
+test("ART-13: the SDK's window.sklubot.onChange receives only well-formed notices from its own port",async()=>{
+  const html=withArtifactSDK("<!doctype html><p>x</p>",nonce);
+  const code=/<script>([\s\S]*)<\/script>/.exec(html)[1];
+  let port;
+  const win={location:{href:"https://pages.test/p/t/v/1/x/?atelier="+nonce},addEventListener(){},MessageChannel,setTimeout,clearTimeout,URL,Object,Promise,Error,TypeError,Set};
+  win.window=win;
+  win.parent={postMessage(_m,_o,ports){port=ports[0];}};
+  vm.runInNewContext(code,win);
+  assert.ok(port,"the SDK transferred its port to the parent");
+  const seen=[];
+  const off=win.sklubot.onChange(n=>seen.push(n));
+  assert.throws(()=>win.sklubot.onChange("not a function"));
+  for(const m of [{type:"change",scope:"shared",collection:"rdv",value:{secret:1}},{type:"change",scope:"personal"},
+    {type:"change",scope:"everyone"},{type:"change",scope:"shared",collection:"../x"},{type:"change",scope:"shared",id:4}])port.postMessage(m);
+  await new Promise(r=>setTimeout(r,50));
+  off();
+  port.postMessage({type:"change",scope:"shared"});
+  await new Promise(r=>setTimeout(r,50));
+  // The data is dropped, a bad scope or a message with an id (a reply) is ignored, a bad collection name is dropped
+  // (the notice stays "shared data changed"), and nothing arrives after unsubscribing.
+  assert.deepEqual(seen.map(n=>({...n})),[{scope:"shared",collection:"rdv"},{scope:"personal"},{scope:"shared"}]);
+  assert.ok(seen.every(n=>Object.isFrozen(n)));
+  port.close();
 });

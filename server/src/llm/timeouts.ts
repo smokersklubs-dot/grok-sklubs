@@ -19,6 +19,15 @@ import { ProviderError, type LlmProvider, type TurnRequest, type TurnResult } fr
 export type ModelTimeoutKind = "connect" | "idle" | "total";
 export interface ModelTimeouts { connectMs: number; idleMs: number; totalMs: number }
 const fromConfig = (): ModelTimeouts => ({ connectMs: config.modelConnectTimeoutMs, idleMs: config.modelIdleTimeoutMs, totalMs: config.modelCallTimeoutMs });
+/**
+ * Providers that keep their own, longer time limit and must not be cut here: the private Qwen models run on the
+ * server's processor and can take tens of minutes before their first word on a full context (qwen-private.ts, gateway
+ * limit QWEN_GATEWAY_TIMEOUT_MS, 6 h). Its id is llm/index.ts QWEN_PRIVATE_ID (not imported: index.ts imports this file;
+ * test/model-timeouts.test.ts checks they match). Every other API provider keeps the limits above (180 s / 180 s / 30 min
+ * by default), so a provider that goes silent hands over to the backup model (audit 16/12: a bot silent for good).
+ */
+export const OWN_TIMEOUT_PROVIDERS: ReadonlySet<string> = new Set(["qwenprive"]);
+const NO_LIMITS: ModelTimeouts = { connectMs: 0, idleMs: 0, totalMs: 0 };
 
 /** Why a call was cut (the reason of its abort signal). */
 export class ModelTimeout extends Error {
@@ -44,8 +53,9 @@ export const callHooks: {
   failed?: (p: { providerId: string; model: string }, err: unknown) => void;
 } = { slowMs: Math.max(0, Number(process.env.MODEL_WAIT_NOTICE_SEC ?? 60)) * 1000 };
 
-/** One guarded call. `limits` is read from the configuration unless given (tests). */
-export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, limits: ModelTimeouts = fromConfig()): Promise<TurnResult> {
+/** One guarded call. The limits are read from the configuration (none for OWN_TIMEOUT_PROVIDERS) unless given (tests). */
+export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, given?: ModelTimeouts): Promise<TurnResult> {
+  const limits = given ?? (OWN_TIMEOUT_PROVIDERS.has(provider.id) ? NO_LIMITS : fromConfig());
   // "En attente du modèle": a timer restarted on every sign of life; what it showed is taken back when the model speaks.
   let slowTimer: NodeJS.Timeout | null = null;
   let undoSlow: (() => void) | void;

@@ -7,6 +7,7 @@ const script = `<script>(function(){
 if(parent===window || typeof MessageChannel==="undefined")return;
 const channel=new MessageChannel(),port=channel.port1;
 let pending,seq=0;
+const watchers=new Set();
 function finish(err,value){
  if(!pending)return;
  const p=pending;pending=null;clearTimeout(p.timer);
@@ -14,6 +15,13 @@ function finish(err,value){
 }
 port.onmessage=function(e){
  const r=e.data;
+ if(r&&r.type==="change"&&r.id===undefined){
+  if(r.scope!=="personal"&&r.scope!=="shared")return;
+  const c=typeof r.collection==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(r.collection)?r.collection:undefined;
+  const notice=Object.freeze(c?{scope:r.scope,collection:c}:{scope:r.scope});
+  watchers.forEach(function(fn){try{fn(notice)}catch(_){}});
+  return;
+ }
  if(r&&pending&&r.id===pending.id)finish(r.ok===true?null:String(r.error||"denied"),r.value);
 };
 function request(action,fields){
@@ -35,6 +43,7 @@ Object.defineProperty(window,"sklubot",{value:Object.freeze({
   update:(id,value,revision)=>request("records",{scope,op:"update",collection,recordId:id,value,revision}),
   remove:(id,revision)=>request("records",{scope,op:"delete",collection,recordId:id,revision})
  }),
+ onChange:fn=>{if(typeof fn!=="function")throw new TypeError("callback");watchers.add(fn);return()=>{watchers.delete(fn)}},
  ask:text=>request("ask",{text}),
  connect:(app,text)=>request("connect",{app,text}),
  notify:(title,body="")=>request("notify",{title,body}),
@@ -56,6 +65,7 @@ export const artifactGuidance = [
   "For a web artifact that needs saved entries or a model, use window.sklubot inside its current authenticated workshop preview, after a user gesture only. Provide a clear offline state when absent.",
   "await window.sklubot.load(scope) returns {revision,value}, initially null value. await window.sklubot.save(value,revision,scope) commits JSON (64 KiB max, null clears); on conflict offer reload. Scope defaults to 'personal'; 'shared' requires explicit choice. Never store secrets.",
   "For many entries (clients, quotes, invoices…) use structured records instead of one value: const quotes=window.sklubot.records('quotes',scope); await quotes.list({q,where:{field:value},limit,offset}) returns {records:[{id,revision,value,createdAt,updatedAt}],total,hasMore}; await quotes.get(id); await quotes.create(value,id?) returns {id,revision}; await quotes.update(id,value,revision); await quotes.remove(id,revision). 64 KiB per entry, 50,000 entries per app; a stale revision is refused (offer reload). Collection names start with a letter (letters, digits, - and _). Each call is shown to the person for approval.",
+  "To stay in sync when others change shared data, register window.sklubot.onChange(({scope,collection})=>…) (returns an unsubscribe function); it only says what changed, never the data: offer or run a reload (load() or records(collection,scope).list()), which is approved like any read. Never overwrite silently: keep revisions.",
   "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically.",
   "Device capabilities, each shown to the person and run only after approval: await window.sklubot.notify(title,body) shows a system notification (title 120 chars, body 500, not for invited guests); await window.sklubot.copy(text) copies text (64 KiB); await window.sklubot.saveFile(name,text,mime) offers a text download (name like 'report.csv' with extension txt, csv, json, md or html, 1 MiB max, mime optional among text/plain, text/csv, application/json, text/markdown, text/html); await window.sklubot.openFile(accept) lets the person choose a text file (accept like '.csv,.txt') and resolves {name,text} (1 MiB max). No other file, folder, terminal or system access exists."
 ].join(" ");

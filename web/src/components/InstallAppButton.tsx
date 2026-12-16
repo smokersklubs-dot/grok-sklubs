@@ -5,7 +5,8 @@ import { desktopApp } from "../lib/desktop";
 import { Icon } from "./Icon";
 
 /**
- * ART-08 — « Installer comme application » for the owner's current creation. In the desktop app, it asks the app
+ * ART-08 — « Installer comme application » for the current creation: the owner's (Atelier) or, ART-14, one shared with
+ * the person (SharingDialog, guest). In the desktop app, it asks the app
  * (window.sklubotDesktop.apps), which shows its own confirmation and writes the shortcut; once installed, the button
  * opens it and offers to uninstall (the creation and its data stay). In a browser, it opens the creation alone in a
  * new tab (`/?app=<token>`, AppMode.tsx).
