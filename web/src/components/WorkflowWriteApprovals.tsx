@@ -9,7 +9,7 @@ const SOURCE: Record<string, string> = { schedule: "Programmé", webhook: "Adres
  * External writes held by unattended runs. Nothing is sent until the owner approves; an approved request is sent once and an
  * unknown outcome is shown as such (never retried). Only this workflow's requests are listed here.
  */
-export function WorkflowWriteApprovals({ accountId, draftId, disabled }: { accountId: string; draftId: string; disabled: boolean }) {
+export function WorkflowWriteApprovals({ accountId, draftId, disabled, onDecided }: { accountId: string; draftId: string; disabled: boolean; onDecided?: () => void }) {
   const [items, setItems] = useState<WriteApproval[] | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -25,8 +25,8 @@ export function WorkflowWriteApprovals({ accountId, draftId, disabled }: { accou
   async function decide(id: string, decision: "approve" | "refuse") {
     if (busy || disabled) return;
     setBusy(id); setError("");
-    try { await api("POST", "/workflow-approvals/" + encodeURIComponent(id) + "/decision", { decision }, undefined, accountId); await load(); }
-    catch (e) { setError(errText(e)); await load().catch(() => {}); } finally { setBusy(""); }
+    try { await api("POST", "/workflow-approvals/" + encodeURIComponent(id) + "/decision", { decision }, undefined, accountId); await load(); onDecided?.(); }
+    catch (e) { setError(errText(e)); await load().catch(() => {}); onDecided?.(); } finally { setBusy(""); }
   }
   return <section className="wf-runtime wf-approvals" aria-label="Écritures à approuver">
     <div className="wf-panel-head">
