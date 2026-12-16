@@ -9,7 +9,8 @@ export function WorkflowBlockSettings({ config, isHttp, disabled, lastOutput, on
   const each = config?.each && typeof config.each === "object" ? config.each as { max?: number } : null;
   const put = (patch: Record<string, unknown>) => { const next = { ...(config ?? {}), ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; onChange(next); };
   const method = String(((config?.operation as Record<string, unknown> | undefined)?.method) ?? "GET").toUpperCase();
-  return <details className="wf-block-settings">
+  const modified = onError === "continue" || !!each || pinned !== undefined;
+  return <details className="wf-block-settings" open={modified || undefined}>
     <summary>Réglages du bloc{onError === "continue" || each || pinned !== undefined ? " · modifiés" : ""}</summary>
     <fieldset className="wf-ndv-simple" disabled={disabled}>
       <label className="wf-ndv-field">En cas d’erreur

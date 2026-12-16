@@ -272,3 +272,6 @@
   .wf-editor-head .wf-actions { gap: var(--sp-2); }
   .wf-editor-head .wf-actions .btn { min-height: 32px; padding-inline: 10px; font-size: 13px; }
 }
+/* « Réglages du bloc » is a child of the step grid: it spans the whole row instead of collapsing to one narrow column. */
+.wf-step > .wf-block-settings, .wf-block-settings { grid-column: 1 / -1; width: 100%; min-width: 0; }
+.wf-block-settings > summary { cursor: pointer; font: 600 var(--fs-ui)/1.4 var(--font); padding: var(--sp-2) 0; min-height: 32px; }
