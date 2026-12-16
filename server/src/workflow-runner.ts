@@ -35,7 +35,7 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export const RUN_LIMITS = { calls: 100, each: 20, nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; sent?: number; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -142,9 +142,9 @@ export interface RunOptions { source: RunSource; input?: unknown; revision: numb
 interface RunState {
   runId: string; draft: WorkflowDraft; ownerId: string; opts: RunOptions;
   order: string[]; routes: Map<string, { yes: string; no: string }>; switches: Map<string, Switch>;
-  results: Map<string, Json>; choices: Map<string, string>; steps: RunStep[]; total: number; calls: { n: number };
+  results: Map<string, Json>; choices: Map<string, string>; steps: RunStep[]; total: number; calls: { n: number }; secrets: string[];
 }
-type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number };
+type Snapshot = { draft: WorkflowDraft; opts: { source: RunSource; revision: number; routineRunId?: string }; results: [string, Json][]; choices: [string, string][]; steps: RunStep[]; total: number; calls: number; heldIndex: number; secrets?: string[] };
 
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
@@ -153,23 +153,26 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
   const id = newId("wrun");
   q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
     id, ownerId, draft.id, opts.revision, opts.source, now(), opts.routineRunId ?? null);
-  return drive({ runId: id, draft, ownerId, opts, order, routes, switches, results: new Map(), choices: new Map(), steps: [], total: 0, calls: { n: 0 } }, 0);
+  return drive({ runId: id, draft, ownerId, opts, order, routes, switches, results: new Map(), choices: new Map(), steps: [], total: 0, calls: { n: 0 }, secrets: [] }, 0);
 }
 
 /** The owner approved every write of a held block: the run continues after it, with what the service answered. */
-export async function resumeAfterApproval(ownerId: string, runId: string, nodeId: string, snap: Snapshot, outputs: Json[], fetcher?: RunOptions["fetcher"]): Promise<void> {
+export async function resumeAfterApproval(ownerId: string, runId: string, nodeId: string, snap: Snapshot, outputs: Json[], answerSecrets: string[], fetcher?: RunOptions["fetcher"], failure?: string): Promise<void> {
   const run = q.get<{ status: string }>("SELECT status FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, runId);
   if (!run || run.status !== "awaiting_approval") return; // already closed (replaced, expired…): nothing to resume
   const draft = snap.draft;
   assertWorkflowOwner(draft, ownerId);
   const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const node = draft.nodes.find((n) => n.id === nodeId)!;
-  const value: Json = (node.config?.each ? outputs : outputs[0]) ?? null;
+  const secrets = [...(snap.secrets ?? []), ...answerSecrets];
+  const each = !!node.config?.each;
+  const calls = snap.calls;
+  const value: Json = failure !== undefined ? { error: { message: preview(failure, secrets).replace(/^"|"$/g, "") } } : (each ? outputs : outputs[0]) ?? null;
   const results = new Map<string, Json>(snap.results); results.set(nodeId, value);
   const t0 = now();
-  const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: "ok" as const, startedAt: t0, ms: 0, output: `Envoyé après ton approbation · ${preview(value, [])}` }];
+  const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: failure !== undefined ? "error" as const : "ok" as const, ...(failure !== undefined ? { ignored: true, error: (value as { error: { message: string } }).error.message } : {}), startedAt: t0, ms: 0, output: failure !== undefined ? "Erreur ignorée : le bloc suivant reçoit { error }." : `Envoyé après ton approbation · ${preview(value, secrets)}` }];
   q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ?", ownerId, runId);
-  await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: snap.calls } }, snap.heldIndex + 1);
+  await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
 }
 
 async function drive(st: RunState, from: number): Promise<WorkflowRun> {
@@ -178,7 +181,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
   const parents = new Map(draft.nodes.map((n) => [n.id, [] as string[]]));
   for (const e of draft.edges) parents.get(e.target)!.push(e.source);
   const sinks = new Set(draft.nodes.filter((n) => !draft.edges.some((e) => e.source === n.id)).map((n) => n.id));
-  const secrets: string[] = [];
+  const secrets = st.secrets;
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), opts.deadlineMs ?? RUN_LIMITS.ms);
   let total = st.total;
@@ -210,14 +213,14 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
           step.output = `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
           step.ms = now() - t0;
           // What is needed to continue after the answer, sealed with the first approval of this block.
-          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx } satisfies Snapshot);
+          writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
           steps.push(step);
           continue;
         }
         step.status = "error";
         step.error = preview((err as Error).message || "Échec du bloc.", secrets).replace(/^"|"$/g, "");
         // « Continuer malgré l'erreur » : the next blocks receive { error: { message } } and can branch on it. A write whose outcome is unknown never continues.
-        if (node.config?.onError === "continue" && !step.uncertain && node.kind === "action") {
+        if (node.config?.onError === "continue" && !step.uncertain && !step.sent && node.kind === "action") {
           step.ignored = true;
           results.set(nodeId, { error: { message: step.error } });
           step.output = "Erreur ignorée : le bloc suivant reçoit { error }.";
@@ -276,7 +279,8 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
         if (ctx.calls.n + items.length > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`);
         const reqs = items.map((item, i) => { try { return resolveRequest(op, item, ctx.named); } catch (e) { return fail(`Élément ${i + 1} : ${(e as Error).message}`); } });
         if (reqs.some(isWriteRequest) && opts.source !== "manual") {
-          if (writeApprovals.pendingCount(ownerId) + reqs.length > WRITE_APPROVAL.maxPending) fail(`${reqs.length} écritures à approuver dépasseraient la limite de ${WRITE_APPROVAL.maxPending} en attente : réponds d'abord aux écritures en attente.`);
+          if (writeApprovals.pendingCount(ownerId) - writeApprovals.freedBy(ownerId, ctx.draft.id, node.id, ctx.runId, reqs) + reqs.length > WRITE_APPROVAL.maxPending) fail(`${reqs.length} écritures à approuver dépasseraient la limite de ${WRITE_APPROVAL.maxPending} en attente : réponds d'abord aux écritures en attente.`);
+          ctx.calls.n += reqs.length; // held writes count toward the run's call cap; the resume keeps the total
           const held = reqs.map((r, seq) => writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source, seq }, r));
           throw new WriteHeld(held.map((h) => h.id), `${reqs.length} écritures vers ${new URL(reqs[0]!.url).host}`);
         }
@@ -286,7 +290,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
           const out = await sendRequest(ownerId, reqs[i]!, signal, opts.fetcher);
           secrets.push(...out.secrets);
           if (out.uncertain) step.uncertain = true;
-          if (out.failed) fail(`Élément ${i + 1}/${reqs.length} : ${out.failed}${i && isWriteRequest(reqs[i]!) ? ` (${i} déjà envoyé${i > 1 ? "s" : ""} : rien n'est rejoué)` : ""}`);
+          if (out.failed) { if (i) step.sent = i; fail(`Élément ${i + 1}/${reqs.length} : ${out.failed}${i && isWriteRequest(reqs[i]!) ? ` (${i} déjà envoyé${i > 1 ? "s" : ""} : rien n'est rejoué)` : ""}`); }
           outs.push(out.output);
         }
         step.output = `${outs.length} appel(s)`;
@@ -322,7 +326,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
 type Row = { id: string; draft_id: string; revision: number; source: RunSource; status: WorkflowRun["status"]; started_at: number; ended_at: number | null; steps: string; result: string | null; error: string; result_sha256: string | null };
 const toRun = (r: Row): WorkflowRun => ({ id: r.id, draftId: r.draft_id, revision: r.revision, source: r.source, status: r.status, startedAt: r.started_at, endedAt: r.ended_at ?? null, steps: JSON.parse(r.steps) as RunStep[], result: r.result, error: r.error, resultSha256: r.result_sha256 });
 export const workflowRuns = {
-  list: (ownerId: string, draftId: string, limit = 20): WorkflowRun[] => q.all<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ?", ownerId, draftId, Math.min(50, Math.max(1, limit))).map(toRun),
-  get: (ownerId: string, id: string): WorkflowRun | null => { const r = q.get<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, id); return r ? toRun(r) : null; },
+  list: (ownerId: string, draftId: string, limit = 20): WorkflowRun[] => { writeApprovals.reconcile(); return q.all<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND draft_id = ? ORDER BY started_at DESC LIMIT ?", ownerId, draftId, Math.min(50, Math.max(1, limit))).map(toRun); },
+  get: (ownerId: string, id: string): WorkflowRun | null => { writeApprovals.reconcile(); const r = q.get<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND id = ?", ownerId, id); return r ? toRun(r) : null; },
   byRoutineRun: (ownerId: string, routineRunId: string): WorkflowRun | null => { const r = q.get<Row>("SELECT * FROM workflow_runs WHERE owner_id = ? AND routine_run_id = ?", ownerId, routineRunId); return r ? toRun(r) : null; },
 };

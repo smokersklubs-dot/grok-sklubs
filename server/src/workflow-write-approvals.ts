@@ -32,7 +32,7 @@ export type WriteStatus = "pending" | "sending" | "done" | "failed" | "uncertain
 export interface WriteApproval { id: string; draftId: string; revision: number; nodeId: string; nodeLabel: string; runId: string | null; source: string; method: string; host: string; preview: string; status: WriteStatus; createdAt: number; expiresAt: number; decidedAt: number | null; outcome: string }
 export class WriteApprovalError extends Error { constructor(public status: number, m: string) { super(m); } }
 
-type Row = { id: string; draft_id: string; revision: number; node_id: string; node_label: string; run_id: string | null; source: string; method: string; host: string; preview: string; status: WriteStatus; created_at: number; expires_at: number; decided_at: number | null; outcome: string };
+type Row = { id: string; action_hash: string; draft_id: string; revision: number; node_id: string; node_label: string; run_id: string | null; source: string; method: string; host: string; preview: string; status: WriteStatus; created_at: number; expires_at: number; decided_at: number | null; outcome: string };
 const toApproval = (r: Row): WriteApproval => ({ id: r.id, draftId: r.draft_id, revision: r.revision, nodeId: r.node_id, nodeLabel: r.node_label, runId: r.run_id, source: r.source, method: r.method, host: r.host, preview: r.preview, status: r.status, createdAt: r.created_at, expiresAt: r.expires_at, decidedAt: r.decided_at, outcome: r.outcome });
 
 /** What was reserved when the server stopped is never replayed: its outcome is unknown. */
@@ -40,8 +40,22 @@ export function sweepWrites(): number {
   return Number(q.run("UPDATE workflow_write_approvals SET status = 'uncertain', decided_at = COALESCE(decided_at, ?), outcome = ? WHERE status = 'sending'", now(), "Le serveur s'est arrêté pendant l'envoi : " + UNCERTAIN_WRITE).changes);
 }
 sweepWrites();
+/** A run waiting on a block whose every write has an answer (an answer lost to a crash, a stopped server) is closed, never left « awaiting ». */
+function settleOrphans(): void {
+  try {
+    const rows = q.all<{ owner_id: string; run_id: string; node_id: string }>(`SELECT DISTINCT a.owner_id, a.run_id, a.node_id FROM workflow_write_approvals a
+      JOIN workflow_runs r ON r.owner_id = a.owner_id AND r.id = a.run_id AND r.status = 'awaiting_approval'
+      WHERE a.run_id IS NOT NULL AND a.status IN ('uncertain', 'failed', 'refused', 'expired')
+      AND NOT EXISTS (SELECT 1 FROM workflow_write_approvals b WHERE b.owner_id = a.owner_id AND b.run_id = a.run_id AND b.node_id = a.node_id AND b.status IN ('pending', 'sending'))`);
+    for (const d of rows) settleClosed(d.owner_id, d.run_id, d.node_id);
+    // A run left « running » by a crash during a resume (nothing drives it any more) stops here: its writes are never replayed.
+    q.run(`UPDATE workflow_runs SET status = 'error', ended_at = ?, error = ? WHERE status = 'running' AND started_at < ? AND id IN (SELECT run_id FROM workflow_write_approvals WHERE run_id IS NOT NULL)`,
+      now(), "L'exécution s'est interrompue après une approbation : rien n'est rejoué.", now() - 6 * 60_000);
+  } catch { /* the runs table is created by the runner module; nothing to settle before it exists */ }
+}
 /** A pending approval past its time expires; the run that waited for it is closed (nothing was sent, nothing continues). */
 function expireOld(): void {
+  settleOrphans();
   const due = q.all<{ owner_id: string; run_id: string | null; node_id: string }>("SELECT DISTINCT owner_id, run_id, node_id FROM workflow_write_approvals WHERE status = 'pending' AND expires_at <= ?", now());
   if (!due.length) return;
   q.run("UPDATE workflow_write_approvals SET status = 'expired', decided_at = ? WHERE status = 'pending' AND expires_at <= ?", now(), now());
@@ -63,13 +77,30 @@ function settleClosed(ownerId: string, runId: string, nodeId: string): void {
   const rows = group(ownerId, runId, nodeId);
   if (!rows.length || rows.some((r) => r.status === "pending" || r.status === "sending") || rows.every((r) => r.status === "done")) return;
   const bad = rows.find((r) => r.status !== "done")!;
-  const message = bad.status === "refused" ? "écriture refusée : la suite du workflow n'a pas été exécutée."
+  const sent = rows.filter((r) => r.status === "done").length;
+  const sentNote = sent ? ` ${sent} écriture${sent > 1 ? "s" : ""} déjà envoyée${sent > 1 ? "s" : ""} (jamais rejouée${sent > 1 ? "s" : ""}), les autres non ; ` : "";
+  const message = sent ? `${sentNote}la suite du workflow n'a pas été exécutée. ${bad.outcome}`
+    : bad.status === "refused" ? "écriture refusée : la suite du workflow n'a pas été exécutée."
     : bad.status === "expired" ? (bad.outcome.startsWith("Remplacée") ? bad.outcome : "approbation expirée : rien n'a été envoyé, la suite n'a pas été exécutée.")
     : bad.status === "uncertain" ? `${bad.outcome} La suite n'a pas été exécutée.`
     : `${bad.outcome} La suite n'a pas été exécutée.`;
-  closeRun(ownerId, runId, nodeId, message.slice(0, 400), bad.status === "uncertain");
+  closeRun(ownerId, runId, nodeId, message.slice(0, 400), rows.some((r) => r.status === "uncertain"));
+  purge(ownerId, runId, nodeId);
+}
+/** What was kept only to resume (answers, snapshot) is dropped once the block is settled. */
+function purge(ownerId: string, runId: string, nodeId: string): void {
+  q.run("UPDATE workflow_write_approvals SET result_enc = NULL, resume_enc = NULL WHERE owner_id = ? AND run_id = ? AND node_id = ? AND status NOT IN ('pending', 'sending')", ownerId, runId, nodeId);
 }
 
+/** The waiting writes that go with these ones: every waiting write of the same older run and block. */
+function replaceable(ownerId: string, older: Row[]): Row[] {
+  const out = new Map<string, Row>();
+  for (const o of older) {
+    out.set(o.id, o);
+    if (o.run_id) for (const x of q.all<Row>("SELECT * FROM workflow_write_approvals WHERE owner_id = ? AND run_id = ? AND node_id = ? AND status = 'pending'", ownerId, o.run_id, o.node_id)) out.set(x.id, x);
+  }
+  return [...out.values()];
+}
 const hashOf = (r: ResolvedRequest) => createHash("sha256").update(JSON.stringify([r.op.method, r.url, r.bodyText ?? null, r.op.credentialId, r.op.headers])).digest("hex");
 function previewOf(r: ResolvedRequest): string {
   const body = r.bodyText === undefined ? "" : "\n" + (r.bodyText.length > 1500 ? r.bodyText.slice(0, 1500) + "…" : r.bodyText);
@@ -77,20 +108,38 @@ function previewOf(r: ResolvedRequest): string {
 }
 
 export const writeApprovals = {
+  /** Expires what is overdue and closes the runs left waiting for nothing (called when runs or approvals are read). */
+  reconcile(): void { expireOld(); },
   /** How many writes of this account wait for an answer (a loop checks the room before holding any). */
   pendingCount(ownerId: string): number { expireOld(); return q.get<{ c: number }>("SELECT COUNT(*) AS c FROM workflow_write_approvals WHERE owner_id = ? AND status = 'pending'", ownerId)!.c; },
+  /** How many waiting writes would be freed if these requests replaced yesterday's identical ones (so a daily loop is not locked out by its own older run). */
+  freedBy(ownerId: string, draftId: string, nodeId: string, runId: string, reqs: ResolvedRequest[]): number {
+    expireOld();
+    const hashes = new Set(reqs.map(hashOf));
+    const older = q.all<Row>("SELECT * FROM workflow_write_approvals WHERE owner_id = ? AND draft_id = ? AND node_id = ? AND status = 'pending' AND COALESCE(run_id, '') <> ?", ownerId, draftId, nodeId, runId).filter((r) => hashes.has(r.action_hash));
+    return replaceable(ownerId, older).length;
+  },
+  /** The workflow was deleted: nothing it waits for may be sent any more, and its waiting runs stop. */
+  cancelForDraft(ownerId: string, draftId: string): void {
+    const rows = q.all<{ run_id: string | null; node_id: string }>("SELECT DISTINCT run_id, node_id FROM workflow_write_approvals WHERE owner_id = ? AND draft_id = ? AND status IN ('pending', 'sending')", ownerId, draftId);
+    q.run("UPDATE workflow_write_approvals SET status = 'refused', decided_at = ?, outcome = ? WHERE owner_id = ? AND draft_id = ? AND status = 'pending'", now(), "Annulée : le workflow a été supprimé, rien n'a été envoyé.", ownerId, draftId);
+    for (const r of rows) if (r.run_id) settleClosed(ownerId, r.run_id, r.node_id);
+    q.run("UPDATE workflow_write_approvals SET result_enc = NULL, resume_enc = NULL WHERE owner_id = ? AND draft_id = ? AND status NOT IN ('pending', 'sending')", ownerId, draftId);
+  },
   /** Holds the exact request (one pending approval per block and request: a repeated run reuses it). */
   hold(ownerId: string, at: { draftId: string; revision: number; nodeId: string; nodeLabel: string; runId: string; source: string; seq?: number }, req: ResolvedRequest): WriteApproval {
     expireOld();
     const hash = hashOf(req);
     // The same request waiting from an older run is replaced by this one (a daily workflow does not pile up identical cards); the older run is closed.
     const older = q.all<Row>("SELECT * FROM workflow_write_approvals WHERE owner_id = ? AND draft_id = ? AND node_id = ? AND action_hash = ? AND status = 'pending' AND COALESCE(run_id, '') <> ?", ownerId, at.draftId, at.nodeId, hash, at.runId);
-    for (const o of older) {
-      q.run("UPDATE workflow_write_approvals SET status = 'expired', decided_at = ?, outcome = ? WHERE id = ? AND status = 'pending'", now(), "Remplacée par une exécution plus récente : rien n'a été envoyé.", o.id);
-      if (o.run_id) settleClosed(ownerId, o.run_id, o.node_id);
-    }
-    const pending = q.get<{ c: number }>("SELECT COUNT(*) AS c FROM workflow_write_approvals WHERE owner_id = ? AND status = 'pending'", ownerId)!.c;
+    const freed = replaceable(ownerId, older);
+    const pending = q.get<{ c: number }>("SELECT COUNT(*) AS c FROM workflow_write_approvals WHERE owner_id = ? AND status = 'pending'", ownerId)!.c - freed.length;
     if (pending >= WRITE_APPROVAL.maxPending) throw new Error(`Trop d'écritures attendent ton approbation (${WRITE_APPROVAL.maxPending}) : réponds-y avant d'en créer d'autres.`);
+    // A replaced write takes its whole block with it (the other waiting writes of that older run), so a loop is never half sent.
+    if (freed.length) {
+      for (const f of freed) q.run("UPDATE workflow_write_approvals SET status = 'expired', decided_at = ?, outcome = ? WHERE id = ? AND status = 'pending'", now(), "Remplacée par une exécution plus récente : rien n'a été envoyé.", f.id);
+      for (const g of new Set(freed.filter((f) => f.run_id).map((f) => `${f.run_id}\u0000${f.node_id}`))) { const [rid, nid] = g.split("\u0000"); settleClosed(ownerId, rid!, nid!); }
+    }
     const id = newId("wwa");
     const seq = at.seq ?? 0;
     const host = new URL(req.url).host;
@@ -141,7 +190,7 @@ export const writeApprovals = {
       const code = (res.output as { status?: number | null })?.status;
       if (res.uncertain) { status = "uncertain"; outcome = res.failed ?? UNCERTAIN_WRITE; }
       else if (res.failed) { status = "failed"; outcome = `Échec : ${res.failed}`; }
-      else { status = "done"; outcome = `Envoyée : le service a répondu ${code ?? "?"}.`; resultEnc = seal(JSON.stringify(res.output)); }
+      else { status = "done"; outcome = `Envoyée : le service a répondu ${code ?? "?"}.`; resultEnc = seal(JSON.stringify({ output: res.output, secrets: res.secrets })); }
     } catch (e) {
       // The call itself did not run (unreadable request, missing key, refused address): nothing was sent.
       status = "failed"; outcome = `Échec avant l'envoi : ${(e as Error).message}`.slice(0, 400);
@@ -157,11 +206,28 @@ export const writeApprovals = {
 async function settle(ownerId: string, runId: string, nodeId: string, fetcher?: Parameters<typeof sendRequest>[3]): Promise<void> {
   const rows = group(ownerId, runId, nodeId);
   if (!rows.length || rows.some((r) => r.status === "pending" || r.status === "sending")) return;
-  if (!rows.every((r) => r.status === "done")) { settleClosed(ownerId, runId, nodeId); return; }
-  const snap = rows[0]!.resume_enc ? unseal(rows[0]!.resume_enc) : null;
-  if (!snap) { closeRun(ownerId, runId, nodeId, "l'état de l'exécution est introuvable : écriture envoyée, la suite n'a pas été exécutée."); return; }
-  const outputs = rows.map((r) => JSON.parse(unseal(r.result_enc ?? "") ?? "null"));
-  const { resumeAfterApproval } = await import("./workflow-runner.js");
-  try { await resumeAfterApproval(ownerId, runId, nodeId, JSON.parse(snap), outputs, fetcher); }
-  catch (e) { closeRun(ownerId, runId, nodeId, `écriture envoyée, mais la suite n'a pas pu reprendre (${(e as Error).message.slice(0, 200)}).`); }
+  try {
+    const snapText = rows[0]!.resume_enc ? unseal(rows[0]!.resume_enc) : null;
+    const snap = snapText ? JSON.parse(snapText) : null;
+    // « Continuer malgré l'erreur » on a write that certainly failed and of which nothing was sent: the graph goes on with { error }, like a manual run.
+    const failedOnly = rows.every((r) => r.status === "failed");
+    if (failedOnly && snap?.draft?.nodes?.find((n: { id: string }) => n.id === nodeId)?.config?.onError === "continue") {
+      const { resumeAfterApproval } = await import("./workflow-runner.js");
+      await resumeAfterApproval(ownerId, runId, nodeId, snap, [], [], fetcher, rows[0]!.outcome.replace(/^Échec : /, ""));
+      purge(ownerId, runId, nodeId);
+      return;
+    }
+    if (!rows.every((r) => r.status === "done")) { settleClosed(ownerId, runId, nodeId); return; }
+    if (!snap) { closeRun(ownerId, runId, nodeId, "l'état de l'exécution est introuvable : écriture envoyée, la suite n'a pas été exécutée."); purge(ownerId, runId, nodeId); return; }
+    const parsed = rows.map((r) => JSON.parse(unseal(r.result_enc ?? "") ?? "null") as { output?: unknown; secrets?: string[] } | null);
+    const outputs = parsed.map((p) => (p?.output ?? null) as never);
+    const secrets = parsed.flatMap((p) => p?.secrets ?? []);
+    const { resumeAfterApproval } = await import("./workflow-runner.js");
+    await resumeAfterApproval(ownerId, runId, nodeId, snap, outputs, secrets, fetcher);
+  } catch (e) {
+    const why = `écriture envoyée, mais la suite n'a pas pu reprendre (${(e as Error).message.slice(0, 200)}).`;
+    closeRun(ownerId, runId, nodeId, why);
+    q.run("UPDATE workflow_runs SET status = 'error', ended_at = ?, error = ? WHERE owner_id = ? AND id = ? AND status = 'running'", now(), why, ownerId, runId);
+  }
+  purge(ownerId, runId, nodeId);
 }
