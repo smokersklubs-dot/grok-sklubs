@@ -185,7 +185,7 @@ export async function sendRequest(ownerId: string, resolved: ResolvedRequest, si
     if (!cred) bad("la clé enregistrée a disparu ou ne peut pas être ouverte.");
     if (new URL(url).hostname.toLowerCase() !== cred!.host) bad(`la clé enregistrée sert pour ${cred!.host}, pas pour cette adresse.`);
     headers.set(cred!.header, cred!.value);
-    secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "");
+    secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "", ...(cred!.also ?? []));
   }
   if (body !== undefined) headers.set("content-type", "application/json");
 

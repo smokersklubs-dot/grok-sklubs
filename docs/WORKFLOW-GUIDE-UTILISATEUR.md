@@ -49,6 +49,7 @@ Un calcul impossible (texte non numérique, division par zéro, date invalide, c
 ## 5. Appeler un service
 
 - Une **clé** enregistrée (chiffrée, liée à un site) est envoyée seulement à son site, jamais affichée dans l'historique.
+  - Pour une authentification **Basic**, mets le préfixe `Basic` et la clé `utilisateur:mot de passe` : elle est encodée pour toi. Un jeton déjà encodé (sans `:`) est envoyé tel quel.
 - **Pour chaque élément** (appel à un service) : un appel par élément de la liste reçue, 20 au plus, 100 appels par exécution.
 - **En cas d'erreur : continuer** : le bloc suivant reçoit `{ error }` et peut le tester avec une condition. Une écriture dont le résultat est **incertain** arrête toujours le workflow.
 
@@ -72,7 +73,7 @@ Dans le panneau « Routine » du Studio, choisis un agent et un départ : **à h
 
 ## 9. Limites connues
 
-- Pas de sous-workflows, pas de bloc « attendre », pas d'OAuth2 ni d'authentification Basic pour les clés.
+- Pas de sous-workflows, pas de bloc « attendre », pas d'OAuth2 (jeton, en-tête personnalisé et Basic sont possibles).
 - « Pour chaque élément » ne s'applique qu'à l'appel de service.
 - Pas de port « erreur » dessiné sur un bloc : utilise « continuer malgré l'erreur » puis une condition.
 - Les blocs « agent » et « validation humaine » ne s'exécutent pas ici : ils passent par un chantier.

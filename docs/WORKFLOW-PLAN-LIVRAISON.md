@@ -32,7 +32,7 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 | B7 | **Sous-workflows** | B5 | Appel avec entrée/sortie, profondeur ≤ 3, pas de cycle |
 | B8 | **Texte, date, nombres en ligne** (mini-langage fermé) — ✅ moteur + éditeur Studio (`transform`), tests ; ✅ vérifié dans Chromium (éditeur, épinglage, exécution) | — | Fonctions fixes (majuscules, remplacer, découper, date +/−, arrondi) ; pas de code évalué ; tests de bornes |
 | B9 | **Exécutions** : filtres, épingler des données, exécuter une étape — ✅ données épinglées (moteur + Studio, manuel seulement, 3 tests) ; ✅ filtres de l'historique (résultat, départ ; vérifié dans Chromium) ; ⬜ exécuter une seule étape ; ✅ vérifié dans Chromium (éditeur, épinglage, exécution) | — | Chromium |
-| B10 | **Authentifications HTTP** : Basic, clé en paramètre, OAuth2 🔒 | — | Stockage de jetons chiffré, rafraîchissement, test avec faux serveur OAuth |
+| B10 | **Authentifications HTTP** : Basic ✅ (tests, local), clé en paramètre ⬜, OAuth2 🔒 ⬜ | — | Stockage de jetons chiffré, rafraîchissement, test avec faux serveur OAuth |
 | B11 | Import / export, étiquettes, notes, désactiver un bloc | — | Tests aller-retour |
 | B12 | Catalogue de modèles (≥ 20) qualifiés un par un | B1, A8, A10 | Chaque modèle exécuté avec des faux services |
 

@@ -178,4 +178,19 @@ test("the approval preview shows the headers and the saved key's name, never a s
   assert.ok(!a!.preview.includes("sk_live_zzzzzzzzzzzz9999") && !a!.preview.includes("sk_live_abcdef123456"), "no secret value in the preview");
 });
 
+test("Basic auth: « utilisateur:mot de passe » is encoded for the service and every form of it stays masked", async () => {
+  const cred = workflowCredentials.create(owner.id, { name: "Basic", host: "api.example.test", prefix: "Basic", secret: "ana:Tr0ub4dor&3" });
+  const sent: Headers[] = [];
+  const fetcher = (async (_u: string | URL, init?: RequestInit) => { sent.push(new Headers(init?.headers)); return new Response(JSON.stringify({ echo: "ana:Tr0ub4dor&3", b64: Buffer.from("ana:Tr0ub4dor&3").toString("base64") }), { status: 200, headers: { "content-type": "application/json" } }); }) as never;
+  const d = wf([trig({ a: 1 }), { id: "w", kind: "action", label: "Appel", config: { operation: { kind: "http", method: "GET", url: "https://api.example.test/me", retries: 0, credentialId: cred.id } } }, rep], [["t", "w"], ["w", "r"]]);
+  const run = await runWorkflow(d, owner.id, { source: "manual", revision: 1, fetcher });
+  assert.equal(run.status, "ok", run.error);
+  assert.equal(sent[0]!.get("authorization"), "Basic " + Buffer.from("ana:Tr0ub4dor&3").toString("base64"));
+  const all = JSON.stringify(run);
+  assert.ok(!all.includes("Tr0ub4dor") && !all.includes(Buffer.from("ana:Tr0ub4dor&3").toString("base64")), "neither the password nor its encoded form shows");
+  // A token pasted already encoded (no « : ») is sent unchanged.
+  const pre = workflowCredentials.create(owner.id, { name: "Basic déjà encodé", host: "api.example.test", prefix: "Basic", secret: "YW5hOnNlY3JldA==" });
+  assert.equal(workflowCredentials.secret(owner.id, pre.id)!.value, "Basic YW5hOnNlY3JldA==");
+});
+
 test("close the fixture server", () => { server.close(); server.closeAllConnections?.(); });
