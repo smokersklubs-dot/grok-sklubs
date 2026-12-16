@@ -5,6 +5,8 @@
  *  - GET  /workflow-runs/:id            one run;
  *  - GET/POST/DELETE /workflow-credentials  saved keys for the « Appel à un service » block (the secret is accepted on
  *    creation and never returned);
+ *  - GET  /workflow-approvals[?status=pending]   external writes held for the owner (unattended runs never write on their own);
+ *  - POST /workflow-approvals/:id/decision {decision:"approve"|"refuse"}   approve = that exact request is sent once;
  *  - GET  /workflow-templates           ready-made workflows; POST /workflow-templates/use {template} copies one into a new draft.
  */
 import type { Context, Hono } from "hono";
@@ -13,8 +15,10 @@ import type { UserRecord } from "./store.js";
 import { newId } from "./store.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { workflowCredentials, WorkflowCredentialError } from "./workflow-credentials.js";
-import { checkRunnable, runWorkflow, workflowRuns } from "./workflow-runner.js";
+import { evaluateWorkflowData } from "./workflow-data.js";
+import { checkRunnableFor, LOCAL_OPS, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
+import { writeApprovals, WriteApprovalError, type WriteStatus } from "./workflow-write-approvals.js";
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
@@ -33,11 +37,25 @@ async function json(c: Context<E>, max = 100_000): Promise<Record<string, unknow
   return data as Record<string, unknown>;
 }
 function failure(c: Context<E>, e: unknown) {
+  if (e instanceof WriteApprovalError) return c.json({ error: e.message }, e.status as 404 | 409);
   if (e instanceof WorkflowStorageError || e instanceof WorkflowCredentialError) return c.json({ error: e.message }, e.status);
   throw e;
 }
 
+const WRITE_STATUS = new Set(["pending", "sending", "done", "failed", "uncertain", "refused", "expired"]);
 export function registerWorkflowRunRoutes(api: Hono<E>) {
+  api.get("/workflow-approvals", (c) => {
+    const status = c.req.query("status");
+    if (status !== undefined && !WRITE_STATUS.has(status)) return c.json({ error: "Statut inconnu." }, 400);
+    return c.json({ approvals: writeApprovals.list(c.get("user").id, status as WriteStatus | undefined) });
+  });
+  api.post("/workflow-approvals/:id/decision", async (c) => {
+    try {
+      const body = await json(c, 2_000);
+      if (body.decision !== "approve" && body.decision !== "refuse") throw new WorkflowStorageError(400, "Réponds « approve » ou « refuse ».");
+      return c.json({ approval: await writeApprovals.decide(c.get("user").id, c.req.param("id"), body.decision) });
+    } catch (e) { return failure(c, e); }
+  });
   api.post("/workflow-drafts/:id/run", async (c) => {
     const ownerId = c.get("user").id;
     try {
@@ -46,13 +64,30 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
       if (!item) throw new WorkflowStorageError(404, "Workflow introuvable.");
       if (body.expectedRevision !== undefined && body.expectedRevision !== item.revision)
         throw new WorkflowStorageError(409, "Le workflow a changé depuis ton dernier enregistrement : recharge-le avant de l'exécuter.");
-      try { checkRunnable(item.draft); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
+      try { checkRunnableFor(item.draft, ownerId); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
       if (running.has(ownerId)) return c.json({ error: "Une exécution est déjà en cours : attends qu'elle se termine." }, 409);
       running.add(ownerId);
       try {
         const run = await runWorkflow(item.draft, ownerId, { source: "manual", revision: item.revision, ...(body.input !== undefined ? { input: body.input } : {}) });
         return c.json({ run });
       } finally { running.delete(ownerId); }
+    } catch (e) { return failure(c, e); }
+  });
+  /** Live preview of a local data block on a sample (the previous step's last output). Pure computation: no run is stored, nothing is sent, no connector or model is touched. */
+  api.post("/workflow-ops/preview", async (c) => {
+    try {
+      const body = await json(c, 200_000);
+      const op = body.operation;
+      if (!op || typeof op !== "object" || Array.isArray(op) || !LOCAL_OPS.includes(String((op as Record<string, unknown>).kind)))
+        return c.json({ ok: false, error: "Opération inconnue." });
+      try {
+        const value = evaluateWorkflowData(body.sample === undefined ? null : body.sample, op);
+        const text = JSON.stringify(value);
+        if (Buffer.byteLength(text) > 100_000) return c.json({ ok: false, error: "Résultat trop long pour l'aperçu (il sera complet à l'exécution)." });
+        return c.json({ ok: true, value });
+      } catch {
+        return c.json({ ok: false, error: "Cette opération ne s'applique pas à cet échantillon : champ absent, liste attendue ou paramètre incomplet." });
+      }
     } catch (e) { return failure(c, e); }
   });
   api.get("/workflow-drafts/:id/runs", (c) => {

@@ -10,7 +10,7 @@
 /* Top bar: the film's name, save state, save and export. */
 .studio-topbar {
   display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; min-height: 3.1rem; padding: .35rem .6rem .35rem .9rem;
-  border-bottom: 1px solid var(--studio-line); background: linear-gradient(#1a2027, var(--studio-surface));
+  border-bottom: 1px solid var(--studio-line); background: var(--studio-surface);
 }
 .studio-topbar-title { flex: 0 1 auto; min-width: 0; max-width: 34ch; margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-topbar .studio-save-state { margin-inline-end: auto; }
@@ -47,7 +47,7 @@
 .studio-split::before { content: ""; position: absolute; background: var(--studio-line); transition: background-color .15s ease; }
 .studio-split.is-vertical::before { top: 0; bottom: 0; left: 3px; width: 1px; }
 .studio-split.is-horizontal::before { left: 0; right: 0; top: 3px; height: 1px; }
-.studio-split i { position: relative; border-radius: 2px; background: #4a5562; transition: background-color .15s ease; }
+.studio-split i { position: relative; border-radius: 2px; background: #46434c; transition: background-color .15s ease; }
 .studio-split.is-vertical i { width: 3px; height: 2.25rem; }
 .studio-split.is-horizontal i { width: 2.25rem; height: 3px; }
 .studio-split:hover::before, .studio-split.is-dragging::before, .studio-split:focus-visible::before { background: var(--studio-accent); }
@@ -62,7 +62,7 @@
 .studio-guides { position: absolute; inset: 0; pointer-events: none; }
 .studio-guides i { position: absolute; border: 1px dashed rgba(255, 255, 255, .5); border-radius: 2px; }
 .studio-guides .is-action { inset: 5%; }
-.studio-guides .is-title { inset: 10%; border-color: rgba(133, 214, 165, .65); }
+.studio-guides .is-title { inset: 10%; border-color: rgba(var(--studio-accent-rgb, 156, 196, 240), .65); }
 .studio-guides .is-cross { left: 50%; top: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem 0 0 -.75rem; border: 0;
   background: linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .7)) center / 1px 100% no-repeat, linear-gradient(rgba(255, 255, 255, .7), rgba(255, 255, 255, .7)) center / 100% 1px no-repeat; }
 
@@ -80,11 +80,11 @@
   position: relative; display: grid; gap: .3rem; padding: .3rem; border: 1px solid var(--studio-line); border-radius: .6rem; background: var(--studio-bg);
   cursor: grab; transition: border-color .15s ease, transform .15s ease, background-color .15s ease;
 }
-.studio-bin-item:hover { border-color: #4a5562; background: #151a20; }
+.studio-bin-item:hover { border-color: #46434c; background: #151a20; }
 .studio-bin-item:active { cursor: grabbing; transform: scale(.98); }
-.studio-bin-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: .4rem; background: #0b0e12; color: var(--studio-muted); }
+.studio-bin-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: .4rem; background: #0e0d10; color: var(--studio-muted); }
 .studio-bin-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.studio-bin-thumb.is-sound { background: linear-gradient(135deg, #163f39, #0f2a27); color: #8fe0cf; }
+.studio-bin-thumb.is-sound { background: #1c2742; color: #9cc4f0; }
 .studio-bin-badge { position: absolute; left: .25rem; bottom: .25rem; display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; }
 .studio-bin-name { font-size: .7rem; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-bin-add {
@@ -96,12 +96,12 @@
 
 /* Timeline: tool groups, track headers, clip pictures, markers, selection box and the cutter. */
 .studio-tool-sep { width: 1px; height: 1.5rem; background: var(--studio-line); }
-.studio-tool[aria-checked="true"] { color: var(--studio-accent); background: rgba(133, 214, 165, .12); border-color: rgba(133, 214, 165, .35); }
+.studio-tool[aria-checked="true"] { color: var(--studio-accent); background: rgba(var(--studio-accent-rgb, 156, 196, 240), .12); border-color: rgba(var(--studio-accent-rgb, 156, 196, 240), .35); }
 .studio-zoom { align-items: center; }
 .studio-zoom-range { width: 7rem; accent-color: var(--studio-accent); }
 .studio-timeline-grid { grid-template-columns: auto minmax(0, 1fr); }
 .studio-lane-labels { width: 9.75rem; }
-.studio-lane-labels > .studio-lane-label { display: flex; align-items: center; gap: .25rem; height: 2.6rem; padding: 0 .3rem 0 .5rem; border-bottom: 1px solid #252c35; }
+.studio-lane-labels > .studio-lane-label { display: flex; align-items: center; gap: .25rem; height: 2.6rem; padding: 0 .3rem 0 .5rem; border-bottom: 1px solid #28262c; }
 .studio-lane-labels > .studio-lane-label::before { flex: none; }
 .studio-lane-name { flex: 1; min-width: 0; color: var(--studio-muted); font-size: .72rem; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-track-btns { display: flex; gap: .1rem; }
@@ -112,7 +112,7 @@
 .studio-lane { height: 2.6rem; }
 .studio-lane.is-locked { background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 6px, transparent 6px 12px); }
 .studio-lane.is-locked .studio-seg-body { cursor: not-allowed; filter: saturate(.5); }
-.studio-lane-label.is-locked .studio-lane-name { color: #7d8792; }
+.studio-lane-label.is-locked .studio-lane-name { color: #9e98a4; }
 .studio-seg.is-off .studio-seg-body { opacity: .45; background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .35) 0 5px, transparent 5px 10px); }
 .studio-seg-body { isolation: isolate; }
 .studio-seg-text { position: relative; z-index: 1; }
@@ -126,10 +126,10 @@
 .studio-marker { position: absolute; bottom: 0; width: .7rem; height: .8rem; margin-left: -.35rem; background: #8ab9ea; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); pointer-events: none; }
 .studio-marker-name { width: 8.5rem; }
 .studio-marker-color { width: 1.6rem; height: 1.6rem; padding: 0; border: 1px solid var(--studio-line, rgba(255,255,255,.25)); border-radius: .3rem; background: none; cursor: pointer; }
-.studio-box { position: absolute; z-index: 6; border: 1px solid var(--studio-accent); background: rgba(133, 214, 165, .1); border-radius: 2px; pointer-events: none; }
+.studio-box { position: absolute; z-index: 6; border: 1px solid var(--studio-accent); background: rgba(var(--studio-accent-rgb, 156, 196, 240), .1); border-radius: 2px; pointer-events: none; }
 .studio-razor-guide { position: absolute; top: 0; bottom: 0; width: 1px; z-index: 5; background: #f48b9b; box-shadow: 0 0 6px rgba(255, 107, 138, .7); pointer-events: none; }
 .studio-timeline.is-razor .studio-seg-body { cursor: crosshair; }
-.studio-lane-drop { display: flex; align-items: center; justify-content: center; color: #7d8792; font-size: .72rem; border-style: dashed; }
+.studio-lane-drop { display: flex; align-items: center; justify-content: center; color: #9e98a4; font-size: .72rem; border-style: dashed; }
 .studio-timeline-content.is-drop { outline: 2px dashed var(--studio-accent); outline-offset: -2px; }
 
 /* Keyframes (layer animation). */
@@ -156,7 +156,7 @@
 
 /* FIN03 — Premium X-Field, original Higgsfield assets and native film editor.
    A deliberately dark grading surface in either app theme; match the shared
-   obsidian palette, keep clip hues and the mint playhead meaningful. */
+   obsidian palette, keep clip hues and the light playhead meaningful. */
 .studio-room.studio-workspace {
   --studio-ink: #f5f1ec;
   --studio-muted: #bab4bf;
@@ -164,7 +164,8 @@
   --studio-surface: #1a191d;
   --studio-raise: #232127;
   --studio-line: #46434c;
-  --studio-accent: var(--bot-menthe);
+  --studio-accent: #9cc4f0;
+  --studio-accent-rgb: 156, 196, 240;
   color: var(--studio-ink);
   color-scheme: dark;
 }
@@ -182,7 +183,7 @@
   border-radius: var(--r-md);
 }
 .studio-room .studio-bin-item:hover, .studio-room .btn:not(.btn-primary):hover { background: var(--studio-raise); border-color: var(--studio-line); }
-.studio-room .studio-ruler { background: linear-gradient(var(--studio-raise),var(--studio-surface)); }
+.studio-room .studio-ruler { background: var(--studio-surface); }
 .studio-room .studio-lane:not(.is-locked) { background-image: linear-gradient(90deg,var(--studio-line) 1px,transparent 1px); }
 .studio-room .studio-lane, .studio-room .studio-lane-labels > span { border-block-end-color: var(--studio-line); }
 .studio-room .studio-playhead { box-shadow: 0 0 7px color-mix(in srgb,var(--studio-accent) 42%,transparent); }
@@ -208,3 +209,17 @@
   .studio-room :is(.studio-bin-item,.studio-chip,.studio-tool,.studio-bin-add) { transition:none; }
   .studio-room :is(.studio-bin-item,.studio-chip):active { transform:none; }
 }
+
+/* Gesture feedback (Gestes sur la timeline): the item lifts, its former place stays dashed, a blue line shows what it
+   snapped to, a tip gives the gap or the new length, the cut under a dragged transition lights up, the cutter's line
+   says where it cuts. Nothing here takes pointer events. */
+.studio-seg.is-dragging { z-index: 3; }
+.studio-seg.is-dragging .studio-seg-body { border-color: #f5f1ec; box-shadow: 0 0 0 1px #f5f1ec, 0 10px 24px rgba(0, 0, 0, .6); transform: translateY(-3px); }
+.studio-seg-origin { position: absolute; top: .2rem; bottom: .2rem; z-index: 1; box-sizing: border-box; border: 1.5px dashed #46434c; border-radius: .4rem; pointer-events: none; }
+.studio-snap-line { position: absolute; top: 0; bottom: 0; z-index: 5; width: 2px; margin-left: -1px; background: #9cc4f0; pointer-events: none; }
+.studio-snap-line > span, .studio-drag-tip { position: absolute; z-index: 6; white-space: nowrap; padding: .15rem .45rem; border-radius: 5px; font: 600 .68rem/1.3 ui-monospace, monospace; font-variant-numeric: tabular-nums; pointer-events: none; }
+.studio-snap-line > span { top: .15rem; left: .35rem; background: #9cc4f0; color: #1e1c22; }
+.studio-drag-tip { top: 1.9rem; transform: translateX(-50%); background: #f2eeea; color: #1e1c22; }
+.studio-razor-guide .studio-drag-tip.is-razor { top: auto; bottom: .4rem; left: .4rem; transform: none; }
+.studio-junction { position: absolute; top: .1rem; bottom: .1rem; z-index: 4; width: .9rem; margin-left: -.45rem; border: 2px solid #9cc4f0; border-radius: .4rem; background: rgba(156, 196, 240, .28); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .studio-seg-body { transition: transform .12s ease, box-shadow .12s ease; } }

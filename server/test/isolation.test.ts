@@ -202,6 +202,10 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   assert.equal(ran.status,200,ran.text);assert.equal(ran.json.run.status,"ok");ids.workflowRun=ran.json.run.id;
   const key=await A("POST","/workflow-credentials",{name:"ALPHASECRET key",host:"api.alpha.example",secret:"ALPHASECRET-token"});
   assert.equal(key.status,201,key.text);ids.workflowKey=key.json.credential.id;
+  // A held external write of A (nothing is sent): B must never see or answer it.
+  const {writeApprovals}=await import("../src/workflow-write-approvals.js");
+  ids.writeApproval=writeApprovals.hold(userA,{draftId:"a_runnable",revision:1,nodeId:"start",nodeLabel:"ALPHASECRET send",runId:ids.workflowRun,source:"schedule"},{op:{kind:"http",method:"POST",url:"https://api.alpha.example/ALPHASECRET",headers:{},body:{mode:"none"},credentialId:null,timeoutMs:15000,retries:0,retryDelayMs:1000,continueOnFail:false},url:"https://api.alpha.example/ALPHASECRET",bodyText:undefined}).id;
+  BODY["POST /workflow-approvals/:id/decision"]={decision:"refuse"};
   // FIN03: real owner A fixtures for Social and Design; no external calls.
   const {social}=await import("../src/social-service.js");
   const {designs,proposals:designProposals}=await import("../src/design-store.js");
@@ -364,7 +368,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
     // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
     "alerts:aid": "ta_alpha",
-    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "tool-results:receipt": ids.receipt,
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "workflow-approvals:id": ids.writeApproval, "tool-results:receipt": ids.receipt,
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
 import { Icon } from "./Icon";
+import { StudioExportDialog } from "./StudioExportDialog";
+import type { Story } from "../lib/studioStory";
 
 type Export = {
   id: string;
@@ -24,6 +26,12 @@ export function StudioMp4({
   warnings,
   onReview,
   phone,
+  story,
+  editable = false,
+  onChange,
+  onSeek,
+  dialogOpen,
+  onDialog,
 }: {
   bot: string;
   name: string;
@@ -36,7 +44,17 @@ export function StudioMp4({
   onReview?: () => void;
   /** On a phone the top bar is narrow: while the film is made, its one button stops the export. */
   phone?: boolean;
+  /** The film, to show the export window (destination, options, points to review); without it the button exports at once. */
+  story?: Story;
+  editable?: boolean;
+  onChange?: (story: Story) => void;
+  onSeek?: (time: number) => void;
+  /** Whether the export window is open, kept by the editor so that it stays open when a save remounts this button. */
+  dialogOpen?: boolean;
+  onDialog?: (open: boolean) => void;
 }) {
+  const [ownDialog, setOwnDialog] = useState(false);
+  const dialog = dialogOpen ?? ownDialog, setDialog = onDialog ?? setOwnDialog;
   const [pending, setPending] = useState(0);
   const [choice, setVoice] = useState<boolean | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -100,6 +118,11 @@ export function StudioMp4({
     }
   };
   const busy = requesting || job?.state === "working" || job?.state === "queued";
+  // The status card: shown while this session's export renders, then once when it is ready (not for older exports).
+  const watched = useRef(false);
+  const [hidden, setHidden] = useState("");
+  if (job && (job.state === "working" || job.state === "queued")) watched.current = true;
+  const target = story?.platform ? tr(`studio.platform.${story.platform}`) : tr("studio.exportDialog.file");
   const cancel = async () => {
     if (!job) return;
     try { setJob(await api<Export>("POST", base + "/" + encodeURIComponent(job.id) + "/cancel")); } catch (e) { setError(errText(e)); }
@@ -153,7 +176,7 @@ export function StudioMp4({
       ) : (
         <button type="button" className={dirty ? "btn btn-small" : "btn btn-small btn-primary"}
           title={dirty ? tr("studio.saveTimelineExportVersion") : undefined}
-          disabled={dirty || busy} onClick={() => void start()}>
+          disabled={(dirty && !story) || busy} onClick={() => { if (story) setDialog(true); else void start(); }}>
           {job?.state === "queued"
             ? tr("studio.queued")
             : busy
@@ -165,6 +188,25 @@ export function StudioMp4({
       )}
       {!phone && job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>
         {tr("studio.job.cancel")}</button>}
+      {dialog && story && <StudioExportDialog bot={bot} story={story} editable={editable} saving={dirty} canNarrate={canNarrate} narrate={voice}
+        onNarrate={on => { setVoice(on); setJob(null); setError(""); }} onChange={next => onChange?.(next)} onSeek={time => onSeek?.(time)}
+        onExport={() => { setDialog(false); void start(true); }} onClose={() => setDialog(false)} />}
+      {!phone && job && (job.state === "working" || job.state === "queued") && <aside className="studio-export-status" role="status" aria-live="polite">
+        <strong>{tr(job.state === "queued" ? "studio.exportStatus.queued" : "studio.exportStatus.working")} · {target}</strong>
+        <span className="studio-export-bar" aria-hidden="true"><i /></span>
+        <small>{tr("studio.exportStatus.keepEditing")}</small>
+        <button type="button" className="btn btn-small" onClick={() => void cancel()}>{tr("studio.exportStatus.stop")}</button>
+      </aside>}
+      {!phone && watched.current && job?.state === "ready" && job.file && !dirty && hidden !== job.id && <aside className="studio-export-status is-done" role="status" aria-live="polite">
+        <strong><Icon name="check" size={15} /> {tr("studio.exportStatus.done")}</strong>
+        <small className="studio-export-file">{job.file.name}</small>
+        <div className="studio-export-status-actions">
+          <button type="button" className="btn btn-small" onClick={() => setPlaying(true)}><Icon name="play" size={14} /> {tr("studio.export.play")}</button>
+          <a className="btn btn-small btn-primary" download
+            href={"/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)}>{tr("studio.downloadMp")}</a>
+          <button type="button" className="btn btn-small" onClick={() => setHidden(job.id)}>{tr("studio.exportStatus.close")}</button>
+        </div>
+      </aside>}
       {pending > 0 && !busy && <div className="studio-export-check" role="status">
         <span>{tr("studio.quality.beforeExport", { count: pending })}</span>
         <button type="button" className="btn btn-small" onClick={() => { setPending(0); onReview?.(); }}>{tr("studio.quality.review")}</button>
