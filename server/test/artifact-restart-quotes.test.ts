@@ -16,6 +16,10 @@ const origin = "https://bots.example.test";
 const phase = process.env.ART_RESTART_PHASE;
 
 async function runPhase() {
+  // Each phase works only in the temporary folder the test gave it, never in the repository's database.
+  const dataDir = process.env.ART_RESTART_DATA_DIR;
+  if (!dataDir || !path.resolve(dataDir).startsWith(path.resolve(tmpdir()) + path.sep)) throw new Error("ART_RESTART_DATA_DIR must be a temporary folder");
+  process.env.DATA_DIR = dataDir;
   process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
   process.env.NO_SCHEDULER = "1";
   process.env.COMPUTER = "browser";
@@ -82,7 +86,7 @@ else test("ART-03: a quote app's saved data survives a server restart, stays pri
   const self = fileURLToPath(import.meta.url);
   const run = (p: string, extra: Record<string, string> = {}) => {
     const stdout = execFileSync(process.execPath, ["--import", "tsx", self], {
-      cwd: path.dirname(path.dirname(self)), env: { ...process.env, DATA_DIR: dataDir, ART_RESTART_PHASE: p, ...extra }, encoding: "utf8", timeout: 110_000,
+      cwd: path.dirname(path.dirname(self)), env: { ...process.env, ART_RESTART_DATA_DIR: dataDir, ART_RESTART_PHASE: p, ...extra }, encoding: "utf8", timeout: 110_000,
     });
     const line = stdout.split("\n").reverse().find((l) => l.startsWith("RESULT "));
     assert.ok(line, `no result from phase ${p}: ${stdout.slice(-500)}`);
