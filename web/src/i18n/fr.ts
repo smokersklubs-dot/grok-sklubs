@@ -2,6 +2,15 @@ import type { Dict } from "./en";
 
 /** Textes français (tutoiement). Le type `Dict` impose exactement les mêmes clés que en.ts. */
 export const fr: Dict = {
+  "appMode.untitled": "Application Sklubot",
+  "appMode.signIn": "Connecte-toi à Sklubot pour ouvrir cette application.",
+  "appMode.openSklubot": "Ouvrir Sklubot",
+  "appMode.missing": "Cette application n’est pas disponible avec ce compte, ou elle a été supprimée.",
+  "appMode.openAlone": "Ouvrir comme application",
+  "appMode.install": "Installer comme application",
+  "appMode.installFailed": "L’application n’a pas pu être installée sur cet ordinateur.",
+  "appMode.openInstalled": "Ouvrir l’application",
+  "appMode.uninstall": "Désinstaller",
   "atelier.title": "Atelier",
   "atelier.tabs": "Vues de l’atelier",
   "atelier.tab.preview": "Aperçu",
