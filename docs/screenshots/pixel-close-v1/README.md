@@ -177,3 +177,18 @@ Demande du propriétaire : avoir des courbes dès maintenant.
   `v3/proposition-07-conversations.png`.
 - Tests : chat-ui, chat-navigation-reliability, touch-targets, contrast, palette, destinations 40/40 ; typecheck 0 erreur ;
   palette sans couleur hors palette ; taille 2/2.
+- `check:responsive` (après la septième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+
+## Huitième passe — Automatisations : aperçu du parcours et dernières exécutions
+
+- **Aperçu du parcours** (au-dessus de la carte de l'éditeur) : les blocs du workflow ouvert lus de gauche à droite à
+  partir du déclencheur en suivant les liens, avec leur type (déclencheur, action, validation humaine…), 6 au plus puis « +N ».
+- **Dernières exécutions** (colonne de gauche, sous « Mes brouillons ») : les exécutions des workflows du compte (journal
+  existant de chaque workflow, `GET /workflow-drafts/:id/runs`), les plus récentes d'abord, avec leur statut et leur heure ;
+  un clic ouvre le workflow.
+- L'éditeur de carte réel est conservé ; rien n'est exécuté ni inventé pour afficher ces deux blocs.
+- Vérifié dans le navigateur : workflow réel créé (déclencheur → traitement des données → rapport), enregistré, exécuté
+  (« Réussie »), visible dans les deux blocs après rechargement. Un workflow avec « Validation humaine » ne produit pas
+  d'exécution directe (règle existante : il passe par un chantier). Capture : `v3/proposition-10-workflows-apercu.png`.
+- Tests : destinations, native-destinations, rich-response-advanced-forms, workflow-observation, touch-targets, contrast,
+  palette 35/35 ; typecheck 0 erreur ; palette sans couleur hors palette ; taille 2/2.
