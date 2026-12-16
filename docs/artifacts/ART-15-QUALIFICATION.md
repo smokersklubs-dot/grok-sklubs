@@ -1,8 +1,8 @@
 # ART-15 — Qualification de l'atelier Artifacts
 
-État au 16 décembre 2026, mis à jour sur `main` (`1b18aacf`).
-Dans `main` : ART-01 à ART-07, ART-08 (#276), ART-09 (#288), ART-10 (#277) et ce scénario ART-15 (#295).
-**Pas encore dans `main`** : ART-12 (#287), ART-13 (#289) et ART-14 (#292). Leurs branches sont à jour avec `main` et attendent leur CI. Tant qu'elles ne sont pas fusionnées, ce document ne les compte pas comme livrées.
+État au 16 décembre 2026, mis à jour sur `main` (`b48393ab`).
+Dans `main` : ART-01 à ART-07, ART-08 (#276), ART-09 (#288), ART-10 (#277), ART-12 (#287), ART-13 (#289) et ce scénario ART-15 (#295).
+**Pas encore dans `main`** : ART-14 (#292, applications autonomes), à jour avec `main` et en attente de CI. Tant qu'elle n'est pas fusionnée, ce document ne la compte pas comme livrée.
 
 Légende des statuts :
 - **prouvé par test automatique** : un test du dépôt le vérifie, et il a été exécuté et réussi pour ce document. Ce n'est pas une réception commerciale.
@@ -58,9 +58,9 @@ Le dépôt ne donne pas l'intitulé exact de chaque exigence ART-05 à ART-07 du
 | ART-09 — Accès système (fichiers, presse-papiers, notifications) | prouvé par test automatique (navigateur headless) ; **non qualifié sur appareil réel** | PR #288 fusionnée. `web/scripts/artifact-bridge.test.mjs`, `server/test/artifact-sdk-browser.test.ts` (Chromium réel, chaque appel passe par l'accord de la personne). Le vrai centre de notifications d'un système n'existe pas en headless. Voir `ART-09-CAPACITES-SYSTEME.md`. |
 | ART-10 — Enregistrements structurés | prouvé par test automatique | `artifact-records.test.ts`, `art15-acceptance-quotes.test.ts` |
 | ART-11 — Mises à jour | **partiel** | Prouvés : une modification crée une nouvelle version, et restaurer le code garde les données (`artifact-restore-keeps-data.test.ts`, `art15-acceptance-quotes.test.ts`). Codé, non qualifié sur appareil : une application installée ouvre toujours la dernière version. Il n'y a pas de lot « mises à jour » complet. |
-| ART-12 — Gestionnaire d'applications | **partiel** | Dans `main` : le menu Sklubot › Applications et l'état d'installation de chaque création (ART-08). L'écran de gestion complet (PR #287) attend sa CI. |
-| ART-13 — Collaboration en temps réel, hors ligne, IA sur mobile | **non fait** dans `main` | Synchronisation en direct : PR #289, en attente de CI. Mode hors ligne dans Sklubot et IA directement sur mobile : non faits. |
-| ART-14 — Galerie, partage public, applications autonomes | **non fait** dans `main` | Applications autonomes : PR #292, en attente de CI. Dans cette PR, une copie téléchargée refuse proprement (`unavailable`) les capacités ART-09 et les demandes au bot. Galerie publique : non faite. |
+| ART-12 — Gestionnaire d'applications | prouvé par test automatique ; **non qualifié sur appareil réel** | PR #287 fusionnée : section « Créations en application » dans Créations, ouverture en mode application pour un invité. `web/scripts/app-manager.test.mjs`. Voir `ART-12-GESTIONNAIRE-APPLICATIONS.md`. |
+| ART-13 — Collaboration en temps réel, hors ligne, IA sur mobile | **partiel** | Synchronisation en direct fusionnée (PR #289) et prouvée par test automatique : `artifact-live-sync.test.ts` (seuls le propriétaire et les invités actuels sont prévenus, sans les données) et `artifact-live-sync-browser.test.ts` (Chromium : l'application reçoit l'avis, le rechargement attend l'accord). Mode hors ligne dans Sklubot et IA directement sur mobile : non faits. Voir `ART-13-SYNCHRONISATION.md`. |
+| ART-14 — Galerie, partage public, applications autonomes | **non fait** dans `main` | Applications autonomes : PR #292, en attente de CI. Dans cette PR, une copie téléchargée refuse proprement (`unavailable`) les capacités ART-09 et les demandes au bot, et `onChange` (ART-13) ne s'y déclenche jamais. Galerie publique : non faite. |
 | ART-15 — Qualification complète | **partiel** | Le scénario automatique ci-dessus est fait. Les qualifications réelles restent à faire par le propriétaire (liste ci-dessous). |
 
 ## Commandes exécutées pour ce document
