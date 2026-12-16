@@ -1,6 +1,6 @@
 import { q } from "./db.js";
 import { evaluateRoutineGraph,pinRoutineGraph,resolveRoutineGraph,runPinnedRoutineGraph,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
-import { checkRunnable,runWorkflow,type RunSource } from "./workflow-runner.js";
+import { checkRunnableFor,runWorkflow,type RunSource } from "./workflow-runner.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 import type { RoutineRecord } from "./routines.js";
 import type { BotRecord } from "./store.js";
@@ -24,7 +24,7 @@ export function pinDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  const p=resolveRoutineGraph(bot.userId,target,lookup);
  if(replayable(p.item.draft,bot.userId))return pinRoutineGraph(bot.userId,target,lookup);
  // Graphs with « Appel à un service » blocks or a trigger source run through the workflow runner (checked, no effect).
- checkRunnable(p.item.draft);
+ checkRunnableFor(p.item.draft,bot.userId);
  return p.pinned;
 }
 /**
@@ -43,6 +43,7 @@ export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string
  }
  const run=await runWorkflow(p.item.draft,bot.userId,{source:o.source??(r.trigger==="webhook"?"webhook":"schedule"),input:o.payload,revision:p.item.revision,routineRunId:o.runId});
  if(run.status==="error")throw Error("Workflow run "+run.id+" failed: "+run.error);
+ if(run.status==="awaiting_approval")return "Workflow run "+run.id+" is waiting for your approval of an external write; nothing was written yet; revision "+target;
  return "Workflow run "+run.id+" completed: "+run.steps.filter(s=>s.status==="ok").length+" blocks; revision "+target;
 }
 

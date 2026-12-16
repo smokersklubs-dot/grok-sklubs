@@ -383,6 +383,7 @@ export const fr: Dict = {
   "wfo.ok": "Réussie",
   "wfo.error": "Échec",
   "wfo.running": "En cours",
+  "wfo.awaiting": "En attente d’approbation",
   "dest.social": "Social Studio",
   "dest.production": "Production",
   "dest.more": "Plus",

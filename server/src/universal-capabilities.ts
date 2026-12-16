@@ -13,7 +13,7 @@ function canonical(value:unknown,depth=0,budget={left:4096}):string {
     return JSON.stringify(value);
   }
   if(Array.isArray(value))return "["+value.map(v=>canonical(v,depth+1,budget)).join(",")+"]";
-  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical((value as Record<string,unknown>)[k],depth+1,budget)).join(",")+"}";
+  if(value&&typeof value==="object")return "{"+Object.keys(value).filter(k=>(value as Record<string,unknown>)[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+canonical((value as Record<string,unknown>)[k],depth+1,budget)).join(",")+"}";
   throw Error("Invalid schema");
 }
 function digest(s:string){return createHash("sha256").update(s).digest("hex");}

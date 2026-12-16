@@ -381,6 +381,7 @@ export const en = {
   "wfo.ok": "Succeeded",
   "wfo.error": "Failed",
   "wfo.running": "Running",
+  "wfo.awaiting": "Awaiting approval",
   "dest.social": "Social Studio",
   "dest.production": "Production",
   "dest.more": "More",

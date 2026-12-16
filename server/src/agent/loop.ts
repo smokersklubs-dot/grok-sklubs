@@ -59,6 +59,7 @@ import { q, db } from "../db.js";
 import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
+import { nativeTextResult } from "../connector-structured-result.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
@@ -1393,7 +1394,9 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   if (remote?.native) {
     activity(turn, "connector", remote.connectorName);
     const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread });
-    return { content: r.text, summary: r.summary };
+    // A read also carries its text as a bounded value, for typed consumers such as pinned workflow reads.
+    const structured = remote.native.risk === "read" ? nativeTextResult(r.text, r.summary) : undefined;
+    return { content: r.text, summary: r.summary, ...(structured ? { structured } : {}) };
   }
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName);
