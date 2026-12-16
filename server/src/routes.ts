@@ -379,13 +379,14 @@ api.post("/auth/login", async (c) => {
   const b = await body(c);
   const email = String(b.email ?? "").trim().toLowerCase();
   throttle(`ip:${clientIp(c)}`, 30);
-  throttle(`login:${email}`);
+  // Per address + account: failures from one address never lock the account for its owner elsewhere.
+  throttle(`login:${clientIp(c)}:${email}`);
   const user = users.byEmail(email);
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
   if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  attempts.delete(`login:${email}`);
+  attempts.delete(`login:${clientIp(c)}:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
   audit(user!.id, "account", "Signed in");
