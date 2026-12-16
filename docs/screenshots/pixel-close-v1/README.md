@@ -191,3 +191,20 @@ Demande du propriétaire : avoir des courbes dès maintenant.
   d'exécution directe (règle existante : il passe par un chantier). Capture : `v3/proposition-10-workflows-apercu.png`.
 - Tests : destinations, native-destinations, rich-response-advanced-forms, workflow-observation, touch-targets, contrast,
   palette 35/35 ; typecheck 0 erreur ; palette sans couleur hors palette ; taille 2/2.
+
+## Neuvième passe — « Partager » dans l'Atelier
+
+- Bouton « Partager » à droite du titre d'une création, comme sur la maquette du propriétaire (06-atelier).
+- Pas de second système de partage : une création se partage par la **page qu'elle publie**, avec le partage de pages
+  existant (`GET/PATCH /api/pages`) — adresse de la page, bouton « Copier l'adresse de la page », « Qui peut l'ouvrir »
+  (toute personne avec le lien / moi seulement), lien vers Réglages › Pages partagées pour le reste (liens signés,
+  nouvelle adresse).
+- Une création sans page publiée : le panneau le dit (seules les pages se partagent par lien pour l'instant ; demander
+  à l'agent de la publier, ou récupérer ses fichiers dans Versions). Une page d'un agent partagé avec le compte : seul
+  son propriétaire choisit qui peut l'ouvrir.
+- Vérifié dans le navigateur (page fictive reliée à la création d'exemple) : adresse affichée, passage à « Moi seulement »
+  enregistré côté serveur (`visibility: private`), copie confirmée « Copié » ; téléphone : panneau sous le bouton.
+  Captures : `v3/compare-06-atelier-partager.png` (maquette | appli), `v3/06-atelier-partager-390.png`.
+- Le bouton « Enregistrer » de la maquette n'est pas ajouté : l'Atelier enregistre déjà chaque modification (« Enregistré »).
+- Tests : atelier, destinations, missions-ui, touch-targets, contrast, palette 46/46 ; typecheck 0 erreur ; i18n 20/20 ;
+  palette sans couleur hors palette ; taille 2/2.

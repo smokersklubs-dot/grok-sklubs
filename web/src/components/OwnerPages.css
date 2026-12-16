@@ -56,3 +56,13 @@
 }
 @media(hover:none) and (pointer:coarse){.inbox-chip,.inbox-side .btn{min-height:44px;}}
 @media(forced-colors:active){.inbox-item.is-pixel{border:1px solid CanvasText;box-shadow:none;}.inbox-chip-dot{border-color:CanvasText;}}
+/* Pixel Close V1 — « Partager » on a création's page (CreationShare.tsx): the page's address, who may open it. */
+.creation-share{position:relative;}
+.creation-share-panel{position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:20;width:min(380px,calc(100vw - 24px));display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--r-card);background:var(--surface);box-shadow:var(--e-2);}
+.creation-share-url{display:flex;gap:8px;}
+.creation-share-url .input{flex:1;min-width:0;}
+.creation-share-vis{margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px;}
+.creation-share-vis legend{font-weight:650;color:var(--text-2);margin-bottom:4px;}
+.creation-share-panel .link{align-self:flex-start;}
+@media(max-width:720px){.creation-share{width:100%;}.creation-share-panel{position:static;width:auto;margin-top:8px;}.creation-share-url{flex-direction:column;}}
+@media(forced-colors:active){.creation-share-panel{border:1px solid CanvasText;}}
