@@ -73,6 +73,9 @@ services:
       # non livrées avec le site répondent 404 (audit 16/12). Même nom que dans docker-compose.coolify.yml.
       CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
+      # Social Studio : réseaux autorisés à publier (ex. « bluesky,mastodon,telegram »). Vide = mode local, rien ne part.
+      # Cette variable manquait ici (elle n'existait que dans docker-compose.coolify.yml) — audit 16/12.
+      SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
       BRAVE_API_KEY: "${BRAVE_API_KEY:-}"
       SEARXNG_URL: "${SEARXNG_URL:-}"
       OPEN_SIGNUP: "${SKLUBOT_OPEN_SIGNUP:-0}"

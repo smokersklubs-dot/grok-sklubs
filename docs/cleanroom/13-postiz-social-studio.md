@@ -1,4 +1,4 @@
-# SO01–SO10 — REA salle blanche Postiz / SKLUBOT Social Studio
+# SO01–SO15 — REA salle blanche Postiz / SKLUBOT Social Studio
 
 Date : 2026-12-16. Demande du propriétaire : Social Studio doit être **l'outil propre de Sklubot**, vendable, sans dépendre de Postiz ni de n8n. On s'inspire des comportements observables de Postiz, sans reprendre son code ni brancher son service dans le produit.
 
@@ -33,6 +33,31 @@ Date : 2026-12-16. Demande du propriétaire : Social Studio doit être **l'outil
 - Deux bandeaux d'avertissement sans action. Le bouton « Rédiger avec Client » est grisé sans raison affichée. Le compteur « Programmées » est coupé en deux.
 - Le propriétaire a un compte Postiz et une connexion « Postiz API » dans son n8n. Ils servent à son usage personnel, pas au produit vendu.
 
+## Observations sur un compte réel (16/12/2026)
+
+Observation faite dans le compte Postiz du propriétaire, en lecture seule : une fenêtre de rédaction ouverte puis fermée sans enregistrer, aucune publication, aucun réglage modifié. Les comportements sont décrits avec nos mots ; aucun texte, aucune couleur, aucune mise en page ni aucun nom de fonction n'est à reprendre. Idéalement, l'implémenteur n'a pas vu l'outil et ne travaille qu'à partir de cette liste.
+
+**Rédaction d'un post**
+- On choisit les comptes de destination dans une rangée d'avatars, chacun marqué de l'icône de son réseau.
+- Le texte est d'abord **commun** à tous les comptes choisis. Chaque compte a son onglet ; tant qu'on n'a pas « détaché » un compte, son texte suit le texte commun et reste verrouillé. Détacher un compte permet de modifier sa version seule.
+- Un compteur de caractères affiche la limite du réseau le plus strict parmi ceux choisis.
+- Une pastille d'alerte sur l'onglet d'un compte signale un manque bloquant pour ce réseau (par exemple une image ou une vidéo obligatoire).
+- Un aperçu à droite imite l'affichage du réseau de l'onglet actif.
+- Chaque réseau a ses options propres : type de publication (post, reel, story…), collaborateurs (avec une limite), son pour les reels, diffusion d'essai aux non-abonnés, et une **case « fait avec l'IA »** pour la transparence.
+- On peut ajouter des commentaires ou une suite de posts (fil) sous le post principal.
+- Étiquettes, répétition périodique, date et heure, « brouillon » ou « ajouter au calendrier ». La publication immédiate est un choix secondaire, pas le bouton principal.
+- Fermer une rédaction non enregistrée demande une confirmation.
+
+**Calendrier** : vues jour, semaine, mois et liste ; filtre ; navigation par période ; la colonne du jour est mise en évidence.
+
+**Statistiques** : par compte, sur 7, 30 ou 90 jours, avec des indicateurs (impressions, vues, engagement, abonnés), leur évolution face à la période précédente, une courbe et les meilleurs posts.
+
+**Médiathèque** : commune au compte, avec recherche par nom, envoi de fichiers et pagination.
+
+**Agent** : discussion avec choix des comptes concernés et historique des conversations. Il programme un ou plusieurs posts et génère images et vidéos. Il est aussi utilisable comme serveur MCP.
+
+**Réglages** : fuseau horaire, format d'heure, notifications par e-mail (succès, échec, rappel de régularité), équipes, webhooks, publication automatique depuis un flux RSS, signatures réutilisables, ensembles de posts, intégrations. Un compteur de jours consécutifs de publication encourage la régularité.
+
 ## Feuille de route et preuves d'acceptation
 
 | ID | Comportement à obtenir | Preuve d'acceptation |
@@ -47,6 +72,16 @@ Date : 2026-12-16. Demande du propriétaire : Social Studio doit être **l'outil
 | SO08 | Recyclage et premier commentaire : republier un post performant, ajouter un commentaire automatique après publication | Le commentaire part une seule fois ; le recyclage respecte un délai minimal entre deux reprises |
 | SO09 | Liens entre studios : « Programmer » depuis Studio vidéo, Design Studio et Créations, avec le média déjà attaché | Un export vidéo arrive dans un brouillon social sans nouvel envoi de fichier |
 | SO10 | Plusieurs marques ou clients dans un même compte, chacun avec ses réseaux et son calendrier | Un post de la marque A ne peut pas partir sur un réseau de la marque B |
+
+## Lots ajoutés après observation
+
+| ID | Comportement à obtenir | Preuve d'acceptation |
+|---|---|---|
+| SO11 | Texte commun avec héritage par compte : un compte suit le texte commun jusqu'à ce qu'on le détache ; on peut le rattacher | Modifier le texte commun change les comptes rattachés, pas les comptes détachés |
+| SO12 | Contrôles avant publication par réseau : limite de caractères du plus strict, média obligatoire, format et durée vidéo ; pastille et raison sur le compte concerné | Un post Instagram sans média ne peut pas être programmé, et la raison est affichée sur l'onglet Instagram |
+| SO13 | Options propres à chaque réseau (type de publication, collaborateurs, audio, essai) et mention « fait avec l'IA » cochée d'office quand un média vient d'une génération IA | Un média généré par Sklubot coche la mention ; l'utilisateur peut la voir avant validation |
+| SO14 | Notifications de résultat : succès, échec avec la raison, rappel de régularité ; par l'appli et par e-mail | Un échec de publication envoie une notification avec la raison et un bouton « réessayer » |
+| SO15 | Publication automatique depuis un flux RSS et signatures réutilisables, toujours en brouillon à valider | Un nouvel article RSS crée un brouillon, jamais une publication directe |
 
 ## Règles
 
