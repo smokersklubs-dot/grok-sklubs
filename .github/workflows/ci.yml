@@ -618,7 +618,16 @@ jobs:
       # github.sha: https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context
       - name: Backup, restore and media prerequisites
         run: |
-          docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .
+          # Same Docker Hub 429 as the bots' computer image: retry, then the same images through the public mirror.
+          docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production . \
+            || { sleep 30; docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t sklubot-server -f Dockerfile.production .; } \
+            || {
+              echo "::warning::Docker Hub refused the pull twice; building from mirror.gcr.io/library"
+              docker build --build-arg SOURCE_COMMIT=${{ github.sha }} \
+                --build-arg NODE_IMAGE=mirror.gcr.io/library/node:22-bookworm-slim \
+                --build-arg DOCKER_CLI_IMAGE=mirror.gcr.io/library/docker:28-cli \
+                -t sklubot-server -f Dockerfile.production .
+            }
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
           age --version
