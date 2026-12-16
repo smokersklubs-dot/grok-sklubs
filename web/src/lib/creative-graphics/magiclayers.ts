@@ -11,7 +11,11 @@ export function labelPixels(px: ArrayLike<number>, w: number, h: number, k: numb
   if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || px.length !== w * h * 4) throw Error("Invalid image data");
   k = Math.max(MIN_ZONES, Math.min(MAX_ZONES, Math.round(k)));
   const n = w * h, labels = new Uint8Array(n).fill(SKIP), opaque: number[] = [];
-  for (let i = 0; i < n; i++) if (px[i * 4 + 3] >= 16) opaque.push(i);
+  // Colour centres come from solid pixels (alpha >= 16): the colour of a nearly transparent pixel is unreliable. A picture
+  // made ONLY of such pixels still counts them all, so nothing visible is ever dropped.
+  let minAlpha = 16;
+  for (let i = 0; i < n; i++) if (px[i * 4 + 3] >= minAlpha) opaque.push(i);
+  if (!opaque.length) { minAlpha = 1; for (let i = 0; i < n; i++) if (px[i * 4 + 3] >= minAlpha) opaque.push(i); }
   if (!opaque.length) return { labels, centers: [] };
   const step = Math.max(1, Math.floor(opaque.length / 6000)), sample = opaque.filter((_, j) => j % step === 0);
   const col = (i: number) => [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
@@ -34,6 +38,27 @@ export function labelPixels(px: ArrayLike<number>, w: number, h: number, k: numb
   return { labels, centers };
 }
 
+/** Every visible pixel gets a layer. Faint pixels (alpha 1..15: soft edges, shadows, glows) join the zone of the nearest
+ *  labelled pixel (a flood from the labelled ones, in pixel order: deterministic), keeping their own colour and alpha.
+ *  Faint islands cut off from every labelled pixel by fully transparent ones take the nearest colour centre. */
+export function claimFaint(labels: Uint8Array, px: ArrayLike<number>, w: number, h: number, centers: number[][]): void {
+  const n = w * h, queue: number[] = [];
+  for (let i = 0; i < n; i++) if (labels[i] !== SKIP) queue.push(i);
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head], x = p % w, y = (p - x) / w;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const q = ny * w + nx;
+      if (labels[q] === SKIP && px[q * 4 + 3] > 0) { labels[q] = labels[p]; queue.push(q); }
+    }
+  }
+  for (let i = 0; i < n; i++) if (labels[i] === SKIP && px[i * 4 + 3] > 0) {
+    let b = 0, bd = Infinity;
+    centers.forEach((m, j) => { const d = (px[i * 4] - m[0]) ** 2 + (px[i * 4 + 1] - m[1]) ** 2 + (px[i * 4 + 2] - m[2]) ** 2; if (d < bd) { bd = d; b = j; } });
+    labels[i] = b;
+  }
+}
+
 /** Specks (connected same-label areas under minArea pixels) join the zone around them, so layers are not confetti. */
 export function absorbSpecks(labels: Uint8Array, w: number, h: number, minArea: number): void {
   const n = w * h, seen = new Uint8Array(n), stack: number[] = [];
@@ -54,10 +79,11 @@ export function absorbSpecks(labels: Uint8Array, w: number, h: number, minArea: 
   }
 }
 
-/** Splits the image into at most `k` zones, largest first (the back layer). Layers partition the opaque pixels exactly. */
+/** Splits the image into at most `k` zones, largest first (the back layer). Layers partition ALL visible pixels (alpha > 0) exactly: nothing disappears. */
 export function magicZones(px: ArrayLike<number>, w: number, h: number, k = 5): Zone[] {
   const { labels, centers } = labelPixels(px, w, h, k);
   absorbSpecks(labels, w, h, Math.max(4, Math.round(w * h * 0.002)));
+  claimFaint(labels, px, w, h, centers);
   const out: Zone[] = [];
   centers.forEach((c, label) => {
     let minX = w, minY = h, maxX = -1, maxY = -1, area = 0;
