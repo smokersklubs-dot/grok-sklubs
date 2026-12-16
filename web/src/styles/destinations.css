@@ -255,3 +255,5 @@
 .app-mode-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
 .app-install-bar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
 .app-install-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.artifact-offline { margin: 4px 16px; font-size: 13px; color: var(--text-muted, inherit); }
+.artifact-offline[role="alert"] { color: var(--danger, inherit); }
