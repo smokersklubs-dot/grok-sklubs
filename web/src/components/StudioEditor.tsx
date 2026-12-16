@@ -27,7 +27,7 @@ import { StudioSubtitles } from "./StudioSubtitles";
 import { StudioMotionEditor } from "./StudioMotionEditor";
 import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
-import { StudioMediaBin, kindOf } from "./StudioMediaBin";
+import { StudioMediaBin, kindOf, type StudioUpload } from "./StudioMediaBin";
 import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioWordCaptions } from "./StudioWordCaptions";
 import { StudioClipTools } from "./StudioClipTools";
@@ -89,6 +89,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [tool, setTool] = useState<Tool>("select"),
     [locked, setLocked] = useState<string[]>([]),
     [imported, setImported] = useState<string[]>([]),
+    [uploads, setUploads] = useState<StudioUpload[]>([]),
     [playing, setPlaying] = useState(false),
     // On a computer the editor opens over the whole window (the full room: media, viewer, inspector, timeline), as
     // desktop editors do; the choice made with « Agrandir / Réduire » is remembered on this device.
@@ -258,9 +259,15 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     if (r) { commit(r.story, model); setSelection(r.selection); }
   };
   async function upload(file: File, use: (path: string) => void) {
-    setBusy(true); setError("");
-    try { use((await apiUpload<{ attachment: Attachment }>("/bots/" + bot + "/uploads", file)).attachment.path); }
-    catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    // Each file shows in the bin while it is sent (« Envoi · 64 % », then « Préparation… »); the editor stays usable.
+    const id = crypto.randomUUID();
+    setUploads(list => [...list, { id, name: file.name, percent: 0 }]);
+    setError("");
+    try {
+      const sent = await apiUpload<{ attachment: Attachment }>("/bots/" + bot + "/uploads", file,
+        percent => setUploads(list => list.map(u => u.id === id ? { ...u, percent } : u)));
+      use(sent.attachment.path);
+    } catch (e) { setError(errText(e)); } finally { setUploads(list => list.filter(u => u.id !== id)); }
   }
   /** Put a file of the bin on the timeline: a picture or a video as a new shot, a sound (or a layer) as a free track. */
   async function place(path: string, as: "shot" | "clip", at: number) {
@@ -368,7 +375,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     else if (lane === "music") commit({ ...model, muted: !model.muted }, model);
   };
 
-  const bin = <StudioMediaBin bot={bot} story={model} editable={editable} busy={busy} imported={imported}
+  const bin = <StudioMediaBin bot={bot} story={model} editable={editable} busy={busy} imported={imported} uploads={uploads}
     onImport={f => void upload(f, path => setImported(list => [path, ...list.filter(p => p !== path)]))}
     onAdd={path => void place(path, kindOf(path) === "sound" ? "clip" : "shot", kindOf(path) === "sound" ? time : shot.start + shot.scene.seconds)} />;
   const cuts = rough && <StudioRoughCut key={name + "/" + savedVersion}

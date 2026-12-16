@@ -195,12 +195,15 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   const [exported] = useState(() => new URLSearchParams(location.search).get("exported") === "1");
   // `home=1`: the Studio's home (« Commencer », « Mes montages ») on sample projects; `home=empty` without any.
   const [home] = useState(() => new URLSearchParams(location.search).get("home"));
+  // `bare=1`: a new film without any media and an empty library (the empty bin), for web/scripts/studio-states.test.mjs.
+  const [bare] = useState(() => new URLSearchParams(location.search).get("bare") === "1");
   useEffect(() => {
     ensureMedia();
     setMediaSource((_bot, file) => media[file] ?? "");
     const real = window.fetch;
     const plain = sampleFilm(o.lang === "en" ? "en" : "fr", o.long);
-    const film: Story = planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : cutaways ? cutawayFilm(plain, o.lang !== "en") : plain;
+    const film: Story = bare ? { title: o.lang === "en" ? "New video" : "Nouvelle vidéo", aspect: "vertical", audio: "", offset: 0, muted: false,
+      scenes: [{ style: "draw", text: "", seconds: 3, media: "" }] } : planned ? planFilm(o.lang === "en" ? "en" : "fr") : motion ? motionFilm(plain, o.lang === "en" ? "en" : "fr") : follow ? followFilm(plain) : cutaways ? cutawayFilm(plain, o.lang !== "en") : plain;
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
@@ -217,6 +220,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         uploads.push({ name: file.name, type: file.type, size: file.size });
         return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
       }
+      if (bare && url.includes("/api/bots/gallery-bot/files?path=uploads")) return json({ entries: [] });
       if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en") });
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
@@ -247,7 +251,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     };
     setReady(true);
     return () => { window.fetch = real; setMediaSource(null); };
-  }, [o.lang, o.long, motion, planned, follow, cutaways, exported, home]);
+  }, [o.lang, o.long, motion, planned, follow, cutaways, exported, home, bare]);
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
