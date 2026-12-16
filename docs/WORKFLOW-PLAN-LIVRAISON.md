@@ -45,7 +45,7 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 5. **Capacité** : essai avec des charges réalistes (plusieurs comptes, boucles, approbations en attente) ; limites relevées.
 6. **Sécurité** : revue indépendante complète (secrets, SSRF, isolation entre comptes, boucles, déni de service) sur toute la branche, pas seulement sur les blocs de données.
 7. **Accessibilité et mobile** : relecture clavier, lecteur d'écran, appareil physique.
-8. **Documentation utilisateur** en français, avec exemples ; messages d'erreur relus.
+8. **Documentation utilisateur** en français, avec exemples ; messages d'erreur relus. — 🟨 guide rédigé : `docs/WORKFLOW-GUIDE-UTILISATEUR.md` (non relu par un utilisateur ; messages d'erreur non relus)
 9. **Reprise sur incident** : sauvegarde / restauration d'un compte avec ses workflows et approbations en attente.
 10. **Décision de livraison** par le propriétaire : PR, fusion dans `main`, déploiement Coolify. Rien de cela n'est fait ni autorisé par ce plan.
 
