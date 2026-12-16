@@ -144,3 +144,10 @@ test("companions work on pages: add a page, edit it, resize it — atomically, w
   assert.deepEqual([read.pages.length, read.pages[1].height, read.pages[1].layers[0].anim.kind], [2, 1920, "fade"]);
   assert.equal(g.listVersions(alice.id, d.id)[0].by, `bot:${aBot.id}`, "the history says who changed it");
 });
+
+test("the two design tool sets coexist: names are unique in the registry the companions really get", async () => {
+  const { builtinTools } = await import("../src/agent/tools.js");
+  const names = builtinTools({ owner: alice.id, bgTasks: false }).map((t) => t.spec.name);
+  assert.equal(new Set(names).size, names.length, "no tool name is offered twice");
+  for (const n of ["design_list", "design_read", "design_propose", "canvix_list", "canvix_read", "canvix_create", "canvix_edit", "canvix_brand"]) assert.ok(names.includes(n), n);
+});

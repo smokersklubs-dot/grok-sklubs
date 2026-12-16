@@ -3,7 +3,7 @@ import { api, ApiError } from "../../api";
 import { t as tr } from "../../i18n";
 import { createDoc, type GraphicDoc } from "./document";
 
-export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; updatedAt: number; /** Companions the owner allowed on this design. */ bots?: string[]; /** "owner" or "bot:<id>": who made the last change. */ updatedBy?: string }
+export interface DesignInfo { id: string; title: string; version: number; width: number; height: number; layers: number; pages?: number; thumb?: boolean; kind?: "design" | "template"; updatedAt: number; /** Companions the owner allowed on this design. */ bots?: string[]; /** "owner" or "bot:<id>": who made the last change. */ updatedBy?: string }
 interface Full extends DesignInfo { doc: GraphicDoc }
 /** local: nothing on the server yet · saving · saved · conflict: someone saved a newer version · offline: the server did not answer */
 export type SyncStatus = "loading" | "local" | "saving" | "saved" | "conflict" | "offline";
@@ -17,11 +17,13 @@ const asFull = (v: unknown): Full | null => { const d = (v as { design?: Full } 
  * stays the fallback, so the editor never loses work when the server is unreachable. A save carries the version it was
  * based on; if the server answers 409 the user chooses — take the server's version, or keep theirs as a copy.
  */
-export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) {
+export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void, getThumb?: () => string | undefined) {
   const [list, setList] = useState<DesignInfo[]>([]);
   const [status, setStatus] = useState<SyncStatus>("loading");
   const [title, setTitleState] = useState("");
   const cur = useRef<{ id: string; version: number } | null>(null);
+  const [version, setVersion] = useState(0), [templates, setTemplates] = useState<DesignInfo[]>([]);
+  const thumbRef = useRef(getThumb); thumbRef.current = getThumb;
   const baseline = useRef<GraphicDoc | null>(null); // the document last loaded or saved: nothing to send while it is the one shown
   const titleSent = useRef("");
   const chain = useRef<Promise<void>>(Promise.resolve());
@@ -31,7 +33,7 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
 
   const refresh = useCallback(async () => { try { setList(asList(await api("GET", "/designs"))); } catch { /* shown by status */ } }, []);
   const adopt = useCallback((d: Full) => {
-    cur.current = { id: d.id, version: d.version }; baseline.current = d.doc; titleSent.current = d.title; setTitleState(d.title);
+    cur.current = { id: d.id, version: d.version }; setVersion(d.version); baseline.current = d.doc; titleSent.current = d.title; setTitleState(d.title);
     onLoad(d.doc); setStatus("saved");
   }, [onLoad]);
 
@@ -80,10 +82,10 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
       try {
         const name = t.trim() || tr("cvx.untitled");
         const res = cur.current
-          ? await api<{ design: Full }>("PUT", `/designs/${encodeURIComponent(cur.current.id)}`, { doc: d, title: name, baseVersion: cur.current.version })
-          : await api<{ design: Full }>("POST", "/designs", { doc: d, title: name });
+          ? await api<{ design: Full }>("PUT", `/designs/${encodeURIComponent(cur.current.id)}`, { doc: d, title: name, baseVersion: cur.current.version, thumb: thumbRef.current?.() })
+          : await api<{ design: Full }>("POST", "/designs", { doc: d, title: name, thumb: thumbRef.current?.() });
         const saved = asFull(res); if (!saved) throw new Error("Unexpected reply");
-        cur.current = { id: saved.id, version: saved.version }; baseline.current = d; titleSent.current = saved.title;
+        cur.current = { id: saved.id, version: saved.version }; setVersion(saved.version); baseline.current = d; titleSent.current = saved.title;
         if (alive.current) { setStatus("saved"); void refresh(); }
       } catch (e) { if (alive.current) setStatus(e instanceof ApiError && e.status === 409 ? "conflict" : "offline"); }
     });
@@ -103,7 +105,17 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
     if (!cur.current) return;
     try { await api("PUT", `/designs/${encodeURIComponent(cur.current.id)}/bots`, { bots: ids }); await refresh(); } catch { setStatus("offline"); }
   }, [refresh]);
-  const fresh = useCallback(() => { cur.current = null; baseline.current = null; titleSent.current = ""; setTitleState(""); const d = createDoc(1080, 1080, "var(--bot-blanc-perle)"); onLoad(d); setStatus("local"); }, [onLoad]);
+  /** A new, unsaved design: blank, or from a starting document (a template). It is stored at its first change. */
+  const fresh = useCallback((start?: GraphicDoc, name = "") => { cur.current = null; baseline.current = null; titleSent.current = ""; setTitleState(name); setVersion(0); const d = start ?? createDoc(1080, 1080, "var(--bot-blanc-perle)"); onLoad(d); setStatus("local"); }, [onLoad]);
+  const refreshTemplates = useCallback(async () => { try { setTemplates(asList(await api("GET", "/designs?kind=template"))); } catch { /* the built-in templates still work */ } }, []);
+  /** Library actions: copy a design (or keep it as a template of the account), open the result. */
+  const copy = useCallback(async (id: string, kind: "design" | "template", name?: string): Promise<string> => {
+    try { const r = asFull(await api("POST", `/designs/${encodeURIComponent(id)}/copy`, { kind, title: name })); await refresh(); await refreshTemplates(); return r?.id ?? ""; } catch { setStatus("offline"); return ""; }
+  }, [refresh, refreshTemplates]);
+  const removeById = useCallback(async (id: string) => {
+    try { await api("DELETE", `/designs/${encodeURIComponent(id)}`); await refresh(); await refreshTemplates(); if (cur.current?.id === id) fresh(); } catch { setStatus("offline"); }
+  }, [fresh, refresh, refreshTemplates]);
+  useEffect(() => { void refreshTemplates(); }, [refreshTemplates]);
   const reload = useCallback(() => { if (cur.current) void open(cur.current.id); }, [open]);
   /** Conflict, second choice: keep what is on screen as a new design and leave the other version as it is. */
   const keepAsCopy = useCallback(async () => {
@@ -115,5 +127,5 @@ export function useDesignSync(doc: GraphicDoc, onLoad: (d: GraphicDoc) => void) 
     try { await api("DELETE", `/designs/${encodeURIComponent(cur.current.id)}`); await refresh(); fresh(); } catch { setStatus("offline"); }
   }, [fresh, refresh]);
 
-  return { share, list, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, currentId: cur.current?.id ?? "" };
+  return { share, list, templates, status, title, setTitle: setTitleState, open, fresh, reload, keepAsCopy, remove, copy, removeById, refreshTemplates, version, currentId: cur.current?.id ?? "" };
 }

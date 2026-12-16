@@ -1,5 +1,5 @@
 {
- "date": "2026-12-16T17:55:41.215Z",
+ "date": "2026-12-16T21:12:41.322Z",
  "results": [
   {
    "name": "Alice starts with no stored design",
@@ -9,7 +9,7 @@
   {
    "name": "design stored on the server with its title and 2 layers",
    "ok": true,
-   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797443702053,\"bots\":[],\"updatedBy\":\"owner\"}"
+   "extra": "{\"id\":\"a62816a6-9975-4d1d-80c6-af6f62ddcf5c\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"pages\":1,\"thumb\":true,\"kind\":\"design\",\"updatedAt\":1797455508261,\"bots\":[],\"updatedBy\":\"owner\"}"
   },
   {
    "name": "reopening restores title",
@@ -79,7 +79,7 @@
   {
    "name": "companion tool edits the shared design",
    "ok": true,
-   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_ddba6159579846c7a1af\",\"l"
+   "extra": "{\"id\":\"a62816a6-9975-4d1d-80c6-af6f62ddcf5c\",\"title\":\"Affiche Alice\",\"version\":3,\"updatedBy\":\"bot:bot_7e1fb7369ee64e278adb\",\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"l"
   },
   {
    "name": "same version again is refused (conflict)",
@@ -99,7 +99,7 @@
   {
    "name": "second companion edit lands (the owner's screen does not follow: polling paused)",
    "ok": true,
-   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":4,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_ddba6159579846c7a1af\",\"l"
+   "extra": "{\"id\":\"a62816a6-9975-4d1d-80c6-af6f62ddcf5c\",\"title\":\"Affiche Alice\",\"version\":4,\"updatedBy\":\"bot:bot_7e1fb7369ee64e278adb\",\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"l"
   },
   {
    "name": "owner's save then shows the conflict, nothing overwritten",
@@ -138,6 +138,136 @@
   },
   {
    "name": "Bob's data still untouched and empty",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the library card shows a real thumbnail served by the account's own route",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "thumbnail: image/jpeg for the owner",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "thumbnail: 404 for another account",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "duplicating from the library makes a second design",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "keep as template: a template of the account, not in the designs list",
+   "ok": true,
+   "extra": "1 templates"
+  },
+  {
+   "name": "Bob has no template",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot copy Alice's design or template (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the new-design screen offers 8 built-in templates",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "and my own template",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a built-in template creates a stored design in the user's language",
+   "ok": true,
+   "extra": "{\"id\":\"d588f1f0-f288-4471-9136-1dd789afb0f2\",\"title\":\"Promotion\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":5,\"pages\":1,\"thumb\":true,\"kind\":\"design\",\"updatedAt\":1797455549725,\"bots\":[],\"updatedBy\":\"owner\"}"
+  },
+  {
+   "name": "it is a new design, the others untouched",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "choosing a blank format opens an empty page of that size",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "brand kit stored on the account (name, colour, font, logo)",
+   "ok": true,
+   "extra": "{\"name\":\"Maison Fictive\",\"logo\":\"data:image/png;base6\",\"colors\":[{\"name\":\"Orange maison\",\"value\":\"#ff8800\"}],\"fonts\":[\"Georgia\"]}"
+  },
+  {
+   "name": "Bob's brand kit is empty",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a hostile brand kit is refused",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the logo tool adds the brand logo as an image layer",
+   "ok": true,
+   "extra": "6 layers; "
+  },
+  {
+   "name": "a brand colour can be applied to a layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "history lists every saved version (newest first)",
+   "ok": true,
+   "extra": "4 versions"
+  },
+  {
+   "name": "clicking a version previews it",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "restoring makes a NEW version with the old content (5 layers)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the history kept everything (restore is itself a version)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot read or restore Alice's history (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the companion adds a page with an animated, shadowed brand-coloured text in one atomic batch",
+   "ok": true,
+   "extra": "{\"id\":\"d588f1f0-f288-4471-9136-1dd789afb0f2\",\"title\":\"Promotion\",\"version\":6,\"updatedBy\":\"bot:bot_7e1fb7369ee64e278adb\",\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"layer"
+  },
+  {
+   "name": "the open editor follows: a second page appears with the companion's name",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the companion's layer is on its own page",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "server: 2 pages, the companion's layer has effects and animation, marked as companion-made",
    "ok": true,
    "extra": ""
   }

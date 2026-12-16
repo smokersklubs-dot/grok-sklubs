@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transformer } from "react-konva";
-import type Konva from "konva";
+import Konva from "konva";
 import { useT } from "../i18n";
 import { Modal } from "./ui";
 import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
-import { apply, assertDoc, commit, createDoc, history, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer } from "../lib/creative-graphics/document";
+import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
+import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
+import { emptyBrand, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
+import { DesignBrand, DesignExport, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
 import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
 import { snapGraphic } from "../lib/creative-graphics/snap";
@@ -38,8 +41,23 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   });
   const hr = useRef(h); hr.current = h;
   const doc = h.present;
-  const load = useCallback((d: GraphicDoc) => { const n = history(d); hr.current = n; setH(n); setSel(null); setZoom(1); }, []);
-  const sync = useDesignSync(doc, load);
+  const [pg, setPg] = useState(0), pgR = useRef(0);
+  const pgI = Math.min(pg, pageCount(doc) - 1); pgR.current = pgI;
+  const P = getPage(doc, pgI);
+  const [screen, setScreen] = useState<"editor" | "library" | "new" | "brand" | "export" | "licences">("editor");
+  const [brand, setBrand] = useState<BrandKit>(emptyBrand());
+  const [busy, setBusy] = useState(false), [playing, setPlaying] = useState(false), [note, setNote] = useState("");
+  const [resizeMode, setResizeMode] = useState<ResizeMode | "page">("fit");
+  const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
+  const raf = useRef(0);
+  const load = useCallback((d: GraphicDoc) => { const n = history(d); hr.current = n; setH(n); setSel(null); setZoom(1); setPg(0); }, []);
+  /** A small picture of the page on screen, stored with the design for the library. Best effort: no picture is better than a broken save. */
+  const getThumb = useCallback(() => {
+    const st = stageRef.current, tr = trRef.current;
+    if (!st || st.width() < 8) return undefined;
+    try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
+  }, []);
+  const sync = useDesignSync(doc, load, getThumb);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);
@@ -48,43 +66,47 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const [armed, setArmed] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [guides, setGuides] = useState<{ axis: string; position: number }[]>([]);
-  const [error, setError] = useState(""), [licences, setLicences] = useState(false);
+  const [error, setError] = useState("");
   const [zoneCount, setZoneCount] = useState(5), [magicBusy, setMagicBusy] = useState(false);
-  const stageRef = useRef<Konva.Stage>(null), trRef = useRef<Konva.Transformer>(null), wrap = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 600, h: 600 });
-  const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team">("layers");
+  const [zoom, setZoom] = useState(1), [tab, setTab] = useState<"layers" | "props" | "team" | "history">("layers");
+  const [versions, setVersions] = useState<VersionInfo[]>([]), [peek, setPeek] = useState<{ version: number; doc: GraphicDoc } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight })); ro.observe(el); return () => ro.disconnect(); }, []);
-  const fit = Math.max(0.05, Math.min((box.w - 48) / doc.width, (box.h - 48) / doc.height));
+  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => { if (el.clientWidth > 0 && el.clientHeight > 0) setBox({ w: el.clientWidth, h: el.clientHeight }); }); ro.observe(el); return () => ro.disconnect(); }, []);
+  const fit = Math.max(0.05, Math.min((box.w - 48) / P.width, (box.h - 48) / P.height));
   const scale = fit * zoom;
 
   // Validate BEFORE touching state: an invalid command must show a message, never throw during render.
   const run = useCallback((cmd: Cmd) => {
-    try { const next = commit(hr.current, apply(hr.current.present, cmd)); hr.current = next; setH(next); setError(""); }
+    try {
+      const scoped = ["add", "update", "remove", "move", "page", "resize"].includes(cmd.op) && (cmd as { page?: number }).page === undefined ? ({ ...cmd, page: pgR.current } as Cmd) : cmd;
+      const next = commit(hr.current, apply(hr.current.present, scoped)); hr.current = next; setH(next); setError("");
+    }
     catch (e) { setError((e as Error).message); }
   }, []);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 5000); return () => clearTimeout(t); }, [note]);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
   // Autosave to a private local draft (server-side storage is a later tranche).
   useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(STORE_KEY, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc]);
-  useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !doc.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
+  useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input,textarea")) return;
+      if ((e.target as HTMLElement).closest("input,textarea,select") || screen !== "editor") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); setH((p) => (e.shiftKey ? redo(p) : undo(p))); }
       else if (e.key === "Delete" || e.key === "Backspace") { if (sel) { run({ op: "remove", id: sel }); setSel(null); } }
     };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
-  }, [sel, run]);
+  }, [sel, run, screen]);
 
   const base = { visible: true, locked: false, rotation: 0, opacity: 1, provenance: { source: "manual" as const } };
   const add = (layer: Layer) => { run({ op: "add", layer }); setSel(layer.id); };
-  const addText = () => add({ ...base, id: rid(), type: "text", name: t("cvx.text"), x: doc.width * 0.1, y: doc.height * 0.4, width: doc.width * 0.8, height: doc.width * 0.12, text: t("cvx.yourText"), fontSize: Math.round(doc.width * 0.08), fill: "var(--bot-bleu-nuit)" });
-  const addShape = (type: "rect" | "ellipse") => add({ ...base, id: rid(), type, name: type === "rect" ? t("cvx.rectangle") : t("cvx.ellipse"), x: doc.width * 0.25, y: doc.height * 0.25, width: doc.width * 0.5, height: doc.height * 0.5, fill: type === "rect" ? "var(--bot-violet)" : "var(--bot-turquoise)" });
+  const addText = () => add({ ...base, id: rid(), type: "text", name: t("cvx.text"), x: P.width * 0.1, y: P.height * 0.4, width: P.width * 0.8, height: P.width * 0.12, text: t("cvx.yourText"), fontSize: Math.round(P.width * 0.08), fill: "var(--bot-bleu-nuit)" });
+  const addShape = (type: "rect" | "ellipse") => add({ ...base, id: rid(), type, name: type === "rect" ? t("cvx.rectangle") : t("cvx.ellipse"), x: P.width * 0.25, y: P.height * 0.25, width: P.width * 0.5, height: P.height * 0.5, fill: type === "rect" ? "var(--bot-violet)" : "var(--bot-turquoise)" });
   const addImage = (file: File) => {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 4_000_000) { setError(t("cvx.pngJpegOrWebpImage")); return; }
     const r = new FileReader();
-    r.onload = () => { const src = String(r.result), i = new window.Image(); i.onload = () => { const k = Math.min(1, (doc.width * 0.6) / i.width, (doc.height * 0.6) / i.height); add({ ...base, id: rid(), type: "image", name: file.name.slice(0, 80), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src, provenance: { source: "import" } }); }; i.src = src; };
+    r.onload = () => { const src = String(r.result), i = new window.Image(); i.onload = () => { const k = Math.min(1, (P.width * 0.6) / i.width, (P.height * 0.6) / i.height); add({ ...base, id: rid(), type: "image", name: file.name.slice(0, 80), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src, provenance: { source: "import" } }); }; i.src = src; };
     r.readAsDataURL(file);
   };
   /** Magic Layers: the selected image becomes one image layer per colour zone, in ONE undo step, at the same place. */
@@ -94,29 +116,92 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     try {
       const { w, h, zones } = await magicSplit(l.src, zoneCount);
       if (zones.length < 2) { setError(t("cvx.magicSingle")); return; }
-      const at = hr.current.present.layers.findIndex((x) => x.id === l.id); if (at < 0) return;
-      let next = apply(hr.current.present, { op: "remove", id: l.id }); const ids: string[] = [];
+      const pgNow = pgR.current; const at = getPage(hr.current.present, pgNow).layers.findIndex((x) => x.id === l.id); if (at < 0) return;
+      let next = apply(hr.current.present, { op: "remove", id: l.id, page: pgNow }); const ids: string[] = [];
       zones.forEach((z, i) => {
         const id = rid(); ids.push(id);
-        next = apply(next, { op: "add", layer: { ...base, id, type: "image", name: t("cvx.zoneName", { n: i + 1, color: z.color }), ...placeZone(l, z, w, h), opacity: l.opacity, visible: l.visible, src: z.src, provenance: { source: "manual", note: "magic-layers" } } });
-        next = apply(next, { op: "move", id, to: at + i });
+        next = apply(next, { op: "add", page: pgNow, layer: { ...base, id, type: "image", name: t("cvx.zoneName", { n: i + 1, color: z.color }), ...placeZone(l, z, w, h), opacity: l.opacity, visible: l.visible, src: z.src, provenance: { source: "manual", note: "magic-layers" } } });
+        next = apply(next, { op: "move", id, to: at + i, page: pgNow });
       });
       assertDoc(next); const h2 = commit(hr.current, next); hr.current = h2; setH(h2); setSel(ids[0]);
     } catch (e) { setError(e instanceof Error && e.message ? e.message : t("cvx.magicFailed")); } finally { setMagicBusy(false); }
   };
-  const exportPng = () => { const st = stageRef.current; if (!st) return; setSel(null); setTimeout(() => { const a = document.createElement("a"); a.href = st.toDataURL({ pixelRatio: 1 / scale }); a.download = "sklubs-design.png"; a.click(); }, 50); };
-  const exportJson = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([serializeDoc(doc)], { type: "application/json" })); a.download = "sklubs-design.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+  const download = (href: string, name: string) => { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); };
+  const downloadBlob = (blob: Blob, name: string) => { const u = URL.createObjectURL(blob); download(u, name); setTimeout(() => URL.revokeObjectURL(u), 2000); };
+  const fileBase = () => (sync.title.trim() || "sklubs-design").replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "sklubs-design";
+  const exportJson = () => downloadBlob(new Blob([serializeDoc(doc)], { type: "application/json" }), "sklubs-design.json");
+  const settle = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  /** The page on screen at its real size (the stage is only scaled to fit the window). The selection handles are not drawn. */
+  const shot = (mime: "image/png" | "image/jpeg") => {
+    const st = stageRef.current!, tr = trRef.current;
+    try { tr?.hide(); return st.toDataURL({ pixelRatio: 1 / st.scaleX(), mimeType: mime, quality: 0.92 }); } finally { tr?.show(); }
+  };
+  /** Draws every layer as it looks `ms` after the start of the animation (null = at rest). Imperative on purpose: no React render per frame. */
+  const paintAt = (ms: number | null) => {
+    const st = stageRef.current; if (!st) return;
+    for (const l of getPage(hr.current.present, pgR.current).layers) {
+      const n = st.findOne("#" + l.id); if (!n) continue;
+      if (ms === null) n.setAttrs({ x: l.x, y: l.y, scaleX: 1, scaleY: 1, opacity: l.opacity });
+      else { const f = animFrame(l.anim, ms); n.setAttrs({ opacity: l.opacity * f.o, x: l.x + f.dx + (l.width * (1 - f.s)) / 2, y: l.y + f.dy + (l.height * (1 - f.s)) / 2, scaleX: f.s, scaleY: f.s }); }
+    }
+    st.batchDraw();
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const play = () => {
+    if (playing || !animLength(P.layers)) return;
+    setSel(null); setPlaying(true);
+    const len = animLength(P.layers) + 400, t0 = performance.now();
+    const tick = (now: number) => { const ms = now - t0; if (ms >= len) { paintAt(null); setPlaying(false); return; } paintAt(ms); raf.current = requestAnimationFrame(tick); };
+    raf.current = requestAnimationFrame(tick);
+  };
+  /** WebM video of the page's entrance animations, recorded from the real canvas (what you see is what you get). */
+  const exportWebm = async () => {
+    const st = stageRef.current, lay = st?.getLayers()[0]; if (!st || !lay) return;
+    const src = lay.getNativeCanvasElement(), cv = document.createElement("canvas"); cv.width = src.width; cv.height = src.height;
+    const ctx = cv.getContext("2d"); if (!ctx || typeof MediaRecorder === "undefined" || !cv.captureStream) throw new Error(t("cvx.err.video"));
+    const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
+    const rec = new MediaRecorder(cv.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 5_000_000 } : undefined), chunks: Blob[] = [];
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    const stopped = new Promise<void>((r) => { rec.onstop = () => r(); });
+    const len = animLength(getPage(hr.current.present, pgR.current).layers) + 600;
+    rec.start(100);
+    await new Promise<void>((done) => {
+      const t0 = performance.now();
+      const tick = (now: number) => { const ms = Math.min(now - t0, len); paintAt(ms); lay.draw(); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(src, 0, 0); if (now - t0 >= len) done(); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+    rec.stop(); await stopped; paintAt(null);
+    if (!chunks.length) throw new Error(t("cvx.err.video"));
+    downloadBlob(new Blob(chunks, { type: "video/webm" }), fileBase() + ".webm");
+  };
+  const doExport = async (kind: ExportKind, scope: "page" | "all") => {
+    setBusy(true); setSel(null); setError(""); const keep = pgR.current;
+    try {
+      if (kind === "json") { exportJson(); return; }
+      if (kind === "webm") { await exportWebm(); return; }
+      const idxs = scope === "all" ? Array.from({ length: pageCount(hr.current.present) }, (_, i) => i) : [keep];
+      const mime = kind === "png" ? "image/png" : "image/jpeg", shots: { url: string; n: number }[] = [];
+      for (const i of idxs) { setPg(i); await settle(); shots.push({ url: shot(mime), n: i + 1 }); }
+      if (kind === "pdf") {
+        const pages = shots.map((x) => { const jpeg = dataUrlBytes(x.url); return { jpeg, ...jpegSize(jpeg) }; });
+        downloadBlob(new Blob([buildPdf(pages) as BlobPart], { type: "application/pdf" }), fileBase() + ".pdf");
+      } else shots.forEach((x) => download(x.url, shots.length > 1 ? `${fileBase()}-${x.n}.${kind}` : `${fileBase()}.${kind}`));
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setPg(keep); await settle(); setBusy(false); }
+  };
+  const exportPng = () => void doExport("png", "page");
   const importJson = async (f: File) => { try { const d = parseDoc(await f.text()); assertDoc(d); setH((p) => commit(p, d)); setSel(null); setError(""); } catch (e) { setError((e as Error).message); } };
 
-  const layers = useMemo(() => [...doc.layers].reverse(), [doc.layers]);
-  const cur = doc.layers.find((l) => l.id === sel);
+  const layers = useMemo(() => [...P.layers].reverse(), [P.layers]);
+  const cur = P.layers.find((l) => l.id === sel);
   const onDragMove = (l: Layer) => (e: Konva.KonvaEventObject<DragEvent>) => {
     const n = e.target, mv = { x: n.x(), y: n.y(), width: l.width, height: l.height };
-    const r = snapGraphic(mv, doc.layers.filter((o) => o.id !== l.id && o.visible).map((o) => ({ x: o.x, y: o.y, width: o.width, height: o.height })), doc);
+    const r = snapGraphic(mv, P.layers.filter((o) => o.id !== l.id && o.visible).map((o) => ({ x: o.x, y: o.y, width: o.width, height: o.height })), P);
     n.x(mv.x + r.dx); n.y(mv.y + r.dy); setGuides(r.guides);
   };
   const common = (l: Layer) => ({
-    id: l.id, x: l.x, y: l.y, rotation: l.rotation, opacity: l.opacity, visible: l.visible, draggable: !l.locked,
+    id: l.id, x: l.x, y: l.y, rotation: l.rotation, opacity: l.opacity, visible: l.visible, draggable: !l.locked && !playing,
+    shadowEnabled: !!l.shadow, shadowColor: l.shadow ? css(l.shadow.color) : undefined, shadowOffsetX: l.shadow?.x ?? 0, shadowOffsetY: l.shadow?.y ?? 0, shadowBlur: l.shadow?.blur ?? 0,
     onMouseDown: () => setSel(l.id), onTap: () => setSel(l.id), onDragMove: onDragMove(l),
     onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => { setGuides([]); run({ op: "update", id: l.id, patch: { x: Math.round(e.target.x()), y: Math.round(e.target.y()) } }); },
     onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
@@ -125,7 +210,39 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     },
   });
 
-  const idx = cur ? doc.layers.findIndex((l) => l.id === cur.id) : -1;
+  // Blur is a Konva filter: the node is cached, then filtered. Re-done whenever the page changes (a cache is a picture of the node).
+  useEffect(() => {
+    const st = stageRef.current; if (!st) return;
+    for (const l of P.layers) {
+      const n = st.findOne("#" + l.id) as Konva.Node | undefined; if (!n) continue;
+      try {
+        if (l.blur && l.blur > 0 && n.width() > 0 && n.height() > 0) { n.clearCache(); n.cache({ offset: Math.ceil(l.blur * 2) }); n.filters([Konva.Filters.Blur]); n.setAttr("blurRadius", l.blur); }
+        else if (n.isCached()) { n.clearCache(); n.filters([]); }
+      } catch { /* a node not measurable yet: drawn without the blur */ }
+    }
+    st.batchDraw();
+  }, [P.layers, pgI, scale]);
+  const pageName = (i: number) => getPage(doc, i).name || t("cvx.pageN", { n: i + 1 });
+  const goPage = (i: number) => { setPg(i); setSel(null); setZoom(1); };
+  const addPageNow = () => { run({ op: "addPage", width: P.width, height: P.height, background: P.background }); goPage(pageCount(hr.current.present) - 1); };
+  const dupPageNow = () => { run({ op: "addPage", copyOf: pgI, name: `${pageName(pgI)} ${t("cvx.copySuffix")}`.slice(0, 80) }); goPage(pageCount(hr.current.present) - 1); };
+  const removePageNow = () => { const n = pageCount(doc); if (n < 2) return; run({ op: "removePage", page: pgI }); goPage(Math.min(pgI, n - 2)); };
+  const movePageNow = (to: number) => { if (to < 0 || to >= pageCount(doc)) return; run({ op: "movePage", page: pgI, to }); goPage(to); };
+  const addLogo = () => {
+    if (!brand.logo) return;
+    const i = new window.Image();
+    i.onload = () => { const k = Math.min(1, (P.width * 0.3) / i.width, (P.height * 0.3) / i.height); add({ ...base, id: rid(), type: "image", name: brand.name || t("cvx.logo"), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src: brand.logo!, provenance: { source: "manual", note: "brand-logo" } }); };
+    i.src = brand.logo;
+  };
+  useEffect(() => { void loadBrand().then(setBrand).catch(() => { /* no brand kit yet: the editor works without */ }); }, []);
+  // History: the server keeps every saved version of the open design.
+  useEffect(() => {
+    if (tab !== "history" || !sync.currentId) { setVersions([]); setPeek(null); return; }
+    let off = false; void loadVersions(sync.currentId).then((v) => { if (!off) setVersions(v); }).catch(() => { if (!off) setVersions([]); });
+    return () => { off = true; };
+  }, [tab, sync.currentId, sync.version]);
+  const byLabel = (by: string) => (by === "owner" ? t("cvx.byYou") : by === "owner:restore" ? t("cvx.byRestore") : by.startsWith("bot:") ? botName(by.slice(4)) : by);
+  const idx = cur ? P.layers.findIndex((l) => l.id === cur.id) : -1;
   const tool = (key: keyof typeof ICON, label: string, onClick: () => void) => <button className="ds-tool" onClick={onClick} aria-label={label}><Ic d={ICON[key]} /><span>{label}</span></button>;
   const icon = (key: keyof typeof ICON, label: string, onClick: () => void, o: { disabled?: boolean; pressed?: boolean } = {}) => <button className="ds-ico" onClick={onClick} aria-label={label} title={label} disabled={o.disabled} aria-pressed={o.pressed}><Ic d={ICON[key]} /></button>;
   return (
@@ -137,11 +254,14 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             {!sync.currentId && <option value="">{sync.list.length ? t("cvx.myDesigns2") : t("cvx.noSavedDesign")}</option>}
             {sync.list.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
           </select>
-          <button className="btn" onClick={() => sync.fresh()}><Ic d={ICON.plus} />{t("cvx.new")}</button>
+          <button className="btn" onClick={() => { sync.fresh(); setScreen("editor"); }}><Ic d={ICON.plus} />{t("cvx.new")}</button>
           {sync.currentId && <button className={`btn ${armed ? "is-armed" : "btn-ghost-danger compact"}`} title={t("cvx.deleteThisDesign")} onClick={() => { if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 4000); } else { setArmed(false); void sync.remove(); } }}><Ic d={ICON.trash} />{armed ? t("cvx.confirmDelete") : <span className="lbl">{t("cvx.delete")}</span>}</button>}
-          <select className="ds-format" aria-label={t("cvx.pageFormat")} value={`${doc.width}x${doc.height}`} onChange={(e) => { const [w, hh] = e.target.value.split("x").map(Number); run({ op: "page", width: w, height: hh }); setZoom(1); }}>
+          <select className="ds-format" aria-label={t("cvx.pageFormat")} value={`${P.width}x${P.height}`} onChange={(e) => { const [w, hh] = e.target.value.split("x").map(Number); run(resizeMode === "page" ? { op: "page", width: w, height: hh } : { op: "resize", width: w, height: hh, mode: resizeMode }); setZoom(1); }}>
             {FORMATS.map(([n, w, hh]) => <option key={n} value={`${w}x${hh}`}>{t(n as never)} · {w}×{hh}</option>)}
-            {!FORMATS.some(([, w, hh]) => w === doc.width && hh === doc.height) && <option value={`${doc.width}x${doc.height}`}>{doc.width}×{doc.height}</option>}
+            {!FORMATS.some(([, w, hh]) => w === P.width && hh === P.height) && <option value={`${P.width}x${P.height}`}>{P.width}×{P.height}</option>}
+          </select>
+          <select className="ds-format" aria-label={t("cvx.resizeMode")} title={t("cvx.resizeModeHint")} value={resizeMode} onChange={(e) => setResizeMode(e.target.value as ResizeMode | "page")}>
+            <option value="fit">{t("cvx.resizeFit")}</option><option value="stretch">{t("cvx.resizeStretch")}</option><option value="page">{t("cvx.resizePage")}</option>
           </select>
           <span className={`ds-chip ${sync.status === "saved" ? "ok" : sync.status === "conflict" || sync.status === "offline" ? "bad" : ""}`} role="status">{t(STATUS[sync.status] as never)}</span>
           <span className="ds-sp" />
@@ -152,6 +272,12 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
           <button className="btn btn-accent" onClick={exportPng}><Ic d={ICON.download} />{t("cvx.exportPng")}</button>
           <input ref={importRef} type="file" hidden accept="application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
         </div>
+        <nav className="ds-nav" aria-label={t("cvx.screens")}>
+          {([["editor", "cvx.editor"], ["library", "cvx.library"], ["new", "cvx.navNew"], ["brand", "cvx.brand"], ["export", "cvx.download"]] as const).map(([k, label]) => (
+            <button key={k} className={screen === k ? "on" : ""} aria-current={screen === k ? "page" : undefined} onClick={() => setScreen(k)}>{t(label)}</button>
+          ))}
+          {note && <span className="ds-note" role="status">{note}</span>}
+        </nav>
         {sync.status === "conflict" && (
           <div className="ds-err" role="alert">
             {t("cvx.thisDesignWasChangedElsewhere")}
@@ -159,33 +285,44 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
           </div>
         )}
         {error && <div className="ds-err" role="alert">{ERR.find(([r]) => r.test(error)) ? t(ERR.find(([r]) => r.test(error))![1] as never) : error}</div>}
-        {licences ? <DesignLicences onBack={() => setLicences(false)} /> : <>
-        <div className="ds-body">
+        {screen === "licences" ? <DesignLicences onBack={() => setScreen("editor")} /> : <>
+        {screen === "library" && <DesignLibrary list={sync.list} currentId={sync.currentId} botName={botName}
+          onOpen={(id) => { void sync.open(id); setScreen("editor"); }} onCopy={(id) => void sync.copy(id, "design")}
+          onTemplate={(id) => void sync.copy(id, "template").then((n) => { if (n) setNote(t("cvx.templateSaved")); })} onDelete={(id) => void sync.removeById(id)} onNew={() => setScreen("new")} />}
+        {screen === "new" && <DesignNew templates={sync.templates}
+          onBlank={(w, hh) => { sync.fresh(createDoc(w, hh, "var(--bot-blanc-perle)")); setScreen("editor"); }}
+          onBuiltin={(d, name) => { sync.fresh(d, name); setScreen("editor"); }}
+          onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
+        {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
+        {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
+        <div className="ds-body" hidden={screen !== "editor"}>
           <nav className="ds-rail" role="toolbar" aria-label={t("cvx.tools")}>
             {tool("text", t("cvx.text"), addText)}
             {tool("rect", t("cvx.rectangle"), () => addShape("rect"))}
             {tool("ellipse", t("cvx.ellipse"), () => addShape("ellipse"))}
             {tool("image", t("cvx.image"), () => fileRef.current?.click())}
+            {brand.logo && tool("image", t("cvx.logo"), addLogo)}
             <input ref={fileRef} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) addImage(f); e.target.value = ""; }} />
           </nav>
+          <div className="ds-center">
           <div className="ds-stage" ref={wrap}>
             <div className="ds-canvas">
-              <Stage ref={stageRef} width={doc.width * scale} height={doc.height * scale} scaleX={scale} scaleY={scale} onMouseDown={(e) => { if (e.target === e.target.getStage()) setSel(null); }} onTap={(e) => { if (e.target === e.target.getStage()) setSel(null); }}>
+              <Stage ref={stageRef} width={P.width * scale} height={P.height * scale} scaleX={scale} scaleY={scale} onMouseDown={(e) => { if (e.target === e.target.getStage()) setSel(null); }} onTap={(e) => { if (e.target === e.target.getStage()) setSel(null); }}>
                 <KLayer>
-                  <Rect width={doc.width} height={doc.height} fill={css(doc.background)} listening={false} />
-                  {doc.layers.map((l) => {
+                  <Rect width={P.width} height={P.height} fill={css(P.background)} listening={false} />
+                  {P.layers.map((l) => {
                     const c = common(l);
                     if (l.type === "rect") return <Rect key={l.id} {...c} width={l.width} height={l.height} fill={css(l.fill)} />;
                     if (l.type === "ellipse") return <Ellipse key={l.id} {...c} radiusX={l.width / 2} radiusY={l.height / 2} offsetX={-l.width / 2} offsetY={-l.height / 2} fill={css(l.fill)} />;
-                    if (l.type === "text") return <Text key={l.id} {...c} width={l.width} text={l.text} fontSize={l.fontSize} fontFamily="Inter, system-ui, sans-serif" fill={css(l.fill)} />;
+                    if (l.type === "text") return <Text key={l.id} {...c} width={l.width} text={l.text} fontSize={l.fontSize} fontFamily={`${l.fontFamily ?? "Inter"}, system-ui, sans-serif`} fill={css(l.fill)} />;
                     return <PlacedImage key={l.id} layer={l} common={c} />;
                   })}
                   <Transformer ref={trRef} rotateEnabled keepRatio={false} borderStroke={css("var(--bot-violet)")} anchorStroke={css("var(--bot-violet)")} anchorFill={css("var(--bot-blanc-perle)")} anchorSize={12} anchorCornerRadius={6} />
-                  {guides.map((g, i) => <Rect key={i} listening={false} fill={css("var(--bot-rose)")} {...(g.axis === "x" ? { x: g.position, y: 0, width: 1 / scale, height: doc.height } : { x: 0, y: g.position, width: doc.width, height: 1 / scale })} />)}
+                  {guides.map((g, i) => <Rect key={i} listening={false} fill={css("var(--bot-rose)")} {...(g.axis === "x" ? { x: g.position, y: 0, width: 1 / scale, height: P.height } : { x: 0, y: g.position, width: P.width, height: 1 / scale })} />)}
                 </KLayer>
               </Stage>
             </div>
-            {!doc.layers.length && (
+            {!P.layers.length && (
               <div className="ds-empty-hero">
                 <img src="/companions/256/boule-violet.webp" alt="" width={96} height={96} />
                 <strong>{t("cvx.aBlankPageYourMove")}</strong>
@@ -200,13 +337,45 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
               {icon("fit", t("cvx.fit"), () => setZoom(1))}
             </div>
           </div>
+          <div className="ds-pages" role="group" aria-label={t("cvx.pages")} data-testid="design-pages">
+            <ul>
+              {Array.from({ length: pageCount(doc) }, (_, i) => <li key={i}><button className={i === pgI ? "on" : ""} aria-current={i === pgI ? "true" : undefined} onClick={() => goPage(i)}>{pageName(i)}</button></li>)}
+              <li><button className="ds-addpage" onClick={addPageNow} aria-label={t("cvx.addPage")} title={t("cvx.addPage")}>+</button></li>
+            </ul>
+            <span className="ds-row">
+              <input key={pgI + ":" + getPage(doc, pgI).name} className="ds-pagename" aria-label={t("cvx.pageName")} placeholder={t("cvx.pageN", { n: pgI + 1 })} maxLength={80} defaultValue={getPage(doc, pgI).name} onBlur={(e) => { if (e.target.value !== getPage(doc, pgI).name) run({ op: "renamePage", page: pgI, name: e.target.value.trim() }); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+              <button className="btn compact" onClick={() => movePageNow(pgI - 1)} disabled={pgI === 0} aria-label={t("cvx.pageLeft")} title={t("cvx.pageLeft")}>‹</button>
+              <button className="btn compact" onClick={() => movePageNow(pgI + 1)} disabled={pgI >= pageCount(doc) - 1} aria-label={t("cvx.pageRight")} title={t("cvx.pageRight")}>›</button>
+              <button className="btn compact" onClick={dupPageNow}>{t("cvx.duplicatePage")}</button>
+              <button className="btn compact btn-ghost-danger" onClick={removePageNow} disabled={pageCount(doc) < 2}>{t("cvx.deletePage")}</button>
+              <button className="btn compact" onClick={play} disabled={playing || !animLength(P.layers)} title={animLength(P.layers) ? undefined : t("cvx.noAnimation")}>{playing ? t("cvx.playing") : t("cvx.playAnimation")}</button>
+            </span>
+          </div>
+          </div>
           <aside className="ds-side" aria-label={t("cvx.layers")}>
             <div className="ds-tabs" role="group" aria-label={t("cvx.panel")}>
-              <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{t("cvx.layers")} <em>{doc.layers.length}</em></button>
+              <button aria-pressed={tab === "layers" || !cur} className={tab === "layers" ? "on" : ""} onClick={() => setTab("layers")}>{t("cvx.layers")} <em>{P.layers.length}</em></button>
               <button aria-pressed={tab === "props" && !!cur} className={tab === "props" ? "on" : ""} onClick={() => setTab("props")} disabled={!cur}>{t("cvx.style")}</button>
               <button aria-pressed={tab === "team"} className={tab === "team" ? "on" : ""} onClick={() => setTab("team")}>{t("cvx.team")}</button>
+              <button aria-pressed={tab === "history"} className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}>{t("cvx.history")}</button>
             </div>
-            {tab === "team" ? (
+            {tab === "history" ? (
+              <div className="ds-history" data-testid="design-history">
+                <p className="ds-hint">{sync.currentId ? t("cvx.historyHint") : t("cvx.teamSaveFirst")}</p>
+                {peek && <div className="ds-peek"><MiniPage doc={peek.doc} label={t("cvx.versionN", { n: peek.version })} /></div>}
+                <ul>
+                  {versions.map((v, i) => (
+                    <li key={v.version} className={peek?.version === v.version ? "on" : ""}>
+                      <button className="ds-name" onClick={() => void loadVersionDoc(sync.currentId, v.version).then((d) => d && setPeek({ version: v.version, doc: d })).catch(() => setError(t("cvx.status.offline")))}>
+                        <strong>{t("cvx.versionN", { n: v.version })}{i === 0 ? ` · ${t("cvx.current")}` : ""}</strong>
+                        <span>{new Date(v.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {byLabel(v.by)} · {t("cvx.pagesCount", { n: v.pages })} · {v.layers} {t("cvx.layers").toLowerCase()}</span>
+                      </button>
+                      {i > 0 && <button className="btn compact" onClick={() => void restoreVersion(sync.currentId, v.version, sync.version).then(() => { setPeek(null); sync.reload(); setNote(t("cvx.restored", { n: v.version })); }).catch(() => setError(t("cvx.err.conflict")))}>{t("cvx.restore")}</button>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : tab === "team" ? (
               <div className="ds-team" data-testid="design-team">
                 <p className="ds-hint">{sync.currentId ? t("cvx.teamHint") : t("cvx.teamSaveFirst")}</p>
                 {sync.currentId && myBots.length === 0 && <p className="ds-hint">{t("cvx.teamNone")}</p>}
@@ -235,6 +404,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
                   <div>
                     <span className="ds-lbl">{t("cvx.colour")} · {(NAMES[cur.fill?.slice(4, -1) ?? ""] ? t(NAMES[cur.fill?.slice(4, -1) ?? ""] as never) : "")}</span>
                     <div className="ds-sw" role="group" aria-label={t("cvx.colour")}>{PALETTE.map((p) => <button key={p} className={cur.fill === `var(${p})` ? "on" : ""} style={{ background: `var(${p})` }} aria-label={t(NAMES[p] as never)} title={t(NAMES[p] as never)} onClick={() => run({ op: "update", id: cur.id, patch: { fill: `var(${p})` } })} />)}</div>
+                    {brand.colors.length > 0 && <><span className="ds-lbl ds-sub">{t("cvx.brandColors")}</span><div className="ds-sw" role="group" aria-label={t("cvx.brandColors")} data-testid="brand-swatches">{brand.colors.map((c) => <button key={c.value} className={cur.fill === c.value ? "on" : ""} style={{ background: c.value }} aria-label={c.name || c.value} title={c.name || c.value} onClick={() => run({ op: "update", id: cur.id, patch: { fill: c.value } })} />)}</div></>}
                   </div>
                 )}
                 <div className="ds-num" role="group" aria-label={t("cvx.positionAndSize")}>
@@ -243,6 +413,30 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
                   ))}
                 </div>
                 <label><span className="ds-lbl">{t("cvx.opacity")} · {Math.round(cur.opacity * 100)}%</span><input type="range" min={0} max={1} step={0.05} value={cur.opacity} onChange={(e) => run({ op: "update", id: cur.id, patch: { opacity: Number(e.target.value) } })} /></label>
+                {cur.type === "text" && (
+                  <label><span className="ds-lbl">{t("cvx.font")}</span>
+                    <select value={cur.fontFamily ?? "Inter"} onChange={(e) => run({ op: "update", id: cur.id, patch: { fontFamily: e.target.value as (typeof FONTS)[number] } })}>
+                      {[...brand.fonts.filter((f): f is (typeof FONTS)[number] => (FONTS as readonly string[]).includes(f)), ...FONTS.filter((f) => !brand.fonts.includes(f))].map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{brand.fonts.includes(f) ? "★ " : ""}{f}</option>)}
+                    </select>
+                  </label>
+                )}
+                <div className="ds-fx" data-testid="design-effects">
+                  <span className="ds-lbl">{t("cvx.effects")}</span>
+                  <label className="ds-grant"><input type="checkbox" checked={!!cur.shadow} onChange={(e) => run({ op: "update", id: cur.id, patch: { shadow: e.target.checked ? { x: 6, y: 6, blur: 12, color: "#00000066" } : undefined } })} /><span>{t("cvx.shadow")}</span></label>
+                  {cur.shadow && (["x", "y", "blur"] as const).map((k) => <label key={k}><span className="ds-lbl">{t(`cvx.shadow.${k}` as never)} · {cur.shadow![k]}</span><input type="range" min={k === "blur" ? 0 : -60} max={k === "blur" ? 60 : 60} step={1} value={cur.shadow![k]} onChange={(e) => run({ op: "update", id: cur.id, patch: { shadow: { ...cur.shadow!, [k]: Number(e.target.value) } } })} /></label>)}
+                  <label><span className="ds-lbl">{t("cvx.blur")} · {cur.blur ?? 0}</span><input type="range" min={0} max={30} step={1} value={cur.blur ?? 0} onChange={(e) => { const v = Number(e.target.value); run({ op: "update", id: cur.id, patch: { blur: v || undefined } }); }} /></label>
+                </div>
+                <div className="ds-fx" data-testid="design-anim">
+                  <span className="ds-lbl">{t("cvx.animation")}</span>
+                  <select aria-label={t("cvx.animation")} value={cur.anim?.kind ?? ""} onChange={(e) => run({ op: "update", id: cur.id, patch: { anim: e.target.value ? { kind: e.target.value as (typeof ANIM_KINDS)[number], ms: cur.anim?.ms ?? 600, delay: cur.anim?.delay ?? 0 } : undefined } })}>
+                    <option value="">{t("cvx.anim.none")}</option>
+                    {ANIM_KINDS.map((k) => <option key={k} value={k}>{t(`cvx.anim.${k}` as never)}</option>)}
+                  </select>
+                  {cur.anim && <>
+                    <label><span className="ds-lbl">{t("cvx.animDuration")} · {cur.anim.ms} ms</span><input type="range" min={100} max={3000} step={50} value={cur.anim.ms} onChange={(e) => run({ op: "update", id: cur.id, patch: { anim: { ...cur.anim!, ms: Number(e.target.value) } } })} /></label>
+                    <label><span className="ds-lbl">{t("cvx.animDelay")} · {cur.anim.delay} ms</span><input type="range" min={0} max={3000} step={50} value={cur.anim.delay} onChange={(e) => run({ op: "update", id: cur.id, patch: { anim: { ...cur.anim!, delay: Number(e.target.value) } } })} /></label>
+                  </>}
+                </div>
                 {cur.type === "image" && (
                   <div className="ds-magic" data-testid="design-magic">
                     <span className="ds-lbl">{t("cvx.magicTitle")}</span>
@@ -252,7 +446,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
                   </div>
                 )}
                 <div className="ds-row">
-                  {icon("up", t("cvx.up"), () => run({ op: "move", id: cur.id, to: idx + 1 }), { disabled: idx >= doc.layers.length - 1 })}
+                  {icon("up", t("cvx.up"), () => run({ op: "move", id: cur.id, to: idx + 1 }), { disabled: idx >= P.layers.length - 1 })}
                   {icon("down", t("cvx.down"), () => run({ op: "move", id: cur.id, to: idx - 1 }), { disabled: idx <= 0 })}
                   <span className="ds-sp" />
                   <button className="btn btn-ghost-danger" onClick={() => { run({ op: "remove", id: cur.id }); setSel(null); setTab("layers"); }}><Ic d={ICON.trash} />{t("cvx.delete")}</button>
@@ -261,7 +455,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             )}
           </aside>
         </div>
-        <div className="ds-foot">{doc.width}×{doc.height} px · r{doc.revision} · {t("cvx.ctrlZUndoDelRemove")} · <button className="ds-link" onClick={() => setLicences(true)}>{t("cvx.licences")}</button></div>
+        <div className="ds-foot" hidden={screen !== "editor"}>{P.width}×{P.height} px · r{doc.revision} · {t("cvx.ctrlZUndoDelRemove")} · <button className="ds-link" onClick={() => setScreen("licences")}>{t("cvx.licences")}</button></div>
         </>}
       </div>
     </Modal>

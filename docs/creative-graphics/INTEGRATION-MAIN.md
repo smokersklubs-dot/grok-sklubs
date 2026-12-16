@@ -35,16 +35,15 @@ Branche locale `integration/canvix-on-main` : `origin/main` (29db539c) + le trav
 Dans `web/src/App.tsx`, remettre `<DesignStudio />` (studio de `main`) dans la branche `view === "design"` et retirer
 `CanvixStudio`. Les données de `main` n'ont pas bougé ; les designs Canvix restent dans `graphic_docs`.
 
-## Ce que Canvix ne fait pas (par rapport au studio de `main`)
+## Ce que Canvix fait en plus depuis la deuxième tranche
 
-Un seul « page » par design (pas de pages multiples), pas de modèles, pas de charte de marque, pas de bibliothèque visuelle (une simple liste « Mes designs »),
-pas de redimensionnement avec mise en page adaptée, pas d'effets ni d'animation, pas d'historique de versions côté
-serveur (annuler/rétablir sur 100 étapes dans l'onglet ouvert seulement). `main` a une partie de ces fonctions (modèles,
-charte, bibliothèque, versions) : elles ne sont plus accessibles depuis l'interface tant que le studio de `main` n'est
-pas remonté.
+Le détail est dans [DESIGN-STUDIO-TRANCHE-2.md](DESIGN-STUDIO-TRANCHE-2.md) : pages multiples, bibliothèque avec
+vignettes, formats et modèles (8 modèles intégrés et « Mes modèles »), charte de marque, redimensionnement avec mise en
+page adaptée, ombre, flou et animation d'entrée, historique de versions côté serveur, exports PNG / JPG / PDF / WebM / JSON,
+et les outils des compagnons étendus aux pages et à la charte.
 
 ## Vérifications faites sur cette branche
 
-Voir le rapport de la session : `tsc` serveur et web, `check:size`, `check:i18n`, `check:palette`, `check:contrast`,
+Voir le rapport de la session et [DESIGN-STUDIO-TRANCHE-2.md](DESIGN-STUDIO-TRANCHE-2.md) : `tsc` serveur et web, `check:size`, `check:i18n`, `check:palette`, `check:contrast`,
 `check:bundle`, `check:docs`, build, tests CG01 (22), `graphic-docs` (13), `isolation` (21), `design-studio` et
 `fin03-design-http` de `main` (9), e2e navigateur du studio (60/60), e2e à deux comptes avec compagnon (28/28).
