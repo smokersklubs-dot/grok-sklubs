@@ -11,10 +11,11 @@ process.env.COMPUTER = "browser";
 
 const { VoiceSession } = await import("../src/voice/session.js");
 const { callPhrases } = await import("../src/voice/callflow.js");
+const { plainVoiceReply } = await import("../src/voice/control-stop.js");
 const { stopCommand } = await import("../src/agent/stopcommand.js");
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 
-function classic(steerOnSpeech = false, onPartial?: (text: string) => void) {
+function classic(steerOnSpeech = false, onPartial?: (text: string) => void, canInterruptReply?: () => boolean) {
   const calls: string[] = [], decisions: string[] = [], stops: string[] = [], transcripts: string[] = [];
   const finish: ((text: string) => void)[] = [];
   const fail: ((err: Error) => void)[] = [];
@@ -23,7 +24,7 @@ function classic(steerOnSpeech = false, onPartial?: (text: string) => void) {
     stt: () => new Promise<string>((resolve, reject) => { finish.push(resolve); fail.push(reject); }), tts: async () => Buffer.alloc(44),
     submit: text => calls.push(text), interrupt: () => stops.push("interrupt"), botBusy: () => true,
     onUserTranscript: (text) => { if (!stopCommand(text)) return false; stops.push("spoken"); return true; },
-    partials: !!onPartial, onPartial, steerOnSpeech, bargeIn: { enabled: steerOnSpeech, minSpeechMs: 100 }, phrases: callPhrases("fr"),
+    partials: !!onPartial, onPartial, steerOnSpeech, canInterruptReply, bargeIn: { enabled: steerOnSpeech, minSpeechMs: 100 }, phrases: callPhrases("fr"),
     decide: (id) => decisions.push(id),
   });
   const speak = () => { session.onAudio(new Int16Array(8000).fill(4000)); session.onAudio(new Int16Array(16000)); };
@@ -129,6 +130,35 @@ test("classic owner: expired, ambiguous or excessive overlap cannot release a de
       assert.deepEqual(transcripts, []);
       speak(); finish.at(-1)!("Reprendre"); await settle();
       assert.deepEqual(calls, ["Reprendre"]);
+    } finally { session.close(); }
+  }
+});
+
+test("classic call: barge-in cancels a plain streamed reply before final STT, preserving work and device control", async () => {
+  const writing = { running: true, thread: 0, activity: { kind: "writing" }, steps: 0, queued: 0 };
+  for (const change of [{ thread: 4 }, { steps: 1 }, { queued: 1 }, { driving: true }, { awaiting: {} },
+    { running: false }, { activity: { kind: "computer" } }, { activity: null }]) {
+    assert.equal(plainVoiceReply({ ...writing, ...change }, "b", []), false);
+  }
+  assert.equal(plainVoiceReply({ running: true }, "b", []), false);
+  for (const mode of ["story", "session", "asking", "tool", "finished", "approval"]) {
+    const devices = mode === "session" ? [{ session: { botId: "b" } }] : mode === "asking" ? [{ asking: { botId: "b" } }] : [];
+    const live = mode === "tool" ? { ...writing, steps: 1 } : writing;
+    const { session, calls, stops, finish, speak } = classic(true, undefined, () => plainVoiceReply(live, "b", devices));
+    try {
+      speak(); finish[0]("Commence"); await settle();
+      session.botText(1, "Voici la première phrase. ", mode !== "finished");
+      if (mode === "approval") session.approvalAsked("pending", "Vérifier", false);
+      await session.idle();
+      assert.equal(session.speaking, true);
+      session.onAudio(new Int16Array(8000).fill(4000));
+      assert.equal(session.speaking, false);
+      assert.equal(session.speechPending, true);
+      assert.equal(finish.length, 1, "no end of utterance yet");
+      assert.deepEqual(stops, mode === "story" ? ["interrupt"] : [], mode);
+      session.onAudio(new Int16Array(16000));
+      finish[1]("Choisis la deuxième option"); await settle();
+      assert.deepEqual(calls, ["Commence", "Choisis la deuxième option"]);
     } finally { session.close(); }
   }
 });

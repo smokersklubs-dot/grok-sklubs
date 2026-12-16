@@ -9,6 +9,7 @@ import type { CreationDetail, CreationStatus } from "../types";
 import { CREATION_STATUSES } from "../../../server/src/missiontypes";
 import { Atelier } from "./Atelier";
 import { Icon } from "./Icon";
+import { CreationShare } from "./CreationShare";
 import { BotName, CreationStatusChip, KindLabel, WorkPageHead, WorkSection } from "./WorkParts";
 import { ErrorNote, Loading } from "./ui";
 import "./Work.css"; // also when a création is opened straight from its address (no list loaded before)
@@ -45,7 +46,7 @@ export function CreationPage({ id, versionId, embedded = false }: { id: string; 
   return (
     <section className={`main dest-page work-view creation-page${embedded ? " is-embedded" : ""}`} aria-labelledby="creation-title" data-creation={cr.id}>
       {embedded ? <h2 id="creation-title" className="mission-embedded-title">{cr.title}</h2> : (
-        <WorkPageHead backLabel={t("creation.back")} onBack={back} titleId="creation-title" title={cr.title}>
+        <WorkPageHead backLabel={t("creation.back")} onBack={back} titleId="creation-title" title={cr.title} actions={<CreationShare cr={cr} />}>
           <KindLabel kind={cr.kind} />
           <CreationStatusChip status={cr.status} />
           <BotName botId={cr.botId} />

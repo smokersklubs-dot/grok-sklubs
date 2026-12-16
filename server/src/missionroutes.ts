@@ -124,6 +124,22 @@ export const creationReaders = (c: CreationRow): string[] => {
   return [owner ?? "", c.created_by ?? ""].filter(Boolean);
 };
 
+/** All the missions and créations this account can read (same access rules as the Missions and Créations pages, but
+ *  without their 100-item display cap), reduced to their dates: the indicator history estimates past days from them
+ *  (kpihistory.ts). Read only: board tasks not yet converted to missions are not counted. */
+export function workDates(userId: string): { missions: { createdAt: number; endedAt: number | null; status: MissionStatus }[]; creations: { createdAt: number }[] } {
+  const missions = q.all<MissionRow>(
+    `SELECT m.* FROM missions m LEFT JOIN bots b ON b.id = m.bot_id
+     WHERE m.user_id = ? OR m.created_by = ? OR b.user_id = ? OR m.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId, userId,
+  ).filter((m) => missionAccess(userId, m).read)
+    .map((m) => ({ createdAt: m.created_at, endedAt: m.ended_at, status: missionSummary(m).status }));
+  const creations = q.all<CreationRow>(
+    `SELECT c.* FROM creations c JOIN bots b ON b.id = c.bot_id
+     WHERE b.user_id = ? OR c.created_by = ? OR c.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId,
+  ).filter((c) => creationAccess(userId, c).read).map((c) => ({ createdAt: c.created_at }));
+  return { missions, creations };
+}
+
 // ── Lazy conversions (§1/§8): board tasks become missions, renders become versions ─────────────
 const BOARD_STATUS: Record<string, MissionStatus> = {
   waiting: "waiting", running: "running", review: "decision", delivering: "running", blocked: "blocked", done: "done",

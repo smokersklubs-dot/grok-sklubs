@@ -53,6 +53,14 @@ Le profil facultatif `docker-compose.preprod.voice.yml` active la lecture sur de
 
 Les commandes de vérification et de retour arrière figurent en tête du profil. Le contrôle `scripts/intelligence/preprod-voice.mjs` exige la révision Git complète attendue, les deux langues OCR et un aller-retour vocal synthétique local. Son succès ne prouve ni l’appairage ni le fonctionnement du micro physique. Aucun changement de schéma. Pour désactiver le mode rapide seul, retirer la variable et recréer le service applicatif.
 
+### Si la préproduction refuse la version 50
+
+Un état « Running » dans Coolify ne suffit pas. Vérifier les journaux, puis `/api/health` et le commit. La branche de recette doit contenir `docker-compose.preprod.yml`. Ce fichier utilise un volume nommé partagé par les déploiements de recette. Ne pas le réutiliser pour une prévisualisation supposée vierge. Le contrôle CI de l’image utilise un dossier de données temporaire en mémoire, sans réseau extérieur, compte réel ou montage du serveur.
+
+Si le démarrage indique une divergence des tables de suivi des abonnements, ne modifier ni le numéro ni les tables de la base en service. Le script de diagnostic et de conversion hors ligne concerne uniquement une copie détachée et revue, dans un dossier privé. Il reconnaît exclusivement les migrations natives 1 à 49 suivies du suivi des comptes initialement numéroté 50. Il refuse un schéma différent, une empreinte erronée, les journaux SQLite annexes ou une destination occupée.
+
+Après vérification indépendante de la provenance et du SHA-256 de la sauvegarde, depuis la racine du dépôt avec ses dépendances installées, utiliser `node --import tsx scripts/intelligence/preprod-v50.mjs --offline-copy /chemin/prive/recette.preprod-v50-copy.sqlite "$SHA256"`. Le script crée à côté un nouveau fichier `recette.preprod-v51-candidate.sqlite`. Il applique la migration Paddle native manquante, vérifie les suspensions, les clés étrangères, l’intégrité, les effectifs des tables d’origine et le schéma cible. Il ne contacte aucun prestataire et ne remplace jamais une base. Tester le résultat dans une recette séparée et conserver la sauvegarde. L’installation de la copie est une opération distincte. En cas de refus, garder la source intacte et faire examiner le schéma exact.
+
 ### Mesures et qualification
 
 Banc reproductible depuis la racine avec Node et Tesseract anglais. Exécuter `node --import tsx scripts/intelligence/relay-observation.mjs --samples=20 --ocr`. L’option `--stdin` accepte des mesures anonymes d’une même tâche dans les deux modes. Le format est décrit au début du script.
