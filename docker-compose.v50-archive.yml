@@ -1,0 +1,26 @@
+# Manual cold backup and offline trial. No application, ports, network or live migration.
+services:
+  archive:
+    build:
+      context: .
+      dockerfile: review/Dockerfile
+    restart: "no"
+    network_mode: none
+    read_only: true
+    mem_limit: 1g
+    cpus: "1"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=128m,mode=0700
+    environment:
+      SOURCE_VOLUME: "${SKLUBOT_V50_SOURCE:-unconfigured-volume}"
+    volumes:
+      - previous:/history:ro
+      - backup:/vault:rw
+volumes:
+  previous:
+    external: true
+    name: "${SKLUBOT_V50_SOURCE:-unconfigured-volume}"
+  backup:
+    name: sklubot_preprod_v50_archive_20261216

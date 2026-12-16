@@ -1,0 +1,269 @@
+{
+  "commit": "023bf8fc29f8bf506efca350bf37f44da0f93fa9",
+  "files": [
+    {
+      "file": "scripts/intelligence/preprod-v50.mjs",
+      "blob": "fff69639d93b962224be860b799414e4bce3d559"
+    },
+    {
+      "file": "server/src/migrations/001-baseline.ts",
+      "blob": "68fdc3caa1c6a5d4e715d9d34a7f64dc84f8d8b3"
+    },
+    {
+      "file": "server/src/migrations/002-usage-prices.ts",
+      "blob": "c035df48fca25a63f5b518aabaa5ae8c008fa69e"
+    },
+    {
+      "file": "server/src/migrations/003-account-mail.ts",
+      "blob": "24fa861c95696bc523e27bfba0662d4c0d733fbe"
+    },
+    {
+      "file": "server/src/migrations/004-hosted.ts",
+      "blob": "b62001b927020f4ce10b574b35495ab283de9478"
+    },
+    {
+      "file": "server/src/migrations/005-auto-backup.ts",
+      "blob": "8a00c5baa5d74328d96d2b5214af7e7d411b6fa4"
+    },
+    {
+      "file": "server/src/migrations/006-bot-pauses.ts",
+      "blob": "3b4e4b551a6279b67164a46ae34b8774d072fccd"
+    },
+    {
+      "file": "server/src/migrations/007-bot-voices.ts",
+      "blob": "b7f017178c8d5bbc41412f00793e76cfaa8233ca"
+    },
+    {
+      "file": "server/src/migrations/008-usage-caps.ts",
+      "blob": "c9b446a09f6647ea0672e0168a36ddeb926608b7"
+    },
+    {
+      "file": "server/src/migrations/009-skill-drafts.ts",
+      "blob": "2c5fe3769f0044c1ef3af9ed53096ae0ca3fd157"
+    },
+    {
+      "file": "server/src/migrations/010-today.ts",
+      "blob": "ba81c53a15772f5b3fbcd9eaf2e658e3644d97fc"
+    },
+    {
+      "file": "server/src/migrations/011-bot-api-keys.ts",
+      "blob": "d35db7b6099bdcc32fe9d507ea2e9f3cf654a427"
+    },
+    {
+      "file": "server/src/migrations/012-sentinel.ts",
+      "blob": "4137389edd761dfe60032778f695c1585fbc9856"
+    },
+    {
+      "file": "server/src/migrations/013-public-signup.ts",
+      "blob": "3eced41546adde0e629c0d1ac26cd6851282a5ec"
+    },
+    {
+      "file": "server/src/migrations/014-email-gate.ts",
+      "blob": "d137b9ba602cc3256dcd76ce172289b5103ea0b9"
+    },
+    {
+      "file": "server/src/migrations/015-subscription-limits.ts",
+      "blob": "d46b3d1c8e18a4f290b6101ac3a5ac1f393b2e27"
+    },
+    {
+      "file": "server/src/migrations/016-announcements.ts",
+      "blob": "4fa1699b7d2e7658c55424a56316ab44ff709db2"
+    },
+    {
+      "file": "server/src/migrations/017-page-versions.ts",
+      "blob": "62353af8878094c62497905c7d6d9c9de643d98a"
+    },
+    {
+      "file": "server/src/migrations/018-two-factor.ts",
+      "blob": "cc54e348aec303a246eadaa74b0d874f124679ca"
+    },
+    {
+      "file": "server/src/migrations/019-free-plan-own-keys.ts",
+      "blob": "9e64a309e741761e6638227c1e36d9551f260b19"
+    },
+    {
+      "file": "server/src/migrations/020-server-mail-from-relay.ts",
+      "blob": "bc72130226c6e174db59cfbaa8f0390034024bec"
+    },
+    {
+      "file": "server/src/migrations/021-prepaid-credits.ts",
+      "blob": "38a494da974d233810f7d8426dfb34482a08ddc1"
+    },
+    {
+      "file": "server/src/migrations/022-bot-failures.ts",
+      "blob": "57dab82b01ffb55414ff7f5881b693b5b42ed54e"
+    },
+    {
+      "file": "server/src/migrations/023-upload-sessions.ts",
+      "blob": "af7ac88689e5a9d75cd0151f966e8b2dbd97f715"
+    },
+    {
+      "file": "server/src/migrations/024-studio-and-github.ts",
+      "blob": "af32d86fe4918bd1eead6faed30500a3277cadd8"
+    },
+    {
+      "file": "server/src/migrations/025-github-issue-jobs.ts",
+      "blob": "4efea3c46e4020c36c967c8901837ab69fb412cc"
+    },
+    {
+      "file": "server/src/migrations/026-research.ts",
+      "blob": "d5568c045dca5a06af1adf5fe433dc8286d028b9"
+    },
+    {
+      "file": "server/src/migrations/027-team-mcp.ts",
+      "blob": "01279ebc6f593c4b2e4fe0999b2c71e1327bccf5"
+    },
+    {
+      "file": "server/src/migrations/028-section-instructions.ts",
+      "blob": "85dacdc53315926c27d697f3b07e01ac6a7fbda4"
+    },
+    {
+      "file": "server/src/migrations/029-portable-archives.ts",
+      "blob": "2d4c125513cb591bea359b0bcfb30b02c1fbef3d"
+    },
+    {
+      "file": "server/src/migrations/030-freellmapi.ts",
+      "blob": "35ff2d456f5e6c403ea89274a0413bf30c8e179b"
+    },
+    {
+      "file": "server/src/migrations/031-studio-jobs.ts",
+      "blob": "0a12644ffb9a9885cf085fc0e6ab36b803452037"
+    },
+    {
+      "file": "server/src/migrations/032-connector-tools-cache.ts",
+      "blob": "a436fd157125b433a2af371a7dd26cabbdac19c4"
+    },
+    {
+      "file": "server/src/migrations/033-creative-director.ts",
+      "blob": "ce57915a191600a33e487d0dc86ae62fa6738b0e"
+    },
+    {
+      "file": "server/src/migrations/033-validated-facts.ts",
+      "blob": "33e5761ee64537c4131a60e14731f17be1cf5572"
+    },
+    {
+      "file": "server/src/migrations/034-creative-jobs.ts",
+      "blob": "1078b2a1fd4426e3f49670844df71d87cf85a8b7"
+    },
+    {
+      "file": "server/src/migrations/034-plan-features.ts",
+      "blob": "96a79cbb49953e0cb712494c2d92262a89ab2f82"
+    },
+    {
+      "file": "server/src/migrations/035-creative-deliveries.ts",
+      "blob": "18b3236ccaefaeac918115df59e37f5fa49c5e45"
+    },
+    {
+      "file": "server/src/migrations/035-review-lists.ts",
+      "blob": "629dd6620e102cc1f120144e0ea862389ee89c41"
+    },
+    {
+      "file": "server/src/migrations/036-game-projects.ts",
+      "blob": "780e73473d5ae31a30ebb96082e0c8094024a386"
+    },
+    {
+      "file": "server/src/migrations/036-published-templates.ts",
+      "blob": "bf3c8accf46479e09dc48b595ae53d080d0aec1e"
+    },
+    {
+      "file": "server/src/migrations/037-compute-deliveries.ts",
+      "blob": "d6578ec81f7e14e2dd33fbdb4176734c6e9d23ba"
+    },
+    {
+      "file": "server/src/migrations/037-game-asset-bytes.ts",
+      "blob": "752a60c6c050bb7aadf9ec1926998efdc71f3ada"
+    },
+    {
+      "file": "server/src/migrations/037-member-prefs.ts",
+      "blob": "3e6c38a8b12b48ffc4d53ef91b7eddd934034422"
+    },
+    {
+      "file": "server/src/migrations/038-audience-holds.ts",
+      "blob": "9b7b9476d8bb65dc671a7c49282b60f97c561388"
+    },
+    {
+      "file": "server/src/migrations/038-game-checkpoints.ts",
+      "blob": "e19f19fc8147d18763812c4dbdffa82a1728b3aa"
+    },
+    {
+      "file": "server/src/migrations/039-mission-boards.ts",
+      "blob": "0c443685d89c46d7c936b6a6cdb7e108c9d21476"
+    },
+    {
+      "file": "server/src/migrations/039-native-terminal-registry.ts",
+      "blob": "389e24e5aa314c21c3a0a3b1cf8c27dba4d6dce6"
+    },
+    {
+      "file": "server/src/migrations/040-agent-ask-receipts.ts",
+      "blob": "118bd519566822e95540596c2ed76e1250af3a36"
+    },
+    {
+      "file": "server/src/migrations/040-mission-plans.ts",
+      "blob": "9079739bd992e54e6686d49fb51110b01a27b0eb"
+    },
+    {
+      "file": "server/src/migrations/041-agent-ask-recovery.ts",
+      "blob": "893c90c34c50a1c967c1ea2ae01656ed6a460ffe"
+    },
+    {
+      "file": "server/src/migrations/041-mission-reporting.ts",
+      "blob": "2cb5016541f5e8793402326ed0983e0667507f52"
+    },
+    {
+      "file": "server/src/migrations/042-mission-report-receipts.ts",
+      "blob": "80b1fcc2140189ad4260323ad6bb0684c3de1289"
+    },
+    {
+      "file": "server/src/migrations/042-native-terminal-binding.ts",
+      "blob": "420e82e1d1be6809ff8cf95345a60f1da34f6f27"
+    },
+    {
+      "file": "server/src/migrations/043-unified-creative-schema.ts",
+      "blob": "dbe211fdd02818d2422209c7dedb0a6d949f6ba4"
+    },
+    {
+      "file": "server/src/migrations/045-unified-mission-schema.ts",
+      "blob": "21c0e956cbc603b75503487abdac0cdd87c54c42"
+    },
+    {
+      "file": "server/src/migrations/046-unified-social-schema.ts",
+      "blob": "74c1b6cd344424d0f37b37fe685cd61c4a9215f0"
+    },
+    {
+      "file": "server/src/migrations/047-unified-design-schema.ts",
+      "blob": "f5844c397ba804fefcfa517b2a3d6230b3e9fa77"
+    },
+    {
+      "file": "server/src/migrations/048-missions-creations.ts",
+      "blob": "54fed8284367158d0e58bbe3e3ce831fdb4d0769"
+    },
+    {
+      "file": "server/src/migrations/049-native-push.ts",
+      "blob": "6bb7237571306b1870c640e445af4fc1f6478e6f"
+    },
+    {
+      "file": "server/src/migrations/050-paddle-subscriptions.ts",
+      "blob": "724ff85b74f4489ce4bd733928387270d51ce939"
+    },
+    {
+      "file": "server/src/migrations/051-subscription-account-usage.ts",
+      "blob": "37c1c4fae32950425a404290f438c2d6ad961bfa"
+    },
+    {
+      "file": "server/src/migrations/index.ts",
+      "blob": "2e7594f40e598a5e182470906696e442e82903a8"
+    },
+    {
+      "file": "server/src/migrations/lineage-guard.ts",
+      "blob": "beff5b142a5f64ece17ae43f617b065b022797db"
+    },
+    {
+      "file": "server/src/migrations/offline-v52.ts",
+      "blob": "6035cc3830d45e2829beb70922bd197e9e517603"
+    },
+    {
+      "file": "server/src/migrations/social-studio-candidate.ts",
+      "blob": "db259e7415141ac1cc42e4247f4894dee03db478"
+    }
+  ]
+}

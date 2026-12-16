@@ -1,0 +1,10 @@
+**
+!review/
+!review/**
+!server/
+!server/src/
+!server/src/migrations/
+!server/src/migrations/*.ts
+!scripts/
+!scripts/intelligence/
+!scripts/intelligence/preprod-v50.mjs
