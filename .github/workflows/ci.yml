@@ -607,6 +607,15 @@ jobs:
           docker run --rm --network none --entrypoint test sklubot-server -f /app/server/dist/backupcheck.js
           docker run --rm --network none --entrypoint cat sklubot-server /app/build-info.json | grep -q '"commit":"${{ github.sha }}"'
           age --version
+      - name: Check the packaged voice and Relay server on a disposable empty database
+        timeout-minutes: 2
+        run: |
+          docker run --rm -i --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,size=256m \
+            --tmpfs /data:rw,nosuid,nodev,size=3g --memory 1g \
+            -e SKLUBOT_RELAY_IMAGE_CHECK=1 -e SKLUBOT_FAST_VOICE_STT=1 \
+            --entrypoint node sklubot-server --input-type=module - "${{ github.sha }}" \
+            < scripts/intelligence/preprod-voice-image.mjs
       # Every prerequisite above is required: a test that would skip for want of one fails instead
       # (server/test/require-env.ts). SKLUBOT_A11Y_IMAGE: the live AT-SPI test (app-tree.test.ts, Mousepad read and used
       # through the accessibility bus) runs in the image built above ("sklubot-desktop", npm run computer:build).
