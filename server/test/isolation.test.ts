@@ -329,7 +329,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     // L161 (finishroutes.ts): a colour theme proposed by A's bot (apply, remove are the owner's alone).
     "themes:themeId": "thm_alpha",
     // Design Studio SKLUBS (graphicdocroutes.ts): a design of A's (a design of someone else is "not found", never "forbidden").
-    "designs:id": "a_design",
+    "designs:id": "a_design", "versions:v": "1",
     // L153 « pas à pas » (stepguide.ts): a Docteur line (the card goes to the caller's own main bot).
     "guides:checkId": "account.two_factor",
     // L99 « lots en parallèle » (agent/batches.ts): a batch of A's bot (its cost and Stop are the owner's alone).
