@@ -1,8 +1,8 @@
 # ART-15 — Qualification de l'atelier Artifacts
 
-État au 16 décembre 2026, mis à jour sur `main` (`b48393ab`).
-Dans `main` : ART-01 à ART-07, ART-08 (#276), ART-09 (#288), ART-10 (#277), ART-12 (#287), ART-13 (#289) et ce scénario ART-15 (#295).
-**Pas encore dans `main`** : ART-14 (#292, applications autonomes), à jour avec `main` et en attente de CI. Tant qu'elle n'est pas fusionnée, ce document ne la compte pas comme livrée.
+État au 16 décembre 2026, mis à jour sur `main` (`fc8f6500`).
+Dans `main` : ART-01 à ART-07, ART-08 (#276), ART-09 (#288), ART-10 (#277), ART-12 (#287), ART-13 (#289), ART-14 (#292) et ce scénario ART-15 (#295).
+Les lots ouverts après ce bilan (sauvegarde des données #299, cycle de vie ART-11 #301) ne sont pas comptés ici.
 
 Légende des statuts :
 - **prouvé par test automatique** : un test du dépôt le vérifie, et il a été exécuté et réussi pour ce document. Ce n'est pas une réception commerciale.
@@ -26,7 +26,7 @@ Les phases tournent dans **deux processus séparés** qui utilisent le même dos
 | 5. Partage | Un second compte ne peut pas être invité tant qu'il n'est pas dans l'espace de travail. Une fois membre : en **lecteur**, il lit les données partagées, ne peut pas les écrire et ne voit pas les devis personnels du propriétaire ; en **éditeur**, il modifie une donnée partagée. |
 | 6. Révocation | L'invité reçoit 404 sur toutes les routes de l'application. Sa liste d'invitations est vide. |
 | 7. Restauration | La version 1 est restaurée, et la restauration crée une 3ᵉ version. Les données personnelles et partagées sont intactes. |
-| 8. Export | L'export est exactement le code de la version 1. Il ne contient aucun nom de client, aucun prix et aucune donnée partagée. |
+| 8. Export | L'export est exactement le code de la version 1, précédé du moteur hors ligne d'ART-14. Il ne contient aucun nom de client, aucun prix et aucune donnée partagée. |
 | Isolation, à chaque étape | Un compte étranger reçoit 404 sur toutes les routes : enregistrements, données, collaboration, versions, restauration, export et message au bot du propriétaire. |
 
 Le test a été contrôlé pour ne pas réussir à vide. Chacune de ces modifications volontaires le fait échouer :
@@ -40,7 +40,7 @@ Le test a été contrôlé pour ne pas réussir à vide. Chacune de ces modifica
 - le jugement d'un vrai modèle (il est scripté) ;
 - l'affichage dans un navigateur ou sur un téléphone ;
 - l'interface de l'Atelier ;
-- l'export autonome avec son runtime (ART-14 n'est pas dans `main`).
+- l'export autonome dans un navigateur (couvert à part par `artifact-standalone-browser.test.ts`, ART-14).
 
 ## Exigences ART-01 à ART-15
 
@@ -60,7 +60,7 @@ Le dépôt ne donne pas l'intitulé exact de chaque exigence ART-05 à ART-07 du
 | ART-11 — Mises à jour | **partiel** | Prouvés : une modification crée une nouvelle version, et restaurer le code garde les données (`artifact-restore-keeps-data.test.ts`, `art15-acceptance-quotes.test.ts`). Codé, non qualifié sur appareil : une application installée ouvre toujours la dernière version. Il n'y a pas de lot « mises à jour » complet. |
 | ART-12 — Gestionnaire d'applications | prouvé par test automatique ; **non qualifié sur appareil réel** | PR #287 fusionnée : section « Créations en application » dans Créations, ouverture en mode application pour un invité. `web/scripts/app-manager.test.mjs`. Voir `ART-12-GESTIONNAIRE-APPLICATIONS.md`. |
 | ART-13 — Collaboration en temps réel, hors ligne, IA sur mobile | **partiel** | Synchronisation en direct fusionnée (PR #289) et prouvée par test automatique : `artifact-live-sync.test.ts` (seuls le propriétaire et les invités actuels sont prévenus, sans les données) et `artifact-live-sync-browser.test.ts` (Chromium : l'application reçoit l'avis, le rechargement attend l'accord). Mode hors ligne dans Sklubot et IA directement sur mobile : non faits. Voir `ART-13-SYNCHRONISATION.md`. |
-| ART-14 — Galerie, partage public, applications autonomes | **non fait** dans `main` | Applications autonomes : PR #292, en attente de CI. Dans cette PR, une copie téléchargée refuse proprement (`unavailable`) les capacités ART-09 et les demandes au bot, et `onChange` (ART-13) ne s'y déclenche jamais. Galerie publique : non faite. |
+| ART-14 — Galerie, partage public, applications autonomes | **partiel** | Applications autonomes fusionnées (PR #292) et prouvées par test automatique : `artifact-standalone-export.test.ts` (le moteur hors ligne est présent une seule fois, sans aucune donnée) et `artifact-standalone-browser.test.ts` (vrai Chromium, réseau coupé : les données sont retrouvées après rechargement, `ask`, `connect` et les capacités ART-09 sont refusés avec `unavailable`). Le scénario ci-dessus vérifie que l'export est le code d'origine plus ce moteur. Partage privé : ART-05 à ART-07. Galerie : seulement 6 modèles de départ intégrés, pas de galerie publique. Voir `ART-14-APPLICATIONS-AUTONOMES.md`. |
 | ART-15 — Qualification complète | **partiel** | Le scénario automatique ci-dessus est fait. Les qualifications réelles restent à faire par le propriétaire (liste ci-dessous). |
 
 ## Commandes exécutées pour ce document
