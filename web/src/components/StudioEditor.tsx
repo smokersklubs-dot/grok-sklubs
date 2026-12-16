@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
 import { apiUpload, errText } from "../api";
 import { duration, fitWords, locate, validStory, type Scene, type Story } from "../lib/studioStory";
-import { emptyHistory, FRAME, record, redo, splitAt, undo, type History, type Selection } from "../lib/studioTimelineOps";
+import { emptyHistory, FRAME, record, redo, span, splitAt, trimItem, undo, type History, type Selection } from "../lib/studioTimelineOps";
 import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, setClipOff, extractSound, toggleMarker, allItems, type Board } from "../lib/studioTimelineEdit";
 import { useStore } from "../store";
 import type { Attachment } from "../types";
@@ -344,6 +344,14 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     else if (e.key === "End") { take(); previewAt(total); }
     else if ((e.key === "Delete" || e.key === "Backspace") && editable && selection.length) { take(); remove(e.shiftKey ? true : ripple); }
     else if (key === "s" && editable && current) { take(); split(); }
+    else if ((key === "q" || key === "w") && editable && current && !locked.includes(laneOf(current))) {
+      // Q / W: trim the start / the end of the selected item to the playhead (when the playhead is inside it).
+      const where = span(model, current);
+      if (where && time > where.start + 0.05 && time < where.end - 0.05) {
+        take();
+        commit(key === "q" ? trimItem(model, current, "start", time - where.start) : trimItem(model, current, "end", time - where.end), model);
+      }
+    }
     else if (key === "m" && editable) { take(); update(toggleMarker(model, time)); }
     else if (key === "v" && editable) { take(); setTool("select"); }
     else if ((key === "c" || key === "b") && editable) { take(); setTool("razor"); }
