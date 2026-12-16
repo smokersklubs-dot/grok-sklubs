@@ -32,7 +32,8 @@ import type { MeetingHands } from "../src/meetingbot/helper.js";
 import type { PageLook } from "../src/meetingbot/driver.js";
 
 setMediaTestHooks({ linux: true });
-after(() => { setMediaTestHooks(null); setMeetingDeps(null); setPlanCheck(null); setCalendarSource(null); rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
+after(() => { setMediaTestHooks(null); setMeetingDeps(null); setPlanCheck(null); setCalendarSource(null); // On Windows the database is still open here and cannot be removed: the temporary folder stays.
+  try { rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); } catch (e) { if (process.platform !== "win32") throw e; } });
 
 const jars: Record<string, string> = { a: "", b: "" };
 async function call(who: "a" | "b", method: string, url: string, body?: unknown) {

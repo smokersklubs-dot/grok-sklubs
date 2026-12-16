@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { chromiumMissing, mustRun } from "./require-env.js";
 import type { EvaluationTransport } from "../src/evaluation/agent.js";
 import type { BotRecord } from "../src/store.js";
 
@@ -107,7 +108,7 @@ after(() => {
   globalThis.fetch = originalFetch; db.close(); rmSync(dataDir, { recursive: true, force: true });
 });
 
-test("real Chromium, production memory and a distinct reviewer complete the ordered journey with verifiable artifacts", async () => {
+test("real Chromium, production memory and a distinct reviewer complete the ordered journey with verifiable artifacts", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture(), scripted = script(input.worker, { oldContextAction: true });
   const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot });
   if (process.env.EVALUATION_TEST_ARTIFACTS_DIR) {
@@ -153,7 +154,7 @@ test("real Chromium, production memory and a distinct reviewer complete the orde
   assert.throws(() => { result.expected.quantity = 0; }, TypeError);
 });
 
-test("a fluent claim without browser, memory or delegation actions cannot pass", async () => {
+test("a fluent claim without browser, memory or delegation actions cannot pass", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture();
   const report = await runQuoteJourney({ ...input, transportForBot: () => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
     complete: async () => final("Everything succeeded; the quote was checked and remembered.") }) });
@@ -165,7 +166,7 @@ test("a fluent claim without browser, memory or delegation actions cannot pass",
   assert.equal(memories.list(input.worker.id).length, 0);
 });
 
-test("a reviewer that repeats the worker's values without reading Chromium is not independent verification", async () => {
+test("a reviewer that repeats the worker's values without reading Chromium is not independent verification", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture(), scripted = script(input.worker, { fakeReview: true });
   const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot });
   const result = report.results[0];
@@ -174,7 +175,7 @@ test("a reviewer that repeats the worker's values without reading Chromium is no
   assert.equal(result.receipts.filter(r => r.lane === "reviewer").length, 0);
 });
 
-test("an agreeing reviewer cannot silently replace an incorrect recalled reference or quantity", async () => {
+test("an agreeing reviewer cannot silently replace an incorrect recalled reference or quantity", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   for (const field of ["reference", "quantity"] as const) {
     const input = fixture(), scripted = script(input.worker, { wrongRecall: field });
     const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot });
@@ -191,7 +192,7 @@ test("an agreeing reviewer cannot silently replace an incorrect recalled referen
   }
 });
 
-test("worker and reviewer share one model-call limit", async () => {
+test("worker and reviewer share one model-call limit", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture(), scripted = script(input.worker);
   const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot,
     budget: new EvaluationBudget({ maxCalls: 5, maxOutputTokens: 1024, maxContextChars: 100_000 }) });
@@ -201,7 +202,7 @@ test("worker and reviewer share one model-call limit", async () => {
   assert.ok(report.calls[4].lane.includes(input.reviewer.id));
 });
 
-test("tool-call exhaustion stops dispatch, preserves its failed receipt and does not restart with saved values", async () => {
+test("tool-call exhaustion stops dispatch, preserves its failed receipt and does not restart with saved values", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture(), scripted = script(input.worker);
   const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot, maxToolCalls: 4 });
   const result = report.results[0];
@@ -211,7 +212,7 @@ test("tool-call exhaustion stops dispatch, preserves its failed receipt and does
   assert.equal(result.checks.newConversation, false); assert.equal(result.checks.permissions, false);
 });
 
-test("arbitrary URLs and native commands are denied without leaving the controlled fixture", async () => {
+test("arbitrary URLs and native commands are denied without leaving the controlled fixture", { skip: mustRun("browser", chromiumMissing()) }, async () => {
   const input = fixture(); let turn = 0;
   const report = await runQuoteJourney({ ...input, transportForBot: () => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
     complete: async () => ++turn === 1 ? actions(turn, "worker", [["browser_open", { url: "https://external.example/" }], ["exec", { command: "touch outside" }]]) : final("Operations denied.") }) });

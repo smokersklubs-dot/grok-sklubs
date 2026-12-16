@@ -82,7 +82,7 @@ if (chrome) {
   writeFileSync(join(shim, "chromium"), chromeShim(chrome, chromeLog)); chmodSync(join(shim, "chromium"), 0o755);
   console.log("[e2e] browser executable:", chrome, spawnSync(chrome, ["--version"], { encoding: "utf8", timeout: 20_000 }).stdout?.trim());
 }
-test("the browser shim reaches the original executable with quoted paths and intact arguments", () => {
+test("the browser shim reaches the original executable with quoted paths and intact arguments", { skip: process.platform === "win32" ? "Windows host: the browser shims are shell scripts run by their path" : false }, () => {
   const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-shim-"));
   try {
     const binaries = join(directory, "browser's bin"), shimDir = join(directory, "shim");
@@ -102,7 +102,7 @@ test("the browser shim reaches the original executable with quoted paths and int
     assert.deepEqual(result.stdout.trimEnd().split("\n"), [original, ...args]);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
-test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", () => {
+test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", { skip: process.platform === "win32" ? "Windows host: the browser shims are shell scripts run by their path" : false }, () => {
   const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-choice-"));
   try {
     const binaries = join(directory, "browser's bin");

@@ -15,6 +15,9 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 delete process.env.TOOL_SEARCH;
 for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "SMTP_HOST"]) delete process.env[k];
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 
 const { api } = await import("../src/routes.js");
 const { ComputerDiskFullError } = await import("../src/computerguard.js");

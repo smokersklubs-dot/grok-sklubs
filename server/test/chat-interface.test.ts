@@ -289,7 +289,7 @@ test("« Demander au journal »: answered from its lines only, cited by number, 
   assert.equal((await call("POST", "/journal/ask", { question: "" })).status, 400);
 });
 
-test("Doctor « Corriger »: only the listed safe fixes (file permissions), owner only, reversible; anything else stays a step card", async () => {
+test("Doctor « Corriger »: only the listed safe fixes (file permissions), owner only, reversible; anything else stays a step card", { skip: process.platform === "win32" ? "Windows host: Doctor fixes file permissions (chmod), which Windows does not keep" : false }, async () => {
   assert.deepEqual(Object.values(SAFE_FIXES).map((f) => f.mode).sort(), [0o600, 0o600, 0o600, 0o600, 0o600, 0o600, 0o700, 0o700, 0o700]);
   for (const risky of ["auth.session_secret", "net.https", "auth.setup_code", "auth.open_signup", "exec.host_shell", "disk.free", "backup.recent", "account.two_factor", "vault.health", "bots.paused_all", "fs.database.symlink"]) assert.equal(isSafeFix(risky), false, risky);
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-fix-"));

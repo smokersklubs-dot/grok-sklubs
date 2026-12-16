@@ -212,7 +212,7 @@ test("native token usage requires complete valid counters and snapshots cannot m
   assert.equal(local.traces()[0].usage!.inputTokens, 100);
 });
 
-test("Claude routes the production command to a private temporary prompt with all native tools disabled", async t => {
+test("Claude routes the production command to a private temporary prompt with all native tools disabled", { skip: process.platform === "win32" ? "Windows host: Windows does not keep the 0600 file mode" : false }, async t => {
   const { local, launches, dir } = await fixture(t, (child, input) => {
     assert.equal(input, "Only fixture data");
     finish(child, [
