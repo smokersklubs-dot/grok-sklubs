@@ -32,17 +32,17 @@ Sources et fiabilité : le catalogue n8n vient de ma connaissance du produit, re
 
 | n8n | SKLUBOT | Commentaire |
 |---|---|---|
-| IF | ✅ | Un seul test (chemin, opérateur, valeur) ; pas de ET/OU, pas de « contient », « commence par », regex, date |
-| Switch (plusieurs sorties) | ❌ | À faire : n sorties + sortie « autre » |
-| Filter | ✅ | Même limite de test que IF |
+| IF | ✅ | Plusieurs tests ET/OU (10 au plus), égal, différent, comparaisons, contient, commence/finit par, dans une liste, vide, existe ; pas d'expression régulière (volontaire), pas de date |
+| Switch (plusieurs sorties) | ✅ | 10 cas ordonnés + « sinon » ; le premier cas vrai gagne ; câblage vérifié avant exécution |
+| Filter | ✅ | Mêmes tests que IF (ET/OU, contient…) |
 | Merge (ajouter, par position, par champ, SQL, choisir une branche) | 🟡 | Seulement concaténer des listes ; pas de jointure par champ |
-| Loop Over Items / par lots | ❌ | Cycles refusés ; aucune itération « pour chaque élément » (donc pas un appel par ligne) |
+| Loop Over Items / par lots | 🟡 | « Pour chaque élément » sur l'appel de service (20 éléments, 100 appels par exécution) ; pas de boucle générale ni de lots |
 | Wait (délai, date, webhook, formulaire) | ❌ | |
 | Execute Workflow / sous-workflow | ❌ | |
 | Stop and Error | ❌ | |
 | No Operation | ➖ | Utile surtout visuellement |
 | Compare Datasets | ❌ | |
-| Sortie d'erreur par nœud (« continuer avec la sortie d'erreur ») | ❌ | Seul `continueOnFail` existe sur l'appel HTTP |
+| Sortie d'erreur par nœud (« continuer avec la sortie d'erreur ») | 🟡 | « Continuer malgré l'erreur » sur les blocs de traitement : le suivant reçoit `{ error }` et peut bifurquer ; pas de sortie d'erreur dédiée sur le canvas |
 | Branches parallèles qui se rejoignent | 🟡 | Rejoindre exige un bloc « Fusionner » ; pas d'attente de toutes les branches ni de modes de fusion |
 
 ## 4. Données : sélecteurs, expressions, transformations
