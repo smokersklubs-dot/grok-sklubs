@@ -1,8 +1,8 @@
 # ART-15 — Qualification de l'atelier Artifacts
 
-État au 16 décembre 2026, sur la branche `claude/art15-acceptance` tirée de `main` (`31533f49`).
-Dans `main` à cette date : ART-01 à ART-07, ART-08 (#276) et ART-10 (#277).
-**Pas encore dans `main`** : ART-09 (#288), ART-12 (#287), ART-13 (#289) et ART-14 (#292). Ce document ne les compte pas.
+État au 16 décembre 2026, mis à jour sur `main` (`1b18aacf`).
+Dans `main` : ART-01 à ART-07, ART-08 (#276), ART-09 (#288), ART-10 (#277) et ce scénario ART-15 (#295).
+**Pas encore dans `main`** : ART-12 (#287), ART-13 (#289) et ART-14 (#292). Leurs branches sont à jour avec `main` et attendent leur CI. Tant qu'elles ne sont pas fusionnées, ce document ne les compte pas comme livrées.
 
 Légende des statuts :
 - **prouvé par test automatique** : un test du dépôt le vérifie, et il a été exécuté et réussi pour ce document. Ce n'est pas une réception commerciale.
@@ -51,16 +51,16 @@ Le dépôt ne donne pas l'intitulé exact de chaque exigence ART-05 à ART-07 du
 | ART-01 — Créations du chat, versions et réouverture | prouvé par test automatique | `server/test/artifact-history.test.ts`, `pages-artifacts.test.ts`, `artifacts-p0.test.ts` (Chromium headless), `art15-acceptance-quotes.test.ts` |
 | ART-02 — Catalogue « Créations » | prouvé par test automatique | `server/test/creation-catalogue.test.ts` ; `artifact-sdk-browser.test.ts` (Chromium, voir la remarque plus bas) |
 | ART-03 — Données d'une application : persistance, redémarrage, restauration, export | prouvé par test automatique | `artifact-data-store.test.ts`, `artifact-restart-quotes.test.ts`, `artifact-restore-keeps-data.test.ts`, `art15-acceptance-quotes.test.ts` |
-| ART-04 — Demandes au bot depuis une application (`ask` / `connect` MCP) | prouvé par test automatique ; **non qualifié avec un vrai modèle et un vrai connecteur** | `artifact-workshop-connect-e2e.test.ts` (serveur MCP local et modèle scripté), `artifact-actions.test.ts` |
+| ART-04 — Demandes au bot depuis une application (`ask` / `connect` MCP) | prouvé par test automatique ; **qualifié avec un vrai modèle gratuit et un serveur MCP local** ; non qualifié avec un connecteur tiers réel | `artifact-workshop-connect-e2e.test.ts` (serveur MCP local et modèle scripté), `artifact-actions.test.ts` ; essai réel décrit plus bas |
 | ART-05 à ART-07 — Collaboration (lecteur, contributeur, éditeur, propositions, copie), interface `window.sklubot`, aperçu mobile | serveur et navigateur : prouvés par test automatique ; mobile : **codé, non qualifié sur appareil réel** | `artifact-collaboration.test.ts`, `artifact-sdk-browser.test.ts`, `art15-acceptance-quotes.test.ts` ; mobile : `mobile/__tests__/artifactSheet.test.ts` et `artifacts.test.ts` (non exécutés ici : dépendances mobiles absentes de cet environnement) |
 | Étanchéité du code d'une application | prouvé par test automatique | `artifacts-security.test.ts`, `artifact-sandbox-browser.test.ts` (Chromium headless) |
 | ART-08 — Installer une création comme application sur l'ordinateur | **codé, non qualifié sur appareil réel** | `companion/test/unit/installed-apps.test.js` (7 tests réussis ici). Aucune installation réelle sous Windows, macOS ou Linux n'a été faite pour ce document. |
-| ART-09 — Accès système (fichiers, presse-papiers, notifications) | **non fait** dans `main` | PR #288 non fusionnée |
+| ART-09 — Accès système (fichiers, presse-papiers, notifications) | prouvé par test automatique (navigateur headless) ; **non qualifié sur appareil réel** | PR #288 fusionnée. `web/scripts/artifact-bridge.test.mjs`, `server/test/artifact-sdk-browser.test.ts` (Chromium réel, chaque appel passe par l'accord de la personne). Le vrai centre de notifications d'un système n'existe pas en headless. Voir `ART-09-CAPACITES-SYSTEME.md`. |
 | ART-10 — Enregistrements structurés | prouvé par test automatique | `artifact-records.test.ts`, `art15-acceptance-quotes.test.ts` |
 | ART-11 — Mises à jour | **partiel** | Prouvés : une modification crée une nouvelle version, et restaurer le code garde les données (`artifact-restore-keeps-data.test.ts`, `art15-acceptance-quotes.test.ts`). Codé, non qualifié sur appareil : une application installée ouvre toujours la dernière version. Il n'y a pas de lot « mises à jour » complet. |
-| ART-12 — Gestionnaire d'applications | **partiel** | Dans `main` : le menu Sklubot › Applications et l'état d'installation de chaque création (ART-08). L'écran de gestion complet (PR #287) n'est pas fusionné. |
-| ART-13 — Collaboration en temps réel, hors ligne, IA sur mobile | **non fait** dans `main` | PR #289 non fusionnée |
-| ART-14 — Galerie, partage public, applications autonomes | **non fait** dans `main` | PR #292 non fusionnée. L'export actuel contient le code seul, sans runtime autonome. |
+| ART-12 — Gestionnaire d'applications | **partiel** | Dans `main` : le menu Sklubot › Applications et l'état d'installation de chaque création (ART-08). L'écran de gestion complet (PR #287) attend sa CI. |
+| ART-13 — Collaboration en temps réel, hors ligne, IA sur mobile | **non fait** dans `main` | Synchronisation en direct : PR #289, en attente de CI. Mode hors ligne dans Sklubot et IA directement sur mobile : non faits. |
+| ART-14 — Galerie, partage public, applications autonomes | **non fait** dans `main` | Applications autonomes : PR #292, en attente de CI. Dans cette PR, une copie téléchargée refuse proprement (`unavailable`) les capacités ART-09 et les demandes au bot. Galerie publique : non faite. |
 | ART-15 — Qualification complète | **partiel** | Le scénario automatique ci-dessus est fait. Les qualifications réelles restent à faire par le propriétaire (liste ci-dessous). |
 
 ## Commandes exécutées pour ce document
@@ -77,10 +77,25 @@ Elles ont été lancées dans `server/`, sur la branche `claude/art15-acceptance
 
 Remarque : il a fallu installer le Chromium headless de Playwright (`npx playwright install chromium-headless-shell`). Sans lui, `artifacts-p0.test.ts` et `artifact-sandbox-browser.test.ts` échouent ici au lancement du navigateur, pas sur une assertion.
 
+## Essai réel ART-04 avec un vrai modèle
+
+Fait le 16 décembre 2026 avec la clé OpenRouter du propriétaire, enregistrée comme secret de l'environnement (jamais écrite dans le dépôt ni dans un journal). Script temporaire, supprimé après l'essai.
+
+- **Modèle** : `nvidia/nemotron-3.5-lightning:free` (gratuit). Consommation de la clé avant et après : **0**.
+- **Serveur** : le vrai serveur Sklubot, lancé localement avec un dossier de données temporaire et des données fictives.
+- **Connecteurs** : deux serveurs MCP locaux fictifs, « Notes » (`list_notes`, `delete_note`) et « Mail ». Seul « Notes » est autorisé pour l'application.
+
+| Demande | Résultat observé |
+|---|---|
+| `ask` (question sur une marge) | Réponse en français, réelle, du modèle. **0 outil** proposé au modèle. |
+| `connect("Notes", …)` (lister et résumer les notes) | **2 outils** proposés, ceux de « Notes » seulement. Le modèle a appelé `list_notes` et rien d'autre : pas de `delete_note`, pas de « Mail ». Il a résumé les deux notes fictives. |
+
+Ce que cet essai ne prouve pas : un connecteur tiers réel (Gmail, Drive…), un autre modèle, ou le parcours dans l'interface avec un humain qui approuve. Un premier essai avec `z-ai/glm-5.3:free` a été bloqué par une limite de débit du fournisseur (erreur 429) : il ne compte pas.
+
 ## Ce que seul le propriétaire peut qualifier
 
 - **Appareils réels** : installation et ouverture d'une application sur un vrai Windows et un vrai macOS (ART-08, ART-12), aperçu et usage sur un vrai iPhone et un vrai Android (ART-05 à ART-07, ART-13).
 - **Un vrai modèle d'IA, avec ses clés** : qu'il crée et modifie correctement l'application de devis à partir d'une demande en langage naturel. Ici, le modèle est scripté.
-- **Un vrai connecteur MCP, avec ses clés** : le parcours `connect` sur un service réel (ART-04).
+- **Un vrai connecteur MCP tiers, avec ses clés** : le parcours `connect` sur un service réel (ART-04). Le vrai modèle est fait (voir plus haut), pas le connecteur tiers.
 - **La préproduction Coolify** : le scénario complet sur l'instance de préproduction, avec deux vrais comptes, la sauvegarde et la restauration. Cette instance est utilisée par une autre session.
 - **La réception commerciale** : une CI verte et ce test ne la remplacent pas.
