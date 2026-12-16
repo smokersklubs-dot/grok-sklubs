@@ -11489,7 +11489,7 @@ export const fr: Dict = {
   "cvx.pageName": "Nom de la page",
   "cvx.pageRight": "Déplacer la page vers la droite",
   "cvx.pages": "Pages",
-  "cvx.pagesCount": "{n} page(s)",
+  "cvx.pagesCount": "{n} {n|page|pages}",
   "cvx.playAnimation": "Voir l’animation",
   "cvx.playing": "Lecture…",
   "cvx.removeLogo": "Retirer le logo",

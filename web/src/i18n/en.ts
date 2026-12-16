@@ -11487,7 +11487,7 @@ export const en = {
   "cvx.pageName": "Page name",
   "cvx.pageRight": "Move the page right",
   "cvx.pages": "Pages",
-  "cvx.pagesCount": "{n} page(s)",
+  "cvx.pagesCount": "{n} {n|page|pages}",
   "cvx.playAnimation": "Play animation",
   "cvx.playing": "Playing…",
   "cvx.removeLogo": "Remove the logo",
