@@ -69,7 +69,7 @@ function AgentsList() {
         {cards && !cards.length && <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
         {team.length > 0 && (
           <div className="xf-stats xf-agent-stats" role="list">
-            <div role="listitem"><XStat compact index={0} layout="value-first" icon="users" tone="violet" label={t("xf.agents.active")} value={known ? team.length : null} /></div>
+            <div role="listitem"><XStat compact index={0} layout="value-first" icon="users" tone="violet" label={t("xf.agents.active")} value={known ? team.filter((c) => c.state !== "paused" && c.state !== "idle").length : null} /></div>
             <div role="listitem"><XStat compact index={1} layout="value-first" icon="bolt" tone="violet" label={t("command.state.working")} value={known ? n("working") + n("waiting") : null} /></div>
             <div role="listitem"><XStat compact index={2} layout="value-first" icon="pause" tone="sun" label={t("command.state.paused")} value={known ? n("paused") : null} /></div>
             <div role="listitem"><XStat compact index={3} layout="value-first" icon="moon" tone="sky" label={t("command.state.idle")} value={known ? n("idle") : null} /></div>

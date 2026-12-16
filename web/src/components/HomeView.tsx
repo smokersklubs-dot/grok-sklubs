@@ -8,7 +8,8 @@ import { MissionCard } from "./MissionsView";
 import { CreationCard } from "./CreationsView";
 import { useCapabilities } from "../lib/capabilities";
 import { money, relTime } from "../lib/format";
-import { openChantiers } from "../lib/chantiers";
+import { openMission } from "../lib/workRoute";
+import { NewMissionModal } from "./MissionFromMessage";
 import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
 import { useAnnouncements } from "../lib/announcements";
 import type { NativeView } from "../lib/nativeDestinations";
@@ -46,6 +47,7 @@ export function HomeView() {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const caps = useCapabilities();
   const now = useTick(30_000);
+  const [creatingMission, setCreatingMission] = useState(false);
 
   const loadDay = () => loadToday().then(() => { setTodayError(null); setLoadedAt(Date.now()); }, (e: unknown) => setTodayError(errText(e)));
   useEffect(() => {
@@ -140,7 +142,7 @@ export function HomeView() {
                   <CapacityBlock team={model.team} />
                 </XCard>
               )}
-              <QuickActions onMission={() => openChantiers({ kind: "new" })} index={9} />
+              <QuickActions onMission={() => setCreatingMission(true)} index={9} />
             </div>
           </div>
         )}
@@ -188,6 +190,7 @@ export function HomeView() {
           </details>
         )}
       </div>
+      {creatingMission && <NewMissionModal onClose={() => setCreatingMission(false)} onCreated={(m) => { setCreatingMission(false); openMission(m.id); }} />}
     </XPage>
   );
 }

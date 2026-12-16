@@ -4,10 +4,9 @@ import type { CommandCard, TodayLink, TodayNeed } from "../types";
 import type { HomeIncident, HomeResult } from "../lib/home";
 import { ENGINE_BRAND } from "../lib/engines";
 import { relTime } from "../lib/format";
-import { openAgent } from "../lib/workRoute";
+import { openAgent, openSource } from "../lib/workRoute";
 import { nowLine } from "./CommandView";
 import { NEED_ICON, openLink } from "./TodayView";
-import { openBoard } from "../lib/workboard";
 import { LiveMascot } from "./LiveMascot";
 import { Icon, type IconName } from "./Icon";
 import { XCard, XMeter, XPill, XStat, type XTone } from "./XField";
@@ -163,7 +162,7 @@ export function QuickActions({ onMission, index }: { onMission: () => void; inde
   const items: { icon: IconName; label: string; run: () => void; primary?: boolean }[] = [
     { icon: "plus", label: t("missions.new"), run: onMission, primary: true },
     { icon: "user", label: t("xf.quick.agent"), run: () => openModal({ kind: "createBot" }) },
-    { icon: "layers", label: t("xf.quick.knowledge"), run: () => openBoard("team") },
+    { icon: "layers", label: t("xf.quick.knowledge"), run: () => openSource(null) },
     { icon: "edit", label: t("xf.quick.atelier"), run: () => setView("design") },
   ];
   return (

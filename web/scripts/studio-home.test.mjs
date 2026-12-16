@@ -51,6 +51,7 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   const format = page.locator(".studio-form select").nth(1);
   await format.waitFor();
   assert.equal(await format.inputValue(), "square", "the chosen format is preselected");
+  assert.doesNotMatch(await page.locator(".studio-form").innerText(), /Indisponible|4:5/, "no notice for a format the studio does not make");
   await page.getByRole("button", { name: "Tous les montages" }).click();
   await page.locator(".studio-home").waitFor();
   assert.deepEqual(errors, []);

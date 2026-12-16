@@ -230,3 +230,34 @@ test("atelier: a version's text file reads as that version recorded it", async (
   assert.equal((await A("GET", `/creations/${id}/versions/${saved}/text?path=other.html`)).status, 404);
   assert.equal((await B("GET", `/creations/${id}/versions/${saved}/text?path=${encodeURIComponent("site/index.html")}`)).status, 404);
 });
+
+test("atelier: « Nouvelle création » then its first version written from the Atelier (fictitious text)", async () => {
+  // The web Atelier's empty state (web/src/components/AtelierFirstVersion.tsx): the new création has no version; the
+  // first file is written to the library's root with no base, then pinned as version 1 on no base with its digest.
+  const cr = await A("POST", "/creations", { botId, title: "Fiche d'essai fictive", kind: "document" });
+  assert.equal(cr.status, 201, cr.text);
+  const id = cr.json.creation.id;
+  assert.equal(cr.json.creation.currentVersionId, null);
+  assert.equal(cr.json.creation.versionCount, 0);
+  const text = "# Fiche d'essai fictive\n\nPremier paragraphe écrit dans l'atelier.\n";
+  const w = await A("PUT", `/bots/${botId}/files/text`, { path: "fiche-essai.md", text, base: null });
+  assert.equal(w.status, 200, w.text);
+  // A name already taken in the library is refused when written with no base: nothing is overwritten.
+  const again = await A("PUT", `/bots/${botId}/files/text`, { path: "fiche-essai.md", text: "autre", base: null });
+  assert.equal(again.status, 409, again.text);
+  const v = await A("POST", `/creations/${id}/versions`, { baseVersionId: null, summary: "Première version", files: [{ kind: "library", path: "fiche-essai.md", name: "fiche-essai.md", bytes: w.json.size, digest: w.json.version }] });
+  assert.equal(v.status, 201, v.text);
+  assert.equal(v.json.version.n, 1);
+  assert.equal(v.json.creation.currentVersionId, v.json.version.id);
+  assert.equal(v.json.creation.versionCount, 1);
+  const detail = await A("GET", `/creations/${id}`);
+  assert.equal(detail.json.creation.versions[0].files[0].path, "fiche-essai.md");
+  assert.equal(detail.json.creation.versions[0].files[0].available, true);
+  const read = await A("GET", `/creations/${id}/versions/${v.json.version.id}/text?path=${encodeURIComponent("fiche-essai.md")}`);
+  assert.deepEqual([read.json.text, read.json.exact], [text, true]);
+  // A second « first version » on no base is a conflict carrying the latest, never a second version 1.
+  const dup = await A("POST", `/creations/${id}/versions`, { baseVersionId: null, files: ["fiche-essai.md"] });
+  assert.equal(dup.status, 409);
+  assert.equal(dup.json.latest.id, v.json.version.id);
+  assert.equal((await B("POST", `/creations/${id}/versions`, { baseVersionId: v.json.version.id, files: ["fiche-essai.md"] })).status, 404, "a stranger cannot add a version");
+});

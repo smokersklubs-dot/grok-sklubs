@@ -10,7 +10,7 @@ import type { KnowledgeHit, KnowledgeKind, KnowledgeSource } from "../../../serv
 import { capabilityReason, CapabilityStateChip } from "./Capability";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { KIND_ICON, KNOWLEDGE_EVENTS, KnowledgeSourcePage, sourceTitle } from "./KnowledgeSource";
+import { AddDocument, KIND_ICON, KNOWLEDGE_EVENTS, KnowledgeSourcePage, sourceTitle, useDocAgents } from "./KnowledgeSource";
 import { Empty, ErrorNote, IconButton, Loading } from "./ui";
 import { X3dIcon, XCard, XHeader, XPage, XPill, type XIconName } from "./XField";
 import "./AppsKnowledge.css";
@@ -46,6 +46,8 @@ function KnowledgeHome() {
   const memory = memories.length ? { kind: "memory" as const, sources: memories } : undefined;
   const others = groups.filter((g) => g.kind !== "memory" && g.sources.length).map((g) => ({ ...g, sources: nonEmpty(g.sources) }));
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const docAgents = useDocAgents();
   const primary = memories.find((s) => s.id === previewId) ?? memories.find((s) => s.botId && useStore.getState().bots[s.botId]?.primary) ?? memories[0] ?? null;
   return (
     <XPage className="knowledge-view" labelledBy="knowledge-title">
@@ -90,9 +92,11 @@ function KnowledgeHome() {
           {sources.length > 0 ? <ReadersTable sources={sources} /> : <span />}
           <XCard id="k-manage" icon="settings" title={t("knowledge.manage")} index={8}>
             <div className="knowledge-links xf-k-links">
+              {docAgents.length > 0 && <button type="button" className="btn xf-btn-soft" aria-expanded={adding} onClick={() => setAdding((v) => !v)}><Icon name="plus" size={17} />{t("knowledge.addDoc")}</button>}
               <button type="button" className="btn xf-btn-soft" onClick={() => useStore.getState().openAppSettings("memory")}><Icon name="book" size={17} />{t("knowledge.memory.title")}</button>
               <ImportLink />
             </div>
+            {adding && <AddDocument onAdded={res.reload} onClose={() => setAdding(false)} />}
             {later.length > 0 && (
               <ul className="option-list xf-k-later">
                 {later.map((c) => <li key={c.id} className="option-row"><span className="option-name">{t(`opt.${c.id.slice(4)}` as Key)}</span><span className="option-meta"><CapabilityStateChip state={c.state} /></span></li>)}

@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { APP_EVENTS, appIcon, appName, logKey, parseApp } from "../lib/appsKnowledge";
@@ -8,7 +9,7 @@ import { openAgent, openApp } from "../lib/workRoute";
 import type { AppEntry } from "../../../server/src/apptypes";
 import { capabilityReason, CapabilityStateChip, StatusChip } from "./Capability";
 import { Icon, type IconName } from "./Icon";
-import { Empty, ErrorNote, IconButton, Loading } from "./ui";
+import { ConfirmButton, Empty, ErrorNote, IconButton, Loading } from "./ui";
 
 /**
  * Lot D — one connected app's page (`?view=apps&app=<id>`): its availability, the account(s) behind it and who connected
@@ -31,7 +32,7 @@ export function AppPage({ id }: { id: string }) {
           <h1 id="app-title" tabIndex={-1}>{title}</h1>
           {app && <div className="app-page-state"><CapabilityStateChip state={app.capability.state} /><span className="muted">{capabilityReason({ ...app.capability, params: { ...app.capability.params, name: title } }, t)}</span></div>}
         </div>
-        {app && <AppActions app={app} />}
+        {app && <AppActions app={app} onGone={() => { res.reload(); back(); }} />}
       </header>
       <div className="dest-body">
         {res.notFound ? <Empty icon="plug" title={t("apps.goneTitle")}>{t("apps.goneText")}</Empty>
@@ -43,10 +44,26 @@ export function AppPage({ id }: { id: string }) {
   );
 }
 
-/** Reconnect, manage or disconnect with the existing screens (tool catalogue, telephony settings, an agent's channels). */
-function AppActions({ app }: { app: AppEntry }) {
+/**
+ * Reconnect or manage with the existing screens (tool catalogue, an agent's channels). « Déconnecter » really disconnects:
+ * after the two-step confirmation, the same calls as the catalogue (DELETE /connectors/:id for a tool server,
+ * DELETE /native/accounts/:id for a signed-in account, which asks the vendor to revoke the token), then the lists are read again.
+ */
+function AppActions({ app, onGone }: { app: AppEntry; onGone: () => void }) {
   const t = useT();
   const s = useStore.getState();
+  const [error, setError] = useState<string | null>(null);
+  const disconnect = async () => {
+    setError(null);
+    try {
+      await api("DELETE", app.kind === "account" ? `/native/accounts/${encodeURIComponent(app.id)}` : `/connectors/${encodeURIComponent(app.id)}`);
+    } catch (e) {
+      setError(errText(e));
+      return;
+    }
+    void (app.kind === "account" ? s.loadNative() : s.loadConnectors());
+    onGone();
+  };
   const first = app.agents.find((a) => a.allowed)?.botId ?? app.agents[0]?.botId;
   if (app.kind === "tool" || app.kind === "account") {
     const catalogId = app.kind === "account" ? `native-${app.app}` : app.app ?? undefined;
@@ -54,7 +71,8 @@ function AppActions({ app }: { app: AppEntry }) {
     return (
       <div className="dest-head-actions">
         <button type="button" className={`btn btn-small ${needs ? "btn-primary" : ""}`} onClick={() => s.openModal({ kind: "connectors", catalogId })}>{t(needs ? "apps.reconnect" : "apps.manageApp")}</button>
-        <button type="button" className="btn btn-small btn-ghost" onClick={() => s.openModal({ kind: "connectors", catalogId })}>{t("apps.disconnect")}</button>
+        <ConfirmButton className="btn btn-small btn-ghost-danger" label={t("apps.disconnect")} confirmLabel={t("native.confirmDisconnect")} busyLabel={t("connector.removing")} onConfirm={disconnect} />
+        {error && <ErrorNote>{error}</ErrorNote>}
       </div>
     );
   }
