@@ -1,18 +1,22 @@
 /** A run result in a form people read: markdown table text → table, list of flat objects → table, anything else → key/value list or text. Display only; the stored result is untouched. */
+import { useT } from "../i18n";
 type J = null | boolean | number | string | J[] | { [k: string]: J };
 const show = (v: J | undefined) => v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
 const flat = (v: J): v is { [k: string]: J } => !!v && typeof v === "object" && !Array.isArray(v);
 function Table({ head, rows }: { head: string[]; rows: string[][] }) {
-  return <div className="wf-table-wrap" tabIndex={0} role="region" aria-label="Résultat en tableau"><table className="wf-table"><thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, c) => <td key={c}>{r[c] ?? ""}</td>)}</tr>)}</tbody></table></div>;
+  const t = useT();
+  return <div className="wf-table-wrap" tabIndex={0} role="region" aria-label={t("workflow.result.tableAria")}><table className="wf-table"><thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, c) => <td key={c}>{r[c] ?? ""}</td>)}</tr>)}</tbody></table></div>;
 }
 const cells = (line: string) => line.replace(/^\|\s?/, "").replace(/\s?\|$/, "").split(/(?<!\\)\s\|\s/).map((c) => c.replace(/\\\|/g, "|"));
 export function WorkflowReadableResult({ result, limited }: { result: string; limited?: boolean }) {
-  const note = limited ? <p className="wf-http-note">Aperçu limité à environ 4 Ko : la fin du résultat n’est pas affichée ici.</p> : null;
+  const t = useT();
+  const note = limited ? <p className="wf-http-note">{t("workflow.result.limited")}</p> : null;
   return <>{<Body result={result}/>}{note}</>;
 }
 function Body({ result }: { result: string }) {
+  const t = useT();
   let v: J;
-  try { v = JSON.parse(result) as J; } catch { return <><p className="wf-http-note">Résultat tronqué : affiché tel quel.</p><pre>{result}</pre></>; }
+  try { v = JSON.parse(result) as J; } catch { return <><p className="wf-http-note">{t("workflow.result.truncated")}</p><pre>{result}</pre></>; }
   if (typeof v === "string" && /^\|.*\|\n\| ---/.test(v)) {
     const lines = v.split("\n");
     return <Table head={cells(lines[0]!)} rows={lines.slice(2).map(cells)}/>;

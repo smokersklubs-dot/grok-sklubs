@@ -84,4 +84,4 @@ export const networkOf = (o: Overview | null, id: NetworkId | null) => o?.networ
 /** Who wrote a post: the owner, an agent (bot id), a workflow, an import. */
 export const authorOf = (createdBy: string): { kind: "user" | "agent" | "workflow" | "other"; botId?: string } =>
   createdBy === "user" ? { kind: "user" } : createdBy.startsWith("agent:") ? { kind: "agent", botId: createdBy.slice(6) } : createdBy.startsWith("workflow") ? { kind: "workflow" } : { kind: "other" };
-export const GUIDE_URL = "https://github.com/smokersklubs-dot/grok-sklubs/blob/claude/social-studio/docs/SOCIAL-RESEAUX.md";
+export const GUIDE_URL = "https://github.com/smokersklubs-dot/grok-sklubs/blob/main/docs/SOCIAL-RESEAUX.md";
