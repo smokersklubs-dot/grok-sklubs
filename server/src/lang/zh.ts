@@ -1,6 +1,7 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
   "Artifact not found.": "找不到作品。",
+  "Design not found": "找不到设计。",
   "This version has changed. Reload before saving.": "版本已更改。请重新加载后再保存。",
   "Too many changes. Wait a minute.": "修改过于频繁，请稍等一分钟。",
   "Request too large.": "请求内容过大。",

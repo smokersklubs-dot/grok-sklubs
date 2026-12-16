@@ -1,6 +1,7 @@
 /** Textos em português do Brasil (você informal, como o tu do francês). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Record<string, string> = {
   "Artifact not found.": "Criação não encontrada.",
+  "Design not found": "Design não encontrado.",
   "This version has changed. Reload before saving.": "A versão mudou. Recarrega antes de guardar.",
   "Too many changes. Wait a minute.": "Demasiadas alterações. Aguarda um minuto.",
   "Request too large.": "O pedido é demasiado grande.",

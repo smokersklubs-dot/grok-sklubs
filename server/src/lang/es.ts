@@ -1,6 +1,7 @@
 /** Textos en español (tuteo, como el francés). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: Record<string, string> = {
   "Artifact not found.": "No se ha encontrado la creación.",
+  "Design not found": "Diseño no encontrado.",
   "This version has changed. Reload before saving.": "La versión ha cambiado. Vuelve a cargarla antes de guardar.",
   "Too many changes. Wait a minute.": "Demasiados cambios. Espera un minuto.",
   "Request too large.": "La solicitud es demasiado grande.",

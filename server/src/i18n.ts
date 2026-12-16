@@ -6,6 +6,7 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  */
 const FR: Record<string, string> = {
   "Artifact not found.": "Création introuvable.",
+  "Design not found": "Design introuvable.",
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
   "Too many changes. Wait a minute.": "Trop de modifications. Attends une minute.",
   "Request too large.": "La demande est trop volumineuse.",
