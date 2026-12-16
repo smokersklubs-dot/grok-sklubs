@@ -22,6 +22,21 @@ function assertSubscriptionSchema(db: DatabaseSync, version: number): void {
  * number alone is not proof of schema identity across parallel branches. */
 export function assertNativeMigrationLineage(db: DatabaseSync, version: number): void {
   assertSubscriptionSchema(db, version);
+  assertCommonLineage(db, version);
+}
+
+/** Explicit detached-copy preflight for the unpublished V50 quota branch. Native startup never uses this. */
+export function assertDetachedQuotaV50(db: DatabaseSync): void {
+  if (Number(db.prepare("PRAGMA user_version").get()?.user_version) !== 50) throw new Error("Expected detached draft V50");
+  assertSubscriptionSchema(db, 51); // exactly the canonical quota tables, constraints and auxiliary objects
+  assertCommonLineage(db, 49); // all canonical history through V49, not Paddle V50
+  if (db.prepare("SELECT 1 FROM pragma_table_info('subscriptions') WHERE lower(name)='operator_hold'").get() ||
+      db.prepare("SELECT 1 FROM sqlite_master WHERE lower(name) GLOB 'paddle_subscription*' OR lower(tbl_name) GLOB 'paddle_subscription*'").get()) {
+    throw new Error("Draft V50 has conflicting Paddle metadata; refusing offline conversion");
+  }
+}
+
+function assertCommonLineage(db: DatabaseSync, version: number): void {
   assertSocialSchema(db, version >= 46);
   assertDesignSchema(db, version >= 47);
   if (version < 33) { assertMissionSchema(db, false); return; }

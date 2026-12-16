@@ -124,9 +124,10 @@ export function useAtelier(cr: CreationDetail, onChange: (c: CreationDetail) => 
     setError(null);
   }, [texts, canEdit]);
 
-  const finish = (r: { version: CreationVersion; creation: CreationDetail }) => {
-    clearDrafts(storage(), cr.id);
-    setDraft(emptyDraft(cr.id, r.version.id));
+  const finish = (r: { version: CreationVersion; creation: CreationDetail }, pageOnly = false) => {
+    // Saving a React page must not commit or erase the separate library text draft.
+    if (!pageOnly) clearDrafts(storage(), cr.id);
+    setDraft((d) => pageOnly && changedPaths(d).length ? rebase(d, r.version) : emptyDraft(cr.id, r.version.id));
     setConflict(null); setArrived(null); setFollowed(null); setPageDirty(false);
     onChange(r.creation);
     useStore.getState().showToast(tt("atelier.savedToast", { n: r.version.n }));
@@ -158,7 +159,7 @@ export function useAtelier(cr: CreationDetail, onChange: (c: CreationDetail) => 
   };
 
   const save = async () => {
-    if (!canEdit || !changed.length || saving || !base) return;
+    if (!canEdit || pageDirty || !changed.length || saving || !base) return;
     setSaving(true); setError(null);
     try { await saveWith(draft, base.files); } catch (e) { setError(errText(e)); } finally { setSaving(false); }
   };
@@ -195,7 +196,7 @@ export function useAtelier(cr: CreationDetail, onChange: (c: CreationDetail) => 
   const savePage = async (pageSummary: string) => {
     if (!base || saving) return;
     setSaving(true); setError(null);
-    try { finish(await saveCreationVersion(cr.id, { baseVersionId: base.id, summary: draft.summary.trim() || pageSummary, files: versionPaths(base.files, []) })); }
+    try { finish(await saveCreationVersion(cr.id, { baseVersionId: base.id, summary: pageSummary, files: versionPaths(base.files, []) }), true); }
     catch (e) {
       const c = conflictOf(e);
       if (c?.code === "version_conflict") setConflict({ latest: c.latest, file: null }); else setError(errText(e));

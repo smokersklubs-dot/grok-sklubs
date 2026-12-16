@@ -1,9 +1,11 @@
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import { ArtifactFrame } from "./ArtifactFrame";
+type RuntimeProps={src:string;title:string;active:boolean;token:string;botId?:string;thread?:number;enabled:boolean};
 type Viewport="auto"|"mobile"|"tablet";
-export function ArtifactRuntimePreview({src,title,active}:{src:string;title:string;active:boolean}){
- return <RuntimeSession key={src} src={src} title={title} active={active}/>;
+export function ArtifactRuntimePreview(props:RuntimeProps){
+ return <RuntimeSession key={props.src} {...props}/>;
 }
-function RuntimeSession({src,title,active}:{src:string;title:string;active:boolean}){
+function RuntimeSession({src,title,active,token,botId,thread,enabled}:RuntimeProps){
  const host=useRef<HTMLDivElement>(null),[running,setRunning]=useState(true),[generation,setGeneration]=useState(0),[viewport,setViewport]=useState<Viewport>("auto"),[loaded,setLoaded]=useState(false),[elapsed,setElapsed]=useState<number|null>(null),[timedOut,setTimedOut]=useState(false),[full,setFull]=useState(false),[error,setError]=useState(""),[stopOnHide,setStopOnHide]=useState(false);
  const mountedPreview=running&&(active||!stopOnHide);
  const started=useRef(0);
@@ -26,7 +28,7 @@ function RuntimeSession({src,title,active}:{src:string;title:string;active:boole
  </div>
  <p role="status">{!running?"Aperçu arrêté.":!mountedPreview?"Aperçu détaché (onglet masqué).":loaded?`Événement de chargement reçu (${elapsed??0} ms). Le bon fonctionnement de l'application n'est pas vérifié.`:timedOut?"Chargement non confirmé après 10 s. Vous pouvez arrêter ou redémarrer.":"Chargement de l'aperçu enregistré…"}</p>
  {error&&<p role="alert">{error}</p>}
- {mountedPreview&&<div style={{overflow:"auto",minHeight:280,flex:1}}><iframe key={generation} className="artifact-canvas" src={src} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={title} style={{width:width?width+"px":"100%",maxWidth:"none",height:full?"calc(100vh - 100px)":"100%",minHeight:280,display:"block",margin:"0 auto"}} onLoad={()=>{setElapsed(Math.max(0,Math.round(performance.now()-started.current)));setLoaded(true);}}/></div>}
+ {mountedPreview&&<div style={{overflow:"auto",minHeight:280,flex:1}}><ArtifactFrame key={generation} token={token} enabled={enabled} botId={botId} thread={thread} src={src} title={title} style={{width:width?width+"px":"100%",maxWidth:"none",height:full?"calc(100vh - 100px)":"100%",minHeight:280,display:"block",margin:"0 auto"}} onLoad={()=>{setElapsed(Math.max(0,Math.round(performance.now()-started.current)));setLoaded(true);}}/></div>}
  <small>Arrêter ou redémarrer détruit l'aperçu et son état local. Par défaut, changer d'onglet conserve cet état et peut laisser l'application active ; l'option d'arrêt le détruit. La mesure concerne le chargement de l'iframe, pas le CPU ni la mémoire.</small>
  </div>;
 }
