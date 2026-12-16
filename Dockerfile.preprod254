@@ -15,9 +15,10 @@ COPY web web
 COPY mobile/shared mobile/shared
 # Disposable Docker acceptance of unchanged PR tests. No host, model or external network access.
 RUN --network=none --mount=type=tmpfs,target=/tmp cd /app/server && \
-    env -i PATH="$PATH" HOME=/tmp node --import tsx --test --test-reporter=tap --test-timeout=120000 \
+    env -i PATH="$PATH" HOME=/tmp node --import tsx --test --test-concurrency=1 --test-reporter=tap --test-timeout=120000 \
       test/computer-share.test.ts test/relay.test.ts test/voice-stop.test.ts test/wave6-voice.test.ts > /tmp/voice254.tap 2>&1 || \
-    { grep -E '^not ok |^# (tests|pass|fail|skipped|cancelled) ' /tmp/voice254.tap || true; exit 1; }; \
+    { grep -Eo 'timed out waiting for (Carol.s place|Alice in line|reply|bot idle)|ERR_ASSERTION|ERR_TEST_FAILURE|ERR_MODULE_NOT_FOUND|computer-share.test.ts:[0-9]+:[0-9]+' /tmp/voice254.tap || true; \
+      grep -E '^not ok |^# (tests|pass|fail|skipped|cancelled) ' /tmp/voice254.tap || true; exit 1; }; \
     grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' /tmp/voice254.tap > /app/relay-validation.txt && \
     grep -qx '# pass 53' /app/relay-validation.txt && grep -qx '# tests 53' /app/relay-validation.txt && \
     grep -qx '# skipped 0' /app/relay-validation.txt && grep -qx '# fail 0' /app/relay-validation.txt && cat /app/relay-validation.txt
