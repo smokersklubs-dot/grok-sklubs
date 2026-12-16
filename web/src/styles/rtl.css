@@ -26,3 +26,7 @@
 
 /* Big numbers and amounts ("1 480 €", "12%") keep their order: they read left to right unless they start with Arabic. */
 [dir="rtl"] .bcard-value, [dir="rtl"] .today-stat-value, [dir="rtl"] .today-bar-value { unicode-bidi: plaintext; text-align: right; }
+
+/* The public page's marquee runs the other way: its copy of the words sits on the left of the track. */
+[dir="rtl"] .ln-mq-track { animation-name: ln-mq-rtl; }
+@keyframes ln-mq-rtl { to { transform: translateX(calc(50% + 6px)); } }

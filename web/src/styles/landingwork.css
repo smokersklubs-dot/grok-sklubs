@@ -10,11 +10,11 @@
 .ln-work-skip:focus { opacity: 1; pointer-events: auto; }
 .ln-work-end { display: block; height: 0; scroll-margin-top: 72px; outline: none; }
 /* The scenario, for screen readers, while the window moves (visible beside the still window under reduced motion). */
-.ln-work-steps { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; }
+.ln-work-steps { position: absolute; inset-inline-start: 0; top: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); border: 0; }
 .ln-work-steps h3 { font-family: var(--pub-display); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .ln-work-steps ol { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: wstep; }
-.ln-work-steps li { position: relative; padding-left: 38px; font-size: 15px; line-height: 1.5; color: var(--text); counter-increment: wstep; }
-.ln-work-steps li::before { content: counter(wstep); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--brand); font-size: 13px; font-weight: 700; }
+.ln-work-steps li { position: relative; padding-inline-start: 38px; font-size: 15px; line-height: 1.5; color: var(--text); counter-increment: wstep; }
+.ln-work-steps li::before { content: counter(wstep); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--brand); font-size: 13px; font-weight: 700; }
 .ln-work-note { margin-top: 18px; font-size: 13px; line-height: 1.5; color: var(--text-3); }
 
 .ln-work.is-still { display: grid; gap: 28px; height: auto; max-width: 1320px; margin: 0 auto; padding: 72px 16px; }
