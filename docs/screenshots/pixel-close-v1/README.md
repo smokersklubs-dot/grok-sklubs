@@ -137,3 +137,95 @@ Demande du propriétaire : « ajoute l'historique pour les courbes ».
   typecheck 0 erreur ; palette, i18n 20/20, taille 2/2 réussis.
 - Limite : sur un compte réel, les courbes se remplissent à partir d'aujourd'hui, au fil des jours où les pages sont ouvertes.
 - `check:responsive` (après la quatrième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+
+## Cinquième passe — jours passés reconstruits à partir des dates enregistrées
+
+Demande du propriétaire : avoir des courbes dès maintenant.
+
+- Reconstruits pour les 6 jours précédents (jamais aujourd'hui, jamais avant la création du compte, jamais par-dessus une
+  valeur réellement vue) : **Créations** (nombre de créations, par date de création) et **Missions › Terminées**
+  (missions au statut « terminée », par date de fin). Mêmes listes et mêmes droits d'accès que les pages
+  (`visibleWorkDates` dans `server/src/missionroutes.ts`), fin de journée à l'heure du navigateur.
+- Marqués `rebuilt` dans la base et renvoyés comme tels par `GET /api/kpi-history`.
+- **Non reconstruits** (aucun état jour par jour n'existe) : missions en cours, décision requise, arrêtées ; créations
+  par statut ; décisions ; publications ; automatisations ; agenda. Ils se remplissent à partir d'aujourd'hui.
+- Limite assumée : une mission terminée puis rouverte n'est plus comptée « terminée » les jours passés (on ne connaît
+  que son statut actuel).
+- Tests : `server/test/kpi-history.test.ts` 5/5 ; tests serveur missions-créations et isolation 31/31.
+
+## Sixième passe — cartes de décision (Décisions)
+
+- Carte selon la maquette Claude Design 08 : agent (avatar + nom) à gauche ; question, « Demandé il y a … » et choix en
+  pastilles au milieu ; réponses empilées à droite (Autoriser / Refuser, ou Passer) ; « Ouvrir » vers la discussion.
+- Mêmes routes et mêmes règles qu'avant : un brouillon modifiable ou une action irréversible se traite toujours dans la
+  discussion ; raccourcis clavier inchangés (listés dans le panneau).
+- Corrigé au passage (défaut existant, visible seulement avec beaucoup de décisions) : la rangée de filtres
+  Tout / Accords / Questions était écrasée à 6 px de haut quand la liste dépassait l'écran.
+- Vérifié dans le navigateur avec 3 décisions de test (données fictives) : répondre « PackPro » retire la carte
+  (3 → 2), « Passer » aussi (2 → 1). Captures : `v3/proposition-08-decisions-cartes.png`, `v3/08-decisions-cartes-390.png`.
+- Tests : destinations, inbox-keys, native-destinations, touch-targets, contrast, palette 29/29 ; typecheck 0 erreur ;
+  i18n 20/20 ; palette sans couleur hors palette.
+- `check:responsive` (après la sixième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+
+## Septième passe — état de l'agent dans l'en-tête de Conversations
+
+- La maquette montre « ● En ligne ». L'appli n'a pas de notion d'agent « en ligne » : afficher ce mot en permanence serait
+  inventer. À la même place et avec la même pastille, l'en-tête montre l'**état réel** de l'agent, calculé comme sur sa
+  fiche (`operationalState`, lib/agentProfile.ts) : Au travail (vert), En attente de toi (orange du jeu de couleurs
+  « avertissement »), En erreur (rouge), En veille (gris). « En pause » reste dans la pastille du nom (déjà existante).
+- Masqué sous 480 px pour laisser la place au nom. Captures : `v3/07-conversations-etat.png` (clair, sombre, téléphone),
+  `v3/proposition-07-conversations.png`.
+- Tests : chat-ui, chat-navigation-reliability, touch-targets, contrast, palette, destinations 40/40 ; typecheck 0 erreur ;
+  palette sans couleur hors palette ; taille 2/2.
+
+## Huitième passe — Automatisations : aperçu du parcours et dernières exécutions
+
+- **Aperçu du parcours** (au-dessus de la carte de l'éditeur) : les blocs du workflow ouvert lus de gauche à droite à
+  partir du déclencheur en suivant les liens, avec leur type (déclencheur, action, validation humaine…), 6 au plus puis « +N ».
+- **Dernières exécutions** (colonne de gauche, sous « Mes brouillons ») : les exécutions des workflows du compte (journal
+  existant de chaque workflow, `GET /workflow-drafts/:id/runs`), les plus récentes d'abord, avec leur statut et leur heure ;
+  un clic ouvre le workflow.
+- L'éditeur de carte réel est conservé ; rien n'est exécuté ni inventé pour afficher ces deux blocs.
+- Vérifié dans le navigateur : workflow réel créé (déclencheur → traitement des données → rapport), enregistré, exécuté
+  (« Réussie »), visible dans les deux blocs après rechargement. Un workflow avec « Validation humaine » ne produit pas
+  d'exécution directe (règle existante : il passe par un chantier). Capture : `v3/proposition-10-workflows-apercu.png`.
+- Tests : destinations, native-destinations, rich-response-advanced-forms, workflow-observation, touch-targets, contrast,
+  palette 35/35 ; typecheck 0 erreur ; palette sans couleur hors palette ; taille 2/2.
+
+## Neuvième passe — « Partager » dans l'Atelier
+
+- Bouton « Partager » à droite du titre d'une création, comme sur la maquette du propriétaire (06-atelier).
+- Pas de second système de partage : une création se partage par la **page qu'elle publie**, avec le partage de pages
+  existant (`GET/PATCH /api/pages`) — adresse de la page, bouton « Copier l'adresse de la page », « Qui peut l'ouvrir »
+  (toute personne avec le lien / moi seulement), lien vers Réglages › Pages partagées pour le reste (liens signés,
+  nouvelle adresse).
+- Une création sans page publiée : le panneau le dit (seules les pages se partagent par lien pour l'instant ; demander
+  à l'agent de la publier, ou récupérer ses fichiers dans Versions). Une page d'un agent partagé avec le compte : seul
+  son propriétaire choisit qui peut l'ouvrir.
+- Vérifié dans le navigateur (page fictive reliée à la création d'exemple) : adresse affichée, passage à « Moi seulement »
+  enregistré côté serveur (`visibility: private`), copie confirmée « Copié » ; téléphone : panneau sous le bouton.
+  Captures : `v3/compare-06-atelier-partager.png` (maquette | appli), `v3/06-atelier-partager-390.png`.
+- Le bouton « Enregistrer » de la maquette n'est pas ajouté : l'Atelier enregistre déjà chaque modification (« Enregistré »).
+- Tests : atelier, destinations, missions-ui, touch-targets, contrast, palette 46/46 ; typecheck 0 erreur ; i18n 20/20 ;
+  palette sans couleur hors palette ; taille 2/2.
+
+## Dixième passe — Réglages à côté de la barre latérale
+
+- Sur ordinateur, Réglages s'ouvre à droite de la barre latérale de l'appli (sa position suit la largeur réelle de la
+  barre, repliée ou non), comme sur la maquette 12-reglages. Sur téléphone, il reste en plein écran.
+- Accessibilité conservée (test `a11y-v1` : rôle « dialog », modale, focus gardé à l'intérieur) : la barre latérale
+  visible joue le rôle du fond d'une fenêtre ; un clic dedans ferme Réglages puis fait l'action cliquée ; au clavier,
+  Échap ferme Réglages.
+- Vérifié dans le navigateur : Réglages commence au bord droit de la barre (262 px à 1320 px de large) ; un clic sur
+  « Missions » ferme Réglages et ouvre Missions ; Échap ferme Réglages ; téléphone inchangé. Captures :
+  `v3/proposition-12-reglages.png`, `v3/12-reglages-1320.png`, `v3/12-reglages-1320-sombre.png`.
+- Tests : a11y-v1, agent-profile, apps-knowledge, destinations, settings-recovery, touch-targets, contrast, palette,
+  chat-navigation-reliability 58/58 ; typecheck 0 erreur ; palette ; taille 2/2.
+- Avec cette passe, tous les écarts relevés avec les maquettes sont traités.
+- `check:responsive` sur le code final (lancé après la dernière modification, commit `aa100d6`) : « 180 pages × 4 widths:
+  nothing wider than the screen, every end reachable by scrolling ». Ce résultat couvre les passes six à dix.
+
+## Validation du propriétaire
+
+Les 13 écrans ont été validés visuellement par le propriétaire (« Tout est bon ») sur la page de validation qui montre
+les planches maquette | appli du code `aa100d6`. Validation de l'aspect, pas un ordre de fusion ni de déploiement.
