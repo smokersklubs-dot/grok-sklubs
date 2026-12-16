@@ -121,7 +121,7 @@ test("ART-02: clearing an empty group or a paginated search reopens chat artifac
     "../store": `const state={user:{id:"owner"},online:true,bots:{a:{id:"a"},b:{id:"b"}},selectedId:"a",
       selectBot(id){state.selectedId=id}, showArtifact(item){window.opened={...item,selected:state.selectedId}}};
       export const primaryBot=()=>state.bots.a,useStore=Object.assign(fn=>fn(state),{getState:()=>state});`,
-    "../i18n": "export const t=k=>k,useT=()=>t;",
+    "../i18n": "export const t=k=>k,useT=()=>t,useLocale=()=>\"en\",intlLocale=()=>\"en\";",
     "./i18n": "export const t=k=>k;",
     "../lib/workRoute": "export const useWorkRoute=fn=>fn({}), openCreation=()=>{};",
     "./workEvents": "export const onWorkEvent=()=>()=>{};",
