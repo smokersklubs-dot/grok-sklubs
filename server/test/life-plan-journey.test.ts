@@ -182,4 +182,38 @@ test("availability: the owner edits the seven days in the agenda, with checks", 
   const got = (await call("GET", "/continuity/availability")).json;
   assert.deepEqual(got.days, days);
   assert.equal(got.tz, "Europe/Paris");
+
+  // The server, not the model, keeps a bot's slots inside this week: no slot on a day off, none outside the window.
+  const { slotOutsideAvailability, availabilityOf } = await import("../src/availability.js");
+  const week = { days: days as never, tz: "Europe/Paris", updatedAt: 1 };
+  const paris = (iso: string) => Date.parse(`${iso}+01:00`);
+  assert.match(slotOutsideAvailability(week, paris("2027-01-13T18:00:00"), paris("2027-01-13T19:00:00"))!, /unavailable on wednesday/);
+  assert.match(slotOutsideAvailability(week, paris("2027-01-11T17:00:00"), paris("2027-01-11T19:00:00"))!, /18:00–22:00/);
+  assert.match(slotOutsideAvailability(week, paris("2027-01-11T21:00:00"), paris("2027-01-11T23:00:00"))!, /18:00–22:00/);
+  assert.match(slotOutsideAvailability(week, paris("2027-01-12T23:00:00"), paris("2027-01-13T00:30:00"))!, /tuesday/, "a slot that runs past midnight");
+  assert.equal(slotOutsideAvailability(week, paris("2027-01-11T18:00:00"), paris("2027-01-11T22:00:00")), null);
+  const lateTuesday = { ...week, days: [days[0], [1200, 1440], ...days.slice(2)] as never };
+  assert.equal(slotOutsideAvailability(lateTuesday, paris("2027-01-12T22:00:00"), paris("2027-01-13T00:00:00")), null, "ends at midnight");
+  assert.match(slotOutsideAvailability(week, paris("2027-01-12T22:00:00"), paris("2027-01-13T00:00:00"))!, /20:00–23:00/);
+  assert.equal(slotOutsideAvailability(week, paris("2027-01-16T06:00:00"), paris("2027-01-16T07:00:00")), null, "a day not given is not checked");
+  assert.equal(availabilityOf("nobody").days.every((d) => d === null), true);
+
+  // Through the tool: the refused slots leave the task unplanned; the one inside the window is kept.
+  const planner = (await call("POST", "/bots", { name: "Planning" })).json.bot;
+  const before = seen.length;
+  const task = () => ids.at(-1)!;
+  script = [
+    () => ({ name: "task_add", input: { title: "Lire le chapitre 4", next: "Pages 1 à 20" } }),
+    () => ({ name: "task_schedule", input: { id: task(), ...slot(WED, 19, 20) } }),
+    () => ({ name: "task_schedule", input: { id: task(), ...slot(MON, 10, 11) } }),
+    () => ({ name: "task_schedule", input: { id: task(), ...slot(MON, 19, 20) } }),
+    () => "fini",
+  ];
+  await call("POST", `/bots/${planner.id}/messages`, { text: "planifie la lecture" });
+  await idle(planner.id);
+  const results = seen.slice(before).filter((r) => r.tool === "result").map((r) => r.text);
+  assert.match(results[1], /unavailable on wednesday/, JSON.stringify(results));
+  assert.match(results[2], /18:00–22:00/);
+  assert.equal(results[3], "Planned.");
+  assert.equal((await tasksNow()).find((t) => t.title === "Lire le chapitre 4")!.start, Date.parse(at(MON, 19)));
 });

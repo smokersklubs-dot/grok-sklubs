@@ -383,6 +383,18 @@ services:
       OMNIVOICE_NUM_STEP: "${OMNIVOICE_NUM_STEP:-16}"
       OMNIVOICE_THREADS: "${OMNIVOICE_THREADS:-2}"
     command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$OMNIVOICE\" = 0 ]; then echo 'OmniVoice en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 16 --timeout-keep-alive 5"]
+    # Le HEALTHCHECK de l'image interroge le port 8000, fermé en veille (OFF par défaut) : le conteneur passait
+    # « unhealthy » et Coolify affichait toute l'application « running:unhealthy ». En veille, la sonde répond sain ;
+    # sinon c'est la même sonde que l'image (modèle chargé). Mêmes conditions que la commande ci-dessus.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ] || [ "$$OMNIVOICE" = 0 ]; then exit 0; fi;
+          python -c "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)); sys.exit(0 if d.get('model_loaded') else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
     volumes:
       - sklubot_omnivoice_data:/data
       - "${OMNIVOICE_MODEL_DIR:-./models/omnivoice}:/models/omnivoice:ro"
@@ -416,6 +428,17 @@ services:
       HF_HOME: /data/hf-cache
       HF_TOKEN: "${POCKET_HF_TOKEN:-}"
     command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$VOICE_POCKET\" = 0 ]; then echo 'Pocket TTS en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]
+    # Même correction qu'OmniVoice : en veille (SKLUBOT_POCKET=0 ou voix locale coupée), le port 8000 est fermé et
+    # la sonde de l'image rendait l'application « unhealthy » dans Coolify. En marche : sonde identique à l'image.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" = 0 ] || [ "$$VOICE_POCKET" = 0 ]; then exit 0; fi;
+          python -c "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5)); sys.exit(0 if d.get('binary') else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
     volumes:
       - sklubot_pocket_data:/data
     read_only: true

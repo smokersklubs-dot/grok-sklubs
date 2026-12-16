@@ -105,7 +105,7 @@ import { firstTaskIdeas } from "./ideas.js";
 import { guideIndex } from "./agent/guides.js";
 import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
-import { registerVoiceRoutes } from "./voice/routes.js";
+import { registerVoiceRoutes, removeVoiceClones } from "./voice/routes.js";
 import { registerTranscribeRoute } from "./voice/transcribe.js";
 import { registerSpeakRoute } from "./voice/speak.js";
 import { adminView, approversOf, botAccess, exportWorkspace, invites, resources, SHARED_SETTINGS, sharedBotsFor, sharedBotView, shares, workspaces, WorkspaceError, wsAudit, type BotAccess } from "./workspaces.js";
@@ -1367,12 +1367,13 @@ api.put("/account/password", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
+/** Removes an account and everything it owns (its bots and their computers, connectors, team folder, voice clones). */
 async function removeAccountData(userId: string) {
   assertSubscriptionDeletionSafe(userId);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   removeTeamFolder(userId);
+  await removeVoiceClones(userId);
   account.remove(userId);
 }
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).
@@ -1897,12 +1898,12 @@ function vaultFields(b: Record<string, any>, base?: VaultFields & { card?: { dai
     Object.assign(f, { site: "", hosts, header, prefix, checkUrl });
   }
   if (kind === "card") {
-    // A payment card (spec 07 A12): number, expiry, CVC and the name on it are sealed together; only the network and
-    // the last 4 digits are kept in the clear. Changing the card means typing all of it again.
+    // A payment card (spec 07 A12): number, expiry and the name on it are sealed together; only the network and
+    // the last 4 digits are kept in the clear. The CVC is never stored (payments.ts). Changing the card means typing it again.
     const cap = (v: unknown, cur: number | null | undefined) => (v === undefined ? cur ?? null : v === null || v === "" ? null : Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v) * 100) / 100 : fail(400, "A spending cap is an amount, or empty for none."));
     Object.assign(f, { site: "", dailyCapUsd: cap(b.dailyCapUsd, base?.card?.dailyCapUsd), monthlyCapUsd: cap(b.monthlyCapUsd, base?.card?.monthlyCapUsd), brand: base?.card?.brand ?? "", last4: base?.card?.last4 ?? "" });
     if (b.number !== undefined && String(b.number).trim()) {
-      try { const sealed = sealCard({ number: b.number, expiry: b.expiry, cvc: b.cvc, holder: b.holder }); Object.assign(f, { passwordEnc: sealed.enc, brand: sealed.brand, last4: sealed.last4 }); }
+      try { const sealed = sealCard({ number: b.number, expiry: b.expiry, holder: b.holder }); Object.assign(f, { passwordEnc: sealed.enc, brand: sealed.brand, last4: sealed.last4 }); }
       catch (err) { return fail(400, (err as Error).message); }
     }
     if (!f.passwordEnc) fail(400, "Type the card number, expiry and security code.");

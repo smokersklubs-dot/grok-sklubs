@@ -4323,7 +4323,7 @@ export const en = {
   "card.number": "Card number",
   "card.keep": "leave empty to keep •••• {last4}",
   "card.expiry": "Expiry",
-  "card.cvc": "Security code",
+  "card.cvcNote": "The security code is never saved: you type it yourself when paying.",
   "card.holder": "Name on the card",
   "card.daily": "Daily cap ($)",
   "card.monthly": "Monthly cap ($)",

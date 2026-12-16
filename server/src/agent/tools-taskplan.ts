@@ -4,7 +4,7 @@ import { canUpdateTask, event } from "../tasktracking.js";
 import { markOwnerPlan, parseMoment, planOf, PLAN_HORIZON, setSlot, slotProblem } from "../taskplan.js";
 import { now } from "../store.js";
 import type { BuiltinTool } from "./tools.js";
-import { availabilityOf, describeAvailability, saveAvailability, validZone, WEEKDAYS, type DayAvailability } from "../availability.js";
+import { availabilityOf, describeAvailability, saveAvailability, slotOutsideAvailability, validZone, WEEKDAYS, type DayAvailability } from "../availability.js";
 
 const clock = (v: unknown): number | null => {
   const m = typeof v === "string" ? /^(\d{1,2}):(\d{2})$/.exec(v.trim()) : null;
@@ -46,6 +46,9 @@ export const taskPlanTools: BuiltinTool[] = [
       const slot = a.clear_slot === true ? { start: null, end: null } : { start, end };
       const problem = touchSlot ? slotProblem(slot.start, slot.end, at) : null;
       if (problem) return { content: problem, isError: true };
+      // Checked on the server, not left to the model: a slot never lands on a day off or outside the owner's window.
+      const outside = slot.start !== null && slot.end !== null ? slotOutsideAvailability(availabilityOf(c.bot.userId), slot.start, slot.end) : null;
+      if (outside) return { content: outside, isError: true };
       const touchDue = a.due !== undefined;
       if (!touchDue && !touchSlot) return { content: "Give a due date, a slot, or clear_slot.", isError: true };
       q.tx(() => {

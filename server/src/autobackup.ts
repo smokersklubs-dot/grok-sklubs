@@ -28,18 +28,13 @@
  * (AUTO_BACKUP_TIMEOUT_HOURS, 6). The result is written to <DATA_DIR>/backup-status.json, which /api/health reads
  * (monitor.ts), like deploy/backup.sh does. Two failures in a row: a notice in the owner's main chat and a push.
  */
-import { lstat, opendir, readlink } from "node:fs/promises"; import { colon, localize } from "./lang/index.js";
-import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { colon, localize } from "./lang/index.js";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { Worker } from "node:worker_threads";
-import { createGzip } from "node:zlib";
 import type { Context, Hono } from "hono";
-import { encryptStream, parseRecipient } from "./agecrypt.js";
+import { parseRecipient } from "./agecrypt.js";
 import { seal, unseal } from "./auth.js";
-import { ARCHIVE_FORMAT, nameDate, NAME_RE, objectName, retentionPlan } from "./backuparchive.js";
-import { COUNTED_TABLES } from "./backupcheck.js";
+import { nameDate, NAME_RE, objectName, retentionPlan, TMP_DIR_NAME, writeAppArchive } from "./backuparchive.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { ownerId } from "./googlelogin.js";
@@ -50,9 +45,8 @@ import { pushLater } from "./push.js";
 import { S3Client, S3Error, S3UploadStream, type S3Config } from "./s3.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, clip, newId, now, randomToken, rows, users, type UserRecord } from "./store.js";
-import { sumLine, tarStream, type TarEntry, type TarStats } from "./tarstream.js";
+import type { TarStats } from "./tarstream.js";
 
-export const TMP_DIR_NAME = ".backup-app-tmp";
 const PART_MIN = 5 * 1024 * 1024;
 let partSize = Math.max(PART_MIN, Math.floor(Number(process.env.AUTO_BACKUP_PART_MB) || 16) * 1024 * 1024);
 const RUN_TIMEOUT_MS = Math.max(0.1, Number(process.env.AUTO_BACKUP_TIMEOUT_HOURS) || 6) * 3_600_000;
@@ -131,82 +125,8 @@ export function backupView() {
   };
 }
 
-// ── What goes in ─────────────────────────────────────────────────────────────
-/** Chromium cache folders inside browser profiles (rebuilt by the browser; often the largest part of a profile). */
-const PROFILE_CACHES = new Set(["Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CacheStorage", "ScriptCache", "Crashpad", "component_crx_cache", "optimization_guide_model_store"]);
-/** Top-level entries of the data folder left out (see the comment at the top). */
-const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", BACKUP_STATUS_FILE, "restore-drill-status.json"]);
-export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "the bots' computers (Docker volumes sklubot-home-*)"];
-
-function excluded(rel: string, abs: string, isDir: boolean): boolean {
-  const parts = rel.split("/");
-  if (parts.length === 1 && TOP_EXCLUDED.has(parts[0])) return true;
-  const db = path.resolve(config.dbPath);
-  if (!isDir && (abs === db || abs === `${db}-wal` || abs === `${db}-shm` || abs === `${db}-journal`)) return true;
-  if (!isDir && path.dirname(abs) === path.dirname(db) && parts[parts.length - 1].startsWith(`${path.basename(db)}.pre-v`) && abs.endsWith(".bak")) return true;
-  if (isDir && parts[0] === "profiles" && PROFILE_CACHES.has(parts[parts.length - 1])) return true;
-  return false;
-}
-
-/** The data folder, depth first, sorted (files with the size they have now; sockets and devices skipped). */
-async function* walkData(root: string, rel = ""): AsyncGenerator<TarEntry> {
-  const abs = rel ? path.join(root, rel) : root;
-  let dir;
-  try { dir = await opendir(abs); } catch { return; }
-  const names: string[] = [];
-  for await (const d of dir) names.push(d.name);
-  names.sort();
-  for (const name of names) {
-    const r = rel ? `${rel}/${name}` : name;
-    const a = path.join(root, r);
-    let st;
-    try { st = await lstat(a); } catch { continue; } // removed meanwhile
-    if (excluded(r, a, st.isDirectory())) continue;
-    const common = { name: `data/${r}`, mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-    if (st.isDirectory()) { yield { ...common, type: "dir" }; yield* walkData(root, r); }
-    else if (st.isFile()) yield { ...common, type: "file", size: st.size, source: a };
-    else if (st.isSymbolicLink()) { try { yield { ...common, type: "symlink", linkname: await readlink(a) }; } catch { /* gone */ } }
-  }
-}
-
-/** The container's environment, for restoring SESSION_SECRET, DATA_KEYS (datakey.ts) and the API keys (only ever inside the encrypted archive). */
-function secretsFile(stamp: string): string {
-  const noise = /^(PATH|HOME|HOSTNAME|NODE_VERSION|YARN_VERSION|NODE_ENV|PWD|OLDPWD|SHLVL|TERM|_|npm_.*|INIT_CWD|COLOR|EDITOR)$/;
-  const lines = [`# Secrets de Sklubot au ${stamp} (environnement du conteneur Sklubot). SESSION_SECRET (ou DATA_KEYS s'il est réglé) déchiffre le coffre et les connexions.`];
-  for (const [k, v] of Object.entries(process.env).sort(([a], [b]) => a.localeCompare(b))) {
-    if (v === undefined || noise.test(k) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) continue;
-    lines.push(/[\n\r]/.test(v) ? `${k}=${JSON.stringify(v)}` : `${k}=${v}`);
-  }
-  return `${lines.join("\n")}\n`;
-}
-
-/** VACUUM INTO in a worker thread (node:sqlite is synchronous: the app keeps answering meanwhile). */
-function snapshotDb(src: string, out: string, timeoutMs: number): Promise<{ integrity: string; userVersion: number; counts: Record<string, number | null> }> {
-  const code = `
-const { parentPort, workerData } = require("node:worker_threads");
-const { DatabaseSync } = require("node:sqlite");
-try {
-  const db = new DatabaseSync(workerData.src);
-  db.exec("PRAGMA busy_timeout = 15000");
-  db.exec("VACUUM INTO '" + workerData.out.replace(/'/g, "''") + "'");
-  db.close();
-  const snap = new DatabaseSync(workerData.out, { readOnly: true });
-  const counts = {};
-  for (const t of workerData.tables) { try { counts[t] = Number(snap.prepare('SELECT COUNT(*) AS n FROM "' + t + '"').get().n); } catch { counts[t] = null; } }
-  const integrity = String(snap.prepare("PRAGMA integrity_check").get().integrity_check);
-  const userVersion = Number(snap.prepare("PRAGMA user_version").get().user_version);
-  snap.close();
-  parentPort.postMessage({ ok: true, integrity, userVersion, counts });
-} catch (e) { parentPort.postMessage({ ok: false, error: String((e && e.message) || e) }); }`;
-  return new Promise((resolve, reject) => {
-    const w = new Worker(code, { eval: true, workerData: { src, out, tables: [...COUNTED_TABLES] } });
-    const timer = setTimeout(() => { void w.terminate(); reject(new Error("The database copy took too long.")); }, timeoutMs);
-    w.once("message", (m: any) => { clearTimeout(timer); void w.terminate(); if (m.ok) resolve(m); else reject(new Error(`The database copy failed: ${m.error}`)); });
-    w.once("error", (e) => { clearTimeout(timer); reject(e); });
-  });
-}
-
-const stampOf = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace("T", "-").replace(/\..*$/, "");
+// ── What goes in: backuparchive.ts (shared with the manual backup, `backupcheck.js backup`) ──
+export { EXCLUDED_DESCRIPTION, TMP_DIR_NAME } from "./backuparchive.js";
 
 function writeStatus(s: { at: number; archive: string; ok: boolean; bytes?: number; durationMs?: number; error?: string }) {
   const file = path.join(config.dataDir, BACKUP_STATUS_FILE);
@@ -245,46 +165,24 @@ async function runBackup(r: Row, state: NonNullable<typeof running>): Promise<Ru
   const at = new Date(state.startedAt);
   const key = `${r.prefix}${objectName(at)}`;
   const stats: TarStats = { files: 0, bytes: 0, changed: [] };
-  let upload: S3UploadStream | null = null;
+  // The upload starts only once the database copy is made (writeAppArchive calls `output` then).
+  const out: { upload: S3UploadStream | null } = { upload: null };
   try {
     const s3 = clientFromRow(r);
-    rmSync(tmp, { recursive: true, force: true });
-    mkdirSync(tmp, { recursive: true, mode: 0o700 });
-    state.stage = "database";
-    const dbCopy = path.join(tmp, "db.sqlite");
-    const db = await snapshotDb(config.dbPath, dbCopy, 30 * 60_000);
-    if (db.integrity !== "ok") throw new Error(`The database copy is not intact (${db.integrity.slice(0, 100)}).`);
-    const dbRel = path.relative(config.dataDir, path.resolve(config.dbPath));
-    const manifest = {
-      format: ARCHIVE_FORMAT, kind: "sklubot-app-backup", stamp: stampOf(at), at: at.getTime(), source: "app", publicUrl: config.publicUrl,
-      dbPath: dbRel && !dbRel.startsWith("..") && !path.isAbsolute(dbRel) ? dbRel.split(path.sep).join("/") : "sklubot.db",
-      db, homes: 0, secrets: "included", excluded: EXCLUDED_DESCRIPTION,
-    };
-    const sums: string[] = [];
-    const dbSize = statSync(dbCopy).size;
-    async function* entries(): AsyncGenerator<TarEntry> {
-      const t = Math.floor(at.getTime() / 1000);
-      yield { name: "manifest.json", type: "file", mode: 0o600, mtime: t, data: Buffer.from(`${JSON.stringify(manifest)}\n`) };
-      yield { name: "secrets.env", type: "file", mode: 0o600, mtime: t, data: Buffer.from(secretsFile(manifest.stamp)) };
-      yield { name: "db.sqlite", type: "file", mode: 0o644, mtime: t, size: dbSize, source: dbCopy };
-      state.stage = "files";
-      const st = statSync(config.dataDir);
-      yield { name: "data", type: "dir", mode: st.mode & 0o7777, mtime: Math.floor(st.mtimeMs / 1000), uid: st.uid, gid: st.gid };
-      yield* walkData(config.dataDir);
-      yield { name: "SHA256SUMS", type: "file", mode: 0o600, mtime: t, data: Buffer.from(sums.join("")) };
-    }
-    upload = new S3UploadStream(s3, key, partSize, state.abort.signal);
-    const counter = upload;
-    const progress = setInterval(() => { state.bytes = counter.bytes; }, 1000);
+    let progress: ReturnType<typeof setInterval> | undefined;
     try {
-      await pipeline(
-        Readable.from(tarStream(entries(), stats, (name, hash) => { if (name !== "SHA256SUMS") sums.push(sumLine(hash, `./${name}`)); }, state.abort.signal)),
-        createGzip({ level: 6 }),
-        encryptStream(r.recipient),
-        upload,
-        { signal: state.abort.signal },
-      );
+      await writeAppArchive({ dataDir: config.dataDir, dbPath: config.dbPath, publicUrl: config.publicUrl, tmpDir: tmp }, {
+        at, recipient: r.recipient, stats, signal: state.abort.signal, onStage: (s) => { state.stage = s; },
+        output: () => {
+          const u = new S3UploadStream(s3, key, partSize, state.abort.signal);
+          out.upload = u;
+          progress = setInterval(() => { state.bytes = u.bytes; }, 1000);
+          return u;
+        },
+      });
     } finally { clearInterval(progress); }
+    const upload = out.upload;
+    if (!upload) throw new Error("The backup did not start.");
     state.bytes = upload.bytes;
     const durationMs = Date.now() - t0;
     q.run("UPDATE backup_runs SET finished_at = ?, ok = 1, object_key = ?, bytes = ?, files = ?, duration_ms = ? WHERE id = ?", now(), key, upload.bytes, stats.files, durationMs, state.id);
@@ -295,7 +193,7 @@ async function runBackup(r: Row, state: NonNullable<typeof running>): Promise<Ru
     await prune(s3, r).catch((err) => console.error("[backup] old backups not pruned:", failureText(err)));
     console.log(`[backup] ${path.posix.basename(key)} sent (${upload.bytes} bytes, ${stats.files} files, ${Math.round(durationMs / 1000)} s).`);
   } catch (err) {
-    upload?.destroy(err as Error);
+    out.upload?.destroy(err as Error);
     const text = failureText(err);
     const durationMs = Date.now() - t0;
     q.run("UPDATE backup_runs SET finished_at = ?, ok = 0, error = ?, duration_ms = ?, files = ? WHERE id = ?", now(), text, durationMs, stats.files, state.id);
