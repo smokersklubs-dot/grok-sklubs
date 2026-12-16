@@ -1,5 +1,7 @@
 /** Texte auf Deutsch (Du-Form, wie das französische Duzen). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const de: Record<string, string> = {
+  "Mission “{title}”: entrusted to me, starting…": "Mission „{title}“: mir anvertraut, ich beginne…",
+  "Mission “{title}”": "Mission „{title}“",
   "Artifact not found.": "Werk nicht gefunden.",
   "This version has changed. Reload before saving.": "Die Version wurde geändert. Lade sie vor dem Speichern neu.",
   "Too many changes. Wait a minute.": "Zu viele Änderungen. Warte eine Minute.",
