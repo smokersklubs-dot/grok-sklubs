@@ -8260,6 +8260,8 @@ export const es: PartialDict = {
   "studio.imagesClips": "Imágenes y clips",
   "studio.preparing": "Preparando…",
   "studio.openTimeline": "Abrir el montaje",
+  "studio.needTitle": "Ponle un nombre a tu vídeo para continuar.",
+  "studio.phone.splitHint": "Coloca el cabezal sobre el clip para cortarlo.",
   "webws.back": "Atrás",
   "webws.forward": "Adelante",
   "webws.addressSearch": "Dirección o búsqueda",
