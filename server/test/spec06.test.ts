@@ -319,7 +319,7 @@ test("U-003: deletion runs in order; a failing step is logged and does not stop 
   retireSteps.forEach((s, i) => { s.run = async (b) => { order.push(s.id); if (s.id === "screen" || s.id === "engine") throw new Error(`${s.id} broke`); return saved[i](b); }; });
   try {
     const report = await retireBot(bots.byId(bot.id)!);
-    assert.deepEqual(order, ["turn", "routines", "helpers", "engine", "screen", "files", "record"]);
+    assert.deepEqual(order, ["turn", "routines", "helpers", "engine", "screen", "files", "trails", "record"]);
     assert.deepEqual(report.filter((r) => !r.ok).map((r) => r.step), ["engine", "screen"]);
     assert.equal(bots.byId(bot.id), null, "the bot is gone anyway");
     assert.deepEqual(routines.forBot(bot.id), []);

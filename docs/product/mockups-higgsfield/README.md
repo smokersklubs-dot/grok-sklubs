@@ -14,3 +14,11 @@ Générées avec Higgsfield (modèle par défaut), avec comme références de st
 
 Ce sont des propositions à valider par le propriétaire, pas des références normatives. Défaut connu :
 10-automatisations reprend par erreur la rangée d'onglets de l'Accueil (Synthèse, Décisions…).
+
+## Ajout du 15 décembre 2026 (soir) — Réglages
+
+| Fichier | Page |
+|---|---|
+| 12-reglages.png | Réglages (Général) — GPT Image 2.6 via Higgsfield, références : maquettes Accueil et Missions + capture de la page actuelle |
+
+Demandé par le propriétaire (« utiliser Higgsfield pour créer les pages »). Données fictives.

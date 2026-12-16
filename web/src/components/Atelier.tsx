@@ -53,7 +53,7 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
         <StatusChip tone={st.tone} icon={st.icon}>{t(`atelier.save.${a.state}` as Key)}</StatusChip>
         <span className="atelier-head-gap" />
         {a.state !== "readonly" && (a.changed.length > 0 || a.state === "conflict" || a.state === "saving") && (
-          <button type="button" className="btn btn-primary btn-small" disabled={!a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
+          <button type="button" className="btn btn-primary btn-small" disabled={a.pageDirty || !a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
             <Icon name="check" size={15} />{t(a.state === "saving" ? "common.saving" : "atelier.saveAction")}
           </button>
         )}
@@ -72,14 +72,17 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
           <button key={k} id={`${uid}-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`${uid}-${k}-panel`} tabIndex={tab === k ? 0 : -1}
             className={`atelier-tab${tab === k ? " is-active" : ""}`} onClick={() => setTab(k)} onKeyDown={(e) => move(e, i)}>
             <Icon name={k === "preview" ? "eye" : k === "code" ? "terminal" : "history"} size={15} />{t(`atelier.tab.${k}` as Key)}
-            {k === "code" && a.changed.length > 0 && <span className="atelier-dot" aria-label={t("atelier.save.unsaved")} />}
+            {k === "code" && a.dirty && <span className="atelier-dot" aria-label={t("atelier.save.unsaved")} />}
             {k === "versions" && <span className="home-count">{cr.versions.length}</span>}
           </button>
         ))}
       </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button><button type="button" className="btn btn-small" disabled={!page||!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button><button type="button" className="btn btn-small" onClick={()=>useStore.getState().openAppSettings("pages")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
         {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
-        {tab === "code" && <AtelierCode cr={cr} a={a} />}
+        {/* The React draft lives inside its editor. Preserve that instance on every tab switch. */}
+        {(tab === "code" || a.pageDirty) && (
+          <div hidden={tab !== "code"}><AtelierCode cr={cr} a={a} /></div>
+        )}
         {tab === "versions" && <AtelierVersions cr={cr} a={a} shownId={versionId ?? cr.currentVersionId} onShow={onShowVersion} onChange={onChange} compare={compare} setCompare={setCompare} />}
       </div>
     </section>

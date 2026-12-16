@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
+import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
@@ -1249,11 +1249,18 @@ export function AppSettings({ section }: { section: AppSection }) {
   const t = useT();
   const hosted = useStore((s) => s.hosted);
   const sentinel = useStore((s) => s.sentinel);
+  const [query, setQuery] = useState("");
   useEscape(closeAppSettings, !blocked);
   useDialogFocus(root);
   return (
     <div className="app-settings" ref={root} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
-      <SettingsNavigation section={section} />
+      {/* Pixel Close V1 (mockups-higgsfield/12-reglages.png): title, badge and lead over the two cards, search on the right. */}
+      <header className="app-settings-head">
+        <button className="btn btn-ghost btn-small back" type="button" onClick={closeAppSettings}><Icon name="arrowLeft" size={15} /> {t("settings.back")}</button>
+        <div className="app-settings-title"><h1>{t("settings.title")}<span className="owner-badge">{t("settings.badge")}</span></h1><p className="dest-lead">{t("settings.lead")}</p></div>
+        <input type="search" className="input settings-filter" value={query} aria-label={t("settings.find")} placeholder={t("settings.find")} onChange={(e) => setQuery(e.target.value)} />
+      </header>
+      <SettingsNavigation section={section} query={query} />
       <div className="app-settings-main">
         <IconButton icon="close" label={t("settings.close")} className="app-settings-close" onClick={closeAppSettings} />
         <div className={`app-settings-content settings-pane ${section === "admin" ? "is-wide" : ""}`}>
