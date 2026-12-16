@@ -167,4 +167,15 @@ test("the answers kept for the resume are dropped once the block is settled", as
   assert.equal(row.resume_enc, null);
 });
 
+test("the approval preview shows the headers and the saved key's name, never a secret value", async () => {
+  const cred = workflowCredentials.create(owner.id, { name: "Ma clé CRM", host: "api.example.test", prefix: "Bearer", secret: "sk_live_abcdef123456" });
+  const w = { id: "w", kind: "action" as const, label: "Envoi", config: { operation: { kind: "http", method: "POST", url: "https://api.example.test/prev", retries: 0, body: { mode: "input" }, credentialId: cred.id, headers: { "X-Source": "sklubot", "X-Token": "sk_live_zzzzzzzzzzzz9999" } } } };
+  const d = wf([trig({ a: 1 }), w, rep], [["t", "w"], ["w", "r"]]);
+  await sched(d);
+  const [a] = pendingOf(d.id);
+  assert.match(a!.preview, /X-Source: sklubot/);
+  assert.match(a!.preview, /Clé enregistrée : Ma clé CRM \(api\.example\.test\)/);
+  assert.ok(!a!.preview.includes("sk_live_zzzzzzzzzzzz9999") && !a!.preview.includes("sk_live_abcdef123456"), "no secret value in the preview");
+});
+
 test("close the fixture server", () => { server.close(); server.closeAllConnections?.(); });

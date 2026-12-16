@@ -17,6 +17,7 @@ import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { maskSecrets } from "./shared.js";
 import { audit, newId, now } from "./store.js";
+import { workflowCredentials } from "./workflow-credentials.js";
 import { sendRequest, UNCERTAIN_WRITE, type ResolvedRequest } from "./workflow-http.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_write_approvals (
@@ -102,9 +103,13 @@ function replaceable(ownerId: string, older: Row[]): Row[] {
   return [...out.values()];
 }
 const hashOf = (r: ResolvedRequest) => createHash("sha256").update(JSON.stringify([r.op.method, r.url, r.bodyText ?? null, r.op.credentialId, r.op.headers])).digest("hex");
-function previewOf(r: ResolvedRequest): string {
+/** Everything that goes out and is covered by the approval: method, address, headers (values masked), the saved key's name, body. */
+function previewOf(ownerId: string, r: ResolvedRequest): string {
+  const heads = Object.entries(r.op.headers ?? {}).slice(0, 20).map(([k, v]) => `${k}: ${String(v).length > 80 ? String(v).slice(0, 80) + "…" : v}`);
+  const key = r.op.credentialId ? workflowCredentials.list(ownerId).find((c) => c.id === r.op.credentialId) : null;
+  const extra = (heads.length ? "\n" + heads.join("\n") : "") + (r.op.credentialId ? `\nClé enregistrée : ${key ? `${key.name} (${key.host})` : "introuvable"}` : "");
   const body = r.bodyText === undefined ? "" : "\n" + (r.bodyText.length > 1500 ? r.bodyText.slice(0, 1500) + "…" : r.bodyText);
-  return maskSecrets(`${r.op.method} ${r.url}${body}`, "•••").text;
+  return maskSecrets(`${r.op.method} ${r.url}${extra}${body}`, "•••").text;
 }
 
 export const writeApprovals = {
@@ -144,7 +149,7 @@ export const writeApprovals = {
     const seq = at.seq ?? 0;
     const host = new URL(req.url).host;
     q.run(`INSERT INTO workflow_write_approvals (id, owner_id, draft_id, revision, node_id, node_label, run_id, source, action_hash, method, host, preview, request_enc, status, created_at, expires_at, seq)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`, id, ownerId, at.draftId, at.revision, at.nodeId, at.nodeLabel.slice(0, 120), at.runId, at.source, hash, req.op.method, host, previewOf(req), seal(JSON.stringify(req)), now(), now() + WRITE_APPROVAL.expireMs, seq);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`, id, ownerId, at.draftId, at.revision, at.nodeId, at.nodeLabel.slice(0, 120), at.runId, at.source, hash, req.op.method, host, previewOf(ownerId, req), seal(JSON.stringify(req)), now(), now() + WRITE_APPROVAL.expireMs, seq);
     audit(ownerId, "approval", `Écriture en attente d'approbation : ${req.op.method} ${host}`);
     return writeApprovals.get(ownerId, id)!;
   },
