@@ -50,3 +50,25 @@ test("modèle « API privée avec clé » : une fois la clé choisie, elle part 
   assert.equal(seen[0], "Bearer ghp_fictif_0123456789");
   assert.ok(!JSON.stringify(run).includes("ghp_fictif_0123456789"), "la clé n'apparaît pas dans l'exécution");
 });
+
+test("modèles de données : les résultats sont exacts, pas seulement « ok »", async () => {
+  const out: Record<string, string> = {};
+  for (const id of ["dedupe-contacts", "sales-by-country", "price-ttc", "top-clients", "clean-names", "sales-text"]) {
+    const t = WORKFLOW_TEMPLATES.find((x) => x.id === id)!;
+    const run = await runWorkflow({ id: "tpl-" + id, ownerId: owner.id, version: 1, status: "draft", nodes: t.nodes as WorkflowDraft["nodes"], edges: t.edges }, owner.id, { source: "manual", revision: 1, fetcher });
+    assert.equal(run.status, "ok", `${id} : ${run.error}`);
+    out[id] = run.result!;
+  }
+  const dedupe = JSON.parse(out["dedupe-contacts"]!) as string;
+  assert.ok(dedupe.includes("lea@example.test") && dedupe.includes("hugo@example.test"));
+  assert.equal(dedupe.split("lea@example.test").length - 1, 1, "l'e-mail en double n'apparaît qu'une fois");
+  const byCountry = JSON.parse(out["sales-by-country"]!) as string;
+  assert.match(byCountry, /FR/); assert.match(byCountry, /50/); assert.match(byCountry, /BE/);
+  const ttc = JSON.parse(out["price-ttc"]!) as string;
+  assert.match(ttc, /15/); assert.match(ttc, /1\.19/);
+  const top = JSON.parse(out["top-clients"]!) as string;
+  assert.ok(top.indexOf("Inès") < top.indexOf("Léa") && top.indexOf("Léa") < top.indexOf("Tom") && !top.includes("Hugo"), "classé du plus au moins dépensé, 3 premiers");
+  const clean = JSON.parse(out["clean-names"]!) as { nom: string; email: string }[];
+  assert.deepEqual(clean, [{ nom: "Léa Martin", email: "lea@example.test" }, { nom: "Hugo", email: "hugo@example.test" }]);
+  assert.equal(JSON.parse(out["sales-text"]!), "3 commande(s) pour 60 € au total.");
+});
