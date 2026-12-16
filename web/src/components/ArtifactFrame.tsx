@@ -6,13 +6,58 @@ import type { Row } from "../types";
 import { atelierUrl, parseCall, replyChoices, validHello, type ArtifactCall } from "../lib/artifactBridge";
 import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
+import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
+import { fileSize } from "../lib/format";
 
 interface FrameProps {
   token:string; src:string; title:string; enabled?:boolean; guest?:boolean;
   botId?:string; thread?:number; className?:string; style?:CSSProperties; onLoad?:()=>void;
 }
 type RecordValue={revision:number;value:unknown};
-type Pending={call:ArtifactCall; key:string; sent?:Row; data?:RecordValue};
+type Pending={call:ArtifactCall; key:string; sent?:Row; data?:RecordValue; file?:PickedFile};
+type Label=ReturnType<typeof useSharingText>;
+const SYSTEM=new Set<ArtifactCall["action"]>(["notify","copy","saveFile","openFile"]);
+const size=(text:string)=>fileSize(new TextEncoder().encode(text).length);
+const excerpt=(text:string)=>text.length>4000?text.slice(0,4000)+"\n…":text;
+/** What the request will do, shown before any approval. */
+function heading(r:ArtifactCall,label:Label) {
+  switch(r.action){
+    case "load": case "save": return label(r.scope);
+    case "ask": return label("frameAsk");
+    case "connect": return label("frameConnect")+" "+r.app;
+    case "notify": return label("sysNotify");
+    case "copy": return label("sysCopy");
+    case "saveFile": return label("sysSave");
+    case "openFile": return label("sysOpen");
+  }
+}
+function details(p:Pending,label:Label) {
+  const r=p.call;
+  if(p.file)return p.file.name+" · "+size(p.file.text)+"\n\n"+excerpt(p.file.text);
+  switch(r.action){
+    case "notify": return r.title+(r.body?"\n\n"+r.body:"");
+    case "copy": case "ask": case "connect": return r.text;
+    case "saveFile": return r.name+" · "+size(r.text)+" · "+r.mime+"\n\n"+excerpt(r.text);
+    case "openFile": return label("sysOpenLimit")+(r.accept?"\n"+label("sysAccept")+" "+r.accept:"");
+    case "save": return JSON.stringify(r.value,null,2);
+    case "load": return p.data?JSON.stringify(p.data.value,null,2):"";
+  }
+}
+function action(p:Pending,label:Label) {
+  const r=p.call;
+  if(p.sent)return label("frameRelease");
+  if(p.data)return label("frameReturnData");
+  if(p.file)return label("sysShareFile");
+  switch(r.action){
+    case "load": return label("frameRead");
+    case "save": return r.value===null?label("frameClear"):label("frameWrite");
+    case "notify": return label("sysNotifyOk");
+    case "copy": return label("sysCopyOk");
+    case "saveFile": return label("sysSaveOk");
+    case "openFile": return label("sysPick");
+    default: return label("frameSend");
+  }
+}
 export function ArtifactFrame(props:FrameProps) {
   const account=useStore(s=>s.user?.id);
   return <FrameSession key={JSON.stringify([account,props.src,props.botId,props.thread,props.enabled,props.guest])} {...props} account={account}/>;
@@ -53,7 +98,7 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         if(port.current!==receiver)return;
         if(e.data?.action==="cancel"&&current.current===e.data.id){reset();return;}
         const call=parseCall(e.data);
-        if(!call||call.id<=last||current.current||!visible()||((call.action==="ask"||call.action==="connect")&&(guest||!botId))){
+        if(!call||call.id<=last||current.current||!visible()||((call.action==="ask"||call.action==="connect")&&(guest||!botId))||(call.action==="notify"&&guest)){
           if(Number.isSafeInteger(e.data?.id))receiver.postMessage({id:e.data.id,ok:false,error:"unavailable"});
           return;
         }
@@ -71,7 +116,12 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
       if(selection.trim())finish(true,selection);return;
     }
     if(p.data){finish(true,p.data);return;}
+    if(p.file){
+      if(findSecrets(p.file.text).length){setError(label("sysFileSecret"));return;}
+      finish(true,p.file);return;
+    }
     const call=p.call;
+    if(SYSTEM.has(call.action)){await system(p);return;}
     const controller=new AbortController();
     cancel.current=controller;loading.current=true;setBusy(true);setError("");
     try {
@@ -81,7 +131,7 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         if(controller.signal.aborted)return;
         if(call.action==="save")finish(true,{revision:data.revision,value:call.value});
         else setPending({...p,data});
-      } else {
+      } else if(call.action==="ask"||call.action==="connect"){
         if(!botId||guest){finish(false);return;}
         const text="[Atelier] "+(call.action==="connect"?"@"+call.app+" ":"")+call.text;
         const {row}=await api<{row:Row}>("POST","/bots/"+encodeURIComponent(botId)+"/messages",
@@ -95,20 +145,39 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
       else setError(errText(e));
     } finally {if(!controller.signal.aborted){loading.current=false;setBusy(false);}}
   }
+  /** ART-09: runs from the approval click itself, so the browser sees a user gesture. */
+  async function system(p:Pending){
+    const call=p.call;
+    if(call.action==="saveFile"){downloadText(call.name,call.text,call.mime);finish(true,true);return;}
+    const refuse=(reason:string,message:Parameters<Label>[0])=>{finish(false,undefined,reason);setError(label(message));};
+    loading.current=true;setError("");
+    try {
+      if(call.action==="notify"||call.action==="copy"){
+        const done=call.action==="notify"?await showNotification(call.title,call.body,()=>current.current===call.id):await copyText(call.text);
+        if(current.current!==call.id)return;
+        if(done)finish(true,true);else refuse("blocked",call.action==="notify"?"sysNotifyBlocked":"sysCopyBlocked");
+      } else if(call.action==="openFile"){
+        const file=await pickTextFile(call.accept);
+        if(current.current!==call.id)return;
+        if(file==="too_large")refuse("too_large","sysFileTooLarge");
+        else if(file)setPending({...p,file});
+      }
+    } finally {if(current.current===call.id)loading.current=false;}
+  }
   const r=pending?.call;
   const choices=pending?.sent?replyChoices(rows??[],pending.sent):[];
   return <>
     {pending&&r&&<section className="artifact-tools" aria-label={label("frameRequest")}>
       <div style={{maxHeight:280,overflow:"auto",width:"100%",overflowWrap:"anywhere"}}>
-        <strong>{label("frameRequest")} · {"scope" in r?label(r.scope):r.action==="ask"?label("frameAsk"):label("frameConnect")+" "+r.app}</strong>
-        <p>{"scope" in r?label("sensitive"):label("frameWarn")}</p>
+        <strong>{label("frameRequest")} · {heading(r,label)}</strong>
+        <p>{"scope" in r?label("sensitive"):SYSTEM.has(r.action)?label("sysWarn"):label("frameWarn")}</p>
         {pending.sent?<><p role="status">{label("frameWait")}</p>
           {choices.map(c=><button type="button" className="btn btn-small" key={c.seq} onClick={()=>setSelection(c.text)}>#{c.seq} {c.text.slice(0,70)}</button>)}
           <label>{label("frameReply")}<textarea className="input" rows={3} maxLength={16000} value={selection} onChange={e=>setSelection(e.target.value)}/></label>
-        </>:<div style={{whiteSpace:"pre-wrap"}}>{"text" in r?r.text:r.action==="save"?JSON.stringify(r.value,null,2):pending.data?JSON.stringify(pending.data.value,null,2):""}</div>}
+        </>:<div style={{whiteSpace:"pre-wrap"}}>{details(pending,label)}</div>}
         <button type="button" className="btn btn-small" disabled={busy} onClick={()=>finish(false)}>{pending.sent?label("frameClose"):label("frameCancel")}</button>
         <button type="button" className="btn btn-small btn-primary" disabled={busy||!!pending.sent&&!selection.trim()} onClick={()=>void accept(pending)}>
-          {pending.sent?label("frameRelease"):pending.data?label("frameReturnData"):r.action==="load"?label("frameRead"):r.action==="save"?(r.value===null?label("frameClear"):label("frameWrite")):label("frameSend")}
+          {action(pending,label)}
         </button>
       </div>
     </section>}

@@ -29,7 +29,11 @@ Object.defineProperty(window,"sklubot",{value:Object.freeze({
  load:(scope="personal")=>request("load",{scope}),
  save:(value,revision,scope="personal")=>request("save",{scope,revision,value}),
  ask:text=>request("ask",{text}),
- connect:(app,text)=>request("connect",{app,text})
+ connect:(app,text)=>request("connect",{app,text}),
+ notify:(title,body="")=>request("notify",{title,body}),
+ copy:text=>request("copy",{text}),
+ saveFile:(name,text,mime)=>request("saveFile",mime===undefined?{name,text}:{name,text,mime}),
+ openFile:(accept="")=>request("openFile",{accept})
 })});
 addEventListener("pagehide",()=>{finish("closed");port.close()},{once:true});
 parent.postMessage({type:"sklubot.atelier.v1",nonce:new URL(location.href).searchParams.get("atelier")},"*",[channel.port2]);
@@ -44,5 +48,6 @@ export function withArtifactSDK(html: string, nonce?: string): string {
 export const artifactGuidance = [
   "For a web artifact that needs saved entries or a model, use window.sklubot inside its current authenticated workshop preview, after a user gesture only. Provide a clear offline state when absent.",
   "await window.sklubot.load(scope) returns {revision,value}, initially null value. await window.sklubot.save(value,revision,scope) commits JSON (64 KiB max, null clears); on conflict offer reload. Scope defaults to 'personal'; 'shared' requires explicit choice. Never store secrets.",
-  "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically."
+  "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically.",
+  "Device capabilities, each shown to the person and run only after approval: await window.sklubot.notify(title,body) shows a system notification (title 120 chars, body 500, not for invited guests); await window.sklubot.copy(text) copies text (64 KiB); await window.sklubot.saveFile(name,text,mime) offers a text download (name like 'report.csv' with extension txt, csv, json, md or html, 1 MiB max, mime optional among text/plain, text/csv, application/json, text/markdown, text/html); await window.sklubot.openFile(accept) lets the person choose a text file (accept like '.csv,.txt') and resolves {name,text} (1 MiB max). No other file, folder, terminal or system access exists."
 ].join(" ");
