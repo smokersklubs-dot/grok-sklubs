@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { StudioUnavailable } from "./StudioUnavailable";
 import { t as tr } from "../i18n";
 import { mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { setClipSpeed, snapSpeed, SPEED_PRESETS } from "../lib/studioSpeed";
@@ -60,7 +59,7 @@ export function StudioClipTools({ bot, story, clip, time, source, onChange, onSe
       <legend>{tr("studio.speed.title")}</legend>
       <StudioPresetPicker group="speed" label={tr("studio.speed.presets")} value={speedLabels.includes(String(speed)) ? String(speed) : undefined}
         options={speedLabels} labelOf={id => "×" + id.replace(".", ",")} onChange={v => v && changeSpeed(Number(v))} />
-      <StudioUnavailable id="speed-curve" />
+      
       <label className="studio-slider">{tr("studio.speed.slider")}
         <span><input type="range" min={0.25} max={4} step={0.05} value={speed} aria-valuetext={"×" + speed}
           onChange={e => changeSpeed(snapSpeed(e.target.valueAsNumber))} /><output>×{speed}</output></span>
@@ -74,7 +73,7 @@ export function StudioClipTools({ bot, story, clip, time, source, onChange, onSe
     </fieldset>
     {clip.kind === "visual" && <fieldset className="studio-panel-group studio-feature">
       <legend>{tr("studio.zoom.title")}</legend>
-      <p className="studio-picker-hint">{tr("studio.zoom.hint")}</p>
+      
       <div className="studio-feature-row">
         <button type="button" className="btn btn-small" disabled={!story.words?.length} onClick={autoZoom}>{tr("studio.zoom.auto")}</button>
         {!here && <button type="button" className="btn btn-small" disabled={!inside} onClick={() => setZoom({ t: at, scale: 1.2, x: shown.x, y: shown.y, ease: "smooth" })}>{tr("studio.zoom.add")}</button>}

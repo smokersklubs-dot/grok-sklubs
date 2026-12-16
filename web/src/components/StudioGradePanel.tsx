@@ -103,7 +103,7 @@ export function StudioGradePanel({ grade, onChange }: { grade: StudioGrade | und
       </div>
       <CurveEditor key={curve} points={g.curves?.[curve] ?? IDENTITY} color={CHANNEL_COLOR[curve]} label={tr(`studio.grade.curve.${curve}`)}
         onChange={points => emit({ curves: { ...g.curves, [curve]: points } }, "curve-" + curve)} />
-      <p className="studio-picker-hint">{tr("studio.grade.curveHint")}</p>
+      
     </div>}
     {tab === "hsl" && <div className="studio-grade-body">
       <div className="studio-grade-chips" role="group" aria-label={tr("studio.grade.band")}>

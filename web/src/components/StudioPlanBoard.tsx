@@ -119,7 +119,7 @@ export function StudioPlanBoard({ bot, name, story, version, dirty, editable, th
       </div>
       {plan.status === "pending" && <>
         <button type="button" className="btn btn-primary" disabled={locked} onClick={() => void act({ action: "approve" })}>{tr("studio.plan.approve")}</button>
-        <p className="studio-picker-hint">{tr("studio.plan.approveHint")}</p>
+        
       </>}
       {dirty && <p className="studio-picker-hint">{tr("studio.plan.saving")}</p>}
       {plan.assumptions?.length ? <div><b>{tr("studio.plan.assumed")}</b><ul>{plan.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></div> : null}
@@ -128,8 +128,7 @@ export function StudioPlanBoard({ bot, name, story, version, dirty, editable, th
         {tr("studio.plan.missingItem", { n: m.n, what: m.s.visual })} — {tr(m.s.source === "ai" ? "studio.plan.why.paid" : "studio.plan.why.upload")}
       </li>)}</ul></div> : <p className="studio-picker-hint">{tr("studio.plan.nothingMissing")}</p>}
       {notes > 0 && (thread !== undefined && editable
-        ? <button type="button" className="btn btn-small" disabled={busy || sent} onClick={() => void applyNotes()}>{tr(sent ? "studio.plan.notesSent" : "studio.plan.applyNotes", { count: notes })}</button>
-        : <p className="studio-picker-hint">{tr("studio.plan.applyHint")}</p>)}
+        ? <button type="button" className="btn btn-small" disabled={busy || sent} onClick={() => void applyNotes()}>{tr(sent ? "studio.plan.notesSent" : "studio.plan.applyNotes", { count: notes })}</button> : null)}
       {error && <p className="studio-plan-error" role="alert">{error}</p>}
     </section>
     <ol className="studio-plan-cards">

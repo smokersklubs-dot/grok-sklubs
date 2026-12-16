@@ -6,7 +6,9 @@
  * The page in a browser cannot link this computer itself: it only asks the system to open this app. The app then
  * does exactly what the menu item « Relier cet ordinateur… » does: it shows its window and, once someone is signed in
  * there, asks its own native question « Laisser tes bots utiliser cet ordinateur ? » (auto-link.js). So:
- *  - ONE action exists, `sklubot://relier`. Every other host or path is ignored entirely (and logged);
+ *  - TWO actions exist: `sklubot://relier`, and `sklubot://app/<token>` (ART-08: open an installed creation in its own
+ *    window, installed-apps.js; the token is the creation's public page token, nothing else). Every other host or
+ *    path is ignored entirely (and logged);
  *  - the link never carries anything: a query string or a fragment is dropped without being read (and logged), so a
  *    page can never pass a code, an account or a server. Linking always uses the session signed in in this app's
  *    window and the person's « Oui » on this computer: a malicious page can at most make the app ask its owner;
@@ -25,6 +27,7 @@
  */
 
 const SCHEME = 'sklubot';
+const APP_TOKEN = /^[A-Za-z0-9_-]{12,64}$/;
 const ACTION_LINK = 'relier';
 /** How long a « relier » request waits for a signed-in page to take it. */
 const REQUEST_TTL_MS = 15 * 60_000;
@@ -36,7 +39,7 @@ function shown(raw) {
 
 /**
  * @param {unknown} raw what the system handed over
- * @returns {{ action: 'link', dropped: boolean } | { action: null, reason: 'not_ours' | 'unknown' }}
+ * @returns {{ action: 'link', dropped: boolean } | { action: 'app', token: string, dropped: boolean } | { action: null, reason: 'not_ours' | 'unknown' }}
  *   dropped: a query string or fragment was there and was thrown away unread.
  */
 function parseDeepLink(raw) {
@@ -49,6 +52,9 @@ function parseDeepLink(raw) {
   const dropped = cut >= 0;
   // Exactly sklubot://relier (a trailing slash is added by some browsers and systems). No user, port or path.
   if (bare.toLowerCase() === `${SCHEME}://${ACTION_LINK}` || bare.toLowerCase() === `${SCHEME}://${ACTION_LINK}/`) return { action: 'link', dropped };
+  // sklubot://app/<token>, exactly (the token is case-sensitive; a trailing slash is tolerated).
+  const app = /^sklubot:\/\/app\/([^/]+)\/?$/i.exec(bare);
+  if (app && APP_TOKEN.test(app[1])) return { action: 'app', token: app[1], dropped };
   return { action: null, reason: 'unknown' };
 }
 

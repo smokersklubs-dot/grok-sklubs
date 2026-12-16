@@ -45,7 +45,11 @@ Object.defineProperty(window,"sklubot",{value:Object.freeze({
  }),
  onChange:fn=>{if(typeof fn!=="function")throw new TypeError("callback");watchers.add(fn);return()=>{watchers.delete(fn)}},
  ask:text=>request("ask",{text}),
- connect:(app,text)=>request("connect",{app,text})
+ connect:(app,text)=>request("connect",{app,text}),
+ notify:(title,body="")=>request("notify",{title,body}),
+ copy:text=>request("copy",{text}),
+ saveFile:(name,text,mime)=>request("saveFile",mime===undefined?{name,text}:{name,text,mime}),
+ openFile:(accept="")=>request("openFile",{accept})
 })});
 addEventListener("pagehide",()=>{finish("closed");port.close()},{once:true});
 parent.postMessage({type:"sklubot.atelier.v1",nonce:new URL(location.href).searchParams.get("atelier")},"*",[channel.port2]);
@@ -62,5 +66,6 @@ export const artifactGuidance = [
   "await window.sklubot.load(scope) returns {revision,value}, initially null value. await window.sklubot.save(value,revision,scope) commits JSON (64 KiB max, null clears); on conflict offer reload. Scope defaults to 'personal'; 'shared' requires explicit choice. Never store secrets.",
   "For many entries (clients, quotes, invoices…) use structured records instead of one value: const quotes=window.sklubot.records('quotes',scope); await quotes.list({q,where:{field:value},limit,offset}) returns {records:[{id,revision,value,createdAt,updatedAt}],total,hasMore}; await quotes.get(id); await quotes.create(value,id?) returns {id,revision}; await quotes.update(id,value,revision); await quotes.remove(id,revision). 64 KiB per entry, 50,000 entries per app; a stale revision is refused (offer reload). Collection names start with a letter (letters, digits, - and _). Each call is shown to the person for approval.",
   "To stay in sync when others change shared data, register window.sklubot.onChange(({scope,collection})=>…) (returns an unsubscribe function); it only says what changed, never the data: offer or run a reload (load() or records(collection,scope).list()), which is approved like any read. Never overwrite silently: keep revisions.",
-  "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically."
+  "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically.",
+  "Device capabilities, each shown to the person and run only after approval: await window.sklubot.notify(title,body) shows a system notification (title 120 chars, body 500, not for invited guests); await window.sklubot.copy(text) copies text (64 KiB); await window.sklubot.saveFile(name,text,mime) offers a text download (name like 'report.csv' with extension txt, csv, json, md or html, 1 MiB max, mime optional among text/plain, text/csv, application/json, text/markdown, text/html); await window.sklubot.openFile(accept) lets the person choose a text file (accept like '.csv,.txt') and resolves {name,text} (1 MiB max). No other file, folder, terminal or system access exists."
 ].join(" ");

@@ -207,6 +207,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
+    let sharing = "private";
     const saves: unknown[] = [];
     const uploads: unknown[] = [];
     (window as unknown as { __studioUploads: unknown[] }).__studioUploads = uploads;
@@ -221,6 +222,10 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
       }
       if (bare && url.includes("/api/bots/gallery-bot/files?path=uploads")) return json({ entries: [] });
+      // « Partager »: the sample film's page, private until shared (web/scripts/studio-library.test.mjs).
+      if (!home && url.endsWith("/api/video-studio/projects")) return json({ projects: [{ token: "gallery-page", name: "artifact-video-00000000-0000-4000-8000-000000000000" }] });
+      if (url.endsWith("/api/pages") && (!init?.method || init.method === "GET")) return json({ pages: [{ token: "gallery-page", url: "https://pages.exemple.test/p/gallery-page", visibility: sharing }] });
+      if (url.endsWith("/api/pages/gallery-page") && init?.method === "PATCH") { sharing = JSON.parse(String(init.body)).visibility; return json({ ok: true }); }
       if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en") });
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);
@@ -255,11 +260,20 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
+    // The redesigned Studio has a rail on the left and an inspector that follows the selection: the former tab names
+    // open the same settings there (graphics: Texte; text: Légendes; film: Audio; shot / layers: select a shot / a layer).
     const timer = setInterval(() => {
-      const button = document.querySelector<HTMLButtonElement>("#studio-tab-" + tab);
-      if (!button || !document.querySelector(".studio-timeline-content")) return;
+      if (!document.querySelector(".studio-timeline-content")) return;
+      const old = document.querySelector<HTMLButtonElement>("#studio-tab-" + tab);
+      const rail = { graphics: "text", text: "captions", film: "audio", media: "media" }[tab];
+      const target = old ?? (rail ? document.querySelector<HTMLButtonElement>(`.studio-rail-btn[data-tool="${rail}"]`)
+        : tab === "shot" ? document.querySelector<HTMLElement>('.studio-lane[data-lane="shots"] .studio-seg-body')
+        : tab === "layers" ? [...document.querySelectorAll<HTMLElement>(".studio-insp-tabs button")].find(b => b.dataset.tab === "layers") ?? null : null);
+      if (!target) return;
       clearInterval(timer);
-      button.click();
+      // A shot is chosen like with the keyboard (Enter on it); the timeline selects on pointer gestures, not on clicks.
+      if (tab === "shot") target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      else if (target.getAttribute("aria-pressed") !== "true") target.click();
     }, 100);
     return () => clearInterval(timer);
   }, [ready, tab]);

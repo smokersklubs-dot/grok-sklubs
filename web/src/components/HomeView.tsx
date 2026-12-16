@@ -5,23 +5,23 @@ import { useStore } from "../store";
 import { useAnnouncements } from "../lib/announcements";
 import { buildHome, HOME_WORK_SHOWN, homeWork, openMissionCount, type HomeIncident } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
-import { openCreation } from "../lib/workRoute";
-import { openChantiers } from "../lib/chantiers";
-import { openBoard } from "../lib/workboard";
+import { openCreation, openMission, openSource } from "../lib/workRoute";
 import { relTime } from "../lib/format";
 import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
 import type { TodayLink } from "../types";
 import { useCommand } from "./CommandView";
 import { NeedRow, openLink } from "./TodayView";
+import { NewMissionModal } from "./MissionFromMessage";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { ErrorNote, IconButton, useTick } from "./ui";
 import type { NativeView } from "../lib/nativeDestinations";
 import "./HomeView.css";
 
-/** FIN03 first restoration of the owner's overview, using Claude's original home projection.
- * The older day and command screens remain reachable. No write request runs on mount.
- * Mission/creation catalogue APIs still require reconciliation; no sample values are used here.
+/** FIN03 owner overview, using Claude's original home projection. The older day and command screens remain reachable.
+ * Reads the day report, the command view, the open missions and the latest créations (useWorkData); on opening, the
+ * only write is the indicator history (useKpiHistory → POST /kpi-history). No sample values are used here.
+ * Quick actions go where they say: a real mission (the same NewMissionModal as Missions), Connaissances, Design Studio.
  */
 export function HomeView() {
   const t = useT();
@@ -33,6 +33,7 @@ export function HomeView() {
   const { loadToday, setView, openModal, setMobileNav } = useStore.getState();
   const { view, error: commandError, load: loadCommand } = useCommand();
   const [todayError, setTodayError] = useState<string|null>(null);
+  const [creatingMission, setCreatingMission] = useState(false);
   const now = useTick(30_000);
   const loadDay = () => loadToday().then(() => setTodayError(null), (e: unknown) => setTodayError(errText(e)));
   useEffect(() => {
@@ -65,10 +66,10 @@ export function HomeView() {
   const display = (known: boolean, n: number|string) => known ? String(n) : "—";
   const empty = (known: boolean) => <p className="final-home-empty">{t(known ? "finalHome.noItems" : "finalHome.unknown")}</p>;
   const quick: { icon:IconName; label:string; run:()=>void }[] = [
-    {icon:"plus",label:t("finalHome.newMission"),run:()=>openChantiers({kind:"new"})},
+    {icon:"plus",label:t("finalHome.newMission"),run:()=>setCreatingMission(true)},
     {icon:"users",label:t("finalHome.createAgent"),run:()=>openModal({kind:"createBot"})},
-    {icon:"layers",label:t("finalHome.addKnowledge"),run:()=>openBoard("team")},
-    {icon:"edit",label:t("finalHome.openWorkshop"),run:()=>setView("design")},
+    {icon:"layers",label:t("finalHome.addKnowledge"),run:()=>openSource(null)},
+    {icon:"edit",label:t("finalHome.openDesignStudio"),run:()=>setView("design")},
   ];
   return <section className="main final-home" aria-labelledby="final-home-title">
     <div className="final-home-scroll">
@@ -96,7 +97,8 @@ export function HomeView() {
             {knownDay && knownTeam && model.incidents.length ? <ul className="today-list">{model.incidents.map((i,n)=><Incident key={n} incident={i} now={now}/>)}</ul>:empty(knownDay&&knownTeam)}
           </Panel>
           {/* The open missions are the Missions screen (« Missions actives » opens it): the reference shows no list here. */}
-          <Panel icon="chart" title={t("finalHome.recent")} more={()=>setView("today")}>
+          {/* « Tout voir » goes where the rows come from: Créations, or the day's report when only its results are shown. */}
+          <Panel icon="chart" title={t("finalHome.recent")} more={!work.results?.length && knownDay && model.results.length ? ()=>setView("today") : ()=>openCreation(null)}>
             {work.results?.length ? <ul className="final-home-results">{work.results.map((c)=><li key={c.id}><button className="final-home-linkrow" type="button" onClick={()=>openCreation(c.id)}><Icon name="check" size={15}/><span>{c.title}</span><small>{relTime(c.updatedAt,now)}</small><Icon name="chevronRight" size={14}/></button></li>)}</ul>
             : knownDay && model.results.length ? <ul className="final-home-results">{model.results.map((r,i)=><li key={r.botId+":"+r.at+":"+i}><LinkRow link={r.link} title={r.title} meta={relTime(r.at,now)}/></li>)}</ul>:empty(knownDay)}
           </Panel>
@@ -118,6 +120,7 @@ export function HomeView() {
         </div>
       </div>
     </div>
+    {creatingMission && <NewMissionModal onClose={()=>setCreatingMission(false)} onCreated={(m)=>{ setCreatingMission(false); openMission(m.id); }} />}
   </section>;
 }
 function Kpi({icon,tone,label,value,pill,run}:{icon:IconName;tone:string;label:string;value:string;pill?:{tone:string;icon:IconName;text:string};run:()=>void}) {

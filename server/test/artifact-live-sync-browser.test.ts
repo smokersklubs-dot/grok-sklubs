@@ -47,7 +47,7 @@ test("ART-13: a shared change reaches the open app as a notice; the reload still
     plugins: [{ name: "account-fixture", setup(ctx) {
       ctx.onResolve({ filter: /^(\.\.\/store|\.\.?\/i18n)$/ }, a => ({ path: a.path, namespace: "fixture" }));
       ctx.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.path.includes("i18n")
-        ? 'export const t=k=>k; export const useLocale=()=>"en"'
+        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"'
         : `const state={user:{id:"guest"},locale:"en",threads:{b:{rows:[]}},addRows(){}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});` }));
     } }] });
