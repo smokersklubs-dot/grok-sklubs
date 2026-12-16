@@ -65,7 +65,7 @@ export function registerSocialRoutes(api: Hono<E>) {
   api.post("/social/feeds/:id/check", wrap(async (c) => c.json(await socialFeeds.feeds.checkNow(uid(c), c.req.param("id")!))));
   api.get("/social/overview", wrap((c) => {
     const owner = uid(c);
-    const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
+    const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appShared: social.apps.shared(id), appKeys: social.apps.view(owner, id) }));
     return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:socialAgentToolsEnabled() });
   }));
 

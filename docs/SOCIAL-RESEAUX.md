@@ -64,6 +64,48 @@ l’adresse de retour suivante (elle est aussi affichée dans Social Studio → 
 
 `PUBLIC_URL` est l’adresse publique de ton Sklubot (variable d’environnement). Elle doit être en `https` en production.
 
+<a id="connexion-en-un-clic"></a>
+## Connexion en un clic pour tous les utilisateurs (application de l'éditeur)
+
+C'est la manière des grands outils de planification : **l'éditeur de Sklubot crée une seule fois une application
+développeur par réseau**, à son nom, et la règle sur le serveur. Ensuite, chaque utilisateur clique sur
+« Se connecter à … », se connecte sur la page officielle du réseau et autorise Sklubot. **Personne n'a de clé à copier.**
+
+1. Sur le portail développeur du réseau (liens dans la section de chaque réseau ci-dessous), crée l'application au nom
+   de la société qui vend Sklubot, avec les autorisations indiquées, et déclare l'adresse de retour :
+   `https://<ton domaine>/api/social/oauth/callback`.
+2. Copie son identifiant et son secret dans les réglages du serveur (Coolify ou fichier `.env` du VPS), avec le préfixe
+   `SKLUBOT_` des fichiers `docker-compose.*.yml` :
+
+| Réseau | Réglages (sans le préfixe `SKLUBOT_`) |
+|---|---|
+| Facebook (Pages) | `SOCIAL_APP_FACEBOOK_CLIENT_ID` · `SOCIAL_APP_FACEBOOK_CLIENT_SECRET` |
+| Instagram (via Facebook) | `SOCIAL_APP_INSTAGRAM_CLIENT_ID` · `SOCIAL_APP_INSTAGRAM_CLIENT_SECRET` |
+| Instagram (Instagram Login) | `SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_ID` · `SOCIAL_APP_INSTAGRAM_LOGIN_CLIENT_SECRET` |
+| Threads | `SOCIAL_APP_THREADS_CLIENT_ID` · `SOCIAL_APP_THREADS_CLIENT_SECRET` |
+| LinkedIn (profil) | `SOCIAL_APP_LINKEDIN_CLIENT_ID` · `SOCIAL_APP_LINKEDIN_CLIENT_SECRET` |
+| LinkedIn (page entreprise) | `SOCIAL_APP_LINKEDIN_PAGE_CLIENT_ID` · `SOCIAL_APP_LINKEDIN_PAGE_CLIENT_SECRET` |
+| X | `SOCIAL_APP_X_CLIENT_ID` · `SOCIAL_APP_X_CLIENT_SECRET` |
+| TikTok | `SOCIAL_APP_TIKTOK_CLIENT_ID` · `SOCIAL_APP_TIKTOK_CLIENT_SECRET` |
+| YouTube | `SOCIAL_APP_YOUTUBE_CLIENT_ID` · `SOCIAL_APP_YOUTUBE_CLIENT_SECRET` |
+| Pinterest | `SOCIAL_APP_PINTEREST_CLIENT_ID` · `SOCIAL_APP_PINTEREST_CLIENT_SECRET` (· `SOCIAL_APP_PINTEREST_SANDBOX` facultatif) |
+| Reddit | `SOCIAL_APP_REDDIT_CLIENT_ID` · `SOCIAL_APP_REDDIT_CLIENT_SECRET` · `SOCIAL_APP_REDDIT_REDDIT_USER` |
+| Google Business Profile | `SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_ID` · `SOCIAL_APP_GOOGLE_BUSINESS_CLIENT_SECRET` |
+
+3. Ajoute le réseau à `SKLUBOT_SOCIAL_REMOTE_NETWORKS` (liste séparée par des virgules), puis redéploie.
+4. Dans Social Studio → Comptes, le réseau affiche un seul bouton « Se connecter à … ».
+
+À savoir :
+- **Validation des plateformes** : Meta (Facebook, Instagram, Threads), TikTok, YouTube et l'accès « Community
+  Management » de LinkedIn demandent un examen de l'application avant l'ouverture au public, souvent plusieurs semaines.
+  En attendant, seuls les comptes de test déclarés dans l'application peuvent se connecter.
+- **Sans application** : Bluesky, Mastodon, Telegram, Discord, WordPress, Medium, dev.to et Nostr n'en demandent pas ;
+  chaque utilisateur les connecte avec son identifiant et un mot de passe d'application ou un jeton.
+- Les clés du serveur ne sont jamais envoyées au navigateur. Un utilisateur avancé peut encore utiliser sa propre
+  application (option « Avancé ») : elle passe alors avant celle de l'éditeur, pour lui seul.
+- Un compte connecté avec l'application de l'éditeur reste lié à elle : si un utilisateur règle ensuite sa propre
+  application, il doit reconnecter ce compte.
+
 ## Démarche générale
 
 1. Le réseau doit figurer dans `SOCIAL_REMOTE_NETWORKS` (sinon « Configurer » reste désactivé, voir plus haut).

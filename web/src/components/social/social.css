@@ -358,3 +358,12 @@
 .sx-sig-insert { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); margin-block-start: -4px; }
 .sx-sig-insert select { inline-size: auto; min-height: 36px; font-size: 13px; }
 @media (pointer: coarse) { .sx-feed-account, .sx-sig-insert select { min-height: 44px; } }
+
+/* SO01/SO02 — one-click connect; technical facts and own-app option folded under « Avancé ». */
+.sx-oneclick { display: grid; gap: 8px; justify-items: start; }
+.sx-oneclick-btn { min-height: 48px; padding-inline: 18px; font-size: 15px; gap: 10px; }
+.sx-advanced { border-radius: var(--r-md); background: var(--surface-2); padding: 8px 12px; }
+.sx-advanced > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.sx-advanced[open] > summary { margin-block-end: 8px; }
+.sx-advanced > * + * { margin-block-start: 10px; }
+@media (pointer: coarse) { .sx-advanced > summary, .sx-oneclick-btn { min-height: 48px; } }

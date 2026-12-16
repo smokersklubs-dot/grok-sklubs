@@ -11,7 +11,7 @@ process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 const { socialStudio } = await import("../src/migrations/social-studio-candidate.js");
-const { createSocialStore, SocialError } = await import("../src/social-store.js");
+const { createSocialStore, SocialError, sharedAppKeys, sharedAppEnvNames } = await import("../src/social-store.js");
 const { createPublisher, LEASE_MS } = await import("../src/social-publisher.js");
 const { sandboxState } = await import("../src/social-net-sandbox.js");
 const { authorizeUrl, finishOAuth, pkceChallenge } = await import("../src/social-oauth.js");
@@ -273,4 +273,26 @@ test("a Postiz account left from before the network was removed is disconnected 
   assert.ok(store.accounts.list("owner_A").some((a: { network: string }) => a.network === "sandbox"), "other accounts untouched");
   createSocialStore(db); // a second start changes nothing more
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM social_audit WHERE action = 'account.revoke'").get() as { n: number }).n, 1);
+});
+
+test("SO01: a network connects with the server's shared app; the owner's own complete app wins; no shared key reaches a browser", () => {
+  const { store } = setup();
+  assert.deepEqual(sharedAppEnvNames("linkedin"), ["SOCIAL_APP_LINKEDIN_CLIENT_ID", "SOCIAL_APP_LINKEDIN_CLIENT_SECRET"]);
+  assert.equal(sharedAppKeys("linkedin", { SOCIAL_APP_LINKEDIN_CLIENT_ID: "id-only" }), null, "incomplete: not shared");
+  assert.equal(sharedAppKeys("bluesky", {}), null, "no developer app needed at all");
+  const before = { id: process.env.SOCIAL_APP_LINKEDIN_CLIENT_ID, secret: process.env.SOCIAL_APP_LINKEDIN_CLIENT_SECRET };
+  try {
+    assert.equal(store.apps.configured("owner_A", "linkedin"), false);
+    process.env.SOCIAL_APP_LINKEDIN_CLIENT_ID = "SKLUBOT_ID"; process.env.SOCIAL_APP_LINKEDIN_CLIENT_SECRET = "SKLUBOT_SECRET";
+    assert.equal(store.apps.shared("linkedin"), true);
+    assert.equal(store.apps.configured("owner_A", "linkedin"), true);
+    assert.equal(store.apps.configured("owner_B", "linkedin"), true, "every user, without any setup");
+    assert.deepEqual(store.apps.keys("owner_A", "linkedin"), { clientId: "SKLUBOT_ID", clientSecret: "SKLUBOT_SECRET" });
+    assert.deepEqual(store.apps.view("owner_A", "linkedin"), { clientId: "", clientSecret: "" }, "the browser never sees the shared app");
+    store.apps.save("owner_A", "linkedin", { clientId: "MINE", clientSecret: "MY_SECRET" });
+    assert.deepEqual(store.apps.keys("owner_A", "linkedin"), { clientId: "MINE", clientSecret: "MY_SECRET" });
+    assert.deepEqual(store.apps.keys("owner_B", "linkedin"), { clientId: "SKLUBOT_ID", clientSecret: "SKLUBOT_SECRET" });
+  } finally {
+    for (const [k, v] of [["SOCIAL_APP_LINKEDIN_CLIENT_ID", before.id], ["SOCIAL_APP_LINKEDIN_CLIENT_SECRET", before.secret]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
 });

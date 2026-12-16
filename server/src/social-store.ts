@@ -44,6 +44,23 @@ function openJson(s: string): Record<string, string> {
   return JSON.parse(o.value) as Record<string, string>;
 }
 
+const complete = (network: NetworkId, keys: Record<string, string>) => NETWORKS[network].appFields.every((f) => !f.required || !!keys[f.key]);
+const envName = (network: NetworkId, key: string) => `SOCIAL_APP_${network.toUpperCase()}_${key.replace(/[A-Z]/g, (c) => "_" + c).toUpperCase()}`;
+/**
+ * SO01: the publisher's own developer app at a network, set once on the server (SOCIAL_APP_<NETWORK>_<FIELD>, e.g.
+ * SOCIAL_APP_INSTAGRAM_CLIENT_ID and SOCIAL_APP_INSTAGRAM_CLIENT_SECRET). With it every user connects in one click
+ * through the network's own sign-in page, like the big scheduling tools; nobody has to create a developer app.
+ * Null when a required field is missing. The values never reach a browser.
+ */
+export function sharedAppKeys(network: NetworkId, env: Record<string, string | undefined> = process.env): Record<string, string> | null {
+  const m = NETWORKS[network];
+  if (!m || !m.appFields.length) return null;
+  const keys: Record<string, string> = {};
+  for (const f of m.appFields) { const v = env[envName(network, f.key)]?.trim(); if (v) keys[f.key] = v; }
+  return complete(network, keys) ? keys : null;
+}
+export const sharedAppEnvNames = (network: NetworkId) => NETWORKS[network].appFields.map((f) => envName(network, f.key));
+
 export function createSocialStore(db: Db) {
   const tx = <T>(fn: () => T): T => { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } };
   const get = <T>(sql: string, ...a: (string | number | null)[]) => db.prepare(sql).get(...a) as T | undefined;
@@ -55,23 +72,27 @@ export function createSocialStore(db: Db) {
 
   // ── Developer apps (per owner and network) ─────────────────────────────────────────────────────────────────────
   const apps = {
-    keys(ownerId: string, network: NetworkId): Record<string, string> {
+    /** The owner's own developer app at this network, if they set one (advanced option). */
+    ownKeys(ownerId: string, network: NetworkId): Record<string, string> {
       const r = get<{ keys_enc: string }>("SELECT keys_enc FROM social_apps WHERE owner_id = ? AND network = ?", ownerId, network);
-      return r ? openJson(r.keys_enc) : {};
+      if (!r) return {};
+      const v = openValue(r.keys_enc);
+      return v.ok ? JSON.parse(v.value) as Record<string, string> : {};
+    },
+    /** The keys used to connect: the owner's own app when complete, otherwise the server's shared app (sharedAppKeys). */
+    keys(ownerId: string, network: NetworkId): Record<string, string> {
+      const own = apps.ownKeys(ownerId, network);
+      return complete(network, own) ? own : sharedAppKeys(network) ?? own;
     },
     configured(ownerId: string, network: NetworkId): boolean {
-      const m = NETWORKS[network];
-      if (!m.appFields.some((f) => f.required)) return true;
-      const k = get<{ keys_enc: string }>("SELECT keys_enc FROM social_apps WHERE owner_id = ? AND network = ?", ownerId, network);
-      if (!k) return false;
-      const v = openValue(k.keys_enc);
-      if (!v.ok) return false;
-      const keys = JSON.parse(v.value) as Record<string, string>;
-      return m.appFields.every((f) => !f.required || !!keys[f.key]);
+      if (!NETWORKS[network].appFields.some((f) => f.required)) return true;
+      return complete(network, apps.ownKeys(ownerId, network)) || !!sharedAppKeys(network);
     },
+    /** Whether this network can be connected in one click with the server's shared app (no developer step for the user). */
+    shared: (network: NetworkId) => !!sharedAppKeys(network),
     save(ownerId: string, network: NetworkId, input: Record<string, unknown>) {
       const m = NETWORKS[network];
-      const before = apps.keys(ownerId, network);
+      const before = apps.ownKeys(ownerId, network);
       const keys: Record<string, string> = {};
       for (const f of m.appFields) {
         const v = input[f.key];
@@ -85,7 +106,7 @@ export function createSocialStore(db: Db) {
     remove(ownerId: string, network: NetworkId) { run("DELETE FROM social_apps WHERE owner_id = ? AND network = ?", ownerId, network); audit(ownerId, "user", "app.remove", network); },
     /** What the browser may see of the keys: which are set, never a secret's value. */
     view(ownerId: string, network: NetworkId) {
-      const k = apps.keys(ownerId, network);
+      const k = apps.ownKeys(ownerId, network); // never the server's shared keys
       return Object.fromEntries(NETWORKS[network].appFields.map((f) => [f.key, f.secret ? (k[f.key] ? "•••• enregistré" : "") : k[f.key] ?? ""]));
     },
   };
