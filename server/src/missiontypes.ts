@@ -83,6 +83,8 @@ export interface MissionDetail extends MissionSummary {
   creations: CreationSummary[];
   activity: WorkEvent[];
   access: WorkAccess;
+  /** When the mission was entrusted to its responsible bot, and the conversation where it works; null while not. */
+  launch: { at: number; botId: string; target: ConversationTarget } | null;
 }
 
 /** A file of a version: a reference to existing storage (never a copy). `available`: still there when read. */

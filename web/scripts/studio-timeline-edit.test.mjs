@@ -181,7 +181,7 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   const lane = (name) => page.locator(`.studio-lane[aria-label="${name}"] [data-seg]`);
   await lane("Vidéo").first().waitFor({ timeout: 30_000 });
   // Wide room: media bin on the left with the montage's files, viewer, inspector, timeline; nothing scrolls like a page.
-  await page.locator(".studio-room.is-wide .studio-bin-col .studio-bin-item").first().waitFor();
+  await page.locator(".studio-room.is-wide .studio-library .studio-bin-item").first().waitFor();
   assert.ok(await page.locator(".studio-bin-item").count() >= 6);
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), true, "the room fits the window");
   const counts = async () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".studio-lane[aria-label]")]
@@ -239,7 +239,7 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   const w1 = await width();
   await page.locator(".studio-zoom-range").fill("50");
   assert.ok(await width() > w1 * 2);
-  await page.getByRole("button", { name: "Voir tout le film" }).click();
+  await page.getByRole("button", { name: "Tout afficher" }).click();
   // The panels resize with the keyboard on their bars.
   const tl = page.getByRole("separator", { name: "Hauteur de la frise" });
   const h1 = await page.locator(".studio-timeline").evaluate(el => el.getBoundingClientRect().height);

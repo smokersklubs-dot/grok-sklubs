@@ -391,6 +391,9 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   if (prev === "devices" && param === "id") return prev2 === "relay" ? "a_relay" : prev2 === "push" ? "a_push" : undefined;
   if (prev === "credentials" || (prev2 === "credentials" && param === "kind")) return param === "kind" ? "connector" : "a_conn";
   if (param === "id" && prev === ":kind") return "a_conn";
+  // ART-10 (artifactdata.ts): a collection and an entry of A's page records.
+  if (routePath.includes("/records/") && param === "collection") return "quotes";
+  if (routePath.includes("/records/") && param === "id") return "q1";
   return table[`${prev}:${param}`];
 }
 function fill(routePath: string, bot: "bot1" | "bot2"): string {

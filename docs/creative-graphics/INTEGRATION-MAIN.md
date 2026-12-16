@@ -25,8 +25,11 @@ Branche locale `integration/canvix-on-main` : `origin/main` (29db539c) + le trav
   `design_docs`, `design_versions`…) reste dans le dépôt, avec ses données et ses tests. Il n'est plus monté dans
   l'interface. Aucune migration n'est supprimée ni renumérotée : Canvix crée ses tables lui-même.
 - Le Canvix V1 de l'Atelier (`CanvixEditor.tsx`, `creative-graphics/project.ts`, `editor.ts`, `render.ts`) est inchangé.
-- Les outils `design_*` de `server/src/design-agent.ts` (studio de `main`) ne sont enregistrés nulle part dans le
-  registre des outils : ils n'entrent donc pas en collision avec ceux de Canvix.
+- Les outils `design_list`, `design_read`, `design_propose` de `server/src/design-agent.ts` (studio de `main`, commit
+  4d31e5ed) portent les mêmes noms que ceux de Canvix. Sur cette branche, le registre des outils
+  (`server/src/agent/tools.ts`) enregistre ceux de Canvix à la place : les compagnons agissent sur les designs affichés
+  par l'interface. Le code de `main` et ses tests restent en place, non enregistrés. Pour revenir en arrière, enregistrer
+  `designTools` au lieu de `designStudioBotTools`.
 
 ## Revenir en arrière
 

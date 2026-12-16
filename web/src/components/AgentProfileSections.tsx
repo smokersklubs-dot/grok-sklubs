@@ -150,12 +150,16 @@ export function AgentBrain({ bot }: { bot: Bot }) {
   const [model, setModel] = useState(bot.model);
   const s = useSectionSave(bot, "brain");
   useEffect(() => { setModel(bot.model); }, [bot.model]);
+  // The list of models failing to load is said, with « Réessayer »: never an empty picker that reads « no default model ».
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [modelsTry, setModelsTry] = useState(0);
   useEffect(() => {
     if (!owned) return;
     let live = true;
-    api<{ models: ModelOption[]; defaultRef: string; defaultLabel?: string }>("GET", `/models?bot=${enc(bot.id)}`).then((r) => { if (live) setModels(r); }, () => undefined);
+    setModelsError(null);
+    api<{ models: ModelOption[]; defaultRef: string; defaultLabel?: string }>("GET", `/models?bot=${enc(bot.id)}`).then((r) => { if (live) setModels(r); }, (e: unknown) => { if (live) setModelsError(errText(e)); });
     return () => { live = false; };
-  }, [bot.id, owned]);
+  }, [bot.id, owned, modelsTry]);
   const shown = bot.model || models?.defaultRef || "";
   return (
     <Section id="brain" icon="brain" title={t("agentp.section.brain")}>
@@ -166,7 +170,9 @@ export function AgentBrain({ bot }: { bot: Bot }) {
       <p className="dest-note"><Icon name="info" size={14} />{t("agentp.brainIdentity", { name: bot.name })}</p>
       {owned ? (
         <>
-          <BrainPicker bot={bot} value={model} onChange={setModel} models={models} />
+          {modelsError && !models
+            ? <div className="home-error"><ErrorNote>{t("agentp.modelsFailed", { error: modelsError })}</ErrorNote><button type="button" className="btn btn-small" onClick={() => setModelsTry((n) => n + 1)}>{t("cap.action.retry")}</button></div>
+            : !models ? <Loading /> : <BrainPicker bot={bot} value={model} onChange={setModel} models={models} />}
           <ErrorNote onDismiss={() => s.setError(null)}>{s.error}</ErrorNote>
           {model !== bot.model && (
             <div className="agent-save">

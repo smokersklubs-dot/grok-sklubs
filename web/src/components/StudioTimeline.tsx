@@ -97,6 +97,8 @@ export interface TimelineProps {
   onAdd?: (what: QuickAdd) => void;
   /** A transition dropped on the cut before shot `index`. */
   onTransition?: (index: number, transition: string) => void;
+  /** Trims the selected item's start or end to the playhead (Q / W). */
+  onTrim?: (edge: "start" | "end") => void;
 }
 
 export function StudioTimeline(p: TimelineProps) {
@@ -365,15 +367,9 @@ export function StudioTimeline(p: TimelineProps) {
     if (!lanes.some(l => l.tone === "audio")) ghosts.push({ what: "sound", tone: "audio", icon: "wave", label: "studio.tl.ghostSound" });
     if (!lanes.some(l => l.tone === "type")) ghosts.push({ what: "text", tone: "type", icon: "text", label: "studio.tl.ghostText" });
   }
-  const quick: { id: QuickAdd; icon: IconName }[] = [{ id: "media", icon: "image" }, { id: "text", icon: "text" }, { id: "music", icon: "music" }, { id: "sound", icon: "wave" }];
   return <section className={"studio-timeline" + (tool === "razor" ? " is-razor" : "") + (phone ? " is-phone-timeline" : "")} aria-label={tr("studio.timelineTracks")}>
     {!phone && <div className="studio-timeline-bar" role="toolbar" aria-label={tr("studio.tl.tools")}>
-      {editable && p.onAdd && <div className="studio-tool-group studio-quick-add">
-        {quick.map(q => <button key={q.id} type="button" className="studio-add-btn" onClick={() => p.onAdd!(q.id)}
-          title={tr(`studio.add.${q.id}Hint`)}><Icon name="plus" size={15} /><span>{tr(`studio.add.${q.id}`)}</span></button>)}
-      </div>}
       {editable && <>
-        <span className="studio-tool-sep" aria-hidden="true" />
         <div className="studio-tool-group" role="radiogroup" aria-label={tr("studio.tl.toolMode")}>
           <button type="button" className="studio-tool" role="radio" aria-checked={tool === "select"} onClick={() => p.onTool("select")}
             aria-label={tr("studio.tl.selectTool")} title={keys(tr("studio.tl.selectTool"), "V")}><Icon name="cursor" size={18} /></button>
@@ -381,7 +377,10 @@ export function StudioTimeline(p: TimelineProps) {
             aria-label={tr("studio.tl.razorTool")} title={keys(tr("studio.tl.razorTool"), "C")}><Icon name="razor" size={18} /></button>
         </div>
         <div className="studio-tool-group">
-          <button type="button" className="studio-tool" onClick={() => p.onSplit()} disabled={!primary} aria-label={tr("studio.tl.split")} title={keys(tr("studio.tl.split"), "S")}><Icon name="scissors" size={18} /></button>
+          <button type="button" className="studio-tool" onClick={() => p.onTrim?.("start")} disabled={!primary} aria-label={tr("studio.help.trimStart")} title={keys(tr("studio.help.trimStart"), "Q")}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M8 4v16M12 8h8M12 16h8" /></svg></button>
+          <button type="button" className="studio-tool" onClick={() => p.onTrim?.("end")} disabled={!primary} aria-label={tr("studio.help.trimEnd")} title={keys(tr("studio.help.trimEnd"), "W")}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M16 4v16M4 8h8M4 16h8" /></svg></button>
           <button type="button" className="studio-tool" onClick={p.onDelete} disabled={!selection.length} aria-label={tr("studio.tl.delete")} title={keys(tr("studio.tl.delete"), tr("studio.key.delete"))}><Icon name="trash" size={18} /></button>
         </div>
         <div className="studio-tool-group">
@@ -397,12 +396,13 @@ export function StudioTimeline(p: TimelineProps) {
           </>}
         </div>
       </>}
+      <span className="studio-tool-gap" aria-hidden="true" />
       <div className="studio-tool-group studio-zoom">
         <button type="button" className="studio-tool" onClick={() => zoomTo(zoom / 1.5)} disabled={zoom <= MIN_ZOOM} aria-label={tr("studio.tl.zoomOut")} title={tr("studio.tl.zoomOut")}><Icon name="zoomOut" size={18} /></button>
         <input type="range" className="studio-zoom-range" min="0" max="100" step="1" value={Math.round(zoomSlider)} aria-label={tr("studio.tl.zoom")}
           aria-valuetext={Math.round(zoom * 100) + " %"} onChange={e => zoomTo(Math.pow(MAX_ZOOM, e.target.valueAsNumber / 100))} />
         <button type="button" className="studio-tool" onClick={() => zoomTo(zoom * 1.5)} disabled={zoom >= MAX_ZOOM} aria-label={tr("studio.tl.zoomIn")} title={tr("studio.tl.zoomIn")}><Icon name="zoomIn" size={18} /></button>
-        <button type="button" className="studio-tool" onClick={() => zoomTo(1)} disabled={zoom === 1} aria-label={tr("studio.tl.fit")} title={tr("studio.tl.fit")}><Icon name="fit" size={18} /></button>
+        <button type="button" className="studio-tool studio-fit" onClick={() => zoomTo(1)} disabled={zoom === 1} title={tr("studio.tl.fit")}>{tr("studio.tl.showAll")}</button>
       </div>
     </div>}
     <div className="studio-timeline-body">

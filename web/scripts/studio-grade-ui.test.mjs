@@ -24,7 +24,7 @@ async function open(t) {
   await page.goto(`${base}?dev=gallery&embed=1&section=studio&lang=fr`);
   await page.locator(".studio-timeline-content [data-seg]").first().waitFor({ timeout: 30_000 });
   await page.locator('.studio-phone-bar [data-action="effects"]').click();
-  await page.getByRole("button", { name: /Ajouter un effet/ }).click();
+  // The effects sheet opens on the gallery: a card adds its effect at once.
   await page.locator(".studio-gfx-card", { hasText: "Étalonnage" }).click();
   await page.locator(".studio-grade").waitFor();
   const grade = () => page.evaluate(() => window.__studioSaves.at(-1)?.story?.effects?.[0]?.grade);
