@@ -11,6 +11,7 @@ import path from "node:path";
  *   - after artifact_update, the owner's window and the guest's window both get the new version, data untouched;
  *   - a restore brings the old code back as a new version, data untouched; history keeps every version;
  *   - revoking the guest closes the app for them (404 on both routes, the window shows "not available");
+ *   - deleting the app removes its records, values and grants;
  *   - the model is told that saved data outlives the code and must stay readable by the next version.
  */
 const origin = "https://bots.example.test";
@@ -109,6 +110,14 @@ test("ART-11: an installed app follows updates and restores, keeps its data and 
   // The owner's window and data are unaffected.
   assert.equal((await ownerWindow()).id, third.id);
   assert.equal(ok(await call(owner.cookie, `${P}/records/personal/quotes`)).json.total, 1);
+
+  // Deletion by the owner: the app and all its data go, for everyone; nothing is left behind in the database.
+  ok(await call(owner.cookie, `${P}/data/personal`, "PUT", { value: { tva: 20 }, revision: 0 }));
+  ok(await call(owner.cookie, P, "DELETE"));
+  for (const url of [`${P}/versions`, `${P}/records/personal/quotes`, `${P}/data/personal`, `${P}/collaboration`])
+    assert.equal((await call(owner.cookie, url)).status, 404, url);
+  for (const table of ["artifact_records", "artifact_values", "artifact_grants"])
+    assert.equal(q.get<{ n: number }>(`SELECT count(*) n FROM ${table} WHERE page=?`, token)!.n, 0, table);
 });
 
 test("ART-11: the model is told that saved data outlives the code and must stay readable by the next version", () => {
