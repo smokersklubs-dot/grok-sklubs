@@ -4,7 +4,7 @@ import { useAnnouncements } from "../lib/announcements";
 import { relTime } from "../lib/format";
 import { linkify, safeHttpsUrl, type AnnounceKind, type AnnouncementView } from "../types";
 import { Icon, type IconName } from "./Icon";
-import { IconButton, useEscape } from "./ui";
+import { IconButton, useEscape, useFocusReturn } from "./ui";
 import "../styles/announcements.css";
 
 /**
@@ -105,8 +105,10 @@ export function AnnouncementBell({ row }: { row?: boolean }) {
   const [top, setTop] = useState(54);
   const wrap = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const pid = useId();
   useEscape(() => setOpen(false), open);
+  useFocusReturn(open, trigger); // the panel takes the focus when it opens: give it back to the bell when it closes
   useEffect(() => {
     if (!open) return;
     panel.current?.focus();
@@ -127,11 +129,11 @@ export function AnnouncementBell({ row }: { row?: boolean }) {
   return (
     <span className="ann-bell" ref={wrap}>
       {row ? (
-        <button type="button" className="nav-row" onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
+        <button ref={trigger} type="button" className="nav-row" onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
           <span className="nav-row-icon"><Icon name="send" size={19} />{unread > 0 && <span className="dot dot-attention" />}</span>
         </button>
       ) : (
-        <button type="button" className={`icon-btn ann-bell-trigger ${open ? "is-active" : ""}`} onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
+        <button ref={trigger} type="button" className={`icon-btn ann-bell-trigger ${open ? "is-active" : ""}`} onClick={toggle} aria-expanded={open} aria-controls={pid} aria-label={label} title={t("ann.bell")}>
           <Icon name="send" size={18} />
           {unread > 0 && <span className="count-badge is-attention ann-bell-count" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
         </button>

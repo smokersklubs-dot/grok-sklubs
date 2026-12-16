@@ -384,7 +384,7 @@ function MessageGroup({ item }: { item: Extract<Item, { t: "msgs" }> }) {
             {b.deleted ? <p className="msg-deleted muted small">{t("c7.msg.deleted")}</p> : (b.text.trim() || b.streaming) && (
               <div className={`bubble ${b.streaming ? "is-streaming" : ""}`}>
                 {item.mine ? <p className="plain">{ownWordsOf(b.text)}</p> : <Markdown text={b.streaming ? stableMarkdown(b.text) : b.text} />}
-                {b.streaming && <span className="stream-dots" aria-label={t("msg.stillWriting")}><i /><i /><i /></span>}
+                {b.streaming && <span className="stream-dots" role="img" aria-label={t("msg.stillWriting")}><i /><i /><i /></span>}
               </div>
             )}
             {!item.mine && !b.streaming && b.text.includes("~/files/") && <MentionedFiles botId={row.botId} text={b.text} />}
