@@ -77,7 +77,7 @@ Dans le panneau « Routine » du Studio, choisis un agent et un départ : **à h
 
 ## 9. Limites connues
 
-- L'adresse web accepte un POST JSON ; sa signature et ses limites se règlent dans la page de l'agent (routine). Pas de sous-workflows, pas de bloc « attendre », pas d'OAuth2 (jeton, en-tête personnalisé et Basic sont possibles).
+- L'adresse web accepte un POST JSON ; sa signature et ses limites se règlent dans la page de l'agent (routine). Les sous-workflows sont limités : « Réutiliser un autre workflow ici » (dans un bloc de traitement) exécute un de tes workflows qui ne contient que du traitement de données, sans appel à un service, sans écriture et sans autre sous-workflow ; il apparaît aussi dans son propre historique. Pas d'autres sous-workflows, pas de bloc « attendre », pas d'OAuth2 (jeton, en-tête personnalisé et Basic sont possibles).
 - « Pour chaque élément » ne s'applique qu'à l'appel de service.
 - Pas de port « erreur » dessiné sur un bloc : utilise « continuer malgré l'erreur » puis une condition.
 - Les blocs « agent » et « validation humaine » ne s'exécutent pas ici : ils passent par un chantier.

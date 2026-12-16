@@ -16,7 +16,8 @@
  * anything that looks like a secret masked. Owner-scoped; the last 50 runs per workflow are kept.
  */
 import { createHash } from "node:crypto";
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { createWorkflowDraftStore } from "./workflow-draft-store.js";
 import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
@@ -98,6 +99,7 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
       if (!op || typeof op !== "object" || Array.isArray(op)) fail(`Le bloc « ${n.label} » n'a pas d'opération : choisis un traitement ou un appel à un service.`);
       if (op!.kind === "http") http++;
       else if (op!.kind === "connector_read") { reads++; try { parseConnectorReadOp(op); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
+      else if (op!.kind === "subworkflow") { if (typeof op!.draftId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(op!.draftId) || Object.keys(op!).some((k) => k !== "kind" && k !== "draftId")) fail(`Le bloc « ${n.label} » : choisis le workflow à réutiliser.`); }
       else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
     }
   }
@@ -123,10 +125,26 @@ export function checkRunnableFor(draft: WorkflowDraft, ownerId: string) {
   const plan = checkRunnable(draft);
   for (const n of draft.nodes) {
     const op = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
+    if (op?.kind === "subworkflow") { subworkflowOf(draft, ownerId, op, n.label); continue; }
     if (op?.kind !== "connector_read") continue;
     try { preflightConnectorRead(ownerId, parseConnectorReadOp(op)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message.replace(/^Lecture de connecteur : /, "")}`); }
   }
   return plan;
+}
+
+/** « Réutiliser un workflow » : le workflow appelé doit être à toi, différent de celui-ci, et ne contenir que du traitement de données (aucun appel, aucune écriture, aucun autre sous-workflow). Pas de boucle possible, pas d'approbation imbriquée. */
+function subworkflowOf(parent: WorkflowDraft, ownerId: string, op: Record<string, unknown>, label: string): { draft: WorkflowDraft; revision: number } {
+  const id = String(op.draftId);
+  if (id === parent.id) fail(`Le bloc « ${label} » : un workflow ne peut pas se réutiliser lui-même.`);
+  const item = createWorkflowDraftStore(db).get(ownerId, id);
+  if (!item) fail(`Le bloc « ${label} » : le workflow à réutiliser n'existe plus.`);
+  const child = item!.draft;
+  try { checkRunnable(child); } catch (e) { fail(`Le bloc « ${label} » : le workflow réutilisé n'est pas exécutable (${(e as Error).message}).`); }
+  for (const n of child.nodes) {
+    const o = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
+    if (n.kind === "action" && !LOCAL_OPS.includes(String(o?.kind))) fail(`Le bloc « ${label} » : le workflow réutilisé ne doit contenir que du traitement de données (« ${n.label} » appelle un service ou un autre workflow).`);
+  }
+  return { draft: child, revision: item!.revision };
 }
 
 function preview(value: Json, secrets: string[]): string {
@@ -144,7 +162,7 @@ function preview(value: Json, secrets: string[]): string {
 }
 const sha = (v: Json) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
-export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof sendRequest>[3]; deadlineMs?: number; /** Manual test « jusqu'à ce bloc » : seuls ce bloc et ceux qui le précèdent s'exécutent. */ until?: string }
+export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof sendRequest>[3]; deadlineMs?: number; /** Manual test « jusqu'à ce bloc » : seuls ce bloc et ceux qui le précèdent s'exécutent. */ until?: string; /** Reçoit la valeur brute du résultat (sous-workflow). */ capture?: { value?: Json } }
 
 /** Where a run stands: enough to continue it after the owner answered a held write. */
 interface RunState {
@@ -252,6 +270,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
   } finally { clearTimeout(timer); }
   const reached = opts.until ? [opts.until].filter((s) => results.has(s)) : [...sinks].filter((s) => results.has(s));
   const result: Json = !error && !held ? (reached.length === 1 ? results.get(reached[0]!)! : Object.fromEntries(reached.map((s) => [byId.get(s)!.label, results.get(s)!]))) : null;
+  if (opts.capture && !error && !held) opts.capture.value = result;
   const status = error ? "error" : held ? "awaiting_approval" : "ok";
   const resultText = error || held ? null : preview(result, secrets);
   const resultSha = error || held ? null : sha(result);
@@ -329,6 +348,14 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
       if (out.uncertain) step.uncertain = true;
       if (out.failed) fail(out.failed);
       return out.output;
+    }
+    if (op.kind === "subworkflow") {
+      const { draft: child, revision } = subworkflowOf(ctx.draft, ownerId, op, node.label);
+      const capture: { value?: Json } = {};
+      const sub = await runWorkflow(child, ownerId, { source: opts.source, revision, input: single(), capture, deadlineMs: Math.max(1000, RUN_LIMITS.ms) });
+      if (sub.status !== "ok") fail(`Sous-workflow « ${child.nodes[0]?.label ?? child.id} » : ${sub.error || "échec"}`);
+      step.output = "Workflow réutilisé exécuté";
+      return capture.value ?? null;
     }
     if (op.kind === "connector_read") {
       const read = parseConnectorReadOp(op);
