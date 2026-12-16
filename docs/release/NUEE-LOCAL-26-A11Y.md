@@ -32,9 +32,27 @@ Chromium, un `iframe` qui a le focus ne prend ni `:focus`, ni `:focus-visible`, 
 d'événement `focus`, même sans bac à sable. Aucune règle CSS ne peut donc l'afficher : celle qui a été essayée a été
 retirée.
 
-Correction possible : un écouteur `blur` sur `window` dans `web/src/components/PagePreview.tsx`, qui vérifie si
-`document.activeElement` est le cadre et pose alors une classe sur `.page-preview-frame`. Elle n'est pas faite ici,
-puisque le périmètre actuel est la stabilisation sans nouvelle fonctionnalité. C'est à décider par le propriétaire.
+**Corrigé** (16 décembre 2026, à la demande du propriétaire), dans `web/src/components/PagePreview.tsx` et `.css` :
+- Quand la fenêtre perd le focus au profit du cadre d'aperçu (`window` `blur` et `document.activeElement` égal au
+  cadre), la boîte `.page-preview-frame` reçoit la classe `is-focused`.
+- Cette classe dessine l'anneau habituel de l'application (`--focus`, 2 px) à l'intérieur de la boîte.
+- La classe est retirée dès que le focus revient dans l'application.
+- La direction artistique n'est pas touchée : c'est le même anneau que partout ailleurs.
+
+Vérification (Chromium, galerie `section=pages`) :
+- Tab jusqu'au cadre : classe `is-focused` présente, contour `solid 2px`.
+- Shift+Tab : le focus passe au bouton précédent et le contour disparaît.
+- Capture : `nuee-local-evidence/page-preview-keyboard-focus.png`.
+
+Après la correction, ces commandes repassent :
+- `npm run typecheck`, `npm run build`, `check:palette` ;
+- `check:contrast` : 142 paires sur 142 ;
+- `check:a11y` : 180 pages, rien trouvé.
+
+Tests web ciblés (`a11y-*`, `evaluation-center`, `touch-screen`, `voice-evaluation-*`, `work-demo-ui`) : 7 réussis,
+3 échoués, 27 ignorés. **Ces 3 mêmes échecs existent sur main sans cette modification** (centre d'évaluation et écran
+voix) ; ils relèvent de la session `nuee-a-voice-test`. La suite web complète (`npm test`) dépasse 10 minutes ici et n'a
+pas été menée à terme.
 
 ## Ce qui n'est pas couvert
 
