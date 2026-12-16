@@ -318,3 +318,7 @@
   .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
   .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
 }
+
+.sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
+.sx-composer-nav .dest-tab { min-height:44px; }
+.sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }
