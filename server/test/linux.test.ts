@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { networkInterfaces, tmpdir } from "node:os";
+import { isIP } from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { mustRun } from "./require-env.js";
@@ -13,6 +14,7 @@ process.env.COMPUTER = "auto";
 process.env.MAX_DESKTOPS = "1";
 
 const { attachmentAt, computerKind, computerState, initComputer, listFiles, readLibraryFile, runShell, saveFile, screen, storeBytes, workspaceOf } = await import("../src/computer.js");
+const { docker } = await import("../src/linux.js");
 await initComputer();
 const linux = computerKind() === "linux";
 const skip = mustRun("docker", !linux && "no container runtime or desktop image here (npm run computer:build)");
@@ -36,13 +38,37 @@ test("a silent meeting on the bot's desktop saves the exact end of its own uploa
   } finally { await screen.reset(bot.id); }
 });
 // A page served from this machine, reachable from inside the bot's computer through the container bridge.
+// Host interface enumeration can block synchronously in restricted environments. Ask the required runtime with a deadline.
+let hostIp = "172.17.0.1";
+if (linux) {
+  const bridge = await docker(["network", "inspect", "bridge", "--format", "{{range .IPAM.Config}}{{println .Gateway}}{{end}}"], { timeoutMs: 5_000 });
+  assert.equal(bridge.code, 0, `Cannot inspect the Docker bridge: ${bridge.stderr}`);
+  hostIp = bridge.stdout.toString("utf8").split(/\s+/).find((ip) => isIP(ip) === 4) ?? "";
+  assert.ok(hostIp, "Docker bridge has no IPv4 gateway for the test fixture");
+}
 const site = createServer((_req, res) => {
   res.setHeader("content-type", "text/html");
   res.end(`<title>Bridge page</title><body style="margin:0"><h1 id="h">Waiting</h1><button onclick="document.getElementById('h').textContent='Pressed'" style="position:fixed;left:0;top:0;width:100vw;height:100vh;font-size:40px">Press</button>`);
 });
-await new Promise<void>((r) => site.listen(0, "0.0.0.0", () => r()));
+// This top-level setup runs outside individual test deadlines. A failed or stalled bind must fail the file.
+await new Promise<void>((resolve, reject) => {
+  const listening = new AbortController();
+  const fail = (error: Error) => {
+    clearTimeout(deadline);
+    listening.abort();
+    site.closeAllConnections();
+    site.close(() => {});
+    reject(error);
+  };
+  const deadline = setTimeout(() => fail(new Error("Linux test fixture did not bind 0.0.0.0 within 5 seconds")), 5_000);
+  site.once("error", fail);
+  site.listen({ port: 0, host: "0.0.0.0", signal: listening.signal }, () => {
+    clearTimeout(deadline);
+    site.off("error", fail);
+    resolve();
+  });
+});
 const port = (site.address() as { port: number }).port;
-const hostIp = Object.entries(networkInterfaces()).find(([name]) => name === "docker0")?.[1]?.find((a) => a.family === "IPv4")?.address ?? "172.17.0.1";
 
 after(async () => {
   site.closeAllConnections(); site.close();

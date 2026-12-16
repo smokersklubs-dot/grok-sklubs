@@ -1,5 +1,8 @@
 import ActivityKit
+import AVFoundation
 import ExpoModulesCore
+import Foundation
+import WidgetKit
 
 /*
  * L177 — Live Activity of a bot's running task (iPhone, iOS 16.4+, the app's deployment target).
@@ -21,6 +24,10 @@ struct SklubotTaskAttributes: ActivityAttributes {
     /// Seconds since 1970 (not a Date: the server's JSON is decoded with the default strategies).
     var startedAt: Double
     var awaiting: Bool
+    var companionId: String?
+    var teamPortraits: String?
+    var teamRunning: Int?
+    var teamWaiting: Int?
   }
 
   var botId: String
@@ -47,13 +54,19 @@ struct StateRecord: Record {
   @Field var steps: Int = 0
   @Field var startedAt: Double = 0
   @Field var awaiting: Bool = false
+  @Field var companionId: String? = nil
+  @Field var teamPortraits: String? = nil
+  @Field var teamRunning: Int? = nil
+  @Field var teamWaiting: Int? = nil
 
   func toState() -> SklubotTaskAttributes.ContentState {
-    SklubotTaskAttributes.ContentState(step: step, steps: steps, startedAt: startedAt, awaiting: awaiting)
+    SklubotTaskAttributes.ContentState(step: step, steps: steps, startedAt: startedAt, awaiting: awaiting, companionId: companionId, teamPortraits: teamPortraits, teamRunning: teamRunning, teamWaiting: teamWaiting)
   }
 }
 
 public class SklubotLiveActivityModule: Module {
+  private let announcementVoice = AVSpeechSynthesizer()
+
   private func find(_ id: String) -> Activity<SklubotTaskAttributes>? {
     Activity<SklubotTaskAttributes>.activities.first { $0.id == id }
   }
@@ -61,6 +74,39 @@ public class SklubotLiveActivityModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SklubotLiveActivity")
     Events("onPushToken")
+
+    // Foreground-only generic notification announcements. Never start a background audio service.
+    AsyncFunction("speakAnnouncement") { (text: String, language: String) -> Bool in
+      guard !text.isEmpty, text.count <= 200, language.count <= 24 else { return false }
+      guard let voice = AVSpeechSynthesisVoice(language: language) else { return false }
+      let utterance = AVSpeechUtterance(string: text)
+      utterance.voice = voice
+      utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+      self.announcementVoice.stopSpeaking(at: .immediate)
+      self.announcementVoice.speak(utterance)
+      return true
+    }.runOnQueue(.main)
+    AsyncFunction("stopAnnouncement") {
+      self.announcementVoice.stopSpeaking(at: .immediate)
+    }.runOnQueue(.main)
+
+
+    /// Local-only widget summary. No credentials in the group. Return false if the entitlement is missing.
+    Function("writeWidgetSnapshot") { (value: String?) -> Bool in
+      guard let bundle = Bundle.main.bundleIdentifier else { return false }
+      let group = "group.\(bundle).live"
+      guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
+            let defaults = UserDefaults(suiteName: group) else { return false }
+      let key = "sklubot.widget.summary.v1"
+      if let value = value {
+        guard value.utf8.count <= 4096 else { return false }
+        defaults.set(value, forKey: key)
+      } else {
+        defaults.removeObject(forKey: key)
+      }
+      DispatchQueue.main.async { WidgetCenter.shared.reloadTimelines(ofKind: "SklubotSummary") }
+      return true
+    }
 
     /// The person allowed Live Activities for the app (Settings → Sklubot → Live Activities).
     Function("areEnabled") { () -> Bool in
@@ -77,7 +123,7 @@ public class SklubotLiveActivityModule: Module {
       let attributes = SklubotTaskAttributes(
         botId: attrs.botId, botName: attrs.botName, thread: attrs.thread, stopUrl: attrs.stopUrl,
         stopLabel: attrs.stopLabel, runningLabel: attrs.runningLabel, waitingLabel: attrs.waitingLabel)
-      let content = ActivityContent(state: state.toState(), staleDate: nil)
+      let content = ActivityContent(state: state.toState(), staleDate: attrs.botId == "__team__" ? Date().addingTimeInterval(900) : nil)
       let activity = try Activity.request(attributes: attributes, content: content, pushType: withPush ? .token : nil)
       if withPush {
         Task { [weak self] in
@@ -92,14 +138,14 @@ public class SklubotLiveActivityModule: Module {
 
     AsyncFunction("update") { (id: String, state: StateRecord) async -> Bool in
       guard let activity = self.find(id) else { return false }
-      await activity.update(ActivityContent(state: state.toState(), staleDate: nil))
+      await activity.update(ActivityContent(state: state.toState(), staleDate: activity.attributes.botId == "__team__" ? Date().addingTimeInterval(900) : nil))
       return true
     }
 
     /// Ends it with its last state; it leaves the Lock Screen after ten minutes.
     AsyncFunction("end") { (id: String, state: StateRecord) async -> Bool in
       guard let activity = self.find(id) else { return false }
-      await activity.end(ActivityContent(state: state.toState(), staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(600)))
+      await activity.end(ActivityContent(state: state.toState(), staleDate: nil), dismissalPolicy: activity.attributes.botId == "__team__" ? .immediate : .after(Date().addingTimeInterval(600)))
       return true
     }
   }

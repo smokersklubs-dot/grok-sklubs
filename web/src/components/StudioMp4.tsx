@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { t as tr } from "../i18n";
 import { api, errText } from "../api";
 import type { Attachment } from "../types";
-import { ErrorNote } from "./ui";
+import { ErrorNote, Modal } from "./ui";
 import { Icon } from "./Icon";
 
 type Export = {
@@ -43,6 +43,7 @@ export function StudioMp4({
   const [job, setJob] = useState<Export | null>(null);
   const voice = canNarrate && (choice ?? job?.narration ?? false);
   const [error, setError] = useState("");
+  const [playing, setPlaying] = useState(false);
   const base = "/bots/" + encodeURIComponent(bot) + "/studio-mp4";
   useEffect(() => {
     const abort = new AbortController();
@@ -120,21 +121,35 @@ export function StudioMp4({
         {tr("studio.narrateCaptions")}
         </label>
       </details>}
+      <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
+        {tr("studio.markersCsv")}
+      </a>
       {phone && job && (job.state === "working" || job.state === "queued") ? (
         <button type="button" className="btn btn-small studio-mp4-cancel is-phone" aria-label={tr("studio.export.stopLong")}
           title={tr("studio.export.stopLong")} onClick={() => void cancel()}>
           <Icon name="stop" size={14} /> {tr("studio.job.cancel")}
         </button>
       ) : job?.file && !dirty ? (
-        <a
-          className="btn btn-small btn-primary"
-          href={
-            "/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)
-          }
-          download
-        >
-          {tr("studio.downloadMp")}
-        </a>
+        <>
+          <button type="button" className="btn btn-small studio-mp4-play" data-action="play-export" onClick={() => setPlaying(true)}>
+            <Icon name="play" size={14} /> {tr("studio.export.play")}
+          </button>
+          <a
+            className="btn btn-small btn-primary"
+            href={
+              "/api/bots/" + encodeURIComponent(bot) + "/files/download?path=" + encodeURIComponent(job.file.path)
+            }
+            download
+          >
+            {tr("studio.downloadMp")}
+          </a>
+          {playing && <Modal title={tr("studio.export.play")} onClose={() => setPlaying(false)} size="lg">
+            {/* The same inline, range-served view the chat uses: the film that was just made, played where it was made. */}
+            <video className="studio-mp4-player" controls autoPlay playsInline
+              aria-label={job.file.name}
+              src={"/api/bots/" + encodeURIComponent(bot) + "/files/view?path=" + encodeURIComponent(job.file.path)} />
+          </Modal>}
+        </>
       ) : (
         <button type="button" className={dirty ? "btn btn-small" : "btn btn-small btn-primary"}
           title={dirty ? tr("studio.saveTimelineExportVersion") : undefined}

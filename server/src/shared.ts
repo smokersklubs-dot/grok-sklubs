@@ -48,6 +48,12 @@ export interface Character {
   shout: boolean;
   /** How good an opportunity must be (its own score, 0-100) before the bot goes euphoric. */
   gemThreshold: number;
+  /**
+   * Named permission preset (agent/permission-presets.ts), persisted in this JSON blob on purpose:
+   * the bot schema's migration lineage is guarded (latest pinned at V51, V52 reserved offline), so a
+   * new preset needs no schema change. Absent or unknown = standard.
+   */
+  permissionPreset?: string;
 }
 /** What kind of gem the bot found while working on the user's business. */
 export const GEM_KINDS = ["lead", "seo", "data", "opportunity", "deal", "saving", "other"] as const;
@@ -733,6 +739,8 @@ export interface ApiProviderModel { id: string; contextWindow: number | null; in
  */
 export interface ApiProvider { id: string; name: string; baseUrl: string; hasKey: boolean; models: ApiProviderModel[]; preset: string | null; images: boolean; createdAt: number; updatedAt: number }
 export type Engine = "claude-code" | "codex" | "acp";
+/** A point-in-time account check, not a quota reading or a guarantee about the next turn. */
+export interface ActiveSubscriptionAccount { accountId: string; source: "claude-cli" | "codex-personal"; plan: string | null; checkedAt: number }
 export interface EngineStatus {
   engine: Engine;
   /** The tool is present on the bot's computer. */
@@ -741,6 +749,7 @@ export interface EngineStatus {
   signedIn: boolean | null;
   /** Account shown by the tool when it says so (e.g. an e-mail or plan), else null. */
   account: string | null;
+  activeAccount?: ActiveSubscriptionAccount | null;
   detail: string | null;
 }
 /**
@@ -771,6 +780,7 @@ export interface DeskTestRun {
 /** A subscription tool's windows (fractions 0–1) and, in a summary, this month's tokens of its turns (from `usage`). */
 export interface SubscriptionUsage { engine: Engine; fiveHour: number | null; sevenDay: number | null; resetsAt: number | null; at: number; inputTokens?: number; outputTokens?: number; turns?: number }
 import type { UsageFigures } from "./usagefigures.js"; export type { UsageFigures };
+export interface SubscriptionAccountUsage extends SubscriptionUsage { accountId: string; source: "claude-cli" | "codex-personal"; plan: string | null }
 export interface UsageSummary {
   month: string;
   /** costUsd: known costs only. unknownTokens: tokens of calls to a model without a price; estimatedUsd: their conservative estimate (counted by budgets). */
@@ -781,6 +791,8 @@ export interface UsageSummary {
   budgetUsd: number | null;
   /** Latest known use of the subscription windows (fractions 0–1), per engine. */
   subscriptions: SubscriptionUsage[];
+  /** Account-attributed historical snapshots, separate from legacy per-engine totals. */
+  subscriptionAccounts?: SubscriptionAccountUsage[];
   /** True once this month's spend has passed 80% of the budget. */
   nearBudget: boolean;
 }
@@ -896,7 +908,7 @@ export interface MailRelay { host: string; port: number; secure: boolean; userna
 
 /** Server-mediated voice (wave 6). "browser": the browser's own speech recognition and synthesis (the old mode). */
 export const STT_PROVIDERS = ["whisper-cpp", "openai", "fish", "elevenlabs"] as const;
-export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs"] as const;
+export const TTS_PROVIDERS = ["piper", "openai", "fish", "kokoro", "elevenlabs", "omnivoice", "pocket"] as const;
 export type SttProvider = (typeof STT_PROVIDERS)[number];
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
 /** `url`: the service's base address ("" = the server's own setting); `hasKey`: an API key is saved (sealed) for it. */
@@ -914,11 +926,14 @@ export interface VoiceSettings {
  * id there, sent as `reference_id`) or the self-hosted Kokoro (`voiceId` = a Kokoro voice such as "ff_siwis", or a
  * weighted mix); `name`/`author` as listed; `language` "" = the bot's language.
  */
-export interface BotVoiceChoice { provider: "fish" | "kokoro" | "piper"; voiceId: string; name: string; author: string; language: string }
+export interface BotVoiceChoice { provider: "fish" | "kokoro" | "piper" | "omnivoice" | "pocket"; voiceId: string; name: string; author: string; language: string }
 /** Free Piper voices, bots' voices as listed, Fish Audio proposals (voice/piper.ts, autovoice.ts, fishbulk.ts). */
 export type { PiperVoiceInfo, BotVoiceRow, FishBulkProposal } from "./voicetypes.js";
 /** One voice of the self-hosted Kokoro (GET /voice/kokoro/voices): language and gender read from the id's prefix. */
 export interface KokoroVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; grade: string }
+/** One voice of the self-hosted OmniVoice (GET /voice/omnivoice/voices): a design preset (`design:<instruct>`) or an account clone (`clone:<id>`). */
+export interface OmniVoiceVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "design" | "clone" }
+export interface PocketVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "preset" | "clone" }
 /** One voice of Fish Audio's library as the picker shows it (GET /voice/fish/voices). */
 export interface FishVoice { id: string; title: string; description: string; languages: string[]; tags: string[]; likes: number; uses: number; author: string; licensed: boolean; visibility: string; state: string }
 /** What a call will use: "server" when speech-to-text and text-to-speech are both reachable, else "browser". */

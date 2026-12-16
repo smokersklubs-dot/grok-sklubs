@@ -29,7 +29,7 @@ import { Sidebar } from "./components/Sidebar";
 import { PhoneBar } from "./components/DestinationNav";
 import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
-import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
+import { InboxView } from "./components/InboxView"; import { CreationsView } from "./components/CreationsView";
 import { TodayView } from "./components/TodayView";
 import { HomeView } from "./components/HomeView";
 import { SurveillanceView } from "./components/SurveillanceView";
@@ -187,7 +187,7 @@ function Shell() {
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <LiveDocsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
@@ -285,10 +285,10 @@ function MainApp() {
     const token = url.searchParams.get("artifact");
     if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return;
     let active = true;
-    api<{botId:string;title:string}>("GET", "/pages/"+token+"/versions").then(project=>{
+    api<{botId:string;title:string;token?:string}>("GET", "/pages/"+token+"/versions").then(project=>{
       if (!active) return;
       s.selectBot(project.botId);
-      s.showArtifact({token,title:project.title,botId:project.botId});
+      s.showArtifact({token:project.token ?? token,title:project.title,botId:project.botId});
       url.searchParams.delete("artifact");
       history.replaceState(history.state, "", url);
     }, e=>{if(active)s.showToast(errText(e));});
@@ -296,7 +296,8 @@ function MainApp() {
   }, [boot, unverified]);
   // Back from the Paddle checkout (/?credits=success|cancel, server credits.ts): Settings → Credits says how it went.
   useEffect(() => {
-    const v = new URLSearchParams(location.search).get("credits");
+    const params = new URLSearchParams(location.search);
+    const v = params.get("credits") ?? params.get("subscription");
     if (boot === "ready" && (v === "success" || v === "cancel")) useStore.getState().openAppSettings("subscription");
   }, [boot]);
   useShortcuts();

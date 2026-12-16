@@ -1,11 +1,15 @@
+import { exportWork } from "./accountpurge.js"; import { removeAccountData } from "./account-removal.js";
+import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
+import { isEngineRef } from "./agent/engine.js";
 import { registerAppsRoutes } from "./appsroutes.js";
+import { registerKpiHistoryRoutes } from "./kpihistory.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerSocialRoutes } from "./social-routes.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -40,9 +44,9 @@ import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; impo
 import { retireBot } from "./agent/tools.js";
 import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
-import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
+import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
-import { registerContinuity } from "./continuity.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
+import { registerContinuity } from "./continuity.js"; import { registerAvailability } from "./availability.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
 import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
@@ -62,14 +66,14 @@ import { approvals, account, audit, auditList, bots, clip, feedback, history, me
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
 import { fitScreen, resetScreen } from "./screenfit.js";
 import { deskRun, deskShot, startDeskTest } from "./desktest.js";
-import { notePresence, push, pushSettings, savePushSettings, sendPush } from "./push.js";
-import { deskIdleSecOf } from "./notifyrules.js";
+import { sendPush } from "./push.js";
+import { registerPushRoutes } from "./pushroutes.js";
 import { parseTotp } from "./totp.js";
 import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js"; import { registerBotSharePublic } from "./botshareroutes.js";
 import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
 import { registerDataKeyRoutes } from "./datakeyrotate.js";
 import { detectMapping, loginsFrom, parseCsv, type Mapping } from "./vault-import.js";
-import { PUSH_KINDS, VAULT_KINDS, type VaultKind } from "./shared.js";
+import { VAULT_KINDS, type VaultKind } from "./shared.js";
 import { q } from "./db.js";
 import { connectors as connectorStore } from "./connectors.js";
 import type { Attachment } from "./shared.js";
@@ -147,7 +151,7 @@ import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
-import { answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
+import { blockingCap, answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
 
 import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
@@ -378,13 +382,14 @@ api.post("/auth/login", async (c) => {
   const b = await body(c);
   const email = String(b.email ?? "").trim().toLowerCase();
   throttle(`ip:${clientIp(c)}`, 30);
-  throttle(`login:${email}`);
+  // Per address + account: failures from one address never lock the account for its owner elsewhere.
+  throttle(`login:${clientIp(c)}:${email}`);
   const user = users.byEmail(email);
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
   if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  attempts.delete(`login:${email}`);
+  attempts.delete(`login:${clientIp(c)}:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
   audit(user!.id, "account", "Signed in");
@@ -508,7 +513,8 @@ api.use("*", async (c, next) => {
   if (c.req.method !== "GET" && !originAllowed(c.req.header("origin"), c.req.header("host"))) return c.json({ error: "Cross-site request refused." }, 403); if (crossSiteNavigation(c)) return crossSiteRefused(c, user.locale); // S4 (navguard.ts)
   // Hosted mode: a suspended account is read-only — it can still look, export, sign out, change its own sign-in details
   // and delete itself; nothing else that changes something.
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && suspended(user.id) && !/^(\/api)?\/(account(\/|$)|prefs$|push\/|auth\/|announcements\/|bots\/[^/]+\/read$)/.test(c.req.path))
+  const settleSubscription = c.req.method === "POST" && /^(\/api)?\/billing\/subscription\/(checkout(?:\/cancel)?|portal)$/.test(c.req.path);
+  if (c.req.method !== "GET" && c.req.method !== "HEAD" && suspended(user.id) && !settleSubscription && !/^(\/api)?\/(account(\/|$)|prefs$|push\/|auth\/|announcements\/|bots\/[^/]+\/read$)/.test(c.req.path))
     return c.json({ error: suspendedText(user.locale), code: "suspended" }, 403);
   // Mandatory e-mail verification (publicsignup.ts): an account whose address is not confirmed may only confirm it,
   // change it, sign out, export or delete itself — every other route answers 403 { code: "email_unverified" }.
@@ -518,8 +524,9 @@ api.use("*", async (c, next) => {
 });
 registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChatRoutes(api, () => process.env, ownerId, query => textMethodBrief(appMethodBrief(query, "fr")));
 registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
-registerConnectorCatalog(api); registerContinuity(api);
+registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
+registerKpiHistoryRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)
@@ -771,7 +778,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerSocialRoutes(api); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -865,7 +872,14 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
-  if (typeof b.text === "string" && isCrmCommand(b.text)) {
+  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && workshopAppsAllowed(access.bot) ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
+  if (b.artifactAction !== undefined) {
+    if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:tr(c.get("user").locale, "Check the preview request and connected app access.") },403);
+    if (isEngineRef(access.bot.model)) return c.json({ error:tr(c.get("user").locale, "Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat.") },400);
+    if (blockingCap(access.bot, true)) return c.json({ error:tr(c.get("user").locale, "Usage limit reached.") },429);
+    throttle("atelier:"+c.get("user").id, 12);
+  }
+  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text)) {
     return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
   }
   if (!access.owner) return memberMessage(c, access, b);
@@ -879,7 +893,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     const target = typeof b.artifact === "string" && revisionTarget(c.get("user").id, bot.id, b.artifact);
     if (!target) return c.json({ error: tr(c.get("user").locale, "Tool not found.") }, 404);
     if (b.artifactVersion !== target.version) return c.json({ error: tr(c.get("user").locale, "This tool has changed. Reopen its latest version.") }, 409);
-    agentText = `${target.instruction}\n\n${text}`;
+    agentText = workshop ? workshopRequest(workshop, text) : `${target.instruction}\n\n${text}`;
   }
   // Only files this bot already holds under uploads/ can be attached; anything else is ignored.
   const attachments = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, MAX_ATTACHMENTS)
@@ -901,8 +915,9 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
   if (objective !== null && bot.kind === "agent") {
     goalId = createGoal(bot, { objective, thread, origin: "user", maxRounds: Number(b.goalMaxRounds) || undefined }).id;
   }
-  if (bot.kind === "agent" && !attachments.length && objective === null && await typedControl(bot, c.get("user"), text, thread)) return c.json({ row }); // L63 typed stop, L78 /btw and /apres
-  if (bot.kind === "room") dispatchToRoom(bot, c.get("user"), text, null, 0, false, thread);
+  if (!workshop && bot.kind === "agent" && !attachments.length && objective === null && await typedControl(bot, c.get("user"), text, thread)) return c.json({ row }); // L63 typed stop, L78 /btw and /apres
+  if (workshop) enqueue(bot.id, { kind:"user", text:agentText, thread, workshop }); // Dedicated scope, never steer a running turn or relay to helpers.
+  else if (bot.kind === "room") dispatchToRoom(bot, c.get("user"), text, null, 0, false, thread);
   else { relayUserSpoke(bot.id); phoneUserSpoke(bot.id); relayToHelpers(bot, agentText, runningThreads, isPaused); submitUserMessage(bot, agentText, voice, attachments, undefined, thread, skillCommand(bot, text), goalId); } // L25: also to a helper at work (helperrelay.ts)
   return c.json({ row });
 }));
@@ -930,7 +945,16 @@ api.post("/bots/:id/goals/:goalId", async (c) => {
   try { return c.json({ goal: goalCardOf(goalAction(bot, c.req.param("goalId"), action as "pause")) }); }
   catch (err) { if (err instanceof GoalError) return fail(err.status, err.message); throw err; }
 });
-api.get("/bots/:id/goals", (c) => c.json({ goals: goals.forBot(ownAgent(c).id).map(goalCardOf) }));
+api.get("/bots/:id/goals", (c) => {
+  const bot = ownAgent(c);
+  const threadParam = c.req.query("thread");
+  const thread = threadParam === undefined ? null : Math.max(0, Math.floor(Number(threadParam) || 0));
+  const all = (thread === null ? goals.forBot(bot.id) : goals.forThread(bot.id, thread)).map(goalCardOf);
+  // ?open=1: only what a goal pill may show — a proposed/active/paused goal, or one waiting on the user (limit/blocked).
+  const pillWorthy = ["proposed", "active", "paused", "limit", "blocked"];
+  const open = c.req.query("open") === "1" ? all.filter((g) => pillWorthy.includes(g.status)) : all;
+  return c.json({ goals: open, goal: open[0] ?? null });
+});
 const goalCardOf = (g: NonNullable<ReturnType<typeof goals.byId>>) => ({ id: g.id, objective: g.objective, status: g.status, rounds: g.rounds, maxRounds: g.maxRounds, thread: g.thread, summary: g.summary, reason: g.reason });
 
 registerComputerJobRoutes(api, ownAgent);
@@ -1354,13 +1378,6 @@ api.put("/account/password", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
-async function removeAccountData(userId: string) {
-  for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
-  for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
-  removeTeamFolder(userId);
-  account.remove(userId);
-}
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).
 setAccountRemover(removeAccountData);
 
@@ -1389,6 +1406,8 @@ api.get("/export/data", (c) => {
     policies: policies.list(user.id), vault: vault.list(user.id).map(publicVault),
     connectors: connectorStore.list(user.id).map((k) => ({ name: k.name, url: k.url })),
     checkins: publicCheckins(user.id), usage: usageSummary(user.id), activity: auditList(user.id, undefined, 200),
+    // CPT-10: the account's own work, which the export used to leave out (secret columns — tokens, hashes, sealed data — are not selected).
+    work: exportWork(user.id, mine.map((b) => b.id)),
     designStudio: { documents:q.all("SELECT * FROM design_docs WHERE user_id = ?",user.id), versions:q.all("SELECT v.* FROM design_versions v JOIN design_docs d ON d.id=v.doc_id WHERE d.user_id=?",user.id), proposals:q.all("SELECT p.* FROM design_proposals p JOIN design_docs d ON d.id=p.doc_id WHERE d.user_id=?",user.id) },
   };
   c.header("Cache-Control","private, no-store");
@@ -1883,12 +1902,12 @@ function vaultFields(b: Record<string, any>, base?: VaultFields & { card?: { dai
     Object.assign(f, { site: "", hosts, header, prefix, checkUrl });
   }
   if (kind === "card") {
-    // A payment card (spec 07 A12): number, expiry, CVC and the name on it are sealed together; only the network and
-    // the last 4 digits are kept in the clear. Changing the card means typing all of it again.
+    // A payment card (spec 07 A12): number, expiry and the name on it are sealed together; only the network and
+    // the last 4 digits are kept in the clear. The CVC is never stored (payments.ts). Changing the card means typing it again.
     const cap = (v: unknown, cur: number | null | undefined) => (v === undefined ? cur ?? null : v === null || v === "" ? null : Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v) * 100) / 100 : fail(400, "A spending cap is an amount, or empty for none."));
     Object.assign(f, { site: "", dailyCapUsd: cap(b.dailyCapUsd, base?.card?.dailyCapUsd), monthlyCapUsd: cap(b.monthlyCapUsd, base?.card?.monthlyCapUsd), brand: base?.card?.brand ?? "", last4: base?.card?.last4 ?? "" });
     if (b.number !== undefined && String(b.number).trim()) {
-      try { const sealed = sealCard({ number: b.number, expiry: b.expiry, cvc: b.cvc, holder: b.holder }); Object.assign(f, { passwordEnc: sealed.enc, brand: sealed.brand, last4: sealed.last4 }); }
+      try { const sealed = sealCard({ number: b.number, expiry: b.expiry, holder: b.holder }); Object.assign(f, { passwordEnc: sealed.enc, brand: sealed.brand, last4: sealed.last4 }); }
       catch (err) { return fail(400, (err as Error).message); }
     }
     if (!f.passwordEnc) fail(400, "Type the card number, expiry and security code.");
@@ -2090,58 +2109,7 @@ api.post("/vault/import", async (c) => {
   return c.json({ imported, skipped: skipped + dupes, totp });
 });
 
-// ── Push notifications ───────────────────────────────────────────────────────
-api.get("/push", (c) => {
-  const user = c.get("user");
-  const endpoint = c.req.query("endpoint");
-  return c.json({ ...push.state(user.id), currentId: endpoint ? push.byEndpoint(user.id, endpoint)?.id ?? null : null });
-});
-api.post("/push/subscribe", async (c) => {
-  const user = c.get("user");
-  const b = await body(c);
-  let device;
-  try { device = push.subscribe(user.id, b.subscription ?? {}, typeof b.label === "string" ? b.label : ""); }
-  catch (err) { return fail(400, (err as Error).message); }
-  audit(user.id, "account", `Push notifications on for ${device.label}`);
-  return c.json({ device });
-});
-api.post("/push/unsubscribe", async (c) => {
-  push.removeEndpoint(c.get("user").id, String((await body(c)).endpoint ?? ""));
-  return c.json({ ok: true });
-});
-api.patch("/push/devices/:id", async (c) => {
-  const b = await body(c);
-  const device = push.update(c.get("user").id, c.req.param("id"), { enabled: typeof b.enabled === "boolean" ? b.enabled : undefined, label: typeof b.label === "string" ? b.label : undefined }) ?? fail(404, "That device does not exist.");
-  return c.json({ device });
-});
-api.delete("/push/devices/:id", (c) => {
-  if (!push.remove(c.get("user").id, c.req.param("id"))) fail(404, "That device does not exist.");
-  return c.json({ ok: true });
-});
-api.put("/push/settings", async (c) => {
-  const user = c.get("user");
-  const b = await body(c);
-  const cur = pushSettings(user.id);
-  const kinds = { ...cur.kinds };
-  for (const k of PUSH_KINDS) if (typeof b.kinds?.[k] === "boolean") kinds[k] = b.kinds[k];
-  const qt = b.quiet ?? {};
-  const hhmm = (v: unknown, d: string) => (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : d);
-  if (qt.timezone !== undefined && !isValidTimezone(String(qt.timezone))) fail(400, "Unknown timezone.");
-  const next = { kinds, quiet: { enabled: typeof qt.enabled === "boolean" ? qt.enabled : cur.quiet.enabled, start: hhmm(qt.start, cur.quiet.start), end: hhmm(qt.end, cur.quiet.end), timezone: qt.timezone ? String(qt.timezone) : cur.quiet.timezone }, deskIdleSec: deskIdleSecOf(b.deskIdleSec, cur.deskIdleSec) };
-  savePushSettings(user.id, next);
-  return c.json({ settings: next });
-});
-api.post("/push/test", async (c) => {
-  const user = c.get("user");
-  const sent = await sendPush(user.id, { kind: "test", title: "Sklubot", body: tr(user.locale, "Notifications work on this device.") });
-  return c.json({ sent });
-});
-/** Open app windows say whether they are visible, so a finished reply is pushed only when nobody is looking. */
-api.post("/presence", async (c) => {
-  const b = await body(c);
-  notePresence(c.get("user").id, String(b.clientId ?? "default"), b.visible === true, typeof b.idleMs === "number" ? b.idleMs : null); // L151 idleMs (notifyrules.ts)
-  return c.json({ ok: true });
-});
+registerPushRoutes(api);
 
 // ── Local tool servers (localtools.ts): owner only (ownAgent), each on one bot's own Linux computer ──
 api.get("/bots/:id/local-tools", (c) => c.json(localTools.state(ownAgent(c).id, c.get("user").locale)));

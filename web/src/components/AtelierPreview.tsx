@@ -1,4 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api";
+import { useStore } from "../store";
+import { ArtifactFrame } from "./ArtifactFrame";
 import { useT } from "../i18n";
 import { isEditable } from "../lib/atelier";
 import { renderMarkdown } from "../lib/markdown";
@@ -39,9 +42,56 @@ export function AtelierPreview({ cr, a, onCode,onCompare,onWorkshop }: { cr: Cre
         {a.changed.includes(shown.path) && <span className="status-chip is-warn"><Icon name="edit" size={13} />{t("atelier.draftPreview")}</span>}
         {isEditable(shown) && a.state !== "readonly" && <button type="button" className="btn btn-small btn-ghost" onClick={onCode}><Icon name="terminal" size={14} />{t("atelier.editThis")}</button>}
       </div>
-      <div className="owner-atelier-grid"><div className="owner-browser" ref={canvas}><div className="owner-browser-bar"><span className="owner-browser-dots" aria-hidden="true"><i/><i/><i/></span><span className="owner-browser-path">{shown.path}</span>{(["desktop","tablet","mobile"] as const).map((v,i)=><button type="button" className={"icon-btn "+(viewport===v?"is-active":"")} aria-pressed={viewport===v} title={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} aria-label={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} key={v} onClick={()=>setViewport(v)}><Icon name={(["monitor","panel","smartphone"] as const)[i]} size={16}/></button>)}<select className="input input-small owner-zoom" aria-label="Zoom" value={zoom} onChange={e=>setZoom(e.target.value)}>{["50","75","100","125"].map(n=><option key={n} value={n}>{n}%</option>)}</select><button type="button" className="icon-btn" aria-label={t("ownerUI.fullscreen")} onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>undefined);else void canvas.current?.requestFullscreen?.().catch(()=>undefined);}}><Icon name="fullscreen" size={16}/></button></div><div className="owner-browser-scroll"><div className={"owner-browser-viewport is-"+viewport} style={{zoom:Number(zoom)/100}}>{isEditable(shown)?<DraftView a={a} f={shown}/>:<VersionFileView botId={cr.botId} creationId={cr.id} f={shown}/>}</div></div></div><div className="owner-atelier-inspector"><QuickEdit key={shown.path+":"+a.baseVersionId} a={a} file={shown}/><section className="home-section"><header className="home-section-head"><h2><Icon name="layers" size={17}/>{t("ownerUI.previewActions")}</h2></header><button type="button" className="btn btn-small" disabled={!cr.access.owner||a.dirty||!a.base?.files.some(f=>f.kind==="page"&&f.pageToken)} title={t("ownerUI.openWorkshop")} onClick={onWorkshop}><Icon name="sparkle" size={16}/>{t("ownerUI.variant")}</button><button type="button" className="btn btn-small" onClick={onCompare}><Icon name="layers" size={16}/>{t("ownerUI.compare")}</button></section></div></div>
+      <div className="owner-atelier-grid"><div className="owner-browser" ref={canvas}><div className="owner-browser-bar"><span className="owner-browser-dots" aria-hidden="true"><i/><i/><i/></span><span className="owner-browser-path">{shown.path}</span>{(["desktop","tablet","mobile"] as const).map((v,i)=><button type="button" className={"icon-btn "+(viewport===v?"is-active":"")} aria-pressed={viewport===v} title={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} aria-label={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} key={v} onClick={()=>setViewport(v)}><Icon name={(["monitor","panel","smartphone"] as const)[i]} size={16}/></button>)}<select className="input input-small owner-zoom" aria-label="Zoom" value={zoom} onChange={e=>setZoom(e.target.value)}>{["50","75","100","125"].map(n=><option key={n} value={n}>{n}%</option>)}</select><button type="button" className="icon-btn" aria-label={t("ownerUI.fullscreen")} onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>undefined);else void canvas.current?.requestFullscreen?.().catch(()=>undefined);}}><Icon name="fullscreen" size={16}/></button></div><div className="owner-browser-scroll"><div className={"owner-browser-viewport is-"+viewport} style={{zoom:Number(zoom)/100}}>{isEditable(shown)?<DraftView a={a} f={shown}/>:<PublishedFile cr={cr} a={a} file={shown} files={files}/>}</div></div></div><div className="owner-atelier-inspector"><QuickEdit key={shown.path+":"+a.baseVersionId} a={a} file={shown}/><section className="home-section"><header className="home-section-head"><h2><Icon name="layers" size={17}/>{t("ownerUI.previewActions")}</h2></header><button type="button" className="btn btn-small" disabled={!cr.access.owner||a.dirty||!a.base?.files.some(f=>f.kind==="page"&&f.pageToken)} title={t("ownerUI.openWorkshop")} onClick={onWorkshop}><Icon name="sparkle" size={16}/>{t("ownerUI.variant")}</button><button type="button" className="btn btn-small" onClick={onCompare}><Icon name="layers" size={16}/>{t("ownerUI.compare")}</button></section></div></div>
     </div>
   );
+}
+
+
+interface PublishedProps { cr: CreationDetail; a: Atelier; file: VersionFile; files: VersionFile[] }
+interface WorkshopStatus {
+  botId: string;
+  artifact: boolean;
+  token: string;
+  versions: { id: number; current: boolean; preview: string }[];
+}
+
+/** A creation can still point at an earlier snapshot of a page. Only the owner looking at both
+ * current versions can interact with the app. Comparisons, old versions and drafts stay passive. */
+function PublishedFile({ cr, a, file, files }: PublishedProps) {
+  const account = useStore(s => s.user?.id);
+  const props = { botId: cr.botId, creationId: cr.id, versionId: a.baseVersionId ?? undefined, f: file, files };
+  if (!account || !cr.access.owner || a.dirty || a.state !== "saved" ||
+      !a.base || a.base.id !== cr.currentVersionId || a.base.id !== a.baseVersionId ||
+      file.kind !== "page" || !file.path.startsWith("artifacts/") || file.available === false || !file.pageToken || !file.pageVersion)
+    return <VersionFileView {...props} />;
+  return <CurrentArtifact key={JSON.stringify([account, cr.id, a.base.id, file.pageToken, file.pageVersion])}
+    {...props} token={file.pageToken} account={account} />;
+}
+
+function CurrentArtifact({ account, token, ...props }: {
+  account: string; token: string; botId: string; creationId: string; versionId?: string; f: VersionFile; files: VersionFile[];
+}) {
+  const [result, setResult] = useState<{ revision: number; project?: WorkshopStatus } | null>(null);
+  const activeToken = result?.project?.token ?? token;
+  const revision = useStore(s => s.pageChanges[activeToken] ?? 0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<WorkshopStatus>("GET", "/pages/" + encodeURIComponent(token) + "/versions", undefined, controller.signal, account)
+      .then(project => {
+        if (!controller.signal.aborted) setResult({ revision, project: project.botId === props.botId ? project : undefined });
+      }, () => {
+        if (!controller.signal.aborted) setResult({ revision });
+      });
+    return () => controller.abort();
+  }, [token, account, props.botId, revision]);
+  if (result?.revision !== revision) return <VersionFileView {...props} pagePreview={<Loading />} />;
+  const project = result.project;
+  const first = project?.versions[0];
+  const frame = project?.artifact && first?.current && first.id === props.f.pageVersion && first.preview
+    ? <ArtifactFrame className="version-page" token={activeToken} src={first.preview} botId={props.botId} title={props.f.name || props.f.path} />
+    : undefined;
+  return <VersionFileView {...props} f={{ ...props.f, pageToken: activeToken }} pagePreview={frame} />;
 }
 
 function DraftView({ a, f }: { a: Atelier; f: VersionFile }) {

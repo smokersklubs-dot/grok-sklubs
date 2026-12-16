@@ -14,6 +14,9 @@ import { bots, type UserRecord } from "./store.js";
 import { modelAvailable, resolveModel } from "./llm/index.js";
 import { botModelRef, cachedHealth } from "./modelhealth.js";
 import { doctorFindings, doctorSummary, type DoctorFacts, type PathPerms } from "./doctor.js";
+import { PERMISSION_PRESET_NAMES } from "./agent/permission-presets.js";
+import { QWEN_MODEL_CONTEXT } from "./qwen-models.js";
+import { TOOL_GROUPS } from "./shared.js";
 import { registerStepGuideRoutes } from "./stepguide.js";
 import { registerDoctorFixRoutes } from "./doctorfix.js";
 
@@ -77,6 +80,7 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
       botsNoModel,
       botsModelDown,
     },
+    composition: { permissionPresets: [...PERMISSION_PRESET_NAMES], qwenWindows: { ...QWEN_MODEL_CONTEXT }, toolGroups: [...TOOL_GROUPS] },
   };
 }
 
@@ -87,6 +91,6 @@ export function registerDoctorRoutes(api: Hono<any>) {
     const user = c.get("user") as UserRecord;
     const facts = doctorFacts(user);
     const findings = doctorFindings(facts);
-    return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null, build: buildInfo() }); // build: the same as /api/health
+    return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null, build: buildInfo(), composition: facts.composition ?? null }); // build: the same as /api/health
   });
 }

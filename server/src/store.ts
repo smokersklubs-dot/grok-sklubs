@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
+import { q } from "./db.js";
+import { isPermissionPreset } from "./agent/permission-presets.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
@@ -127,6 +128,9 @@ export function cleanCharacter(raw: unknown, base: Character = DEFAULT_CHARACTER
     followCursor: bool(c.followCursor, base.followCursor), blink: bool(c.blink, base.blink),
     euphoria: bool(c.euphoria, base.euphoria), shout: bool(c.shout, base.shout),
     gemThreshold: Number.isFinite(Number(c.gemThreshold)) && c.gemThreshold !== null && c.gemThreshold !== "" ? Math.min(98, Math.max(60, Math.round(Number(c.gemThreshold)))) : base.gemThreshold ?? 85,
+    // Permission preset (agent/permission-presets.ts): present only when valid (a known name or the base's) —
+    // an undefined key would change the character's exact shape, which export/import identity checks compare.
+    ...(isPermissionPreset(c.permissionPreset) ? { permissionPreset: c.permissionPreset } : isPermissionPreset(base.permissionPreset) ? { permissionPreset: base.permissionPreset } : {}),
   };
 }
 
@@ -711,7 +715,11 @@ export const paused = {
 };
 
 // ── Per-user settings ────────────────────────────────────────────────────────
-export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number }
+/** Night shift (Réglages → Points quotidiens): heavy routines of the chosen bots (all when botIds is empty)
+ * wait for the [start, end) window in the account's timezone instead of running outside it. */
+export interface NightShiftState { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string }
+export const NIGHT_SHIFT_DEFAULT: NightShiftState = { enabled: false, heavy: false, botIds: [], start: "23:00", end: "07:00" };
+export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState }
 const CHECKIN_DEFAULT: CheckinState = { enabled: false, times: ["09:00", "16:30"], timezone: "UTC", lastSlot: "", quietStreak: 0 };
 export const settings = {
   checkins(userId: string): CheckinState {
@@ -720,6 +728,19 @@ export const settings = {
   },
   saveCheckins(userId: string, state: CheckinState) {
     q.run("INSERT INTO settings (user_id, checkins) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET checkins = excluded.checkins", userId, JSON.stringify(state));
+  },
+  /** The account's night-shift settings (defaults when never set), kept inside the checkins JSON. */
+  nightShift(userId: string): NightShiftState {
+    const n = settings.checkins(userId).night;
+    return { ...NIGHT_SHIFT_DEFAULT, ...(n ?? {}), botIds: Array.isArray(n?.botIds) ? n.botIds.filter((x) => typeof x === "string") : [] };
+  },
+  /** Saves the night-shift settings; botIds keep only this account's own agent bots. */
+  saveNightShift(userId: string, patch: Partial<NightShiftState>): NightShiftState {
+    const cur = settings.checkins(userId);
+    const night: NightShiftState = { ...settings.nightShift(userId), ...patch };
+    night.botIds = [...new Set(night.botIds)].filter((id) => bots.owned(userId, id)?.kind === "agent");
+    settings.saveCheckins(userId, { ...cur, night });
+    return night;
   },
   budgetWarned: (userId: string) => q.get<{ budget_warned: string }>("SELECT budget_warned FROM settings WHERE user_id = ?", userId)?.budget_warned ?? "",
   setBudgetWarned: (userId: string, month: string) => q.run("UPDATE settings SET budget_warned = ? WHERE user_id = ?", month, userId),

@@ -10,6 +10,9 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const variant = process.env.SKLUBOT_VARIANT === "store" ? "store" : "complet";
 const store = variant === "store";
+/** Native iPhone voice qualification only; cannot enter a store build before physical acceptance. */
+const IOS_VOICE_PREVIEW = process.env.SKLUBOT_IOS_VOICE_PREVIEW === "1";
+if (store && IOS_VOICE_PREVIEW) throw new Error("SKLUBOT_IOS_VOICE_PREVIEW is only available in non-store qualification builds.");
 /**
  * Store submission (docs/BOUTIQUES.md). The owner's account values come from the environment, never from this file:
  * - SKLUBOT_IOS_BUNDLE_ID / SKLUBOT_ANDROID_PACKAGE: the identifiers registered with Apple / Google (default fr.sklubot.app;
@@ -21,7 +24,7 @@ const store = variant === "store";
  */
 const IOS_BUNDLE_ID = process.env.SKLUBOT_IOS_BUNDLE_ID?.trim() || "fr.sklubot.app";
 const ANDROID_PACKAGE = process.env.SKLUBOT_ANDROID_PACKAGE?.trim() || "fr.sklubot.app";
-const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "";
+const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env.EAS_BUILD_PROJECT_ID?.trim() || "91e11f6f-22c3-48e0-aa53-abfd1b4d13d6";
 /**
  * L177 iPhone Live Activity (a bot's running task on the Lock Screen / Dynamic Island): OFF by default. With
  * SKLUBOT_LIVE_ACTIVITY=1 (and `npx expo install @bacons/apple-targets@5.0.0`, MIT, https://github.com/EvanBacon/expo-apple-targets)
@@ -33,6 +36,10 @@ const EAS_PROJECT_ID = process.env.SKLUBOT_EAS_PROJECT_ID?.trim() || process.env
  */
 const LIVE_ACTIVITY = process.env.SKLUBOT_LIVE_ACTIVITY === "1";
 const APS_ENV = process.env.SKLUBOT_APS_ENV === "production" ? "production" : "development";
+const NATIVE_APNS = process.env.SKLUBOT_NATIVE_APNS === "1";
+const NATIVE_FCM = process.env.SKLUBOT_NATIVE_FCM === "1";
+const GOOGLE_SERVICES_FILE = process.env.SKLUBOT_GOOGLE_SERVICES_FILE?.trim();
+if (NATIVE_FCM && !GOOGLE_SERVICES_FILE) throw new Error("SKLUBOT_NATIVE_FCM=1 requires SKLUBOT_GOOGLE_SERVICES_FILE.");
 if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
   catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
@@ -70,7 +77,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: !store,
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
-    ...(LIVE_ACTIVITY ? { infoPlist: { NSSupportsLiveActivities: true }, entitlements: { "aps-environment": APS_ENV } } : {}),
+    infoPlist: {
+      ...(LIVE_ACTIVITY ? { NSSupportsLiveActivities: true } : {}),
+      // Explicit false also clears an earlier preview flag during incremental prebuild (Info.plist is merged).
+      SKLUBOTVoicePreview: IOS_VOICE_PREVIEW,
+    },
+    ...(LIVE_ACTIVITY || NATIVE_APNS ? { entitlements: { "aps-environment": APS_ENV, ...(LIVE_ACTIVITY ? { "com.apple.security.application-groups": [`group.${IOS_BUNDLE_ID}.live`] } : {}) } } : {}),
     // L160: the app's privacy manifest (written to PrivacyInfo.xcprivacy at prebuild; https://docs.expo.dev/guides/apple-privacy/).
     // One source, store/privacy-manifest.json, also copied to store/PrivacyInfo.xcprivacy; `npm run store:check` keeps them
     // equal and checks every required-reason API declared by the installed libraries is covered.
@@ -80,6 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     softwareKeyboardLayoutMode: "resize",
     package: store ? ANDROID_PACKAGE : `${ANDROID_PACKAGE}.complet`,
+    ...(NATIVE_FCM ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
     versionCode: VERSION_CODE,
     adaptiveIcon: {
       backgroundColor: "#1d5bff",
@@ -90,8 +103,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Only what the app uses; the store build adds nothing else (checked with aapt2, see README).
     blockedPermissions: [
       "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE",
-      // No push service yet (local notifications only), no biometric unlock, no launcher badge counters.
-      "com.google.android.c2dm.permission.RECEIVE", "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
+      // Allow Firebase registration only in the explicitly configured push build.
+      ...(!NATIVE_FCM ? ["com.google.android.c2dm.permission.RECEIVE"] : []), "android.permission.USE_BIOMETRIC", "android.permission.USE_FINGERPRINT",
       ...BADGE_PERMISSIONS,
     ],
     predictiveBackGestureEnabled: false,
@@ -104,8 +117,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
-    // The microphone is for voice calls with a bot (modules/sklubot-voice, Android only), asked at the first call; not for
-    // videos. The text promises no call, so it stays true on iPhone, where no voice feature exists yet (STORE.md).
+    // Permission is requested when a voice call starts. iPhone calls remain disabled in store/default builds;
+    // the native module is exercised only with SKLUBOT_IOS_VOICE_PREVIEW in a non-store build.
     ["expo-image-picker", { microphonePermission: "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot.",photosPermission: "Sklubot accède à tes photos seulement quand tu en joins une à un message.", cameraPermission: "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot." }],
     ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1d5bff", enableRemoteNotifications: false }],
     "expo-background-task",
@@ -116,5 +129,5 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["./plugins/withRelayVariant", { variant }],
     ...(LIVE_ACTIVITY ? ["@bacons/apple-targets"] : []),
   ],
-  extra: { variant, liveActivity: LIVE_ACTIVITY, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
+  extra: { variant, liveActivity: LIVE_ACTIVITY, nativePushIos: NATIVE_APNS, nativePushAndroid: NATIVE_FCM, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
 });

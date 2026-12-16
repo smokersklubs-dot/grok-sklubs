@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useT, type Key } from "../i18n";
 import { useStore, type AppSection } from "../store";
 import { Icon, type IconName } from "./Icon";
@@ -28,12 +27,11 @@ const groups: { title: Key; entries: Entry[] }[] = [
 ];
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export function SettingsNavigation({ section }: { section: AppSection }) {
+export function SettingsNavigation({ section, query = "" }: { section: AppSection; query?: string }) {
   const t = useT();
   const hosted = useStore((s) => s.hosted);
   const sentinel = useStore((s) => s.sentinel);
-  const { openAppSettings, closeAppSettings } = useStore.getState();
-  const [query, setQuery] = useState("");
+  const { openAppSettings } = useStore.getState();
   const label = (id: AppSection) => t(id === "subscription" && !hosted?.creditsForSale ? "settings.section.aiAccounts" : `settings.section.${id}`);
   const visible = (id: AppSection) => id === "subscription" ? !!hosted : id === "admin" ? !!hosted?.operator : id === "surveillance" ? sentinel : true;
   const { simple, set: setSimple } = useSimpleMode(); // L145 « mode Simple »: advanced sections step aside (a search still finds them)
@@ -42,14 +40,11 @@ export function SettingsNavigation({ section }: { section: AppSection }) {
   const matches = available.map((group) => ({ ...group, entries: group.entries.filter(([id, , aliases]) =>
     terms.every((term) => fold(`${label(id)} ${aliases ?? ""} ${t(group.title)}`).includes(term))) }));
   return <nav className="app-settings-nav" aria-label={t("settings.sections")}>
-    <button className="btn btn-ghost btn-small back" type="button" onClick={closeAppSettings}><Icon name="arrowLeft" size={15} /> {t("settings.back")}</button>
-    <h1>{t("settings.title")}</h1>
     <label className="check-row settings-simple" title={t("simple.hint")}><input type="checkbox" checked={simple} onChange={(e) => setSimple(e.target.checked)} /> <span>{t("simple.label")}</span></label>
     <select className="input settings-mobile-select" value={section} aria-label={t("settings.sections")} onChange={(e) => openAppSettings(e.target.value as AppSection)}>
       {available.map((g) => <optgroup key={g.title} label={t(g.title)}>{g.entries.map(([id]) => <option key={id} value={id}>{label(id)}</option>)}</optgroup>)}
     </select>
     <div className="settings-desktop-index">
-      <input type="search" className="input settings-filter" value={query} aria-label={t("settings.find")} placeholder={t("settings.find")} onChange={(e) => setQuery(e.target.value)} />
       {matches.map((g) => g.entries.length > 0 && <div key={g.title} className="settings-nav-group">
         <h2>{t(g.title)}</h2>
         {g.entries.map(([id, icon]) => <button key={id} type="button" className={`settings-nav-item ${section === id ? "is-active" : ""}`} aria-current={section === id ? "page" : undefined} onClick={() => openAppSettings(id)}>

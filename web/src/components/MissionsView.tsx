@@ -4,7 +4,8 @@ import { useStore } from "../store";
 import { openBoard } from "../lib/workboard";
 import { activeFilters, deadlineState, filterMissions, groupCounts, MISSION_STATE, MISSION_GROUPS, MISSION_ORIGINS, NO_MISSION_FILTER, progressOf, type MissionFilter, type MissionOriginKind } from "../lib/missionView";
 import { useMissionList } from "../lib/useWorkData";
-import { openMission, useWorkRoute } from "../lib/workRoute";
+import { openAgenda, openMission, useWorkRoute } from "../lib/workRoute";
+import { AgendaView } from "./AgendaView";
 import { money, relTime, shortDate } from "../lib/format";
 import type { MissionSummary } from "../types";
 import { OwnerKpis, OwnerPanel, OwnerEmpty } from "./OwnerOverview";
@@ -25,7 +26,8 @@ import "./Work.css";
  */
 export function MissionsView() {
   const open = useWorkRoute((s) => s.mission);
-  return open ? <MissionPage key={open} id={open} /> : <MissionList />;
+  const agenda = useWorkRoute((s) => s.agenda);
+  return open ? <MissionPage key={open} id={open} /> : agenda ? <AgendaView /> : <MissionList />;
 }
 
 function MissionList() {
@@ -49,7 +51,7 @@ function MissionList() {
     <section className="main dest-page work-view missions-view" aria-labelledby="missions-title">
       <DestinationHeader titleId="missions-title" title={t("dest.missions")} badge={t("ownerUI.summary")} lead={lead} actions={<IconButton icon="refresh" label={t("missions.refresh")} onClick={list.reload} />} />
       <div className="dest-body owner-missions-grid">
-        <OwnerKpis items={groups.map((g,i)=>({icon:(["bolt","layers","check","pause"] as const)[i],tone:(["violet","warn","ok","violet"] as const)[i],label:t(("missions.group."+g) as Key),value:known?counts[g]:null,onClick:()=>set({group:g})}))}/>
+        <OwnerKpis page="missions" items={groups.map((g,i)=>({icon:(["bolt","layers","check","pause"] as const)[i],tone:(["violet","warn","ok","violet"] as const)[i],label:t(("missions.group."+g) as Key),value:known?counts[g]:null,onClick:()=>set({group:g})}))}/>
         <div className="owner-mission-list"><div className="work-toolbar">
           <div className="owner-mission-tabs">
             <div className="segmented work-groups" role="group" aria-label={t("missions.filter.state")}>
@@ -147,5 +149,5 @@ function MissionOverview({all,known}:{all:MissionSummary[];known:boolean}){
  return <aside className="owner-mission-side">
  <OwnerPanel title={t("ownerUI.overview")} icon="layers">{known?<div className="owner-donut-wrap"><div className="owner-donut" style={{background:total?"conic-gradient("+segments.join(",")+")":"var(--surface-3)"}}><div><strong>{all.length}</strong><small>{t("dest.missions")}</small></div></div><div className="owner-donut-legend">{(["open","decision","done","ended"] as const).map((g,i)=><div key={g}><span className="owner-dot" style={{background:colors[i]}}/>{t(("missions.group."+g) as Key)}<strong>{values[i]}</strong><small>{total?Math.round(values[i]*100/total)+"%":"—"}</small></div>)}</div></div>:<OwnerEmpty unknown/>}</OwnerPanel>
  <OwnerPanel title={t("ownerUI.agentLoad")} icon="info">{known?load.length?<ul className="owner-load">{load.map(([id,n])=><li key={id}>{bots[id]?<BotAvatar bot={bots[id]} size={23}/>:<Icon name="user" size={18}/>}<span>{bots[id]?.name??t("common.removedBot")}</span><i><b style={{width:100*n/max+"%"}}/></i><strong>{n}</strong></li>)}</ul>:<OwnerEmpty/>:<OwnerEmpty unknown/>}</OwnerPanel>
- <OwnerPanel title={t("ownerUI.deadlines")} icon="calendar">{known?deadlines.length?<ul className="owner-deadlines">{deadlines.map(m=><li key={m.id}><button type="button" className="owner-note-row" onClick={()=>openMission(m.id)}><strong className="owner-deadline-date">{shortDate(m.constraints.deadline!)}</strong><span><strong>{m.title}</strong><small>{m.botId?bots[m.botId]?.name:""}{progressOf(m)!==null?" · "+progressOf(m)+"%":""}</small></span></button></li>)}</ul>:<OwnerEmpty/>:<OwnerEmpty unknown/>}</OwnerPanel></aside>;
+ <OwnerPanel title={t("ownerUI.deadlines")} icon="calendar" action={<button type="button" className="link owner-more" onClick={()=>openAgenda()}>{t("ownerUI.more")}<Icon name="arrowLeft" size={14} className="agenda-flip"/></button>}>{known?deadlines.length?<ul className="owner-deadlines">{deadlines.map(m=><li key={m.id}><button type="button" className="owner-note-row" onClick={()=>openMission(m.id)}><strong className="owner-deadline-date">{shortDate(m.constraints.deadline!)}</strong><span><strong>{m.title}</strong><small>{m.botId?bots[m.botId]?.name:""}{progressOf(m)!==null?" · "+progressOf(m)+"%":""}</small></span></button></li>)}</ul>:<OwnerEmpty/>:<OwnerEmpty unknown/>}</OwnerPanel></aside>;
 }

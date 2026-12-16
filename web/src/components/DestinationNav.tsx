@@ -59,7 +59,7 @@ export function DestinationNav({ collapsed }: { collapsed: boolean }) {
           onClick={() => openDestination(d)} title={collapsed ? label : undefined} aria-label={collapsed ? `${label}${badge ? `, ${badge.label}` : ""}` : undefined}>
           <span className="nav-row-icon"><Icon name={DESTINATION_ICON[d]} size={19} />{collapsed && badge && <span className="dot dot-attention" />}</span>
           {!collapsed && <span className="nav-row-label">{label}</span>}
-          {!collapsed && badge && <span className="count-badge is-attention" aria-label={badge.label}>{badge.n}</span>}
+          {!collapsed && badge && <span className="count-badge is-attention" role="img" aria-label={badge.label}>{badge.n}</span>}
         </button>
       </li>
     );
@@ -103,7 +103,7 @@ export function DestinationTabs() {
         <button key={v} type="button" className={`dest-tab ${view === v ? "is-active" : ""}`} aria-current={view === v ? "page" : undefined}
           onClick={() => { if (view !== v) useStore.getState().setView(nativeForHistorical(v)); }}>
           {t(`dest.tab.${v}` as Key)}
-          {v === "inbox" && !!items?.length && <span className="count-badge is-attention" aria-label={t("inbox.waiting", { n: items.length })}>{items.length}</span>}
+          {v === "inbox" && !!items?.length && <span className="count-badge is-attention" role="img" aria-label={t("inbox.waiting", { n: items.length })}>{items.length}</span>}
         </button>
       ))}
     </nav>
@@ -142,7 +142,7 @@ export function PhoneBar() {
           const badge = badges[d];
           return (
             <button key={d} type="button" className={`phone-bar-item ${current === d ? "is-active" : ""}`} data-dest={d} aria-current={current === d ? "page" : undefined} onClick={() => openDestination(d)}>
-              <span className="phone-bar-icon"><Icon name={DESTINATION_ICON[d]} size={21} />{badge && <span className="phone-bar-badge" aria-label={badge.label}>{badge.n > 9 ? "9+" : badge.n}</span>}</span>
+              <span className="phone-bar-icon"><Icon name={DESTINATION_ICON[d]} size={21} />{badge && <span className="phone-bar-badge" role="img" aria-label={badge.label}>{badge.n > 9 ? "9+" : badge.n}</span>}</span>
               <span className="phone-bar-label">{t(d === "conversations" ? "dest.phone.conversations" : (`dest.${d}` as Key))}</span>
             </button>
           );

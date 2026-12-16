@@ -15,7 +15,7 @@ process.env.DEFAULT_MODEL = "sum:s";
 delete process.env.COMPACT_CAP_TOKENS; delete process.env.AUX_MODEL;
 
 const { registerProvider } = await import("../src/llm/index.js");
-const { linesFor, compactAtTokens, compactAtChars, betweenTurnsChars, userWordsBlock, shorten } = await import("../src/agent/compactlines.js");
+const { linesFor, compactAtTokens, compactAtTokensFor, compactAtChars, betweenTurnsChars, userWordsBlock, shorten } = await import("../src/agent/compactlines.js");
 const { compactIfNeeded, SUMMARY_SECTIONS } = await import("../src/agent/memory.js");
 const { config } = await import("../src/config.js");
 const { users, bots, rows, history } = await import("../src/store.js");
@@ -35,6 +35,14 @@ test("between turns the line follows the model, never above COMPACT_CHARS", () =
   assert.equal(compactAtChars(32_000), 102_400);
   assert.equal(compactAtChars(1_000_000), config.compactChars);
   assert.equal(betweenTurnsChars("nobody", "sum:s"), config.compactChars, "no declared window: the old line");
+});
+
+test("le modèle privé Qwen garde toute sa fenêtre : ni le plafond 380k, ni COMPACT_CHARS", () => {
+  assert.equal(betweenTurnsChars("nobody", "qwenprive:kimi-k3-9b"), Math.floor(262_144 * config.compactRatio) * 4);
+  assert.ok(betweenTurnsChars("nobody", "qwenprive:kimi-k3-9b") > config.compactChars);
+  assert.equal(betweenTurnsChars("nobody", "qwenprive:qwen4-35b-a3b"), Math.floor(1_048_576 * config.compactRatio) * 4);
+  assert.equal(compactAtTokensFor("qwenprive:qwen4-35b-a3b", 1_048_576), Math.floor(1_048_576 * config.compactRatio));
+  assert.equal(compactAtTokensFor("sum:s", 1_048_576), 380_000, "les autres modèles gardent leur plafond");
 });
 
 test("shorten keeps the start and the end with a marker", () => {

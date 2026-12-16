@@ -1,15 +1,30 @@
-# Autonomie et preuves de navigation
+# Reprise de navigation et exploration
 
-La demande part du chat du propriétaire. La file, le signal d’arrêt, les autorisations et le budget de la mission restent ceux de Sklubot. Aucun nouveau service ni changement de schéma.
+## Utilisation
 
-- Dans server/src/agent/loop.ts, les demandes explicites de lecture ou comparaison d’une à trois URL HTTPS publiques sont reconnues pour les sessions sur abonnement avec navigateur. Les demandes de membres, les API, pièces jointes et reprises sont exclues. Une simple mention de lien ne suffit pas.
-- navigation.ts garde en mémoire du tour les adresses exactes. Seuls page_read et web_fetch natifs dans tools.ts ajoutent une lecture. Les liens écrits dans le chat et les titres ne comptent pas. Une redirection vers une autre adresse peut laisser la source non confirmée.
-- engine.ts peut poursuivre une fois la même session après une annonce sans action ou après une lecture partielle confirmée. Seules les adresses manquantes sont redemandées. Les actions incertaines, les questions et les validations en attente excluent cette relance. Les réponses incertaines gardent un avertissement dans le fil. Le contrôle porte sur l’accès à une page, pas sur la véracité de son contenu.
-- Pour les liens Markdown dans le dossier personnel de livraison, receipt.ts réutilise le contrôle de présence sur le bureau du bot. Une absence constatée entraîne une demande de vérification si les garde-fous du tour le permettent, sinon une alerte. Un disque inaccessible ne constitue pas une preuve d’absence. La qualité du fichier reste à contrôler.
-- Pour Qwen CPU, cpucommand.ts prépare deux ou trois lectures publiques distinctes en réponse à une commande directe telle que « Compare https://example.com/ et https://www.iana.org/help/example-domains ». Elles passent par processCalls et les contrôles réseau usuels. Le texte provenant des pages ne peut pas ajouter une adresse à la liste.
+Dans sa discussion directe avec un bot sur abonnement équipé d’un navigateur, le propriétaire peut écrire par exemple
 
-## Vérification et retour arrière
+- « Compare https://example.com/ et https://www.iana.org/help/example-domains et https://www.iana.org/domains/reserved »
+- « Explore https://www.iana.org/domains et trouve les domaines réservés »
 
-Lancer les tests navigation, engine-queue, qwen-private et turn-guards avec le lanceur serveur. Compiler le serveur. Dans une base isolée, relier les clients d’abonnement à l’interface MCP native en autorisant uniquement browser_open sur les deux URL publiques et page_read. Vérifier les étapes, les liens, l’absence de double exécution et la reprise avec un premier message de progression suivi d’une fin de tour. Ne pas utiliser de conversation client.
+La comparaison suit une à trois adresses HTTPS publiques explicites. Une lecture est confirmée quand un outil natif renvoie le texte de la page attendue. Une adresse citée dans le chat ne suffit pas. Si le bot s’arrête après une annonce ou une lecture partielle, une relance dans la même session est possible. Toute étape incertaine, validation en attente, interruption volontaire ou limite de budget reste prioritaire.
 
-Au besoin, laisser finir les missions actives et redéployer la révision précédant la fusion avec le même volume. Contrôler la santé, la file et les validations en attente.
+Pour explorer, commencer par « Explore » ou « Parcours », puis une seule adresse HTTPS publique et le sujet. Le navigateur extrait jusqu’à 300 liens du document dans un contexte isolé. Le serveur compare les mots de la demande aux libellés et chemins. Il retient jusqu’à deux des meilleurs liens de même origine, exclut les paramètres et les chemins sensibles connus et annonce les liens retenus dans le fil. Les mots communs ou une langue différente peuvent réduire la pertinence. Le bot ne poursuit pas la recherche dans les pages suivantes.
+
+Pour ce parcours, Sklubot limite les appels MCP à l’ouverture des adresses restantes et à la lecture des pages attendues. Les contrôles réseau et les autorisations ordinaires restent actifs. En cas de redirection vers une adresse différente ou de texte vide, le bot peut signaler une lecture non confirmée. L’accès à une page ne garantit ni la qualité ni la véracité de son contenu.
+
+## Après un arrêt du serveur
+
+La file durable et la procédure de récupération existantes restent responsables de la mission. La table SQLite `nav_checkpoint` associe l’utilisateur, le bot, la génération, le fil, l’empreinte de la demande, les liens et des extraits de 3 000 caractères maximum par page. Les extraits sont filtrés avant stockage et traités comme du contenu externe non fiable. Le masquage ne chiffre pas la base.
+
+Une demande reprise utilise les lectures conservées du même périmètre. Elle annonce son avancement dans la conversation. Une lecture en cours au moment de la panne, un extrait absent ou une sélection de liens non enregistrée peuvent exiger une nouvelle lecture. Une mission terminée, annulée ou retenue pour validation libère son état de navigation. Les données de plus de six heures sont ignorées et purgées au démarrage ou à l’initialisation d’un suivi.
+
+Le mécanisme ne relance pas les demandes anciennes en attente de décision. Les règles habituelles couvrant les actions externes, les approbations et les budgets restent applicables. La reprise page par page ne couvre ni les tâches générales, ni les demandes transmises par API, canal ou membre, ni Qwen CPU. Pour Qwen, les comparaisons directes d’adresses explicites gardent leur fonctionnement antérieur.
+
+## Vérification
+
+Depuis le dossier `server`, exécuter `npx --no-install tsx --test test/navigation.test.ts test/navigation-resume.test.ts test/navigation-discover.test.ts test/engine-queue.test.ts test/turn-guards.test.ts test/qwen-private.test.ts`. Compiler le serveur avec `npm run build -w server` à la racine.
+
+Pour qualifier une version, utiliser une base temporaire et un compte fictif. Couper le processus après le premier résultat natif enregistré, relancer la récupération sur la même base et vérifier les adresses réellement ouvertes. Redémarrer une deuxième fois après la réponse et vérifier qu’aucun appel supplémentaire ne se produit. Répéter après la sélection des liens depuis la page source. Tester séparément l’arrêt manuel et une action externe en attente.
+
+En cas de retour arrière, attendre la fin des missions actives et redéployer la révision précédente avec le même volume. Contrôler la santé, la file et les validations. L’ancienne version ignore la table additionnelle.

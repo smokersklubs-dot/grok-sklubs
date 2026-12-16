@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
 import { layoutExpression } from "./artifact-design.js";
+import { linksExpression, type PageLinksAnswer } from "./pagelinks.js";
 import { assertPublicUrl } from "./net.js";
 import { emit } from "./bus.js";
 import { bots, now, settings } from "./store.js";
@@ -275,6 +276,24 @@ export const screen = {
           return result.value ?? { error: "The layout could not be measured." };
         } finally { await session.detach(); }
       });
+  },
+  /**
+   * The links of the page in front, read from its own document (pagelinks.ts) when that page is `url`. Read-only, through
+   * the same isolated-world evaluation as `layout` (Playwright on a plain server, the CDP helper on a Linux computer).
+   */
+  async pageLinks(botId: string, userId: string, url: string): Promise<PageLinksAnswer> {
+    const expr = linksExpression(url);
+    await assertPublicUrl(url);
+    if (kind === "linux") return (await linuxScreen.layout(botId, userId, workspaceOf(botId), expr)) as PageLinksAnswer;
+    return withDesktop(botId, userId, async (d) => {
+      const session = await d.context.newCDPSession(d.page);
+      try {
+        const { frameTree } = await session.send("Page.getFrameTree");
+        const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "sklubot-links" });
+        const { result } = await session.send("Runtime.evaluate", { expression: expr, contextId: executionContextId, returnByValue: true, timeout: 5000 });
+        return (result.value ?? { error: "The links could not be read." }) as PageLinksAnswer;
+      } finally { await session.detach(); }
+    });
   },
   /** L56 (pagecheck.ts): a page the bot just published, rendered from its own files in a temporary tab at each size; the bot's own tab is left as it was. */
   pageCheck: (botId: string, userId: string, req: PageCheckRequest): Promise<PageCheckAnswer> => kind === "linux" ? linuxScreen.browserOp<PageCheckAnswer>(botId, userId, workspaceOf(botId), { op: "pagecheck", ...req }, 110_000)

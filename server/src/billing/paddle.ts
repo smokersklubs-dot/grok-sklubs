@@ -79,6 +79,59 @@ export const _setPaddleFetch = (fn: Fetch | null) => { fetcher = fn ?? ((url, in
 export interface PaddleTransaction { id: string; status?: string; checkout?: { url: string | null } | null; custom_data?: Record<string, unknown> | null; currency_code?: string; details?: { totals?: { total?: string; currency_code?: string } } }
 export class PaddleError extends Error { constructor(public status: number, message: string) { super(message); this.name = "PaddleError"; } }
 
+/** Cancel only our initial unpaid checkout; no refund or subscription cancellation is performed.
+ * https://developer.paddle.com/api-reference/transactions/update-transaction/
+ * Paddle refuses to cancel a completed transaction. An ambiguous response never releases our local binding. */
+export async function cancelUnpaidTransaction(transactionId: string): Promise<void> {
+  const keys = paddleKeys();
+  if (!keys || !/^txn_[a-z\d]{26}$/.test(transactionId)) throw new PaddleError(503, "Payment request unavailable.");
+  const url = `${PADDLE_API[keys.env]}/transactions/${transactionId}`;
+  const headers = { authorization: `Bearer ${keys.apiKey}`, "content-type": "application/json", accept: "application/json", "paddle-version": "1" };
+  const confirmed = async (res: Response) => {
+    const json = await res.json().catch(() => null) as { data?: { id?: string; status?: string; subscription_id?: string | null } } | null;
+    return res.ok && json?.data?.id === transactionId && json.data.status === "canceled" && json.data.subscription_id === null;
+  };
+  try {
+    if (await confirmed(await fetcher(url, { method: "PATCH", headers,
+      body: JSON.stringify({ status: "canceled" }), signal: AbortSignal.timeout(15_000) }))) return;
+  } catch { /* The provider may have accepted the cancellation before the connection failed. */ }
+  // Read back the exact transaction so a lost response (or a process restart) is safely retryable.
+  // Never treat a completed payment, another transaction or a linked subscription as canceled.
+  try { if (await confirmed(await fetcher(url, { method: "GET", headers, signal: AbortSignal.timeout(15_000) }))) return; }
+  catch { /* Keep the local binding when the provider's final state is unknown. */ }
+  throw new PaddleError(502, "Payment cancellation is not confirmed.");
+}
+
+/** Official API: GET /subscriptions/{subscription_id}; links require Paddle's own email sign-in.
+ * https://developer.paddle.com/api-reference/subscriptions/get-subscription/
+ * https://developer.paddle.com/build/subscriptions/update-payment-details/
+ * Do not issue authenticated customer-portal sessions: a checkout's billing email is not proof
+ * that this app account owns the customer's other purchases. Never store or log management URLs. */
+export async function subscriptionManagementLink(customerId: string, subscriptionId: string): Promise<string> {
+  const keys = paddleKeys();
+  if (!keys) throw new PaddleError(503, "Paddle is not configured.");
+  if (!/^ctm_[a-z\d]{26}$/.test(customerId) || !/^sub_[a-z\d]{26}$/.test(subscriptionId)) throw new PaddleError(400, "Invalid billing binding.");
+  const res = await fetcher(`${PADDLE_API[keys.env]}/subscriptions/${subscriptionId}`, {
+    method: "GET", headers: { authorization: `Bearer ${keys.apiKey}`, accept: "application/json", "paddle-version": "1" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = await res.json().catch(() => null) as { data?: { id?: string; customer_id?: string; management_urls?: { cancel?: string | null } } } | null;
+  const raw = json?.data?.management_urls?.cancel;
+  const url = typeof raw === "string" && URL.canParse(raw) ? new URL(raw) : null;
+  const prefix = keys.env === "sandbox" ? "sandbox-" : "";
+  const hosts = [`${prefix}customer-portal.paddle.com`, `${prefix}buyer-portal.paddle.com`];
+  if (!res.ok || json?.data?.id !== subscriptionId || json.data.customer_id !== customerId || !url || url.protocol !== "https:" || !hosts.includes(url.hostname) || url.port || url.username || url.password)
+    throw new PaddleError(502, "Paddle did not return a valid subscription management link.");
+  // GET may include an authenticated token when the API key has portal-session write permission.
+  // Rebuild only the documented unauthenticated route, dropping ALL tokens, fragments and unknown parameters.
+  if (url.pathname === `/subscriptions/${subscriptionId}/cancel`) url.search = "";
+  else if (/^\/cpl_[a-z\d]{26}\/?$/.test(url.pathname) && url.searchParams.get("subscription_id") === subscriptionId) {
+    url.search = new URLSearchParams({ action: "cancel_subscription", subscription_id: subscriptionId }).toString();
+  } else throw new PaddleError(502, "Unrecognized subscription management link.");
+  url.hash = "";
+  return url.href;
+}
+
 /** POST /transactions. Throws PaddleError on any answer that is not a transaction with a checkout link. */
 export async function createTransaction(body: Record<string, unknown>): Promise<PaddleTransaction> {
   const keys = paddleKeys();

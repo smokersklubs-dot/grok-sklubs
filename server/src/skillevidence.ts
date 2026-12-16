@@ -31,12 +31,12 @@ export function distinctAsks(hits: SearchHit[], max = MAX_EVIDENCE): SearchHit[]
 }
 
 /** The evidence for a proposed skill: earlier requests of the owner that match its name and "when", anonymised. */
-export function proposalEvidence(userId: string, name: string, when: string, known: string[]): SkillEvidence[] {
+export function proposalEvidence(userId: string, name: string, when: string, known: string[], accept?: (hit: SearchHit) => boolean): SkillEvidence[] {
   const query = `${name} ${when}`.trim();
   if (!query) return [];
   let hits: SearchHit[] = [];
   try { hits = searchMessages(userId, query, { limit: 40 }); } catch { return []; }
-  return distinctAsks(hits).map((h) => ({ at: h.at, where: h.botName, quote: clip(anonymise(h.snippet, known), 200) }));
+  return distinctAsks(accept ? hits.filter(accept) : hits).map((h) => ({ at: h.at, where: h.botName, quote: clip(anonymise(h.snippet, known), 200) }));
 }
 
 /** What the card carries (nothing when no earlier request was found) and what the bot is told. */

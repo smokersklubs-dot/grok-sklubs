@@ -1,9 +1,30 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerOpen, currentAsk, setAsk } from "../src/lib/ask.ts";
-import { isReactArtifactProject, sourceChanged, sourceDiagnostics, registerArtifactChangeGuard, mayLeaveArtifact, mayLeaveAllArtifacts } from "../src/lib/reactArtifact.ts";
+import { isReactArtifactProject, sourceChanged, sourceDiagnostics, registerArtifactChangeGuard, mayLeaveArtifact, mayLeaveAllArtifacts, leaveArtifactFile } from "../src/lib/reactArtifact.ts";
 
 const project = { format: "sklubot-react-project", version: 1, entry: "App.tsx", files: [{ path: "App.tsx", content: "export default () => <h1>Hello</h1>;" }, { path: "style.css", content: "h1 { color: red; }" }] };
+
+test("ART-01: switching files in Créations only discards a React draft after confirmation", async () => {
+  let dirty = true;
+  const picked = [];
+  const unregister = registerArtifactChangeGuard("demo", { ask: () => dirty ? "Abandonner ?" : null, release: () => { dirty = false; } });
+  try {
+    leaveArtifactFile("demo", () => picked.push("other.md"));
+    assert.equal(currentAsk()?.message, "Abandonner ?");
+    answerOpen();
+    await Promise.resolve();
+    assert.equal(dirty, true);
+    assert.deepEqual(picked, []);
+    leaveArtifactFile("demo", () => picked.push("index.html"));
+    currentAsk().resolve(true); setAsk(null);
+    await Promise.resolve();
+    assert.equal(dirty, false);
+    assert.deepEqual(picked, ["index.html"]);
+    leaveArtifactFile(undefined, () => picked.push("notes.md"));
+    assert.deepEqual(picked, ["index.html", "notes.md"]);
+  } finally { unregister(); answerOpen(); }
+});
 
 test("the editor rejects incomplete or ambiguous source projects before displaying them", () => {
   assert.equal(isReactArtifactProject(project), true);

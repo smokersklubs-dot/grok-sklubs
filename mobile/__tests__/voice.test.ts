@@ -4,6 +4,7 @@ import { fromBase64, toBase64 } from "../src/lib/screen";
 import type { Thread } from "../src/state/reducers";
 import { DeviceCall, type DeviceCallDeps } from "../src/voice/deviceCall";
 import { ServerCall, type CallPatch, type ServerCallDeps, type WsLike } from "../src/voice/serverCall";
+import { voiceCallAvailable } from "../src/voice/availability";
 import { cutLast, handshakeStatus, reconnectDelay, recognitionLang, speakable, transcriptOf, withAssistantSentence, withFinal, withPartial, type CallLine } from "../src/voice/text";
 
 setLocale("fr");
@@ -56,6 +57,126 @@ function serverSetup(over: Partial<ServerCallDeps> = {}) {
 }
 
 describe("server voice call (same protocol as the web)", () => {
+  it.each([4401, 4403, 4029, 4010, 4011, 1008])("does not reconnect or switch engines after refusal %i", (code) => {
+    const s = serverSetup();
+    s.call.start();
+    s.sockets[0].drop(code);
+    expect(s.failures).toEqual([code === 4401 ? "session" : "ended"]);
+    expect(s.audio.capturing).toBe(false);
+    expect(s.timers).toHaveLength(0);
+  });
+
+  it("does not switch engines after an established call loses voice service", () => {
+    const s = serverSetup();
+    s.call.start();
+    s.sockets[0].open();
+    s.sockets[0].msg({ type: "ready" });
+    s.sockets[0].drop(4409);
+    expect(s.failures).toEqual(["ended"]);
+  });
+
+  it("waits for ready and discards queued captions and PCM across an explicit interrupt", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    const pcm = () => s.audio.pcm!(toBase64(new Uint8Array(640)), 0.1);
+    pcm();
+    ws.msg({ type: "ready" });
+    ws.msg({ type: "vad", speaking: true });
+    ws.msg({ type: "partial", text: "avant" });
+    expect(s.state.hearing).toBe(true);
+    s.call.bargeIn();
+    expect(ws.json().at(-1)).toEqual({ type: "interrupt" });
+    ws.msg({ type: "vad", speaking: true });
+    ws.msg({ type: "final", text: "en retard" });
+    pcm();
+    expect(s.state.hearing).toBe(false);
+    expect(s.getLines()).toEqual([]);
+    expect(ws.sent.filter((b) => b instanceof ArrayBuffer)).toHaveLength(0);
+    ws.msg({ type: "barge_in" });
+    pcm();
+    expect(ws.sent.filter((b) => b instanceof ArrayBuffer)).toHaveLength(1);
+  });
+
+  it("restores mute on reconnect and discards late audio after focus loss until explicit resume", () => {
+    const s = serverSetup();
+    s.call.start();
+    const first = s.sockets[0];
+    first.open();
+    first.msg({ type: "ready" });
+    s.setMuted(true);
+    s.call.mute(true);
+    s.call.bargeIn(true);
+    first.msg({ type: "barge_in" });
+    first.drop();
+    s.timers[0]();
+    const ws = s.sockets[1];
+    ws.open();
+    expect(ws.json().map((m) => m.type)).toEqual(["hello", "mute"]);
+    ws.msg({ type: "ready" });
+    expect(s.state.listening).toBe(false);
+    ws.msg({ type: "partial", text: "ancien" });
+    ws.msg({ type: "audio", id: 1, text: "ancien" });
+    ws.msg(new Uint8Array([1]).buffer);
+    expect(s.audio.played).toEqual([]);
+    expect(s.getLines()).toEqual([]);
+    s.setMuted(false);
+    s.call.mute(false);
+    ws.msg({ type: "audio", id: 2, text: "nouveau" });
+    ws.msg(new Uint8Array([2]).buffer);
+    expect(s.audio.played.map(([id]) => id)).toEqual([2]);
+  });
+
+  it("does not let a stale socket open or change a subsequent failure into a fallback", () => {
+    const s = serverSetup();
+    s.call.start();
+    const stale = s.sockets[0];
+    stale.drop();
+    s.timers[0]();
+    stale.open();
+    stale.onerror?.({ message: "409 Conflict" });
+    s.sockets[1].drop();
+    expect(stale.sent).toEqual([]);
+    expect(s.failures).toEqual([]);
+  });
+
+  it("keeps one caption while playing and acknowledging each streamed chunk", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "ready", stt: "local", tts: "local" });
+    for (const id of [1, 2, 3]) {
+      ws.msg({ type: "audio", id, text: id === 1 ? "Bonjour, comment vas-tu ?" : "", mime: "audio/wav", ms: 200 });
+      ws.msg(new Uint8Array([id]).buffer);
+    }
+    expect(s.getLines().map((line) => line.text)).toEqual(["Bonjour, comment vas-tu ?"]);
+    expect(s.audio.played.map(([id]) => id)).toEqual([1, 2, 3]);
+    expect(ws.json().filter((m) => m.type === "played")).toEqual([]);
+    s.audio.done!(1);
+    s.audio.done!(2);
+    expect(s.state.speaking).toBe(true);
+    s.audio.done!(3);
+    expect(s.state.speaking).toBe(false);
+    expect(ws.json().filter((m) => m.type === "played").map((m) => m.id)).toEqual([1, 2, 3]);
+  });
+
+  it("ignores a native played callback already queued when the call closes", () => {
+    const s = serverSetup();
+    s.call.start();
+    const ws = s.sockets[0];
+    ws.open();
+    ws.msg({ type: "audio", id: 1, text: "Réponse", mime: "audio/wav", ms: 200 });
+    ws.msg(new Uint8Array([1]).buffer);
+    const latePlayed = s.audio.done!;
+    s.call.stop();
+    const stateAfterClose = { ...s.state };
+    latePlayed(1);
+    expect(ws.json().filter((m) => m.type === "played")).toEqual([]);
+    expect(s.state).toEqual(stateAfterClose);
+  });
+
   it("says hello at 16 kHz, streams the microphone, plays and acknowledges the replies", () => {
     const s = serverSetup();
     expect(s.call.start()).toBe(true);
@@ -218,11 +339,27 @@ describe("server voice call (same protocol as the web)", () => {
   });
 });
 
+describe("native voice availability", () => {
+  it("preserves Android and refuses missing or unsupported platform modules", () => {
+    expect(voiceCallAvailable("android", {})).toBe(true);
+    expect(voiceCallAvailable("android", null)).toBe(false);
+    expect(voiceCallAvailable("web", { iosPreviewEnabled: true, requestMicrophonePermission() {} })).toBe(false);
+  });
+
+  it("requires both the native iOS qualification flag and its microphone adapter", () => {
+    expect(voiceCallAvailable("ios", {})).toBe(false);
+    expect(voiceCallAvailable("ios", { requestMicrophonePermission() {} })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: true })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: false, requestMicrophonePermission() {} })).toBe(false);
+    expect(voiceCallAvailable("ios", { iosPreviewEnabled: true, requestMicrophonePermission() {} })).toBe(true);
+  });
+});
+
 function row(seq: number, role: "user" | "assistant", text: string, streaming = false): Row {
   return { botId: "b", generation: 1, seq, rev: seq, createdAt: seq, body: { kind: "message", role, text, streaming } } as Row;
 }
 
-function deviceSetup() {
+function deviceSetup(over: Partial<DeviceCallDeps> = {}) {
   let thread: Thread = { generation: 1, rows: [row(1, "assistant", "old reply")], loaded: true, loading: false, loadingEarlier: false, hasMore: false, error: null };
   const listeners = new Set<() => void>();
   const state: CallPatch = {};
@@ -260,6 +397,7 @@ function deviceSetup() {
     sendFailed: () => undefined,
     setTimer: (fn) => { timers.push(fn); return timers.length; },
     clearTimer: () => undefined,
+    ...over,
   };
   const push = (r: Row) => { thread = { ...thread, rows: [...thread.rows.filter((x) => x.seq !== r.seq), r] }; listeners.forEach((l) => l()); };
   return {
@@ -273,6 +411,49 @@ function deviceSetup() {
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 describe("device voice call (the phone's own speech, like the web's browser mode)", () => {
+  it("drops delayed recognition after mute and suppresses speech during an interruption", async () => {
+    const d = deviceSetup();
+    d.call.start();
+    d.speech("final", "Bonjour");
+    await flush();
+    d.timers.pop()!();
+    d.speech("start");
+    d.speech("partial", "ignoré");
+    d.setMuted(true);
+    d.call.mute(true);
+    d.call.bargeIn(true);
+    d.speech("final", "ignoré");
+    d.push(row(d.nextSeq(), "assistant", "ignoré"));
+    expect(d.state.hearing).toBe(false);
+    expect(d.lines().map((l) => l.text)).toEqual(["Bonjour"]);
+    expect(d.sent).toEqual(["Bonjour"]);
+    expect(d.said).toEqual([]);
+    d.setMuted(false);
+    d.call.mute(false);
+    d.push(row(d.nextSeq(), "assistant", "repris"));
+    expect(d.said.map(([, text]) => text)).toEqual(["repris"]);
+  });
+
+  it("snapshots captions at hang-up even when record creation is delayed", async () => {
+    let captions = withFinal([], "user", "premier appel");
+    const d = deviceSetup({ getLines: () => captions });
+    d.call.start();
+    d.call.stop();
+    captions = withFinal([], "user", "appel suivant");
+    await flush();
+    expect(d.ended).toEqual([{ id: "call1", transcript: [{ role: "user", text: "premier appel" }] }]);
+  });
+
+  it("does not surface a delayed send failure in the next call", async () => {
+    const sendFailed = jest.fn();
+    const d = deviceSetup({ sendFailed, sendMessage: async () => { throw new Error("offline"); } });
+    d.call.start();
+    d.speech("final", "Bonjour");
+    d.call.stop();
+    await flush();
+    expect(sendFailed).not.toHaveBeenCalled();
+  });
+
   it("sends each utterance as a voice message and reads only the new finished replies, without listening meanwhile", async () => {
     const d = deviceSetup();
     d.call.start();

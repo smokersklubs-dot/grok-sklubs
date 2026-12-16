@@ -70,13 +70,19 @@ export function easProblems(eas) {
 }
 
 /** Field names of a Swift `struct ContentState` and of the TypeScript `interface TaskActivityState`. */
-export const swiftStateFields = (src) => [...(/struct ContentState[^{]*\{([\s\S]*?)\n\s*\}/.exec(src)?.[1] ?? "").matchAll(/var (\w+): (\w+)/g)].map((m) => `${m[1]}:${m[2]}`);
+export const swiftStateFields = (src) => [...(/struct ContentState[^{]*\{([\s\S]*?)\n\s*\}/.exec(src)?.[1] ?? "").matchAll(/var (\w+): (\w+\??)/g)].map((m) => `${m[1]}:${m[2]}`); 
 const TS_TO_SWIFT = { string: ["String"], number: ["Int", "Double"], boolean: ["Bool"] };
-export const tsStateFields = (src) => [...(/interface TaskActivityState \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? "").matchAll(/^\s*(\w+): (\w+);/gm)].map((m) => `${m[1]}:${m[2]}`);
+export const tsStateFields = (src) => [...(/interface TaskActivityState \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? "").matchAll(/^\s*(\w+)(\??): (\w+);/gm)].map((m) => `${m[1]}:${m[3]}${m[2]}`);
 export function stateFieldsMatch(ts, a, b) {
   if (!ts.length || a.join() !== b.join() || ts.length !== a.length) return false;
-  return ts.every((t, i) => { const [n, type] = t.split(":"), [sn, st] = a[i].split(":"); return n === sn && (TS_TO_SWIFT[type] ?? []).includes(st); });
+  return ts.every((t, i) => {
+    const [n, type] = t.split(":"), [sn, st] = a[i].split(":");
+    const optional = type.endsWith("?");
+    return n === sn && optional === st.endsWith("?") &&
+      (TS_TO_SWIFT[type.replace(/\?$/, "")] ?? []).includes(st.replace(/\?$/, ""));
+  });
 }
+
 
 export function listingChecks(root, ok, warn, fail) {
   // 1. Texts

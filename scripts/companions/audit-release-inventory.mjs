@@ -3,15 +3,16 @@ import { createRequire } from 'node:module';
 import { readFile,writeFile } from 'node:fs/promises';
 import { dirname,join,resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPANION_SHAPES,COMPANION_COLORS,COMPANION_IDS } from '../../server/src/companions.ts';
-import { KEY_MOODS,ANIMATED_COMPANIONS } from '../../server/src/clientshared/companionAnimation.ts';
+import { COMPANION_IDS } from '../../server/src/companions.ts';
+import { COMPANION_MOODS,KEY_MOODS,ANIMATED_COMPANIONS } from '../../server/src/clientshared/companionAnimation.ts';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const sharp=createRequire(join(root,'server/package.json'))('sharp');
 const assets=join(root,'web/public/companions');
-const ids=COMPANION_SHAPES.flatMap(s=>COMPANION_COLORS.map(c=>s+'-'+c));
+const ids=[...COMPANION_IDS]; // Only the owner-approved original catalogue, not a Cartesian product.
 const declared=new Set(COMPANION_IDS);
 const sizes=[96,256];
-if(ids.length!==288||new Set(ids).size!==288||KEY_MOODS.length!==16||new Set(KEY_MOODS).size!==16)throw Error('P0 target matrix changed');
+const expectedBonus=COMPANION_MOODS.filter(mood=>!KEY_MOODS.includes(mood));
+if(ids.length!==177||declared.size!==177||KEY_MOODS.length!==16||new Set(KEY_MOODS).size!==16||expectedBonus.length!==18||!declared.has('coeur-menthe'))throw Error('Official V1.0 matrix changed');
 async function inspect(id,px,mood){
  const path=mood?join(assets,'anim',String(px),id+'-'+mood+'.webp'):join(assets,String(px),id+'.webp');
  let b;
@@ -41,9 +42,18 @@ for(const id of ids){
  }
 }
 const count=(rows,pred)=>rows.filter(pred).length;
-const summary={targetVariants:288,declaredVariants:declared.size,staticPairs:count(staticRows,x=>x.complete),targetStaticFiles:576,staticFiles:staticRows.reduce((n,x)=>n+count(sizes,p=>x.files[p]==='present'),0),declaredEssentialLoops:count(loopRows,x=>x.declared),targetEssentialLoops:4608,essentialPairs:count(loopRows,x=>x.complete),declaredAndCompleteEssentialPairs:count(loopRows,x=>x.complete&&x.declared),essentialFiles:loopRows.reduce((n,x)=>n+count(sizes,p=>x.files[p]==='present'),0),bonusPairs:count(bonusRows,x=>x.complete),declaredMissingStatic:count(staticRows,x=>x.declared&&!x.complete),declaredMissingLoops:count(loopRows,x=>x.declared&&!x.complete),undeclaredStatic:count(staticRows,x=>!x.declared&&x.complete),undeclaredEssentialLoops:count(loopRows,x=>!x.declared&&x.complete)};
+const summary={targetVariants:ids.length,declaredVariants:declared.size,staticPairs:count(staticRows,x=>x.complete),targetStaticFiles:ids.length*sizes.length,staticFiles:staticRows.reduce((n,x)=>n+count(sizes,p=>x.files[p]==='present'),0),declaredEssentialLoops:count(loopRows,x=>x.declared),targetEssentialLoops:ids.length*KEY_MOODS.length,essentialPairs:count(loopRows,x=>x.complete),declaredAndCompleteEssentialPairs:count(loopRows,x=>x.complete&&x.declared),essentialFiles:loopRows.reduce((n,x)=>n+count(sizes,p=>x.files[p]==='present'),0),bonusPairs:count(bonusRows,x=>x.complete),declaredMissingStatic:count(staticRows,x=>x.declared&&!x.complete),declaredMissingLoops:count(loopRows,x=>x.declared&&!x.complete),undeclaredStatic:count(staticRows,x=>!x.declared&&x.complete),undeclaredEssentialLoops:count(loopRows,x=>!x.declared&&x.complete)};
+summary.targetBonusLoops=expectedBonus.length;
+summary.missingBonusLoops=expectedBonus.filter(m=>!bonusRows.some(x=>x.id==='coeur-menthe'&&x.mood===m&&x.complete)).length;
+summary.unexpectedBonusLoops=count(bonusRows,x=>x.id!=='coeur-menthe'||!expectedBonus.includes(x.mood));
+summary.undeclaredManifestVariants=Object.keys(ANIMATED_COMPANIONS).filter(id=>!declared.has(id)).length;
 const report={summary,staticRows,loopRows,bonusRows,limitations:['Metadata checks only; not visual approval, frame-content comparison, playback or device certification.','Both 96 and 256px expected for each pair.']};
 console.log(JSON.stringify(summary,null,2));
 const output=process.argv.find(x=>x.startsWith('--report='));
 if(output)await writeFile(resolve(output.slice(9)),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
-if(process.argv.includes('--release')&&(summary.declaredVariants!==288||summary.staticPairs!==288||summary.declaredAndCompleteEssentialPairs!==4608||summary.declaredMissingLoops!==0||bonusRows.some(x=>!x.complete)))process.exitCode=1;
+if(process.argv.includes('--release')&&(
+ summary.declaredVariants!==177||summary.staticPairs!==177||summary.declaredMissingStatic!==0||
+ summary.declaredAndCompleteEssentialPairs!==2832||summary.declaredMissingLoops!==0||
+ summary.bonusPairs!==18||summary.missingBonusLoops!==0||summary.unexpectedBonusLoops!==0||
+ summary.undeclaredManifestVariants!==0
+))process.exitCode=1;

@@ -3,8 +3,10 @@
  * bot's own voice through the server (POST /bots/:id/rows/:seq/speak, server/src/voice/speak.ts), part by part — part
  * 0 plays while part 1 is fetched. Without a server voice (409) the phone's own text-to-speech reads it. One reply at a
  * time; a call starting stops it. Played by the voice module (modules/sklubot-voice: play(id, wav) → onPlayed(id));
- * without it (iOS for now, unit tests) the button is not shown.
+ * Read-only playback remains Android-only. The iOS qualification module currently supports the server call graph,
+ * not this independent reply-reader lifecycle; its presence must not expose a silent or billable listen button.
  */
+import { Platform } from "react-native";
 import { create } from "zustand";
 import type { Bot } from "../api/types";
 import { getLocale } from "../i18n";
@@ -16,7 +18,7 @@ import { recognitionLang } from "./text";
 
 export const useListen = create<{ key: string | null; status: ListenStatus; part: number; parts: number }>(() => ({ key: null, status: "idle", part: 0, parts: 0 }));
 export const listenKey = (botId: string, seq: number) => `${botId}:${seq}`;
-export const listenAvailable = !!voiceNative;
+export const listenAvailable = Platform.OS === "android" && !!voiceNative;
 
 let current: ReplyListener | null = null;
 
@@ -33,6 +35,7 @@ function releaseAudio(): void {
 
 /** Reads one reply (the 🔊 button); tapping it again stops. */
 export function listenReply(botId: string, seq: number, text: string, voice: Bot["voice"] | undefined): void {
+  if (!listenAvailable) return;
   stopListening();
   const native = voiceNative;
   const client = useStore.getState().client;

@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "kind": "voice-implementation-validation",
+  "localDateEuropeParis": "2026-12-15",
+  "branch": "fix/voice-streaming-fr",
+  "parents": [
+    "4cfd86a3b833230472a5a17a1bbfc580ed748fb8",
+    "1dc983eff13b525d959c6dfb4652b717bfd9b479"
+  ],
+  "scope": "Local code tests; synthetic audio and model/provider doubles. No actual model, personal voice, physical latency or deployment qualification.",
+  "suites": {
+    "server": {
+      "tests": 131,
+      "pass": 131,
+      "fail": 0,
+      "skipped": 0
+    },
+    "web": {
+      "tests": 30,
+      "pass": 30,
+      "fail": 0,
+      "skipped": 0
+    },
+    "mobile": {
+      "tests": 32,
+      "suites": 3,
+      "pass": 32,
+      "fail": 0,
+      "skipped": 0
+    },
+    "pocket": {
+      "tests": 36,
+      "pass": true,
+      "skipped": 0
+    },
+    "omnivoice": {
+      "tests": 18,
+      "pass": true,
+      "skipped": 0
+    },
+    "i18n": {
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    "fileSize": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    "copyTableRegression": {
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0
+    }
+  },
+  "checks": {
+    "serverTypecheck": "PASS",
+    "webTypecheck": "PASS",
+    "mobileTypecheck": "PASS",
+    "serverBuild": "PASS",
+    "webBuild": "PASS",
+    "diffCheck": "PASS",
+    "dockerLocal": "UNAVAILABLE",
+    "realWeights": "NOT_EXECUTED",
+    "personalVoice": "NOT_PROVIDED",
+    "physicalIPhone": "NOT_EXECUTED",
+    "physicalAndroid": "NOT_EXECUTED",
+    "acousticBenchmark": "NOT_EXECUTED",
+    "productionDeployment": "NOT_EXECUTED",
+    "githubCommitChecks": "READ_ON_PUBLISHED_COMMIT"
+  },
+  "sourceFiles": [
+    {
+      "path": ".github/workflows/voice-engine.yml",
+      "sha256": "d128dca13f969a9d15bbad6cf7e1bc42c7fb4a87f6acabb5589742015f099e37"
+    },
+    {
+      "path": "docker-compose.coolify.yml",
+      "sha256": "20663edc9604b0dbfe91eaba5ed0f283dd4bae3ccf8b7d6b9f6a0de0e8205155"
+    },
+    {
+      "path": "docker-compose.vps.yml",
+      "sha256": "85c14ec66d9b1d7e9a7b147e9e455708884b54053436a489283c3558b101d624"
+    },
+    {
+      "path": "docker/omnivoice/.gitignore",
+      "sha256": "862263fa1f46c20f0d1e4dac5ffcc75abd55c08211b2c3864c5f8764b9d87793"
+    },
+    {
+      "path": "docker/omnivoice/Dockerfile",
+      "sha256": "5f915605fb531166002392282e969484e12e10a2e775b6818fc59ee5f2252623"
+    },
+    {
+      "path": "docker/omnivoice/NOTICE.md",
+      "sha256": "f2ee00b9d90fc2e11338bf50f3b57b6733ba00451addd5e6baf90c8771263197"
+    },
+    {
+      "path": "docker/omnivoice/server.py",
+      "sha256": "da74e4b0413b023e0212772d16f8bc5099b82e177f3e1bb037b45edd962a0360"
+    },
+    {
+      "path": "docker/omnivoice/test_sidecar.py",
+      "sha256": "8e37ac35efb024a14b5681dd0158788bcefc3ee038eed2dc9e7d8bac5c0ab59c"
+    },
+    {
+      "path": "docker/pocket/.gitignore",
+      "sha256": "862263fa1f46c20f0d1e4dac5ffcc75abd55c08211b2c3864c5f8764b9d87793"
+    },
+    {
+      "path": "docker/pocket/Dockerfile",
+      "sha256": "0bf8581283d87035e32288c2b444f8e498117e5b96fdf543efbeb94c7ac8908b"
+    },
+    {
+      "path": "docker/pocket/NOTICE.md",
+      "sha256": "c6828a46f3fd6fb47d539006d4ea685d605e4dab19e44638a11ae2d55e01d591"
+    },
+    {
+      "path": "docker/pocket/server.py",
+      "sha256": "1e3fbfa8d9db48695f5ca650f2b7b2342a65e490cb363e5f320bc9982b7de445"
+    },
+    {
+      "path": "docker/pocket/test_worker.py",
+      "sha256": "b4069c73e8887b78617359b998cbc519fbe456dbba31397ff2c0fbd6c2043d75"
+    },
+    {
+      "path": "server/src/agent/skillpass.ts",
+      "sha256": "55b5dadedcb479163b1c1cacd3238bf7bf9f1e5ad990440d6d66f6719c93f25b"
+    },
+    {
+      "path": "server/src/agent/skillpassprivacy.ts",
+      "sha256": "b892f12bfbca26692a9e0e65d078282c576d5745edee96ae7816682e9f7e7aef"
+    },
+    {
+      "path": "server/src/agent/tools.ts",
+      "sha256": "fdfd5485a1a44b2cc209b6e3b67bbdfff99642e435a66b140cb0d4df4ed4fec5"
+    },
+    {
+      "path": "server/src/shared.ts",
+      "sha256": "34d6e3118b84c5148be42abc2f0b97241cba579d232c31e2147457b9e1acf20a"
+    },
+    {
+      "path": "server/src/skillevidence.ts",
+      "sha256": "b7012a690b44d891dd3040387029f40943c8d86a50df32c178d3c0f816bd3189"
+    },
+    {
+      "path": "server/src/voice/botvoice.ts",
+      "sha256": "1ed68a2a88687af612f4754916c0fe0922bff93d82ca80eadb8667c99944da81"
+    },
+    {
+      "path": "server/src/voice/budget.ts",
+      "sha256": "7a35ee51ec1363b906b2abb89dd00987adf3c45fd0754e9d31c9c81fc209d2dd"
+    },
+    {
+      "path": "server/src/voice/internalroutes.ts",
+      "sha256": "51c43dc62c332a14dd80187858f8b9af932a5c9ef6640256bfe1716c10e94c92"
+    },
+    {
+      "path": "server/src/voice/internalvoice.ts",
+      "sha256": "ca88098ebf8909087dd867bdab84b0ec1c2971ea8ebe1b093bceafef7ad3560a"
+    },
+    {
+      "path": "server/src/voice/omnivoice.ts",
+      "sha256": "889c7990cfc07ee7da25552c6a9ccd8f5cfa3c8bf72c1ebe72144c3b5648fcf6"
+    },
+    {
+      "path": "server/src/voice/pocket.ts",
+      "sha256": "285920c89305ee6edcf879a220a30532234136a90fd5990aa26f437215bbee27"
+    },
+    {
+      "path": "server/src/voice/providers.ts",
+      "sha256": "7f20ed299720e77023e71d0e1af9f91b2825dfff88920837a50c640f2ed80dbe"
+    },
+    {
+      "path": "server/src/voice/realtimecall.ts",
+      "sha256": "704a5fa08529ec7eb02734c71b8b349b4da4e1e09ec4913506849cdb9b1fc81f"
+    },
+    {
+      "path": "server/src/voice/routes.ts",
+      "sha256": "4d831e671315fce355261908d820a218ceff1d2218e50a9eb5034505da4daeb9"
+    },
+    {
+      "path": "server/src/voice/session.ts",
+      "sha256": "fa958029be2ce9558b06a951716d41484e7bd7c398d2c306b4aad004d4cdd0e3"
+    },
+    {
+      "path": "server/src/voice/transcribe.ts",
+      "sha256": "45437214adcc36e0bd0c3959f9cf5007005b682266605625538539e8fbdbf207"
+    },
+    {
+      "path": "server/src/voice/voiceprep.ts",
+      "sha256": "2af95225eceb369741af4a54123758b68ab4e32ed28508ebd44681a77882635d"
+    },
+    {
+      "path": "server/src/voice/voicevariants.ts",
+      "sha256": "53d2028f3a9fd40db6265dc7e10d03942ae4f5dff048f592ab8c416344dcc521"
+    },
+    {
+      "path": "server/test/bot-behaviour.test.ts",
+      "sha256": "1d75022296e505a5e5dff7f0da93ee053922f6b607e3ba78b6e4aa74ea7f2cd9"
+    },
+    {
+      "path": "server/test/skillpass-privacy.test.ts",
+      "sha256": "686e70b992ac413fbf8ffa03e7707cc57c59ea2281fb0e9a2a2d61e3c5f2582d"
+    },
+    {
+      "path": "server/test/voice-internal.test.ts",
+      "sha256": "11d0a4f8ec00261eaa77651311df5f8a1cbbb33dee03afa79475fd91de3e1e11"
+    },
+    {
+      "path": "server/test/voice-omnivoice.test.ts",
+      "sha256": "45c8602057d1a5e4f57201ea2ae96b8e3b4e70b18c52460ee1e47153646c6b32"
+    },
+    {
+      "path": "server/test/voice-prep-real.test.ts",
+      "sha256": "4a0a34cabee0f92b914abdbf99735a40cef507d1eff9970d4f54304db9f9c7f8"
+    },
+    {
+      "path": "server/test/voice-prep.test.ts",
+      "sha256": "08c4ff58f85cc53da878018500df9511efc7bf5f1238a557070c149e71442cce"
+    },
+    {
+      "path": "web/scripts/voice-evaluation-picker.test.mjs",
+      "sha256": "1d3ef35e75f59944e5725fa01c214536381e8e7f46bdf2e8f96029821a1dd29b"
+    },
+    {
+      "path": "web/scripts/voice-evaluation-report.test.mjs",
+      "sha256": "0f37c25264d7fc1d8a56bc98d6682479ef95b16aa0e06e7b73e1d9ac32774d73"
+    },
+    {
+      "path": "web/scripts/voice-evaluation-ui.test.mjs",
+      "sha256": "374afcd690aa40e183d7d3f3a5e4541c0f8c6d5011041f28589235a9b8ba71fb"
+    },
+    {
+      "path": "web/src/components/BotVoices.tsx",
+      "sha256": "4fec53f966b23107e84f8e7b9231d74ea21ecab43256f3c5fa2c37e7f28a896d"
+    },
+    {
+      "path": "web/src/components/EvaluationCenter.tsx",
+      "sha256": "4ab5685bae2723e0fda5a4c1e4a680a84779cb80cec74fa7f9cf9d4f353a3a14"
+    },
+    {
+      "path": "web/src/components/VoiceEvaluationReport.css",
+      "sha256": "2cb5eaf06cc319fd40cd3310f7a995a6cbb922fd261b4b22e49dfc56865170d0"
+    },
+    {
+      "path": "web/src/components/VoiceEvaluationReport.tsx",
+      "sha256": "d0da31b952c3120d2fa9aa97b2df06e756064be68169a29139eccb9b4c5b8a2d"
+    },
+    {
+      "path": "web/src/components/VoicePicker.tsx",
+      "sha256": "b9af649201888683536457a2184dc1f176023b9f04b9b25900ec98f0cd6b547d"
+    },
+    {
+      "path": "web/src/components/WorkspacesMailVoice.tsx",
+      "sha256": "bf0978cad5b9c93cc47c8a3de77288fe703b243e38ad7f7bfc17c7146c020fea"
+    },
+    {
+      "path": "web/src/lib/voiceEvaluationCopy.ts",
+      "sha256": "cb9b5be669feea4fdae74218e998e91c9df9559f2165180de1b2e4d2d29d71ee"
+    },
+    {
+      "path": "web/src/lib/voiceEvaluationReport.ts",
+      "sha256": "b508378d29aae8ba1e958c3d83c6386a7b4d2bad083e1d23b0a48df1d90abb61"
+    }
+  ]
+}

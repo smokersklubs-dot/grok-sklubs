@@ -1,9 +1,11 @@
+import { commercialProviderCatalog, commercialPricePreview } from "./commercial-provider-catalog.js";
 import { randomBytes } from "node:crypto";
 import type { Context, Hono } from "hono";
 import { apiProviders } from "./apimodels.js";
 import { PLANNED_PROVIDERS, PROVIDERS } from "./billing/provider.js";
 import { config } from "./config.js";
 import { paddleKeys } from "./billing/paddle.js";
+import { isSubscriptionCheckout, registerSubscriptionPrivate } from "./billing/subscriptions.js";
 import { creditPacks, paddleLegacyWebhook, PAY_PATH, paymentsInfo, paymentsOn, registerCreditsPrivate, registerCreditsPublic } from "./credits.js";
 import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
@@ -90,7 +92,7 @@ export function registerHostedPages(site: Hono<any>) {
     if (!keys) return next();
     const nonce = randomBytes(16).toString("base64");
     const loc = pickLocale(undefined, c.req.header("accept-language")) === "fr" ? "fr" : "en";
-    return c.html(payPage(loc, { env: keys.env, clientToken: keys.clientToken, publicUrl: config.publicUrl, nonce }), 200, {
+    return c.html(payPage(loc, { env: keys.env, clientToken: keys.clientToken, publicUrl: config.publicUrl, nonce, subscription: isSubscriptionCheckout(c.req.query("_ptxn") ?? "") }), 200, {
       "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "content-security-policy": payPageCsp(nonce),
     });
   });
@@ -102,6 +104,7 @@ export function registerHostedPrivate(api: Hono<any>) {
   api.get("/billing", handle((c) => c.json(accountView(userOf(c).id))));
   // Settings → Credits: balance, packs, history, Paddle checkout (credits.ts).
   registerCreditsPrivate(api);
+  registerSubscriptionPrivate(api);
 
   // ── Administration (operators only) ──
   const admin = (fn: (c: Context) => Promise<Response> | Response) => handle(fn, { admin: true });
@@ -111,6 +114,12 @@ export function registerHostedPrivate(api: Hono<any>) {
     owner: ownerAccountId() === u.id, me: u.id, payments: paymentsOn(), paymentsInfo: paymentsInfo(),
   });
   api.get("/admin/overview", admin((c) => c.json(overview(userOf(c)))));
+  // Discovery only: these endpoints do not enable a provider or authorize expenditure.
+  api.get("/admin/provider-catalog", admin((c) => c.json(commercialProviderCatalog(), 200, { "cache-control": "no-store" })));
+  api.post("/admin/provider-catalog/price-preview", admin(async (c) => {
+    try { return c.json(commercialPricePreview(await c.req.json()), 200, { "cache-control": "no-store" }); }
+    catch { return c.json({ error: "Invalid price preview." }, 400); }
+  }));
   api.get("/admin/customers", admin((c) => c.json({ customers: customers() })));
   api.get("/admin/customers/:uid/audit", admin((c) => c.json({ audit: adminLogList(200, c.req.param("uid")) })));
   const onCustomer = (fn: (actor: { id: string; label: string }, uid: string, b: Record<string, any>) => void) => admin(async (c) => {

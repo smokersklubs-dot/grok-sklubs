@@ -3,7 +3,7 @@ import { modelAvailable, ProviderError, resolveModel, type ToolSpec } from "../l
 import { imagesIn, readsImages } from "../llm/imagetext.js";
 import { cachedHealth } from "../modelhealth.js";
 import { freeRouteCooling } from "../free-model-relay.js";
-import { compactAtTokens } from "./compactlines.js";
+import { compactAtTokens, compactAtTokensFor } from "./compactlines.js";
 import { contextWindowOf } from "./context.js";
 import { resting } from "./primaryrest.js";
 
@@ -104,7 +104,7 @@ export function nextFreeBackupIndex(chain: string[], at: number, userId: string,
   const rest = chain.flatMap((ref, index) => {
     if (index <= at || !modelAvailable(ref, userId) || freeRouteCooling(ref, userId)) return [];
     if (needs.tools && backupVerdict(userId, ref)?.tools === false) return [];
-    return [{ ref, index, room: compactAtTokens(contextWindowOf(userId, ref)) }];
+    return [{ ref, index, room: compactAtTokensFor(ref, contextWindowOf(userId, ref)) }];
   });
   const healthy = rest.filter(({ ref }) => !knownBroken(userId, ref) && cachedHealth(userId, ref)?.status !== "down");
   const eligible = fitOnly || healthy.length ? healthy : rest;

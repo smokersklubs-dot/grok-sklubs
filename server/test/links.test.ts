@@ -113,7 +113,7 @@ test("the prompt tells every brain to open links in its own browser first (API m
     { connectorNames: [], browser: true, shell: true, linux: true, engine: "codex" as const },
   ]) {
     const p = buildSystemPrompt(b, u, extras);
-    assert.match(p, /When the user gives you a link, or asks you to look at a site, a page or a video, open it first in your own browser with browser_open/, JSON.stringify(extras));
+    assert.match(p, /when the user gives you a link, or asks you to look at a site, a page or a video, open it first in your own browser with browser_open/, JSON.stringify(extras));
     assert.match(p, /Afficher la transcription/);
     // On a Linux computer the bot can watch and hear it (media.ts); elsewhere it says it cannot.
     assert.match(p, extras.linux ? /video_frames shows you frames of the screen and listen_screen/ : /cannot watch the pictures of a video/);

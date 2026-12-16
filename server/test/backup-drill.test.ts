@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 import { mustRun } from "./require-env.js";
+import { assertDrillCleaned } from "./drill-cleanup.js";
 
 // SK-P0-04 with the real Docker of this machine: deploy/backup.sh (online database copy, a computer's home, secrets
 // encrypted with a passphrase, manifest, rotation) then deploy/restore-drill.sh (isolated project without network,
@@ -105,7 +106,7 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   assert.match(d.stdout, /rows : 5 \(identique/);
   assert.match(d.stdout, /valeur scellée s'ouvre avec le SESSION_SECRET de la sauvegarde \(vault\.password_enc\)/);
   assert.ok(readFileSync(path.join(backups, "restore-drill-dernier.txt"), "utf8").includes("RESTAURATION VÉRIFIÉE"));
-  assert.equal(docker("volume", "ls", "-q", "--filter", "name=sklubot-drill-").stdout.trim(), "", "the drill's project and volume are gone");
+  assertDrillCleaned(d.stdout, docker);
 
   // A wrong passphrase: the drill says the key cannot be checked, and fails.
   const wrong = path.join(root, "wrong.txt");
@@ -114,4 +115,5 @@ test("backup then restore drill, with the real Docker", { skip: mustRun("docker"
   assert.equal(w.status, 1, w.stdout + w.stderr);
   assert.match(w.stdout, /secrets de la sauvegarde non ouverts/);
   assert.match(w.stdout, /NE s'ouvre PAS/);
+  assertDrillCleaned(w.stdout, docker);
 });

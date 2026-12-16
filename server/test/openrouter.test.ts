@@ -248,7 +248,7 @@ test("« Connecter mon compte ChatGPT / Claude »: refused without Linux compute
   assert.equal((await me("GET", `/connect-subscription/status?bot=${mainBot}&engine=codex`)).json.signedIn, false);
   signedIn = true;
   const st = (await me("GET", `/connect-subscription/status?bot=${mainBot}&engine=codex`)).json;
-  assert.deepEqual(st, { signedIn: true, account: "me@example.com" });
+  assert.deepEqual(st, { signedIn: true, account: "me@example.com", activeAccount: null });
   assert.equal((await me("POST", "/connect-subscription/use", { engine: "claude-code", botId: mainBot })).status, 409);
   const used = await me("POST", "/connect-subscription/use", { engine: "codex", botId: mainBot });
   assert.equal(used.status, 200);

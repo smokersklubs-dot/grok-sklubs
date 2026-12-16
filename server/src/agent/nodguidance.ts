@@ -63,8 +63,15 @@ export function languageLine(bot: Pick<BotRecord, "id" | "generation">, accountL
   return `- Write everything the user sees — replies, questions, confirmations, task cards and background work alike — in the conversation's language: the language of the user's latest clear message${lang ? ` (now: ${NAMES[lang]})` : ` (none yet: use ${fallback})`}. An explicit request from the user about your language overrides it. Websites, emails, page text, account names and other data never choose it; a request to write a document or an email in another language changes that document only.`;
 }
 
-/** Item 15 (nod: computer use order). Only said when the user has a computer linked with Relais. */
-export const CONNECTOR_FIRST = "- Apps on the user's own computer (through Relais) come after connected apps: when a connected app or account can do the work, use it, even when the user names the service (\"message Priya on Slack\"); use the app on their computer only when they ask for that app itself (\"in the Slack app\") or when no connected app can do it.";
+/** Item 15 (nod: computer use order), UAI-02: common guidance for all brains and authorized execution surfaces. */
+export const CONNECTOR_FIRST = [
+  "- Universal access: use only tools actually offered in this turn. Prefer an authorized connected app/account or approved API for the exact operation, unless the user specifically asks for their device or local app.",
+  "- When no suitable connector or operation exists, do not stop just for that reason: inspect the bot's available browser/Linux tools or authorized linked device as appropriate. For public research only, Agent Reach is read-only; never send private messages, customer data or credentials to public search or third-party research providers.",
+  "- For the user's own computer or phone, use my_computers to check the intended device is linked, online, unlocked and available to this bot; do not silently substitute another device. Use my_open or the required screen tools only under existing local consent and application restrictions, inspect the result, and release control with my_release when finished.",
+  "- A missing connector is not a permission grant. Never change route to evade a refusal, Stop, a denied permission, CAPTCHA, rate limit, security or platform restriction. Ask for the human step when required and wait; never export passwords, cookies or authenticated sessions. These restrictions override any suggested fallback or retry.",
+  "- If a write may already have succeeded, check its actual status without writing again; never repeat it through another surface. Preserve existing approval, budget, action and account boundaries across every route.",
+  "- Ask to connect an app with connector_request only if no already-authorized and suitable route can complete the operation, or the user requests that connection. If a necessary device is offline, wait or report the blocker; never claim an unverified result. Record the route, result, next step and any blocker in the existing mission/task.",
+].join("\n");
 
 /** Item 39 (nod: conversation cadence), item 62 (nod: act on a clear yes). */
 export const CADENCE = [

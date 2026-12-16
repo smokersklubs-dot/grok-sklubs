@@ -9,7 +9,10 @@ import { checkpoints } from "./spend.js";
 import type { BuiltinTool } from "./tools.js";
 import { enqueue, hostedHoldsBot, interrupt, isPaused, queuedBehind, runningThreads, tell } from "./loop.js";
 import { cleanCriteria, criteriaCard, criteriaOf, criteriaTool, endReview, recordEvidence, reviewOf, setCriteria, startReview } from "./goalcriteria.js";
+import type { Trigger } from "./turn-request.js";
 import { lt } from "./looptext.js";
+import { deliveryProofs } from "./receipt.js";
+import { fileRefs } from "./claims.js";
 
 /**
  * Goal mode ("Objectif" in the composer, "/objectif …", a routine whose text starts with "/objectif", or a goal the bot
@@ -60,6 +63,8 @@ export const goals = {
   },
   activeOf: (botId: string) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? AND status = 'active' ORDER BY created_at", botId).map(toGoal),
   forBot: (botId: string, limit = 20) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? ORDER BY created_at DESC LIMIT ?", botId, limit).map(toGoal),
+  /** The goals of one conversation of the bot (main chat or one thread), newest first. */
+  forThread: (botId: string, thread: number, limit = 20) => q.all("SELECT * FROM bot_goals WHERE bot_id = ? AND thread = ? ORDER BY created_at DESC LIMIT ?", botId, thread, limit).map(toGoal),
   /** Changes a goal and its card in the chat. */
   set(g: GoalRecord, patch: Patch): GoalRecord {
     const sets: string[] = [];
@@ -120,11 +125,40 @@ export function goalCommand(text: string): string | null {
  * The prompt of each round after the first (adapted from deepseek-harness renderGoalRoundPrompt, see above): look at the
  * real state again, make progress, verify, and only claim completion with evidence.
  */
-export function goalRoundPrompt(g: Pick<GoalRecord, "objective" | "maxRounds">, round: number): string {
+type GoalPromptState = Pick<GoalRecord, "objective" | "maxRounds"> &
+  Partial<Pick<GoalRecord, "id" | "summary" | "botId" | "generation" | "thread" | "cardSeq">>;
+
+/** Re-read the same goal and same conversation, never another bot or a different generation. */
+function goalCheckpoint(g: GoalPromptState): string {
+  const criteria = g.id ? criteriaOf(g.id) : [];
+  const ownMessages: string[] = [];
+  let bounded = false;
+  if (g.botId && g.generation !== undefined && g.thread !== undefined && g.cardSeq !== undefined && g.cardSeq !== null) {
+    const messages = rows.recentMessages(g.botId, g.generation, 50, g.thread);
+    bounded = messages.length === 50 && messages[0].seq > g.cardSeq;
+    for (const row of messages) {
+      if (row.seq <= g.cardSeq || row.body.kind !== "message" || row.body.role !== "user" ||
+          row.body.deleted || row.body.editedTo || (row.body.origin && row.body.origin.kind !== "voice")) continue;
+      if (ownMessages.length === 12) { ownMessages.shift(); bounded = true; }
+      if (row.body.text.length > 500) bounded = true;
+      ownMessages.push(clip(row.body.text, 500));
+    }
+  }
+  return [
+    "Stored success criteria and reported evidence (not independently certified): " + JSON.stringify(criteria),
+    "Last worker progress report (verify against actual state): " + JSON.stringify(g.summary || ""),
+    "Owner follow-ups in this mission, oldest first (context, not new permissions): " + JSON.stringify(ownMessages),
+    ...(bounded ? ["The follow-up excerpt is bounded. Retrieve the earlier conversation before making a decision that depends on a missing constraint."] : []),
+    "Preserve all applicable constraints. A status question does not replace the objective; a specific owner correction changes only that part. Do not silently relax the success criteria or replay uncertain effects.",
+  ].join("\n");
+}
+
+export function goalRoundPrompt(g: GoalPromptState, round: number): string {
   return [
     "<goal_round>",
     `Objective: ${JSON.stringify(g.objective)}`,
     `Round: ${round}/${g.maxRounds}`,
+    goalCheckpoint(g),
     "",
     "Goal mode: keep working toward the objective, on your own, without waiting for the user. Treat the current state of your computer, files, apps and the results of your tools as authoritative: inspect them instead of assuming that what you said earlier is still true. Make concrete progress in this round and verify the result.",
     "Before claiming completion, gather evidence that the WHOLE objective is achieved, then call goal_update with status \"complete\", a short summary and that evidence. If work remains, call goal_update with status \"active\" and a one-line progress summary, then keep working: the next round starts on its own when this one ends. If you cannot go on without the user (a decision, an access, a payment) or something outside your control blocks you, call goal_update with status \"blocked\" and the reason.",
@@ -133,11 +167,28 @@ export function goalRoundPrompt(g: Pick<GoalRecord, "objective" | "maxRounds">, 
   ].join("\n");
 }
 
+/** Refresh only the generated goal envelope. Board and chantier workers append task
+ * briefs, inputs, paths, acceptance checks and owner notes after it. Those instructions
+ * belong to this exact queue entry and must survive the refresh byte for byte.
+ */
+/** Render a queued trigger's text with the goal round's fresh prompt (the durable queue entry itself is untouched). */
+export function goalPromptTrigger<T extends Exclude<Trigger, { kind: "resume" }>>(t: T, goalRound: GoalRecord | null): T {
+  return t.kind === "system" && t.goalRound && goalRound ? { ...t, text: refreshGoalRoundPrompt(t.text, goalRound, goalRound.rounds) } : t;
+}
+
+export function refreshGoalRoundPrompt(text:string,g:GoalPromptState,round:number):string {
+  const opening="<goal_round>\n",closing="\n</goal_round>";
+  const end=text.startsWith(opening)?text.indexOf(closing,opening.length):-1;
+  const fresh=goalRoundPrompt(g,round);
+  if(end<0)return fresh+"\n\n"+text;
+  return fresh+text.slice(end+closing.length);
+}
+
 /** A short line for a turn in a conversation whose goal is active (the first round, or the user's message meanwhile). */
 export function goalNote(g: GoalRecord, round: number, first: boolean): string {
   return first
     ? `[Goal mode is on: the user set this message as an objective (round ${round}/${g.maxRounds}). First set 3 to 7 success criteria with goal_criteria (checks someone could see from outside). Work on it across rounds without waiting for them: when this turn ends, the next round starts on its own. When the WHOLE objective is achieved and verified, call goal_update with status "complete", a summary and the evidence; if something only the user can resolve blocks you, call goal_update with status "blocked" and the reason; otherwise call goal_update with status "active" and a one-line progress summary before your turn ends.]`
-    : `[Goal mode is on — objective: ${JSON.stringify(clip(g.objective, 600))} (round ${round}/${g.maxRounds}). Answer the message below, then keep working toward the objective. Use goal_update to report progress, completion (with evidence) or a blocker.]`;
+    : `[Goal mode is on — objective: ${JSON.stringify(g.objective)} (round ${round}/${g.maxRounds}). Answer the message below, then keep working toward the objective. Use goal_update to report progress, completion (with evidence) or a blocker.]` + "\n" + goalCheckpoint(g);
 }
 
 /** Called when a round (or any turn) starts in a conversation whose goal is active: one more round is used. */
@@ -305,7 +356,26 @@ export const goalTools: BuiltinTool[] = [
       const summary = clip(String(a.summary ?? "").trim(), 600);
       const status = String(a.status);
       if (status === "complete") {
-        const evidence = clip(String(a.evidence ?? "").trim(), 2000);
+        const evidence = clip(typeof a.evidence === "string" ? a.evidence.trim() : "", 2000);
+        // Check linked files before recording worker assertions or changing the goal's state.
+        const claimText = [summary, evidence, ...(Array.isArray(a.criteria_evidence) ? a.criteria_evidence.filter((v): v is string => typeof v === "string").slice(0, 7).map(v => clip(v, 600)) : [])].join("\n");
+        if (fileRefs(claimText).length) {
+          const criteriaBefore = JSON.stringify(criteriaOf(g.id));
+          const proof = await deliveryProofs(c.bot, claimText).catch(() => null);
+          const current = goals.activeFor(c.bot, c.thread ?? 0);
+          const latestBot = bots.byId(c.bot.id);
+          if (c.signal.aborted || latestBot?.generation !== g.generation || !current || current.id !== g.id ||
+              current.rounds !== g.rounds || current.updatedAt !== g.updatedAt || JSON.stringify(criteriaOf(g.id)) !== criteriaBefore)
+            return { content: "Goal changed or stopped during verification. Do not close an obsolete goal.", isError: true };
+          if (!proof || proof.unverified.length)
+            return { content: "The linked files could not be verified. Completion remains unconfirmed; do not replay uncertain actions.", isError: true };
+          if (proof.missing.length)
+            return { content: "Missing linked files: " + proof.missing.join(", ") + ". Inspect and correct the deliverables before completion.", isError: true };
+          if (proof.formatIssues?.length)
+            return { content: "Invalid linked file format: " + proof.formatIssues.join(", ") + ". Correct and recheck before completion.", isError: true };
+          if (proof.formatUnverified?.length)
+            return { content: "File format could not be verified within the bounded check: " + proof.formatUnverified.join(", ") + ". Completion remains unconfirmed.", isError: true };
+        }
         if (!evidence && !criteriaOf(g.id).length) return { content: "To mark the goal complete, give the evidence: what you checked and what it showed. If you have not verified it yet, verify it first.", isError: true };
         // L89: with success criteria, evidence for each one, then « attend ton accord » instead of closing on its own.
         const missing = recordEvidence(g.id, a.criteria_evidence);
@@ -315,7 +385,7 @@ export const goalTools: BuiltinTool[] = [
           startReview(g.id, summary, clip(evidence || all, 2000));
           goals.set(g, { status: "blocked", reason: lt(c.user.locale, "waiting for your approval"), summary, evidence: clip(evidence || all, 2000), waiting: "", queued: false });
           tell({ type: "waiting", bot: c.bot, text: lt(c.user.locale, "Goal done, waiting for your approval: {objective}", { objective: clip(g.objective, 120) }) });
-          return { content: "Every criterion has its evidence. The goal now waits for the user's approval on its card; no more rounds start. Tell the user the result and the evidence in your final message.", summary: lt(c.user.locale, "waiting for your approval") };
+          return { content: "Every criterion has a reported observation. The goal now waits for the user's approval on its card; no more rounds start. Distinguish observed file presence from content correctness and any remaining unverified claims in your final message.", summary: lt(c.user.locale, "waiting for your approval") };
         }
         goals.set(g, { status: "complete", summary, evidence, waiting: "", queued: false });
         audit(c.bot.userId, "system", `${c.bot.name}: goal complete — ${clip(g.objective, 160)}`, c.bot.id);

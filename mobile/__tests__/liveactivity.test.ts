@@ -36,9 +36,9 @@ test("off by default: only an iPhone build with extra.liveActivity === true and 
 test("plan: start new tasks, update changed ones, end finished ones, lanes by thread, at most 3", () => {
   const bots = { b1: { name: "Max" }, b2: { name: "Léa" } };
   expect(plan(new Map(), bots, { b1: running("Lit la page"), b2: idle }, label)).toEqual([
-    { kind: "start", key: "b1:0", botId: "b1", thread: 0, botName: "Max", state: { step: "Lit la page", steps: 2, startedAt: 1_700_000_000, awaiting: false } },
+    { kind: "start", key: "b1:0", botId: "b1", thread: 0, botName: "Max", state: { step: "Lit la page", steps: 2, startedAt: 1_700_000_000, awaiting: false, companionId: "boule-violet" } },
   ]);
-  const shown = new Map([["b1:0", { id: "a1", botId: "b1", thread: 0, state: { step: "Lit la page", steps: 2, startedAt: 1_700_000_000, awaiting: false } }]]);
+  const shown = new Map([["b1:0", { id: "a1", botId: "b1", thread: 0, state: { step: "Lit la page", steps: 2, startedAt: 1_700_000_000, awaiting: false, companionId: "boule-violet" } }]]);
   expect(plan(shown, bots, { b1: running("Lit la page") }, label)).toEqual([]);
   expect(plan(shown, bots, { b1: running("Ouvre le site") }, label).map((a) => a.kind)).toEqual(["update"]);
   expect(plan(shown, bots, { b1: idle }, label).map((a) => a.kind)).toEqual(["end"]);
@@ -94,4 +94,14 @@ test("stop link: only sklubot://stop/<bot>?thread=<n>", () => {
   expect(parseStopUrl("sklubot://stop/bot_1?thread=3")).toEqual({ botId: "bot_1", thread: 3 });
   expect(parseStopUrl("sklubot://bot/bot_1")).toBeNull();
   expect(parseStopUrl("sklubot://stop/%2E%2E%2Fx")).toBeNull();
+});
+
+test("official portrait follows the actual bot and a changed identity updates the activity", () => {
+  const b1 = { name: "Max", character: { companion: "anneau-menthe" } };
+  const action = plan(new Map(), { b1 }, { b1: running("Lit") }, label)[0];
+  expect(action.kind).toBe("start");
+  expect(action.state.companionId).toBe("anneau-menthe");
+  const shown = new Map([["b1:0", { id: "a1", botId: "b1", thread: 0, state: action.state }]]);
+  const changed = plan(shown, { b1: { ...b1, character: { companion: "cube-rose" } } }, { b1: running("Lit") }, label);
+  expect(changed).toEqual([{ kind: "update", key: "b1:0", id: "a1", state: { ...action.state, companionId: "cube-rose" } }]);
 });

@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { comparisonDifferences, EvaluationImportError, MAX_EVALUATION_BYTES, MAX_EVALUATION_REPORTS,
   parseEvaluationReport, type EvaluationReport, type Json } from "../lib/evaluationReport";
 import { BenchmarkEvidence } from "./BenchmarkEvidence";
+import { VoiceEvaluationReport } from "./VoiceEvaluationReport";
 import "./EvaluationCenter.css";
 
 interface ImportedReport { filename: string; report: EvaluationReport }
@@ -142,6 +143,7 @@ export function EvaluationCenter() {
       {report.source !== null ? <Evidence title={t("evaluation.source")} value={report.source} /> : null}
       {report.artifacts.length ? <Evidence title={t("evaluation.artifacts")} value={report.artifacts} /> : null}
     </> : null}
+    <VoiceEvaluationReport />
   </section>;
 }
 

@@ -11,8 +11,11 @@ import type { BuiltinTool } from "./tools.js";
  * Payments with a vault card (spec 07 A12), without any card provider: the server types the card on the merchant's
  * page in the bot's own browser.
  *
- *  - A card is a vault item of kind "card". Its number, expiry, CVC and the name on it are sealed together; only the
+ *  - A card is a vault item of kind "card". Its number, expiry and the name on it are sealed together; only the
  *    network and the last 4 digits are ever shown — to the user, and to the model (vault_list).
+ *  - The security code (CVC) is never stored, sealed or not (PCI DSS v4.0 req. 3.3.2: sensitive authentication data
+ *    is not retained after authorization). card_fill clicks into the CVC field and leaves it empty: the user types it
+ *    on the bot's screen (ask_takeover) and presses the pay button themselves.
  *  - card_fill types the card fields at the positions the bot gives, on the page in front, and can press the pay
  *    button. Every payment needs its own approval (the deterministic floor: always asked, never "Always", single use),
  *    bound to amount, currency, merchant, card AND the page's host (bind.ts): at run time, a different page fills
@@ -22,7 +25,7 @@ import type { BuiltinTool } from "./tools.js";
  *  - Never from a phone channel: the approval card must be answered in the app (telegram.ts refuses it).
  */
 
-export interface CardSecret { number: string; expiry: string; cvc: string; holder: string }
+export interface CardSecret { number: string; expiry: string; holder: string }
 
 /** Luhn check (ISO/IEC 7812-1) and the network from the number's prefix (IIN ranges published by the networks). */
 export function luhnOk(number: string): boolean {
@@ -47,22 +50,20 @@ export function brandOf(number: string): string {
 }
 
 /** Checks the card fields typed by the user and seals them. Throws with a message for the user. */
-export function sealCard(f: { number: unknown; expiry: unknown; cvc: unknown; holder: unknown }): { enc: string; brand: string; last4: string } {
+export function sealCard(f: { number: unknown; expiry: unknown; holder: unknown }): { enc: string; brand: string; last4: string } {
   const number = String(f.number ?? "").replace(/[\s-]/g, "");
   const expiry = String(f.expiry ?? "").trim();
-  const cvc = String(f.cvc ?? "").trim();
   const holder = String(f.holder ?? "").trim().slice(0, 80);
   if (!/^\d{12,19}$/.test(number) || !luhnOk(number)) throw new Error("This card number is not valid.");
   const m = /^(0[1-9]|1[0-2])\s*\/\s*(\d{2}|\d{4})$/.exec(expiry);
   if (!m) throw new Error("The expiry date must look like MM/YY.");
-  if (!/^\d{3,4}$/.test(cvc)) throw new Error("The security code (CVC) must be 3 or 4 digits.");
-  const card: CardSecret = { number, expiry: `${m[1]}/${m[2].slice(-2)}`, cvc, holder };
+  const card: CardSecret = { number, expiry: `${m[1]}/${m[2].slice(-2)}`, holder };
   return { enc: seal(JSON.stringify({ card: true, ...card })), brand: brandOf(number), last4: number.slice(-4) };
 }
 
 export function openCard(item: VaultRecord): CardSecret | null {
   if (item.kind !== "card" || !item.passwordEnc) return null;
-  try { const c = JSON.parse(unseal(item.passwordEnc) ?? "null"); return c?.number ? { number: String(c.number), expiry: String(c.expiry ?? ""), cvc: String(c.cvc ?? ""), holder: String(c.holder ?? "") } : null; } catch { return null; }
+  try { const c = JSON.parse(unseal(item.passwordEnc) ?? "null"); return c?.number ? { number: String(c.number), expiry: String(c.expiry ?? ""), holder: String(c.holder ?? "") } : null; } catch { return null; }
 }
 
 /** How the bot's card is named to the model and on cards: name, network, last 4 digits. Never more. */
@@ -102,7 +103,23 @@ export const cardScreen = {
 
 const FIELDS = ["number", "expiry", "exp_month", "exp_year", "cvc", "name"] as const;
 type Field = (typeof FIELDS)[number];
-const valueOf = (c: CardSecret, f: Field) => (f === "number" ? c.number : f === "expiry" ? c.expiry : f === "exp_month" ? c.expiry.slice(0, 2) : f === "exp_year" ? c.expiry.slice(3) : f === "cvc" ? c.cvc : c.holder);
+/** The CVC is not stored: null means "click into the field and leave it for the user". */
+const valueOf = (c: CardSecret, f: Field): string | null => (f === "number" ? c.number : f === "expiry" ? c.expiry : f === "exp_month" ? c.expiry.slice(0, 2) : f === "exp_year" ? c.expiry.slice(3) : f === "cvc" ? null : c.holder);
+
+/** Cards saved before the CVC stopped being stored: seal them again without it. Idempotent; run at start-up. */
+export function forgetStoredCvc(): number {
+  let n = 0;
+  for (const r of q.all<{ id: string; password_enc: string }>("SELECT id, password_enc FROM vault WHERE kind = 'card' AND password_enc IS NOT NULL")) {
+    try {
+      const c = JSON.parse(unseal(r.password_enc) ?? "null");
+      if (!c || typeof c !== "object" || !("cvc" in c)) continue;
+      delete c.cvc;
+      q.run("UPDATE vault SET password_enc = ? WHERE id = ?", seal(JSON.stringify(c)), r.id);
+      n++;
+    } catch { /* unreadable without the key: left as it is, and never typed (openCard drops the CVC) */ }
+  }
+  return n;
+}
 
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });
@@ -110,7 +127,7 @@ const str = (description: string) => ({ type: "string", description });
 export const cardTools: BuiltinTool[] = guardVault([{ // L41 (vaultaccess.ts)
   spec: {
     name: "card_fill",
-    description: "Pay with one of the user's saved cards: types the card's fields into the payment form on the page in front of you (positions from your last screenshot), and can press the pay button. You never see the card (only its name, network and last 4 digits, from vault_list). Every payment is asked to the user, bound to this amount, merchant, card and page: fill the cart first, open the payment page, then call this once. A filled card is not a payment: read the page afterwards and tell the user what it says.",
+    description: "Pay with one of the user's saved cards: types the card's fields into the payment form on the page in front of you (positions from your last screenshot), and can press the pay button. You never see the card (only its name, network and last 4 digits, from vault_list). The security code (CVC) is never saved: if the form has one, give its position as field \"cvc\"; it is left empty and the pay button is not pressed, then ask the user with ask_takeover to type the code and pay themselves. Every payment is asked to the user, bound to this amount, merchant, card and page: fill the cart first, open the payment page, then call this once. A filled card is not a payment: read the page afterwards and tell the user what it says.",
     inputSchema: obj({
       card: str("Name of the saved card (vault_list)"),
       amount: { type: "number", description: "The total shown on the page, e.g. 42.9" },
@@ -147,14 +164,20 @@ export const cardTools: BuiltinTool[] = guardVault([{ // L41 (vaultaccess.ts)
     try {
       for (const f of fields) {
         await cardScreen.click(c.bot.id, c.user.id, Math.round(Number(f.x)), Math.round(Number(f.y)), here);
-        await cardScreen.type(c.bot.id, c.user.id, valueOf(card, f.field), here);
+        const value = valueOf(card, f.field);
+        if (value !== null) await cardScreen.type(c.bot.id, c.user.id, value, here);
       }
-      const submit = a.submit && Number.isFinite(Number(a.submit.x)) && Number.isFinite(Number(a.submit.y)) ? a.submit : null;
+      // With a CVC field the user finishes the payment: the code is theirs to type, so the pay button is theirs too.
+      const needsCvc = fields.some((f) => f.field === "cvc");
+      const submit = !needsCvc && a.submit && Number.isFinite(Number(a.submit.x)) && Number.isFinite(Number(a.submit.y)) ? a.submit : null;
       if (submit) await cardScreen.click(c.bot.id, c.user.id, Math.round(Number(submit.x)), Math.round(Number(submit.y)), here);
       payments.set(payId, submit ? "submitted" : "filled");
       void loc;
+      const typed = fields.filter((f) => f.field !== "cvc").map((f) => f.field).join(", ");
       return {
-        content: `${submit ? "Filled the card and pressed the pay button" : "Filled the card fields"} (${cardLabel(item)}: ${fields.map((f) => f.field).join(", ")}) on ${here}, for ${amount} ${String(a.currency ?? "")}. This is NOT proof of payment: take a screenshot or read the page now, and tell the user exactly what it says (confirmation, error, a 3-D Secure step for them to do on their phone…).`,
+        content: needsCvc
+          ? `Filled the card fields (${cardLabel(item)}: ${typed}) on ${here}, for ${amount} ${String(a.currency ?? "")}. The security code (CVC) is never saved, so its field is empty and the pay button was NOT pressed. Now call ask_takeover so the user types the security code and presses pay on your screen. Afterwards read the page and tell the user exactly what it says.`
+          : `${submit ? "Filled the card and pressed the pay button" : "Filled the card fields"} (${cardLabel(item)}: ${typed}) on ${here}, for ${amount} ${String(a.currency ?? "")}. This is NOT proof of payment: take a screenshot or read the page now, and tell the user exactly what it says (confirmation, error, a 3-D Secure step for them to do on their phone…).`,
         summary: `${amount} ${String(a.currency ?? "")} · ${item.card?.brand ?? ""} ${item.card?.last4 ?? ""}`,
       };
     } catch (err) {

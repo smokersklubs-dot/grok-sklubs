@@ -37,6 +37,7 @@ export type CallStatus = "connecting" | "live" | "reconnecting" | "error";
 export interface CallPatch { status?: CallStatus; error?: string | null; hearing?: boolean; speaking?: boolean; listening?: boolean; providers?: string; bargedAt?: number; startedAt?: number }
 
 export interface ServerCallDeps {
+  active?(): boolean;
   connect(): WsLike;
   audio: AudioPort;
   lang: string;
@@ -64,6 +65,8 @@ export class ServerCall {
   private closed = false;
   private attempt = 0;
   private everReady = false;
+  private ready = false;
+  private suspended = false;
   private retryTimer: unknown = null;
   private offs: (() => void)[] = [];
   private lastError: string | undefined;
@@ -79,20 +82,27 @@ export class ServerCall {
   }
 
   private open() {
+    if (this.closed || this.d.active?.() === false) return;
     this.d.patch({ status: this.everReady ? "reconnecting" : "connecting" });
-    const ws = this.d.connect();
+    let ws: WsLike;
+    try { ws = this.d.connect(); }
+    catch { this.finish(); this.d.failed("ended"); return; }
     ws.binaryType = "arraybuffer";
     this.ws = ws;
     this.unconfirmed = 0; // a new connection: the old one's interruptions will never be confirmed
     this.lastError = undefined;
-    ws.onopen = () => ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang: this.d.lang }));
+    ws.onopen = () => {
+      if (this.ws !== ws || this.closed || this.d.active?.() === false) return;
+      ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang: this.d.lang }));
+      if (this.d.muted()) ws.send(JSON.stringify({ type: "mute", on: true }));
+    };
     ws.onmessage = (e) => { if (this.ws === ws) this.onMessage(e.data); };
-    ws.onerror = (e) => { this.lastError = e?.message; };
+    ws.onerror = (e) => { if (this.ws === ws) this.lastError = e?.message; };
     ws.onclose = (e) => { if (this.ws === ws) this.onClose(e.code); };
   }
 
   private onPcm(data: string, level: number) {
-    if (this.closed || this.d.muted()) return;
+    if (this.closed || !this.ready || this.unconfirmed || this.d.muted() || this.d.active?.() === false) return;
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(fromBase64(data).buffer as ArrayBuffer);
     // Instant duck: the user's voice over the bot's lowers it at once; the server decides whether it is a barge-in.
@@ -104,6 +114,7 @@ export class ServerCall {
   }
 
   private onPlayed(id: number) {
+    if (this.closed) return;
     if (!this.playing.delete(id)) return;
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "played", id }));
@@ -111,12 +122,14 @@ export class ServerCall {
   }
 
   private onMessage(data: unknown) {
-    if (this.closed) return;
+    if (this.closed || this.d.active?.() === false) return;
     if (typeof data !== "string") {
       const head = this.expect;
       this.expect = null;
       // Stale (sent before the server read the Interrupt button): neither heard nor shown as speech.
-      if (!head || this.unconfirmed || !(data instanceof ArrayBuffer)) return;
+      if (!head || this.unconfirmed || this.suspended || !(data instanceof ArrayBuffer)) return;
+      // Only caption the first chunk, once its audio has actually arrived.
+      if (head.text.trim()) this.d.lines((l) => withAssistantSentence(l, head.text));
       this.playing.add(head.id);
       this.d.audio.play(head.id, toBase64(new Uint8Array(data)));
       this.d.patch({ speaking: true });
@@ -124,19 +137,23 @@ export class ServerCall {
     }
     let m: Record<string, unknown>;
     try { m = JSON.parse(data) as Record<string, unknown>; } catch { return; }
+    if (!m || (!this.ready && m.type !== "ready" && m.type !== "error")) return;
+    if ((this.unconfirmed || this.d.muted()) && (m.type === "vad" || m.type === "partial" || m.type === "final")) return;
     switch (m.type) {
       case "ready":
+        this.ready = true;
         this.everReady = true;
         this.attempt = 0;
-        this.d.patch({ status: "live", listening: true, error: null, providers: `${m.stt} · ${m.tts}` });
+        this.d.patch({ status: "live", listening: !this.d.muted(), error: null, providers: `${m.stt} · ${m.tts}` });
         break;
       case "vad": this.d.patch({ hearing: !!m.speaking }); break;
       case "partial": this.d.lines((l) => withPartial(l, String(m.text))); break;
       case "final": this.d.lines((l) => withFinal(l, "user", String(m.text))); break;
-      case "audio":
-        this.expect = { id: Number(m.id), text: String(m.text) };
-        if (!this.unconfirmed) this.d.lines((l) => withAssistantSentence(l, String(m.text))); // a stale sentence is not captioned
+      case "audio": {
+        const text = typeof m.text === "string" ? m.text : "";
+        this.expect = this.unconfirmed || this.suspended ? null : { id: Number(m.id), text };
         break;
+      }
       case "barge_in":
         if (this.unconfirmed) this.unconfirmed--;
         this.stopAll();
@@ -149,16 +166,20 @@ export class ServerCall {
 
   private onClose(code: number) {
     this.ws = null;
+    this.ready = false;
     if (this.closed) return;
     this.stopAll();
+    this.clearInput();
     const status = handshakeStatus(this.lastError);
-    // Refusals that a retry cannot fix: no voice service (409 / 4409), no session, not allowed, bad audio format.
-    if (code === 4409 || status === 409) { this.finish(); this.d.failed("unavailable"); return; }
-    if (status === 401) { this.finish(); this.d.failed("session"); return; }
-    if (status === 403 || status === 404 || code === 4400 || code === 4008 || code === 4000 || code === 1000) { this.finish(); this.d.failed("ended"); return; }
+    // Only an explicit unavailability before the first ready may select another speech engine.
+    if (code === 4401 || status === 401) { this.finish(); this.d.failed("session"); return; }
+    if (!this.everReady && (code === 4409 || (code === 1006 && status === 409))) { this.finish(); this.d.failed("unavailable"); return; }
+    if ((status !== null && status >= 400 && status < 500) || code >= 4000 || code === 1008 || code === 1000) {
+      this.finish(); this.d.failed("ended"); return;
+    }
     const delay = reconnectDelay(this.attempt++);
     if (delay === null) { this.finish(); this.d.failed("ended"); return; }
-    this.d.patch({ status: "reconnecting", hearing: false, speaking: false });
+    this.d.patch({ status: "reconnecting", listening: false, hearing: false, speaking: false });
     const set = this.d.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
     this.retryTimer = set(() => { this.retryTimer = null; if (!this.closed) this.open(); }, delay);
   }
@@ -171,14 +192,27 @@ export class ServerCall {
     this.d.patch({ speaking: false });
   }
 
-  /** The Interrupt button: same as speaking over the bot. */
-  bargeIn() {
+  private clearInput() {
+    this.loud = this.quiet = 0;
+    this.d.lines((l) => withPartial(l, ""));
+    this.d.patch({ hearing: false });
+  }
+
+  /** Interrupt on the authenticated socket only. Focus loss also suspends playback until explicit unmute. */
+  bargeIn(focusLost = false) {
+    if (this.closed || this.d.active?.() === false) return;
+    if (focusLost) this.suspended = true;
+    this.clearInput();
     this.stopAll();
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) { this.unconfirmed++; ws.send(JSON.stringify({ type: "interrupt" })); }
   }
 
   mute(on: boolean) {
+    if (this.closed) return;
+    if (on) this.clearInput();
+    else this.suspended = false;
+    this.d.patch({ listening: this.ready && !on });
     const ws = this.ws;
     if (ws && ws.readyState === OPEN) ws.send(JSON.stringify({ type: "mute", on }));
   }
