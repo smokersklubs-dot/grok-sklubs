@@ -25,7 +25,7 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 |---|---|---|---|
 | B1 | **Écritures natives Gmail et Slack avec approbation** 🔒 | A2, décision de périmètre | Voir § D. Un bloc « Envoyer un e-mail / poster un message » ; approbation liée à l'action exacte ; test avec faux service local ; aucun envoi sans accord |
 | B2 | **Approbations permanentes bornées** 🔒 | B1 | Règle « autoriser POST vers cet hôte, au plus N par jour » ; expiration ; révocation ; journal ; test de dépassement |
-| B3 | **Reprise du graphe après approbation** — ✅ moteur et tests (9) ; ⬜ test de redémarrage entre-temps, affichage dans l'interface | A2 | Fait : après la dernière approbation d'un bloc (écriture simple ou boucle), la suite s'exécute avec la réponse ; refus/échec/incertain/expiration/remplacement ferment l'exécution ; un refus annule les autres écritures du bloc |
+| B3 | **Reprise du graphe après approbation** — ✅ moteur et tests (9) ; ✅ test avec redémarrage entre-temps (3 processus) ; ⬜ rafraîchissement automatique de l’historique dans l’interface | A2 | Fait : après la dernière approbation d'un bloc (écriture simple ou boucle), la suite s'exécute avec la réponse ; refus/échec/incertain/expiration/remplacement ferment l'exécution ; un refus annule les autres écritures du bloc |
 | B4 | **Attendre** (délai, date) | B3 | Le workflow reprend après redémarrage du serveur ; test |
 | B5 | **Branche d'erreur dédiée et workflow d'erreur** | A9 | Sortie « erreur » sur le bloc ; réglage « en cas d'échec, lancer le workflow X » |
 | B6 | **Déclencheur configurable dans le bloc** (intervalle, cron, fuseau ; webhook : méthode, secret) | — | Création de la routine depuis le Studio ; plus besoin de passer par un agent |
@@ -61,6 +61,6 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 - Un nom d'étape avec `/`, `{` ou `}` ne peut pas être référencé ; deux étapes de même nom bloquent l'exécution.
 - Un bloc « pour chaque élément » ne s'applique qu'à l'appel de service ; pas aux lectures de connecteur ni aux blocs de données (ceux-ci traitent déjà des listes).
 - Le Switch s'appuie sur des sorties reliées ; retirer une sortie réinitialise la condition (test « existe » à compléter).
-- La reprise après approbation ne survit pas encore à un redémarrage du serveur testé de bout en bout (l'état est scellé en base, mais le cas n'est pas encore prouvé) ; la route d'approbation attend la fin du reste de l'exécution (jusqu'à 5 minutes).
+- La route d'approbation attend la fin du reste de l'exécution (jusqu'à 5 minutes).
 - Les sorties d'étapes ne sont gardées qu'en aperçu (~4 Ko) : l'aperçu en direct l'indique mais ne remplace pas une exécution.
 - Aucune des preuves ci-dessus n'a utilisé de vrai service ni de vrai modèle.

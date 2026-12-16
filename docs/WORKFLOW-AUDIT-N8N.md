@@ -116,7 +116,7 @@ Sources et fiabilité : le catalogue n8n vient de ma connaissance du produit, re
 ## 8. Validation humaine (là où SKLUBOT est devant)
 
 Approbation par écriture, liée à l'action exacte, à usage unique, avec expiration 24 h, plafond de 20 en attente, état « incertain » honnête, masquage. n8n a « envoyer et attendre » ; il n'a pas ce niveau de garantie par défaut.
-Après approbation de toutes les écritures d'un bloc, le reste du graphe reprend avec la réponse du service (refus, échec, résultat incertain, expiration ou remplacement par une exécution plus récente arrêtent l'exécution, sans rejeu). La reprise n'est pas encore testée avec un redémarrage du serveur entre-temps.
+Après approbation de toutes les écritures d'un bloc, le reste du graphe reprend avec la réponse du service (refus, échec, résultat incertain, expiration ou remplacement par une exécution plus récente arrêtent l'exécution, sans rejeu)..
 
 ## 9. Ce qui pourrait ne pas fonctionner (risques classés)
 
