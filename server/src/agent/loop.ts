@@ -1,3 +1,4 @@
+import { permittedRemote, scopeWorkshopTurn, workshopAppsAllowed, workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
 import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
 export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
@@ -30,7 +31,8 @@ import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
-import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
+import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
+import { effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
@@ -91,6 +93,7 @@ setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
 interface PausedTurn {
+  workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
   system: string;
   methodBrief?: string;
@@ -129,6 +132,7 @@ interface PausedTurn {
 export interface RemoteTool { connectorId: string; connectorName: string; remoteName: string; readOnly: boolean; destructive?: boolean; command?: boolean; native?: { accountId: string; risk: Risk; label: string } }
 
 export interface Turn {
+  workshop?: WorkshopScope;
   cpuCommand?: ToolUseBlock;
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
@@ -425,16 +429,19 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const modelRef = bot.model || defaultModelRef();
   let nativeSearch = false;
   try { nativeSearch = resolveModel(modelRef, user.id).provider.id === "anthropic"; } catch { /* no provider yet: the turn will say so */ }
-  const appsOff = bot.disabledTools.includes("apps");
+  const scope = trigger?.workshop;
+  const appsOff = scope ? !scope.connectorId || !workshopAppsAllowed(bot) : bot.disabledTools.includes("apps");
   // App tools: the account's connectors, and this bot's own local tool servers (started on its computer when needed).
-  const remoteTools = appsOff ? [] : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
+  const remoteTools = appsOff ? [] : scope
+    ? (await connectors.toolsFor(user.id).catch(() => [])).filter(tool => permittedRemote(scope, tool))
+    : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
   // Built-in app accounts (Gmail, Outlook, Slack…): one set of tools per signed-in account.
-  const nativeTools = appsOff ? [] : nativeToolsFor(user.id).map((t) => ({ spec: t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
-  const nativeAll = appsOff ? [] : nativeAccounts.list(user.id); await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
+  const nativeTools = appsOff || scope ? [] : nativeToolsFor(user.id).map((t) => ({ spec: t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
+  const nativeAll = appsOff || scope ? [] : nativeAccounts.list(user.id); await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
   // A subscription tool has its own shell, file and web tools; ours would only duplicate them.
   // Videos go through the user's Higgsfield app when it is connected (and apps are on for this bot), else a video API.
   const video = bot.disabledTools.includes("video") ? null : bot.disabledTools.includes("apps") ? (videoService() ? "api" : null) : videoRoute(user.id);
-  const builtins = builtinTools({ owner: bot.userId, nativeSearch: nativeSearch || forEngine, modelSearch: !!nativeRoute({ model: modelRef, userId: user.id }), disabled: bot.disabledTools, video }).filter((t) => !forEngine || !["shell_run", "web_fetch", "search_web", "job_output", "job_stop", "job_list"].includes(t.spec.name))
+  const builtins = builtinTools({ owner: bot.userId, nativeSearch: nativeSearch || forEngine, modelSearch: !!nativeRoute({ model: modelRef, userId: user.id }), disabled: effectiveDisabledGroups({ disabledTools: bot.disabledTools, permissionPreset: bot.character.permissionPreset }), video }).filter((t) => !forEngine || !["shell_run", "web_fetch", "search_web", "job_output", "job_stop", "job_list"].includes(t.spec.name))
     // The user's own computers: only for users who linked one with Sklubot Relais.
     .filter((t) => t.group !== "mycomputer" || relayDevices.count(user.id) > 0)
     // Phones only (protocol 1.2): no commands, shared files or windows to offer.
@@ -575,7 +582,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     const objective = goalCommand(trigger.text);
     if (objective) { try { createGoal(bot, { objective, thread: 0, origin: "routine", spendKey: trigger.runId ? scopeKey.routine(trigger.runId) : undefined, tainted: !!trigger.tainted }); goalCreated = true; } catch (err) { console.error("[goal]", (err as Error).message); } }
   }
-  const activeGoal = trigger.kind !== "resume" ? goals.activeFor(bot, thread) : null;
+  const activeGoal = !trigger.workshop && trigger.kind !== "resume" ? goals.activeFor(bot, thread) : null;
   const goalRound: GoalRecord | null = activeGoal && !trigger.continuation ? startRound(activeGoal) : activeGoal;
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
     ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
@@ -585,7 +592,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   const turnSince = Date.now(); let turnOk = false; // failures.ts: the turn's start; whether it went through (settles incidents)
   const controller = new AbortController();
   controllers.set(botId, controller);
-  if ((trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.origin : originOf(trigger)) === "user") ownTurns.add(botId); else ownTurns.delete(botId);
+  const workshop = trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.workshop : trigger.workshop;
+  if (!workshop && (trigger.kind === "resume" ? paused.get<PausedTurn>(botId)?.origin : originOf(trigger)) === "user") ownTurns.add(botId); else ownTurns.delete(botId);
   setLive(user.id, botId, { running: true, activity: { kind: "thinking", since: Date.now() }, awaiting: null, startedAt: Date.now(), thread, steps: 0, caption: null });
   let turn: Turn | null = null;
   let failed = "";
@@ -621,15 +629,20 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     }
     if (trigger.kind === "resume") {
       if (!held) return;
-      turn = await newTurn(bot, user, held.depth, controller.signal);
+      turn = await newTurn(bot, user, held.depth, controller.signal, false, held.workshop ? { ...trigger, workshop:held.workshop } : undefined);
       // The paused request must be continued with exactly the prompt and tools it started with.
       turn.methodBrief = held.methodBrief; turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
+      if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
     } else {
+      if (workshop && (isEngineRef(bot.model) || !currentWorkshopVersion(bot,workshop) || (workshop.connectorId && !workshopAppsAllowed(bot)))) {
+        rows.append(bot,{kind:"notice",tone:"warn",text:tr(user.locale, "The workshop changed before the request could run. Reopen the preview.")},thread);
+        return;
+      }
       if (isEngineRef(bot.model)) {
         const depth = trigger.kind === "bot" ? trigger.depth : trigger.kind === "system" ? trigger.depth ?? 0 : 0;
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
@@ -712,6 +725,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.thread = thread;
       if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
       turn.tainted = startsTainted(trigger);
+      if (workshop) scopeWorkshopTurn(turn, workshop);
       turn.autoContinue = trigger.kind === "routine";
       turn.origin = originOf(trigger);
       if (trigger.kind === "user" && trigger.channel) turn.channel = trigger.channel;
@@ -776,7 +790,9 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     // Wave 8: a computer that could not start or work because its disk is full gets a disk check (and maybe a card).
     if (!stopped) noteDiskTrouble(bot, String((err as Error)?.message ?? err));
     if (bots.byId(botId)) {
-      if (timedOut) {
+      if (workshop && !isHostedStop(err) && !isPlanLimit(err)) {
+        rows.append(bot, workshopStopped(user.locale), thread);
+      } else if (timedOut) {
         // L72 (timeoutresume.ts): carried on by itself while it makes progress (routine, task, « Continuer seul »); else the
         // notice with Continue — never a dead end: what the tool did is kept (and its session, resumed next turn).
         const carryOn = () => enqueue(botId, { kind: "system", text: TIMEOUT_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey });
@@ -959,7 +975,7 @@ async function modelLoop(turn: Turn) {
     const key = turn.spendKey ?? activeScope(bot.id);
     const over = key && !carry ? overCheckpoint(bot, key) : null;
     if (over && key) {
-      raiseCheckpoint(bot, key, over, { thread: turn.thread, tainted: turn.tainted, origin: turn.origin });
+      raiseCheckpoint(bot, key, over, { thread: turn.thread, tainted: turn.tainted, origin: turn.workshop ? "workshop" : turn.origin });
       tell({ type: "waiting", bot, text: tr(loc, "Spend checkpoint: {spent} $ spent on this work. Continue?", { spent: over.spent.toFixed(2) }) });
       return;
     }
@@ -975,7 +991,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1153,7 +1169,8 @@ async function modelLoop(turn: Turn) {
       const w = turn.loopStop;
       const why = tr(loc, w.kind === "fail" ? "the tool {tool} failed {n} times in a row" : "the tool {tool} returned exactly the same result {n} times in a row", { tool: w.tool, n: w.count });
       rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "I stopped because I was going round in circles: {why}. Tell me how you would like me to go on.", { why }) });
-      handleFailure({ bot, trigger: { kind: "system", text: "" }, thread: turn.thread, since: Date.now(), loopStop: w, text: why, origin: turn.origin, tainted: turn.tainted }); // + a card with remedies (failures.ts)
+      if (turn.workshop) rows.append(bot, workshopStopped(loc), turn.thread);
+      else handleFailure({ bot, trigger: { kind: "system", text: "" }, thread: turn.thread, since: Date.now(), loopStop: w, text: why, origin: turn.origin, tainted: turn.tainted }); // + a card with remedies (failures.ts)
       audit(turn.user.id, "system", `${bot.name}: stopped by the loop guard (${loopStopText(w)})`, bot.id);
       return;
     }
@@ -1168,6 +1185,7 @@ async function modelLoop(turn: Turn) {
  * "Continue" button that resumes with everything done so far (the history is kept).
  */
 function stepLimitReached(turn: Turn) {
+  if (turn.workshop) return void rows.append(turn.bot, workshopStopped(turn.user.locale), turn.thread);
   const { bot } = turn;
   const loc = turn.user.locale;
   // Goal mode: the round simply ends here; the next one starts on its own (goals.ts).
@@ -1196,7 +1214,7 @@ const CAP_CONTINUE_TEXT = "Your last turn was stopped at a usage cap the user se
 /** A turn stopped at a usage cap: its continuation is set aside on the cap's card (or, if that card was answered, logged). */
 function stopAtCap(turn: Turn, s: CapStateView) {
   const { bot } = turn;
-  const held = { botId: bot.id, trigger: { kind: "system", text: CAP_CONTINUE_TEXT, thread: turn.thread || undefined, tainted: turn.tainted || undefined, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey } };
+  const held = { botId: bot.id, trigger: { kind: "system", workshop: turn.workshop, text: CAP_CONTINUE_TEXT, thread: turn.thread || undefined, tainted: turn.tainted || undefined, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey } };
   rows.append(bot, { kind: "notice", tone: "warn", text: skipText(bot.userId, s, "stopped") });
   if (turnAttended(bot.id)) capCard(bot.userId, s, bot, { held, force: true });
   else noteSkip(bot, s, `a turn of ${bot.name} (stopped before its next step)`, held);
@@ -1343,7 +1361,16 @@ function setStep(turn: Turn, st: PausedTurn, call: ToolUseBlock, status: "runnin
 
 export const DECLINED = "The user did not allow this. Do not try it again or look for a way around it — do the job another way, or say what could not be done.";
 
+function currentWorkshopVersion(bot:BotRecord,scope:WorkshopScope) {
+  return !!q.get(`SELECT 1 FROM page_versions v JOIN pages p ON p.bot_id=v.bot_id AND p.path=v.path
+    WHERE v.id=? AND p.user_id=? AND p.bot_id=? AND p.path LIKE 'artifacts/%'
+      AND v.id=(SELECT max(id) FROM page_versions WHERE bot_id=p.bot_id AND path=p.path)`,scope.version,bot.userId,bot.id);
+}
+
 export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput> {
+  if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
+      !currentWorkshopVersion(turn.bot,turn.workshop) || !workshopAppsAllowed(bots.byId(turn.bot.id))))
+    return {content:"The preview has no permission to use this tool. No action was performed.",isError:true};
   // The tool may have waited on a user approval since authorization. Reapply the
   // monitoring allowlist at execution, including the resumed-approval path.
   if(missionModeForSpend(turn.spendKey)==="monitor"&&!MONITOR_TOOLS.has(raw.name)&&turn.remote.get(raw.name)?.native?.risk!=="read")
@@ -1438,7 +1465,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
-      st.tainted = turn.tainted;
+      st.tainted = turn.tainted; st.workshop = turn.workshop;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
       st.thread = turn.thread;
@@ -1865,7 +1892,7 @@ export function decideApproval(userId: string, approvalId: string, decision: "al
   rows.updateCard(bot, approval.generation, approval.seq, (c) => (c.type === "approval" ? { ...c, status } : c));
   const waiting = waiters.get(approvalId);
   if (waiting) waiting(status);
-  else enqueue(bot.id, parkedResume(approvalId, status) ?? { kind: "resume", ...(held?.thread ? { thread: held.thread } : {}) });
+  else enqueue(bot.id, parkedResume(approvalId, status) ?? { kind: "resume", workshop: held?.workshop, ...(held?.thread ? { thread: held.thread } : {}) });
   return true;
 }
 

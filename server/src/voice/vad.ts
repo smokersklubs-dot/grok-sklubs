@@ -40,6 +40,7 @@ export class Vad {
   }
   get frameSamples() { return Math.round((this.o.sampleRate * this.o.frameMs) / 1000); }
   get isSpeaking() { return this.speaking; }
+  get trailingSilenceMs() { return this.silentRun * this.o.frameMs; }
   get noiseFloor() { return this.floor; }
   /** How long the user must speak before it counts (raised while the bot talks: barge-in sensitivity). */
   setStartMs(ms: number) { this.startMs = Math.max(this.o.frameMs, ms); }

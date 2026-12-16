@@ -115,6 +115,10 @@ test("clone create/delete round-trip and studio take with a Pocket voice", async
   form.set("audio", new File([Buffer.from("RIFFfake-audio-bytes")], "voice.wav", { type: "audio/wav" }));
   form.set("name", "Ma voix");
   form.set("language", "fr");
+  const refused = await call("POST", "/voice/pocket/clones", owner, undefined, form);
+  assert.equal(refused.status, 400, "no clone without the consent attestation");
+  assert.ok(!seen.some((s) => s.url === "/v1/voices/clone"), "nothing reached the engine without consent");
+  form.set("consent", "true");
   const created = await call("POST", "/voice/pocket/clones", owner, undefined, form);
   assert.equal(created.status, 200, created.text);
   assert.equal(created.json.voiceId, "clone:0123456789abcdef");
@@ -122,8 +126,12 @@ test("clone create/delete round-trip and studio take with a Pocket voice", async
   assert.ok(post.body.includes("RIFFfake-audio-bytes"));
   assert.ok(post.body.toString().includes(ownerTag));
 
+  const pick = await call("PUT", `/bots/${bot.id}/voice/choice`, owner, { provider: "pocket", voiceId: "clone:0123456789abcdef", name: "Ma voix" });
+  assert.equal(pick.status, 200, pick.text);
   const removed = await call("DELETE", "/voice/pocket/clones/0123456789abcdef", owner);
   assert.equal(removed.status, 200, removed.text);
+  assert.equal(removed.json.clearedBotChoices, 1, "the bot that spoke with the deleted clone is released");
+  assert.equal((await call("GET", `/bots/${bot.id}/voice/choice`, owner)).json.choice, null);
 
   const take = await call("POST", `/bots/${bot.id}/voice/studio-take`, owner, { text: "Bonjour le studio", voice: "fr:estelle", provider: "pocket" });
   assert.equal(take.status, 200, take.text);
@@ -152,4 +160,15 @@ test("guards: strangers see no owner clone, anonymous 401, bad ids refused", asy
   assert.equal((await call("GET", "/voice/pocket/voices", null)).status, 401);
   assert.equal((await call("PUT", `/bots/${bot.id}/voice/choice`, stranger, { provider: "pocket", voiceId: "fr:estelle" })).status, 404);
   assert.equal((await call("DELETE", "/voice/pocket/clones/not-a-clone", owner)).status, 404);
+});
+
+// Last: it deletes the owner's account. App Store / Google Play: the account's voice clones go with it, nobody else's.
+test("account deletion removes the account's own clones from the engine, and only those", async () => {
+  seen.length = 0;
+  const gone = await call("DELETE", "/account", owner, { password: "password123" });
+  assert.equal(gone.status, 200, gone.text);
+  const deletes = seen.filter((s) => s.method === "DELETE");
+  assert.ok(deletes.some((s) => s.url.startsWith("/v1/voices/clone/aaaaaaaaaaaaaaaa?") && s.url.includes(`owner=${encodeURIComponent(ownerTag)}`)), "the owner's clone is deleted");
+  assert.ok(!deletes.some((s) => s.url.includes("bbbbbbbbbbbbbbbb")), "another account's clone is left alone");
+  assert.equal(users.byId(owner.id), null, "the account itself is gone");
 });

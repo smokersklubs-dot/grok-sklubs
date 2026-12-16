@@ -4,7 +4,7 @@ import { useT, type Key } from "../i18n";
 import { setSoundsEnabled, soundsEnabled } from "../lib/sounds";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
-import { ErrorNote, Toggle, useEscape } from "./ui";
+import { ErrorNote, Toggle, useEscape, useFocusReturn } from "./ui";
 import "./Comfort7.css";
 
 /** Server notifyrules.ts BellItem. */
@@ -33,7 +33,9 @@ export function NotifyBell() {
   };
   // Prod audit P5: the panel closes on Escape, on a click outside it and when the page changes (it never stays over a dialog).
   const wrap = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEscape(() => setOpen(false), open);
+  useFocusReturn(open, trigger);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (wrap.current && e.target instanceof Node && !wrap.current.contains(e.target)) setOpen(false); };
@@ -44,7 +46,7 @@ export function NotifyBell() {
   const go = (i: BellItem) => { if (i.botId && useStore.getState().bots[i.botId]) { useStore.getState().selectBot(i.botId); setOpen(false); } };
   return (
     <span className="menu-wrap" ref={wrap}>
-      <button type="button" className={`icon-btn notify-bell${open ? " is-active" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => void toggle()}
+      <button ref={trigger} type="button" className={`icon-btn notify-bell${open ? " is-active" : ""}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => void toggle()}
         aria-label={unread ? t("c7.bell.unread", { n: unread }) : t("c7.bell.title")} title={t("c7.bell.title")}>
         <Icon name="bell" size={18} />
         {unread > 0 && <span className="notify-bell-dot" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}

@@ -27,10 +27,10 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def open_png(path):
+def open_png(path, size=SIZE):
     with Image.open(path) as image:
-        if image.format != 'PNG' or image.size != SIZE:
-            raise ValueError(f'Expected PNG {SIZE}, got {image.format} {image.size}')
+        if image.format != 'PNG' or image.size != tuple(size):
+            raise ValueError(f'Expected PNG {tuple(size)}, got {image.format} {image.size}')
         rgba = image.convert('RGBA')
         if rgba.getchannel('A').getextrema() != (255, 255):
             raise ValueError('Screenshot must be opaque')
@@ -63,6 +63,9 @@ def main():
     p.add_argument('--candidate-dir', type=Path, required=True)
     p.add_argument('--output-dir', type=Path, required=True)
     p.add_argument('--commit', required=True, help='Actual candidate Git revision')
+    p.add_argument('--manifest', type=Path, help='Reference manifest (Social Studio pack): per-reference SHA-256 and size '
+                   'replace the six historical Pixel Close references. Same strict policy: no resize, masks or tolerance.')
+    p.add_argument('--only', nargs='*', help='With --manifest: compare only these reference names (e.g. SS01.png)')
     args = p.parse_args()
     if args.reference_dir.resolve() == args.candidate_dir.resolve():
         p.error('reference and candidate directories must differ')
@@ -70,23 +73,29 @@ def main():
         if args.output_dir.resolve().is_relative_to(source.resolve()):
             p.error('output must be outside source directories')
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    references = {name: (expected, SIZE) for name, expected in REFERENCES.items()}
+    if args.manifest:
+        # Social Studio pack (docs/product/social-studio-references/manifest.json): each reference carries its own size.
+        entries = json.loads(args.manifest.read_text(encoding='utf-8'))
+        references = {e['name']: (e['sha256'], (e['width'], e['height'])) for e in entries
+                      if not args.only or e['name'] in args.only}
     records = []
-    for name, expected in REFERENCES.items():
+    for name, (expected, size) in references.items():
         reference, candidate = args.reference_dir / name, args.candidate_dir / name
         out = args.output_dir / Path(name).stem
         out.mkdir(exist_ok=True)
-        row = {'screen': name, 'expected_reference_sha256': expected}
+        row = {'screen': name, 'expected_reference_sha256': expected, 'expected_size': list(size)}
         try:
             row['reference_sha256'] = sha256(reference)
             if row['reference_sha256'] != expected:
                 raise ValueError('Reference hash mismatch: never replace owner baseline')
             row['candidate_sha256'] = sha256(candidate)
-            row.update(compare(open_png(reference), open_png(candidate), out))
+            row.update(compare(open_png(reference, size), open_png(candidate, size), out))
         except (OSError, ValueError) as exc:
             row.update(status='blocked', error=str(exc))
         records.append(row)
     success = all(row['status'] == 'identical_pixels' for row in records)
-    report = {'commit': args.commit, 'policy': 'strict_raw_no_masks_no_resize',
+    report = {'commit': args.commit, 'reference_set': 'social-studio-manifest' if args.manifest else 'pixel-close-six', 'policy': 'strict_raw_no_masks_no_resize',
               'pixel_comparison_passed': success, 'functional_qualification': 'not_checked',
               'capture_provenance': 'not_checked', 'screens': records}
     (args.output_dir / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

@@ -285,10 +285,10 @@ function MainApp() {
     const token = url.searchParams.get("artifact");
     if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return;
     let active = true;
-    api<{botId:string;title:string}>("GET", "/pages/"+token+"/versions").then(project=>{
+    api<{botId:string;title:string;token?:string}>("GET", "/pages/"+token+"/versions").then(project=>{
       if (!active) return;
       s.selectBot(project.botId);
-      s.showArtifact({token,title:project.title,botId:project.botId});
+      s.showArtifact({token:project.token ?? token,title:project.title,botId:project.botId});
       url.searchParams.delete("artifact");
       history.replaceState(history.state, "", url);
     }, e=>{if(active)s.showToast(errText(e));});

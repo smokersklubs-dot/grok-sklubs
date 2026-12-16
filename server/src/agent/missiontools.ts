@@ -244,7 +244,7 @@ export const missionTools: BuiltinTool[] = [
           return err(`That creation changed since your base version. Latest version: ${latest?.id ?? "none"} (n=${latest?.n ?? 0})${latest?.summary ? ` — ${latest.summary}` : ""}. Save again with baseVersionId set to that id.`);
         }
         recordEvent("creation", r.version.creation_id, r.creation.rev, actorBot(c), "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
-        return { content: JSON.stringify({ creation: creationSummary(r.creation), version: versionOut(r.creation, r.version) }), summary: clip(`${r.creation.title} · v${r.version.n}`, 60) };
+        return { content: JSON.stringify({ creation: creationSummary(r.creation, c.user.id), version: versionOut(r.creation, r.version, c.user.id) }), summary: clip(`${r.creation.title} · v${r.version.n}`, 60) };
       } catch (e) {
         return err((e as Error).message);
       }
@@ -304,7 +304,7 @@ export const missionTools: BuiltinTool[] = [
         } else if (patchFields.length) {
           recordEvent("creation", row.id, row.rev, actorBot(c), "updated", row.title, {}, creationReaders(row));
         }
-        return { content: JSON.stringify(creationSummary(row)), summary: clip(row.title, 60) };
+        return { content: JSON.stringify(creationSummary(row, c.user.id)), summary: clip(row.title, 60) };
       } catch (e) {
         return err((e as Error).message);
       }

@@ -315,3 +315,42 @@ test("first run: a template within the plan's room, careful bots, first one rena
   assert.equal((await call("POST", "/onboarding/skip", { cookie: other.cookie })).status, 200);
   assert.equal((await call("GET", "/me", { cookie: other.cookie })).json.user.onboarding, undefined);
 });
+
+test("anti-robot on every public e-mail entry: forgot password and the e-mail link fail closed (no token, refused, Siteverify down) and send nothing", async () => {
+  const resets = (email: string) => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?", users.byEmail(email)!.id)!.n;
+  const links = (email: string) => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM sign_in_links WHERE user_id = ?", users.byEmail(email)!.id)!.n;
+  const accounts = ["owner@example.test", "carol@example.org", "other@example.org"];
+  const before = accounts.map((e) => [resets(e), links(e)]);
+  // Forgot password: the token is required for every address on an open server with Turnstile.
+  let r = await call("POST", "/auth/password/forgot", { body: { email: "owner@example.test", locale: "en" } });
+  assert.equal(r.status, 400, r.text); assert.equal(r.json.code, "turnstile");
+  answer = { success: false, "error-codes": ["invalid-input-response"] };
+  r = await call("POST", "/auth/password/forgot", { body: { email: "carol@example.org", turnstileToken: "bad" } });
+  assert.equal(r.status, 403, r.text); assert.equal(r.json.code, "turnstile");
+  answer = "down";
+  r = await call("POST", "/auth/password/forgot", { body: { email: "other@example.org", turnstileToken: "tok" } });
+  assert.equal(r.status, 403, "fail closed"); assert.equal(r.json.code, "turnstile");
+  // The e-mail link: same checks (no token, Siteverify down).
+  answer = { success: true, hostname: "sklubot.example", action: "signup" };
+  r = await call("POST", "/auth/email-link", { body: { email: "carol@example.org" } });
+  assert.equal(r.status, 400, r.text); assert.equal(r.json.code, "turnstile");
+  answer = "down";
+  r = await call("POST", "/auth/email-link", { body: { email: "other@example.org", turnstileToken: "tok" } });
+  assert.equal(r.status, 403, "fail closed"); assert.equal(r.json.code, "turnstile");
+  assert.deepEqual(accounts.map((e) => [resets(e), links(e)]), before, "nothing issued while the check failed");
+  // A good token: the same answer for an account and an unknown address; only the account gets a reset link.
+  answer = { success: true, hostname: "sklubot.example", action: "signup" };
+  const n = verified.length;
+  r = await call("POST", "/auth/password/forgot", { body: { email: "owner@example.test", turnstileToken: "good" } });
+  assert.equal(r.status, 200, r.text); assert.deepEqual(r.json, { ok: true });
+  const unknown = await call("POST", "/auth/password/forgot", { body: { email: "nobody-here@example.org", turnstileToken: "good" } });
+  assert.equal(unknown.status, 200); assert.deepEqual(unknown.json, { ok: true });
+  assert.equal(verified.length, n + 2, "each request checked once with Siteverify");
+  assert.equal(resets("owner@example.test"), 1);
+  // Per-address rate limit on forgot password still applies (3 per quarter hour), before Siteverify is called.
+  await call("POST", "/auth/password/forgot", { body: { email: "owner@example.test", turnstileToken: "good" } });
+  const m = verified.length;
+  r = await call("POST", "/auth/password/forgot", { body: { email: "owner@example.test", turnstileToken: "good" } });
+  assert.equal(r.status, 403, r.text); assert.match(r.json.error, /Too many attempts|Trop de tentatives/);
+  assert.equal(verified.length, m, "a throttled request does not spend a Siteverify call");
+});

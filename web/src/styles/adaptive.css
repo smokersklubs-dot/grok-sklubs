@@ -7,8 +7,9 @@
 .chat-head-right > * { flex-shrink: 0; }
 .chat-head-right { max-width: 100%; }
 @media (min-width: 721px) {
-  .main.chat .chat-head { grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); }
-  .main.chat .chat-head-center { max-width: min(38vw, 360px); }
+  /* Pixel Close V1 (mockups-claude-design/07-conversations.png): the agent's name at the left of the header. */
+  .main.chat .chat-head { grid-template-columns: 0 minmax(0, 1fr) auto; gap: 4px; }
+  .main.chat .chat-head-center { justify-self: start; max-width: min(60%, 420px); }
   .shell { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .shell > .sidebar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .shell > .details { padding-bottom: max(12px, env(safe-area-inset-bottom)); }

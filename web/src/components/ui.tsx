@@ -82,6 +82,21 @@ export function useDialogFocus(ref: { current: HTMLElement | null }): void {
   }, [ref]);
 }
 
+/**
+ * A non-modal panel opened by a button (bell, task lanes): when it closes while the focus was inside it (Escape, its
+ * own close button), the focus goes back to that button instead of being lost on the page.
+ */
+export function useFocusReturn(open: boolean, trigger: { current: HTMLElement | null }): void {
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      const active = document.activeElement;
+      const button = trigger.current;
+      if ((!active || active === document.body) && button?.isConnected) button.focus({ preventScroll: true });
+    };
+  }, [open, trigger]);
+}
+
 /* ---------- Modal ---------- */
 
 export function Modal({

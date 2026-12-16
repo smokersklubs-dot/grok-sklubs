@@ -100,6 +100,7 @@ class Relay {
   deviceId = "";
   token = "";
   session: { id: string; name: string } | null = null;
+  sid = ""; // the id of the session in progress: a real relay sends it back in session.ended (RelayCore.kt)
   n = 0;
   constructor(private readonly handover = false) {}
   async open(auth: { deviceId: string; token: string } | null) {
@@ -113,7 +114,7 @@ class Relay {
   }
   send(m: unknown) { this.ws.send(JSON.stringify(m)); }
   event(name: string, data: Record<string, unknown> = {}) { this.send({ type: "event", name, ts: new Date().toISOString(), ...data }); }
-  end(reason = "bot", extra: Record<string, unknown> = {}) { const s = this.session; this.session = null; if (s) this.event("session.ended", { bot: s, reason, sessionId: "s", ...extra }); }
+  end(reason = "bot", extra: Record<string, unknown> = {}) { const s = this.session; this.session = null; if (s) this.event("session.ended", { bot: s, reason, sessionId: this.sid, ...extra }); }
   private onMessage(m: any) {
     this.msgs.push(m);
     if (m.type === "pair.code") this.code = m.code;
@@ -130,11 +131,13 @@ class Relay {
         const from = this.session;
         this.end("handover", { to: bot });
         this.session = bot;
-        this.event("session.started", { bot, grant: "account", sessionId: `s${++this.n}`, from });
+        this.sid = `s${++this.n}`;
+        this.event("session.started", { bot, grant: "account", sessionId: this.sid, from });
         return ok({ sessionId: `s${this.n}`, grant: "account", from });
       }
       this.session = bot;
-      this.event("session.started", { bot, grant: "once", sessionId: `s${++this.n}` });
+      this.sid = `s${++this.n}`;
+      this.event("session.started", { bot, grant: "once", sessionId: this.sid });
       return ok({ sessionId: `s${this.n}`, grant: "once" });
     }
     if (m.op === "session.end") { if (this.session?.id === bot.id) this.end("bot"); return ok(); }

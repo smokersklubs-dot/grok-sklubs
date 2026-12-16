@@ -264,3 +264,11 @@
 .wf-cond-targets > * { flex: 1 1 200px; }
 .wf-cond-case { display: grid; gap: var(--sp-4); padding: var(--sp-5); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); border-left: 3px solid var(--highlight); }
 .wf-cond-case h5 { margin: 0; font: 600 var(--fs-ui)/1.2 var(--font); } .wf-cond-case h5 small { font-weight: 400; color: var(--text-3); }
+
+/* Pixel Close V1: same title position and side margin as the mockup pages (dest-head: 22 px top, --gutter on the sides). */
+@media (min-width: 551px) { .wf-studio { padding: 22px var(--gutter) var(--sp-10); } .wf-header { margin-bottom: var(--sp-6); } }
+/* Pixel Close V1 (mockups-claude-design/10-automatisations.png): the editor's actions as a compact row beside its title. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .wf-editor-head .wf-actions { gap: var(--sp-2); }
+  .wf-editor-head .wf-actions .btn { min-height: 32px; padding-inline: 10px; font-size: 13px; }
+}

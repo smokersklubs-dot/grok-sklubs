@@ -4,6 +4,24 @@ import type { Context, Hono } from "hono";
 import { audit, bots, clip, type BotRecord, type UserRecord } from "../store.js";
 import type { BotVoiceChoice } from "../shared.js";
 import { botVoices, validBotVoice } from "./botvoice.js";
+
+/**
+ * Account deletion (routes.ts removeAccountData): the account's voice clones (biometric data) are deleted with it on
+ * both internal engines, as App Store and Google Play require. An engine that cannot be reached is reported, not
+ * allowed to block the deletion of the account itself. Returns how many clones were deleted.
+ */
+export async function removeVoiceClones(userId: string): Promise<number> {
+  const owner = omniOwnerTag(userId);
+  const own = (vs: { id: string; kind: string; owner: string }[]) => vs.filter((v) => v.kind === "clone" && v.owner === owner).map((v) => v.id.replace(/^clone:/, ""));
+  let removed = 0;
+  const p = pocketEndpoint(userId);
+  if (p) try { for (const id of own(await pocketVoices(p))) { await pocketDeleteClone(p, id, owner); removed++; } } catch (x) { console.warn(`[voice] account deletion: Pocket TTS clones not all removed: ${clip((x as Error).message, 200)}`); }
+  const o = omnivoiceEndpoint(userId);
+  if (o) try { for (const id of own(await omnivoiceVoices(o))) { await omnivoiceDeleteClone(o, id, owner); removed++; } } catch (x) { console.warn(`[voice] account deletion: OmniVoice clones not all removed: ${clip((x as Error).message, 200)}`); }
+  return removed;
+}
+
+const CLONE_CONSENT = "Confirm that this is your own voice, or that the person gave you their written consent to clone it.";
 import { FishError, fishCheckKey, fishVoice, fishVoices, validVoiceId } from "./fish.js";
 import { ELEVEN_HINTS, ElevenError, elevenVoices } from "./elevenlabs.js";
 import { localize } from "../lang/index.js";
@@ -64,6 +82,7 @@ const VOICE_FR: Record<string, string> = {
   "OmniVoice is not available on this server.": "OmniVoice n'est pas disponible sur ce serveur.",
   "Send a reference audio file.": "Envoyez un fichier audio de référence.",
   "That clone does not exist.": "Ce clone n'existe pas.",
+  "Confirm that this is your own voice, or that the person gave you their written consent to clone it.": "Confirme que c'est ta propre voix, ou que la personne t'a donné son accord écrit pour la cloner.",
   "This is not a Pocket TTS voice.": "Ce n'est pas une voix Pocket TTS.",
   "Pocket TTS is not set up on this server.": "Pocket TTS n'est pas installé sur ce serveur.",
   "Pocket TTS is not available on this server.": "Pocket TTS n'est pas disponible sur ce serveur.",
@@ -183,6 +202,8 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (!file.size) return err(c, 400, "That file is empty.");
     if (file.size > 25 * 1024 * 1024) return err(c, 400, "Reference audio is too large (25 MB at most).");
     const name = clip(String(form?.get("name") ?? ""), 120) || "Clone";
+    // Store rules (App Store / Google Play) and L30: no copy of a voice without the person's consent, attested here.
+    if (form?.get("consent") !== "true") return err(c, 400, CLONE_CONSENT);
     const text = clip(String(form?.get("text") ?? ""), 2000);
     try {
       const clone = await omnivoiceCreateClone(e, { audio: Buffer.from(await file.arrayBuffer()), filename: file.name || "ref.wav", name, owner: omniOwnerTag(user.id), text });
@@ -199,8 +220,9 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (!e || !/^[a-f0-9]{16}$/.test(id)) return err(c, 404, "That clone does not exist.");
     try {
       await omnivoiceDeleteClone(e, id, omniOwnerTag(user.id));
+      const clearedBotChoices = botVoices.forgetClone(user.id, "omnivoice", `clone:${id}`);
       audit(user.id, "account", `OmniVoice clone removed: ${id}`);
-      return c.json({ removed: true });
+      return c.json({ removed: true, clearedBotChoices });
     } catch (x) {
       const msg = (x as Error).message;
       if (msg.includes("403") || msg.includes("404")) return err(c, 404, "That clone does not exist.");
@@ -230,6 +252,8 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (!file.size) return err(c, 400, "That file is empty.");
     if (file.size > 25 * 1024 * 1024) return err(c, 400, "Reference audio is too large (25 MB at most).");
     const name = clip(String(form?.get("name") ?? ""), 120) || "Clone";
+    // Store rules (App Store / Google Play) and L30: no copy of a voice without the person's consent, attested here.
+    if (form?.get("consent") !== "true") return err(c, 400, CLONE_CONSENT);
     const language = clip(String(form?.get("language") ?? ""), 8) || user.locale.slice(0, 2) || "fr";
     try {
       const clone = await pocketCreateClone(e, { audio: Buffer.from(await file.arrayBuffer()), filename: file.name || "ref.wav", name, owner: omniOwnerTag(user.id), language });
@@ -245,8 +269,9 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (!e || !/^[a-f0-9]{16}$/.test(id)) return err(c, 404, "That clone does not exist.");
     try {
       await pocketDeleteClone(e, id, omniOwnerTag(user.id));
+      const clearedBotChoices = botVoices.forgetClone(user.id, "pocket", `clone:${id}`);
       audit(user.id, "account", `Pocket TTS clone removed: ${id}`);
-      return c.json({ removed: true });
+      return c.json({ removed: true, clearedBotChoices });
     } catch (x) {
       const msg = (x as Error).message;
       if (msg.includes("403") || msg.includes("404")) return err(c, 404, "That clone does not exist.");

@@ -1,4 +1,8 @@
+import { exportWork } from "./accountpurge.js"; import { removeAccountData } from "./account-removal.js";
+import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
+import { isEngineRef } from "./agent/engine.js";
 import { registerAppsRoutes } from "./appsroutes.js";
+import { registerKpiHistoryRoutes } from "./kpihistory.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
 import { registerMissionBoardRoutes } from "./mission-board-routes.js";
 import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResponse, refusalText, serverErrorText } from "./apierrors.js"; import { GEM_HUNT, gemHuntCreatedText, gemHuntPrompt } from "./gemhunt.js"; import { isGemHuntPrompt } from "./clientshared/gemhunt.js"; import { effectiveDefaultLabel, labelModels, noAnsweringModel } from "./modellabels.js"; import { ComputerDiskFullError } from "./computerguard.js"; import { isLocale } from "./clientshared/locales.js"; import type { Locale } from "./shared.js";
@@ -40,7 +44,7 @@ import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; impo
 import { retireBot } from "./agent/tools.js";
 import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
-import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, removeTeamFolder, removeWorkspace, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
+import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
 import { registerContinuity } from "./continuity.js"; import { registerAvailability } from "./availability.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
@@ -133,7 +137,6 @@ import { registerComputerJobRoutes } from "./computer-job-routes.js";
 import { healthReport } from "./monitor.js";
 import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, isPlanLimit, lentProviderIds, planInviteOpens, signupChoice, subscriptionEnginesFor, suspended, type SignupChoice } from "./hosted.js";
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
-import { assertSubscriptionDeletionSafe } from "./billing/subscriptions.js";
 import { TodayError, todayReport, todaySettings } from "./today.js";
 import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js";
 import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js";
@@ -148,7 +151,7 @@ import { registerPageApi, registerPageSite, revisionTarget } from "./pageroutes.
 import { canWatch as sentinelWatcher } from "./sentinel/view.js";
 import { noteSignal } from "./sentinel/signals.js";
 import { accountFlags, accountOpened, assertEmailSignupPossible, PublicSignupError, emailGateAllows, emailGateBlocks, emailGateBody, publicSignupGate, publicSignupInfo, registerPublicSignupPrivate, registerPublicSignupPublic, setAccountRemover } from "./publicsignup.js";
-import { answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
+import { blockingCap, answerCapCard, amountText, CapError, capName, caps as usageCaps, capsView, cleanCapInput, cm } from "./usagecaps.js";
 
 import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } from "./hardening.js";
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
@@ -379,13 +382,14 @@ api.post("/auth/login", async (c) => {
   const b = await body(c);
   const email = String(b.email ?? "").trim().toLowerCase();
   throttle(`ip:${clientIp(c)}`, 30);
-  throttle(`login:${email}`);
+  // Per address + account: failures from one address never lock the account for its owner elsewhere.
+  throttle(`login:${clientIp(c)}:${email}`);
   const user = users.byEmail(email);
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
   if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  attempts.delete(`login:${email}`);
+  attempts.delete(`login:${clientIp(c)}:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
   audit(user!.id, "account", "Signed in");
@@ -522,6 +526,7 @@ registerContaboPilotRoutes(api, () => process.env, ownerId); registerContaboChat
 registerHostedPrivate(api); registerMissionBoardRoutes(api); registerIntelligenceRoutes(api); registerServerTemplateRoutes(api); registerReviewListRoutes(api); registerTemplatePublishRoutes(api); registerTeamBriefRoutes(api); registerMemberPrefRoutes(api); registerAudienceRoutes(api, ownAgent); // V1-032/033/034 (teambriefroutes.ts), V1-040/045 (memberprefs.ts); V1-062/063 (audiencecheck.ts)
 registerConnectorCatalog(api); registerContinuity(api); registerAvailability(api);
 registerAppsRoutes(api);
+registerKpiHistoryRoutes(api);
 registerGithubActivity(api,throttle);
 registerGithubIssueRoutes(api,throttle);
 registerWorkContext(api); registerFinishRoutes(api); // L161 bot themes, global recap, notes archive (finishroutes.ts)
@@ -867,7 +872,14 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
-  if (typeof b.text === "string" && isCrmCommand(b.text)) {
+  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && workshopAppsAllowed(access.bot) ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
+  if (b.artifactAction !== undefined) {
+    if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:tr(c.get("user").locale, "Check the preview request and connected app access.") },403);
+    if (isEngineRef(access.bot.model)) return c.json({ error:tr(c.get("user").locale, "Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat.") },400);
+    if (blockingCap(access.bot, true)) return c.json({ error:tr(c.get("user").locale, "Usage limit reached.") },429);
+    throttle("atelier:"+c.get("user").id, 12);
+  }
+  if (b.artifactAction === undefined && typeof b.text === "string" && isCrmCommand(b.text)) {
     return c.json({ row: await executePrivateCrmCommand(c, access.bot.id, b.text, () => threadParent(access.bot, b.thread)) });
   }
   if (!access.owner) return memberMessage(c, access, b);
@@ -881,7 +893,7 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
     const target = typeof b.artifact === "string" && revisionTarget(c.get("user").id, bot.id, b.artifact);
     if (!target) return c.json({ error: tr(c.get("user").locale, "Tool not found.") }, 404);
     if (b.artifactVersion !== target.version) return c.json({ error: tr(c.get("user").locale, "This tool has changed. Reopen its latest version.") }, 409);
-    agentText = `${target.instruction}\n\n${text}`;
+    agentText = workshop ? workshopRequest(workshop, text) : `${target.instruction}\n\n${text}`;
   }
   // Only files this bot already holds under uploads/ can be attached; anything else is ignored.
   const attachments = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, MAX_ATTACHMENTS)
@@ -903,8 +915,9 @@ api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, a
   if (objective !== null && bot.kind === "agent") {
     goalId = createGoal(bot, { objective, thread, origin: "user", maxRounds: Number(b.goalMaxRounds) || undefined }).id;
   }
-  if (bot.kind === "agent" && !attachments.length && objective === null && await typedControl(bot, c.get("user"), text, thread)) return c.json({ row }); // L63 typed stop, L78 /btw and /apres
-  if (bot.kind === "room") dispatchToRoom(bot, c.get("user"), text, null, 0, false, thread);
+  if (!workshop && bot.kind === "agent" && !attachments.length && objective === null && await typedControl(bot, c.get("user"), text, thread)) return c.json({ row }); // L63 typed stop, L78 /btw and /apres
+  if (workshop) enqueue(bot.id, { kind:"user", text:agentText, thread, workshop }); // Dedicated scope, never steer a running turn or relay to helpers.
+  else if (bot.kind === "room") dispatchToRoom(bot, c.get("user"), text, null, 0, false, thread);
   else { relayUserSpoke(bot.id); phoneUserSpoke(bot.id); relayToHelpers(bot, agentText, runningThreads, isPaused); submitUserMessage(bot, agentText, voice, attachments, undefined, thread, skillCommand(bot, text), goalId); } // L25: also to a helper at work (helperrelay.ts)
   return c.json({ row });
 }));
@@ -1365,14 +1378,6 @@ api.put("/account/password", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
-async function removeAccountData(userId: string) {
-  assertSubscriptionDeletionSafe(userId);
-  for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
-  for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
-  removeTeamFolder(userId);
-  account.remove(userId);
-}
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).
 setAccountRemover(removeAccountData);
 
@@ -1401,6 +1406,8 @@ api.get("/export/data", (c) => {
     policies: policies.list(user.id), vault: vault.list(user.id).map(publicVault),
     connectors: connectorStore.list(user.id).map((k) => ({ name: k.name, url: k.url })),
     checkins: publicCheckins(user.id), usage: usageSummary(user.id), activity: auditList(user.id, undefined, 200),
+    // CPT-10: the account's own work, which the export used to leave out (secret columns — tokens, hashes, sealed data — are not selected).
+    work: exportWork(user.id, mine.map((b) => b.id)),
     designStudio: { documents:q.all("SELECT * FROM design_docs WHERE user_id = ?",user.id), versions:q.all("SELECT v.* FROM design_versions v JOIN design_docs d ON d.id=v.doc_id WHERE d.user_id=?",user.id), proposals:q.all("SELECT p.* FROM design_proposals p JOIN design_docs d ON d.id=p.doc_id WHERE d.user_id=?",user.id) },
   };
   c.header("Cache-Control","private, no-store");

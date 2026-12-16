@@ -14,6 +14,16 @@ if (origin.username || origin.password || !["http:", "https:"].includes(origin.p
 const out = resolve(process.argv[2] ?? "artifacts/pixel-close-live");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
+if (process.env.SKLU_QA_SUITE === "social") {
+  // Social Studio manifest suite (web/scripts/social-studio-capture.mjs): real screens at each reference's own size.
+  try {
+    const { captureSocial } = await import("./social-studio-capture.mjs");
+    const r = await captureSocial({ browser, origin, storageState, out, commit });
+    console.log(JSON.stringify({ ...r, screens: r.screens.map(({ name, state, passed, errors, failedRequests, horizontalOverflow }) => ({ name, state, passed, errors: errors.length, failed: failedRequests.length, horizontalOverflow })) }, null, 2));
+    if ([...r.screens, ...r.phone390].some(x => !x.passed)) process.exitCode = 1;
+  } finally { await browser.close(); }
+  process.exit(process.exitCode ?? 0);
+}
 const report = { commit, mode: "real_authenticated_qa", viewport: [1320, 826], browser: browser.version(), locale: "fr-FR", theme: "light", pixelQualification: "not_checked", screens: [] };
 const cases = [
   ["01-accueil", "home", ".home-view, .final-home"],

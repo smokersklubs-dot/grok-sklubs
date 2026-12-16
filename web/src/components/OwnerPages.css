@@ -9,3 +9,26 @@
 .inbox-keys-panel .inbox-keys{margin:0;line-height:1.6;}
 @media (max-width:900px){.inbox-grid{grid-template-columns:minmax(0,1fr);}}
 .wf-studio .owner-kpis{margin-bottom:14px;}
+/* Pixel Close V1 — Décisions (mockups-claude-design/08-decisions.png): the Accueil tab row above the title, shortcuts as a list. */
+.inbox-home-tabs { padding: 14px var(--gutter) 0; }
+.inbox-home-tabs + .dest-head { padding-top: 10px; }
+.inbox-keys-list { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.inbox-keys-list > div { display: flex; align-items: center; gap: 10px; }
+.inbox-keys-list dt { flex: none; min-width: 56px; }
+.inbox-keys-list dd { margin: 0; color: var(--text-2); }
+.inbox-keys-list kbd { display: inline-block; padding: 3px 8px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font: 600 12px var(--font); }
+@media (hover: none) and (pointer: coarse) { .inbox-keys-panel { display: none; } }
+@media (max-width: 720px) { .inbox-home-tabs { padding: 10px 12px 0; } }
+/* Pixel Close V1 — Créations (mockups-claude-design/06-creations-liste.png): « Nouvelle création » and the kind tabs. */
+.creations-view .creation-groups { align-self: flex-start; width: auto; margin: 0; }
+.home-section.creation-new { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+.creation-new .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.creation-new .field > span { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.creation-new-actions { display: flex; gap: 8px; }
+.creation-new .notice-error, .creation-new [role="alert"] { grid-column: 1 / -1; }
+@media (max-width: 900px) { .home-section.creation-new { grid-template-columns: minmax(0, 1fr); } }
+/* Catalogue cards as in the mockup: three columns, the thumbnail as a band across the top of the card. */
+.creations-view .creation-grid:not(.is-compact) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.creations-view .creation-grid:not(.is-compact) .creation-card { flex-direction: column; align-items: stretch; gap: 10px; padding: 0 0 14px; overflow: hidden; }
+.creations-view .creation-grid:not(.is-compact) .creation-thumb { width: 100%; height: 104px; border-radius: 0; background: linear-gradient(to bottom right, var(--highlight-soft), var(--surface-2)); }
+.creations-view .creation-grid:not(.is-compact) .creation-card-body { padding-inline: 14px; }

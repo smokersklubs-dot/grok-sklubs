@@ -8,9 +8,11 @@ import { useT } from "../../i18n";
 import { useStore } from "../../store";
 import { IconButton } from "../ui";
 import { XIcon } from "./SocialBits";
+import { KpiSpark } from "../OwnerOverview";
+import { sparkPoints, useKpiHistory } from "../../lib/kpiHistory";
 import type { Stats } from "./socialApi";
 
-export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; actions: ReactNode; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
+export function SocialHeader({ stats, actions, onStat, remoteEnabled = true }: { stats: Stats | null; actions: ReactNode; remoteEnabled?: boolean; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
   const t = useT();
   const cards = [
     { id: "calendar" as const, icon: "publish" as const, n: stats?.scheduled, label: t("social.stat.scheduled") },
@@ -18,6 +20,8 @@ export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; 
     { id: "accounts" as const, icon: "social" as const, n: stats?.accounts, label: t("social.stat.accounts"), warn: !!stats?.needsReauth },
     { id: "queue" as const, icon: "report" as const, n: stats?.publishedWeek, label: t("social.stat.week") },
   ];
+  // The stat cards' daily history (lib/kpiHistory.ts): a 7-day curve once two days are recorded, as in the mockup.
+  const history = useKpiHistory("social", Object.fromEntries(cards.map((c) => [c.id, c.n ?? null])));
   return (
     <>
       <header className="sx-hero">
@@ -26,7 +30,7 @@ export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; 
         <div className="sx-hero-text">
           <div className="sx-hero-title">
             <h1 id="sx-title">Social Studio</h1>
-            <span className="sx-pill">{t("social.pill")}</span>
+            <span className="sx-pill">{t(remoteEnabled ? "social.pill" : "social.pill.local")}</span>
           </div>
           <p className="sx-lead">{t("social.lead")}</p>
         </div>
@@ -39,6 +43,7 @@ export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; 
               <XIcon name={c.icon} size={44} />
               <span className="sx-stat-n">{c.n ?? "–"}</span>
               <span className="sx-stat-label">{c.label}</span>
+              {sparkPoints(history[c.id]) && <KpiSpark points={sparkPoints(history[c.id])!} tone={c.warn ? "warn" : "violet"} />}
             </button>
           </li>
         ))}

@@ -1,3 +1,4 @@
+import { purgeBotTrails } from "../accountpurge.js";
 import { removeWorkspace, screen } from "../computer.js";
 import { routines } from "../routines.js";
 import { unschedule } from "../scheduler.js";
@@ -33,6 +34,8 @@ export const retireSteps: RetireStep[] = [
   { id: "engine", run: (b) => (b.kind === "agent" ? retireEngine(b.id) : undefined) },
   { id: "screen", run: async (b) => { if (b.kind === "agent") await screen.reset(b.id); } },
   { id: "files", run: (b) => { if (SAFE_ID.test(b.id)) removeWorkspace(b.id); } },
+  // Creation versions are append-only: without this the cascade from the bot record aborted (accountpurge.ts).
+  { id: "trails", run: (b) => purgeBotTrails(b.id) },
   { id: "record", run: (b) => { bots.remove(b.id); } },
 ];
 

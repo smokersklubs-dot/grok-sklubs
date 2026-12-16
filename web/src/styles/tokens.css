@@ -127,6 +127,10 @@
   --fs-h1: 28px; /* = --fs-display, written out: the server reads var() tokens as theme colours (botthemes.ts) */
   --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
   --fs-h2: 17px; --lh-h2: 23px;
+  /* Destination page cards and side margin (destinations.css, OwnerOverview.css, Work.css): like --fs-h1 they were only
+     defined inside the Social studio, so the cards of the Pixel Close pages had square corners and no shadow, and the
+     pages had no side margin (content against the screen edge on a phone). Values measured on the owner's mockups. */
+  --r-card: 18px; --shadow-card: var(--e-1); --gutter: 22px;
 
   /* Spacing: the multiples of 2 already in use, named. */
   --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;
@@ -213,3 +217,6 @@
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
 
+
+/* Phone: narrower side margin for the destination pages (see --gutter above). */
+@media (max-width: 720px) { :root { --gutter: 12px; } }
