@@ -25,7 +25,7 @@ export function NativeDestinationNav({collapsed}:{collapsed:boolean}){
   return <button key={id} type="button" className={`nav-row fin-dest-row ${active?"is-active":""}`} data-dest={id} aria-current={active?"page":undefined} aria-label={collapsed?label+(badge?.n?", "+badge.label:""):undefined} title={collapsed?label:undefined} onClick={()=>go(target)}>
     <span className="nav-row-icon"><Icon name={icon} size={19}/>{collapsed&&!!badge?.n&&<span className="dot dot-attention"/>}</span>
     {!collapsed&&<span className="nav-row-label">{label}</span>}
-    {!collapsed&&!!badge?.n&&<span className="count-badge is-attention" aria-label={badge.label}>{badge.n}</span>}
+    {!collapsed&&!!badge?.n&&<span className="count-badge is-attention" role="img" aria-label={badge.label}>{badge.n}</span>}
   </button>;
  }
  return <div className="fin-dest-nav">
