@@ -76,7 +76,15 @@ export function parseHttpOperation(raw: unknown): HttpOperation {
   };
 }
 
-function lookup(input: Json, pointer: string): Json | undefined {
+/** Values of the blocks already run in this run, by label: « {{@Étape/a/b}} » reads from one of them, not only from the block before. */
+export type Named = Record<string, Json>;
+function lookup(input: Json, pointer: string, named?: Named): Json | undefined {
+  if (pointer.startsWith("@")) {
+    const cut = pointer.indexOf("/");
+    const label = (cut < 0 ? pointer.slice(1) : pointer.slice(1, cut)).trim();
+    if (!named || !Object.prototype.hasOwnProperty.call(named, label)) return undefined;
+    return lookup(named[label]!, cut < 0 ? "" : pointer.slice(cut));
+  }
   if (pointer === "") return input;
   let v: Json = input;
   for (const raw of pointer.slice(1).split("/")) {
@@ -87,7 +95,7 @@ function lookup(input: Json, pointer: string): Json | undefined {
   }
   return v;
 }
-const REF = /\{\{\s*(\/[^{}\s]*|)\s*\}\}/g;
+const REF = /\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}/g;
 const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
 
 /**
@@ -95,9 +103,9 @@ const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeo
  * address (« {{/site}} » or « {{/site}}/status ») supplies its start, scheme and site included, so it is inserted as is;
  * the result is then checked like any address (https only, no credentials in it).
  */
-export function fillUrl(template: string, input: Json): string {
+export function fillUrl(template: string, input: Json, named?: Named): string {
   const out = template.trim().replace(REF, (_m, p: string, offset: number) => {
-    const v = lookup(input, p);
+    const v = lookup(input, p, named);
     if (v === undefined) bad(`l'adresse utilise ${p || "l'entrée"}, absent des données reçues.`);
     return offset === 0 ? text(v).trim() : encodeURIComponent(text(v));
   });
@@ -108,14 +116,14 @@ export function fillUrl(template: string, input: Json): string {
   return url.toString();
 }
 /** JSON body: a string that is exactly « {{/p}} » takes the value with its type; other references are written as text. */
-export function fillJson(value: Json, input: Json): Json {
+export function fillJson(value: Json, input: Json, named?: Named): Json {
   if (typeof value === "string") {
-    const whole = /^\{\{\s*(\/[^{}\s]*|)\s*\}\}$/.exec(value);
-    if (whole) { const v = lookup(input, whole[1]!); return v === undefined ? null : v; }
-    return value.replace(REF, (_m, p: string) => text(lookup(input, p)));
+    const whole = /^\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}$/.exec(value);
+    if (whole) { const v = lookup(input, whole[1]!, named); return v === undefined ? null : v; }
+    return value.replace(REF, (_m, p: string) => text(lookup(input, p, named)));
   }
-  if (Array.isArray(value)) return value.map((v) => fillJson(v, input));
-  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input); return out; }
+  if (Array.isArray(value)) return value.map((v) => fillJson(v, input, named));
+  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input, named); return out; }
   return value;
 }
 
@@ -151,12 +159,12 @@ export const UNCERTAIN_WRITE = "résultat incertain : l'écriture a peut-être �
 
 export interface ResolvedRequest { op: HttpOperation; url: string; bodyText: string | undefined }
 /** The exact request this block would send for this input: address filled, body written. No network, no key. */
-export function resolveRequest(rawOp: unknown, input: Json): ResolvedRequest {
+export function resolveRequest(rawOp: unknown, input: Json, named?: Named): ResolvedRequest {
   const op = parseHttpOperation(rawOp);
-  const url = fillUrl(op.url, input);
+  const url = fillUrl(op.url, input, named);
   let bodyText: string | undefined;
   if (op.body.mode === "input") bodyText = JSON.stringify(input);
-  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input));
+  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input, named));
   if (bodyText !== undefined && Buffer.byteLength(bodyText) > 256_000) bad("le corps dépasse 256 Ko.");
   return { op, url, bodyText };
 }

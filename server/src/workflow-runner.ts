@@ -20,7 +20,7 @@ import { q } from "./db.js";
 import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
-import { boundedJson, evaluateWorkflowData, type Json } from "./workflow-data.js";
+import { boundedJson, describeFields, evaluateWorkflowData, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
 import { writeApprovals } from "./workflow-write-approvals.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
@@ -35,7 +35,7 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export const RUN_LIMITS = { nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -43,7 +43,7 @@ const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
 class WriteHeld extends Error { constructor(public approvalId: string, public what: string) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-const LOCAL_OPS = ["select", "filter", "map", "merge", "condition"];
+const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
 
 /** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
 export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: Map<string, { yes: string; no: string }> } {
@@ -131,10 +131,12 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
       const step: RunStep = { nodeId, label: node.label, kind: node.kind, status: "ok", startedAt: t0, ms: 0 };
       try {
         if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
-        const value = await runNode(node, inputs, opts, ownerId, routes, choices, deadline.signal, step, secrets, { runId: id, draft });
+        const named: Record<string, Json> = {}; for (const [nid, v] of results) named[byId.get(nid)!.label] = v;
+        const value = await runNode(node, inputs, opts, ownerId, routes, choices, deadline.signal, step, secrets, { runId: id, draft, named });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
+        step.fields = describeFields(value).map((f) => ({ ...f, sample: preview(f.sample, secrets).replace(/^"|"$/g, "") }));
         step.output = step.output ? `${step.output} · ${preview(value, secrets)}` : preview(value, secrets);
       } catch (err) {
         if (err instanceof WriteHeld) {
@@ -164,7 +166,7 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
   return workflowRuns.get(ownerId, id)!;
 }
 
-async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, ownerId: string, routes: Map<string, { yes: string; no: string }>, choices: Map<string, string>, signal: AbortSignal, step: RunStep, secrets: string[], ctx: { runId: string; draft: WorkflowDraft }): Promise<Json> {
+async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, ownerId: string, routes: Map<string, { yes: string; no: string }>, choices: Map<string, string>, signal: AbortSignal, step: RunStep, secrets: string[], ctx: { runId: string; draft: WorkflowDraft; named: Record<string, Json> }): Promise<Json> {
   if (node.kind === "trigger") {
     if (opts.input !== undefined) return boundedJson(opts.input);
     return has(node.config, "input") ? boundedJson(node.config!.input) : {};
@@ -181,7 +183,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
   if (node.kind === "action") {
     const op = node.config!.operation as Record<string, unknown>;
     if (op.kind === "http") {
-      const req = resolveRequest(op, single());
+      const req = resolveRequest(op, single(), ctx.named);
       // Nobody is watching a scheduled / web-address / event run: a write waits for the owner's answer (workflow-write-approvals.ts).
       if (isWriteRequest(req) && opts.source !== "manual") {
         const a = writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, req);
@@ -196,7 +198,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
     }
     if (op.kind === "connector_read") {
       const read = parseConnectorReadOp(op);
-      const out = await runConnectorRead(ownerId, read, fillJson(read.input, single()) as Record<string, Json>, node.label, signal);
+      const out = await runConnectorRead(ownerId, read, fillJson(read.input, single(), ctx.named) as Record<string, Json>, node.label, signal);
       step.read = true;
       return out;
     }
