@@ -1,12 +1,16 @@
-type Props = { config?: Record<string, unknown>; isHttp: boolean; disabled: boolean; onChange: (config: Record<string, unknown>) => void };
+import { useState } from "react";
+type Props = { config?: Record<string, unknown>; isHttp: boolean; disabled: boolean; lastOutput?: string; onChange: (config: Record<string, unknown>) => void };
 /** Settings every processing block shares: what happens on an error, and (for a service call) one call per list item. Applied straight to the draft; saving stays explicit. */
-export function WorkflowBlockSettings({ config, isHttp, disabled, onChange }: Props) {
+export function WorkflowBlockSettings({ config, isHttp, disabled, lastOutput, onChange }: Props) {
+  const pinned = config && Object.prototype.hasOwnProperty.call(config, "pinned") ? config.pinned : undefined;
+  const [pinText, setPinText] = useState<string | null>(null);
+  const [pinError, setPinError] = useState("");
   const onError = config?.onError === "continue" ? "continue" : "stop";
   const each = config?.each && typeof config.each === "object" ? config.each as { max?: number } : null;
   const put = (patch: Record<string, unknown>) => { const next = { ...(config ?? {}), ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; onChange(next); };
   const method = String(((config?.operation as Record<string, unknown> | undefined)?.method) ?? "GET").toUpperCase();
   return <details className="wf-block-settings">
-    <summary>Réglages du bloc{onError === "continue" || each ? " · modifiés" : ""}</summary>
+    <summary>Réglages du bloc{onError === "continue" || each || pinned !== undefined ? " · modifiés" : ""}</summary>
     <fieldset className="wf-ndv-simple" disabled={disabled}>
       <label className="wf-ndv-field">En cas d’erreur
         <select className="input" value={onError} onChange={(e) => put({ onError: e.target.value === "continue" ? "continue" : undefined })}>
@@ -15,6 +19,15 @@ export function WorkflowBlockSettings({ config, isHttp, disabled, onChange }: Pr
         </select>
       </label>
       {onError === "continue" && <p className="wf-ndv-hint">L’erreur reste visible dans l’historique. Une écriture dont le résultat est incertain arrête toujours le workflow : elle n’est jamais ignorée ni rejouée.</p>}
+      <div className="wf-ndv-field">
+        <label className="wf-ndv-field">Données épinglées (test)
+          <textarea className="input wf-mono" rows={3} placeholder='{"id": 42}' value={pinText ?? (pinned === undefined ? "" : JSON.stringify(pinned, null, 2))}
+            onChange={(e) => { const t = e.target.value; setPinText(t); if (!t.trim()) { setPinError(""); put({ pinned: undefined }); return; } try { const v = JSON.parse(t) as unknown; if (JSON.stringify(v).length > 100_000) throw new Error("trop gros"); setPinError(""); put({ pinned: v }); } catch { setPinError("JSON invalide ou trop gros (100 Ko au plus) : rien n’est épinglé."); } }}/>
+        </label>
+        {lastOutput && <button type="button" className="btn btn-small" onClick={() => { try { const v = JSON.parse(lastOutput) as unknown; setPinText(JSON.stringify(v, null, 2)); setPinError(""); put({ pinned: v }); } catch { /* keep as is */ } }}>Épingler la dernière sortie</button>}
+        {pinError && <p role="alert" className="wf-ndv-warn">{pinError}</p>}
+        <p className="wf-ndv-hint">{pinned !== undefined ? "Ce bloc n’est pas exécuté en « Exécuter maintenant » : il rend ces données (aucun appel, aucune écriture). " : ""}Les exécutions automatiques ignorent toujours les données épinglées. Vide = pas d’épinglage.</p>
+      </div>
       {isHttp && <>
         <label className="wf-ndv-check"><input type="checkbox" checked={!!each} onChange={(e) => put({ each: e.target.checked ? { max: 20 } : undefined })}/> Pour chaque élément de la liste reçue (un appel par élément)</label>
         {each && <>

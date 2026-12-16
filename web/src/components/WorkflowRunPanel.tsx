@@ -2,7 +2,7 @@ import { WorkflowReadableResult } from "./WorkflowReadableResult";
 import { useCallback, useEffect, useState } from "react";
 import { api, errText } from "../api";
 /** Same shape as server/src/workflow-runner.ts (kept here so the web bundle does not type-check server modules). */
-export type RunStep = { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; attempts?: { attempt: number; status: number | null; ms: number; error: string | null }[]; output?: string; partial?: boolean; ignored?: boolean; fields?: { path: string; type: string; sample: string }[]; error?: string; uncertain?: boolean; read?: boolean };
+export type RunStep = { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; attempts?: { attempt: number; status: number | null; ms: number; error: string | null }[]; output?: string; pinned?: boolean; partial?: boolean; ignored?: boolean; fields?: { path: string; type: string; sample: string }[]; error?: string; uncertain?: boolean; read?: boolean };
 export type WorkflowRun = { id: string; draftId: string; revision: number; source: "manual" | "schedule" | "webhook" | "event"; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null };
 
 type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; onRun: (run: WorkflowRun | null) => void };
@@ -13,7 +13,7 @@ const duration = (ms: number) => ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed
 
 function StepLog({ run }: { run: WorkflowRun }) {
   return <ol className="wf-run-steps">{run.steps.map((s) => <li key={s.nodeId} data-status={s.status}>
-    <div className="wf-run-step-head"><strong>{s.label}</strong><span className="wf-rf-badge" data-state={s.uncertain ? "uncertain" : s.status}>{s.uncertain ? "Incertain" : s.ignored ? "Erreur ignorée" : STEP[s.status]}</span>{s.read && <small>Lecture de connecteur</small>}{s.status !== "skipped" && <small>{duration(s.ms)}</small>}</div>
+    <div className="wf-run-step-head"><strong>{s.label}</strong><span className="wf-rf-badge" data-state={s.uncertain ? "uncertain" : s.status}>{s.uncertain ? "Incertain" : s.ignored ? "Erreur ignorée" : s.pinned ? "Épinglé" : STEP[s.status]}</span>{s.read && <small>Lecture de connecteur</small>}{s.status !== "skipped" && <small>{duration(s.ms)}</small>}</div>
     {!!s.attempts?.length && <small className="wf-run-attempts">Essais : {s.attempts.map((a) => `${a.attempt} → ${a.status ?? a.error ?? "?"} (${duration(a.ms)})`).join(" · ")}</small>}
     {s.error && <p role="alert">{s.error}</p>}
     {s.output && <pre>{s.output}</pre>}

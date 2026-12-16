@@ -34,8 +34,8 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
-export const RUN_LIMITS = { calls: 100, each: 20, nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; sent?: number; read?: boolean }
+export const RUN_LIMITS = { calls: 100, each: 20, nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50, pin: 100_000 };
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; sent?: number; pinned?: boolean; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -79,6 +79,12 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
       }
     }
     if (n.config && has(n.config, "onError") && (n.kind !== "action" || !["stop", "continue"].includes(String(n.config.onError)))) fail(`Le bloc « ${n.label} » : « en cas d'erreur » doit être « arrêter » ou « continuer » (blocs de traitement seulement).`);
+    if (n.config && has(n.config, "pinned")) {
+      // Épingler : une sortie fixe pour tester sans rappeler le service. Blocs de traitement seulement ; jamais utilisée hors d'une exécution manuelle.
+      if (n.kind !== "action") fail(`Le bloc « ${n.label} » : seules les étapes de traitement peuvent avoir des données épinglées.`);
+      let size = 0; try { size = Buffer.byteLength(JSON.stringify(n.config.pinned) ?? ""); } catch { /* not JSON */ }
+      if (!size || size > RUN_LIMITS.pin) fail(`Le bloc « ${n.label} » : les données épinglées doivent être du JSON de ${Math.round(RUN_LIMITS.pin / 1000)} Ko au plus.`);
+    }
     if (n.config && has(n.config, "each")) {
       const e = n.config.each as Record<string, unknown> | null;
       const isHttp = n.kind === "action" && (n.config.operation as Record<string, unknown> | undefined)?.kind === "http";
@@ -200,7 +206,10 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
       try {
         if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
         const named: Record<string, Json> = Object.create(null); for (const [nid, v] of results) named[byId.get(nid)!.label.trim()] = v;
-        const value = await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
+        // Données épinglées : en exécution manuelle seulement, le bloc ne s'exécute pas (aucun appel, aucune écriture) et rend la sortie épinglée.
+        const pinned = opts.source === "manual" && node.kind === "action" && node.config && has(node.config, "pinned");
+        if (pinned) { step.pinned = true; step.output = "Données épinglées : le bloc n'a pas été exécuté"; }
+        const value = pinned ? JSON.parse(JSON.stringify(node.config!.pinned)) as Json : await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
