@@ -34,7 +34,7 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 | B9 | **Exécutions** : filtres, épingler des données, exécuter une étape — ✅ données épinglées (moteur + Studio, manuel seulement, 3 tests) ; ✅ filtres de l'historique (résultat, départ ; vérifié dans Chromium) ; ✅ « jusqu'à ce bloc » (le bloc visé et ses ancêtres s'exécutent, les autres sont sautés ; 3 tests serveur, pas encore vérifié dans Chromium) ; ✅ vérifié dans Chromium (éditeur, épinglage, exécution) | — | Chromium |
 | B10 | **Authentifications HTTP** : Basic ✅ (tests, local), clé en paramètre ⬜, OAuth2 🔒 ⬜ | — | Stockage de jetons chiffré, rafraîchissement, test avec faux serveur OAuth |
 | B11 | Import / export, étiquettes, notes, désactiver un bloc — 🟨 import/export JSON ✅ (existait, maintenant testé aller-retour ; l'export retire clé enregistrée, données épinglées et agent) ; ✅ désactiver un bloc et note par bloc (moteur testé, éditeur non vérifié dans Chromium) ; ⬜ étiquettes | — | Tests aller-retour |
-| B12 | Catalogue de modèles (≥ 20) qualifiés un par un | B1, A8, A10 | Chaque modèle exécuté avec des faux services |
+| B12 | Catalogue de modèles (≥ 20) qualifiés un par un — 🟨 **7 modèles** (pas 20), chacun exécuté de bout en bout avec un faux service local (8 tests `workflow-templates-run`), clé enregistrée vérifiée sur l'un d'eux ; ⬜ 13 modèles à créer, aucun test avec de vrais services | B1, A8, A10 | Chaque modèle exécuté avec des faux services |
 
 ## C. Critères de sortie « grand public » (tous requis, aucun n'est atteint aujourd'hui)
 
