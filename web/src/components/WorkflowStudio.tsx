@@ -32,7 +32,8 @@ type Revision = { revision: number; savedAt: number; draft: WorkflowDraft };
 const CREATE_KINDS: WorkflowNodeKind[] = ["condition", "agent", "approval", "action", "report"];
 const HISTORY = 60;
 const isRead = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "connector_read";
-const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; if (c?.pinned !== undefined) o.pinned = c.pinned; return o; };
+const settingsOf = (c?: Record<string, unknown>) => { const o: Record<string, unknown> = {}; if (c?.onError !== undefined) o.onError = c.onError; if (c?.each !== undefined) o.each = c.each; if (c?.pinned !== undefined) o.pinned = c.pinned; if (c?.disabled !== undefined) o.disabled = c.disabled; if (c?.note !== undefined) o.note = c.note; return o; };
+const isSub = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "subworkflow";
 const isHttp = (n: WorkflowDraft["nodes"][number]) => n.kind === "action" && (n.config?.operation as Record<string, unknown> | undefined)?.kind === "http";
 const uuid = () => crypto.randomUUID().replace(/-/g, "");
 function newDraft(ownerId: string, label: string): WorkflowDraft {
@@ -384,7 +385,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100 || edited.edges.length >= 300}>{kind === "action" ? t("workflow.block.data") : LABELS[kind]}{isChantierOnlyKind(kind) ? " · " + t("workflow.mode.chantierTag") : ""}</button>)}
             <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>{t("workflow.studio.removeLast")}</button>
           </div>
-          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} chantierOnly={chantierMode ? chantierOnly : null} onPrepareChantier={()=>void prepareChantier()} onRun={setLastRun}/>
+          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} chantierOnly={chantierMode ? chantierOnly : null} onPrepareChantier={()=>void prepareChantier()} onRun={setLastRun}/>
           <WorkflowWriteApprovals key={accountId+":"+current.draft.id+":approvals"} accountId={accountId} draftId={current.draft.id} disabled={busy} onDecided={()=>setRunTick(t=>t+1)}/>
           <WorkflowKeys accountId={accountId} keys={keys} disabled={busy} onChange={setKeys}/>
           <section className="wf-runtime" aria-label={t("workflow.studio.routineAria")}>
@@ -409,13 +410,24 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {edited.nodes.map((node, idx) => <li key={node.id} className="wf-step">
               <span className="wf-step-index" aria-hidden="true">{idx + 1}</span>
               <label>
-                <span>{isHttp(node) ? t("workflow.block.http") : isRead(node) ? t("workflow.block.readNoWrite") : node.kind === "action" ? t("workflow.block.data") : LABELS[node.kind]}</span>
+                <span>{isHttp(node) ? t("workflow.block.http") : isRead(node) ? t("workflow.block.readNoWrite") : isSub(node) ? t("workflow.block.sub") : node.kind === "action" ? t("workflow.block.data") : LABELS[node.kind]}</span>
                 <input className="input" aria-label={t("workflow.studio.stepName", { n: idx + 1 })} value={node.label} maxLength={120} disabled={busy} onChange={e => changeLabel(node.id, e.target.value)}/>
               </label>
               <span className="wf-step-kind">{node.kind}</span>
               {isHttp(node)&&<WorkflowHttpEditor key={edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} keys={keys??[]} disabled={busy} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
               {isRead(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>{t("workflow.block.read")}</legend><p>{t("workflow.studio.readText", { id: String((node.config?.operation as Record<string,unknown>).capability_id).slice(0,12) })}</p><button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{operation:{kind:"select",path:""}})}>{t("workflow.studio.readRemove")}</button></fieldset>}
-              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value,partial:st.partial}];})} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
+              {isSub(node)&&<fieldset className="wf-agent-picker wf-connections" disabled={busy}><legend>{t("workflow.block.sub")}</legend>
+                <label className="wf-ndv-field">{t("workflow.sub.pick")}
+                  <select className="input" value={String((node.config?.operation as Record<string,unknown>).draftId??"")} onChange={e=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"subworkflow",draftId:e.target.value}})}>
+                    <option value="">{t("workflow.sub.choose")}</option>
+                    {(drafts??[]).filter(d=>d.draft.id!==edited.id).map(d=>{const label=d.draft.nodes[0]?.label||d.draft.id;return <option key={d.draft.id} value={d.draft.id}>{t("workflow.sub.option",{label,n:d.draft.nodes.length})}</option>;})}
+                  </select>
+                </label>
+                <p>{t("workflow.sub.text")}</p>
+                <button type="button" className="btn btn-small" onClick={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"select",path:""}})}>{t("workflow.sub.remove")}</button>
+              </fieldset>}
+              {node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)&&<button type="button" className="btn btn-small" disabled={busy} onClick={()=>changeConfig(node.id,{...settingsOf(node.config),operation:{kind:"subworkflow",draftId:""}})}>{t("workflow.sub.add")}</button>}
+              {(node.kind==="trigger"||(node.kind==="action"&&!isHttp(node)&&!isRead(node)&&!isSub(node)))&&<WorkflowDataEditor key={edited.id+":"+node.id+":"+current.revision} kind={node.kind} config={node.config} disabled={busy} accountId={accountId} upstream={edited.edges.filter(e=>e.target===node.id).flatMap(e=>{const st=lastRun?.steps.find(x=>x.nodeId===e.source);if(!st?.fields?.length)return [];let value:unknown;try{if(st.output)value=JSON.parse(st.output);}catch{/* truncated or prefixed preview: no live sample */}return [{label:st.label,fields:st.fields,value,partial:st.partial}];})} onApply={config=>changeConfig(node.id,{...settingsOf(node.config),...config})}/>}
               {node.kind==="condition"&&<WorkflowConditionEditor fields={edited.edges.filter(e=>e.target===node.id).flatMap(e=>lastRun?.steps.find(x=>x.nodeId===e.source)?.fields??[])} key={edited.id+":"+node.id+":"+current.revision} config={node.config} targets={edited.edges.filter(e=>e.source===node.id).flatMap(e=>edited.nodes.filter(n=>n.id===e.target))} disabled={busy} onApply={config=>changeConfig(node.id,config)}/>}
               {node.kind==="action"&&<WorkflowBlockSettings key={"set:"+edited.id+":"+node.id+":"+current.revision+":"+past.length} config={node.config} isHttp={isHttp(node)} disabled={busy} lastOutput={(()=>{const st=lastRun?.steps.find(x=>x.nodeId===node.id);if(!st?.output||st.partial||st.status!=="ok"||st.pinned)return undefined;try{JSON.parse(st.output);return st.output;}catch{return undefined;}})()} onChange={config=>changeConfig(node.id,config)}/>}
               {(node.kind==="agent"||node.kind==="action"||node.kind==="report")&&<label className="wf-agent-picker">{t("workflow.studio.agent")}<select className="input" value={node.agentId??""} disabled={busy} onChange={e=>assignAgent(node.id,e.target.value)}><option value="">{t("workflow.common.unassigned")}</option>{node.agentId&&!eligibleBots.some(b=>b.id===node.agentId)&&<option value={node.agentId} disabled>{t("workflow.studio.agentUnavailable")}</option>}{eligibleBots.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
