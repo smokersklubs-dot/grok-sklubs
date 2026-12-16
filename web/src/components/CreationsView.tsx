@@ -81,6 +81,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
       <DestinationHeader titleId="creations-title" title={t("dest.creations")} badge={t("creations.badge")} lead={t("creations.lead")} actions={<>
         <IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />
         <ArtifactStart onDocs={onDocs} />
+        <button type="button" className="btn" onClick={() => useStore.getState().openModal({ kind: "videoStudio" })} disabled={!Object.keys(bots).length}><Icon name="play" size={15} />{t("studio.create")}</button>
         <button type="button" className="btn" onClick={() => setCreating(true)} disabled={!Object.keys(bots).length} aria-expanded={creating}><Icon name="plus" size={15} />{t("creations.new")}</button>
       </>} />
       <div className="dest-body">
