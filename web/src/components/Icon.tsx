@@ -125,6 +125,8 @@ export const PATHS = {
   alignEnd: <path d="M4.5 6h15M10.5 10h9M4.5 14h15M10.5 18h9" />,
   bold: <path d="M7.5 5h5.5a3.5 3.5 0 010 7H7.5zM7.5 12h6.5a3.5 3.5 0 010 7H7.5z" />,
   minus: <path d="M5 12h14" />,
+  gauge: <path d="M12 13l4-4M4 18a9 9 0 1 1 16 0" />,
+  palette: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

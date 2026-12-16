@@ -41,7 +41,7 @@ export function StudioWordCaptions({ story, time, editable, onChange, onSeek }: 
   return <fieldset className="studio-panel-group studio-feature" disabled={!editable}>
     <legend>{tr("studio.words.title")}</legend>
     {!words.length ? <>
-      <p className="studio-picker-hint">{tr(story.captions?.length ? "studio.words.fromCaptionsHint" : "studio.words.none")}</p>
+      {!story.captions?.length && <p className="studio-picker-hint">{tr("studio.words.none")}</p>}
       {!!story.captions?.length && <div className="studio-feature-row"><button type="button" className="btn btn-small"
         onClick={() => onChange({ ...story, words: wordsFromCaptions(story.captions!) })}>{tr("studio.words.fromCaptions")}</button></div>}
     </> : <>
@@ -75,7 +75,7 @@ export function StudioWordCaptions({ story, time, editable, onChange, onSeek }: 
         </div>
       </>}
       <div className="studio-word-edit">
-        <p className="studio-picker-hint">{tr(line ? "studio.words.editHint" : "studio.words.moveHint")}</p>
+        
         {line && <div className="studio-word-line">
           {line.map(i => <div key={i} className="studio-word-edit">
             <input className="input" maxLength={40} value={words[i].text} aria-label={tr("studio.words.word", { n: i + 1 })}

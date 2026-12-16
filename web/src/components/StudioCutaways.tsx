@@ -49,7 +49,7 @@ export function StudioCutaways({ bot, story, editable, time, onSeek, onChange }:
   const choose = (id: string) => { setError(""); setFilter(""); if (open !== id) setFiles(null); setOpen(open === id ? null : id); };
   return <fieldset className="studio-panel-group studio-cutaways" disabled={!editable}>
     <legend>{tr("studio.cutaways.title")}</legend>
-    <p className="studio-picker-hint">{tr("studio.cutaways.hint")}</p>
+    
     {!list.length && <p className="studio-picker-hint">{tr("studio.cutaways.empty")}</p>}
     <ol className="studio-cutaways-list">
       {list.map(c => {
