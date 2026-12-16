@@ -96,10 +96,13 @@ const SWITCH: LocaleTexts<Record<RestCause, string>> = {
   it: { limit: "{name} continua con {model}: il limite di {provider} è stato raggiunto. Ritorno automatico appena possibile.", credit: "{name} continua con {model}: il credito di {provider} è esaurito. Ritorno automatico appena possibile.", down: "{name} continua con {model}: {provider} non risponde per ora. Ritorno automatico appena possibile." },
   pt: { limit: "{name} continua com {model}: o limite de {provider} foi atingido. Volta automática assim que possível.", credit: "{name} continua com {model}: o crédito de {provider} acabou. Volta automática assim que possível.", down: "{name} continua com {model}: {provider} não está respondendo agora. Volta automática assim que possível." },
   zh: { limit: "{name} 改用 {model} 继续：{provider} 的额度已用完。一旦可以就会自动切回。", credit: "{name} 改用 {model} 继续：{provider} 的余额已用完。一旦可以就会自动切回。", down: "{name} 改用 {model} 继续：{provider} 暂时没有响应。一旦可以就会自动切回。" },
+  ja: { limit: "{name} は {model} で続けます：{provider} の上限に達しました。できるだけ早く自動で戻ります。", credit: "{name} は {model} で続けます：{provider} のクレジットを使い切りました。できるだけ早く自動で戻ります。", down: "{name} は {model} で続けます：{provider} が今は応答していません。できるだけ早く自動で戻ります。" },
+  ar: { limit: "يتابع {name} باستخدام {model}: تم بلوغ حد {provider}. سيعود تلقائيًا في أقرب وقت.", credit: "يتابع {name} باستخدام {model}: نفد رصيد {provider}. سيعود تلقائيًا في أقرب وقت.", down: "يتابع {name} باستخدام {model}: {provider} لا يستجيب حاليًا. سيعود تلقائيًا في أقرب وقت." },
+  hi: { limit: "{name} अब {model} के साथ जारी है: {provider} की सीमा पूरी हो गई है। जल्द से जल्द अपने-आप वापस आएगा।", credit: "{name} अब {model} के साथ जारी है: {provider} का क्रेडिट खत्म हो गया है। जल्द से जल्द अपने-आप वापस आएगा।", down: "{name} अब {model} के साथ जारी है: {provider} अभी जवाब नहीं दे रहा। जल्द से जल्द अपने-आप वापस आएगा।" },
 };
 const BACK: LocaleTexts<string> = {
   fr: "{name} reprend avec {model}.", en: "{name} is back on {model}.", es: "{name} vuelve a {model}.", de: "{name} ist wieder bei {model}.",
-  it: "{name} torna a {model}.", pt: "{name} voltou para {model}.", zh: "{name} 已切回 {model}。",
+  it: "{name} torna a {model}.", pt: "{name} voltou para {model}.", zh: "{name} 已切回 {model}。", ja: "{name} は {model} に戻りました。", ar: "عاد {name} إلى {model}.", hi: "{name} वापस {model} पर है।",
 };
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k: string) => v[k] ?? m);
 

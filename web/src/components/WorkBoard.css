@@ -18,7 +18,7 @@
 .wb-col h4 { margin: 0 2px 2px; font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .wb-empty { margin: 4px 2px; font-size: 12.5px; }
 
-.wb-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--r-md); border: 1px solid var(--border); border-left: 3px solid var(--tone, var(--border)); background: var(--surface); min-width: 0; }
+.wb-card { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: var(--r-md); border: 1px solid var(--border); border-inline-start: 3px solid var(--tone, var(--border)); background: var(--surface); min-width: 0; }
 .wb-card.is-urgent { box-shadow: inset 0 0 0 1px var(--warn-soft); }
 .wb-card-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .wb-card-head .ch-dot { margin-top: 5px; }
@@ -59,15 +59,15 @@
 
 /* flows */
 .wb-flow h4 { overflow-wrap: anywhere; }
-.wb-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.wb-steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .wb-steps li { overflow-wrap: anywhere; }
-.wb-steps li .chip { margin-left: 6px; font-size: 11.5px; }
+.wb-steps li .chip { margin-inline-start: 6px; font-size: 11.5px; }
 .wb-steps li.is-blocked { color: var(--danger); }
 .wb-run { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 .wb-evidence summary { cursor: pointer; font-size: 13px; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
-.wb-evidence ol { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.wb-evidence ol { margin: 6px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .wb-evidence li { overflow-wrap: anywhere; }
-.wb-evidence a { margin-left: 6px; color: var(--accent); }
+.wb-evidence a { margin-inline-start: 6px; color: var(--accent); }
 .wb-bad { color: var(--danger); font-weight: 700; }
 .wb-diff { margin-top: 4px; font-family: var(--mono); font-size: 12.5px; display: flex; flex-direction: column; gap: 1px; }
 .wb-add { color: var(--ok); }
@@ -85,7 +85,7 @@
 /* L163 roles, models, open decisions (BoardRoles.tsx) */
 .wb-decisions { padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--r-md); background: var(--warn-soft); }
 .wb-decisions h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13.5px; }
-.wb-decisions ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.wb-decisions ul { margin: 0; padding-inline-start: 18px; font-size: 13px; }
 .wb-decisions li { overflow-wrap: anywhere; }
 .wb-roles { border: 1px solid var(--border); border-radius: var(--r-md); padding: 6px 10px; }
 .wb-roles > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-weight: 650; font-size: 13.5px; min-height: 32px; }

@@ -13,6 +13,9 @@ const copy = {
   it: ["Annota", "Fine", "Strumento", "Freccia", "Cerchio", "Penna", "Nota", "Testo della nota", "Annulla tratto", "Cancella tutto", "Annotazioni locali. Trascina sull’immagine o usa le frecce e Invio per iniziare e finire."],
   pt: ["Anotar", "Concluir", "Ferramenta", "Seta", "Círculo", "Caneta", "Nota", "Texto da nota", "Desfazer traço", "Limpar tudo", "Anotações locais. Arraste na imagem ou use as setas e Enter para começar e terminar."],
   zh: ["标注", "完成", "工具", "箭头", "圆圈", "画笔", "便签", "便签内容", "撤销笔画", "全部清除", "仅在本地标注。拖动画面或使用方向键和回车键开始及结束。"],
+  ja: ["注釈", "完了", "ツール", "矢印", "円", "ペン", "メモ", "メモの内容", "描画を取り消す", "すべて消去", "注釈はこの端末だけに残ります。画像の上をドラッグするか、矢印キーと Enter で開始と終了を操作します。"],
+  ar: ["تعليق", "تم", "الأداة", "سهم", "دائرة", "قلم", "ملاحظة", "نص الملاحظة", "التراجع عن الرسم", "مسح الكل", "تعليقات محلية. اسحب على الصورة أو استخدم الأسهم وEnter للبدء والإنهاء."],
+  hi: ["निशान लगाएँ", "हो गया", "टूल", "तीर", "वृत्त", "पेन", "नोट", "नोट का टेक्स्ट", "निशान पूर्ववत करें", "सब मिटाएँ", "लोकल एनोटेशन। इमेज पर ड्रैग करें या शुरू और ख़त्म करने के लिए ऐरो कुंजियाँ और Enter इस्तेमाल करें।"],
 };
 
 export type PictureSize = { left: number; top: number; width: number; height: number; scale: number };

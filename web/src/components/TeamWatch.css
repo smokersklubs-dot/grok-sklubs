@@ -1,6 +1,6 @@
 /* Spec 09 V1-030 (TeamWatch.tsx): « Alertes de projet », on top of the TeamBrief.css cards. */
 .brief-icon.is-alert { background: var(--danger-soft); color: var(--danger); }
-.watch-alert { border-left: 3px solid var(--danger); }
+.watch-alert { border-inline-start: 3px solid var(--danger); }
 .watch-body { color: var(--text-2); line-height: 1.45; white-space: pre-line; }
 .watch-next {
   display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: var(--r-md);

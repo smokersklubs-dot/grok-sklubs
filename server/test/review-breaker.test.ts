@@ -37,7 +37,7 @@ test("a granted approval resets the count; the owner's next message lifts the pa
 });
 
 test("the card's reason exists in every language", () => {
-  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const s = pausedWhy(loc);
     assert.match(s, new RegExp(String(BREAKER_REFUSALS)));
     if (loc !== "en") assert.notEqual(s, pausedWhy("en"), loc);

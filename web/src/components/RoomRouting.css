@@ -1,5 +1,5 @@
 /* « Qui répond » (RoomRouting.tsx). */
-.room-who-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--info-soft); color: var(--info); vertical-align: 1px; }
+.room-who-badge { margin-inline-start: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--info-soft); color: var(--info); vertical-align: 1px; }
 .room-who-model { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
 .room-who-switches { display: grid; gap: 4px; margin-top: 12px; }
 .room-who-switches .action-row { padding: 8px 0; }

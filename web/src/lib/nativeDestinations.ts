@@ -34,6 +34,9 @@ const names:Record<string,readonly [string,string,string,string,string,string,st
   it:["Home","Conversazioni","Missioni","Creazioni","Conoscenze","Agenti","Applicazioni","Produzione"],
   pt:["Início","Conversas","Missões","Criações","Conhecimento","Agentes","Aplicações","Produção"],
   zh:["首页","对话","任务","创作","知识","智能体","应用","制作"],
+  ja:["ホーム","会話","ミッション","制作物","ナレッジ","エージェント","アプリ","制作"],
+  ar:["الرئيسية","المحادثات","المهام","الإبداعات","المعرفة","الوكلاء","التطبيقات","الإنتاج"],
+  hi:["होम","बातचीत","मिशन","रचनाएँ","ज्ञान","एजेंट","ऐप","प्रोडक्शन"],
 };
 export function destinationLabel(locale:string,id:CoreDestination|"production"):string {
   const index=id==="production"?7:CORE_DESTINATIONS.findIndex(d=>d.id===id);

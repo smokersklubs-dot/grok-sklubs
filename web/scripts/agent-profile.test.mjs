@@ -114,7 +114,7 @@ test("the sections are separate, the big companion is on the profile only, BotSe
 test("every new text exists in the seven dictionaries", () => {
   const keys = [...new Set([...read("../src/components/AgentProfileSections.tsx").matchAll(/"(agentp\.[a-zA-Z.]+)"/g)].map((m) => m[1]))];
   for (const s of PROFILE_SECTIONS) keys.push(`agentp.section.${s}`);
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const k of keys) assert.match(dict, new RegExp(`"${k.replace(/\./g, "\\.")}": "`), `${lang} ${k}`);
   }

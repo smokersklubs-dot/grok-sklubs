@@ -5,7 +5,7 @@
 .relay-hero-body p { margin: 0; }
 .relay-hero-title { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.3; }
 .relay-big { min-height: 44px; padding: 10px 18px; font-size: 15px; gap: 8px; }
-.relay-steps { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding-left: 22px; list-style: decimal; font-size: 14px; }
+.relay-steps { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding-inline-start: 22px; list-style: decimal; font-size: 14px; }
 .relay-steps li::marker { font-weight: 650; color: var(--text-3); }
 .relay-other > summary, .relay-fallback > summary { cursor: pointer; color: var(--text-2); font-size: 13.5px; font-weight: 550; min-height: 32px; display: list-item; padding: 6px 0; }
 .relay-other > summary:hover, .relay-fallback > summary:hover { color: var(--text); }
@@ -30,12 +30,12 @@
 p.relay-done { font-size: 15px; }
 /* « Relier avec un code »: three drawn steps, then the code input (RelayLinkCode.tsx). */
 .relay-code-steps { display: flex; flex-direction: column; gap: 14px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: relay-step; font-size: 14px; }
-.relay-code-steps > li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 32px; counter-increment: relay-step; }
-.relay-code-steps > li::before { content: counter(relay-step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ink-fg); font-size: 12.5px; font-weight: 650; }
+.relay-code-steps > li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-inline-start: 32px; counter-increment: relay-step; }
+.relay-code-steps > li::before { content: counter(relay-step); position: absolute; inset-inline-start: 0; top: -1px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--ink-fg); font-size: 12.5px; font-weight: 650; }
 .relay-pic { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 12.5px; color: var(--text-2); }
 .relay-pic-menu { flex-direction: column; align-items: flex-start; gap: 4px; }
 .relay-pic-bar b { padding: 2px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-.relay-pic-list { display: flex; flex-direction: column; gap: 2px; margin-left: 8px; padding: 4px; min-width: 120px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.relay-pic-list { display: flex; flex-direction: column; gap: 2px; margin-inline-start: 8px; padding: 4px; min-width: 120px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
 .relay-pic-list > span { padding: 0 8px; color: var(--text-3); line-height: 1.2; }
 .relay-pic-list > b, .relay-pic-key { padding: 3px 10px; border-radius: 6px; background: var(--ink); color: var(--ink-fg); font-weight: 650; }
 .relay-pic-code { padding: 3px 10px; border-radius: 6px; background: var(--surface); border: 1px dashed var(--border); color: var(--text); font: 650 13px/1.4 var(--mono); letter-spacing: 0.08em; }
