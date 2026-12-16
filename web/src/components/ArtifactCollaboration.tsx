@@ -10,16 +10,17 @@ import {
 } from "../lib/artifactCollaboration";
 import { useSharingText } from "./artifactSharingText";
 import { ArtifactDataEditor } from "./ArtifactDataEditor";
+import { AppDataBackup } from "./AppDataBackup";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { ConfirmButton, ErrorNote, Loading, Modal } from "./ui";
 
-export function ArtifactCollaboration({ token }: { token: string }) {
+export function ArtifactCollaboration({ token, title = "" }: { token: string; title?: string }) {
   const [open, setOpen] = useState(false);
   const t = useSharingText();
   const account = useStore(s => s.user?.id);
   return <>
     <button className="btn btn-small" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{t("sharing")}</button>
-    {open && account && <SharingDialog key={account + token} token={token} account={account} onClose={() => setOpen(false)} />}
+    {open && account && <SharingDialog key={account + token} token={token} title={title} account={account} onClose={() => setOpen(false)} />}
   </>;
 }
 
@@ -44,9 +45,9 @@ function Grant({ member, save, busy }: { member: Member; save: ChangeRole; busy:
 }
 
 type Copy = { token: string; title: string; botId: string };
-interface DialogProps { token: string; account: string; guest?: boolean; onClose: () => void }
+interface DialogProps { token: string; title?: string; account: string; guest?: boolean; onClose: () => void }
 
-export function SharingDialog({ token, account, guest = false, onClose }: DialogProps) {
+export function SharingDialog({ token, title = "", account, guest = false, onClose }: DialogProps) {
   const t = useSharingText();
   const [info, setInfo] = useState<Collaboration | null>(null);
   const [draft, setDraft] = useState<{ text: string; version: number } | null>(null);
@@ -166,6 +167,7 @@ export function SharingDialog({ token, account, guest = false, onClose }: Dialog
         </details>}
         {(["personal", "shared"] as const).map(scope => <ArtifactDataEditor key={scope} role={info.role} token={token} scope={scope}
           onDraft={dirty => setDirty(old => ({ ...old, [scope]: dirty }))} onDenied={() => { denied(); setError(t("none")); }} />)}
+        {info.role === "owner" && <div className="app-install-bar"><AppDataBackup token={token} title={title} /></div>}
         <details>
           <summary>{t("copy")}</summary>
           <p className="field-hint">{t("empty")}</p>

@@ -168,7 +168,7 @@ function ArtifactPanelContent({
             {!readOnly && botId && botId === project.botId && version && version.id !== current?.id && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={restore} />}
           </div>
           <PageSafety token={token} links={false} />
-          {project.artifact && !readOnly && botId === project.botId && <ArtifactCollaboration key={token} token={token} />}
+          {project.artifact && !readOnly && botId === project.botId && <ArtifactCollaboration key={token} token={token} title={project.title} />}
           {canReadSource && version ? (
             <>
               <div className="react-artifact-tabs" role="tablist" aria-label={t("reactArtifact.views")}>
