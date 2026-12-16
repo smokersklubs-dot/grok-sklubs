@@ -33,7 +33,7 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
 export const RUN_LIMITS = { nodes: 50, http: 20, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string }
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -159,6 +159,7 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
       const out = await runHttpBlock(ownerId, op, single(), signal, opts.fetcher);
       secrets.push(...out.secrets);
       step.attempts = out.attempts;
+      if (out.uncertain) step.uncertain = true;
       if (out.failed) fail(out.failed);
       return out.output;
     }

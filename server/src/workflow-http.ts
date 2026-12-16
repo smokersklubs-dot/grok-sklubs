@@ -27,7 +27,7 @@ export interface HttpOperation {
   credentialId: string | null; timeoutMs: number; retries: number; retryDelayMs: number; continueOnFail: boolean;
 }
 export interface HttpAttempt { attempt: number; status: number | null; ms: number; error: string | null }
-export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[] }
+export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[]; /** A write whose outcome is unknown: it may have been applied, and it is never repeated. */ uncertain: boolean }
 
 const MAX_READ = 1_000_000;
 const FORBIDDEN_HEADERS = new Set(["host", "content-length", "transfer-encoding", "connection", "cookie", "upgrade", "te", "trailer", "proxy-authorization", "authorization"]);
@@ -138,6 +138,16 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 const retryable = (status: number) => status === 429 || status >= 500;
+/** Only a read may be repeated freely: a write that may have reached the service is never sent a second time. */
+const repeatable = (method: HttpMethod) => method === "GET";
+/** The request provably never left this server (refused connection, unknown host, blocked address): safe to try again. */
+function neverSent(err: unknown): boolean {
+  for (let e: any = err, i = 0; e && i < 5; e = e.cause, i++) {
+    if (["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH"].includes(String(e.code ?? ""))) return true;
+  }
+  return false;
+}
+export const UNCERTAIN_WRITE = "résultat incertain : l'écriture a peut-être été faite, elle n'est pas relancée. Vérifie dans le service avant de recommencer.";
 
 /** One HTTP block: the call, its retries, and its output. `signal` is the run's deadline. */
 export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
@@ -160,6 +170,7 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
   const attempts: HttpAttempt[] = [];
   let last: { status: number; contentType: string; text: string } | null = null;
   let lastError: string | null = null;
+  let uncertain = false;
   for (let n = 0; n <= op.retries; n++) {
     if (signal?.aborted) { lastError = "le temps maximal du workflow est atteint"; break; }
     const started = Date.now();
@@ -173,6 +184,8 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
       lastError = null;
       attempts.push({ attempt: n + 1, status: res.status, ms: Date.now() - started, error: null });
       if (!retryable(res.status)) break;
+      // 429: the service refused before doing anything. Any other 5xx on a write: it may have been applied.
+      if (!repeatable(op.method) && res.status !== 429) { uncertain = true; lastError = `le service a répondu ${res.status}, ${UNCERTAIN_WRITE}`; break; }
       const after = Number(res.headers.get("retry-after"));
       if (Number.isFinite(after) && after >= 0 && after <= 30) wait = after * 1000;
       lastError = `le service a répondu ${res.status}`;
@@ -180,6 +193,8 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
       const msg = timeout.aborted ? `pas de réponse en ${Math.round(op.timeoutMs / 1000)} s` : signal?.aborted ? "le temps maximal du workflow est atteint" : fetchProblem(err) ?? ((err as Error).message || "l'appel a échoué");
       lastError = msg;
       attempts.push({ attempt: n + 1, status: null, ms: Date.now() - started, error: msg });
+      if (signal?.aborted && !neverSent(err)) { uncertain = !repeatable(op.method); if (uncertain) lastError = `${msg}, ${UNCERTAIN_WRITE}`; break; }
+      if (!repeatable(op.method) && !neverSent(err)) { uncertain = true; lastError = `${msg}, ${UNCERTAIN_WRITE}`; attempts[attempts.length - 1]!.error = lastError; break; }
       if (signal?.aborted) break;
     }
     if (n < op.retries) await sleep(Math.min(wait, 30_000), signal).catch(() => {});
@@ -192,5 +207,6 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
   const ok = !!last && last.status >= 200 && last.status < 300;
   const output: Json = last ? { status: last.status, ok, contentType: last.contentType.slice(0, 120), body: parsed } : { status: null, ok: false, contentType: "", body: null };
   const failed = ok ? null : (lastError ?? (last ? `le service a répondu ${last.status}` : "l'appel a échoué"));
-  return { output, attempts, failed: failed && op.continueOnFail ? null : failed, secrets: secrets.filter((s) => s.length >= 4) };
+  // « Continue on failure » never hides an uncertain write: the run stops and says so.
+  return { output, attempts, failed: failed && op.continueOnFail && !uncertain ? null : failed, secrets: secrets.filter((s) => s.length >= 4), uncertain };
 }
