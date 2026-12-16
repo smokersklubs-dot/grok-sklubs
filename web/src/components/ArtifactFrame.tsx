@@ -9,13 +9,14 @@ import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
 import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
 import { fileSize } from "../lib/format";
+import { deviceStore, enqueue, flush, localId, pending as queued, queuedAnswer, recall, remember, type Op } from "../lib/artifactOffline";
 
 interface FrameProps {
   token:string; src:string; title:string; enabled?:boolean; guest?:boolean;
   botId?:string; thread?:number; className?:string; style?:CSSProperties; onLoad?:()=>void;
 }
 type RecordValue={revision:number;value:unknown};
-type Pending={call:ArtifactCall; key:string; sent?:Row; data?:RecordValue; file?:PickedFile};
+type Pending={call:ArtifactCall; key:string; sent?:Row; data?:RecordValue; file?:PickedFile; offline?:boolean};
 type Label=ReturnType<typeof useSharingText>;
 const SYSTEM=new Set<ArtifactCall["action"]>(["notify","copy","saveFile","openFile"]);
 const size=(text:string)=>fileSize(new TextEncoder().encode(text).length);
@@ -80,6 +81,7 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [selection,setSelection]=useState("");
+  const [sync,setSync]=useState<{waiting:number;conflicts:number;refused:number}>({waiting:0,conflicts:0,refused:0});
   const port=useRef<MessagePort|null>(null);
   const current=useRef(0);
   const loading=useRef(false);
@@ -124,6 +126,47 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
     if(!available)return;
     return onArtifactData(n=>{if(n.token===token&&useStore.getState().user?.id===account)port.current?.postMessage(frameChange(n));});
   },[available,token,account]);
+  // ART-13 offline: queued changes leave as soon as the server answers again (on open, on "online", after each answer).
+  const syncing=useRef(false);
+  async function sendQueued(){
+    const store=deviceStore();
+    if(!store||!account||guest||syncing.current||!available)return;
+    syncing.current=true;
+    try {
+      const r=await flush(store,account,token,op=>api(op.method,op.path,op.body,undefined,account));
+      for(const op of r.sent)port.current?.postMessage(frameChange({token,scope:op.scope,collection:op.collection}));
+      setSync(s=>({waiting:queued(store,account,token).length,conflicts:s.conflicts+r.conflicts.length,refused:s.refused+r.refused.length}));
+    } finally {syncing.current=false;}
+  }
+  useLayoutEffect(()=>{
+    if(!available||guest)return;
+    const store=deviceStore();
+    if(store&&account)setSync(s=>({...s,waiting:queued(store,account,token).length}));
+    void sendQueued();
+    const online=()=>void sendQueued();
+    window.addEventListener("online",online);
+    return ()=>window.removeEventListener("online",online);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[available,token,account,guest]);
+  /** Unreachable server during a data request: answer from this device (reads) or queue the approved change (writes). */
+  function offline(p:Pending,path:string,method:"GET"|"POST"|"PUT"|"DELETE",body:unknown):boolean{
+    const store=deviceStore();
+    const call=p.call;
+    if(!store||!account||guest||(call.action!=="records"&&call.action!=="load"&&call.action!=="save"))return false;
+    if(method==="GET"){
+      const copy=recall(store,account,path);
+      if(copy===undefined){setError(label("offlineNoCopy"));return true;}
+      const value=copy&&typeof copy==="object"?{...copy as object,offline:true}:copy;
+      setPending({...p,offline:true,data:call.action==="records"?{revision:0,value}:value as RecordValue});
+      return true;
+    }
+    const op:Op={id:localId(),at:Date.now(),method:method as Op["method"],path,body,scope:call.scope,
+      ...(call.action==="records"?{collection:call.collection,recordId:call.recordId??(body as {id:string}).id}:{})};
+    if(!enqueue(store,account,token,op)){setError(label("offlineFull"));return true;}
+    setSync(s=>({...s,waiting:queued(store,account,token).length}));
+    finish(true,call.action==="save"?{...queuedAnswer(op) as object,value:call.value}:queuedAnswer(op));
+    return true;
+  }
   async function accept(p:Pending){
     if(loading.current||!target||p.call.id!==current.current||!current.current||!visible()||!account)return;
     if(p.sent){
@@ -145,14 +188,32 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         const url=recordsPath(token,target.version,call);
         const method=call.op==="list"||call.op==="get"?"GET":call.op==="create"?"POST":call.op==="update"?"PUT":"DELETE";
         const body=call.op==="create"?{id:call.recordId,value:call.value}:call.op==="update"?{value:call.value,revision:call.revision}:undefined;
-        const result=await api<unknown>(method,url,body,controller.signal,account);
+        let result:unknown;
+        try { result=await api<unknown>(method,url,body,controller.signal,account); }
+        catch(e){
+          if(controller.signal.aborted)return;
+          const local=call.op==="create"&&!call.recordId?{...body as object,id:localId()}:body;
+          if(e instanceof ApiError&&e.status===0&&offline(p,url,method,local))return;
+          throw e;
+        }
         if(controller.signal.aborted)return;
-        if(method==="GET")setPending({...p,data:{revision:0,value:result}});
+        void sendQueued();
+        const store=deviceStore();
+        if(method==="GET"){if(store&&account&&!guest)remember(store,account,url,result);setPending({...p,data:{revision:0,value:result}});}
         else finish(true,result);
       } else if(call.action==="save"||call.action==="load"){
         const body=call.action==="save"?{revision:call.revision,value:call.value}:undefined;
-        const data=await api<RecordValue>(body?"PUT":"GET","/pages/"+encodeURIComponent(token)+"/data/"+call.scope+"?version="+target.version,body,controller.signal,account);
+        const path="/pages/"+encodeURIComponent(token)+"/data/"+call.scope+"?version="+target.version;
+        let data:RecordValue;
+        try { data=await api<RecordValue>(body?"PUT":"GET",path,body,controller.signal,account); }
+        catch(e){
+          if(controller.signal.aborted)return;
+          if(e instanceof ApiError&&e.status===0&&offline(p,path,body?"PUT":"GET",body))return;
+          throw e;
+        }
         if(controller.signal.aborted)return;
+        void sendQueued();
+        {const store=deviceStore();if(!body&&store&&account&&!guest)remember(store,account,path,data);}
         if(call.action==="save")finish(true,{revision:data.revision,value:call.value});
         else setPending({...p,data});
       } else if(call.action==="ask"||call.action==="connect"){
@@ -198,7 +259,7 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         {pending.sent?<><p role="status">{label("frameWait")}</p>
           {choices.map(c=><button type="button" className="btn btn-small" key={c.seq} onClick={()=>setSelection(c.text)}>#{c.seq} {c.text.slice(0,70)}</button>)}
           <label>{label("frameReply")}<textarea className="input" rows={3} maxLength={16000} value={selection} onChange={e=>setSelection(e.target.value)}/></label>
-        </>:<div style={{whiteSpace:"pre-wrap"}}>{details(pending,label)}</div>}
+        </>:<div style={{whiteSpace:"pre-wrap"}}>{pending.offline&&<p role="status">{label("offlineCopy")}</p>}{details(pending,label)}</div>}
         <button type="button" className="btn btn-small" disabled={busy} onClick={()=>finish(false)}>{pending.sent?label("frameClose"):label("frameCancel")}</button>
         <button type="button" className="btn btn-small btn-primary" disabled={busy||!!pending.sent&&!selection.trim()} onClick={()=>void accept(pending)}>
           {action(pending,label)}
@@ -206,6 +267,8 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
       </div>
     </section>}
     {error&&<p role="alert">{error}</p>}
+    {sync.waiting>0&&<p role="status" className="artifact-offline">{label("offlineWaiting")} ({sync.waiting})</p>}
+    {sync.conflicts+sync.refused>0&&<p role="alert" className="artifact-offline">{label("offlineConflict")} ({sync.conflicts+sync.refused})</p>}
     <iframe ref={ref} className={className} src={target?.href??src} title={title}
       sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" style={style}
       onLoad={()=>{if(++loads.current>1){port.current?.close();port.current=null;reset();}onLoad?.();}}/>
