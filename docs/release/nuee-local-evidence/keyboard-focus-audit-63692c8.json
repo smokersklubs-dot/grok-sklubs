@@ -2,7 +2,7 @@
  "pages": 180,
  "pagesWithFocusable": 175,
  "focusedElements": 2886,
- "invisibleFocus": 31,
+ "invisibleFocus": 27,
  "byClass": [
   [
    "g ",
@@ -11,25 +11,11 @@
   [
    "iframe ",
    3
-  ],
-  [
-   "input.input ",
-   3
-  ],
-  [
-   "textarea.input ",
-   1
   ]
  ],
  "examples": {
   "section=confort9&long=1": [
    "iframe «»"
-  ],
-  "section=confort10&view=layouts&long=1&theme=dark&lang=en": [
-   "input.input «Name (e.g. Morning)»"
-  ],
-  "section=soin&view=team&empty=1": [
-   "textarea.input «Exemple : réponds toujours en français, »"
   ],
   "section=chantier": [
    "g «Recherche : formats des réseaux sociaux »",
@@ -61,17 +47,11 @@
    "g «Export des images — En attente»",
    "g «Vérification d'ensemble — En attente»"
   ],
-  "section=catalogue&tab=skills": [
-   "input.input «Chercher une compétence»"
-  ],
   "section=pages": [
    "iframe «»"
   ],
   "section=pages&theme=dark&lang=en": [
    "iframe «»"
-  ],
-  "section=equipe&view=choose": [
-   "input.input «https://github.com/…/equipe.md»"
   ]
  }
 }
