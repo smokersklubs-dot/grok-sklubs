@@ -48,6 +48,8 @@ function previewOf(r: ResolvedRequest): string {
 }
 
 export const writeApprovals = {
+  /** How many writes of this account wait for an answer (a loop checks the room before holding any). */
+  pendingCount(ownerId: string): number { expireOld(); return q.get<{ c: number }>("SELECT COUNT(*) AS c FROM workflow_write_approvals WHERE owner_id = ? AND status = 'pending'", ownerId)!.c; },
   /** Holds the exact request (one pending approval per block and request: a repeated run reuses it). */
   hold(ownerId: string, at: { draftId: string; revision: number; nodeId: string; nodeLabel: string; runId: string; source: string }, req: ResolvedRequest): WriteApproval {
     expireOld();

@@ -35,10 +35,32 @@ function lookup(v:Json,path:string[]):{found:boolean;value:Json}{
  return {found:true,value:v};
 }
 const scalar=(v:unknown):v is Scalar=>v===null||typeof v==="string"||typeof v==="boolean"||(typeof v==="number"&&Number.isFinite(v));
-function predicate(raw:unknown):(item:Json)=>boolean{
- if(!plain(raw))return bad();
+const TEXT_OPS=["contains","startsWith","endsWith"];
+function predicate(raw:unknown,depth=0,budget={n:0}):(item:Json)=>boolean{
+ if(!plain(raw)||depth>3||++budget.n>20)return bad();
+ if(raw.all!==undefined||raw.any!==undefined){ // several tests: every one (ET) or at least one (OU)
+  const list=raw.all!==undefined?raw.all:raw.any;
+  if((raw.all!==undefined&&raw.any!==undefined)||!Array.isArray(list)||list.length<1||list.length>10)return bad();
+  const subs=list.map(t=>predicate(t,depth+1,budget));
+  return raw.all!==undefined?item=>subs.every(f=>f(item)):item=>subs.some(f=>f(item));
+ }
  const path=pointer(raw.path),op=raw.op;
  if(op==="exists")return item=>lookup(item,path).found;
+ if(op==="notExists")return item=>!lookup(item,path).found;
+ if(op==="empty"||op==="notEmpty"){ // missing, null, "", [] or {} count as empty
+  const isEmpty=(item:Json)=>{const g=lookup(item,path);if(!g.found||g.value===null||g.value==="")return true;if(Array.isArray(g.value))return g.value.length===0;return typeof g.value==="object"&&Object.keys(g.value).length===0;};
+  return op==="empty"?isEmpty:item=>!isEmpty(item);
+ }
+ if(op==="in"){
+  if(!Array.isArray(raw.value)||raw.value.length<1||raw.value.length>50||!raw.value.every(scalar))return bad();
+  const set=raw.value as Scalar[];
+  return item=>{const g=lookup(item,path);return g.found&&scalar(g.value)&&set.includes(g.value);};
+ }
+ if(TEXT_OPS.includes(String(op))){
+  if(typeof raw.value!=="string"||raw.value.length>200)return bad();
+  const needle=raw.value,ci=raw.ignoreCase===true;
+  return item=>{const g=lookup(item,path);if(!g.found||typeof g.value!=="string")return false;const a=ci?g.value.toLowerCase():g.value,b=ci?needle.toLowerCase():needle;return op==="contains"?a.includes(b):op==="startsWith"?a.startsWith(b):a.endsWith(b);};
+ }
  if(!["eq","ne","gt","gte","lt","lte"].includes(String(op))||!scalar(raw.value))return bad();
  const expected=raw.value;
  return item=>{
@@ -49,6 +71,13 @@ function predicate(raw:unknown):(item:Json)=>boolean{
   if(typeof v!=="number"||typeof expected!=="number")return false;
   return op==="gt"?v>expected:op==="gte"?v>=expected:op==="lt"?v<expected:v<=expected;
  };
+}
+/** Several ordered cases (Switch): the index of the first case whose test holds, or -1. Same bounded tests as a condition. */
+export function firstMatchingCase(input:unknown,tests:unknown):number{
+ const data=boundedJson(input);
+ if(!Array.isArray(tests)||tests.length<1||tests.length>10)return bad();
+ const fs=tests.map(t=>predicate(t));
+ return fs.findIndex(f=>f(data));
 }
 export function evaluateWorkflowData(input:unknown,operation:unknown):Json{
  const data=boundedJson(input);

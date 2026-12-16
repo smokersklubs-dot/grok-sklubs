@@ -20,9 +20,9 @@ import { q } from "./db.js";
 import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
-import { boundedJson, describeFields, evaluateWorkflowData, type FieldInfo, type Json } from "./workflow-data.js";
+import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
-import { writeApprovals } from "./workflow-write-approvals.js";
+import { WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -34,8 +34,8 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
-export const RUN_LIMITS = { nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
+export const RUN_LIMITS = { calls: 100, each: 20, nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; fields?: FieldInfo[]; partial?: boolean; ignored?: boolean; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -46,24 +46,44 @@ const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwn
 export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
 
 /** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
-export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: Map<string, { yes: string; no: string }> } {
+type Switch = { targets: string[]; fallback: string };
+export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: Map<string, { yes: string; no: string }>; switches: Map<string, Switch> } {
   const v = validateWorkflowDraft(draft);
   if (!v.ok) fail(`Workflow invalide : ${v.errors.join(" ; ")}`);
   if (draft.nodes.length > RUN_LIMITS.nodes) fail(`Un workflow exécuté directement compte ${RUN_LIMITS.nodes} blocs au plus.`);
   const routes = new Map<string, { yes: string; no: string }>();
+  const switches = new Map<string, Switch>();
   let http = 0;
   let reads = 0;
   for (const n of draft.nodes) {
     if (n.kind === "agent" || n.kind === "approval") fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
     if (n.kind === "condition") {
-      if (!has(n.config, "test")) fail(`La condition « ${n.label} » n'a pas de test.`);
-      if (has(n.config, "branches")) {
+      if (has(n.config, "cases")) {
+        // Several outputs (Switch): ordered cases, each leading to one of this block's next blocks, plus an optional default.
+        const cases = n.config!.cases as unknown;
+        const targets = draft.edges.filter((e) => e.source === n.id).map((e) => e.target);
+        const list = Array.isArray(cases) ? cases as Record<string, unknown>[] : [];
+        const to = list.map((c) => c?.target);
+        const dflt = n.config!.default;
+        if (!Array.isArray(cases) || list.length < 1 || list.length > 10 || to.some((t) => typeof t !== "string" || !targets.includes(t)) || new Set(to).size !== to.length || (dflt !== undefined && (typeof dflt !== "string" || !targets.includes(dflt) || to.includes(dflt))))
+          fail(`Le bloc « ${n.label} » : chaque cas doit mener à une sortie différente (10 cas au plus), et la sortie « sinon » à une autre.`);
+        try { firstMatchingCase({}, list.map((c) => c.test)); } catch { fail(`Le bloc « ${n.label} » a un test de cas invalide.`); }
+        switches.set(n.id, { targets: to as string[], fallback: typeof dflt === "string" ? dflt : "" });
+      } else if (!has(n.config, "test")) fail(`La condition « ${n.label} » n'a pas de test.`);
+      if (!has(n.config, "cases") && has(n.config, "branches")) {
         const b = n.config!.branches as Record<string, unknown> | null;
         const targets = draft.edges.filter((e) => e.source === n.id).map((e) => e.target);
         if (!b || typeof b !== "object" || typeof b.yes !== "string" || typeof b.no !== "string" || b.yes === b.no || targets.length !== 2 || !targets.includes(b.yes) || !targets.includes(b.no))
           fail(`La condition « ${n.label} » doit relier une sortie VRAI et une sortie FAUX.`);
         routes.set(n.id, { yes: b!.yes as string, no: b!.no as string });
       }
+    }
+    if (n.config && has(n.config, "onError") && (n.kind !== "action" || !["stop", "continue"].includes(String(n.config.onError)))) fail(`Le bloc « ${n.label} » : « en cas d'erreur » doit être « arrêter » ou « continuer » (blocs de traitement seulement).`);
+    if (n.config && has(n.config, "each")) {
+      const e = n.config.each as Record<string, unknown> | null;
+      const isHttp = n.kind === "action" && (n.config.operation as Record<string, unknown> | undefined)?.kind === "http";
+      if (!isHttp || !e || typeof e !== "object" || Array.isArray(e) || Object.keys(e).some((k) => k !== "max") || (e.max !== undefined && (!Number.isInteger(e.max) || (e.max as number) < 1 || (e.max as number) > RUN_LIMITS.each)))
+        fail(`Le bloc « ${n.label} » : « pour chaque élément » ne s'applique qu'à un appel à un service, avec ${RUN_LIMITS.each} éléments au plus.`);
     }
     if (n.kind === "action") {
       const op = n.config?.operation as Record<string, unknown> | undefined;
@@ -87,7 +107,7 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
   }
   if (reads > RUN_LIMITS.reads) fail(`Au plus ${RUN_LIMITS.reads} lectures de connecteur par workflow.`);
   if (http > RUN_LIMITS.http) fail(`Au plus ${RUN_LIMITS.http} appels à un service par workflow.`);
-  return { order: v.order, routes };
+  return { order: v.order, routes, switches };
 }
 
 /** checkRunnable plus the contract check of every pinned connector read (no network call, no effect). */
@@ -121,7 +141,7 @@ export interface RunOptions { source: RunSource; input?: unknown; revision: numb
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
   assertWorkflowOwner(draft, ownerId);
-  const { order, routes } = checkRunnableFor(draft, ownerId);
+  const { order, routes, switches } = checkRunnableFor(draft, ownerId);
   const id = newId("wrun");
   const startedAt = now();
   q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
@@ -134,6 +154,7 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
   const choices = new Map<string, string>();
   const steps: RunStep[] = [];
   const secrets: string[] = [];
+  const calls = { n: 0 };
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), opts.deadlineMs ?? RUN_LIMITS.ms);
   let total = 0;
@@ -151,10 +172,11 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
       try {
         if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
         const named: Record<string, Json> = Object.create(null); for (const [nid, v] of results) named[byId.get(nid)!.label.trim()] = v;
-        const value = await runNode(node, inputs, opts, ownerId, routes, choices, deadline.signal, step, secrets, { runId: id, draft, named });
+        const value = await runNode(node, inputs, opts, ownerId, routes, switches, choices, deadline.signal, step, secrets, { runId: id, draft, named, calls });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
+        if (JSON.stringify(value).length > PREVIEW) step.partial = true;
         step.fields = describeFields(value, 40, (t) => { let r = t; for (const secret of secrets) if (secret) r = r.split(secret).join("•••"); return maskSecrets(r, "•••").text; });
         step.output = step.output ? `${step.output} · ${preview(value, secrets)}` : preview(value, secrets);
       } catch (err) {
@@ -166,7 +188,12 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
         }
         step.status = "error";
         step.error = preview((err as Error).message || "Échec du bloc.", secrets).replace(/^"|"$/g, "");
-        error = `${node.label} : ${step.error}`;
+        // « Continuer malgré l'erreur » : the next blocks receive { error: { message } } and can branch on it. A write whose outcome is unknown never continues.
+        if (node.config?.onError === "continue" && !step.uncertain && node.kind === "action") {
+          step.ignored = true;
+          results.set(nodeId, { error: { message: step.error } });
+          step.output = "Erreur ignorée : le bloc suivant reçoit { error }.";
+        } else error = `${node.label} : ${step.error}`;
       }
       step.ms = now() - t0;
       steps.push(step);
@@ -185,7 +212,7 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
   return workflowRuns.get(ownerId, id)!;
 }
 
-async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, ownerId: string, routes: Map<string, { yes: string; no: string }>, choices: Map<string, string>, signal: AbortSignal, step: RunStep, secrets: string[], ctx: { runId: string; draft: WorkflowDraft; named: Record<string, Json> }): Promise<Json> {
+async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, ownerId: string, routes: Map<string, { yes: string; no: string }>, switches: Map<string, Switch>, choices: Map<string, string>, signal: AbortSignal, step: RunStep, secrets: string[], ctx: { runId: string; draft: WorkflowDraft; named: Record<string, Json>; calls: { n: number } }): Promise<Json> {
   if (node.kind === "trigger") {
     if (opts.input !== undefined) return boundedJson(opts.input);
     return has(node.config, "input") ? boundedJson(node.config!.input) : {};
@@ -194,6 +221,13 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
   const single = () => { if (inputs.length !== 1) fail("Ce bloc reçoit plusieurs entrées : ajoute un bloc « Fusionner » avant lui."); return inputs[0]!; };
   if (node.kind === "condition") {
     const value = single();
+    const sw = switches.get(node.id);
+    if (sw) {
+      const idx = firstMatchingCase(value, (node.config!.cases as Record<string, unknown>[]).map((c) => c.test));
+      choices.set(node.id, idx >= 0 ? sw.targets[idx]! : sw.fallback);
+      step.output = idx >= 0 ? `Cas ${idx + 1}` : sw.fallback ? "Sinon" : "Aucun cas : rien ne suit";
+      return value;
+    }
     const verdict = evaluateWorkflowData(value, { kind: "condition", test: node.config!.test });
     const route = routes.get(node.id);
     if (route) { choices.set(node.id, verdict === true ? route.yes : route.no); step.output = verdict === true ? "Branche VRAI" : "Branche FAUX"; return value; }
@@ -202,6 +236,35 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
   if (node.kind === "action") {
     const op = node.config!.operation as Record<string, unknown>;
     if (op.kind === "http") {
+      const each = node.config!.each as { max?: number } | undefined;
+      if (each) {
+        // « Pour chaque élément » : one request per item of the list, in order. Every request is built first (a bad item fails before anything is sent).
+        const list = single();
+        if (!Array.isArray(list)) fail("« Pour chaque élément » attend une liste en entrée.");
+        const items = list as Json[];
+        const max = each.max ?? RUN_LIMITS.each;
+        if (items.length > max) fail(`La liste compte ${items.length} éléments : ${max} au plus par bloc.`);
+        if (items.length === 0) { step.output = "Liste vide : aucun appel."; return []; }
+        if (ctx.calls.n + items.length > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`);
+        const reqs = items.map((item, i) => { try { return resolveRequest(op, item, ctx.named); } catch (e) { return fail(`Élément ${i + 1} : ${(e as Error).message}`); } });
+        if (reqs.some(isWriteRequest) && opts.source !== "manual") {
+          if (writeApprovals.pendingCount(ownerId) + reqs.length > WRITE_APPROVAL.maxPending) fail(`${reqs.length} écritures à approuver dépasseraient la limite de ${WRITE_APPROVAL.maxPending} en attente : réponds d'abord aux écritures en attente.`);
+          const held = reqs.map((r) => writeApprovals.hold(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, r));
+          throw new WriteHeld(held[0]!.id, `${reqs.length} écritures vers ${new URL(reqs[0]!.url).host}`);
+        }
+        const outs: Json[] = [];
+        for (let i = 0; i < reqs.length; i++) {
+          ctx.calls.n++;
+          const out = await sendRequest(ownerId, reqs[i]!, signal, opts.fetcher);
+          secrets.push(...out.secrets);
+          if (out.uncertain) step.uncertain = true;
+          if (out.failed) fail(`Élément ${i + 1}/${reqs.length} : ${out.failed}${i && isWriteRequest(reqs[i]!) ? ` (${i} déjà envoyé${i > 1 ? "s" : ""} : rien n'est rejoué)` : ""}`);
+          outs.push(out.output);
+        }
+        step.output = `${outs.length} appel(s)`;
+        return outs;
+      }
+      if (++ctx.calls.n > RUN_LIMITS.calls) fail(`Au plus ${RUN_LIMITS.calls} appels par exécution.`);
       const req = resolveRequest(op, single(), ctx.named);
       // Nobody is watching a scheduled / web-address / event run: a write waits for the owner's answer (workflow-write-approvals.ts).
       if (isWriteRequest(req) && opts.source !== "manual") {
