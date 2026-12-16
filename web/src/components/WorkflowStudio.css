@@ -145,7 +145,7 @@
 .wf-approvals li { border:1px solid var(--border); border-radius:var(--r-md); padding:var(--sp-4); display:grid; gap:var(--sp-3); min-width:0; }
 .wf-approvals pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:200px; overflow:auto; }
 .wf-approvals .wf-approval-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); }
-.wf-approvals .wf-approval-actions .btn { min-height:36px; }
+.wf-approvals .btn { min-height:36px; }
 .wf-rf .react-flow__edge.is-ran .react-flow__edge-path { stroke:var(--ok); }
 .wf-rf .react-flow__edge.is-verified .react-flow__edge-path { stroke:var(--ok); stroke-dasharray:6 4; }
 .wf-rf .react-flow__edge.is-vrai .react-flow__edge-text { fill:var(--ok); font-weight:700; }
