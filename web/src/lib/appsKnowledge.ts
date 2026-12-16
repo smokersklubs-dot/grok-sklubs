@@ -120,6 +120,22 @@ export function parseHits(raw: unknown): KnowledgeHit[] | null {
 
 /** The sources by kind, in the page's order: memory, document bases (collections), team notes, archives, files. */
 export const SOURCE_ORDER: KnowledgeKind[] = ["memory", "docs", "team", "archives", "files", "teamFolder"];
+/**
+ * The agents' memories the Connaissances screen shows: those holding notes (the reference lists « 2 sources » for a
+ * team of eight); every memory while none holds a note yet, so a new team still sees where notes will go.
+ */
+export function shownMemories(list: KnowledgeSource[]): KnowledgeSource[] {
+  const all = list.filter((s) => s.kind === "memory");
+  const kept = all.filter((s) => (s.count ?? 0) > 0);
+  return kept.length ? kept : all;
+}
+
+/** A group's sources without the empty ones (a library with no file), all of them while every one is empty. */
+export function nonEmpty(list: KnowledgeSource[]): KnowledgeSource[] {
+  const kept = list.filter((s) => s.count !== 0);
+  return kept.length ? kept : list;
+}
+
 export function sourceGroups(list: KnowledgeSource[]): { kind: KnowledgeKind; sources: KnowledgeSource[] }[] {
   return SOURCE_ORDER.map((kind) => ({ kind, sources: list.filter((s) => s.kind === kind || (kind === "files" && s.kind === "teamFolder")) }))
     .filter((g) => g.kind !== "teamFolder" && g.sources.length > 0);

@@ -19,8 +19,11 @@ function runShell(a) {
   return new Promise((resolve) => {
     const started = Date.now();
     let cwd = os.homedir();
+    const refused = (/** @type {string} */ stderr, cancelled = false) => resolve({ exitCode: null, signal: null, stdout: '', stderr, truncated: false, timedOut: false, cancelled, durationMs: Date.now() - started });
+    if (a.signal?.aborted) return refused('Command cancelled before launch', true);
     if (a.cwd) {
-      try { if (fs.statSync(a.cwd).isDirectory()) cwd = a.cwd; } catch { /* keep home */ }
+      try { if (!fs.statSync(a.cwd).isDirectory()) return refused('Requested working directory is not a directory'); cwd = a.cwd; }
+      catch { return refused('Requested working directory is unavailable'); }
     }
     const win = process.platform === 'win32';
     const child = spawn(a.command, {
@@ -40,7 +43,7 @@ function runShell(a) {
     let done = false;
 
     const kill = () => {
-      if (child.exitCode !== null || child.pid === undefined) return;
+      if (done || child.pid === undefined) return;
       if (win) {
         // taskkill /T kills the tree, /F forces: https://learn.microsoft.com/windows-server/administration/windows-commands/taskkill
         execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], () => {});

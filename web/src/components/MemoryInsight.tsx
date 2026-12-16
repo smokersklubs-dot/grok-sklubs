@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { compactNumber, shortDate } from "../lib/format";
+import { NO_LEARN_EVENT } from "../lib/memoryindicator";
 import type { Bot, ConversationSummary, Memory, PromptView, SemanticSetting } from "../types";
 import { ErrorNote, Loading, Toggle } from "./ui";
 
@@ -54,10 +55,14 @@ export function NoLearnRow({ bot, initial }: { bot: Bot; initial: boolean | null
   const save = async (next: boolean) => {
     setError(null);
     setOn(next);
-    try { setOn((await api<{ noLearn: boolean }>("PUT", `/bots/${bot.id}/memory-prefs`, { noLearn: next })).noLearn); } catch (e) { setOn(!next); setError(errText(e)); }
+    try {
+      const v = (await api<{ noLearn: boolean }>("PUT", `/bots/${bot.id}/memory-prefs`, { noLearn: next })).noLearn;
+      setOn(v);
+      window.dispatchEvent(new CustomEvent(NO_LEARN_EVENT, { detail: { botId: bot.id, noLearn: v } })); // V1-081 the composer's indicator follows
+    } catch (e) { setOn(!next); setError(errText(e)); }
   };
   return (
-    <div className="action-row">
+    <div className="action-row" id="no-learn-row">{/* V1-081: the composer's indicator scrolls here (ComposerMemory.tsx) */}
       <div>
         <p className="action-title">{t("memx.noLearn")}</p>
         <p className="muted small">{t("memx.noLearnHint", { name: bot.name })}</p>

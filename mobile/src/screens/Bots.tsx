@@ -2,6 +2,8 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot } from "../api/types";
 import { Character, useCharacterState } from "../components/Character";
@@ -48,6 +50,7 @@ export function BotsScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const bots = useStore((s) => s.bots);
   const error = useStore((s) => s.botsError);
@@ -68,9 +71,14 @@ export function BotsScreen() {
     setRefreshing(false);
   };
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("bots.title")}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Text accessibilityRole="header" style={[text.h1, { color: c.text }]}>{t("bots.title")}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("notify.history.title")} onPress={() => { tap(); nav.navigate("Notifications"); }} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="bell" color={c.text} size={24} />
+          </Pressable>
+        </View>
         {!online ? <View style={styles.offline}><Icon name="wifiOff" size={16} color={c.warn} /><Text style={{ color: c.warn, fontSize: 13 }}>{t("api.offline")}</Text></View> : null}
       </View>
       <PhoneRequestCard />

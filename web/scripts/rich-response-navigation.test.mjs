@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseRichResponse} from '../src/rich-response/contract.ts';
+import {navigationKinds,safeNavigationUrl,moveNavigation,searchNavigation} from '../src/rich-response/navigation-contract.ts';
+import {createExchange,reportSections,serializeExchange,importExchange} from '../src/rich-response/exchange.ts';
+const items=[{id:'one',label:'Résumé',children:[{type:'text',text:'First'}]},{id:'two',label:'Details',children:[{type:'text',text:'Second'}]}];
+const fixture=type=>type==='link'?{type,label:'Reference',url:'https://example.com/'}:{type,title:'Synthetic navigation',initialId:'one',items};
+const wrap=blocks=>({version:1,blocks});
+test('all ten navigation contracts registered',()=>{const blocks=navigationKinds.map(fixture);assert.equal(blocks.length,10);assert.deepEqual(parseRichResponse(wrap(blocks)).blocks,blocks);});
+test('local movement stays inside supplied views and search ignores accents',()=>{const spec=fixture('pagination');assert.equal(moveNavigation(spec,'one',-1),'one');assert.equal(moveNavigation(spec,'one',1),'two');assert.equal(moveNavigation(spec,'two',1),'two');assert.throws(()=>moveNavigation(spec,'outside',1));assert.deepEqual(searchNavigation(spec,'resume').map(i=>i.id),['one']);assert.equal(searchNavigation(spec,'absent').length,0);});
+test('reject unsafe or ambiguous destinations',()=>{for(const u of ['javascript:alert(1)','http://example.com','//example.com','https://user:pass@example.com/','https://127.0.0.1/','https://[::1]/','https://localhost/','https://private.internal/','https://example.com:8080/','https://example.com/ bad','data:text/html,test','/api/account'])assert.throws(()=>safeNavigationUrl(u),u);assert.equal(safeNavigationUrl('https://example.com'),'https://example.com/');});
+test('reject unknown ids, duplicate ids, action fields and unsupported children',()=>{for(const b of [{...fixture('menu'),initialId:'missing'},{...fixture('sidebar'),items:[items[0],items[0]]},{...fixture('toolbar'),action:'execute'},{...fixture('anchor'),items:[{...items[0],children:[{type:'script'}]}]},{...fixture('link'),action:'fetch'}])assert.throws(()=>parseRichResponse(wrap([b])));});
+test('portable navigation roundtrip and static export traverses all views',()=>{const e=createExchange('Fixture',wrap([fixture('anchor'),fixture('link')]));assert.deepEqual(importExchange(serializeExchange(e)),e);const sections=reportSections(e);assert.ok(sections.some(s=>s.text==='First'));assert.ok(sections.some(s=>s.text==='Second'));assert.ok(sections.some(s=>s.text==='https://example.com/'));});
+test('dashboard rejects navigation embeds',()=>{assert.throws(()=>parseRichResponse(wrap([{type:'dashboard',title:'Test',description:'',sources:[],widgets:[{id:'nav',title:'Navigation',span:1,kind:'embedded',block:fixture('menu')}]}])));});

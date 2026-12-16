@@ -65,3 +65,10 @@ export interface EventTrigger { id: string; event: string; subject: string; acti
 export interface TeamNote { id: string; scope: { kind: string; id: string }; authorName: string; byGuest: boolean; text: string; status: "active" | "pending" | "archived"; links: { kind: string; ref: string; label: string }[]; linkedFrom: string[]; createdAt: number; updatedAt: number }
 export interface GuestView { id: string; name: string; canWrite: boolean; expiresAt: number; createdAt: number; revoked: boolean }
 export interface WeekReview { from: number; to: number; success: number; failure: number; perBot: { botId: string; name: string; success: number; failure: number }[]; proposals: { key: string; botId: string; botName: string; text: string; evidence: string[]; count: number }[] }
+
+/** Filter only already-authorized board records. Does not change a task's state or dependencies. */
+export function filterBoardTasks(tasks: readonly BoardTask[], query: string, agentId: string): BoardTask[] {
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return tasks.filter(task => (!agentId || task.botId === agentId || task.executorId === agentId) &&
+    words.every(word => [task.title, task.description, task.note, task.summary].some(value => (value ?? "").toLocaleLowerCase().includes(word))));
+}

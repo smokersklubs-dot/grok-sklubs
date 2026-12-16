@@ -8,7 +8,10 @@ import { MissionCard } from "./MissionsView";
 import { CreationCard } from "./CreationsView";
 import { useCapabilities } from "../lib/capabilities";
 import { money, relTime } from "../lib/format";
-import { openMission } from "../lib/workRoute";
+import { openChantiers } from "../lib/chantiers";
+import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
+import { useAnnouncements } from "../lib/announcements";
+import type { NativeView } from "../lib/nativeDestinations";
 import type { TodayLink } from "../types";
 import { useCommand } from "./CommandView";
 import { openLink } from "./TodayView";
@@ -16,9 +19,9 @@ import { CapabilityRow, StatusChip } from "./Capability";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
 import { openDestination } from "./DestinationNav";
-import { NewMissionModal } from "./MissionFromMessage";
 import { XCard, XDate, XHeader, XPage, XPill } from "./XField";
-import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, missionTrend, QuickActions, TeamRow } from "./HomeXField";
+import "./HomeView.css"; // the Accueil tab row (HomeTabs), also above Décisions
+import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, QuickActions, TeamRow } from "./HomeXField";
 
 /**
  * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md, drawn after the owner's mockup: docs/experience/XFIELD-PAGES.md):
@@ -36,14 +39,13 @@ export function HomeView() {
   const t = useT();
   const report = useStore((s) => s.today);
   const online = useStore((s) => s.online);
-  const bots = useStore((s) => s.bots);
+  const sentinel = useStore((s) => s.sentinel);
   const { loadToday, setView } = useStore.getState();
   const { view, error: commandError, load: loadCommand } = useCommand();
   const [todayError, setTodayError] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const caps = useCapabilities();
   const now = useTick(30_000);
-  const [creating, setCreating] = useState(false);
 
   const loadDay = () => loadToday().then(() => { setTodayError(null); setLoadedAt(Date.now()); }, (e: unknown) => setTodayError(errText(e)));
   useEffect(() => {
@@ -72,12 +74,18 @@ export function HomeView() {
   const hello = t("xf.hello", { name: "\u0000" }).split("\u0000");
   const lead = loading ? t("home.lead.loading") : userName ? <>{hello[0]}<strong>{userName}</strong>{hello[1]}</> : t("xf.helloAnon");
   const status = calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : ""].filter(Boolean).join(" · ");
-  const agents = Object.values(bots).filter((b) => b.kind === "agent");
-  const openCount = work.missions ? work.missions.length : view ? model.missions.length : null;
-  const trend = missionTrend(openMissions.data ?? null, now);
+  // What is known: the day (GET /api/today), the team (GET /api/command), the missions list. Unknown counts show « — ».
+  const knownDay = online && !!report && !todayError;
+  const knownTeam = online && !!view && !commandError;
+  const openCount = work.missions ? work.missions.length : knownTeam ? model.missions.length : null;
+  // The day's numbers go to the indicator history (lib/kpiHistory.ts): the « +n » and the sparkline beside « Missions actives ».
+  const history = useKpiHistory("home", { active: openCount, decisions: knownDay ? waiting : null, incidents: knownDay && knownTeam ? troubles : null, working: knownTeam ? model.team.filter((c) => c.state === "working").length : null });
+  const trend = kpiTrend(history.active) || null;
+  const spark = (history.active ?? []).filter((v): v is number => v !== null);
 
   return (
     <XPage className="home-view" labelledBy="home-title">
+      <div className="xf-home-tabs"><HomeTabs current="home" menu={false} /></div>
       <XHeader titleId="home-title" title={t("home.title")} badge={t("dest.tab.home")} lead={lead}
         aside={<XDate />} actions={<IconButton icon="refresh" label={t("home.refresh")} onClick={retry} />} />
       <div className="dest-body">
@@ -93,7 +101,8 @@ export function HomeView() {
         )}
         {loading && <Loading label={t("home.loading")} />}
 
-        {!loading && <HomeStats missions={openCount} newToday={trend.today} decisions={waiting} incidents={troubles} team={view?.cards ?? null} onMissions={() => openDestination("missions")} />}
+        {!loading && <HomeStats missions={openCount} trend={trend} spark={spark.length > 1 ? spark : undefined} decisions={knownDay ? waiting : null} incidents={knownDay && knownTeam ? troubles : null} team={knownTeam ? view?.cards ?? null : null}
+          onMissions={() => openDestination("missions")} onDecisions={() => setView("inbox")} onIncidents={() => setView(sentinel ? "surveillance" : "today")} onTeam={() => setView("command")} />}
 
         {!loading && (
           <div className="xf-grid-2 home-grid">
@@ -131,7 +140,7 @@ export function HomeView() {
                   <CapacityBlock team={model.team} />
                 </XCard>
               )}
-              <QuickActions canMission={agents.length > 0} onMission={() => setCreating(true)} index={9} />
+              <QuickActions onMission={() => openChantiers({ kind: "new" })} index={9} />
             </div>
           </div>
         )}
@@ -179,7 +188,6 @@ export function HomeView() {
           </details>
         )}
       </div>
-      {creating && <NewMissionModal onClose={() => setCreating(false)} onCreated={(m) => { setCreating(false); openMission(m.id); }} />}
     </XPage>
   );
 }
@@ -192,4 +200,25 @@ function LinkRow({ link, icon, title, meta }: { link: TodayLink | null; icon: Ic
       {link && <Icon name="chevronRight" size={16} className="home-row-go" />}
     </button>
   );
+}
+
+/** The Accueil tab row (Synthèse, Décisions, Pilotage, Journée…). Also shown above the Décisions page, which is one of
+ *  these tabs in the Pixel Close mockups (docs/product/mockups-claude-design/08-decisions.png). */
+export function HomeTabs({ current, menu = true }: { current: NativeView; menu?: boolean }) {
+  const t = useT();
+  const sentinel = useStore(s => s.sentinel);
+  const author = useAnnouncements(s => !!s.state?.canAuthor);
+  const { setView, setMobileNav } = useStore.getState();
+  const tabs: { view: NativeView; label: string; icon: IconName }[] = [
+    {view:"home",label:t("finalHome.summary"),icon:"star"},
+    {view:"inbox",label:t("finalHome.decisions"),icon:"hand"},
+    {view:"command",label:t("finalHome.steering"),icon:"chart"},
+    {view:"today",label:t("finalHome.day"),icon:"calendar"},
+    ...(sentinel ? [{view:"surveillance" as const,label:t("sidebar.surveillance"),icon:"shield" as const}] : []),
+    ...(author ? [{view:"announcements" as const,label:t("sidebar.announcements"),icon:"send" as const}] : []),
+  ];
+  return <nav className="final-home-tabs" aria-label={t("finalHome.title")}>
+    {menu && <IconButton icon="menu" className="only-mobile" label={t("common.openMenu")} onClick={()=>setMobileNav(true)}/>}
+    {tabs.map(a=><button type="button" key={a.view} className={a.view===current?"is-active":""} aria-current={a.view===current?"page":undefined} onClick={()=>setView(a.view)}><Icon name={a.icon} size={15}/>{a.label}</button>)}
+  </nav>;
 }

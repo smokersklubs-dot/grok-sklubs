@@ -93,7 +93,7 @@ export function StudioClips({ bot, story, time, editable, busy, onSeek, onChange
   return <section className="studio-free-clips" aria-label={tr("studio.independentTracks")}>
     <h4>{tr("studio.independentTracks")}</h4>
     {!!clips.length && !current && <div className="studio-layer-list">
-      <p className="studio-picker-hint">{tr("studio.layer.pick")}</p>
+      
       {clips.map(c => <button type="button" key={c.id} className="btn btn-small" onClick={() => { select(c.id); onSeek(Math.min(c.start, total)); }}>
         {c.kind === "audio" ? "♫" : "▣"} {c.name}</button>)}
     </div>}

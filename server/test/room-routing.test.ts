@@ -27,6 +27,7 @@ const { bots } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const routing = await import("../src/agent/roomrouting.js");
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
+import type { BotRecord } from "../src/store.js";
 import type { Bot, Row, RouteNoticeAction } from "../src/shared.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -344,4 +345,17 @@ test("with an OpenRouter account, the quick choice uses its cheapest priced mode
     const other = (await call("GET", "/bots", undefined, "b")).json.bots[0] as Bot;
     assert.equal(routing.routingModelRef(bots.byId(other.id)!.userId), "router:fast-1");
   } finally { apiProviders.remove(owner, p.id); }
+});
+
+test("a second specialist signal is required, including across languages", () => {
+  const member = (id: string, description: string) => ({ id, label: "", description }) as BotRecord;
+  const video = member("editor", "vidéo, narration, animation");
+  const finance = member("invoices", "devis, factures, remboursements");
+  const team = [video, finance];
+  assert.equal(routing.keywordPick("Add voiceover to this video", team), video);
+  assert.equal(routing.keywordPick("Check the estimate and invoice", team), finance);
+  assert.equal(routing.keywordPick("Invoice, factura, invoices, facture", team), null);
+  assert.equal(routing.keywordPick("Invoice and voiceover", team), null);
+  assert.equal(routing.keywordPick("Video voiceover", [...team, member("review", "vidéo")]), null);
+  assert.equal(routing.keywordPick("Video voiceover", [...team, member("twin", video.description)]), null);
 });

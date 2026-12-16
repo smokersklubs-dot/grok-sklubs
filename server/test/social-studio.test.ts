@@ -10,7 +10,7 @@ import { test } from "node:test";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-"));
 process.env.SESSION_SECRET ??= "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
-const { socialStudio } = await import("../src/migrations/040-social-studio.js");
+const { socialStudio } = await import("../src/migrations/social-studio-candidate.js");
 const { createSocialStore, SocialError } = await import("../src/social-store.js");
 const { createPublisher, LEASE_MS } = await import("../src/social-publisher.js");
 const { sandboxState } = await import("../src/social-net-postiz.js");

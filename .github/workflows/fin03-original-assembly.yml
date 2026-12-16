@@ -1,0 +1,94 @@
+name: FIN03 original companion assembly qualification
+on:
+  push:
+    branches: [qualification/fin03-higgsfield-original-loops, fix/fin03-official-177-offline-release]
+    paths: ['.github/workflows/fin03-original-assembly.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fin03-original-assembly
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Install existing locked dependencies
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Select and verify exactly 40 original payload archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/fin03-original-archives"
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --list-original-archives > "$RUNNER_TEMP/fin03-original-ledger.json"
+          python3 scripts/companions/higgsfield-recovery/backup-archives.py --ledger "$RUNNER_TEMP/fin03-original-ledger.json" --destination "$RUNNER_TEMP/fin03-original-archives" --execute
+      - name: Qualify private installer in offline mode (no R2 writes)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/companions/install-fin03-private-r2.py --archives "$RUNNER_TEMP/fin03-original-archives" --staging "$RUNNER_TEMP/fin03-private-install" --offline
+          python3 - "$RUNNER_TEMP/fin03-private-install" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          r=json.loads((p/"fin03-install-receipt.json").read_text())
+          assert len(r["archive_results"])==40
+          assert all(a["status"]=="local_verified" for a in r["archive_results"])
+          assert len(r["animation_coverage"])==177
+          assert sum(map(len,r["animation_coverage"].values()))==2850
+          assert (p/r["manifest_path"]).is_file()
+          assert r["r2_upload_complete"] is False
+          assert r["production_approved"] is False
+          PY
+      - name: Assemble offline into disposable checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/companions/higgsfield-recovery/assemble-original-candidate.py --archive-dir "$RUNNER_TEMP/fin03-original-archives" --stage "$RUNNER_TEMP/fin03-original-assembly" --apply-in-ci
+      - name: Validate actual shared manifest and animation inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --report="$RUNNER_TEMP/fin03-original-assembly/inventory.json"
+          node --input-type=module - "$RUNNER_TEMP/fin03-original-assembly/inventory.json" <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const {summary:s}=JSON.parse(readFileSync(process.argv[2],'utf8'));
+          assert.equal(s.declaredVariants,177);
+          assert.equal(s.staticPairs,177);
+          assert.equal(s.declaredAndCompleteEssentialPairs,2832);
+          assert.equal(s.bonusPairs,18);
+          assert.equal(s.declaredMissingLoops,0);
+          assert.equal(s.declaredMissingStatic,0);
+          assert.equal(s.targetVariants,177);
+          assert.equal(s.targetEssentialLoops,2832);
+          assert.equal(s.missingBonusLoops,0);
+          assert.equal(s.unexpectedBonusLoops,0);
+          assert.equal(s.undeclaredManifestVariants,0);
+          console.log('Official 177-companion inventory validated; artistic and physical-device approval remain separate.');
+          NODE
+      - name: Typecheck Web and server
+        run: npm run typecheck
+      - name: Build Web candidate
+        run: npm run build -w web
+      - name: Preserve assembly proof without duplicating multi-gigabyte archives
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-original-assembly-proof
+          path: |
+            ${{ runner.temp }}/fin03-original-assembly/assembly-report.json
+            ${{ runner.temp }}/fin03-original-assembly/companionAnimation.ts
+            ${{ runner.temp }}/fin03-original-assembly/inventory.json
+            ${{ runner.temp }}/fin03-private-install/fin03-install-receipt.json
+          if-no-files-found: warn
+          retention-days: 7

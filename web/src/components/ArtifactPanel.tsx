@@ -1,3 +1,6 @@
+import { ArtifactFrame } from "./ArtifactFrame";
+import { ArtifactCollaboration } from "./ArtifactCollaboration";
+import { ArtifactRuntimePreview } from "./ArtifactRuntimePreview";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { StudioEditor } from "./StudioEditor";
 import { ReactArtifactEditor } from "./ReactArtifactEditor";
@@ -16,6 +19,8 @@ interface Version {
   preview: string;
 }
 interface Project {
+  artifact?: boolean;
+  token?: string;
   title: string;
   botId: string;
   name: string;
@@ -37,12 +42,13 @@ export function ArtifactPanel(props: ArtifactPanelProps) {
 }
 
 function ArtifactPanelContent({
-  token,
+  token: originalToken,
   title,
   botId,
   thread,
   readOnly,
 }: ArtifactPanelProps) {
+  const [token, setToken] = useState(originalToken);
   const t = useT();
   const revision = useStore((s) => s.pageChanges[token] ?? 0);
   const live = useStore((s) => (botId ? s.live[botId] : undefined));
@@ -63,7 +69,13 @@ function ArtifactPanelContent({
     setLoadError("");
     api<Project>("GET", base + "/versions").then(
       (data) => {
-        if (active) setProject(data);
+        if (active) {
+          if (data.token && data.token !== token) {
+            const next = data.token;
+            const reopen = () => { if (mayLeaveArtifact(token, reopen)) { setToken(next); setProject(null); currentVersion(); } };
+            reopen();
+          } else setProject(data);
+        }
       },
       (e) => {
         if (active) {
@@ -89,7 +101,7 @@ function ArtifactPanelContent({
   const restore = async () => {
     if (!version || !mayLeaveArtifact(token, () => void restore())) return;
     setError("");
-    try { await api("POST", `${base}/versions/${version.id}/restore`); currentVersion(); }
+    try { await api("POST", `${base}/versions/${version.id}/restore`, { expectedVersionId: current?.id }); currentVersion(); }
     catch (e) { setError(errText(e)); }
   };
   const send = async (event: FormEvent) => {
@@ -109,8 +121,9 @@ function ArtifactPanelContent({
       setBusy(false);
     }
   };
+  const isStudio = !!project && !!version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json");
   return (
-    <aside className="artifact-content" aria-label={project?.title || title}>
+    <aside className={"artifact-content" + (isStudio ? " is-studio" : "")} aria-label={project?.title || title}>
       <header className="dock-head">
         <Icon name="panel" size={18} />
         <strong>{project?.title || title}</strong>
@@ -152,9 +165,10 @@ function ArtifactPanelContent({
             >
               {t("artifact.export")}
             </a>
-            {canReadSource && version && version.id !== current?.id && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={restore} />}
+            {!readOnly && botId && botId === project.botId && version && version.id !== current?.id && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={restore} />}
           </div>
           <PageSafety token={token} links={false} />
+          {project.artifact && !readOnly && botId === project.botId && <ArtifactCollaboration key={token} token={token} />}
           {canReadSource && version ? (
             <>
               <div className="react-artifact-tabs" role="tablist" aria-label={t("reactArtifact.views")}>
@@ -167,7 +181,7 @@ function ArtifactPanelContent({
                 }}>{t(tab === "preview" ? "reactArtifact.preview" : "reactArtifact.code")}{tab === "code" && editorDirty ? " *" : ""}</button>)}
               </div>
               <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-preview-panel`} aria-labelledby={`${tabsId}-preview`} hidden={mode !== "preview"}>
-                <iframe className="artifact-canvas" src={version.preview} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" title={project.title} />
+                <ArtifactRuntimePreview token={token} enabled={!!canEdit} botId={botId} thread={thread} src={version.preview} title={project.title} active={mode === "preview"}/>
               </div>
               <div className="react-artifact-pane" role="tabpanel" id={`${tabsId}-code-panel`} aria-labelledby={`${tabsId}-code`} hidden={mode !== "code"}>
                 <ReactArtifactEditor token={token} versionId={version.id} editable={!!canEdit} newerVersion={version.id !== current?.id && editorDirty} onDirtyChange={(dirty) => {
@@ -186,6 +200,8 @@ function ArtifactPanelContent({
               editable={!!canEdit}
               onSaved={currentVersion}
             />
+          ) : version && project.artifact && canEdit ? (
+            <ArtifactFrame token={token} src={version.preview} title={project.title} botId={botId} thread={thread}/>
           ) : (
             <iframe
               className="artifact-canvas"

@@ -9,12 +9,9 @@ import { es } from "./es.js";
 import { it } from "./it.js";
 import { pt } from "./pt.js";
 import { zh } from "./zh.js";
-import { ja } from "./ja.js";
-import { ar } from "./ar.js";
-import { hi } from "./hi.js";
 
 /** The languages other than French and English: register a new dictionary here. */
-const DICTS: Partial<Record<Locale, Record<string, string>>> = { es, de, it, pt, zh, ja, ar, hi };
+const DICTS: Partial<Record<Locale, Record<string, string>>> = { es, de, it, pt, zh };
 
 /**
  * One text in the reader's language: French from the caller's French map (`fr`), other languages from their file
@@ -53,5 +50,5 @@ export const languagesWithDictionary = (): Locale[] => Object.keys(DICTS) as Loc
 export const intlOf = (locale: Locale | string | undefined | null, english = "en-GB"): string =>
   isLocale(locale) && locale !== "en" ? LOCALE_INTL[locale] : english;
 
-/** "label: value" punctuation per language: French puts a space before the colon, Chinese and Japanese use a full-width colon. */
-export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" || locale === "ja" ? "：" : ": ");
+/** "label: value" punctuation per language: French puts a space before the colon, Chinese uses a full-width colon. */
+export const colon = (locale: Locale | string | undefined | null): string => (locale === "fr" ? " : " : locale === "zh" ? "：" : ": ");

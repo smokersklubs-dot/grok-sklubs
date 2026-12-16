@@ -99,6 +99,51 @@ const serverSays = (page, socket, m) => page.evaluate(([s, m]) => window.__t.soc
 const state = (page) => page.evaluate(() => { const t = window.__t; const c = t.useStore.getState().call; return { speaking: !!c?.speaking, status: c?.status ?? null, level: t.level.getVoiceLevel(), started: t.started() }; });
 const waitSpeaking = (page, on = true) => page.waitForFunction((on) => !!window.__t.useStore.getState().call?.speaking === on, on, { timeout: 4000 });
 
+test("streamed WAV chunks retain transport order even when the first decode is delayed", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "stream-order");
+    await page.evaluate(() => {
+      const t = window.__t, ac = t.contexts.at(-1), decode = ac.decodeAudioData.bind(ac);
+      let first = true;
+      ac.decodeAudioData = (data) => {
+        if (!first) return decode(data);
+        first = false;
+        return new Promise((resolve, reject) => { t.releaseDecode = () => decode(data).then(resolve, reject); });
+      };
+    });
+    await reply(page, ws, 101, 600);
+    await reply(page, ws, 102, 120);
+    await page.waitForTimeout(100);
+    assert.equal((await state(page)).started, 0, "later audio cannot overtake the held first decode");
+    await page.evaluate(() => window.__t.releaseDecode());
+    await page.waitForFunction((s) => window.__t.sockets[s].sent.filter((m) => m.type === "played").length === 2, ws);
+    const heard = await page.evaluate((s) => window.__t.sockets[s].sent.filter((m) => m.type === "played").map((m) => m.id), ws);
+    assert.deepEqual(heard, [101, 102]);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("the first streamed chunk plays before later chunks arrive and empty continuation captions add no text", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "stream-caption");
+    await reply(page, ws, 201, 600);
+    await waitSpeaking(page);
+    assert.equal((await state(page)).started, 1, "playback does not wait for the remaining utterance");
+    await page.evaluate((s) => {
+      const t = window.__t;
+      for (const id of [202, 203]) {
+        t.sockets[s].msg({ type: "audio", id, text: "", mime: "audio/wav", ms: 200 });
+        t.sockets[s].msg(t.wav(200));
+      }
+    }, ws);
+    await page.waitForFunction((s) => window.__t.sockets[s].sent.filter((m) => m.type === "played").length === 3, ws);
+    assert.equal(await page.evaluate(() => window.__t.useStore.getState().call.lines.at(-1).text), "Phrase 201.");
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
 test("a reply already on its way when the user interrupts is neither heard nor mouthed until the server confirms the cut", { skip }, async () => {
   const { page, ctx, errors } = await openCall();
   const ws = await startCall(page, "b1");

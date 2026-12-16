@@ -1,7 +1,10 @@
+import { PrimaryMissionBriefs } from "./PrimaryMissionBriefs";
+import { MissionChip, SurfaceBody, SurfaceTabs, useConversationMissions, useSurface } from "./ConversationMission";
 import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
+import { operationalState } from "../lib/agentProfile";
 import { IDLE_LIVE, useStore } from "../store";
 import { accentStyle, companionAccent } from "../lib/colors";
 import { botTitle } from "../lib/format";
@@ -11,7 +14,6 @@ import { CallHeadButton } from "./CallHeadButton";
 import { Composer } from "./Composer";
 import { ModelHealthBanner } from "./ModelHealth";
 import { WorkContext } from "./WorkContext";
-import { MissionChip, SurfaceBody, SurfaceTabs, useConversationMissions, useSurface } from "./ConversationMission";
 import { Icon } from "./Icon";
 import { Transcript } from "./Transcript"; import { SideChatMenuItem } from "./SideChat"; import { EngineWarmupLine } from "./EngineWarmup"; import { SelfCheckHost, SelfCheckMenuItem } from "./BotSelfCheck"; import { PassageBar } from "./PassageComment"; import { ExportMenuItems } from "./ChatExport";
 import { TaskLanes } from "./TaskLanes"; import { InboxHeadButton } from "./InboxView";
@@ -21,11 +23,13 @@ import { PausedBadge, resumeWidest, setPaused } from "./Pause";
 import { SharedBadge } from "./WorkspacesMailVoice";
 import { IconButton, Menu, MenuItem, isMac, modKey } from "./ui";
 import { ReadAloudChip, ReadAloudMenuItem, useReadAloud } from "./ListenControls";
+import { ChatWallpaperDialog, ChatWallpaperLayer, useChatWallpaper } from "./ChatWallpaper";
 
 export function ChatView() {
   const bot = useStore((s) => (s.selectedId ? s.bots[s.selectedId] : undefined));
   const thread = useStore((s) => (s.selectedId ? s.threads[s.selectedId] : undefined));
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
+  const headState = operationalState({ pause: bot?.pause, live });
   const detailsOpen = useStore((s) => s.detailsOpen);
   const recording = useStore((s) => (s.selectedId ? s.recordings[s.selectedId] : null));
   const { toggleDetails, openViewer, openBotSettings, resetConversation, showToast, setMobileNav, openModal, openFind } = useStore.getState();
@@ -34,10 +38,11 @@ export function ChatView() {
   const [confirmNew, setConfirmNew] = useState(false);
   const [convs, setConvs] = useState(false); // L146 « Conversations » (Conversations.tsx)
   const t = useT();
-  useReadAloud(bot, thread); useEffect(() => trackUnread(useStore.subscribe), []); // L147 « NOUVEAU »
-  // Lot B: the mission this conversation works for (chip in the header; Discussion / Travail / Résultat on a phone).
+  const wallpaper = useChatWallpaper(bot?.id ?? "", thread?.generation ?? bot?.generation ?? 0);
   const missions = useConversationMissions(bot, thread?.generation ?? bot?.generation ?? 0);
   const [surface, setSurface] = useSurface(bot?.id ?? "", missions.length > 0);
+  useReadAloud(bot, thread); useEffect(() => trackUnread(useStore.subscribe), []); // L147 « NOUVEAU »
+  useEffect(() => { setMenu(false); setConfirmNew(false); setConvs(false); }, [bot?.id]);
 
   if (!bot) {
     return (
@@ -66,8 +71,7 @@ export function ChatView() {
   return (
     <section className={`main chat ${tint?.className ?? ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
       <header className="chat-head">
-        {/* Phone: the conversation is a screen of its own (no bottom bar); back to the list of conversations and spaces. */}
-        <IconButton icon="arrowLeft" label={t("chat.backToList")} className="only-mobile chat-back" onClick={() => setMobileNav(true)} />
+        <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
           <button type="button" className="bot-pill" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
             <BotAvatar bot={bot} size={24} badge named />
@@ -75,6 +79,9 @@ export function ChatView() {
             <PausedBadge bot={bot} />
             <Icon name="chevronDown" size={14} />
           </button>
+          {/* Pixel Close V1 (mockups-claude-design/07-conversations.png): where the agent is, beside its name — its real
+              state (lib/agentProfile.ts operationalState), never a made-up « online »; « En pause » is already in the pill. */}
+          {bot.kind === "agent" && headState !== "paused" && <span className={`chat-head-state is-${headState}`}><span className="chat-head-dot" aria-hidden="true" />{t(`command.state.${headState}` as Key)}</span>}
           <Menu open={menu} onClose={close} align="center" label={t("chat.actions", { name: bot.name })}>
             <MenuItem
               icon="panel"
@@ -86,6 +93,7 @@ export function ChatView() {
             >
               {t(detailsOpen ? "chat.hideDetails" : "chat.showDetails")}
             </MenuItem>
+            {wallpaper.available && <MenuItem icon="image" onClick={() => {close();wallpaper.show();}}>{wallpaper.labels[0]}</MenuItem>}
             {bot.kind !== "room" && !bot.access && (
               <MenuItem
                 icon="monitor"
@@ -143,7 +151,6 @@ export function ChatView() {
           </Menu>
         </div>
         <span className="chat-head-right">
-          <MissionChip missions={missions} />
           <InboxHeadButton />{/* « À valider » on a phone, while something waits */}
           <SharedBadge bot={bot} />
           {bot.kind === "agent" && !bot.access && <TaskLanes bot={bot} live={live} />}
@@ -159,23 +166,24 @@ export function ChatView() {
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
       </header>
-      {missions[0] && <div className="surface-strip"><SurfaceTabs surface={surface} onChange={setSurface} results={missions[0].creationCount} /></div>}
-      {missions[0] && surface !== "discussion" && <SurfaceBody surface={surface} mission={missions[0]} />}
-      {/* Discussion: kept mounted under Travail / Résultat (phone), so the reading place is not lost. */}
-      <div className={`chat-discussion${surface !== "discussion" ? " is-hidden" : ""}`} id="surface-discussion" role={missions[0] ? "tabpanel" : undefined} aria-labelledby={missions[0] ? "surface-tab-discussion" : undefined}>
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
+      <MissionChip missions={missions} />
+      {bot.kind==="agent"&&bot.primary&&!bot.access&&<PrimaryMissionBriefs key={bot.id} botId={bot.id}/>}
       {finding && <FindBar key={bot.id} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
       {convs && <ConversationsModal bot={bot} onClose={() => setConvs(false)} />}<SelfCheckHost />
-      <div className="chat-body-row">
+      {missions.length > 0 && <SurfaceTabs surface={surface} onChange={setSurface} results={missions[0]?.creationCount ?? 0} />}
+      <div className={`chat-body-row chat-discussion${wallpaper.value.kind !== "none" ? " has-wallpaper" : ""}`} hidden={surface !== "discussion"}>
+        <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />
         <Transcript bot={bot} thread={thread} live={live} /><PassageBar bot={bot} />
         <FilePreviewPanel />
       </div>
+      {surface !== "discussion" && missions[0] && <SurfaceBody surface={surface} mission={missions[0]} />}
       <CallBar botId={bot.id} />
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
-      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer bot={bot} live={live} /></>}
-      </div>
+      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} /></>}
+      {wallpaper.open && <ChatWallpaperDialog key={JSON.stringify(wallpaper.identity)} identity={wallpaper.identity} onClose={wallpaper.close} onSave={wallpaper.save}/>}
     </section>
   );
 }

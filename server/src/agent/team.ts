@@ -1,7 +1,9 @@
 import { emit } from "../bus.js";
+import { db, q } from "../db.js";
+import { hasAskReceipt, recordAskReceipt, stageAskRecovery, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
 import { tr } from "../i18n.js";
-import { bots, clip, newId, rows, users, type BotRecord, type UserRecord } from "../store.js";
-import { enqueue, isPaused } from "./loop.js"; import { laneCap } from "./lanes.js";
+import { botQueue, bots, clip, newId, paused, rows, users, type BotRecord, type UserRecord } from "../store.js";
+import { enqueue, isPaused, scheduleStoredTurn, type Trigger } from "./loop.js"; import { laneCap } from "./lanes.js";
 import { BREAKER_LINE, dmChannel, postBudget, roomChannel } from "./roombudget.js";
 import "./budgetstore.js"; // L53: the anti-loop state survives a restart
 import { gt } from "./guardtext.js"; import { scrubHandoff } from "./handoffscrub.js"; // L46
@@ -16,12 +18,31 @@ export const MAX_HELPERS = 4;
  * Puts a message from one bot into another bot's chat and wakes the recipient. `tainted`: the sender had
  * read outside content, so the recipient's turn is careful from the start (the message may carry it).
  */
-export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false) {
-  const text = scrubHandoff(from.userId, raw); const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } });
+export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, depth: number, tainted = false, request = false, onStored?: (jobId: number) => void, missionTask?: import("./turn-request.js").MissionTaskRef) {
+  if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
+  const text = scrubHandoff(from.userId, raw);
+  const ownThread = request && laneCap(to.id) > 1 && !to.parentId;
   // Lanes (lanes.ts): where the bot runs several tasks at once, a teammate's REQUEST is worked on in the thread under its
   // message, so it never holds the owner's main chat. A report coming back (a helper's, an answer) stays in the main chat:
   // the bot passes it on to the owner there.
-  enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(request ? {} : { report: true }), ...(request && laneCap(to.id) > 1 && !to.parentId ? { thread: row.seq } : {}) });
+  persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ...(missionTask?{missionTask}:{}), ...(request ? {} : { report: true }), ...(ownThread ? { thread: seq } : {}) }), onStored);
+}
+
+/** One native SQLite transaction for the visible message and its durable queue row.
+ * Schedule only after commit; the existing restart recovery owns pending rows.
+ */
+function persistHandoff(from: BotRecord, to: BotRecord, text: string, makeTrigger: (seq: number) => Trigger, onStored?: (jobId: number) => void) {
+  let saved: { id: number; trigger: Trigger } | undefined;
+  const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } }, undefined, seq => {
+    const trigger = makeTrigger(seq);
+    const id = botQueue.addHandoff(from, to, trigger);
+    onStored?.(id);
+    saved = { id, trigger };
+  });
+  if (!saved) throw new Error("Agent handoff was not persisted");
+  const job = saved as { id: number; trigger: Trigger };
+  scheduleStoredTurn(job.id, to.id, job.trigger);
+  return row;
 }
 
 /**
@@ -30,9 +51,10 @@ export function deliverBotMessage(from: BotRecord, to: BotRecord, raw: string, d
  * "dm:<a>:<b>"), so the breaker applies outside group chats too. Refused: nothing is delivered and the recipient's chat
  * says why, once. Returns whether it was delivered.
  */
-export function deliverCounted(from: BotRecord, to: BotRecord, text: string, depth: number, tainted = false): boolean {
+export function deliverCounted(from: BotRecord, to: BotRecord, text: string, depth: number, tainted = false, onStored?: (jobId: number) => void): boolean {
+  if (from.userId !== to.userId) return false;
   const v = postBudget.attempt(to.userId, { channel: dmChannel(from.id, to.id), botId: from.id, text, now: Date.now() });
-  if (v.allow) { deliverBotMessage(from, to, text, depth, tainted); return true; }
+  if (v.allow) { deliverBotMessage(from, to, text, depth, tainted, false, onStored); return true; }
   const loc = users.localeOf(to.userId);
   if (v.opened || v.rule === "bounce") rows.append(to, { kind: "notice", tone: "warn", text: v.rule === "bounce" ? gt(loc, "{from} handed back a request {to} had already passed on: stopped, so they do not pass it around in circles.", { from: from.name, to: to.name }) : `${tr(loc, BREAKER_LINE)} ${gt(loc, "Loop between bots stopped: {from} kept sending work back and forth with {to}. Write to {to} to get it going again.", { from: from.name, to: to.name })}` });
   return false;
@@ -46,10 +68,10 @@ export function deliverCounted(from: BotRecord, to: BotRecord, text: string, dep
  * another agent waits on that agent's result; server/src/main.rs routes it): here the answer is the answering turn's last
  * words, and when nobody waits any more it goes out the ordinary way, as a message.
  */
-export interface AskRoute { id: string; fromId: string }
+export interface AskRoute { id: string; fromId: string; fromGeneration?: number; toId?: string; toGeneration?: number }
 
 export type AskOutcome =
-  | { kind: "reply"; text: string; tainted: boolean }
+  | { kind: "reply"; text: string; tainted: boolean; receipt?: AskReceiptScope }
   /** The answering turn ended without words (stay_quiet, or a failure it reported in its own chat). */
   | { kind: "silent" }
   /** The answering turn stopped to ask its owner for an approval: its answer will come later, as a message. */
@@ -87,17 +109,73 @@ export function waitsOn(start: string, goal: string): boolean {
 /**
  * The answering turn is over (or paused): its answer goes to whoever still waits for it; when nobody does (the wait timed
  * out, the asking turn was stopped, the server restarted), the answer is delivered as an ordinary message instead — so it
- * is never lost, and never delivered twice. A paused turn keeps its route: it answers once it is resumed and done.
+ * is queued durably once. A live offer is not proof of consumption; a paused turn retains its route.
  */
 export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string; tainted: boolean; depth: number; failed: string; paused: boolean }) {
+  const from = bots.byId(route.fromId);
+  const current = bots.byId(to.id);
+  if (!from || !current || from.kind !== "agent" || current.kind !== "agent" || from.userId !== to.userId ||
+      current.userId !== to.userId || current.generation !== to.generation ||
+      (route.fromGeneration !== undefined && route.fromGeneration !== from.generation) ||
+      (route.toId !== undefined && route.toId !== to.id) ||
+      (route.toGeneration !== undefined && route.toGeneration !== to.generation)) return;
+  const scope: AskReceiptScope = { userId: to.userId, askId: route.id, askerId: from.id, responderId: to.id,
+    askerGeneration: from.generation, responderGeneration: to.generation };
+  if (hasAskReceipt(db, scope)) return;
   const waiter = askWaiters.get(route.id);
   if (o.paused) { if (waiter) { askWaiters.delete(route.id); waiter({ kind: "pending" }); } return; }
-  const text = o.lastText.trim();
+  const text = scrubHandoff(to.userId, o.lastText.trim());
   const outcome: AskOutcome = o.failed ? { kind: "failed", reason: o.failed } : text ? { kind: "reply", text, tainted: o.tainted } : { kind: "silent" };
-  if (waiter) { askWaiters.delete(route.id); waiter(outcome); return; }
-  const from = bots.byId(route.fromId);
-  // Only ever back to a bot of the same account.
-  if (from && from.kind === "agent" && from.userId === to.userId && text) deliverCounted(to, from, text, o.depth, o.tainted);
+  try {
+    // An in-process offer is deliberately not called a durable consumer acknowledgement.
+    if (waiter) {
+      q.tx(() => {
+        recordAskReceipt(db, scope, outcome.kind === "reply" ? "live_offered" : "no_reply");
+        if (outcome.kind === "reply") stageAskRecovery(db, scope, text);
+      });
+      askWaiters.delete(route.id);
+      waiter(outcome.kind === "reply" ? { ...outcome, receipt: scope } : outcome);
+      return;
+    }
+    if (outcome.kind !== "reply") { recordAskReceipt(db, scope, "no_reply"); return; }
+    const delivered = deliverCounted(to, from, text, o.depth, o.tainted, id => recordAskReceipt(db, scope, "queued", id));
+    if (!delivered) recordAskReceipt(db, scope, "blocked");
+  } catch (error) {
+    // A racing duplicate rolls back the message + queue insertion; never enqueue it again here.
+    if (!(error instanceof AskReceiptConflict)) throw error;
+  }
+}
+
+/** Cold start only. Restore an admissible reply as a notice for the owner, not a model turn.
+ * Never re-run a teammate or an external action. A persisted paused batch still owns its pending receipt.
+ */
+export function recoverUnconfirmedAsks(): void {
+  for (const receipt of iteratePendingAskRecoveries(db)) {
+    const caller = bots.byId(receipt.askerId);
+    if (caller && paused.lanes<{ askReceipts?: AskReceiptScope[] }>(caller.id).some(l => l.state.askReceipts?.some(s =>
+      s.userId === receipt.userId && s.askId === receipt.askId && s.askerId === receipt.askerId &&
+      s.responderId === receipt.responderId && s.askerGeneration === receipt.askerGeneration && s.responderGeneration === receipt.responderGeneration))) continue;
+    const locale = users.localeOf(receipt.userId);
+    if (caller?.userId === receipt.userId && caller.generation === receipt.askerGeneration && receipt.recoveryText) {
+      try {
+        const heading = tr(locale, "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:");
+        rows.append(caller, { kind:"notice", tone:"warn", text:heading+"\n\n"+scrubHandoff(caller.userId,receipt.recoveryText) }, 0, () => {
+          if (!finishAskRecovery(db,receipt,"notice")) throw new AskReceiptConflict();
+        });
+        continue;
+      } catch (error) {
+        if (!(error instanceof AskReceiptConflict)) { console.error("[ask recovery]",error); continue; }
+      }
+    }
+    // A revoked/stale/private/shared or legacy reply must not cross chat boundaries. Owner-only audit, no content.
+    try {
+      q.tx(() => {
+        if (!finishAskRecovery(db,receipt,"unavailable")) return;
+        q.run("INSERT INTO audit (user_id, at, bot_id, kind, text) VALUES (?, ?, NULL, 'system', ?)", receipt.userId, Date.now(),
+          tr(locale, "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed."));
+      });
+    } catch (error) { console.error("[ask recovery audit]",error); }
+  }
 }
 
 export type WaitResult = AskOutcome | { kind: "timeout" } | { kind: "stopped" };
@@ -108,21 +186,26 @@ export type WaitResult = AskOutcome | { kind: "timeout" } | { kind: "stopped" };
  * time limit). On timeout or stop the wait simply ends: the answer will arrive later as a message (settleAsk).
  */
 export async function askAndWait(from: BotRecord, to: BotRecord, text: string, depth: number, tainted: boolean, timeoutMs: number, signal: AbortSignal): Promise<WaitResult> {
-  const route: AskRoute = { id: newId("ask"), fromId: from.id };
+  if (from.userId !== to.userId) return { kind: "failed", reason: "Cross-account agent handoff refused" };
+  if (signal.aborted) return { kind: "stopped" };
+  if (from.id === to.id || waitsOn(to.id, from.id)) return { kind: "failed", reason: "Circular agent handoff refused" };
+  text = scrubHandoff(from.userId, text);
+  const route: AskRoute = { id: newId("ask"), fromId: from.id, fromGeneration: from.generation, toId: to.id, toGeneration: to.generation };
   addEdge(from.id, to.id, 1);
   let timer: NodeJS.Timeout | null = null;
   let onAbort: (() => void) | null = null;
   try {
     const answer = new Promise<WaitResult>((resolve) => {
       askWaiters.set(route.id, resolve);
-      timer = setTimeout(() => resolve({ kind: "timeout" }), timeoutMs);
-      onAbort = () => resolve({ kind: "stopped" });
+      const finishWait = (outcome: WaitResult) => { askWaiters.delete(route.id); resolve(outcome); };
+      timer = setTimeout(() => finishWait({ kind: "timeout" }), timeoutMs);
+      onAbort = () => finishWait({ kind: "stopped" });
       if (signal.aborted) onAbort(); else signal.addEventListener("abort", onAbort, { once: true });
     });
-    const row = rows.append(to, { kind: "message", role: "user", text, origin: { kind: "bot", id: from.id, name: from.name } });
-    const thread = laneCap(to.id) > 1 && !to.parentId ? row.seq : 0;
-    if (thread) askLanes.set(route.id, { fromId: from.id, toId: to.id, thread });
-    enqueue(to.id, { kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ask: route, ...(thread ? { thread } : {}) });
+    if (signal.aborted) return { kind: "stopped" };
+    const ownThread = laneCap(to.id) > 1 && !to.parentId;
+    const row = persistHandoff(from, to, text, seq => ({ kind: "bot", fromName: from.name, text, depth: depth + 1, tainted, ask: route, ...(ownThread ? { thread: seq } : {}) }));
+    if (ownThread) askLanes.set(route.id, { fromId: from.id, toId: to.id, thread: row.seq });
     return await answer;
   } finally {
     askWaiters.delete(route.id); askLanes.delete(route.id);

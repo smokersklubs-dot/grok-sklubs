@@ -30,7 +30,7 @@ const { messageEffort } = await import("../src/agent/messageeffort.js");
 const { conversationEffortFor } = await import("../src/agent/workmodel.js");
 const { skillPlus, missingPrereqs } = await import("../src/skillplus.js");
 const { skillsPromptBlock } = await import("../src/skillhealth.js");
-const { proposeSkillFromWork } = await import("../src/agent/skillpass.js");
+const { proposeSkillFromWork, latestWork } = await import("../src/agent/skillpass.js");
 import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Bot, BotRecord } from "../src/shared.js";
 
@@ -65,10 +65,13 @@ test("item 1: the method block carries the missing behaviour rules, and a bot in
     [/spreadsheet.*live formulas.*freeze the header.*#REF!/i, "spreadsheet rules"],
     [/batches of 5/i, "batches of 5"],
     [/never invent a tool's arguments/i, "never invent call arguments"],
-    [/transient failure.*retry once/i, "one retry on a transient failure"],
-    [/"Can you…\?".*yes or no first.*then offer/i, "can you → yes/no then offer"],
+    [/transient failure.*engine retry budget.*uncertain external write/i, "bounded retries without uncertain replay"],
+    [/"Can you…\?".*clear action.*execute.*capability question.*without acting/i, "action versus capability question"],
+    [/original objective.*constraints.*status questions.*corrections/i, "continuity across corrections"],
+    [/progress against outstanding deliverables/i, "progress by deliverable"],
+    [/verified, contradicted and unverified/i, "separate proof states"],
     [/compare the result with what you expected.*revise/i, "compare to expectation and revise"],
-    [/refuses sign-ins from your server.*Relais.*or ask/i, "site refuses server sign-ins"],
+    [/refuses sign-ins from your server.*Relais.*ask the user/i, "site refuses server sign-ins"],
     [/label example data.*never describe an app's menus/i, "label example data, never invent menus"],
   ];
   for (const [re, what] of rules) assert.match(METHOD_BLOCK, re, what);
@@ -79,6 +82,11 @@ test("item 1: the method block carries the missing behaviour rules, and a bot in
   assert.equal(made.status, 200);
   const sys = buildSystemPrompt(bots.byId(a.id)!, users.byId(userId)!, { connectorNames: [], browser: false, shell: false });
   assert.ok(sys.includes(METHOD_BLOCK));
+  assert.match(sys, /When no suitable connector or operation exists, do not stop/);
+  assert.match(sys, /my_computers to check the intended device is linked, online, unlocked/);
+  assert.match(sys, /Never change route to evade a refusal, Stop/);
+  assert.match(sys, /never repeat it through another surface/);
+  assert.match(sys, /connector_request only if no already-authorized and suitable route/);
   assert.match(sys, /Group chats you are in: Équipe.*addressed to @Léa.*is for you/);
 });
 
@@ -169,12 +177,30 @@ test("item 9: skill prerequisites hide a skill until they are met; an example an
   assert.match(skillsPromptBlock(bot.id), /1\. ouvrir Gmail/);
 });
 
+test("OBT-167: before a shared skill is deleted, the bots that follow it are named; its own bot and a private skill are not", async () => {
+  const owner = await fresh("Auteur"), mate = await fresh("Collègue"), clash = await fresh("Homonyme");
+  const s = skills.create(owner.id, "Rédiger un devis", "quand un client demande un prix", "1. reprendre la demande…", true);
+  skills.create(clash.id, "Rédiger un devis", "sa propre méthode", "1. autrement…");
+  const users = await call("GET", `/skills/${s.id}/users`);
+  assert.equal(users.status, 200);
+  const names = users.json.bots.map((b: { name: string }) => b.name);
+  assert.ok(names.includes("Collègue"), "a teammate that can follow it is named");
+  assert.ok(!names.includes("Auteur"), "never its own bot");
+  assert.ok(!names.includes("Homonyme"), "a bot with its own skill of that name does not use this one");
+  const priv = skills.create(owner.id, "Note privée", "pour moi", "1. …");
+  assert.deepEqual((await call("GET", `/skills/${priv.id}/users`)).json.bots, []);
+  assert.equal((await call("GET", "/skills/nope/users")).status, 404);
+});
+
 test("item 9: after finished work, a background pass PROPOSES a skill card (the owner accepts); « Apprendre maintenant » runs it on demand", async () => {
   const bot = bots.byId((await fresh("Appr")).id)!;
   const calls = ["browser_open:{\"url\":\"https://shop.example\"}", "element_click:{\"ref\":\"a.1\"}", "element_fill:{}", "element_click:{\"ref\":\"b.2\"}", "file_save:{}"];
+  rowStore.append(bot, { kind: "message", role: "user", text: "Recommande mon café chez Shop pour Zoé" });
+  for (const [i, call] of calls.entries()) rowStore.append(bot, { kind: "step", callId: `work-${i}`, tool: call.split(":")[0], label: "Action", status: "done", args: {} });
+  const work = latestWork(bot)!;
   passAnswer = JSON.stringify({ worth: true, name: "Commander du café", when: "pour recommander du café", steps: "1. Ouvrir la boutique\n2. Ajouter au panier\n3. Vérifier le total", example: "Recommande mon café habituel" });
   const before = rowStore.all(bot.id, bot.generation).length;
-  const r = await proposeSkillFromWork(bot, { request: "Recommande mon café chez Shop pour Zoé", calls, toolsRun: 5 });
+  const r = await proposeSkillFromWork(bot, work);
   assert.equal(r.proposed, true);
   const card = rowStore.all(bot.id, bot.generation).slice(before).find((x) => x.body.kind === "card" && x.body.card.type === "skill");
   assert.ok(card, "a skill card is posted");
@@ -186,9 +212,11 @@ test("item 9: after finished work, a background pass PROPOSES a skill card (the 
   const used = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM usage WHERE bot_id = ?", bot.id)!.n;
   assert.ok(used >= 1, "the pass's model call is counted");
   // Once a day per bot at most, and never for small work.
-  assert.equal((await proposeSkillFromWork(bot, { request: "x", calls, toolsRun: 5 })).proposed, false);
+  assert.equal((await proposeSkillFromWork(bot, work)).proposed, false);
   const other = bots.byId((await fresh("Petit")).id)!;
-  assert.equal((await proposeSkillFromWork(other, { request: "x", calls: calls.slice(0, 2), toolsRun: 2 })).reason, "small");
+  const small = rowStore.append(other, { kind: "message", role: "user", text: "x" });
+  assert.equal((await proposeSkillFromWork(other, { request: "x", calls: [], toolsRun: 0,
+    source: { botId: other.id, generation: other.generation, thread: 0, firstSeq: small.seq, lastSeq: small.seq } })).reason, "small");
   passAnswer = JSON.stringify({ worth: false });
   const n = await call("POST", `/bots/${other.id}/skills/learn-now`, {});
   assert.equal(n.status, 200);

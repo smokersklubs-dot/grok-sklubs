@@ -1,0 +1,159 @@
+{
+  "edges": [
+    {
+      "track": "COM02",
+      "requires": "COM01"
+    },
+    {
+      "track": "COM03",
+      "requires": "COM02"
+    },
+    {
+      "track": "COM04",
+      "requires": "COM02"
+    },
+    {
+      "track": "COM05",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM06",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM07",
+      "requires": "COM06"
+    },
+    {
+      "track": "COM08",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM09",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM10",
+      "requires": "COM09"
+    },
+    {
+      "track": "COM11",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM12",
+      "requires": "COM06"
+    },
+    {
+      "track": "COM13",
+      "requires": "COM05"
+    },
+    {
+      "track": "COM13",
+      "requires": "COM08"
+    },
+    {
+      "track": "COM14",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM15",
+      "requires": "COM07"
+    },
+    {
+      "track": "COM16",
+      "requires": "COM04"
+    },
+    {
+      "track": "COM16",
+      "requires": "COM05"
+    },
+    {
+      "track": "COM17",
+      "requires": "COM02"
+    },
+    {
+      "track": "COM18",
+      "requires": "COM09"
+    },
+    {
+      "track": "COM19",
+      "requires": "COM03"
+    },
+    {
+      "track": "COM20",
+      "requires": "COM04"
+    },
+    {
+      "track": "COM21",
+      "requires": "COM17"
+    },
+    {
+      "track": "COM22",
+      "requires": "COM01"
+    },
+    {
+      "track": "COM23",
+      "requires": "COM08"
+    },
+    {
+      "track": "COM23",
+      "requires": "COM09"
+    },
+    {
+      "track": "COM24",
+      "requires": "COM23"
+    },
+    {
+      "track": "COM24",
+      "requires": "COM22"
+    },
+    {
+      "track": "COM24",
+      "requires": "COM04"
+    },
+    {
+      "track": "COM24",
+      "requires": "COM16"
+    }
+  ],
+  "external": [
+    {
+      "pr": 94,
+      "track": "COM24"
+    },
+    {
+      "pr": 103,
+      "track": "COM17"
+    },
+    {
+      "pr": 54,
+      "track": "COM12"
+    },
+    {
+      "pr": 118,
+      "track": "COM08"
+    },
+    {
+      "pr": 124,
+      "track": "COM11"
+    },
+    {
+      "pr": 127,
+      "track": "COM13"
+    },
+    {
+      "pr": 128,
+      "track": "COM14"
+    },
+    {
+      "pr": 129,
+      "track": "COM13"
+    },
+    {
+      "pr": 130,
+      "track": "COM14"
+    }
+  ],
+  "note": "Re-resolve heads and conflicts before coding. No automatic merges."
+}

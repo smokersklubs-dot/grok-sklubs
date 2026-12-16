@@ -89,6 +89,26 @@ test("recording: the bot's own browser tools write the steps; nothing is recorde
   assert.deepEqual(f.steps.map((s: any) => s.kind), ["open", "click", "read"]);
 });
 
+test("to-skill: a recorded flow becomes a draft skill; a second conversion is suffixed; empty or recording flows are refused", async () => {
+  const made = await call("a", "POST", `/flows/${flowId}/to-skill`);
+  assert.equal(made.status, 201, made.text);
+  assert.equal(made.json.skill.draft, true, "a draft until the owner activates it");
+  assert.equal(made.json.skill.name, "Surveiller le prix");
+  assert.match(made.json.skill.body, /1\..*shop\.example/);
+  assert.match(made.json.skill.body, /2\..*(Voir les prix|Click)/);
+  assert.match(made.json.skill.body, /3\./);
+  const again = await call("a", "POST", `/flows/${flowId}/to-skill`);
+  assert.equal(again.json.skill.name, "Surveiller le prix (2)", "a name clash is suffixed, never overwritten");
+  assert.notEqual(again.json.skill.id, made.json.skill.id);
+
+  const empty = await call("a", "POST", "/flows/record", { botId: botA.id, name: "Vide" });
+  const emptyId = empty.json.flow.id;
+  assert.equal((await call("a", "POST", `/flows/${emptyId}/to-skill`)).status, 409, "still recording");
+  await call("a", "POST", `/flows/${emptyId}/stop`);
+  assert.equal((await call("a", "POST", `/flows/${emptyId}/to-skill`)).status, 400, "no step to convert");
+  assert.equal((await call("b", "POST", `/flows/${flowId}/to-skill`)).status, 404, "another account cannot convert it");
+});
+
 test("replay without the model: evidence for each step (address, title, excerpt, fingerprint, screenshot)", async () => {
   const before = modelCalls;
   const r = await call("a", "POST", `/flows/${flowId}/replay`);
@@ -199,4 +219,94 @@ test("an event an automation caused never feeds a trigger (two triggers cannot f
   assert.equal(q.get<{ fired: number }>("SELECT fired FROM event_triggers WHERE id = ?", t.id)!.fired, 0);
   onEvent({ type: "board.task_done", userId: user, subjectId: "x", label: "x" });
   await wait(() => q.get<{ fired: number }>("SELECT fired FROM event_triggers WHERE id = ?", t.id)!.fired === 1);
+});
+
+
+test("no-AI routine does not use a model health check or semantic condition fallback", async () => {
+  const { routines, runs } = await import("../src/routines.js");
+  const { skipForFailingModel } = await import("../src/routinemodelguard.js");
+  const { conditionGate } = await import("../src/agent/routinecondition.js");
+  const { setRoutineOptions } = await import("../src/routineoptions.js");
+  const { resetModelHealth } = await import("../src/modelhealth.js");
+  mkRoutine("rNoAiFinal", "No model");
+  const set = await call("a", "PUT", "/routines/rNoAiFinal/automation", {mode:"notice",target:"Deterministic notice."});
+  assert.equal(set.status,200);
+  resetModelHealth();
+  const r=routines.byId("rNoAiFinal")!;
+  const before=modelCalls;
+  assert.equal(skipForFailingModel({...r,failures:1},bots.byId(botA.id)!,false),false);
+  setRoutineOptions(r.id,{condition:"Does this text describe a happy customer?"});
+  assert.equal(await conditionGate(r,"a customer message"),false);
+  assert.match(runs.list(r.id)[0]!.note,/Condition requires AI/);
+  setRoutineOptions(r.id,{condition:""});
+  assert.equal(await conditionGate(r,""),true);
+  assert.equal(fireRoutine(r),"fired");
+  await wait(()=>runs.list(r.id)[0]?.status==="done");
+  assert.equal(modelCalls,before);
+});
+
+test("scheduled one-off JSON workflow fires through the native due queue exactly once without a model", async () => {
+  const { config } = await import("../src/config.js");
+  const { schedule, dueAt, tickRoutines, unschedule } = await import("../src/scheduler.js");
+  const { routines, runs } = await import("../src/routines.js");
+  const ownerId = bots.byId(botA.id)!.userId;
+  const draft = { id: "routine-json-once", ownerId, version: 1, status: "draft",
+    nodes: [{ id: "start", kind: "trigger", label: "Input", config: { input: [1, 2, 3] } },
+      { id: "step", kind: "action", label: "Select", config: { operation: { kind: "select", path: "/1" } } },
+      { id: "report", kind: "report", label: "Report" }],
+    edges: [{ id: "e1", source: "start", target: "step" }, { id: "e2", source: "step", target: "report" }] };
+  assert.equal((await call("a", "POST", "/workflow-drafts", draft)).status, 201);
+  const id = "rJsonOnce";
+  const slot = Date.now() + 1000;
+  // A workflow binding is only changed on a paused routine (automations.ts); activation then goes through the guarded route.
+  q.run("INSERT INTO routines (id, bot_id, name, prompt, trigger, schedule, timezone, run_at, enabled, created_at) VALUES (?, ?, ?, 'x', 'once', '', 'UTC', ?, 0, ?)", id, botA.id, "Scheduled JSON", slot, Date.now());
+  const original = config.schedulerOff;
+  try {
+    const set = await call("a", "PUT", "/routines/" + id + "/automation", { mode: "workflow", target: draft.id + "@1" });
+    assert.equal(set.status, 200, JSON.stringify(set.json));
+    const on = await call("a", "PATCH", "/routines/" + id + "/automation/enabled", { enabled: true, expectedTarget: set.json.automation.target });
+    assert.equal(on.status, 200, JSON.stringify(on.json));
+    const before = modelCalls;
+    config.schedulerOff = false;
+    schedule(id);
+    assert.equal(dueAt(id), slot);
+    tickRoutines(slot - 1);
+    assert.equal(runs.list(id).length, 0, "must not run before due time");
+    tickRoutines(slot);
+    await wait(() => runs.list(id)[0]?.status === "done");
+    assert.match(runs.list(id)[0]!.note, /Workflow JSON completed: 3 nodes/);
+    assert.ok(routines.byId(id)!.lastRunAt);
+    schedule(id); // reloading the persisted routine must not recreate its consumed one-off slot
+    assert.equal(dueAt(id), undefined);
+    tickRoutines(slot + 1);
+    assert.equal(runs.list(id).length, 1);
+    assert.equal(modelCalls, before);
+  } finally {
+    unschedule(id);
+    config.schedulerOff = original;
+    routines.remove(id);
+  }
+});
+
+test("owner-pinned JSON workflow runs through existing scheduler without a model and refuses revision drift",async()=>{
+ const owner=bots.byId(botA.id)!.userId;
+ const draft={id:"routine-json",ownerId:owner,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"Input",config:{input:[1,2,3]}},{id:"step",kind:"action",label:"Select",config:{operation:{kind:"select",path:"/1"}}},{id:"report",kind:"report",label:"Report"}],edges:[{id:"e1",source:"start",target:"step"},{id:"e2",source:"step",target:"report"}]};
+ assert.equal((await call("a","POST","/workflow-drafts",draft)).status,201);
+ mkRoutine("rJson","JSON workflow");
+ const {routines,runs}=await import("../src/routines.js");
+ routines.update("rJson",{enabled:false}); // the binding is only changed on a paused routine (automations.ts)
+ const set=await call("a","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"});
+ assert.equal(set.status,200,JSON.stringify(set.json));
+ assert.match(set.json.automation.target,/^routine-json@1@[a-f0-9]{64}$/);
+ assert.equal((await call("b","PUT","/routines/rJson/automation",{mode:"workflow",target:"routine-json@1"})).status,404);
+ assert.equal((await call("a","PATCH","/routines/rJson/automation/enabled",{enabled:true,expectedTarget:set.json.automation.target})).status,200);
+ const before=modelCalls;
+ assert.equal(fireRoutine(routines.byId("rJson")!),"fired");
+ await wait(()=>runs.list("rJson")[0]?.status==="done");
+ assert.match(runs.list("rJson")[0]!.note,/Workflow JSON completed: 3 nodes/);
+ assert.equal(modelCalls,before);
+ assert.equal((await call("a","PUT","/workflow-drafts/routine-json",{draft:{...draft,nodes:draft.nodes.map(n=>({...n,label:n.label+" changed"}))},expectedRevision:1})).status,200);
+ assert.equal(fireRoutine(routines.byId("rJson")!),"fired");
+ await wait(()=>runs.list("rJson")[0]?.status==="error");
+ assert.equal(modelCalls,before);
 });

@@ -4,7 +4,7 @@ import { tabInSimple, useSimpleMode } from "../lib/simplemode";
 import { PortableImport } from "./PortableImport";
 import { MemoryFocusField } from "./MemoryFocus"; import { MemoryPlaces } from "./MemoryPlaces";
 import { ShortRepliesField } from "./ShortReplies"; import { ModelModesField } from "./ModelModes";
-import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare";
+import { BotDangerZone } from "./BotLifecycle"; import { BotStyleField } from "./BotStyle"; import { BotCareFields } from "./BotCare"; import { BotShareLink } from "./BotShareLink"; import { BotWorktrees } from "./BotWorktrees"; import { BotAnnotations } from "./BotAnnotations"; import { BotSshComputers } from "./BotSshComputers";
 import { BotReachTab } from "./KeysHealthLinks";
 import { BotCapsField } from "./UsageCaps";
 import { LocalToolsTab } from "./LocalTools"; import { PluginsPanel, RemoteAgentsPanel } from "./ExtensionsPanels";
@@ -35,7 +35,7 @@ import { BotRulesAndNudges } from "./RulesAndNudges";
 import { NoLearnRow, PromptInspector, SummaryView, ToProfileButton } from "./MemoryInsight"; // L80, L88, L137, L138
 import { runNote } from "./Pause"; import { RoutineSavings } from "./RoutinePrecheck";
 import { BotVoicePicker } from "./VoicePicker";
-import { HookSecurity } from "./HookSecurity"; import { NewStripeTrigger } from "./StripeTrigger"; import { RoutineModeSwitch, RoutineWeek, useFocusRoutine, useRoutineMode } from "./RoutineWeek";
+import { HookSecurity } from "./HookSecurity";
 import { RoutineMore, WorkModels } from "./RoutineEditor"; import { NewWork } from "./NewWork"; import { RoutineCalendarFeed } from "./RoutineParams";
 import { MemoryEdit } from "./MemoryEdit";
 import { TelegramVoiceText } from "./TelegramVoiceText"; import { BotChannelsTab } from "./BotChannels";
@@ -325,6 +325,10 @@ function General({ bot, onClose }: { bot: Bot; onClose: () => void }) {
       )}
 
       <BotStyleField bot={bot} /><ShortRepliesField bot={bot} /><ModelModesField bot={bot} /><BotCareFields bot={bot} /> {/* L69 named modes (ModelModes.tsx) ; L161 photo, shared role, identity, set aside, what it can read and write (BotCare.tsx) */}
+      {!isRoom && !bot.access && <BotShareLink bot={bot} />}
+      {!isRoom && !bot.access && <BotWorktrees bot={bot} />}
+      {!isRoom && !bot.access && <BotAnnotations bot={bot} />}
+      {!isRoom && !bot.access && <BotSshComputers bot={bot} />}
       <BotDangerZone bot={bot} isRoom={isRoom} onDeleted={() => { onClose(); void loadBots(); }} /> {/* L144: export, what goes, trash (BotLifecycle.tsx) */}
       <ErrorNote>{actionError}</ErrorNote>
     </form>
@@ -532,6 +536,7 @@ function Skills({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) {
                   label={t("common.delete")}
                   confirmLabel={t("common.confirm")}
                   busyLabel="…"
+                  warn={s.shared ? async () => { const r = await api<{ bots: { name: string }[] }>("GET", `/skills/${s.id}/users`); return r.bots.length ? t("skill.usedBy", { names: r.bots.map((b) => b.name).join(", ") }) : null; } : undefined}
                   onConfirm={async () => {
                     setError(null);
                     try {
@@ -768,7 +773,7 @@ function RoutineItem({ r, onNote, onError }: { r: Routine; onNote: (t: string) =
   const now = useTick(30_000, r.trigger === "watch" || !!r.native);
   const next = !r.enabled ? t("routine.paused") : r.trigger === "webhook" || r.trigger === "watch" ? null : r.nextRunAt ? t("routine.next", { when: nextRunLabel(r.nextRunAt, r.timezone || undefined) }) : null;
   return (
-    <li className="routine" id={`routine-${r.id}`} tabIndex={-1}>
+    <li className="routine">
       <div className="routine-head">
         <div className="list-row-text">
           <span className="list-row-title">
@@ -1009,9 +1014,6 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
   }, [note]);
   const routines = bundle?.routines;
   const [adding, setAdding] = useState(false);
-  const [stripe, setStripe] = useState(false); // « Paiement Stripe » (StripeTrigger.tsx)
-  const [mode, setMode] = useRoutineMode(bot.id); // « Liste » / « Semaine » of the whole team (RoutineWeek.tsx)
-  useFocusRoutine(bot.id, !!routines, mode);
   return (
     <div className="settings-pane">
       <div className="pane-intro">
@@ -1025,16 +1027,10 @@ function Routines({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) 
         </button>
         {adding && <NewAppTrigger bot={bot} onDone={(msg) => { setAdding(false); setNote(msg); }} />}
       </div>
-      <div className="disclosure">
-        <button type="button" className="disclosure-toggle" aria-expanded={stripe} onClick={() => setStripe((v) => !v)}><Icon name="chevronRight" size={14} className={stripe ? "is-rotated" : ""} /> {t("stripe.title")}</button>
-        {stripe && <NewStripeTrigger bot={bot} onDone={(msg) => { setStripe(false); setNote(msg); }} />}
-      </div>
       <ErrorNote>{error}</ErrorNote>
-      <RoutineModeSwitch mode={mode} onChange={setMode} />
-      {mode === "week" && <RoutineWeek onOpen={(botId) => (botId === bot.id ? setMode("list") : useStore.getState().openBotSettings(botId, "routines"))} />}
-      {mode === "list" && !routines && <Loading />}
-      {mode === "list" && routines && routines.length === 0 && <Empty icon="clock" title={t("routine.emptyTitle")}>{t("routine.emptyText")}</Empty>}
-      {mode === "list" && routines && routines.length > 0 && (
+      {!routines && <Loading />}
+      {routines && routines.length === 0 && <Empty icon="clock" title={t("routine.emptyTitle")}>{t("routine.emptyText")}</Empty>}
+      {routines && routines.length > 0 && (
         <ul className="list">
           {routines.map((r) => (
             <RoutineItem key={r.id} r={r} onNote={setNote} onError={setError} />

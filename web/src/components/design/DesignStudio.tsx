@@ -12,9 +12,11 @@ import { DesignHero } from "./DesignHero";
 import { DesignLibrary } from "./DesignLibrary";
 import { DesignMascot } from "./DesignMascot";
 import { DesignNewDialog } from "./DesignNewDialog";
-import { designApi, errText, type DesignSummary, type DesignSystem, type ImageStatus } from "./designApi";
+import { DesignAccountContext, useDesignApi, errText, type DesignSummary, type DesignSystem, type ImageStatus } from "./designApi";
 import { STUDIOS, type StudioId } from "./designTemplates.ts";
 import "./DesignStudio.css";
+import { useStore } from "../../store";
+import { IconButton } from "../ui";
 
 const param = () => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("design") : null);
 function setParam(id: string | null) {
@@ -24,6 +26,12 @@ function setParam(id: string | null) {
 }
 
 export function DesignStudio() {
+  const account=useStore(s=>s.user?.id);
+  const t=useT();
+  return account?<DesignAccountContext.Provider value={account}><section className="main ds-native-shell" key={account}><div className="only-mobile ds-mobile-menu"><IconButton icon="menu" label={t("common.openMenu")} onClick={()=>useStore.getState().setMobileNav(true)}/></div><AccountDesignStudio/></section></DesignAccountContext.Provider>:null;
+}
+function AccountDesignStudio(){
+  const designApi=useDesignApi();
   const t = useT();
   const [open, setOpen] = useState<string | null>(param);
   const [docs, setDocs] = useState<DesignSummary[] | null>(null);
@@ -34,10 +42,11 @@ export function DesignStudio() {
   const [msg, setMsg] = useState("");
 
   const refresh = useCallback(() => {
-    designApi.list().then(setDocs).catch((e) => { setDocs([]); setMsg(errText(t, e)); });
+    setMsg("");
+    designApi.list().then(setDocs).catch((e) => { setMsg(errText(t, e)); });
     designApi.systems().then(setSystems).catch(() => setSystems([]));
     designApi.imageStatus().then(setImage).catch(() => setImage(null));
-  }, [t]);
+  }, [t, designApi]);
   useEffect(() => { if (!open) refresh(); }, [open, refresh]);
 
   const go = (id: string | null) => { setParam(id); setOpen(id); };
@@ -58,7 +67,7 @@ export function DesignStudio() {
         <button type="button" className="ds-btn is-primary ds-hero-cta" onClick={() => setCreating("graphic")}>＋ {t("design.home.new")}</button>
       </DesignHero>
 
-      {msg && <p className="ds-note is-error" role="alert">{msg}</p>}
+      {msg && <p className="ds-note is-error" role="alert">{msg} <button type="button" className="ds-btn" onClick={refresh}>{t("common.tryAgain")}</button></p>}
 
       <section className="ds-stats" aria-label={t("design.home.stats")}>
         <article className="ds-stat"><img src="/xfield/icons/design-96.webp" alt="" width={48} height={48} /><div><h2>{t("design.stat.designs")}</h2><strong>{docs?.length ?? "—"}</strong></div></article>
@@ -84,7 +93,7 @@ export function DesignStudio() {
 
       <section className="ds-section" aria-labelledby="ds-mine-h">
         <div className="ds-section-head">
-          <h2 id="ds-mine-h" className="ds-h2">{t("design.home.mine")} <span className="ds-count">{docs?.length ?? 0}</span></h2>
+          <h2 id="ds-mine-h" className="ds-h2">{t("design.home.mine")} <span className="ds-count">{docs?.length ?? "—"}</span></h2>
           <div className="ds-chips" role="group" aria-label={t("design.home.filter")}>
             {(["all", ...STUDIOS.map((s) => s.id)] as const).map((f) => (
               <button key={f} type="button" className="ds-chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === "all" ? t("design.home.all") : t(`design.studio.${f}.name` as Key)}</button>
@@ -102,7 +111,7 @@ export function DesignStudio() {
                   <span className="ds-doc-title">{d.title}</span>
                   <span className="ds-doc-meta">{t(`design.studio.${d.studio}.name` as Key)} · {t("design.version", { n: d.version })} · {new Date(d.updatedAt).toLocaleDateString()}</span>
                 </button>
-                <button type="button" className="ds-mini" aria-label={t("design.home.delete", { title: d.title })} onClick={async () => { if (window.confirm(t("design.home.deleteConfirm", { title: d.title }))) { await designApi.remove(d.id); refresh(); } }}>✕</button>
+                <button type="button" className="ds-mini" aria-label={t("design.home.delete", { title: d.title })} onClick={async () => { if (window.confirm(t("design.home.deleteConfirm", { title: d.title }))) { try{await designApi.remove(d.id); refresh();}catch(e){setMsg(errText(t,e));} } }}>✕</button>
               </li>
             ))}
           </ul>

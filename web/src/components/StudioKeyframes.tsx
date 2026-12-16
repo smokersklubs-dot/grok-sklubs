@@ -34,7 +34,7 @@ export function StudioKeyframes({ story, id, time, editable, onChange, onSeek }:
   return <fieldset className="studio-panel-group studio-keys" disabled={!editable}>
     <legend>{tr("studio.keys.title")}</legend>
     {!keys.length ? <>
-      <p className="studio-picker-hint">{tr("studio.keys.intro")}</p>
+      
       <button type="button" className="btn btn-small" disabled={!inside} onClick={() => onChange(setKey(story, id, time, {}))}>
         <Icon name="keyframe" size={15} /> {tr("studio.keys.start")}
       </button>
@@ -58,7 +58,12 @@ export function StudioKeyframes({ story, id, time, editable, onChange, onSeek }:
           aria-valuetext={Math.round(pose[p.key] * 100) + " %"}
           onChange={e => onChange(setKey(story, id, time, { [p.key]: e.target.valueAsNumber }), "key:" + id + ":" + p.key)} />
         <output>{Math.round(pose[p.key] * 100)} %</output></span></label>)}
-      <p className="studio-picker-hint">{tr(inside ? "studio.keys.hint" : "studio.keys.moveInside")}</p>
+      <label className="studio-slider">{tr("studio.comp.rotation")}
+        <span><input type="range" min={-360} max={360} step={1} value={pose.rotation} disabled={!inside}
+          aria-valuetext={Math.round(pose.rotation) + "°"}
+          onChange={e => onChange(setKey(story, id, time, { rotation: e.target.valueAsNumber }), "key:" + id + ":rotation")} />
+        <output>{Math.round(pose.rotation)}°</output></span></label>
+      {!inside && <p className="studio-picker-hint">{tr("studio.keys.moveInside")}</p>}
     </>}
   </fieldset>;
 }

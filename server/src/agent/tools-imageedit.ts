@@ -4,7 +4,7 @@ import { tr } from "../i18n.js";
 import { countImage, imageCapRefusal } from "../imagecap.js";
 import { editApiOf, editImage, EditRefused, OPENAI_EDIT_IMAGES_MAX, XAI_EDIT_REFS_MAX, type Picture } from "../imageedit.js";
 import { alwaysAllowed, costNote, imageCost, refundNotice } from "../mediacost.js";
-import { imageServiceFor } from "../mediakeys.js";
+import { imageEditServiceFor } from "../mediakeys.js";
 import { bots, clip, rows } from "../store.js";
 import { pendingPlanBlock } from "../studiopaidguard.js";
 import { idemKeyOf, release, reserve, settle } from "../thirdparty.js";
@@ -45,7 +45,7 @@ const editTool: BuiltinTool = {
   activity: "saving", label: "Editing an image", audited: true, group: "images",
   gate: (a, ctx) => {
     const owner = bots.byId(ctx.botId);
-    if (!owner || !imageServiceFor(owner.userId) || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
+    if (!owner || !imageEditServiceFor(owner.userId) || pendingPlanBlock(ctx.botId, a.studio_project)) return null; // refused in run, no card
     const cost = imageCost();
     const ok = alwaysAllowed(cost);
     return { key: `image_edit: ${owner.name}`, title: "Allow {bot} to edit a picture? It is billed by the picture service.", reason: "edit a picture", source: "Paid picture", vars: { cost: cost.usd.toFixed(2) }, note: costNote(cost, "picture"), strict: !ok, once: !ok };
@@ -53,7 +53,7 @@ const editTool: BuiltinTool = {
   run: async (a, c) => {
     const loc = c.user.locale;
     const held = pendingPlanBlock(c.bot.id, a.studio_project); if (held) return { content: held.message, isError: true, summary: tr(loc, "approve the video plan first") };
-    const svc = imageServiceFor(c.user.id);
+    const svc = imageEditServiceFor(c.user.id);
     if (!svc) return { content: "No picture service is set up. The user can add their own key in Settings → Keys → Creation.", isError: true };
     if (!editApiOf(svc)) return { content: "The picture service set up here cannot edit pictures (only OpenAI and xAI image keys can). Nothing was sent or charged. Offer to make a new picture with image_generate instead.", isError: true, summary: tr(loc, "no edit") };
     const capped = imageCapRefusal(c.user.id); if (capped) return { content: capped, isError: true, summary: tr(loc, "daily limit") };
@@ -90,4 +90,4 @@ const editTool: BuiltinTool = {
 };
 
 /** Offered when the account has an image service (tools.ts assemble). */
-export const imageEditTools = (owner: string | undefined): BuiltinTool[] => (imageServiceFor(owner) ? [editTool] : []);
+export const imageEditTools = (owner: string | undefined): BuiltinTool[] => (imageEditServiceFor(owner) ? [editTool] : []);

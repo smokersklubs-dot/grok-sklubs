@@ -37,15 +37,9 @@
 @media (min-width: 1181px) { .xf-page .dest-body { padding-inline-end: 16px; } }
 .xf-page .dest-body > * { max-width: none; }
 .xf-page .dest-body > * + * { margin-top: 20px; }
-/* Accueil's tabs sit inside the picture too: the column carries it and the page does not repeat it. */
-.dest-col { position: relative; overflow: clip; }
-.dest-col > .premium-xfield { z-index: 0; }
-.dest-col > :not(.premium-xfield) { position: relative; z-index: 1; }
-.dest-col > .xf-page > .premium-xfield { display: none; }
-
 /* The header: big title, lavender pill, lead; actions and the date on the end side. */
 .xf-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; padding-block: 20px 10px; padding-inline: var(--gutter); }
-.dest-col .xf-head { padding-top: 14px; }
+.xf-home-tabs + .xf-head { padding-top: 14px; }
 .xf-head-text { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .xf-head h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; font-family: var(--font); font-size: 38px; line-height: 44px; font-weight: 800; letter-spacing: -0.035em; color: var(--text); overflow-wrap: anywhere; }
 .xf-badge { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: var(--r-pill); background: var(--xf-violet-soft); color: var(--xf-violet-ink); font-size: 15px; font-weight: 650; letter-spacing: 0; line-height: 1; }
@@ -57,13 +51,6 @@
 .xf-back { flex: none; margin-top: 6px; }
 .xf-date { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 16px; border-radius: 14px; background: var(--xf-glass); box-shadow: var(--xf-card-shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font-size: 15px; font-weight: 550; color: var(--text); white-space: nowrap; }
 .xf-date .icon { color: var(--text-2); }
-
-/* Accueil's tabs: a glass pill bar with icons, the current tab a white pill. */
-.dest-col > .dest-tabs { align-self: flex-start; margin-block: 14px 0; margin-inline: var(--gutter); padding: 5px; gap: 2px; border-radius: 18px; background: var(--xf-glass); box-shadow: var(--xf-card-shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); max-width: calc(100% - 2 * var(--gutter)); }
-.dest-col > .dest-tabs .dest-tab { height: 44px; padding-inline: 20px; border-radius: 14px; font-size: 15px; font-weight: 550; gap: 9px; }
-.dest-col > .dest-tabs .dest-tab.is-active { font-weight: 700; box-shadow: 0 6px 18px -8px rgba(72, 44, 104, 0.28), 0 0 0 1px var(--xf-card-rim); }
-.dest-col > .dest-tabs .dest-tab .icon { color: var(--text-3); }
-.dest-col > .dest-tabs .dest-tab.is-active .icon { color: var(--xf-violet-ink); }
 
 /* ---------- Cards ---------- */
 .xf-card { background: var(--xf-card-bg); border-radius: var(--xf-r-card); box-shadow: var(--xf-card-shadow); transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); animation: xf-rise 520ms var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 14) * 55ms); }
@@ -200,8 +187,6 @@ button.xf-row:hover, a.xf-row:hover { transform: translateY(-1px); box-shadow: 0
   .xf-section { padding: 16px 14px; }
   .xf-section-head h2 { font-size: 18px; line-height: 24px; gap: 10px; }
   .xf-page .dest-body > * + * { margin-top: 14px; }
-  .dest-col > .dest-tabs { margin-inline: 12px; max-width: calc(100% - 24px); }
-  .dest-col > .dest-tabs .dest-tab { padding-inline: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -221,3 +206,10 @@ button.xf-row:hover, a.xf-row:hover { transform: translateY(-1px); box-shadow: 0
 .xf-stat.is-compact .xf-spark { inset-block-end: 10px; }
 .xf-stat.is-compact .xf-stat-text.is-value-first .xf-stat-label { color: var(--text); }
 .xf-stat.is-compact .xf-stat-row .xf-pill { position: absolute; inset-block-start: 12px; inset-inline-end: 16px; }
+
+/* Accueil's tab row (HomeView.tsx's HomeTabs, also above Décisions): the glass pill bar above the title, on the header. */
+.xf-home-tabs { padding-block-start: 14px; padding-inline: var(--gutter); }
+.xf-home-tabs .final-home-tabs { padding: 5px; gap: 2px; border-radius: 18px; background: var(--xf-glass); box-shadow: var(--xf-card-shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.xf-home-tabs .final-home-tabs button { min-height: 44px; padding-inline: 18px; border-radius: 14px; font-size: 15px; }
+.xf-home-tabs .final-home-tabs button.is-active { font-weight: 700; box-shadow: 0 6px 18px -8px rgba(72, 44, 104, 0.28), 0 0 0 1px var(--xf-card-rim); }
+@media (max-width: 720px) { .xf-home-tabs .final-home-tabs { flex-wrap: nowrap; overflow-x: auto; } .xf-home-tabs .final-home-tabs button { flex: none; padding-inline: 12px; font-size: 14px; } }

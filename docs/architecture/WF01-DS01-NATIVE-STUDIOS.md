@@ -76,22 +76,26 @@ npm test
 ### Next gate WF01.3
 Add an isolated, pure dry-run planner that produces ordered steps, approval checkpoints, and a trace without running external actions. It must not import or invoke outbound connectors, shell, browser, model endpoints or automations. Only then assess controlled executor wiring behind explicit authenticated approval and per-tenant quotas.
 
-## WF02 — Workflow Studio livré (gates 2 à 7)
-- Registre typé partagé serveur/web : `server/src/clientshared/workflownodes.ts` (23 types : déclencheurs manuel,
-  planification, webhook, e-mail reçu, nouveau fichier, événement ; condition, filtre, aiguillage, boucle bornée,
-  attente, fusion ; demander à un agent, déléguer ; HTTP, JSON, CSV, champs ; application connectée ; validation
-  humaine ; brouillon social ; création ; rapport). Graphe : `server/src/workflow-graph.ts` (les brouillons de #128
-  restent valides).
-- Moteur persistant : `server/src/workflow-engine.ts` + migration `039-workflow-runs.ts` (bail transactionnel, clé
-  d'idempotence par étape, outbox `workflow_effects`, reprise après redémarrage, retries avec backoff, annulation,
-  pause, limites d'étapes / de durée / de boucle, quotas par propriétaire, journaux masqués, coût et durée).
-- Validations liées à run + nœud + étape + empreinte du contenu ; toute modification du brouillon révoque celles en
-  attente ; l'activation (`workflow-service.ts`) fige une version enregistrée.
-- Adaptateurs : `cron.ts` (planification), `internalevents.ts` (événements), `inbound_mail` (e-mail),
-  `routinefolderwatch.ts` (fichiers), `workboard.ts` (déléguer), `connectors.ts` (applications), Social Studio
-  (`social-service.ts` `createSocialDraft`, auteur « workflow:<id> », sur les comptes connectés des réseaux choisis ;
-  jamais programmé ni publié ; test `server/test/workflow-social.test.ts`), Créations (`agent/creations.ts`) : `workflow-live.ts`.
-- Routes : `workflow-run-routes.ts` ; outils d'agent : `workflow-agent-tools.ts` ; composeur : `workflow-composer.ts`.
-- Éditeur : `web/src/components/workflow/` (@xyflow/react MIT, chunk chargé à la demande).
-- Tests : `server/test/workflow-engine.test.ts`, `server/test/workflow-routes.test.ts`, `web/scripts/workflow-editor.test.mjs`.
 
+## WF01 — structural parallel preview (2026-12-09)
+The existing authenticated preview route now returns structural dependency waves and a wave index per step, computed from the validated DAG. The native WorkflowStudio renders the groups and explicitly says no condition, execution or machine availability is evaluated. Joins wait structurally for all parents; duplicated parent references are deduplicated in the preview. No executor, model call, external action or new grant. Two regression cases added; full typecheck and browser CI pending. See [functional clean-room specification](../cleanroom/08-n8n-workflow-studio.md). Do not confuse the existing linear draft UI with a free graph editor or these waves with a real parallel scheduler.
+
+
+## WF01 — editable branching connections
+Native WorkflowStudio now permits choosing the parent of a newly added block, adding a dependency between existing nodes, and removing an edge only when the graph remains reachable and acyclic. The shared pure validator is reused by UI editing and server storage. A saved revision is still authoritative. Dirty drafts cannot be switched silently; explicit discard is available. Requests carry expected account and the editor remounts on account changes; previews reject stale revision. Two new connection regression tests written; not executed in this intervention. This is a keyboard/touch-compatible connection editor, not drag-and-drop or a full free canvas. No node executes, no paid dependencies, no n8n code. Browser/typecheck and consolidation remain pending.
+
+
+## WF01 — draggable native draft canvas
+WorkflowCanvas is mounted in the existing WorkflowStudio editor. It renders actual draft nodes and directed dependency edges, selects the existing connection source, supports pointer/touch drag and keyboard arrows, and stores optional integer positions in the same versioned draft JSON (0–4000 per coordinate). Missing positions use deterministic defaults; prior version 1 drafts remain valid. No new DB, scheduler or external library. Save/discard and existing account/revision controls remain authoritative; a pointer cancellation does not commit a position. Two position regression tests written; execution and UI build/browser tests pending. This is a scrollable first canvas, not a fully qualified infinite editor, zoom/minimap, drag-to-connect or live-avatar execution. Nodes are type-labelled draft blocks, not running agents. Next: test actual UI, configure agent identity and render real native avatars, then finish graphical editing and durable execution. No deployment or paid calls.
+
+
+## WF01.5 — native agent identity and live avatar binding
+Optional agentId is persisted on agent draft nodes only. The existing authenticated draft API lists eligible owner agents (not shared, hidden, child, private or list-hidden), and validates references on create/update/preview. Unavailable saved references can be removed or replaced; there is no execution permission or model call. The native canvas reuses BotAvatar and store state, displays the configured model reference or default-model label, and clearly distinguishes general bot activity from workflow execution. No new avatar engine, n8n code, database or paid dependency. Two pure assignment tests written, not executed here; authenticated route integration, revocation during execution (future), browser/React build and full CI remain unqualified. Roster is refreshed on mount/revision, not real-time private-policy changes; server rechecks at save/preview. No live workflow events, no 3D master integration or deployment claimed.
+
+
+## WF03.1 — native execution proposal bridge
+The existing Workflow Studio can prepare a native Chantier proposal for a saved revision with 1–20 eligible assigned agent nodes, a manual structural trigger, no node settings, and at most 100 edges. Unsupported nodes/settings are rejected, not silently dropped. Native task dependencies and assignments are translated, but outputs, artifact names, checks and scope remain deliberately incomplete for owner review in the existing Chantier overlay. No model call, enqueue, approval or external action occurs during conversion. The authenticated endpoint uses revision CAS, an owner-scoped durable link and a transaction; repeated requests for the same revision return the same project, missing projects are not recreated. Link table follows existing module-level schema convention; migration/backup and account deletion integration require qualification. Two pure adapter tests written, not executed here. This is not a running workflow engine: native approval and dispatch guards, private policy revalidation at dispatch, CM07, exact node/attempt events, result transfer and remaining workflow kinds must be consolidated and qualified before live execution. A generated proposal is editable in Chantier and not an immutable runtime representation of the original workflow. No paid dependency, no merge or deployment.
+
+
+## WF03.2 / WF10 — native task state projection
+Read-only authenticated GET /workflow-drafts/:id/runtime?revision=... uses the durable proposal link and current draft fingerprint. It projects only task states and attempt counts from the existing Chantier tables, refuses unavailable/private agents and structural drift (task keys, assignments, dependency pairs, integration flags), and distinguishes missing records from success. Native contracts can still be edited; this does not prove equivalence of all instructions or outputs. Canvas displays real observed task state, with bounded five-second polling while visible and clean revision/account cancellation. No invented transfer animation; dependency edges are not file transfer receipts. Two pure projection tests written, not executed here; route, build, browser, restart and native dispatch integration remain unqualified. No automatic execution, external action or new scheduler; no deployment. Next: qualify native approval/dispatch and copyInputs with exact transfer receipts, durable attempt/event IDs, CM07 and private-policy revocation, then condition/data nodes and live event animation.

@@ -115,7 +115,7 @@ test("stopping closes the stream, which cancels the job on the orchestrator", as
 test("configuration: absent means the gateway path, invalid is refused", () => {
   assert.equal(readOrchestratorConfig({}), null);
   assert.deepEqual(readOrchestratorConfig({ CONTABO_ORCHESTRATOR_HOST: "ai-orchestrator", CONTABO_ORCHESTRATOR_TOKEN: KEY }),
-    { host: "ai-orchestrator", port: 8000, token: KEY, timeoutMs: 900000 });
+    { host: "ai-orchestrator", port: 8000, token: KEY, timeoutMs: 21600000 });
   for (const env of [{ CONTABO_ORCHESTRATOR_HOST: "http://x", CONTABO_ORCHESTRATOR_TOKEN: KEY }, { CONTABO_ORCHESTRATOR_HOST: "ai-orchestrator", CONTABO_ORCHESTRATOR_TOKEN: "court" }]) {
     assert.throws(() => readOrchestratorConfig(env), /orchestrator_configuration_invalid/);
   }

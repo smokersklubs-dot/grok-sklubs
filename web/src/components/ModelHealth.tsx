@@ -7,7 +7,7 @@
  * The server keeps results a few minutes, so opening a chat costs nothing most of the time.
  */
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import type { Bot } from "../types";
@@ -21,20 +21,22 @@ const BAD: HealthStatus[] = ["reconnect", "no_credit", "down", "none"];
 const titleKey = (s: HealthStatus) => (s === "reconnect" ? "modelHealth.toReconnect" : s === "no_credit" ? "modelHealth.noCredit" : "modelHealth.notAnswering");
 
 /** The bot's model health; `fresh` checks again now (a model just chosen, the "Vérifier" button). */
-export function useModelHealth(botId: string | null, model: string, fresh = false): { health: ModelHealth | null; checking: boolean; recheck: () => void } {
+export function useModelHealth(botId: string | null, model: string, fresh = false): { health: ModelHealth | null; checking: boolean; error: string | null; recheck: () => void } {
   const [health, setHealth] = useState<ModelHealth | null>(null);
   const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
-    if (!botId) return;
+    setHealth(null); setError(null);
+    if (!botId) { setChecking(false); return; }
     let live = true;
     setChecking(true);
     api<{ health: ModelHealth }>("GET", `/bots/${encodeURIComponent(botId)}/model-health${fresh || nonce ? "?fresh=1" : ""}`)
-      .then((r) => { if (live) setHealth(r.health); }, () => { if (live) setHealth(null); })
+      .then((r) => { if (live) setHealth(r.health); }, (e) => { if (live) setError(errText(e)); })
       .finally(() => { if (live) setChecking(false); });
     return () => { live = false; };
   }, [botId, model, fresh, nonce]);
-  return { health, checking, recheck: () => setNonce((n) => n + 1) };
+  return { health, checking, error, recheck: () => setNonce((n) => n + 1) };
 }
 
 function FixButton({ health, botId }: { health: ModelHealth; botId: string }) {
@@ -56,26 +58,26 @@ function FixButton({ health, botId }: { health: ModelHealth; botId: string }) {
 
 /** Above the composer: only when the bot's model does not answer. */
 export function ModelHealthBanner({ bot }: { bot: Bot }) {
-  const { health, checking, recheck } = useModelHealth(bot.kind === "agent" ? bot.id : null, bot.model);
-  return <ModelHealthBannerView health={health} botId={bot.id} checking={checking} onRetry={recheck} />;
+  const { health, checking, error, recheck } = useModelHealth(bot.kind === "agent" ? bot.id : null, bot.model);
+  return <ModelHealthBannerView health={health} error={error} botId={bot.id} checking={checking} onRetry={recheck} />;
 }
 
 /** The banner itself (also shown by the gallery with made-up results). */
-export function ModelHealthBannerView({ health, botId, checking, onRetry }: { health: ModelHealth | null; botId: string; checking: boolean; onRetry: () => void }) {
+export function ModelHealthBannerView({ health, error, botId, checking, onRetry }: { health: ModelHealth | null; error?: string | null; botId: string; checking: boolean; onRetry: () => void }) {
   const t = useT();
   const [dismissed, setDismissed] = useState<string | null>(null);
-  if (!health || !BAD.includes(health.status)) return null;
-  const alert = JSON.stringify([health.ref, health.status, health.reason]);
+  if ((!health || !BAD.includes(health.status)) && !error) return null;
+  const alert = JSON.stringify([botId, health?.ref, health?.status, health?.reason, error]);
   if (dismissed === alert) return null;
   return (
-    <div className={`model-health-banner is-${health.status}`} role="alert">
+    <div className={`model-health-banner is-${health?.status ?? "down"}`} role="alert">
       <Icon name="alert" size={16} />
       <span className="model-health-text">
-        <b>{t(titleKey(health.status), { model: health.label })}</b>
-        {health.reason ? <span className="model-health-reason">{health.reason}</span> : null}
+        {error ? <b>{error}</b> : health && <><b>{t(titleKey(health.status), { model: health.label })}</b>
+        {health.reason ? <span className="model-health-reason">{health.reason}</span> : null}</>}
       </span>
       <span className="model-health-actions">
-        <FixButton health={health} botId={botId} />
+        {health && <FixButton health={health} botId={botId} />}
         <button type="button" className="btn btn-small" onClick={onRetry} disabled={checking}><Icon name="refresh" size={14} />{t(checking ? "modelHealth.checking" : "modelHealth.retry")}</button>
         <button type="button" className="icon-btn" aria-label={t("common.dismiss")} title={t("common.dismiss")} onClick={() => setDismissed(alert)}><Icon name="close" size={16} /></button>
       </span>
@@ -85,13 +87,13 @@ export function ModelHealthBannerView({ health, botId, checking, onRetry }: { he
 
 /** The result of a check, in plain words (bot settings after a model is chosen; the first-run guide's test call). */
 export function ModelHealthLine({ botId, model, fresh = true, intro }: { botId: string; model: string; fresh?: boolean; intro?: string }) {
-  const { health, checking, recheck } = useModelHealth(botId, model, fresh);
-  return <ModelHealthLineView health={health} checking={checking} botId={botId} intro={intro} onRetry={recheck} />;
+  const { health, checking, error, recheck } = useModelHealth(botId, model, fresh);
+  return <ModelHealthLineView health={health} error={error} checking={checking} botId={botId} intro={intro} onRetry={recheck} />;
 }
 
-export function ModelHealthLineView({ health, checking, botId, intro, onRetry }: { health: ModelHealth | null; checking: boolean; botId: string; intro?: string; onRetry: () => void }) {
+export function ModelHealthLineView({ health, error, checking, botId, intro, onRetry }: { health: ModelHealth | null; error?: string | null; checking: boolean; botId: string; intro?: string; onRetry: () => void }) {
   const t = useT();
-  if (!checking && !health) return null;
+  if (!checking && !health && !error) return null;
   if (health?.status === "skipped" && !checking) return null;
   const ok = health?.status === "ok";
   return (
@@ -99,11 +101,11 @@ export function ModelHealthLineView({ health, checking, botId, intro, onRetry }:
       <Icon name={checking ? "clock" : ok ? "check" : "alert"} size={15} />
       <span className="model-health-text">
         {intro ? <b>{intro}</b> : null}
-        <span>{checking ? t("modelHealth.testing") : ok
+        <span>{checking ? t("modelHealth.testing") : error ? error : ok
           ? t("modelHealth.okLine", { model: health!.label, s: ((health!.ms ?? 0) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) })
           : `${t(titleKey(health!.status), { model: health!.label })} ${health!.reason ?? ""}`}</span>
       </span>
-      {!checking && health && !ok && <span className="model-health-actions"><FixButton health={health} botId={botId} /><button type="button" className="btn btn-small" onClick={onRetry}>{t("modelHealth.retry")}</button></span>}
+      {!checking && !ok && <span className="model-health-actions">{health && <FixButton health={health} botId={botId} />}<button type="button" className="btn btn-small" onClick={onRetry}>{t("modelHealth.retry")}</button></span>}
     </div>
   );
 }

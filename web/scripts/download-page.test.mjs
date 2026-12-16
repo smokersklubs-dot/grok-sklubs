@@ -1,8 +1,7 @@
 // The download page (/telecharger, DownloadPage.tsx, DownloadPlatforms.tsx) offers only what GET /api/downloads
 // lists (lib/downloads.ts): the right file first for each system, nothing for iPhone, no other way to install unless
 // the server lists it; the page never hides content until a scroll (public.css), and with Playwright the gallery
-// page shows every platform (the five systems and the web app) with a real link, honestly says when a file is
-// missing, and fits a 390 px phone.
+// page shows every system with a real link, honestly says when a file is missing, and fits a 390 px phone.
 //
 //   SKLUBOT_REQUIRE_BROWSER=1 npm test -w web
 import { test } from "node:test";
@@ -82,6 +81,9 @@ test("the page in a browser: every system, real links, honest gaps, no sideways 
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(`${base}?dev=gallery&embed=1&section=download&${q}`, { waitUntil: "networkidle" });
       await page.waitForSelector("#os-windows");
+      // useReveal settles every card after 2.5 s, then the fade-in runs: wait for the revealed
+      // state instead of sampling mid-reveal on a fast machine (still fails if it never settles).
+      await page.waitForFunction(() => [...document.querySelectorAll(".ln-reveal")].every((e) => Number(getComputedStyle(e).opacity) >= 0.99), undefined, { timeout: 15_000 });
       const r = await page.evaluate(() => ({
         cards: [...document.querySelectorAll(".dlp-grid > li")].map((li) => li.id),
         links: [...document.querySelectorAll(".dlp-grid a[download]")].map((a) => [a.closest(".dlp-os").id, a.getAttribute("download"), a.getAttribute("href")]),
@@ -93,7 +95,7 @@ test("the page in a browser: every system, real links, honest gaps, no sideways 
       }));
       const label = `${w}px ${q}`;
       assert.deepEqual(errors, [], label);
-      assert.equal(r.cards.length, 6, label);
+      assert.equal(r.cards.length, 5, label);
       assert.equal(r.dead, 0, `${label}: a link that leads nowhere`);
       assert.equal(r.hidden, 0, `${label}: a section is invisible until scrolled`);
       assert.ok(r.sw <= r.vw, `${label}: scrolls sideways (${r.sw} > ${r.vw})`);

@@ -4,7 +4,8 @@ import { useStore } from "../store";
 import { openBoard } from "../lib/workboard";
 import { activeFilters, deadlineState, filterMissions, groupCounts, MISSION_GROUPS, MISSION_ORIGINS, MISSION_STATE, NO_MISSION_FILTER, progressOf, type MissionFilter, type MissionOriginKind } from "../lib/missionView";
 import { useMissionList } from "../lib/useWorkData";
-import { openMission, useWorkRoute } from "../lib/workRoute";
+import { openAgenda, openMission, useWorkRoute } from "../lib/workRoute";
+import { AgendaView } from "./AgendaView";
 import { money, relTime, shortDate } from "../lib/format";
 import type { MissionSummary } from "../types";
 import { Icon } from "./Icon";
@@ -23,11 +24,12 @@ import "./Work.css";
  * cards are missions too — in the order of what needs the person first. The four counts with the last week's curve, then
  * the filters (state group, agent — responsible or helper —, origin, words) and the cards; beside them the overview, the
  * load per agent and the next deadlines. A card opens the mission's page (`?view=missions&mission=<id>`, or the
- * resolver's `/missions/<id>`). The board (kanban) stays one click away.
+ * resolver's `/missions/<id>`). The board (kanban) and the agenda (AgendaView.tsx) stay one click away.
  */
 export function MissionsView() {
   const open = useWorkRoute((s) => s.mission);
-  return open ? <MissionPage key={open} id={open} /> : <MissionList />;
+  const agenda = useWorkRoute((s) => s.agenda);
+  return open ? <MissionPage key={open} id={open} /> : agenda ? <AgendaView /> : <MissionList />;
 }
 
 function MissionList() {
@@ -48,7 +50,7 @@ function MissionList() {
   return (
     <XPage className="work-view missions-view" labelledBy="missions-title">
       <XHeader titleId="missions-title" title={t("dest.missions")} badge={t("dest.tab.home")} lead={t("xf.missions.lead")} aside={<XDate />}
-        actions={<button type="button" className="btn xf-btn-soft" onClick={() => useStore.getState().setView("tasks")}><Icon name="check" size={16} />{t("dest.tab.tasks")}</button>} />
+        actions={<button type="button" className="btn xf-btn-soft" onClick={() => openAgenda()}><Icon name="calendar" size={16} />{t("agenda.title")}</button>} />
       <div className="dest-body">
         <p className="sr-only" role="status">{status}</p>
         {list.data && all.length > 0 && <MissionStats all={all} now={now} onGroup={(g) => set({ group: g })} />}

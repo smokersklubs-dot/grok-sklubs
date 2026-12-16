@@ -1,0 +1,19 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import {imageToMesh} from "../src/creative-image-mesh.js";
+import {inspectCreativeGLB} from "../src/creative-glb-inspect.js";
+const size=64;
+const color=Buffer.alloc(size*size*3),depth=Buffer.alloc(size*size);
+for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x,r=Math.hypot((x-31.5)/31.5,(y-31.5)/31.5),v=Math.max(0,1-r);depth[i]=Math.round(255*v);color[i*3]=Math.round(50+170*v);color[i*3+1]=Math.round(85+95*v);color[i*3+2]=Math.round(115+90*v);}
+const src=await sharp(color,{raw:{width:size,height:size,channels:3}}).png().toBuffer(),dm=await sharp(depth,{raw:{width:size,height:size,channels:1}}).png().toBuffer();
+function doc(b:Buffer){assert.equal(b.readUInt32LE(0),0x46546c67);assert.equal(b.readUInt32LE(8),b.length);const len=b.readUInt32LE(12);return JSON.parse(b.subarray(20,20+len).toString());}
+function alter(bytes:Buffer,edit:(j:any)=>void){const len=bytes.readUInt32LE(12),j=doc(bytes);edit(j);const json=Buffer.from(JSON.stringify(j)),pad=Buffer.alloc(Math.ceil(json.length/4)*4,32);json.copy(pad);const header=Buffer.from(bytes.subarray(0,20));header.writeUInt32LE(20+pad.length+bytes.length-20-len,8);header.writeUInt32LE(pad.length,12);return Buffer.concat([header,pad,bytes.subarray(20+len)]);}
+test("textured plane, embedded texture and UV",async()=>{const r=await imageToMesh(src,null,0,8),j=doc(r.bytes);assert.equal(r.report.vertices,4);assert.equal(r.report.triangles,2);assert.equal(j.images[0].mimeType,"image/png");assert.equal(j.accessors[j.meshes[0].primitives[0].attributes.TEXCOORD_0].count,4);assert.equal(j.accessors[0].max[2],0);});
+test("depth relief, nonzero depth and indexed geometry",async()=>{const r=await imageToMesh(src,dm,.45,48),j=doc(r.bytes);assert.equal(r.report.vertices,2304);assert.equal(r.report.triangles,4418);assert.ok(j.accessors[0].max[2]>.3);assert.equal(j.accessors[0].min[2],0);assert.equal(r.report.fullObjectReconstruction,false);});
+test("reject missing depth and invalid resolution",async()=>{await assert.rejects(imageToMesh(src,null,.5,8));await assert.rejects(imageToMesh(src,dm,.5,128));});
+test("reject mismatched map dimensions and invalid image",async()=>{const wrong=await sharp({create:{width:32,height:32,channels:3,background:"#000"}}).png().toBuffer();await assert.rejects(imageToMesh(src,wrong,.5,8));await assert.rejects(imageToMesh(Buffer.from("not image"),null,0,8));});
+test("inspect actual plane and relief",async()=>{const plane=(await imageToMesh(src,null,0,8)).bytes,relief=(await imageToMesh(src,dm,.45,48)).bytes;assert.equal((await inspectCreativeGLB(plane)).images,1);assert.equal((await inspectCreativeGLB(relief)).triangles,4418);});
+test("external resource and extension denied",async()=>{const plane=(await imageToMesh(src,null,0,8)).bytes;await assert.rejects(inspectCreativeGLB(alter(plane,j=>j.images[0].uri="https://example.invalid/x.png")));await assert.rejects(inspectCreativeGLB(alter(plane,j=>j.extensionsUsed=["KHR_draco_mesh_compression"])));});
+test("malformed accessor, image binding and cycle denied",async()=>{const plane=(await imageToMesh(src,null,0,8)).bytes;await assert.rejects(inspectCreativeGLB(alter(plane,j=>j.accessors[0].count=250001)));await assert.rejects(inspectCreativeGLB(alter(plane,j=>j.textures[0].source=4)));await assert.rejects(inspectCreativeGLB(alter(plane,j=>j.nodes[0].children=[0])));});
+test("out of range mesh indices and truncated bytes denied",async()=>{const plane=(await imageToMesh(src,null,0,8)).bytes,copy=Buffer.from(plane),len=copy.readUInt32LE(12),j=doc(copy),a=j.accessors[j.meshes[0].primitives[0].indices],v=j.bufferViews[a.bufferView];copy.writeUInt32LE(999,28+len+v.byteOffset);await assert.rejects(inspectCreativeGLB(copy));await assert.rejects(inspectCreativeGLB(plane.subarray(0,-1)));});

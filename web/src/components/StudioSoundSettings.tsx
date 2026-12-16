@@ -20,6 +20,7 @@ export function StudioSoundSettings({ mix = defaultStudioMix, disabled, onChange
           onChange={event => onChange({ ...mix, [c.key]: event.target.valueAsNumber })} />
         <output>{mix[c.key]} {c.unit}</output>
       </label>)}
+      
       <button type="button" className="btn btn-small" onClick={() => onChange(defaultStudioMix)}>
         {tr("studio.audioReset")}
       </button>

@@ -89,13 +89,42 @@ test("the catalogue of options is written from the CSV (142 rows), and its rules
   assert.equal(dependencyState("mail", []), "needs_setup");
 });
 
-test("every reason and every option shown by name has its words in the ten languages", () => {
+test("every reason and every option shown by name has its words in the seven languages", () => {
   const src = read("../../server/src/clientshared/capabilities.ts");
   const reasons = [...src.slice(src.indexOf("export type CapabilityReason"), src.indexOf("export type CapabilityAction")).matchAll(/"([a-zA-Z]+)"/g)].map((m) => m[1]);
   const named = OPTION_ROWS.filter((r) => r.delivery !== "built").map((r) => `opt.${r.id}`);
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const r of reasons) assert.match(dict, new RegExp(`"cap\\.reason\\.${r}": "`), `${lang} cap.reason.${r}`);
     for (const k of named) assert.match(dict, new RegExp(`"${k.replace(".", "\\.")}": "`), `${lang} ${k}`);
   }
+});
+
+test("account cache: changing account immediately hides old data and ignores in-flight replies", async () => {
+  let owner = "owner-a";
+  const pending = [];
+  const client = createCapabilityClient((path, account) => new Promise(resolve => pending.push({ path, account, resolve })), () => 1000, () => owner);
+  const a = client.account();
+  assert.equal(pending[0].account, "owner-a");
+  owner = "owner-b";
+  assert.equal(client.read("/capabilities").value, null);
+  const b = client.account();
+  assert.equal(pending[1].account, "owner-b");
+  pending[0].resolve({ ...good, agents: [{ botId: "private-a", capabilities: good.capabilities }] });
+  await a;
+  assert.equal(client.read("/capabilities").value, null);
+  pending[1].resolve(good);
+  await b;
+  assert.deepEqual(client.read("/capabilities").value.agents, []);
+  owner = null;
+  assert.equal(client.read("/capabilities").value, null);
+  await client.account();
+  assert.equal(pending.length, 2, "signed-out client makes no request");
+});
+
+test("wrong agent identity cannot populate a capability slot", async () => {
+  const client = createCapabilityClient(async () => ({ ...good, scope: "agent", botId: "other" }));
+  await client.agent("expected");
+  assert.equal(client.read("/bots/expected/capabilities").value, null);
+  assert.equal(client.read("/bots/expected/capabilities").failed, true);
 });

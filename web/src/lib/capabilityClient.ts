@@ -61,23 +61,36 @@ export function withExpected(p: CapabilityProjection | null, expected: readonly 
   return [...p.capabilities, ...expected.filter((id) => !have.has(id as Capability["id"])).map((id) => unavailable(id as Capability["id"]))];
 }
 
-export type Fetcher = (path: string) => Promise<unknown>;
+export type Fetcher = (path: string, expectedAccount?: string) => Promise<unknown>;
 export interface Slot { value: CapabilityProjection | null; failed: boolean; at: number; loading: Promise<void> | null }
 
 /** A small cache of projections by path, with listeners. One instance in the app (lib/capabilities.ts). */
-export function createCapabilityClient(fetcher: Fetcher, now: () => number = Date.now) {
+export function createCapabilityClient(fetcher: Fetcher, now: () => number = Date.now, accountOf?: () => string | null) {
   const slots = new Map<string, Slot>();
+  let owner = accountOf?.() ?? null;
+  // In-memory projections must never survive a change of signed-in account.
+  const syncOwner = () => { const current = accountOf?.() ?? null; if (current !== owner) { owner = current; slots.clear(); } return current; };
   const listeners = new Set<() => void>();
   const tell = () => { for (const l of listeners) { try { l(); } catch { /* a screen never breaks the others */ } } };
-  const slot = (path: string): Slot => { let s = slots.get(path); if (!s) slots.set(path, (s = { value: null, failed: false, at: 0, loading: null })); return s; };
+  const slot = (path: string): Slot => { syncOwner(); let s = slots.get(path); if (!s) slots.set(path, (s = { value: null, failed: false, at: 0, loading: null })); return s; };
   function load(path: string, scope: "account" | "agent", force = false): Promise<void> {
+    const requestOwner = syncOwner();
+    if (accountOf && !requestOwner) return Promise.resolve();
     const s = slot(path);
     if (s.loading) return s.loading;
     if (!force && s.at && now() - s.at < CLIENT_CACHE_MS) return Promise.resolve();
-    s.loading = fetcher(path).then(
-      (raw) => { const p = parseProjection(raw, scope); s.value = p; s.failed = !p; },
-      () => { s.value = null; s.failed = true; },
-    ).finally(() => { s.at = now(); s.loading = null; tell(); });
+    const current = () => syncOwner() === requestOwner && slots.get(path) === s;
+    s.loading = fetcher(path, requestOwner ?? undefined).then(
+      (raw) => {
+        if (!current()) return;
+        const p = parseProjection(raw, scope);
+        // An agent response must actually identify the requested agent.
+        const expected = scope === "agent" ? decodeURIComponent(path.split("/")[2] ?? "") : null;
+        s.value = p && p.botId === expected ? p : null;
+        s.failed = !s.value;
+      },
+      () => { if (current()) { s.value = null; s.failed = true; } },
+    ).finally(() => { if (current()) { s.at = now(); s.loading = null; tell(); } });
     return s.loading;
   }
   return {
@@ -85,7 +98,7 @@ export function createCapabilityClient(fetcher: Fetcher, now: () => number = Dat
     agent: (botId: string, force = false) => load(`/bots/${encodeURIComponent(botId)}/capabilities`, "agent", force),
     read: (path: string): Slot => slot(path),
     /** Forget every answer (the server said something changed, the connection came back): screens read again. */
-    invalidate: () => { for (const s of slots.values()) s.at = 0; tell(); },
+    invalidate: () => { syncOwner(); for (const s of slots.values()) s.at = 0; tell(); },
     subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
   };
 }

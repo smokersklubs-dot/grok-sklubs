@@ -4,6 +4,10 @@
  * docs/LANGUES.md. New texts: write them in English through tr() and add the French here (or in the area's own *i18n.ts).
  */
 export const INLINE_FR: Record<string, string> = {
+  "Your private montage is ready to edit in the Studio. Open it to export the MP4.": "Ton montage privé est prêt à modifier dans le Studio. Ouvre-le pour exporter le MP4.",
+  "Pages read: {read}/{total} · Pages cited: {cited}": "Pages lues : {read}/{total} · Pages citées : {cited}",
+  "Research paused. {n}/{total} questions saved. Open Deep research to resume from the last checkpoint.": "Recherche interrompue. {n}/{total} questions enregistrées. Ouvre Recherche approfondie pour reprendre à la dernière étape.",
+  "Research queued. Follow it in Deep research. The report will appear here.": "Recherche en file d’attente. Suis son avancement dans Recherche approfondie. Le rapport apparaîtra ici.",
   "Unknown check.": "Vérification inconnue.",
   "The owner blocked {site} for all their bots: nothing was sent. Do not try another way.": "Le propriétaire a interdit le site {site} à tous ses bots : rien n'a été envoyé. N'essaie pas un autre chemin.",
   "{bot} has no internet access (owner's setting): nothing was sent.": "{bot} n'a pas accès à Internet (réglage du propriétaire) : rien n'a été envoyé.",
@@ -84,6 +88,7 @@ export const INLINE_FR: Record<string, string> = {
   "Unknown announce choice.": "Choix d'annonce inconnu.",
   "That task does not exist.": "Cette tâche n'existe pas.",
   "That step does not exist.": "Cette étape n'existe pas.",
+  "The export is missing or has changed. You can render it again.": "L’export a disparu ou a changé. Tu peux relancer le rendu.",
   "The file was removed. You can render it again.": "Le fichier a été retiré de la bibliothèque. Tu peux relancer l’export.",
   "The server interrupted multiple attempts. You can retry this export.": "Le serveur a interrompu plusieurs rendus. Tu peux relancer cet export.",
   "Eight renders are already waiting on this desktop.": "Huit rendus sont déjà en attente sur ce bureau.",
@@ -180,4 +185,6 @@ export const INLINE_FR: Record<string, string> = {
   "0 things finished": "0 chose finie",
   "0 waiting for you.": "0 t'attend.",
   "0 finished": "0 finie",
+  "Inter-agent reply recovered after interruption. Original receipt unconfirmed. No action was replayed. Review the result:": "Réponse inter-agent récupérée après interruption. Réception initiale non confirmée. Aucune action n'a été relancée. Vérifiez le résultat :",
+  "An inter-agent receipt remains unconfirmed after interruption. Review your conversations. No result was replayed.": "Une réception inter-agent reste non confirmée après interruption. Consultez vos conversations. Aucun résultat n'a été rejoué.",
 };

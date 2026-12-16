@@ -27,14 +27,13 @@ import "./AppsKnowledge.css";
  */
 export function AppsView() {
   const app = useWorkRoute((w) => w.app);
-  return app ? <AppPage id={app} /> : <AppsCatalogue />;
+  return app ? <AppPage key={app} id={app} /> : <AppsCatalogue />;
 }
 
 function AppsCatalogue() {
   const t = useT();
   const caps = useCapabilities();
   const online = useStore((s) => s.online);
-  const bots = useStore((s) => s.bots);
   const apps = useServerData("/apps", parseAppsView, APP_EVENTS);
   const { openModal, loadNative } = useStore.getState();
   useEffect(() => { void loadNative(); }, [loadNative]);
@@ -42,8 +41,13 @@ function AppsCatalogue() {
   const services = sortCapabilities(caps.list.filter((c) => ["images", "video", "computer"].includes(c.id)));
   const reload = () => { caps.reload(); apps.reload(); };
   const list = apps.data?.apps ?? [];
-  const agentIds = Object.values(bots).filter((b) => b.kind === "agent").map((b) => b.id);
+  // Unknown counts (offline, an error) show « — ». The agents allowed to use at least one app, of the agents the apps list;
+  // the channels (and telephony) that work; the creation services ready.
+  const known = online && !!apps.data && !apps.error;
+  const capsKnown = online && caps.ready && !caps.failed;
   const allowed = new Set(list.flatMap((a) => a.agents.filter((x) => x.allowed).map((x) => x.botId)));
+  const listed = new Set(list.flatMap((a) => a.agents.map((x) => x.botId)));
+  const channels = list.filter((a) => (a.kind === "channel" || a.kind === "telephony") && a.capability.state === "available").length;
   const ok = (l: Capability[]) => l.filter((c) => c.state === "available").length;
   return (
     <XPage className="apps-view" labelledBy="apps-title">
@@ -56,12 +60,12 @@ function AppsCatalogue() {
       <div className="dest-body">
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
         <div className="xf-stats" role="list">
-          <div role="listitem"><XStat compact index={0} icon="plug" tone="violet" label={t("apps.connected")} value={list.length} /></div>
-          <div role="listitem"><XStat compact index={1} icon="layers" tone="sun" label={t("xf.apps.agentsAllowed")} value={[...allowed].filter((id) => agentIds.includes(id)).length} total={agentIds.length} /></div>
-          <div role="listitem"><XStat compact index={2} icon="bolt" tone="violet" label={t("apps.devices")} value={ok(devices)} total={devices.length}
-            pill={caps.ready ? (ok(devices) === devices.length ? <XPill tone="mint" icon="check">{t("xf.pill.operational")}</XPill> : <XPill tone="sun" icon="alert">{t("cap.state.needs_setup")}</XPill>) : undefined} /></div>
-          <div role="listitem"><XStat compact index={3} icon="image" tone="violet" label={t("apps.services")} value={ok(services)} total={services.length}
-            pill={caps.ready && ok(services) > 0 ? <XPill tone="violet" icon="check">{t("cap.state.available")}</XPill> : undefined} /></div>
+          <div role="listitem"><XStat compact index={0} icon="plug" tone="violet" label={t("apps.connected")} value={known ? list.length : null} /></div>
+          <div role="listitem"><XStat compact index={1} icon="layers" tone="sun" label={t("xf.apps.agentsAllowed")} value={known ? allowed.size : null} total={listed.size} onClick={() => openModal({ kind: "connectors" })} /></div>
+          <div role="listitem"><XStat compact index={2} icon="bolt" tone="violet" label={t("ownerUI.channels")} value={known ? channels : null}
+            pill={known && channels > 0 ? <XPill tone="mint" icon="check">{t("xf.pill.operational")}</XPill> : undefined} /></div>
+          <div role="listitem"><XStat compact index={3} icon="image" tone="violet" label={t("apps.services")} value={capsKnown ? ok(services) : null} total={services.length}
+            pill={capsKnown && ok(services) > 0 ? <XPill tone="violet" icon="check">{t("cap.state.available")}</XPill> : undefined} /></div>
         </div>
 
         <XCard id="apps-connected" icon="plug" title={t("apps.connected")} count={list.length} index={4} className="is-quiet">
@@ -108,7 +112,8 @@ function AppCard({ app, index }: { app: AppEntry; index: number }) {
       </div>
       {use.total > 0 && <p className="app-card-line"><Icon name="user" size={14} /><span>{t("xf.apps.agentsCan", { n: use.n, total: use.total })}</span></p>}
       {users.length > 0 && (
-        <span className="xf-app-agents" aria-hidden="true">
+        // No name is written beside these avatars: each one says « <name>, <state> » (not `named`), in a labelled group.
+        <span className="xf-app-agents owner-app-avatars" role="group" aria-label={t("ownerUI.authorized")}>
           {users.slice(0, 4).map((u) => bots[u.botId] ? <BotAvatar key={u.botId} bot={bots[u.botId]} size={26} /> : null)}
           {users.length > 4 && <span className="xf-app-more">+{users.length - 4}</span>}
         </span>
@@ -152,7 +157,7 @@ function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reloa
   );
 }
 
-const FILTERS = ["all", "available", "needs_setup", "not_allowed", "not_delivered", "not_supported"] as const;
+const FILTERS = ["all", "available", "needs_setup", "not_allowed", "not_delivered", "not_supported", "temporarily_unavailable"] as const;
 type OptFilter = (typeof FILTERS)[number];
 const OPTIONS_SHOWN = 6;
 

@@ -5,7 +5,8 @@
  * (the server does it; the composer says so before).
  */
 import { useMemo, useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo, StatusPill } from "./SocialBits";
@@ -20,6 +21,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
   overview: Overview; campaigns: Campaign[]; post: Post | null; day: Date | null; onSaved: (p: Post | null, notice: string) => void; onClose: () => void;
 }) {
   const t = useT();
+  const api=useSocialApi();
   const [current, setCurrent] = useState<Post | null>(post);
   const [draft, setDraft] = useState<Draft>(() => (post ? fromPost(post) : empty(day ?? undefined)));
   const [chosen, setChosen] = useState<string[]>(() => post?.deliveries.map((d) => d.accountId) ?? []);
@@ -43,9 +45,10 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
     variants: Object.fromEntries(chosen.map((id) => [id, draft.variants[id] ?? {}])),
   });
   const run = async (fn: () => Promise<Post | null>, notice: Key) => {
+    if(busy)return false;
     setBusy(true); setError("");
-    try { const p = await fn(); setCurrent(p); if (p) setDraft(fromPost(p)); setDirty(false); onSaved(p, t(notice)); }
-    catch (e) { setError(errText(e)); } finally { setBusy(false); }
+    try { const p = await fn(); setCurrent(p); if (p) setDraft(fromPost(p)); setDirty(false); onSaved(p, t(notice)); return true; }
+    catch (e) { setError(errText(e)); return false; } finally { setBusy(false); }
   };
   const save = () => run(async () => current
     ? (await api<{ post: Post }>("PUT", `/social/posts/${current.id}`, { ...input(), expectedRevision: current.revision })).post
@@ -55,9 +58,10 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
     if (!p || dirty) p = current ? (await api<{ post: Post }>("PUT", `/social/posts/${current.id}`, { ...input(), expectedRevision: current.revision })).post : (await api<{ post: Post }>("POST", "/social/posts", input())).post;
     return (await api<{ post: Post }>("POST", `/social/posts/${p.id}/request-approval`)).post;
   }, "social.notice.asked");
-  const remove = () => { if (current && window.confirm(t("social.confirm.delete"))) void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(onClose); };
+  const remove = () => { if (current && window.confirm(t("social.confirm.delete"))) void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(ok=>{if(ok)onClose();}); };
   const cancel = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/cancel`)).post, "social.notice.cancelled");
   const reopen = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/reopen`)).post, "social.notice.reopened");
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   const variantAccount = usable.find((a) => a.id === variantFor);
   const variantNet = variantAccount && overview.networks.find((n) => n.id === variantAccount.network);
 
@@ -72,8 +76,13 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
       </div>
       {pending && dirty && <p className="sx-warn" role="status"><Icon name="alert" size={14} />{t("social.composer.revokes")}</p>}
       {locked && <p className="dest-note"><Icon name="lock" size={14} />{t("social.composer.locked")}</p>}
+      <nav className="sx-composer-nav" aria-label={t("social.composer.sections")}>
+        <button type="button" className="dest-tab" onClick={() => jump("sx-c-form")}><Icon name="edit" size={14} />{t("social.composer.nav.compose")}</button>
+        <button type="button" className="dest-tab" disabled={!chosenAccounts.length} title={!chosenAccounts.length ? t("social.composer.adaptNone") : undefined} onClick={() => jump("sx-c-variants")}><Icon name="layers" size={14} />{t("social.composer.nav.variants")}</button>
+        <button type="button" className="dest-tab" onClick={() => jump("sx-c-plan")}><Icon name="calendar" size={14} />{t("social.composer.nav.plan")}</button>
+      </nav>
       <div className="sx-composer-grid">
-        <div className="sx-composer-form">
+        <div className="sx-composer-form" id="sx-c-form">
           <fieldset className="sx-accounts" disabled={locked}>
             <legend>{t("social.composer.accounts")}</legend>
             {usable.length === 0 && <p className="muted">{t("social.composer.noAccounts")}</p>}
@@ -90,7 +99,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             <input className="input" value={draft.title} maxLength={300} onChange={(e) => set({ title: e.target.value })} disabled={locked} /></label>
           <label className="sx-field"><span>{t("social.composer.text")}</span>
             <textarea className="input sx-text" rows={7} value={draft.text} onChange={(e) => set({ text: e.target.value })} disabled={locked} /></label>
-          <div className="sx-fields-2">
+          <div className="sx-fields-2" id="sx-c-plan">
             <label className="sx-field"><span>{t("social.composer.link")}</span>
               <input className="input" type="url" placeholder="https://…" value={draft.link} onChange={(e) => set({ link: e.target.value })} disabled={locked} /></label>
             <label className="sx-field"><span>{t("social.composer.when")}</span>
@@ -115,10 +124,10 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
                 <button type="button" className="btn btn-small btn-ghost" onClick={() => set({ media: draft.media.filter((_, k) => k !== i) })} aria-label={t("social.composer.removeMedia", { name: m.name })} disabled={locked}><Icon name="trash" size={14} /></button>
               </div>
             ))}
-            {picker && <SocialMediaPicker onClose={() => setPicker(false)} onPick={(m) => { set({ media: [...draft.media, { id: m.id, alt: "", name: m.name, kind: m.kind, mime: m.mime, url: m.url }] }); setPicker(false); }} />}
+            {picker && <SocialMediaPicker remoteEnabled={overview.remoteEnabled} onClose={() => setPicker(false)} onPick={(m) => { set({ media: [...draft.media, { id: m.id, alt: "", name: m.name, kind: m.kind, mime: m.mime, url: m.url }] }); setPicker(false); }} />}
           </div>
           {chosenAccounts.length > 0 && (
-            <div className="sx-variants">
+            <div className="sx-variants" id="sx-c-variants">
               <label className="sx-field"><span>{t("social.composer.adapt")}</span>
                 <select className="input" value={variantFor} onChange={(e) => setVariantFor(e.target.value)}>
                   <option value="">{t("social.composer.adaptNone")}</option>
@@ -153,11 +162,11 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
       {error && <p className="sx-error" role="alert">{error}</p>}
       <div className="sx-composer-actions">
         {current && !locked && <button type="button" className="btn btn-small btn-ghost sx-danger" onClick={remove} disabled={busy}><Icon name="trash" size={14} />{t("social.composer.delete")}</button>}
-        {current && pending && <button type="button" className="btn btn-small" onClick={() => void cancel()} disabled={busy}>{t("social.composer.cancel")}</button>}
-        {current?.status === "cancelled" && <button type="button" className="btn btn-small" onClick={() => void reopen()} disabled={busy}>{t("social.composer.reopen")}</button>}
+        {current && pending && <button type="button" className="btn btn-small" onClick={() => void cancel()} disabled={busy||!overview.remoteEnabled}>{t("social.composer.cancel")}</button>}
+        {current?.status === "cancelled" && <button type="button" className="btn btn-small" onClick={() => void reopen()} disabled={busy||!overview.remoteEnabled}>{t("social.composer.reopen")}</button>}
         <span className="sx-spacer" />
         <button type="button" className="btn" onClick={() => void save()} disabled={busy || locked || (!dirty && !!current)}>{t("social.composer.save")}</button>
-        <button type="button" className="btn btn-primary" onClick={() => void ask()} disabled={busy || locked || !chosen.length || !draft.scheduledAt || blocking}
+        <button type="button" className="btn btn-primary" onClick={() => void ask()} disabled={!overview.remoteEnabled || busy || locked || !chosen.length || !draft.scheduledAt || blocking}
           title={!draft.scheduledAt ? t("social.composer.needTime") : blocking ? t("social.composer.needFix") : undefined}>
           <Icon name="hand" size={15} />{t("social.composer.ask")}
         </button>

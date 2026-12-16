@@ -67,7 +67,8 @@ test("« À valider »: Entrée allows once, Échap refuses, a number answers, �
   const { page, ctx, errors } = await open("inbox", 1440, 900);
   try {
     await page.waitForSelector("[data-inbox-item]", { timeout: 15000 });
-    assert.equal((await page.textContent(".inbox-view h1")).trim(), "À valider");
+    assert.equal((await page.textContent(".inbox-view h1")).trim(), "DécisionsÀ valider"); // DA header: title « Décisions » + badge « À valider »
+    assert.equal((await page.textContent(".inbox-view h1 .owner-badge")).trim(), "À valider");
     await page.waitForTimeout(300);
     await posts(page);
     const plain = page.locator("[data-inbox-item]", { hasText: "Compte rendu du 7 décembre" });

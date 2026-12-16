@@ -1,5 +1,5 @@
 /**
- * Social Studio — persistence (tables of migration 040). Every read and write names its owner: nobody reaches another
+ * Social Studio — persistence (tables of migration 039). Every read and write names its owner: nobody reaches another
  * account's apps, accounts, posts, approvals or media (the routes pass the session's user, never a value from the body).
  *
  * The rules that make publishing safe live here:

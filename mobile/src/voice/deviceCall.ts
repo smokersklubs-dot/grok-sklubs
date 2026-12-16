@@ -54,7 +54,8 @@ export class DeviceCall {
   private failures = 0;
   private ttsId = 0;
   private callId: string | null = null;
-  private recordEnded = false;
+  private finalTranscript: ReturnType<typeof transcriptOf> | null = null;
+  private suspended = false;
   private offs: (() => void)[] = [];
   private restart: unknown = null;
 
@@ -66,7 +67,7 @@ export class DeviceCall {
     const th = this.d.thread();
     this.generation = th?.generation ?? -1;
     this.offs.push(this.d.subscribe(() => this.checkReplies()));
-    this.d.startRecord().then((id) => { this.callId = id; if (this.recordEnded) this.sendRecordEnd(); }, () => undefined);
+    this.d.startRecord().then((id) => { this.callId = id; this.sendRecordEnd(); }, () => undefined);
     this.d.patch({ status: "live", startedAt: Date.now() });
     this.listen();
   }
@@ -94,7 +95,8 @@ export class DeviceCall {
   }
 
   private onSpeech(type: string, text: string | null, code: number | null) {
-    if (this.closed) return;
+    // The Android recognizer may already have queued a final before stopListening().
+    if (!this.listening || !this.shouldListen()) return;
     if (type === "start") this.d.patch({ hearing: true });
     else if (type === "stop") this.d.patch({ hearing: false });
     else if (type === "partial") { if (!this.speakingNow) this.d.lines((l) => withPartial(l, text ?? "")); }
@@ -121,9 +123,10 @@ export class DeviceCall {
   private async send(text: string) {
     try {
       const row = await this.d.sendMessage(text);
+      if (this.closed) return;
       if (this.spokenUpTo === null) this.spokenUpTo = row.seq;
       this.checkReplies();
-    } catch (e) { this.d.sendFailed(e); }
+    } catch (e) { if (!this.closed) this.d.sendFailed(e); }
   }
 
   /** New finished replies of the bot after the first thing said in this call are read aloud, in order. */
@@ -144,6 +147,7 @@ export class DeviceCall {
       if (b.kind !== "message" || b.role !== "assistant") continue;
       if (b.streaming) break;
       this.spokenUpTo = row.seq;
+      if (this.suspended) continue;
       const s = speakable(b.text);
       if (s) { this.queue.push(s); added = true; }
     }
@@ -174,19 +178,25 @@ export class DeviceCall {
   }
 
   /** Stop the bot talking and listen at once. */
-  bargeIn() {
+  bargeIn(focusLost = false) {
+    if (focusLost) this.suspended = true;
     this.queue = [];
     if (this.speakingNow) { this.current = null; this.d.speech.stopSpeaking(); this.speakNext(); }
   }
 
   mute(on: boolean) {
-    if (on) { this.clearRestart(); if (this.listening) { this.listening = false; this.d.speech.stopListening(); } this.d.lines((l) => withPartial(l, "")); this.d.patch({ listening: false }); }
-    else this.listen();
+    if (on) {
+      this.clearRestart();
+      if (this.listening) { this.listening = false; this.d.speech.stopListening(); }
+      this.d.lines((l) => withPartial(l, ""));
+      this.d.patch({ listening: false, hearing: false });
+    } else { this.suspended = false; this.listen(); }
   }
 
   private sendRecordEnd() {
-    if (!this.callId) return;
-    void this.d.endRecord(this.callId, transcriptOf(this.d.getLines())).catch(() => undefined);
+    if (!this.callId || !this.finalTranscript) return;
+    void this.d.endRecord(this.callId, this.finalTranscript).catch(() => undefined);
+    this.finalTranscript = null;
     this.callId = null;
   }
 
@@ -199,7 +209,8 @@ export class DeviceCall {
     this.queue = [];
     this.d.speech.stopListening();
     this.d.speech.stopSpeaking();
-    this.recordEnded = true;
+    // Capture this call's captions now even if startRecord resolves during a later call.
+    this.finalTranscript = transcriptOf(this.d.getLines());
     this.sendRecordEnd();
   }
 }

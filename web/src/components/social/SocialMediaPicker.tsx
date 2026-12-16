@@ -4,14 +4,16 @@
  * Pinterest pull media by URL); nothing is uploaded anywhere before the owner approves and the post goes out.
  */
 import { useEffect, useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState } from "./SocialBits";
 import type { LibraryFile, MediaRow } from "./socialApi";
 
-export function SocialMediaPicker({ onPick, onClose }: { onPick: (m: MediaRow) => void; onClose: () => void }) {
+export function SocialMediaPicker({ onPick, onClose, remoteEnabled }: { onPick: (m: MediaRow) => void; onClose: () => void; remoteEnabled:boolean }) {
   const t = useT();
+  const api=useSocialApi();
   const [files, setFiles] = useState<LibraryFile[] | null>(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -45,12 +47,13 @@ export function SocialMediaPicker({ onPick, onClose }: { onPick: (m: MediaRow) =
             ))}
           </ul>
         )}
-      <form className="sx-picker-url" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void add({ url: url.trim() }); }}>
+      {!remoteEnabled&&<p className="muted">{t("social.localMediaUnavailable")}</p>}
+      <form className="sx-picker-url" onSubmit={(e) => { e.preventDefault(); if (remoteEnabled&&url.trim()) void add({ url: url.trim() }); }}>
         <label className="sx-field">
           <span>{t("social.media.url")}</span>
-          <input className="input" type="url" inputMode="url" placeholder="https://…/image.jpg" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input className="input" disabled={!remoteEnabled} type="url" inputMode="url" placeholder="https://…/image.jpg" value={url} onChange={(e) => setUrl(e.target.value)} />
         </label>
-        <button type="submit" className="btn btn-small" disabled={busy || !url.trim()}>{t("social.media.addUrl")}</button>
+        <button type="submit" className="btn btn-small" disabled={!remoteEnabled||busy || !url.trim()}>{t("social.media.addUrl")}</button>
       </form>
     </div>
   );

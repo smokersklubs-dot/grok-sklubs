@@ -4,8 +4,8 @@
 //   node web/scripts/shots-xfield.mjs compare <out-dir>   each page at 1586×992 (the size of the owner's mockups), light
 //                                                         theme, French; web/scripts/xfield-compare.py then builds the
 //                                                         side-by-side, the 50 % overlay and the diff score.
-//   node web/scripts/shots-xfield.mjs pages <out-dir>     each page at 1440 light, 1440 dark, 390 light and 390 Arabic,
-//                                                         plus the production studios.
+//   node web/scripts/shots-xfield.mjs pages <out-dir>     each page at 1440 light, 1440 dark and 390 light, plus the
+//                                                         production studios as main draws them (no X-Field skin).
 //
 // Starts its own Vite dev server; needs Playwright's Chromium. Motion is reduced so the pictures are stable.
 import { createServer } from "vite";
@@ -29,10 +29,9 @@ export const PAGES = [
   { name: "atelier", q: "view=creations&creation=demo_cre_site", wait: ".atelier" },
 ];
 const STUDIOS = [
-  { name: "automatisations", q: "view=workflows", wait: ".main" },
+  { name: "automatisations", q: "view=workflow", wait: ".main" },
   { name: "social", q: "view=social", wait: ".main" },
   { name: "design", q: "view=design", wait: ".main" },
-  { name: "3d", q: "view=studio-3d", wait: ".main" },
   { name: "developer", q: "view=developer", wait: ".main" },
 ];
 
@@ -69,7 +68,6 @@ try {
     await run(1440, 900, "light", null, all, "-1440-light", 1);
     await run(1440, 900, "dark", null, all, "-1440-dark", 1);
     await run(390, 844, "light", null, all, "-390-light", 2);
-    await run(390, 844, "light", "ar", all, "-390-ar", 2);
   }
 } finally {
   await browser.close();

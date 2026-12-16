@@ -7,7 +7,7 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "env": { "SKLUBOT_VARIANT": "store", "SKLUBOT_APS_ENV": "production" },
+      "env": { "SKLUBOT_VARIANT": "store" },
       "android": { "buildType": "apk" }
     },
     "production": {

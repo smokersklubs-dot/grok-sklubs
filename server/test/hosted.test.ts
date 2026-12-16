@@ -22,8 +22,10 @@ process.env.ALLOW_PRIVATE_FETCH = "1";
 process.env.HOSTED_MODE = "1";
 process.env.PUBLIC_URL = "https://bots.example.test";
 process.env.DEFAULT_MODEL = "opscript:op-1";
-for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY"]) delete process.env[k];
+for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) delete process.env[k];
 
+// OPENROUTER_API_KEY: with it, the free OpenRouter models (freemodels.ts) answer once the budget is spent, instead of the
+// budget notice these tests expect (a developer machine may have it set).
 const { registerProvider, resolveModel, modelAvailable } = await import("../src/llm/index.js");
 const { api, site } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
@@ -162,6 +164,19 @@ test("sign-up: the owner needs no plan; customers must accept the terms and star
   const plans = (await other("GET", "/plans")).json;
   assert.deepEqual(plans.plans.map((p: any) => p.id), ["free", "included", "byok"]);
   assert.equal(plans.trialDays, 14);
+});
+
+test("commercial provider discovery is operator-only and never grants execution", async () => {
+  const catalog = await owner("GET", "/admin/provider-catalog");
+  assert.equal(catalog.status, 200);
+  assert.ok(catalog.json.suppliers.length >= 100);
+  assert.equal(catalog.json.executionAuthorized, false);
+  const args = { supplierMicros: 1000000, fixedMicros: 0, reserveBps: 500, marginBps: 3500, paymentFeeBps: 500 };
+  assert.equal((await owner("POST", "/admin/provider-catalog/price-preview", args)).json.executionAuthorized, false);
+  assert.equal((await owner("POST", "/admin/provider-catalog/price-preview", {})).status, 400);
+  assert.equal((await free("GET", "/admin/provider-catalog")).status, 404);
+  assert.equal((await free("POST", "/admin/provider-catalog/price-preview", args)).status, 404);
+  assert.equal((await other("GET", "/admin/provider-catalog")).status, 401);
 });
 
 test("a plan invitation: opens closed sign-ups, fixes the plan, is bound to its address and works once", async () => {

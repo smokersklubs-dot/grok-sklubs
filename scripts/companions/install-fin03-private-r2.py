@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""FIN03: recover verified archives, copy to private R2, stage runtime animations.
+Run on the VPS with gh authenticated to the private repository. No deployment.
+Default is local preparation only; --upload explicitly enables R2 writes.
+"""
+import argparse, hashlib, json, os, re, subprocess, sys, tempfile, zipfile
+from pathlib import Path
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+REPO = "smokersklubs-dot/grok-sklubs"
+ASSEMBLER = Path(__file__).resolve().parent / "higgsfield-recovery" / "assemble-original-candidate.py"
+KEY_MOODS = set("idle wave joy think sleep talk look_left look_right surprised love laugh wink giggle dizzy peace ninja_poof".split())
+ALL_MOODS = KEY_MOODS | set("look_up look_down shy curious sad pout yawn excited peekaboo talk_happy rock finger_guns shaka dab swagger heart_hands ninja_seals ninja_zen".split())
+
+def digest(path):
+    # Large archive reads can be briefly denied by antivirus scanning (and flaky volumes drop
+    # reads mid-file); the same file reads fine moments later. Read in 1 MiB chunks and retry
+    # OSError for up to ~3 minutes instead of failing the whole run.
+    import time
+    for attempt in range(90):
+        try:
+            h = hashlib.sha256()
+            with path.open("rb") as f:
+                for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                    h.update(chunk)
+            return h.hexdigest(), path.stat().st_size
+        except OSError:
+            if attempt == 89:
+                raise
+            print("digest: unreadable file, retrying:", path.name, flush=True)
+            time.sleep(2)
+
+def artifact(root, aid, name, sha, size, offline=False, restore_base=None, token=None):
+    if not isinstance(aid, int) or not re.fullmatch("[a-f0-9]{64}", sha):
+        raise ValueError("Invalid artifact metadata")
+    path = root / f"{aid}-{name}.zip"
+    legacy = root / f"github-actions-artifact-{aid}.zip"
+    if path.is_symlink() or legacy.is_symlink():
+        raise ValueError("Unsafe archive symlink")
+    if path.exists() and legacy.exists() and digest(legacy) != (sha, size):
+        raise ValueError("Conflicting legacy archive")
+    if not path.exists() and legacy.exists():
+        if digest(legacy) != (sha, size):
+            raise ValueError("Invalid legacy archive")
+        os.link(legacy, path)
+    if not path.exists():
+        if offline:
+            raise FileNotFoundError("Offline source missing: " + path.name)
+        fd, tmp = tempfile.mkstemp(dir=root)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                if restore_base:
+                    key = f"originals/fin03/sha256/{sha}/{aid}-{name}.zip"
+                    with urlopen(Request(restore_base + "/objects/" + key, headers={"Authorization": "Bearer " + token}), timeout=300) as response:
+                        import shutil
+                        shutil.copyfileobj(response, f, length=1024 * 1024)
+                else:
+                    subprocess.run(["gh", "api", "repos/%s/actions/artifacts/%s/zip" % (REPO, aid)], stdout=f, check=True, timeout=600)
+                f.flush()
+                os.fsync(f.fileno())
+            actual, n = digest(Path(tmp))
+            if actual != sha or (size is not None and n != size):
+                raise ValueError("Downloaded archive mismatch")
+            os.link(tmp, path)
+        finally:
+            os.unlink(tmp)
+    actual, n = digest(path)
+    if actual != sha or (size is not None and n != size):
+        raise ValueError("Existing archive mismatch; no overwrite: " + str(path))
+    return path
+
+def r2_copy(path, key, sha, size, base, token):
+    url = base + key
+    headers = {"Authorization": "Bearer " + token}
+    def verify():
+        try:
+            with urlopen(Request(url, headers=headers), timeout=180) as r:
+                h = hashlib.sha256(); n = 0
+                for chunk in iter(lambda: r.read(1024*1024), b""):
+                    h.update(chunk); n += len(chunk)
+                if (h.hexdigest(), n) != (sha, size):
+                    raise ValueError("Remote conflict: " + key)
+                return True
+        except HTTPError as e:
+            if e.code == 404:
+                return False
+            raise
+    if verify():
+        return "already_verified"
+    with path.open("rb") as f:
+        with urlopen(Request(url, data=f, method="PUT", headers={**headers, "Content-Type":"application/octet-stream", "Content-Length":str(size)}), timeout=300) as r:
+            if not json.load(r).get("success"):
+                raise ValueError("R2 upload failed")
+    if not verify():
+        raise ValueError("R2 object missing after upload")
+    return "uploaded_verified"
+
+def stage(z, root, coverage):
+    for name in z.namelist():
+        m = re.fullmatch(r"(?:([a-z0-9-]+)/)?(96|256)/([a-z0-9-]+)-([a-z_]+)\.webp", name)
+        if not m:
+            continue
+        folder, px, cid, mood = m.groups()
+        if folder is not None and folder != cid:
+            raise ValueError("Mismatched companion directory: " + name)
+        if mood not in ALL_MOODS:
+            raise ValueError("Unknown animation: " + name)
+        data = z.read(name)
+        if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+            raise ValueError("Invalid WebP signature")
+        out = root / "companions" / "anim" / px / (cid + "-" + mood + ".webp")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if out.exists():
+            if out.read_bytes() != data:
+                raise ValueError("Staging collision: " + str(out))
+        else:
+            with out.open("xb") as f:
+                f.write(data)
+        coverage.setdefault(cid, {}).setdefault(mood, set()).add(px)
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--archives", type=Path, required=True)
+    p.add_argument("--staging", type=Path, required=True)
+    p.add_argument("--upload", action="store_true")
+    sources = p.add_mutually_exclusive_group()
+    sources.add_argument("--offline", action="store_true", help="No GitHub or R2 downloads; require verified local ZIPs")
+    sources.add_argument("--restore-r2", action="store_true", help="Restore missing originals from private R2, not GitHub")
+    args = p.parse_args()
+    if args.restore_r2 and args.upload:
+        p.error("Restore and upload must be separate operations")
+    args.archives = args.archives.resolve()
+    args.staging = args.staging.resolve()
+    if args.archives.is_relative_to(args.staging) or args.staging.is_relative_to(args.archives):
+        raise ValueError("Separate private archive and staging directories required")
+    args.archives.mkdir(mode=0o700, parents=True, exist_ok=True)
+    args.staging.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name == "posix" and any(p.stat().st_mode & 0o077 for p in (args.archives, args.staging)):
+        raise ValueError("Archive and staging directories must be private (chmod 700)")
+    if any(args.staging.iterdir()):
+        raise ValueError("Staging directory must be empty; retain the previous receipt separately")
+    if args.archives.resolve() == args.staging.resolve():
+        raise ValueError("Separate archive and staging directories required")
+    base = token = None
+    if args.upload or args.restore_r2:
+        account = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+        token = os.environ["CLOUDFLARE_API_TOKEN"]
+        if not re.fullmatch("[a-f0-9]{32}", account):
+            raise ValueError("Invalid account ID")
+        base = "https://api.cloudflare.com/client/v4/accounts/" + account + "/r2/buckets/sklubot-assets"
+        def metadata(suffix):
+            with urlopen(Request(base + suffix, headers={"Authorization": "Bearer " + token}), timeout=30) as response:
+                envelope = json.load(response)
+            if not envelope.get("success"):
+                raise ValueError("R2 privacy check failed")
+            return envelope["result"]
+        if metadata("/domains/managed").get("enabled") is not False or metadata("/domains/custom").get("domains") != []:
+            raise ValueError("Refusing original archives in a public or unverified bucket")
+    records = json.loads(subprocess.check_output([sys.executable, str(ASSEMBLER), "--list-original-archives"], text=True))["archiveIndex"]
+    if len(records) != 40 or len({a["artifactId"] for a in records}) != 40:
+        raise ValueError("Unexpected archive count")
+    if sum(a["bytes"] for a in records) != 4510587224:
+        raise ValueError("Unexpected archive volume")
+    coverage = {}; prepared = []
+    for a in records:
+        aid, name, sha, size = a["artifactId"], a["name"], a["sha256"].removeprefix("sha256:"), a["bytes"]
+        if not re.fullmatch("fin03-original-[a-z0-9-]+", name):
+            raise ValueError("Unexpected archive name")
+        path = artifact(args.archives, aid, name, sha, size, args.offline, base if args.restore_r2 else None, token)
+        with zipfile.ZipFile(path) as z:
+            if z.testzip() is not None:
+                raise ValueError("ZIP CRC mismatch")
+            stage(z, args.staging, coverage)
+        key = "originals/fin03/sha256/%s/%s-%s.zip" % (sha, aid, name)
+        prepared.append({"path":path, "key":key, "sha256":sha, "bytes":size})
+    if len(coverage) != 177 or any(not KEY_MOODS.issubset(m) or any(v != {"96","256"} for v in m.values()) for m in coverage.values()):
+        raise ValueError("Incomplete staged animation collection")
+    if sum(len(m) for m in coverage.values()) != 2850:
+        raise ValueError("Unexpected essential/bonus loop count")
+    # Reuse the qualified assembler: verify every original reference, GIF and WebP hash,
+    # not just ZIP CRC, then emit the exact asset-backed shared runtime manifest.
+    assembly = args.staging / "assembly-proof"
+    subprocess.run([sys.executable, str(ASSEMBLER), "--archive-dir", str(args.archives), "--stage", str(assembly)], check=True)
+    for px in (96, 256):
+        for p in (assembly / "anim" / str(px)).glob("*.webp"):
+            if digest(p) != digest(args.staging / "companions" / "anim" / str(px) / p.name):
+                raise ValueError("Staged bytes differ from verified assembly")
+    results = []
+    journal = args.staging / "fin03-object-receipts.jsonl"
+    for a in prepared:
+        status = r2_copy(a["path"], a["key"], a["sha256"], a["bytes"], base + "/objects/", token) if args.upload else "local_verified"
+        results.append({k:v for k,v in a.items() if k != "path"} | {"status":status})
+        with journal.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(results[-1]) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        print(status, a["key"], flush=True)
+    report = {"scope":"177 official originals; FIN03 staging only", "production_approved":False,
+              "r2_upload_complete": args.upload and len(results) == 40,
+              "manifest_path": "assembly-proof/companionAnimation.ts",
+              "archive_results":results, "animation_coverage":{cid:sorted(m) for cid,m in sorted(coverage.items())}}
+    receipt = args.staging / "fin03-install-receipt.json"
+    tmp = receipt.with_suffix(".tmp")
+    tmp.write_text(json.dumps(report, indent=2))
+    os.replace(tmp, receipt)
+    print("177 companions staged; no runtime activation. Receipt:", receipt)
+
+if __name__ == "__main__":
+    main()

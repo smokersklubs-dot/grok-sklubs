@@ -4,16 +4,14 @@
    Light is the default; dark is applied with data-theme="dark" on <html>.
    - Neutrals: blanc perle (warm off-white surfaces of the light theme) and charbon (the dark theme's surfaces, the text).
    - Ink and action: bleu nuit (primary button, accent button, active navigation, my messages); in dark, blanc perle
-     (with charbon text) and bleu ciel take those roles. The owner kept the product's bleu nuit for the app (December
-     2026); the landing keeps its own charbon (lx-base.css, its --lx-* variables).
-   - The accent gradient (--grad-accent: bleu nuit → bleu; bleu ciel in dark) is an accent only: a heading's
-     highlighted words, a celebration, never a state and never a button.
+     (with charbon text) and bleu ciel take those roles.
    - States: émeraude/menthe = ok, jaune soleil = warning and highlight, rouge cerise = danger, turquoise = info, violet
      = what stands out (--highlight). Charts: the companions' colours, in order (--viz-1 … --viz-8).
    `npm run check:palette -w web` fails on any colour of a stylesheet that is not one of these families (or a neutral).
    Every text/background pair is measured by `npm run check:contrast -w web` (web/scripts/check-contrast.mjs): change a
    colour in both themes, then run it. */
-:root {
+/* `.ui-light`: the app's light look on one part of a dark page (the landing shows the app as it is, light, on its dark page). */
+.ui-light, :root {
   --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-display: "Bricolage Grotesque", var(--font);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -99,9 +97,6 @@
   /* The tagline's soft gradient (the landing hero): the pastel fur colours, bleu ciel → lilas → rose → pêche → jaune.
      Text painted with it needs a dark ground (every stop is ≥ 7:1 on charbon) and a solid `color` fallback. */
   --grad-tagline: linear-gradient(100deg, var(--bot-bleu-ciel) 0%, var(--bot-lilas) 32%, var(--bot-rose) 62%, var(--bot-peche) 80%, var(--bot-jaune) 100%);
-  /* The accent gradient, from the ink: bleu nuit → bleu (bleu ciel in dark). An accent only (a heading's highlighted
-     words, a celebration). Text painted with it keeps a solid `color` fallback and is large (≥ 24 px). */
-  --grad-accent: linear-gradient(90deg, #1b2f5c, #2f4f94);
   /* Warm, soft shadows (charbon with a touch of violet), never pure black. --shadow-sm is the cards' gentle lift
      (the bento tiles of the DA boards): a hairline plus a wide, faint, warm haze. */
   --shadow-sm: 0 1px 2px rgba(43, 33, 48, 0.05), 0 12px 30px -16px rgba(92, 62, 44, 0.26);
@@ -111,16 +106,12 @@
   --e-1: 0 1px 2px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --e-2: 0 10px 30px -12px rgba(43, 33, 48, 0.16), 0 2px 6px rgba(43, 33, 48, 0.05), 0 0 0 1px rgba(43, 33, 48, 0.05);
   --e-3: 0 24px 64px rgba(43, 33, 48, 0.18), 0 2px 8px rgba(43, 33, 48, 0.07);
-  /* The landing's soft card (ivory on pearl): a light top rim, a hairline, a wide faint haze. */
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 1px rgba(29, 26, 34, 0.05), 0 18px 50px -20px rgba(29, 26, 34, 0.16);
 
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 20px;
   --r-xl: 24px;
   --r-pill: 999px;
-  /* Cards of the destinations (Accueil, Agents, Applications): the landing's soft card. */
-  --r-card: 18px;
 
   /* Type scale: 6 sizes. 12.5 px is the floor for anything read. */
   --fs-display: 28px; --lh-display: 34px;
@@ -131,31 +122,28 @@
   --fs-ui: 13.5px;    --lh-ui: 19px;
   --fs-meta: 12.5px;  --lh-meta: 17px;
   --tracking-display: -0.03em;
-  /* Headings of the destinations: the display face (Bricolage Grotesque), heavy and tight. --fs-h1 page titles,
-     --fs-h2 section titles, --fs-h3 card titles. */
-  --fs-h1: 26px; --lh-h1: 30px;
-  --fs-h2: 18px; --lh-h2: 23px;
-  --fs-h3: 15.5px; --lh-h3: 20px;
-  --fw-display: 750;
-  --tracking-tight: -0.02em;
+  /* Page titles and section headings (Work.css, destinations.css, AgentProfile.css, Atelier.css): they were only
+     defined inside the Social studio, so a création, a mission or an agent profile fell back to body text. */
+  --fs-h1: 28px; /* = --fs-display, written out: the server reads var() tokens as theme colours (botthemes.ts) */
+  --lh-h1: 1.15; --fw-display: 700; --tracking-tight: -.02em;
+  --fs-h2: 17px; --lh-h2: 23px;
+  /* Destination page cards and side margin (destinations.css, OwnerOverview.css, Work.css): like --fs-h1 they were only
+     defined inside the Social studio, so the cards of the Pixel Close pages had square corners and no shadow, and the
+     pages had no side margin (content against the screen edge on a phone). Values measured on the owner's mockups. */
+  --r-card: 18px; --shadow-card: var(--e-1); --gutter: 22px;
 
   /* Spacing: the multiples of 2 already in use, named. */
   --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;
-  --sp-11: 40px; --sp-12: 48px;
-  /* The page gutter: 16 px on a phone, 24 px from a tablet, 32 px on a wide screen (shell.css). */
-  --gutter: 16px;
 
   /* Motion: the « soft spring ». All three durations drop to 0 under prefers-reduced-motion (below). */
   --dur-fast: 120ms;
   --dur-base: 160ms;
   --dur-slow: 220ms;
-  /* A panel or sheet coming in (the phone's « Plus » sheet). */
-  --dur-enter: 260ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-std: ease;
 
   /* Layout widths in use, named. */
-  --sidebar-w: 304px; --sidebar-w-md: 264px; --rail-w: 72px; --details-w: 320px; --reading-w: 760px; --bottomnav-h: 64px; --page-w: 1120px;
+  --sidebar-w: 304px; --sidebar-w-md: 264px; --rail-w: 72px; --details-w: 320px; --reading-w: 760px; --bottomnav-h: 60px;
 
   /* X-Field, pages (docs/experience/XFIELD-PAGES.md): the mockups' pastels, tints of the companions' lilas, rose and bleu
      ciel on the surface, with an ink readable on each (check:contrast). Mint and sun reuse --ok-soft and --sun-soft. */
@@ -196,7 +184,6 @@
   --accent-soft: #1c2742;
   --brand: #9cc4f0;
   --brand-soft: #1c2742;
-  --grad-accent: linear-gradient(90deg, #8ab9ea, #9cc4f0);
   --signature: #85d6a5;
   --signature-fg: #0b2216;
   --sun: #f6cd58;
@@ -229,18 +216,11 @@
   --e-1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 250, 245, 0.05), inset 0 1px 0 rgba(255, 250, 245, 0.04);
   --e-2: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06), inset 0 1px 0 rgba(255, 250, 245, 0.05);
   --e-3: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 245, 0.06);
-  --shadow-card: 0 1px 0 rgba(255, 250, 245, 0.04) inset, 0 0 0 1px rgba(255, 250, 245, 0.06), 0 18px 44px -20px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-enter: 0ms; }
-}
-@media (min-width: 721px) {
-  :root { --gutter: 24px; }
-}
-@media (min-width: 1280px) {
-  :root { --gutter: 32px; }
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
 }
 
 /* Simplified Chinese (<html lang="zh">): the system's CJK fonts after Inter's Latin, so Windows does not fall back to
@@ -250,22 +230,6 @@
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
 
-/* Japanese, Arabic, Hindi: the system's fonts for the script after Inter's Latin (no download: the CSP allows no font
-   from elsewhere). Inter and Bricolage have no Japanese, Arabic or Devanagari glyphs. docs/LANGUES.md. */
-:root:lang(ja) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --display: "Bricolage Grotesque", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
-}
-:root:lang(ar) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --display: "Bricolage Grotesque", "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif;
-}
-:root:lang(hi) {
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", "Mangal", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --display: "Bricolage Grotesque", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
-}
-/* Arabic letters join and Devanagari hangs from a headline: spacing letters apart breaks both. */
-:root:lang(ar) *, :root:lang(hi) * { letter-spacing: 0 !important; }
-/* Taller marks above and below the line (Devanagari matras, Arabic vowels): a little more room between lines. */
-:root:lang(hi) body, :root:lang(ar) body { line-height: 1.6; }
 
+/* Phone: narrower side margin for the destination pages (see --gutter above). */
+@media (max-width: 720px) { :root { --gutter: 12px; } }

@@ -1,5 +1,7 @@
+import { readingClient, type Reading } from "../lib/relayReading";
+import { ReadingControls, ReadingPicture } from "./RelayReading";
 import { AllBotsControlLine } from "./ComputerShare";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { useStore } from "../store";
@@ -25,11 +27,15 @@ type ViewState = "connecting" | "idle" | "starting" | "live" | "stopped" | "offl
  * acknowledged once it is decoded and on screen, so a slow browser slows the relay down instead of piling up frames.
  * Closing (unmount, `enabled` false) tells the server nobody watches any more, and it stops the view.
  */
-export function useRelayFrames(deviceId: string, enabled: boolean): { src: string | null; view: ViewState; still: boolean } {
+export function useRelayFrames(deviceId: string, enabled: boolean, botId = "", sessionSince?: number) {
+  const [reading, setReading] = useState<Reading | null>(null);
+  const reader = useRef<ReturnType<typeof readingClient> | null>(null);
   const [src, setSrc] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
   const [view, setView] = useState<ViewState>("connecting");
   const [still, setStill] = useState(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setSrc(null); setStill(true); setReading(null); setView("connecting");
     if (!enabled) return;
     let dead = false;
     let ws: WebSocket | null = null;
@@ -38,30 +44,42 @@ export function useRelayFrames(deviceId: string, enabled: boolean): { src: strin
       const scheme = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(`${scheme}://${location.host}/api/relay/devices/${enc(deviceId)}/view`);
       const sock = ws;
+      const local = readingClient(botId, m => { if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(m)); }, state => { if (!dead && sock === ws) setReading(state); });
+      reader.current = local;
+      let revision = 0, lastShown = 0;
       sock.onmessage = (e: MessageEvent<string>) => {
+        if (dead || sock !== ws) return;
         let m: { type?: string; view?: ViewState; seq?: number; data?: string; still?: boolean };
         try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === "status" && m.view) setView(m.view);
+        if (m.type === "reading") { local.receive(m); return; }
+        if (m.type === "status" && m.view) {
+          setView(m.view);
+          if (m.view !== "live") { setEpoch(n => n + 1); revision++; lastShown = 0; local.reset(); setSrc(null); setStill(true); }
+        }
         if (m.type === "frame" && typeof m.data === "string") {
           const url = `data:image/jpeg;base64,${m.data}`;
           const img = new Image();
+          const ticket = revision;
           const shown = () => {
-            if (dead) return;
+            if (dead || sock !== ws || ticket !== revision || sock.readyState !== WebSocket.OPEN) return;
+            if (lastShown && (m.seq ?? 0) <= lastShown) return;
+            lastShown = m.seq ?? 0;
+            if (!m.still && m.seq) local.displayed(m.seq, url, Date.now());
             setSrc(url);
             setStill(!!m.still);
             if (!m.still && sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: "ack", seq: m.seq }));
           };
           img.onload = shown;
-          img.onerror = shown;
+          img.onerror = () => { if (!dead && ws === sock && ticket === revision) { local.reset(); setSrc(null); setStill(true); } };
           img.src = url;
         }
       };
-      sock.onclose = () => { if (!dead) { setView("offline"); retry = window.setTimeout(open, 3000); } };
+      sock.onclose = (e) => { if (!dead && sock === ws) { local.reset(); setSrc(null); setStill(true); setView("offline"); if (e.code !== 4401) retry = window.setTimeout(open, 3000); } };
     };
     open();
-    return () => { dead = true; window.clearTimeout(retry); try { ws?.close(); } catch { /* closed */ } };
-  }, [deviceId, enabled]);
-  return { src, view, still };
+    return () => { dead = true; reader.current?.reset(); reader.current = null; window.clearTimeout(retry); try { ws?.close(); } catch { /* closed */ } };
+  }, [deviceId, enabled, botId, sessionSince]);
+  return { src, view, still, reading, epoch, toggle: () => reader.current?.toggle(), toggleVision: () => reader.current?.toggleVision() };
 }
 
 const PLATFORM: Record<string, string> = { darwin: "macOS", win32: "Windows", linux: "Linux", android: "Android" };
@@ -110,7 +128,7 @@ function StopButton({ d, small = true }: { d: RelayDevice; small?: boolean }) {
 
 /** A picture of the computer: live frames while a bot has control and the panel is visible, else the last one seen. */
 function Thumb({ d, live }: { d: RelayDevice; live: boolean }) {
-  const { src, view } = useRelayFrames(d.id, live);
+  const { src, view } = useRelayFrames(d.id, live, "", d.session?.since);
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
     if (live) return;
@@ -195,10 +213,16 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
   const statusText = useStatusText();
   const t = useT();
   const live = !!d && d.status === "online" && !!d.session;
-  const { src, view, still } = useRelayFrames(deviceId, !!d && d.status === "online");
+  const visible = useTabVisible();
+  const [query, edit] = useState("");
+  const [action, setAction] = useState<HTMLDivElement | null>(null);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
+  const { src, view, still, reading, epoch, toggle, toggleVision } = useRelayFrames(deviceId, visible && !!d && d.status === "online", live && !d.locked && d.kind !== "phone" ? d.session?.botId : "", d?.session?.since);
+  useEffect(() => { if (reading?.state !== "active") edit(""); }, [reading?.state]);
   useEscape(close);
   useDialogFocus(root);
   if (!d) return null;
+  const interactive = !!src && visible && live && !still && view === "live" && !d.locked && !d.asking && d.kind === "computer";
   return (
     <div className="viewer relay-viewer" ref={root} role="dialog" aria-modal="true" aria-label={t("relay.viewerTitle", { name: d.name })} tabIndex={-1} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <header className="viewer-bar">
@@ -210,10 +234,16 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
             {statusText(d)} · {platformName(d.platform)}
           </span>
         </div>
+        <div ref={setAction} className="relay-annotation-action" />
         <IconButton icon="close" label={t("common.close")} onClick={close} />
       </header>
+      <div ref={setTools} className="relay-annotation-tools" />
       <div className="viewer-stage relay-stage" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-        {src ? <img className={`relay-frame ${still || !live ? "is-still" : ""}`} src={src} alt={t("relay.screenAlt", { name: d.name })} /> : null}
+        {src && interactive && d.session ? (
+          <ReadingPicture key={JSON.stringify([deviceId, d.session.botId, d.session.since, epoch])}
+            src={src} alt={t("relay.screenAlt", { name: d.name })} botId={d.session.botId} hosts={{ action, tools }}
+            reading={reading?.state === "active" ? reading : undefined} query={query} />
+        ) : src ? <img className={`relay-frame ${still || !live ? "is-still" : ""}`} src={src} alt={t("relay.screenAlt", { name: d.name })} /> : null}
         {!live && (
           <div className={`viewer-empty ${src ? "relay-over" : ""}`}>
             <Icon name={d.locked ? "lock" : deviceIcon(d)} size={40} />
@@ -228,6 +258,7 @@ export function RelayViewer({ deviceId }: { deviceId: string }) {
           </div>
         )}
       </div>
+      {interactive && reading && <ReadingControls reading={reading} toggle={toggle} toggleVision={toggleVision} query={query} edit={edit} />}
       <footer className="viewer-foot">
         <span className="viewer-hint"><Icon name="eye" size={15} /> {t("relay.watchOnly")}</span>
         <StopButton d={d} small={false} />

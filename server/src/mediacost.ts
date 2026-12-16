@@ -27,7 +27,7 @@ export const DEFAULT_VIDEO_SECONDS = 8;
 /** Longest clip the API providers accept (xAI 1–15 s, Gemini 3–15 s: video.ts). */
 export const MAX_VIDEO_SECONDS = 15;
 /** Ceiling per second of video, per paid provider (USD). Deliberately above any public list price seen in 2026. */
-export const VIDEO_CEILING_USD_PER_SECOND: Readonly<Record<string, number>> = { xai: 0.1, gemini: 0.2 };
+export const VIDEO_CEILING_USD_PER_SECOND: Readonly<Record<string, number>> = { xai: 0.1, gemini: 0.2, kie: 0.15, openrouter: 0.6 };
 /** Ceiling for a provider not listed above. */
 export const VIDEO_CEILING_FALLBACK_USD_PER_SECOND = 0.25;
 /** Ceiling per generated picture (USD): above the largest "high quality" image prices seen in 2026. */
@@ -40,7 +40,7 @@ export interface MediaCost {
   usd: number;
   /** True when the price comes from the admin (or the engine is free); false for a ceiling. */
   known: boolean;
-  /** No money at all (Wan2GP on the owner's GPU, demo). */
+  /** No money at all (Wan2GP on the owner's GPU, demo, Codex subscription). */
   free: boolean;
 }
 
@@ -50,7 +50,7 @@ const envNumber = (name: string): number | null => {
   const v = Number(raw);
   return Number.isFinite(v) && v >= 0 ? v : null;
 };
-const FREE_ENGINES = new Set(["wan2gp", "demo"]);
+const FREE_ENGINES = new Set(["wan2gp", "demo", "codex"]);
 
 /** Seconds billed for a request (the provider's own range applies; unknown → the default). */
 export const billedSeconds = (duration: number | null | undefined) =>

@@ -5,7 +5,8 @@
  * drafts appear here as they are written.
  */
 import { useEffect, useMemo, useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { useT } from "../../i18n";
 import { useBotState } from "../../lib/botState";
 import { useStore } from "../../store";
@@ -16,12 +17,13 @@ import type { Account } from "./socialApi";
 /** Nova first (the social agent of the team, when there is one), then the others by name. */
 export function useSocialAgents() {
   const bots = useStore((s) => s.bots);
-  return useMemo(() => Object.values(bots).filter((b) => b.kind === "agent")
+  return useMemo(() => Object.values(bots).filter((b) => b.kind === "agent" && !b.access && !b.listHidden)
     .sort((a, b) => Number(/nova/i.test(b.name)) - Number(/nova/i.test(a.name)) || a.name.localeCompare(b.name)), [bots]);
 }
 
 function Working({ botId }: { botId: string }) {
   const t = useT();
+  const api=useSocialApi();
   const state = useBotState(botId);
   const busy = state === "working" || state === "thinking";
   return <p className={`sx-agent-state${busy ? " is-busy" : ""}`} role="status">{busy ? t("social.agent.working") : t("social.agent.sent")}</p>;
@@ -29,6 +31,7 @@ function Working({ botId }: { botId: string }) {
 
 export function SocialAgentWriter({ accounts, onClose, onDrafts }: { accounts: Account[]; onClose: () => void; onDrafts: () => void }) {
   const t = useT();
+  const api=useSocialApi();
   const agents = useSocialAgents();
   const [botId, setBotId] = useState(agents[0]?.id ?? "");
   const [brief, setBrief] = useState("");

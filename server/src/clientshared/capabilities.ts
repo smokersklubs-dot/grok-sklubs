@@ -275,7 +275,7 @@ export function agentCapabilities(account: Capability[], f: AgentFacts): Capabil
     ? cap("tools", "available", "agentToolsAllowed", { kind: "agentSettings", tab: "general" }, { n: allowed, total: f.families })
     : cap("tools", "not_allowed", "agentToolsNone", { kind: "agentSettings", tab: "general" }, { n: 0, total: f.families }));
   const tel = by("telephony");
-  if (tel && (tel.state === "not_allowed" || tel.state === "temporarily_unavailable")) out.push(tel);
+  if (tel && (tel.state === "not_allowed" || tel.state === "temporarily_unavailable" || tel.state === "not_delivered" || tel.state === "not_supported")) out.push(tel);
   else if (f.telephony.number) out.push(cap("telephony", "available", "agentTelNumber", { kind: "settings", section: "telephony" }, { number: f.telephony.number }));
   else out.push(cap("telephony", "needs_setup", f.telephony.connected ? "agentTelAssign" : "agentTelConnect", { kind: "settings", section: "telephony" }));
   const ch = f.channels;

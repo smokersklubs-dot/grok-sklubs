@@ -105,3 +105,33 @@ test("download files: each link answers and is named for its system; a wrong or 
   const rs = await runChecks("http://localhost:1", { expected: SHA, fetchImpl: site({ "/download/Sklubot-1.2.0-win.exe": [404, "no"] }) });
   assert.equal(states(rs)["download files"], "FAIL");
 });
+
+test("commercial gate requires bare origin and explicit strict mode", () => {
+  assert.deepEqual(parseArgs(["https://bots.example.fr/", "--strict"]), { url: "https://bots.example.fr", ref: "origin/main", strict: true });
+  for (const address of ["https://user:pass@bots.example.fr", "https://bots.example.fr/path", "https://bots.example.fr/?token=secret", "https://bots.example.fr/#part"]) {
+    assert.throws(() => parseArgs([address]), /bare server origin/);
+  }
+});
+
+test("incomplete or malformed build identity never passes", async () => {
+  for (const commit of ["", SHA.slice(0, 7), null, 123, "g".repeat(40)]) {
+    const rs = await runChecks("http://x", { expected: SHA, fetchImpl: site({ "/api/health": [200, { ok: true, status: "ok", commit }] }) });
+    assert.equal(states(rs).version, "FAIL");
+  }
+  const shortExpected = await runChecks("http://x", { expected: SHA.slice(0, 7), fetchImpl: site() });
+  assert.equal(states(shortExpected).version, "FAIL");
+});
+
+test("commercial gate fails closed on degraded health, HTTP, no downloads or disabled HSTS", async () => {
+  const secure = { "content-type": "text/html", ...SECURE, "strict-transport-security": "max-age=31536000; includeSubDomains" };
+  const page = [200, HTML, secure];
+  const check = (over = {}, base = "https://bots.example.test") => runChecks(base, { expected: SHA, strict: true, fetchImpl: site({ "/": page, ...over }) }).then(states);
+  assert.ok(Object.values(await check()).every(s => s === "PASS"));
+  assert.equal((await check({}, "http://x")).HTTPS, "FAIL");
+  assert.equal((await check({ "/api/health": [200, { ok: true, status: "degraded", commit: SHA }] })).health, "FAIL");
+  assert.equal((await check({ "/api/downloads": [200, { desktop: [], android: null }] }))["download files"], "FAIL");
+  for (const header of ["max-age=0", "x-max-age=31536000", "max-age=1; max-age=0", "max-age=12oops", ""]) {
+    const rs = await check({ "/": [200, HTML, { ...secure, "strict-transport-security": header }] });
+    assert.equal(rs.HSTS, "FAIL", header);
+  }
+});

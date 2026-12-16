@@ -12,6 +12,7 @@
 // block, a table, a raw tool warning, several « Stopped. » notices).
 import { createServer } from "vite";
 import { scrollTrap } from "./scroll-rule.mjs";
+import { horizontalOverflow } from "./responsive-rule.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,8 +29,7 @@ try {
 const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a normal computer screen (« doit marcher »: every screen scrolls)
 const PAGES = [
   "section=chat",
-  "section=app&mock=xfield&view=home", "section=app&mock=xfield&view=missions", "section=app&mock=xfield&view=agents", "section=app&mock=xfield&view=apps", "section=app&mock=xfield&view=knowledge", "section=app&mock=xfield&view=creations&creation=demo_cre_site", "section=app&mock=xfield&view=studio-3d&theme=dark&lang=en", // X-Field pages (docs/experience/XFIELD-PAGES.md)
-  "section=app&mock=xfield&view=workflows", "section=app&mock=xfield&view=social", "section=app&mock=xfield&view=design&theme=dark&ui=ar", // Production studios on sample data (studioFixtures.ts)
+  "section=app&mock=xfield&view=home", "section=app&mock=xfield&view=missions", "section=app&mock=xfield&view=agents", "section=app&mock=xfield&view=apps", "section=app&mock=xfield&view=knowledge", "section=app&mock=xfield&view=creations&creation=demo_cre_site", "section=app&mock=xfield&view=home&theme=dark&lang=en", // X-Field pages (docs/experience/XFIELD-PAGES.md, dev/GalleryApp.tsx)
   "section=confort6&long=1", "section=confort6&nav=1&long=1", "section=confort6&view=doctor&theme=dark&lang=en", "section=confort6&view=commands&long=1", "section=confort6&slash=1&long=1", // wave 6 comfort (GalleryComfort6.tsx)
   "section=confort7&long=1", "section=confort7&view=welcome&long=1", "section=confort7&view=convs&long=1", "section=confort7&view=trash&long=1&theme=dark&lang=en", "section=confort7&view=office&long=1", "section=confort7&view=pages&long=1", "section=confort7&view=pages&theme=dark&lang=en", "section=confort7&bell=1&long=1&nav=1", // wave 7 comfort (GalleryComfort7.tsx)
   "section=confort9&long=1", "section=confort9&view=annotate", "section=confort9&view=show", "section=confort9&view=step&long=1&theme=dark&lang=en", "section=confort9&view=selfcheck", "section=confort9&view=settings", // wave 9 web rows L140 L142 L145 L153 (GalleryComfort9.tsx)
@@ -37,7 +37,7 @@ const PAGES = [
   "section=boucle&long=1", "section=boucle&long=1&theme=dark&lang=en", "section=boucle&empty=1", // loop and turns 23/11 (GalleryLoopPlus.tsx)
   "section=extensions&long=1", "section=extensions&view=editor&long=1", "section=extensions&view=editor&theme=dark&lang=en", "section=extensions&view=settings&long=1", "section=extensions&view=settings&empty=1&theme=dark&lang=en", "section=extensions&empty=1", // wave 7 L172 L174 L178 L179 (GalleryExtensions.tsx)
   "section=soin&long=1", "section=soin&empty=1&theme=dark&lang=en", "section=soin&view=team&long=1", "section=soin&view=team&empty=1", "section=soin&view=chat&nav=1", // L161 bot care (GalleryCare.tsx)
-  "section=reunion&long=1", "section=reunion&view=review&long=1", "section=reunion&view=live&theme=dark&lang=en", "section=reunion&empty=1", // L177 bot in an online meeting (GalleryMeetingBot.tsx)
+  "section=reunion&long=1", "section=reunion&view=review&long=1", "section=reunion&view=live&theme=dark&lang=en", "section=reunion&empty=1", "section=reunion&view=actions&long=1", "section=reunion&view=actions&theme=dark&lang=en", // L177 bot in an online meeting (GalleryMeetingBot.tsx); V1-024 the end card of actions
   "section=finitions&long=1", "section=finitions&empty=1&theme=dark&lang=en", "section=finitions&view=applied", // L161 themes, global recap, queue (GalleryFinish.tsx)
   "section=chatui&view=convs&long=1", "section=chatui&view=parallel&long=1", "section=chatui&view=memory&long=1&theme=dark&lang=en", "section=chatui&view=journal&long=1", "section=chatui&view=doctor&theme=dark&lang=en", "section=chatui&view=screen", // chat and interface batch (GalleryChatUi.tsx; view=error throws on purpose: checked by chat-ui.test.mjs)
   "section=canaux&long=1",
@@ -70,7 +70,6 @@ const PAGES = [
   "section=routines&long=1&theme=dark&lang=en",
   "section=routines&empty=1",
   "section=createbot",
-  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=chantier",
   "section=chantier&long=1&theme=dark&lang=en",
   "section=chantier&empty=1",
@@ -82,10 +81,17 @@ const PAGES = [
   "section=command",
   "section=command&long=1&theme=dark&lang=en",
   "section=command&empty=1",
-  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
   "section=surveillance",
   "section=announcements&long=1",
   "section=basics",
+  "section=banners&long=1", "section=banners&long=1&theme=dark&lang=en",
+  "section=empty", "section=empty&theme=dark&lang=en",
+  "section=incidents&long=1", "section=incidents&long=1&theme=dark&lang=en", "section=incidents&empty=1",
+  "section=groupes&long=1", "section=groupes&long=1&theme=dark&lang=en", "section=groupes&empty=1",
+  "section=masquage&long=1", "section=masquage&long=1&theme=dark&lang=en",
+  "section=evaluation", "section=evaluation&theme=dark&lang=en",
+  "section=constellation&n=60", "section=constellation&n=60&list=1&long=1", "section=constellation&n=60&theme=dark&lang=en", "section=constellation&empty=1", // « Constellation de l'équipe » (GalleryConstellation.tsx)
+  "section=catalogue&long=1", "section=catalogue&tab=skills", "section=catalogue&theme=dark&lang=en", "section=catalogue&empty=1", // « Catalogue de bots et compétences » (Catalogue.tsx)
   "section=skills&long=1",
   "section=pages", "section=pages&theme=dark&lang=en", // + workshop safety notices and signed addresses (PageSafety.tsx)
   "section=skills&theme=dark&lang=en",
@@ -116,13 +122,14 @@ const PAGES = [
   "section=ecran&long=1", "section=ecran&theme=dark&lang=en", "section=salons&long=1", // L149, L155, L167 (GalleryScreen.tsx, GalleryRooms.tsx)
   "section=studio", "section=studio&tab=film&long=1&theme=dark&lang=en", "section=studio&tab=text", "section=studio&tab=layers", // video editor (GalleryStudio.tsx)
 ];
-const SCROLLERS = "pre, .dest-tabs, .xf-filter-pills, .readers-scroll, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .ln-mq, .lx-clip, .premium-xfield, .sx-tabs"; // .dest-tabs, .xf-filter-pills, .readers-scroll: the X-Field pages' tab bar, filter pills and « Qui lit quoi » table scroll sideways on a phone on purpose; .lx-clip: the landing page's ribbons, scene strip, calendar and companion rows clip or scroll their own overflow on purpose; .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora, .ln-mq: decorative boxes of the public pages that clip their glow / scrolling ribbon on purpose (overflow: hidden); .premium-xfield: the pages' Higgsfield header, drawn wider than the column and clipped by its own box (overflow: hidden); .sx-tabs: Social Studio's tab bar scrolls sideways on a phone on purpose
+const SCROLLERS = "pre, .xf-filter-pills, .readers-scroll, .final-home-tabs, .premium-xfield, .md-table, .card-detail, .segmented, .tabs, .gallery-bar, .cmd-states, .sheet-wrap, .traj-strip, .studio-timeline-scroll, .studio-tabs, .studio-phone-actions, .pub-aurora, .ln-mq"; // .studio-phone-actions: the editor's phone bottom bar scrolls sideways on purpose (faded edge); .traj-strip: the renders of a creation scroll sideways on purpose (L158); .pub-aurora, .ln-mq: decorative boxes of the public pages that clip their glow / scrolling ribbon on purpose (overflow: hidden) .xf-filter-pills, .readers-scroll, .final-home-tabs: the X-Field pages' filter pills, « Qui lit quoi » table and Accueil's tabs scroll sideways on a phone on purpose; .premium-xfield: the pages' Higgsfield header, drawn wider than the column and clipped by its own box (overflow: hidden)
 
 const server = await createServer({ root: ROOT, logLevel: "error", server: { port: 0, strictPort: false } });
 await server.listen();
 const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.config.server.port}/`;
 const shots = process.env.SHOTS;
-const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
+const shotFilter = process.env.SHOTS_FILTER ? new RegExp(process.env.SHOTS_FILTER) : null;
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null; // ONLY=<regexp>: check only the pages whose query matches
 if (shots) mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -139,27 +146,13 @@ try {
       await page.goto(`${base}?dev=gallery&embed=1&${q}`, { waitUntil: "networkidle" });
       await page.waitForTimeout(300);
       // Scroll every scrollable column through, so lazily laid out content is measured too.
-      const result = await page.evaluate((scrollers) => {
-        const vw = window.innerWidth;
-        const out = [];
-        for (const el of document.querySelectorAll("body *")) {
-          if (el.closest(scrollers) && !el.matches(scrollers)) continue;
-          const style = getComputedStyle(el);
-          if (style.position === "fixed" || style.visibility === "hidden") continue;
-          // A closed drawer is moved off screen on purpose.
-          if (el.closest(".sidebar:not(.is-mobile-open)") && vw <= 720) continue;
-          const r = el.getBoundingClientRect();
-          if (!r.width || !r.height) continue;
-          if (r.right > vw + 1 || r.left < -1) out.push(`${el.tagName.toLowerCase()}.${String(el.className).trim().split(/\s+/).join(".")} [${Math.round(r.left)}..${Math.round(r.right)}]`);
-        }
-        return { scrollWidth: document.documentElement.scrollWidth, vw, out: out.slice(0, 5) };
-      }, SCROLLERS);
+      const result = await page.evaluate(horizontalOverflow, SCROLLERS);
       const label = `${w}px ${q}`;
       if (errors.length) failures.push(`${label}: page error: ${errors[0]}`);
       if (result.scrollWidth > result.vw) failures.push(`${label}: the page scrolls sideways (${result.scrollWidth} > ${result.vw})`);
       if (result.out.length) failures.push(`${label}: past the edge: ${result.out.join(", ")}`);
       for (const trap of await page.evaluate(`(${scrollTrap.toString()})()`)) failures.push(`${label}: cannot scroll to the end: ${trap}`); // scroll-rule.mjs
-      if (shots) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
+      if (shots && (!shotFilter || shotFilter.test(q))) await page.screenshot({ path: join(shots, `${w}-${q.replace(/[^a-z0-9]+/gi, "_")}.png`) });
       await page.close();
     }
     await ctx.close();

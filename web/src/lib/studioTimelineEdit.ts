@@ -53,7 +53,10 @@ export function cutOverlays(s: Story, a: number, b: number): Story {
     if (end - start >= 0.5) next.motion = { ...s.motion, start, end };
     else { const { motion: _m, ...rest } = next; next = rest; }
   }
-  if (s.markers) next.markers = [...new Set(s.markers.map(f))];
+  if (s.markers) {
+    const seen = new Set<number>();
+    next.markers = s.markers.map(m => ({ ...m, t: f(markerT(m)) })).filter(m => { if (seen.has(m.t)) return false; seen.add(m.t); return true; }).sort((a, b) => a.t - b.t);
+  }
   if (s.audio && s.offset >= b) next.offset = f(s.offset);
   return next;
 }
@@ -166,11 +169,14 @@ export function duplicateItems(s: Story, sels: Selection[]) {
   return pasteItems(s, board, at);
 }
 
+/** A marker's time (older projects stored plain seconds). */
+export const markerT = (m: number | { t: number }) => typeof m === "number" ? m : m.t;
+
 /** M: put a marker at `time`, or take away the one that is already there (within one frame). */
 export function toggleMarker(s: Story, time: number): Story {
   const t = round(Math.max(0, Math.min(duration(s), time)));
-  const list = s.markers ?? [];
-  const near = list.findIndex(m => Math.abs(m - t) < FRAME / 2 + 1e-9);
+  const list = (s.markers ?? []).map(m => typeof m === "number" ? { t: m } : m);
+  const near = list.findIndex(m => Math.abs(m.t - t) < FRAME / 2 + 1e-9);
   if (near >= 0) {
     const rest = list.filter((_, i) => i !== near);
     if (rest.length) return { ...s, markers: rest };
@@ -178,11 +184,23 @@ export function toggleMarker(s: Story, time: number): Story {
     return without;
   }
   if (list.length >= MAX_MARKERS) return s;
-  return { ...s, markers: [...list, t].sort((a, b) => a - b) };
+  return { ...s, markers: [...list, { t }].sort((a, b) => a.t - b.t) };
+}
+
+/** Name (or un-name) and colour the marker at `t`; an empty name/colour removes that field. */
+export function renameMarker(s: Story, t: number, patch: { name?: string; color?: string }): Story {
+  const list = (s.markers ?? []).map(m => typeof m === "number" ? { t: m } : m);
+  const i = list.findIndex(m => Math.abs(m.t - t) < FRAME / 2 + 1e-9);
+  if (i < 0) return s;
+  const name = (patch.name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const m = { ...list[i] };
+  if (name) m.name = name; else delete m.name;
+  if (patch.color && /^#[0-9a-f]{6}$/i.test(patch.color)) m.color = patch.color; else if (patch.color === "") delete m.color;
+  return { ...s, markers: list.map((x, j) => j === i ? m : x) };
 }
 /** The next (or previous) cut or marker after `time`: ↑ / ↓ jump between them. */
 export function nextStop(s: Story, time: number, direction: 1 | -1) {
-  const stops = [...new Set([0, ...shotStarts(s), duration(s), ...(s.markers ?? [])].map(round))].sort((a, b) => a - b);
+  const stops = [...new Set([0, ...shotStarts(s), duration(s), ...(s.markers ?? []).map(markerT)].map(round))].sort((a, b) => a - b);
   return direction > 0 ? stops.find(t => t > time + 1e-3) ?? duration(s) : [...stops].reverse().find(t => t < time - 1e-3) ?? 0;
 }
 
@@ -210,7 +228,7 @@ export function setKey(s: Story, id: string, time: number, pose: Pose): Story {
     const at = keys.findIndex(k => Math.abs(k.t - t) < FRAME / 2 + 1e-9);
     if (at < 0 && keys.length >= MAX_KEYS) return c;
     const now = clipPose(c, t);
-    const key: StudioClipKey = at >= 0 ? { ...keys[at], ...pose } : { t: round(t), x: now.x, y: now.y, scale: now.scale, opacity: now.opacity, ...pose };
+    const key: StudioClipKey = at >= 0 ? { ...keys[at], ...pose } : { t: round(t), x: now.x, y: now.y, scale: now.scale, opacity: now.opacity, rotation: now.rotation, ...pose };
     const list = at >= 0 ? keys.map((k, i) => i === at ? key : k) : [...keys, key].sort((a, b) => a.t - b.t);
     return { ...c, keys: list };
   }) };
@@ -222,6 +240,21 @@ export function removeKey(s: Story, id: string, t: number): Story {
     if (keys.length) return { ...c, keys };
     // The last step goes: the layer keeps the values it had there.
     const { keys: _k, ...rest } = c, last = c.keys[0];
-    return { ...rest, x: last.x ?? rest.x, y: last.y ?? rest.y, scale: last.scale ?? rest.scale, opacity: last.opacity ?? rest.opacity };
+    return { ...rest, x: last.x ?? rest.x, y: last.y ?? rest.y, scale: last.scale ?? rest.scale, opacity: last.opacity ?? rest.opacity, rotation: last.rotation ?? rest.rotation };
   }) };
+}
+
+const VIDEO_FILE = /\.(?:mp4|webm|mov)$/i;
+/**
+ * « Extract the sound »: a sound track that plays the same passage of the video file of a picture layer, at the same
+ * place on the timeline and at the same speed. The picture layer stays as it is. Returns null when the layer is not a
+ * video, or when the film cannot take another layer.
+ */
+export function extractSound(s: Story, id: string): { story: Story; id: string } | null {
+  const source = s.clips?.find(c => c.id === id);
+  if (!source || source.kind !== "visual" || !VIDEO_FILE.test(source.path)) return null;
+  const copy: StudioClip = { id: crypto.randomUUID(), kind: "audio", name: source.name.slice(0, 100), path: source.path, start: source.start,
+    inPoint: source.inPoint, outPoint: source.outPoint, ...(source.speed ? { speed: source.speed } : {}) };
+  const next = { ...s, clips: [...(s.clips ?? []), copy] };
+  return validStory(next) ? { story: next, id: copy.id } : null;
 }

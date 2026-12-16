@@ -74,6 +74,11 @@ const sh = (bot: { id: string; userId: string }) => linuxShell(bot.id, bot.userI
 const awake = (userId: string) => linuxMachines(userId).filter((m) => m.power === "running").map((m) => m.key);
 const notices = (botId: string) => q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind = 'notice' ORDER BY seq", botId).map((r) => JSON.parse(r.body));
 const sleepAll = async (...list: { id: string; userId: string }[]) => { for (const b of list) await linux.linuxScreen.sleep(b.id); };
+async function waitFor(predicate: () => boolean, label: string) {
+  const deadline = Date.now() + 1500;
+  while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(predicate(), label);
+}
 accountTiming.stepMs = 20;
 account.waitTiming.announceAfterMs = 0;
 await initComputer(new Map());
@@ -122,18 +127,31 @@ test("idle hand-over: the account's idle computer goes to sleep (its home kept) 
 test("busy → the waiting bot says who uses the account's computer, in line, and is served when it is free", async () => {
   const release = await holdComputer(a2.id, ua.id, ws);
   const order: string[] = [];
-  const third = sh(a3).then(() => order.push("A3"));
-  await new Promise((r) => setTimeout(r, 100));
-  const first = sh(a1).then(() => order.push("A1")); // came after A3: waits behind it
-  await new Promise((r) => setTimeout(r, 200));
-  assert.deepEqual(accountLine(ua.id), [a3.id, a1.id], "first come, first served");
-  assert.equal(notices(a3.id).at(-1).text, "L'ordinateur de ce compte est utilisé par Bravo (ce serveur donne à chaque compte sa propre part d'ordinateurs). J'attends mon tour (je suis le prochain). Je continue tout seul dès qu'il est libre.");
-  assert.match(notices(a1.id).at(-1).text, /utilisé par Bravo .*numéro 2 dans la file, derrière Charlie\./);
-  release();
-  await Promise.all([third, first]);
-  assert.deepEqual(order, ["A3", "A1"]);
-  assert.match(notices(a3.id).at(-1).text, /^J'ai attendu \d+ s l'ordinateur de ce compte ; c'est mon tour, je continue\.$/);
-  assert.equal(awake(ua.id).length, 1);
+  const pending: Promise<unknown>[] = [];
+  const queue = (bot: typeof a3, label: string) => {
+    const work = sh(bot).then(() => order.push(label));
+    pending.push(work);
+    // Keep an early failure handled until Promise.all below can report it, even if an assertion fails first.
+    void work.catch(() => {});
+  };
+  try {
+    queue(a3, "A3");
+    // Fake Docker still uses real child processes. Observe queue entry instead of assuming they finish in 100 ms.
+    await waitFor(() => accountLine(ua.id).includes(a3.id), "A3 joined its account's queue");
+    queue(a1, "A1");
+    await waitFor(() => accountLine(ua.id).length === 2 && /numéro 2/.test(notices(a1.id).at(-1)?.text ?? ""), "both bots are queued and their waiting notices are available");
+    assert.deepEqual(accountLine(ua.id), [a3.id, a1.id], "first come, first served");
+    assert.equal(notices(a3.id).at(-1).text, "L'ordinateur de ce compte est utilisé par Bravo (ce serveur donne à chaque compte sa propre part d'ordinateurs). J'attends mon tour (je suis le prochain). Je continue tout seul dès qu'il est libre.");
+    assert.match(notices(a1.id).at(-1).text, /utilisé par Bravo .*numéro 2 dans la file, derrière Charlie\./);
+    release();
+    await Promise.all(pending);
+    assert.deepEqual(order, ["A3", "A1"]);
+    assert.match(notices(a3.id).at(-1).text, /^J'ai attendu \d+ s l'ordinateur de ce compte ; c'est mon tour, je continue\.$/);
+    assert.equal(awake(ua.id).length, 1);
+  } finally {
+    release();
+    await Promise.allSettled(pending);
+  }
 });
 
 test("a bot with a task running keeps its account's computer, even between two calls", async () => {

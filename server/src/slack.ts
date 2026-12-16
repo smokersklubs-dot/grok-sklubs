@@ -83,14 +83,16 @@ const patch = (botId: string, change: (i: Info) => Info) => channelStore.patch<I
  * (https://docs.slack.dev/reference/block-kit/blocks/image-block/: image_url + alt_text), split under 4,000 characters.
  * With `botId`, the parts that could not go out are kept with « Renvoyer » (channelresend.ts, DS-Bot row 127).
  */
-async function post(token: string, channel: string, text: string, blocks?: unknown[], threadTs?: string, botId?: string): Promise<string | null> {
+async function post(token: string, channel: string, text: string, blocks?: unknown[], threadTs?: string, botId?: string, swaps: { plain: string; raw: string }[] = []): Promise<string | null> {
   let last: string | null = null;
   const { text: words, images } = markdownImages(text);
   const pics = images.map((i) => ({ type: "image", image_url: i.url, alt_text: (i.alt || "image").slice(0, 2000) }));
   const parts = splitMessage(words, MAX_TEXT);
   if (!parts.length && pics.length) parts.push("");
   for (const [i, raw] of parts.entries()) {
-    const part = toSlackMrkdwn(raw);
+    let part = toSlackMrkdwn(raw);
+    // V1-013: Sklubot's own mentions (« <@U…> », « <!subteam^S…> ») go in after the escaping, once each.
+    for (let k = 0; k < swaps.length; k++) { const at = part.indexOf(toSlackMrkdwn(swaps[k].plain)); if (at >= 0) { part = part.slice(0, at) + swaps[k].raw + part.slice(at + toSlackMrkdwn(swaps[k].plain).length); swaps = swaps.filter((_x, j) => j !== k); k--; } }
     const lastOne = i === parts.length - 1;
     const extra = (blocks || pics.length) && lastOne ? { blocks: [...(part.trim() ? [{ type: "section", text: { type: "mrkdwn", text: part.slice(0, 3000) } }] : []), ...pics, ...(blocks ?? [])] } : {};
     const r = await call<{ ts?: string }>(token, "chat.postMessage", { channel, text: part || images.map((x) => x.alt).join(" ") || " ", ...extra, ...(threadTs ? { thread_ts: threadTs } : {}) }).catch((err) => { console.error("[slack send]", (err as Error).message); return null; });
@@ -406,7 +408,14 @@ export const slack = {
 registerGroupSink("slack", (bot, g) => {
   const s = load(bot.id);
   if (!s) return null;
-  return { text: async (t) => { const th = lastThread.get(`${bot.id}:${g.chatId}`); const ts = await post(s.secret.botToken, g.chatId, t, undefined, th, bot.id); remember(ownThreads, `${g.chatId}:${th ?? ts}`); } };
+  const key = `${bot.id}:${g.chatId}`;
+  return {
+    text: async (t) => { const th = lastThread.get(key); const ts = await post(s.secret.botToken, g.chatId, t, undefined, th, bot.id); remember(ownThreads, `${g.chatId}:${th ?? ts}`); },
+    // V1-013 (channelhandoff.ts): another bot of the owner answers in this thread after a hand-off; mentioned as « <@U…> ».
+    place: lastThread.get(key), follow: (th) => { lastThread.set(key, th); remember(ownThreads, `${g.chatId}:${th}`); },
+    handle: s.info.botUserId ? `<@${s.info.botUserId}>` : undefined,
+    mention: async (t, swaps) => { const th = lastThread.get(key); const ts = await post(s.secret.botToken, g.chatId, t, undefined, th, bot.id, swaps); remember(ownThreads, `${g.chatId}:${th ?? ts}`); },
+  };
 });
 // An approved person's replies go to their direct message with the bot; they hear when the owner approves them.
 registerContactSink("slack", (bot, c: ContactRecord) => (c.replyTo ? sinkTo(bot.id, c.replyTo) : null));

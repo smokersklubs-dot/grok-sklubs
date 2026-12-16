@@ -49,7 +49,7 @@
 .sx-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sx-spacer { flex: 1 1 auto; }
 .sx-danger { color: var(--danger); }
-.muted { color: var(--text-3); }
+.sx-studio .muted { color: var(--text-3); }
 
 /* ---------- Network marks ---------- */
 .sx-logo { display: inline-grid; place-items: center; flex: none; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
@@ -84,6 +84,12 @@
 .sx-cal-time { font-size: 11px; font-weight: 700; color: var(--text-2); }
 .sx-cal-logos { display: flex; gap: 2px; }
 .sx-cal-title { font-size: 12.5px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+/* Base chip (ported from the #155 destinations stylesheet; the unified tree never defined it). */
+.status-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px 2px 7px; border-radius: var(--r-pill); font-size: 12px; font-weight: 650; line-height: 18px; white-space: nowrap; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border); }
+.status-chip.is-ok { background: var(--ok-soft); color: var(--ok); box-shadow: none; }
+.status-chip.is-warn { background: var(--warn-soft); color: var(--warn); box-shadow: none; }
+.status-chip.is-danger { background: var(--danger-soft); color: var(--danger); box-shadow: none; }
+.status-chip.is-info { background: var(--info-soft); color: var(--info); box-shadow: none; }
 .sx-cal-post .status-chip { font-size: 10.5px; padding-block: 0; }
 .sx-camp-lavender { --sx-camp: var(--bot-lilas); }
 .sx-camp-rose { --sx-camp: var(--bot-rose); }
@@ -246,3 +252,87 @@
 }
 @media (prefers-reduced-motion: reduce) { .sx-hero-loop { display: none; } .sx-stat, .sx-stat:hover { transition: none; transform: none; } }
 @media (forced-colors: active) { .sx-hero-bg, .sx-hero-loop { display: none; } .sx-stat, .sx-preview, .sx-cal-day { border: 1px solid CanvasText; } }
+
+/* Native FIN03 theme aliases, local to Social Studio. The original Higgsfield art stays static until motion qualification. */
+.sx-studio { --gutter:var(--sp-8); --r-card:var(--r-lg); --shadow-card:var(--e-1); --fs-h1:var(--fs-display); --fs-h3:var(--fs-heading); --fw-display:650; --lh-h1:1.15; --tracking-tight:-.02em; }
+.sx-studio .dest-body { flex:1; min-height:0; overflow:auto; padding-inline:var(--gutter); padding-block-end:var(--sp-8); }
+.sx-studio .home-section { border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); padding:var(--sp-6); margin-block:var(--sp-5); min-width:0; }
+.sx-studio .home-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-3); margin-block-end:var(--sp-4); }
+.sx-studio .home-section-head h2,.sx-studio .home-section-head h3 { display:flex; gap:var(--sp-2); align-items:center; margin:0; }
+.sx-studio .dest-tab { display:flex; align-items:center; gap:var(--sp-2); min-height:44px; padding:var(--sp-3); color:var(--text-2); white-space:nowrap; border-radius:var(--r-md); }
+.sx-studio .dest-tab.is-active { color:var(--text); background:var(--active); font-weight:650; }
+.sx-studio .dest-note { display:flex; gap:var(--sp-2); align-items:center; color:var(--text-2); }
+@media (max-width:720px) { .sx-studio { --gutter:var(--sp-4); } .sx-studio .home-section{padding:var(--sp-4);} }
+@media (prefers-contrast:more) { .sx-studio .sx-hero-bg{display:none;} }
+
+/* FINAL RELEASE — original Higgsfield X-Field visual continuity.
+   Keep the shared tokens, static original art, genuine data and native actions.
+   A single page scroll keeps the header, calendar and editor reachable. */
+.sx-studio.main { overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; }
+.sx-studio .dest-body { flex: 1 0 auto; overflow: visible; min-inline-size: 0; }
+.sx-stats { flex: none; }
+.sx-stats > li { min-inline-size: 0; }
+.sx-hero { border-block-end: 1px solid var(--border); }
+.sx-stat { border: 1px solid var(--border); min-inline-size: 0; min-block-size: 84px; background: var(--surface); }
+.sx-stat-n { font-variant-numeric: tabular-nums; min-inline-size: 0; }
+.sx-stat-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.sx-studio .home-section { box-shadow: var(--e-1); }
+.sx-tabs {
+  flex-wrap: wrap; overflow: visible; padding: 5px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-lg);
+}
+.sx-studio .dest-tab { flex: 0 1 auto; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.sx-studio .dest-tab.is-active { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.sx-cal-day, .sx-cal-post, .sx-preview, .sx-net { min-inline-size: 0; }
+.sx-cal-date { flex-wrap: wrap; gap: 2px; }
+.sx-cal-title, .sx-q-title, .sx-picker-name { overflow-wrap: anywhere; }
+.sx-q-title { white-space: normal; }
+.sx-net-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.sx-picker-grid { scrollbar-width: auto; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .sx-stat:not(:disabled), .sx-cal-post { transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+  .sx-stat:not(:disabled):hover, .sx-cal-post:hover { transform: translateY(-2px); box-shadow: var(--e-2); }
+  .sx-cal-post:active { transform: none; }
+}
+@media (hover: none), (pointer: coarse) {
+  .sx-stat:hover { transform: none; }
+}
+@media (max-width: 720px) {
+  .sx-studio .dest-tab { flex: 1 1 125px; justify-content: flex-start; }
+  .sx-hero-actions { min-inline-size: 0; max-inline-size: 100%; }
+  .sx-hero-actions > .btn { max-inline-size: 100%; white-space: normal; }
+  /* A readable agenda on small screens rather than seven clipped columns.
+     All dates, post titles, network marks and add actions remain available. */
+  .sx-cal-grid.is-month { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .sx-cal-grid.is-month .sx-cal-dow { display: none; }
+  .sx-cal-grid.is-month .sx-cal-wd { display: inline; }
+  .sx-cal-grid.is-month .sx-cal-day { min-height: 0; }
+  .sx-cal-grid.is-month .sx-cal-post .sx-cal-title { display: block; overflow: visible; -webkit-line-clamp: unset; }
+  .sx-cal-grid.is-month .sx-cal-logos { display: flex; flex-wrap: wrap; }
+  .sx-picker-grid { max-block-size: none; overflow: visible; }
+}
+@media (max-width: 390px) {
+  .sx-cal-grid.is-month { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .sx-studio .home-section, .sx-studio .dest-tab.is-active { box-shadow: none; }
+  .sx-studio .dest-tab.is-active { outline: 1px solid currentColor; outline-offset: -2px; }
+}
+/* Pixel Close V1: the title sits at the top like on the mockup pages (it was pushed 50 px down by a 168 px hero). */
+.sx-hero { min-height: 0; align-items: flex-start; padding-block: 22px 14px; }
+/* Pixel Close V1 — the « À valider » panel beside the calendar (mockups-claude-design/11-social-studio.png). */
+.sx-cal-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px); gap: var(--sp-5); align-items: start; }
+.sx-cal-layout > * { min-width: 0; margin-block: var(--sp-5); }
+.sx-awaiting-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
+.sx-awaiting-list li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-2); }
+.sx-awaiting-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-awaiting-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-awaiting-text small { display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; }
+@media (max-width: 1050px) { .sx-cal-layout { grid-template-columns: minmax(0, 1fr); } .sx-cal-layout > * + * { margin-top: 0; } }
+.sx-stat:has(.owner-kpi-spark) { grid-template-columns: auto 1fr auto; }
+.sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 2 / span 2; }
+.sx-stat .owner-kpi-spark { position: static; grid-column: 3; grid-row: 1; }
+
+.sx-composer-nav { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3) var(--sp-4); }
+.sx-composer-nav .dest-tab { min-height:44px; }
+.sx-composer-nav .dest-tab:disabled { opacity:.5; cursor:not-allowed; }

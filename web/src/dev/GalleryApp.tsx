@@ -10,10 +10,8 @@
  *   &settings=general                              Réglages open on a section
  *   &plus=1                                        (phone) the « Plus » sheet open
  *   &offline=1                                     the connection to the server lost
- *   &ui=ar                                         the interface in Arabic (right to left)
  *   &creation=demo_cre_site [&draft=1]             lot C: the Atelier (with a draft kept on v2: banner, conflict)
  *   &view=agents&agent=cmd_juno                    lot C: an agent's profile
- *   &sizes=1                                       lot C: the companions at 24, 40 and 80 px with their state
  *   &view=apps[&app=demo_nac_gmail], &view=knowledge[&source=memory-cmd_juno]   lot D (appsKnowledgeFixtures.ts)
  */
 import { useEffect, useState } from "react";
@@ -25,15 +23,13 @@ import { commandFixture, commandStoreState } from "./commandFixtures";
 import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sample missions and créations
 import { setGalleryFileSource } from "../lib/missionView";
 import { seedAtelierDraft } from "./atelierFixtures"; // lot C
-import { GalleryAgentSizes } from "./GalleryAgentSizes";
 import { appsKnowledgeGet } from "./appsKnowledgeFixtures"; // lot D
 import { xfieldToday } from "./xfieldFixtures"; // X-Field pages
-import { studioGet } from "./studioFixtures"; // the Production studios (sample answers of the real routes)
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
 
-/** The few answers the shell needs that the shared fake server does not give (models, voice, telephony, tools…). */
+/** The few answers the shell needs that the shared fake server does not give (models, voice, tools…). */
 function installAppApi(o: FixtureOptions): void {
   const inner = window.fetch.bind(window);
   const L = (fr: string, en: string) => (o.lang === "fr" ? fr : en);
@@ -47,7 +43,6 @@ function installAppApi(o: FixtureOptions): void {
       { const ak = appsKnowledgeGet(o, path, url.searchParams); if (ak !== undefined) return ak === null ? new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } }) : json(ak); } // lot D (appsKnowledgeFixtures.ts)
       if (path === "/models") return json({ models: [{ ref: "claude-code:sonnet", provider: "claude-code", model: "sonnet", kind: "subscription", engine: "claude-code" }, { ref: "openrouter:google/gemini-2.5-flash", provider: "openrouter", model: "google/gemini-2.5-flash", kind: "api" }] });
       if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
-      if (path === "/telephony") return json({ twilio: { connected: false }, numbers: [], whatsapp: { connected: false } });
       if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: {} });
       // Lot C, an agent's profile: its voice, channels and the night shift (sample answers).
       if (/^\/bots\/[^/]+\/voice\/choice$/.test(path)) return json({ choice: null, account: { provider: "piper", voice: "" }, fish: { hasKey: false }, kokoro: { available: false }, piper: { available: true }, current: { auto: true, voiceName: "Siwis", gender: null }, status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" } });
@@ -66,7 +61,6 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/native") return json(useStore.getState().native ?? { apps: [], vendors: [], accounts: [] });
       // The Today report and « Décisions » name the gallery's own bot: here it is Juno of the command team.
       if (path === "/today" && new URLSearchParams(location.search).get("mock") === "xfield") return json(xfieldToday(o)); // the X-Field mockups (xfieldFixtures.ts)
-      { const st = studioGet(path, url.searchParams, JUNO); if (st !== undefined) return st === null ? new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } }) : json(st); } // Production studios
       if (path === "/today" || path === "/inbox") {
         const text = await (await inner(input, init)).text();
         return new Response(text.split(GALLERY_BOT_ID).join(JUNO), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -106,5 +100,5 @@ export function GalleryApp({ o }: { o: FixtureOptions }) {
     if (p.get("plus") === "1") window.setTimeout(() => document.querySelector<HTMLButtonElement>('.phone-bar [data-dest="more"]')?.click(), 300);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return null;
-  return new URLSearchParams(location.search).get("sizes") === "1" ? <GalleryAgentSizes /> : <Shell />;
+  return <Shell />;
 }

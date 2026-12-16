@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 import { fileURLToPath } from "node:url";
 
 // A temporary data folder before any server code is loaded (testdataguard.ts): never the owner's own database.
@@ -47,9 +48,9 @@ test("the desktop image ships the script, Xvnc and x11vnc's size following", () 
 
 // The script itself on a real resizable screen (TigerVNC's Xvnc), when this machine has one.
 const have = (cmd: string) => { try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" }); return true; } catch { return false; } };
-const why = !have("Xvnc") ? "Xvnc (tigervnc-standalone-server) is not installed" : !have("xrandr") || !have("wmctrl") || !have("xdpyinfo") ? "xrandr, wmctrl or xdpyinfo is missing" : "";
+const why = !have("Xvnc") ? "Xvnc (tigervnc-standalone-server) is not installed" : !have("xrandr") || !have("wmctrl") || !have("xdpyinfo") || !have("openbox") || !have("xterm") || !have("xprop") ? "X11 resizing tools or window manager missing" : "";
 
-test("screen-size.sh on a real Xvnc: phone size, windows fill it, back to the computer size with the windows as they were", { skip: why || false, timeout: 60_000 }, async () => {
+test("screen-size.sh on a real Xvnc: phone size, windows fill it, back to the computer size with the windows as they were", { skip: mustRun("tools", why), timeout: 60_000 }, async () => {
   const display = ":91";
   const env = { ...process.env, DISPLAY: display, SCREEN_RES: "1280x800x24", CONTROL_PORT: "5991" };
   const procs: ChildProcess[] = [];

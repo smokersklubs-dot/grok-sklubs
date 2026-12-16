@@ -3,9 +3,6 @@
 Ce guide explique, étape par étape et sans Mac, comment envoyer l'appli mobile Sklubot (dossier `mobile/`) sur les deux
 boutiques. Tout ce qui peut être préparé à l'avance l'est déjà : il ne reste que ce qui demande **tes** comptes.
 
-Notifications push, règles des boutiques (suppression de compte, achats, signalement, confidentialité) et comptes à
-créer pour le push : [`STORES.md`](STORES.md).
-
 Ce qui est prêt dans le dépôt :
 
 | Quoi | Où |
@@ -39,7 +36,7 @@ autre au moment de créer l'appli chez Apple et chez Google, puis donne-le avant
 |---|---|---|
 | `SKLUBOT_IOS_BUNDLE_ID` | Identifiant iPhone (Bundle ID) | `fr.sklubot.app` |
 | `SKLUBOT_ANDROID_PACKAGE` | Identifiant Android (nom du paquet) | `fr.sklubot.app` |
-| `SKLUBOT_EAS_PROJECT_ID` | Le numéro du projet Expo (affiché par `eas init`) | aucun |
+| `SKLUBOT_EAS_PROJECT_ID` | Le numéro du projet Expo (affiché par `eas init`) | `91e11f6f-22c3-48e0-aa53-abfd1b4d13d6` (projet `@lemexx971/sklubot`, branché le 14 déc. 2026) |
 | `SKLUBOT_EXPO_OWNER` | Ton nom de compte Expo (seulement pour un compte d'équipe) | ton compte |
 | `SKLUBOT_APPLE_TEAM_ID` | Ton « Team ID » Apple (seulement pour la Live Activity, plus bas) | aucun |
 

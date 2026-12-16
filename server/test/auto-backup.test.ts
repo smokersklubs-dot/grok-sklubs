@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { after, test } from "node:test";
 import { mustRun } from "./require-env.js";
+import { assertDrillCleaned } from "./drill-cleanup.js";
 
 // The in-app automatic off-server backup (autobackup.ts): owner-only settings, connection test, a real run streamed to
 // a local fake S3 (multipart), the archive opened by the standard `age` tool and the system's tar, retention, failure
@@ -276,11 +277,13 @@ test("deploy/restore-drill.sh accepts an archive of the automatic backup (isolat
   assert.match(report, /users : 2 \(identique/);
   assert.match(report, /une valeur scellée s'ouvre avec le SESSION_SECRET de la sauvegarde/);
   assert.match(report, /RESTAURATION VÉRIFIÉE/);
+  assertDrillCleaned(run.stdout, docker);
   // With another key, the drill fails (and says why).
   writeFileSync(path.join(dir, "cle.txt"), generateIdentity().file, { mode: 0o600 });
   const bad = spawnSync("bash", [path.join(repo, "deploy", "restore-drill.sh"), path.join(dir, firstName)], { encoding: "utf8", timeout: 600_000, env });
   assert.notEqual(bad.status, 0);
   assert.match(bad.stdout, /archive non restaurée/);
+  assertDrillCleaned(bad.stdout, docker);
 });
 
 test("retention: the N newest plus the newest of each of the M previous weeks; other objects are never touched", async () => {

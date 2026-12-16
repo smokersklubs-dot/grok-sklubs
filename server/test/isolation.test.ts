@@ -95,6 +95,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`archive_${b}`] = imported.json.ids[0];
     ins("INSERT INTO memories (id, bot_id, text, created_at) VALUES (?, ?, 'ALPHASECRET memory', ?)", ids[`mem_${b}`] = `a_mem_${b}`, bot, t);
     ins("INSERT INTO skills (id, bot_id, name, body, created_at, updated_at) VALUES (?, ?, 'alphasecret-skill', 'ALPHASECRET body', ?, ?)", ids[`skill_${b}`] = `a_skill_${b}`, bot, t, t);
+    ids[`queue_${b}`] = String(ins("INSERT INTO bot_queue (bot_id,trigger,status,created_at) VALUES (?,?,'review',?)",bot,JSON.stringify({kind:"user",text:"ALPHASECRET waiting"}),t).lastInsertRowid);
     ins("INSERT INTO tasks (id, bot_id, title, created_at, updated_at) VALUES (?, ?, 'ALPHASECRET task', ?, ?)", `a_task_${b}`, bot, t, t);
     ins("INSERT INTO routines (id, bot_id, name, prompt, trigger, hook_token, created_at) VALUES (?, ?, 'ALPHASECRET routine', 'ALPHASECRET prompt', 'webhook', ?, ?)", ids[`routine_${b}`] = `a_routine_${b}`, bot, `hooktoken_${b}`, t);
     ins("INSERT INTO routine_runs (id, routine_id, at, note) VALUES (?, ?, ?, 'ALPHASECRET run')", `a_run_${b}`, `a_routine_${b}`, t);
@@ -124,6 +125,15 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
     ids[`apikey_${b}`] = made.json.key.id;
     ids[`apisecret_${b}`] = made.json.secret;
   }
+  // Missions et Créations (missionroutes.ts): A's mission on the shared bot1 (with a file link) and a creation with one version.
+  ids.workMission = (await A("POST", "/missions", { title: "ALPHASECRET mission", goal: "ALPHASECRET goal", botId: ids.bot1 })).json.mission.id;
+  const mlink = await A("POST", `/missions/${ids.workMission}/links`, { kind: "file", ref: "ALPHA.txt", label: "ALPHASECRET link" });
+  assert.equal(mlink.status, 201, mlink.text);
+  ids.missionLink = String(mlink.json.mission.links.find((l: any) => l.kind === "file").id);
+  ids.workCreation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
+  const cver = await A("POST", `/creations/${ids.workCreation}/versions`, { baseVersionId: null, summary: "ALPHASECRET version", files: [{ path: "ALPHA.txt" }] });
+  assert.equal(cver.status, 201, cver.text);
+  ids.workVersion = cver.json.version.id;
   // "Surveillance" (sentinel/): an incident about A's bot1 — only the server's owner (A) may see or acknowledge it.
   ins("INSERT INTO sentinel_incidents (id, fingerprint, kind, severity, status, params, user_id, bot_id, count, peak, seen, first_at, last_at) VALUES ('a_incident', ?, 'tool_errors', 'critical', 'open', ?, ?, ?, 25, 25, 1, ?, ?)",
     `tool_errors:${ids.bot1}:alphasecret_tool`, JSON.stringify({ tool: "alphasecret_tool", failed: 25, total: 25 }), userA, ids.bot1, t, t);
@@ -140,6 +150,7 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO vault (id, user_id, name, username, password_enc, created_at) VALUES ('a_vault', ?, 'ALPHASECRET vault', 'alice', ?, ?)", userA, seal("ALPHASECRET password"), t);
   ins("INSERT INTO connectors (id, user_id, name, url, token_enc, created_at) VALUES ('a_conn', ?, 'ALPHASECRET connector', 'https://mcp.example.com', ?, ?)", userA, seal("ALPHASECRET token"), t);
   ins("INSERT INTO bot_sections (id, user_id, name, created_at) VALUES ('a_section', ?, 'ALPHASECRET section', ?)", userA, t);
+  ins("INSERT INTO chief_objectives (id,user_id,title,brief,priority,section_id,created_at,updated_at) VALUES ('a_chief_objective',?,'ALPHASECRET objective','ALPHASECRET brief',3,'a_section',?,?)",userA,t,t);
   ins("INSERT INTO rules (id, user_id, text, created_at) VALUES ('a_rule', ?, 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO rule_changes (id, user_id, action, rule_id, text, created_at) VALUES ('a_rulechange', ?, 'add', 'a_rule', 'ALPHASECRET rule', ?)", userA, t);
   ins("INSERT INTO relay_devices (id, user_id, name, token_hash, rotated_at, created_at) VALUES ('a_relay', ?, 'ALPHASECRET laptop', 'h', ?, ?)", userA, t, t);
@@ -157,37 +168,81 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ins("INSERT INTO conversation_grants (id, user_id, bot_id, generation, thread, tool, place, label, state, created_at, granted_at) VALUES ('a_convgrant', ?, ?, (SELECT generation FROM bots WHERE id = ?), 0, 'shell_run', 'shell_run', 'ALPHASECRET grant', 'active', ?, ?)", userA, ids.bot1, ids.bot1, t, t);
   // The instance's automatic backup (autobackup.ts), set by A, the owner: bucket keys sealed, owner-only routes.
   ins("INSERT INTO instance_backup (id, endpoint, region, bucket, access_key_enc, secret_key_enc, prefix, recipient, updated_at, updated_by) VALUES (1, 'https://s3.gra.io.cloud.ovh.net', 'gra', 'alphasecret-bucket', ?, ?, 'alphasecret/', 'age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj', ?, ?)", seal("ALPHASECRET-AK"), seal("ALPHASECRET-SK"), t, userA);
-  // Missions and Créations (missionroutes.ts): A's mission on bot1 with a link, A's creation with one version (a library file).
-  ids.mission = (await A("POST", "/missions", { title: "ALPHASECRET mission", botId: ids.bot1 })).json.mission.id;
-  ids.missionLink = String((await A("POST", `/missions/${ids.mission}/links`, { kind: "source", ref: "https://alphasecret.example.test/brief" })).json.mission.links.at(-1).id);
-  ids.creation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
-  ids.creationVersion = (await A("POST", `/creations/${ids.creation}/versions`, { summary: "ALPHASECRET v1", files: ["ALPHA.txt"] })).json.version.id;
+  // Universal Workflow routes must be tested with actual A-owned records, not arbitrary absent IDs.
+  const wf={id:"a_workflow",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET trigger"},{id:"agent",kind:"agent",label:"ALPHASECRET task",agentId:ids.bot1}],edges:[{id:"e1",source:"start",target:"agent"}]};
+  const made=await A("POST","/workflow-drafts",wf);
+  assert.equal(made.status,201,made.text);ids.workflow=made.json.item.draft.id;
+  const proposal=await A("POST","/workflow-drafts/"+ids.workflow+"/chantier-proposal",{expectedRevision:1});
+  assert.equal(proposal.status,201,proposal.text);
+  const scope="/workflow-drafts/"+ids.workflow+"/tool-results";
+  const policy=await A("PUT",scope+"/policy?revision=1",{enabled:true});
+  assert.equal(policy.status,200,policy.text);
+  const {workflowResults}=await import("../src/workflow-result-runtime.js");
+  const receipt=workflowResults.begin("a_wfr",{ownerId:userA,chantierId:proposal.json.chantierId,goalId:ids.goal_bot1,botId:ids.bot1,taskKey:"wf-1",attempt:1,generation:1,thread:0},"a_call","fixture_read",null,Date.now());
+  assert.ok(receipt);ids.receipt=receipt.id;
+  assert.equal(workflowResults.finish(receipt,"done",{source:"mcp",trust:"external-untrusted",value:{message:"ALPHASECRET result"}},Date.now(),true),true);
+  const ownResult=await A("GET",scope+"/"+ids.receipt+"?revision=1");
+  assert.equal(ownResult.status,200,ownResult.text);assert.equal(ownResult.json.result.value.message,"ALPHASECRET result");
+  // An approved HTTP metadata fixture, no network call.
+  q.run("UPDATE api_connectors SET status='active',endpoints=? WHERE id='a_apiconn' AND user_id=?",JSON.stringify([{method:"GET",path:"/items",description:"Fixture"}]),userA);
+  const caps=await A("GET","/workflow-capabilities?botId="+ids.bot1);
+  assert.equal(caps.status,200,caps.text);
+  const cap=caps.json.operations.find((x:any)=>x.adapter==="http"&&x.connectionId==="a_apiconn");
+  assert.ok(cap?.id&&cap.schemaHash);ids.capability=cap.id;ids.capabilityHash=cap.schemaHash;
+  const contract=await A("GET","/universal-capabilities/"+ids.capability+"/contract?botId="+ids.bot1);
+  assert.equal(contract.status,200,contract.text);
+  BODY["POST /universal-capabilities/:id/preflight"]={botId:ids.bot1,schemaHash:ids.capabilityHash,args:{}};
+  BODY["PUT /workflow-drafts/:id"]={draft:wf,expectedRevision:1};
+  BODY["POST /workflow-drafts/:id/chantier-proposal"]={expectedRevision:1};
+  BODY["PUT /workflow-drafts/:id/tool-results/policy"]={enabled:false};
+  // Workflow runner (workflow-run-routes.ts): a run of A's runnable workflow (local data only) and a saved key of A.
+  const runnable=await A("POST","/workflow-drafts",{id:"a_runnable",ownerId:userA,version:1,status:"draft",nodes:[{id:"start",kind:"trigger",label:"ALPHASECRET start",config:{input:{v:"ALPHASECRET"}}},{id:"report",kind:"report",label:"ALPHASECRET report"}],edges:[{id:"e1",source:"start",target:"report"}]});
+  assert.equal(runnable.status,201,runnable.text);
+  const ran=await A("POST","/workflow-drafts/a_runnable/run",{expectedRevision:1});
+  assert.equal(ran.status,200,ran.text);assert.equal(ran.json.run.status,"ok");ids.workflowRun=ran.json.run.id;
+  const key=await A("POST","/workflow-credentials",{name:"ALPHASECRET key",host:"api.alpha.example",secret:"ALPHASECRET-token"});
+  assert.equal(key.status,201,key.text);ids.workflowKey=key.json.credential.id;
+  // A held external write of A (nothing is sent): B must never see or answer it.
+  const {writeApprovals}=await import("../src/workflow-write-approvals.js");
+  ids.writeApproval=writeApprovals.hold(userA,{draftId:"a_runnable",revision:1,nodeId:"start",nodeLabel:"ALPHASECRET send",runId:ids.workflowRun,source:"schedule"},{op:{kind:"http",method:"POST",url:"https://api.alpha.example/ALPHASECRET",headers:{},body:{mode:"none"},credentialId:null,timeoutMs:15000,retries:0,retryDelayMs:1000,continueOnFail:false},url:"https://api.alpha.example/ALPHASECRET",bodyText:undefined}).id;
+  BODY["POST /workflow-approvals/:id/decision"]={decision:"refuse"};
+  // FIN03: real owner A fixtures for Social and Design; no external calls.
+  const {social}=await import("../src/social-service.js");
+  const {designs,proposals:designProposals}=await import("../src/design-store.js");
+  const {storeBytes}=await import("../src/computer.js");
+  const pic=storeBytes(ids.bot1,"isolation","fixture.png",Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==","base64"));
+  const media=social.media.add(userA,{source:"library",ref:ids.bot1+":"+pic.path,name:"ALPHASECRET fixture.png",mime:"image/png",kind:"image"});
+  ids.socialMedia=media.id;
+  ids.socialMediaToken=(media as unknown as {token?:string}).token ?? "";
+  assert.equal((await A("GET","/social/media/"+media.id+"/preview")).status,200);
+  ids.socialCampaign=social.campaigns.save(userA,{name:"ALPHASECRET campaign"});
+  const acct=social.accounts.upsert(userA,"sandbox",{externalId:"sb_iso",handle:"@alpha",displayName:"ALPHASECRET",creds:{token:"fixture"}});
+  ids.socialAccount=acct.id;
+  ids.socialPost=social.posts.create(userA,{text:"ALPHASECRET social",campaignId:ids.socialCampaign,media:[{id:media.id,alt:"fixture"}],accounts:[acct.id]},"user").id;
+  const design=designs.create(userA,{title:"ALPHASECRET design",studio:"graphic",systemId:"sklubot",doc:{v:1,width:800,height:600,pages:[{id:"p1",name:"Cover",background:"#ffffff",nodes:[]}]}});
+  ids.designDoc=design.id;
+  ids.designProposal=designProposals.add(userA,design.id,{pageId:"p1",ops:[{op:"background",color:"#eeeeee"}],summary:"ALPHASECRET proposal",author:"assistant"})!.id;
+  assert.equal((await A("GET","/design/docs/"+design.id)).status,200);
+  // MA03: real owned mission, not a nonexistent ID.
+  ids.mission = "a_mission";
+  const lead = q.get<{id:string}>("SELECT id FROM bots WHERE user_id=? AND is_primary=1",userA)?.id ?? ids.bot2;
+  ins("INSERT INTO ma03_boards(id,owner,lead,title,created) VALUES(?,?,?,'ALPHASECRET mission',?)",ids.mission,userA,lead,t);
+  for(const id of new Set([lead,ids.bot1,ids.bot2])) ins("INSERT INTO ma03_members(board,bot,generation) SELECT ?,id,generation FROM bots WHERE id=?",ids.mission,id);
+  ins("INSERT INTO ma03_entries(board,author,idem,kind,text,tainted,created) VALUES(?,?,'iso','finding','ALPHASECRET mission report',0,?)",ids.mission,ids.bot1,t);
+  assert.match((await A("GET","/mission-boards/"+ids.mission)).text,MARK);
   // The workspace: V is a viewer, bot1 is shared with everyone of it, bot2 is not shared.
   ids.ws = (await A("POST", "/workspaces", { name: "ALPHASECRET Studio" })).json.workspace.id;
   const inv = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "vera@example.com", role: "viewer" })).json.invite;
   assert.equal((await call(api, "v", "POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") })).status, 200);
   ids.invite = (await A("POST", `/workspaces/${ids.ws}/invites`, { email: "later@example.com", role: "member" })).json.invite.id;
   assert.equal((await A("PUT", `/bots/${ids.bot1}/share`, { workspaceId: ids.ws, access: "all" })).status, 200);
+  assert.equal((await A("PUT", `/workspaces/${ids.ws}/brief`, { text: "## Priorités\n- Le lancement" })).status, 200); // Spec 09 V1-034: version 1 of A's team brief
   ins("INSERT INTO workspace_resources (workspace_id, kind, resource_id, shared_by, created_at) VALUES (?, 'connector', 'a_conn', ?, ?)", ids.ws, userA, t);
   assert.equal((await call(api, "v", "GET", "/bots")).json.bots.some((b: any) => b.id === ids.bot1), true, "V sees the shared bot");
   // Hosted mode (isolation-hosted.test.ts runs this file with HOSTED_MODE=1): A, the owner, is an operator with a plan
   // invitation of its own; B and V are customers. Off, the administration routes do not exist (404) and nothing is made.
   // V1-073: a template A published with a link (templatepublish.ts).
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
-  // WF01 / SM01 (workflow-draft-routes.ts, social-draft-routes.ts): A's workflow draft and A's social post draft.
-  ids.workflow = (await A("POST", "/workflow-drafts", { id: "wf_alpha", ownerId: userA, version: 1, status: "draft", nodes: [{ id: "start", kind: "trigger", label: "ALPHASECRET start" }], edges: [] })).json.item.draft.id;
-  // WF02 (workflow-run-routes.ts): a run of A's workflow, waiting for A's approval.
-  const wfRun = (await A("POST", "/workflow-drafts/from-template", { templateId: "manual-check", botId: ids.bot1 })).json.item.draft.id;
-  ids.workflowRun = (await A("POST", `/workflow-drafts/${wfRun}/run`, { payload: { request: "ALPHASECRET request" } })).json.run.id;
-  await (await import("../src/workflow-runtime.js")).workflowEngine.drain();
-  ids.workflowApproval = (await A("GET", "/workflow-approvals")).json.approvals[0]?.id ?? "wfa_none";
-  // Social Studio (social-routes.ts): A's post and campaign.
-  ids.socialPost = (await A("POST", "/social/posts", { title: "ALPHASECRET post", text: "ALPHASECRET text" })).json.post.id;
-  ids.socialCampaign = (await A("POST", "/social/campaigns", { name: "ALPHASECRET campaign" })).json.id;
-  ids.social = (await A("POST", "/social/drafts", { id: "social_alpha", ownerId: userA, status: "draft", title: "ALPHASECRET post", text: "ALPHASECRET text", platforms: ["linkedin"], scheduledAt: null, altText: "" })).json.item.draft.id;
-  // Design Studio (design-routes.ts): A's design and a pending proposal of its local assistant.
-  ids.design = (await A("POST", "/design/docs", { title: "ALPHASECRET design", studio: "graphic", systemId: "sklubot", doc: { v: 1, width: 400, height: 300, pages: [{ id: "p1", name: "ALPHASECRET page", background: "#ffffff", nodes: [{ id: "t1", type: "text", text: "ALPHASECRET", x: 3, y: 3, w: 200, h: 40, fill: "#eeeeee" }] }] } })).json.design.id;
-  ids.designProposal = (await A("POST", `/design/docs/${ids.design}/assist`, { kind: "contrast", pageId: "p1" })).json.proposal.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
 });
@@ -200,7 +255,13 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   const prev2 = segs[i - 2] ?? "";
   const b = bot;
   const table: Record<string, string> = {
+    "terminals:terminalId": "pty-" + "a".repeat(32),
+    "objectives:id": "a_chief_objective", "departments:id": "a_section",
+    "mission-boards:id": ids.mission,
+    "tasks:task": `a_task_${b}`, "queue:job": ids[`queue_${b}`], "project:bot": ids[b],
     "research:report": "alpha-report",
+    // Format is a public enum, not a resource ID. Invalid body must not expose another account.
+    "export:format": "docx",
     "clients:id": "b51b76be-8f66-44fb-b464-de31c5c090b5",
     "lookups:key": "bf3d162c-d44b-47d7-87a3-e0533388b53c",
     "studio-mp4:job": "7f72c1e2-97d1-440a-accc-2f672603972a",
@@ -209,8 +270,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "uploads:uploadId": ids[`upload_${b}`],
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],
-    "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "approvals:id": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
-    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "calls:callId": "call_alpha", "history:generation": "1",
+    "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
+    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
     "pages:token": ids[`page_${b}`], "shots:name": "shot-1.png", "shared:sid": "a_shared", "vault:id": "a_vault",
     "reach:channel": "telegram", "public-links:id": ids[`link_${b}`], "local-tools:id": ids[`ltool_${b}`],
     "connectors:id": "a_conn", "installed:id": "a_conn", "clients:vendor": "google", "accounts:id": "a_native", "policies:tool": "web_fetch",
@@ -255,12 +316,14 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "contacts:cid": "a_contact",
     // DS-Bot item 4 (channelroutes.ts): a group chat the bot was called in (turning it on, off or forgetting it is the owner's alone).
     "channel-groups:gid": "a_group",
+    // Spec 09 V1-013 (channelhandoff.ts): a named group of people of A's channel group (removing it is the owner's alone).
+    "mentions:mid": "a_mention",
     // Turn control (turncontrolroutes.ts, messageactionroutes.ts): a kept note, a change to undo (the owner's alone).
     "notes:noteId": "1", "waits:waitId": "1", "undo:undoId": "und_alpha",
     // Wave 7 comfort (chatcomfortroutes.ts): a trashed bot, a conversation of A's bot (restore, rename, reopen are the owner's alone).
     "bot-trash:trashId": "a_trash", "conversations:gen": "1",
     // Wave 7 extensions (extroutes.ts): a shared document and one of its versions, a phone request, another agent, a plugin; the one-time location page.
-    "livedocs:id": "a_livedoc", "at:rev": "1", "requests:id": "a_phonereq", "remote-agents:id": "a_ragent", "plugins:pid": "a_plugin", "where:token": "not-a-real-token-for-the-location-page", "team-guest:token": "not-a-real-guest-link-token", "calendar:file": "not-a-real-calendar-token.ics", "research-feed:token": "not-a-real-feed-token.atom", "docbase:id": "a_docbaseid", "site-notes:id": "a_site-notesid", "media-keys:provider": "a_media-keysprovider", "code:codeId": "a_codecodeId", "journal:id": "a_journalid", "renders:rid": "a_rendersrid", "creations:cid": "a_creationscid", "tasks:id": "a_boardtask", "ideas:id": "a_boardidea", "files:fid": "a_boardfile", "flows:id": "a_flow", "team-memory:kind": "workspace", "workspace:id": "a_workspace", "guests:gid": "a_guest", "flow-runs:rid": "a_flowrun", "shots:n": "0", "proposals:key": "a_proposalskey", "team-notes:nid": "a_team-notesnid", "triggers:id": "a_trigger", ":botId:host": "a_:botIdhost", "sites:botId": "a_bot", "model-sets:id": "a_model-setsid", "roles:role": "a_rolesrole", "contacts:id": "a_contactsid", "questions:qid": "a_questionsqid", "pins:id": "a_pinsid", "cards:id": "a_cardsid", "polls:pollId": "a_pollspollId", "steps:seq": "999999", "design-journal:id": "a_designdecision", "facts:id": "a_fact", "meeting-bots:mid": "a_meetingbot",
+    "livedocs:id": "a_livedoc", "at:rev": "1", "requests:id": "a_phonereq", "remote-agents:id": "a_ragent", "plugins:pid": "a_plugin", "where:token": "not-a-real-token-for-the-location-page", "team-guest:token": "not-a-real-guest-link-token", "calendar:file": "not-a-real-calendar-token.ics", "research-feed:token": "not-a-real-feed-token.atom", "docbase:id": "a_docbaseid", "site-notes:id": "a_site-notesid", "media-keys:provider": "a_media-keysprovider", "code:codeId": "a_codecodeId", "journal:id": "a_journalid", "renders:rid": "a_rendersrid", "creations:cid": "a_creationscid", "tasks:id": "a_boardtask", "ideas:id": "a_boardidea", "files:fid": "a_boardfile", "flows:id": "a_flow", "team-memory:kind": "workspace", "workspace:id": "a_workspace", "guests:gid": "a_guest", "flow-runs:rid": "a_flowrun", "shots:n": "0", "proposals:key": "a_proposalskey", "team-notes:nid": "a_team-notesnid", "triggers:id": "a_trigger", ":botId:host": "a_:botIdhost", "sites:botId": "a_bot", "model-sets:id": "a_model-setsid", "roles:role": "a_rolesrole", "contacts:id": "a_contactsid", "questions:qid": "a_questionsqid", "pins:id": "a_pinsid", "cards:id": "a_cardsid", "polls:pollId": "a_pollspollId", "steps:seq": "999999", "design-journal:id": "a_designdecision", "facts:id": "a_fact", "meeting-bots:mid": "a_meetingbot", "scheduled:sid": "a_meetingsched",
     // L161 (botcareroutes.ts): A's shared role, a document of A's bot, a shortcut and a missing capability noted by A's bot.
     "shared-roles:rid": "a_role", "identity:docId": "a_idoc", "bot-shortcuts:sid": "a_shortcut", "capability-gaps:gid": "a_gap",
     // L161 (finishroutes.ts): a colour theme proposed by A's bot (apply, remove are the owner's alone).
@@ -275,10 +338,14 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "live-activity:token": "a1".repeat(32),
     // DS-Bot row 127 (channelresend.ts): a kept failed send (« Renvoyer » is the owner's alone).
     "resend:rid": "rsd_alpha",
+    // Spec 09 V1-062 (audiencecheck.ts): a group message held for A (choosing what is posted is A's alone).
+    "audience-holds:hid": "aud_alpha",
     // Chat and interface (convshareroutes.ts): a share link of A's conversation (stopping it is A's alone); the public read-only page.
     "conversation-shares:shareId": "cs_alpha", "conv-share:token": "not-a-real-conversation-share-token",
+    // Bot share link (botshareroutes.ts): a bot of A's shared by link; the page is public, the import needs a session.
+    "bot-share:token": "not-a-real-bot-share-token", "shares:shareId": "bs_alpha", "worktrees:name": "wt_alpha", "annotations:aid": "ann_alpha", "ssh-computers:tid": "ssh_alpha", "clones:cloneId": "0123456789abcdef",
     // Atelier S4 (pageroutes.ts): a signed address of A's page (revoking it is A's alone); S3 (runtimelibs.ts): a library that does not exist.
-    "links:id": "0".repeat(32), "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
+    "links:id": "0".repeat(32), "studio-collection:file": "a_private.mp4", "runtime:lib": "not-a-real-lib@0.0.0", ":lib:file": "not-a-real.js",
     // Platform batch (platformroutes.ts): a phone A signed in by QR code (signing it out is A's alone); a question an app asked A (mcpelicit.ts).
     "qr-sign-ins:qrId": "qr_alpha", "elicitations:eid": "eli_alpha",
     // Model groups (modelgrouproutes.ts): a group name (changing or removing one is the operator's alone).
@@ -290,37 +357,41 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "send-hold:holdId": "hold_alpha",
     // A thread of A's bot (threadmeta.ts): the message it hangs on.
     "threads:seq": "1",
-    // The phone app's push (mobilepushroutes.ts): a phone of A's (pausing, forgetting are A's alone); « Bloquer »
-    // (moderation.ts): unblocking acts on the caller's own list only.
-    "mobile:id": "mph_alpha", "blocks:userId": "a_user",
-    // Telephony (telephony/routes.ts): Meta's webhook of an account that does not exist.
-    // Missions and Créations (missionroutes.ts): A's mission, one of its links, A's creation and its version.
-    "missions:missionId": ids.mission, "links:linkId": ids.missionLink, "creations:creationId": ids.creation, "versions:versionId": ids.creationVersion,
-    // Lot D (appsroutes.ts, knowledgeroutes.ts): A's tool server, the memory of A's bot.
-    "apps:appId": "a_conn", "sources:sourceId": `memory-${ids[b]}`,
-    "whatsapp:hook": "not-a-real-whatsapp-hook", "numbers:id": "a_phonenumber", "dnc:number": "+33600000999",
     // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
     "procedures:slug": "a-procedure", ":slug:version": "1",
     // Team templates the owner shares with every account (servertemplateroutes.ts): removing one is the owner's alone.
     "server:id": "srv-alpha",
     // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
     "published:id": ids.pub,
-    // WF01 / SM01: A's workflow and social drafts (each account has its own drafts: anyone else gets 404).
-    "workflow-drafts:id": ids.workflow, "drafts:id": ids.social,
-    // WF02: A's workflow run and its pending approval; a webhook token that is not one (the token is the credential).
-    "workflow-runs:id": ids.workflowRun, "workflow-approvals:id": ids.workflowApproval, "workflow-hooks:token": "wh_notarealtokennotarealtoken0",
-    // Social Studio: A's post and campaign; an account id of A (none connected here: anyone gets 404); networks are names.
-    "posts:postId": ids.socialPost, "campaigns:campaignId": ids.socialCampaign, "accounts:accountId": "sa_alpha", ":postId:accountId": "sa_alpha",
-    "check:accountId": "sa_alpha", "remote:accountId": "sa_alpha", "apps:network": "bluesky", "connect:network": "bluesky",
-    "social-media:token": "not-a-real-media-token", ":token:name": "x.jpg",
-    // Design Studio: a public design system id; A's design, one of its versions, A's pending proposal.
-    "systems:sid": "sklubot", "docs:id": ids.design, "versions:n": "1", "restore:n": "1", "proposals:pid": ids.designProposal,
+    // Spec 09 V1-032/V1-034 (teambriefroutes.ts) reuse "versions:id" (version 1 of A's team brief) and "tasks:taskId" above.
+    // V1-040/045 (memberprefs.ts): a preference line (only its person may change it), a person whose lines the owner deletes.
+    "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
+    // V1-030 (teamwatch.ts): a project alert sent to A (only the person alerted may answer it).
+    "alerts:aid": "ta_alpha",
+    "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "workflow-approvals:id": ids.writeApproval, "tool-results:receipt": ids.receipt,
+    // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
+    "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
+  if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
+  if(routePath.startsWith("/social/")){
+    const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
+    return socialValues[param];
+  }
+  if(routePath.startsWith("/design/")){
+    const designValues:Record<string,string>={id:ids.designDoc,pid:ids.designProposal,n:"1",sid:"sklubot"};
+    return designValues[param];
+  }
+  // Pixel Close (appsroutes.ts, knowledgeroutes.ts): an app of the catalogue and a knowledge source of A's bot.
+  if (routePath.startsWith("/apps/")) return "gmail";
+  if (routePath.startsWith("/knowledge/sources/")) return `memory-${ids[bot]}`;
   if (param === "action" && prev2 === "reach") return "login";
   if (param === "rid" && prev2 === "resources") return "a_conn";
   if (prev === "devices" && param === "id") return prev2 === "relay" ? "a_relay" : prev2 === "push" ? "a_push" : undefined;
   if (prev === "credentials" || (prev2 === "credentials" && param === "kind")) return param === "kind" ? "connector" : "a_conn";
   if (param === "id" && prev === ":kind") return "a_conn";
+  // ART-10 (artifactdata.ts): a collection and an entry of A's page records.
+  if (routePath.includes("/records/") && param === "collection") return "quotes";
+  if (routePath.includes("/records/") && param === "id") return "q1";
   return table[`${prev}:${param}`];
 }
 function fill(routePath: string, bot: "bot1" | "bot2"): string {
@@ -331,7 +402,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
     out = out.replace(`:${m[1]}`, encodeURIComponent(v));
   }
   // Query parameters some routes read (?bot=, ?path=, ?q=…), always pointing at A's things.
-  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0`;
+  return `${out}${out.includes("?") ? "&" : "?"}bot=${ids[bot]}&path=ALPHA.txt&q=ALPHASECRET&thread=0${/^\/(workflow|universal-capabilities)/.test(routePath)?`&botId=${ids[bot]}&revision=1`:""}`;
 }
 
 /**
@@ -341,7 +412,7 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /runtime/:lib/:file", "GET /telephony/whatsapp/:hook", "POST /telephony/whatsapp/:hook", "POST /workflow-hooks/:token"]); // telephony: Meta's webhook, its hook id + verify token / signature are the credential (telephony/whatsapp.ts)
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file", "GET /social-media/:token/:name"]);
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**
@@ -356,7 +427,8 @@ const BOT_CHANNEL = new Set(["POST /mcp/:botId", "GET /mcp/:botId", "DELETE /mcp
  * any lookup, or scoped to the caller. Each with why; the body must match, and A's thing must still be there (last test).
  */
 const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string }> = {
-  "GET /design/systems/:sid": { status: 200, body: /"id":"sklubot"/, why: "the house design system is the same for every account (no account data); a brand kit is only ever the caller's own" },
+  "GET /design/systems/:sid": {status:200,body:/"id":"sklubot"/,why:"the bundled house system is shared catalogue data, not an account's design or brand kit"},
+  "POST /rich-response/export/:format": { status: 400, body: /Invalid or unsupported report data/, why: "authenticated caller submits its own report, no lookup of another account; empty test body is rejected" },
   "PUT /freellmapi/:provider": { status: 400, why: "a missing key is rejected before looking up any account connection" },
   "DELETE /freellmapi/:provider": { status: 200, body: /"id":"openrouter"[^}]+"connected":false/, why: "removes only the caller's key, and returns their connection status" },
   "GET /relay/devices/:id/last": { status: 204, why: "no picture: the same for a device that is not the caller's (listDevices(user) first)" },
@@ -374,10 +446,6 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   // The parameter is a name in the caller's own settings, not an id of someone else's thing.
   "PUT /native/clients/:vendor": { status: 400, body: /client ID/, why: "the caller's own OAuth client for that vendor (validated first)" },
   "DELETE /native/clients/:vendor": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own client for that vendor" },
-  // Social Studio (social-routes.ts): the parameter is a network name; the keys and connections are the caller's own.
-  "PUT /social/apps/:network": { status: 200, body: /^\{"ok":true,"appKeys":\{\}\}$/, why: "saves the caller's own app keys for that network (Bluesky has none)" },
-  "DELETE /social/apps/:network": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own app keys for that network" },
-  "POST /social/connect/:network": { status: 400, body: /is required/, why: "connects an account of the caller's own; fields checked first" },
   "DELETE /policies/:tool": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own policy for that tool" },
   // The parameter is the id of a skill bundled with Sklubot (the same for everyone): it is added to the caller's own bots.
   "POST /skills-library/:id/add": { status: 200, body: /^\{"report":\{"added":\[.*\],"already":\[.*\]\}\}$/, why: "addFromLibrary(user, id): only the caller's own bots" },
@@ -387,7 +455,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "POST /mcp/:botId": { status: 503, why: "no socket in an in-process request; the engine token check is covered in security.test.ts" },
 };
 /** Bodies for routes that validate their input before looking the resource up, so the lookup itself is reached. */
-const BODY: Record<string, unknown> = { "POST /approvals/:approvalId": { decision: "deny" } };
+const BODY: Record<string, unknown> = { "POST /continuity/queue/:job": { action: "dismiss" }, "POST /approvals/:approvalId": { decision: "deny" }, "PUT /command/departments/:id/lead": { botId: null }, "POST /command/objectives/:id/draft": { plannerBotId: "a_foreign_planner" } };
 
 /**
  * Routes a workspace VIEWER may use on a bot shared with their workspace (accessBot(c, "view") in routes.ts), with the
@@ -398,15 +466,30 @@ const VIEWER_SHARED: Record<string, number> = {
   "POST /bots/:id/read": 200, // answers ok without changing anything: the unread mark is the owner's
   // « Écouter les réponses » (voice/speak.ts): who may read the chat may listen to it. Row 1 is A's own message, not a reply.
   "POST /bots/:id/rows/:seq/speak": 400,
-  // « Signaler » (reports.ts, store rules): who may read the chat may report a bot's reply or another person's message.
-  // Row 1 is A's own message, neither: refused with 400.
-  "POST /bots/:id/rows/:seq/report": 400,
-  // Lot D (capabilityprojection.ts): the shared agent's general capabilities, never the owner's accounts (capability-projection.test.ts).
+  // « Ce que le bot sait de moi » (memberprefs.ts): their own lines only (none here); deleting all of them deletes only theirs.
+  "GET /bots/:id/about-me": 200, "DELETE /bots/:id/about-me/prefs": 200,
+  // Capabilities projection (capabilityprojection.ts): a member viewing a shared bot gets its filtered
+  // member view (memberAgentCapabilities), never the owner's full projection.
   "GET /bots/:id/capabilities": 200,
+};
+/**
+ * Mission/creation reads (§5 of MISSIONS-CREATIONS.md): a viewer who may view the shared bot reads its mission and
+ * creation (detail, activity, one version) but may not change them — writes answer 404 like everything unlisted.
+ * The fixture objects belong to bot1 in both bot iterations (these routes carry no bot parameter), hence no leak
+ * check on the bot2 pass for these keys.
+ */
+const VIEWER_WORK: Record<string, number> = {
+  "GET /missions/:missionId": 200, "GET /missions/:missionId/activity": 200,
+  "GET /creations/:creationId": 200, "GET /creations/:creationId/versions/:versionId": 200, "GET /creations/:creationId/versions/:versionId/text": 200,
 };
 /** Workspace routes a viewer of A's workspace may read (the workspace itself, not A's private things). */
 const VIEWER_WORKSPACE: Record<string, number> = {
   "GET /workspaces/:wid/members": 200,
+  // Spec 09 (teambriefroutes.ts): the team brief is read by every member, viewers too; the follow-ups and the questions
+  // they list are the caller's own (none here). Writing the brief or its follow-ups is the owner's and admins' (403).
+  "GET /workspaces/:wid/brief": 200, "GET /workspaces/:wid/brief/versions/:id": 200, "GET /workspaces/:wid/followup/tasks": 200, "GET /workspaces/:wid/questions": 200,
+  // V1-030 (teamwatch.ts): the project alerts' settings and the caller's own alerts (none here); changing them is the managers'.
+  "GET /workspaces/:wid/watch": 200,
 };
 
 interface RouteRef { app: typeof api | typeof site; method: string; path: string; key: string }
@@ -448,7 +531,7 @@ test("B, a stranger, gets 403/404 on every parameterised route with A's ids, and
         if (r.key === "GET /p/:token" || r.key === "GET /p/:token/") { if (res.status !== (bot === "bot1" ? 200 : 404) || (bot === "bot2" && leakIn(res.text))) problems.push(`${r.key} (${bot}, ${bot === "bot1" ? "link" : "private"}) → ${res.status}`); continue; }
         if (leakIn(res.text)) problems.push(`${r.key} (${bot}) → ${res.status} LEAKS: ${res.text.slice(0, 160)}`);
         // The payment webhook of a provider that is planned but not written: 501 in hosted mode (nothing changes), else 404.
-        const want = r.key === "POST /hooks/:token" ? [200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : r.key.includes("/telephony/whatsapp/") ? [401, 403] : [404, 410];
+        const want = r.key === "POST /hooks/:token" ? [200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : [404, 410];
         if (!want.includes(res.status)) problems.push(`${r.key} (${bot}) public route → ${res.status}`);
         continue;
       }
@@ -470,7 +553,7 @@ test("without a session, every non-public route says 401 (and nothing else)", as
     const res = await call(api, null, methodOf(r.method), fill(r.path, "bot1"), {});
     if (leakIn(res.text)) problems.push(`${r.key} LEAKS`);
     // A handful of public routes have no parameter (health, me, downloads, sign-in, forgot-password status…): they must not leak either.
-    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook|POST \/telephony\/twilio\/(voice|sms|status|approval))$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
+    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook)$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
   }
   assert.deepEqual(problems, []);
 });
@@ -498,7 +581,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
     for (const r of discover().filter((x) => x.app === api && x.path.includes(":") && !PUBLIC.has(x.key))) {
       const res = await call(api, "v", methodOf(r.method), fill(r.path, bot), BODY[r.key] ?? {});
       const onBot = r.path.startsWith("/bots/:id");
-      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : undefined;
+      const expected = bot === "bot1" && onBot ? VIEWER_SHARED[r.key] : r.path.startsWith("/workspaces/:wid") ? VIEWER_WORKSPACE[r.key] : VIEWER_WORK[r.key];
       if (expected !== undefined) {
         if (res.status !== expected) problems.push(`${r.key} (${bot}) allowed for a viewer: expected ${expected}, got ${res.status}`);
         continue;
@@ -507,7 +590,7 @@ test("V, a viewer of A's workspace: the shared bot only through the allowed rout
       const nr = NOT_REVEALING[r.key];
       if (nr ? res.status !== nr.status || (nr.body && !nr.body.test(res.text)) : ![403, 404].includes(res.status)) problems.push(`${r.key} (${bot}) → ${res.status} ${res.text.slice(0, 120)}`);
       // On the unshared bot, nothing at all may come back, not even its name.
-      if (bot === "bot2" && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
+      if (bot === "bot2" && VIEWER_WORK[r.key] === undefined && leakIn(res.text)) problems.push(`${r.key} (bot2) LEAKS: ${res.text.slice(0, 160)}`);
     }
   }
   assert.deepEqual(problems, []);
@@ -602,9 +685,8 @@ test("Annonces (announcements.ts): authors' routes are the owner's only (404 for
 });
 
 test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and section, and 'everything' pauses only their own", async () => {
-  // A workflow run's pause / resume (workflow-run-routes.ts) is checked with every other owner-only route above.
-  const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path) && !r.path.startsWith("/workflow-runs/")).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume"]);
+  const routes = discover().filter((r) => r.app === api && /pause|resume/.test(r.path)).map((r) => r.key).sort();
+  assert.deepEqual(routes, ["GET /pauses", "POST /bots/:id/pause", "POST /bots/:id/resume", "POST /pauses/all", "POST /sections/:id/pause", "POST /sections/:id/resume", "POST /v1/bot/pause", "POST /v1/bot/resume"]);
   for (const who of ["b", "v"] as const) {
     for (const bot of ["bot1", "bot2"] as const) {
       for (const action of ["pause", "resume"]) {
@@ -628,7 +710,7 @@ test("Pause (agent/pause.ts): owner only — B and V get 404 on A's bots and sec
 test("Bot API keys (botapi.ts): A's key of bot1 reaches bot1 only; B's key reaches nothing of A; every /v1 route is covered", async () => {
   // "ALL /v1/*": the Deprecation / Sunset header middleware (botopenai.ts, L170), not a route.
   const v1 = discover().filter((r) => r.app === api && r.path.startsWith("/v1/") && r.method !== "ALL");
-  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/messages", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
+  assert.deepEqual(v1.map((r) => r.key).sort(), ["DELETE /v1/mcp", "DELETE /v1/sklubs-crm/mcp", "DELETE /v1/team/mcp", "GET /v1/bot", "GET /v1/bot/board-tasks", "GET /v1/bot/memories", "GET /v1/bot/messages", "GET /v1/bot/messages/:seq/wait", "GET /v1/bot/missions", "GET /v1/bot/tasks/:taskId", "GET /v1/mcp", "GET /v1/models", "GET /v1/openapi.json", "GET /v1/sklubs-crm/mcp", "GET /v1/team/mcp", "POST /v1/bot/attachments", "POST /v1/bot/board-tasks", "POST /v1/bot/messages", "POST /v1/bot/pause", "POST /v1/bot/resume", "POST /v1/bot/tasks", "POST /v1/chat/completions", "POST /v1/mcp", "POST /v1/sklubs-crm/mcp", "POST /v1/team/mcp"], "a new /v1 route must be added to this test");
   const withKey = (secret: string, method: string, url: string, body?: unknown) =>
     api.request(url, { method, headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, accept: "application/json, text/event-stream" }, body: body === undefined || method === "GET" ? undefined : JSON.stringify(body) }).then(async (r) => ({ status: r.status, text: await r.text() }));
   // B makes a key of B's own bot.
@@ -736,7 +818,7 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
 
 test("Centre de commandement (command.ts): B sees nothing of A; V only the shared bot, without A's tasks, costs, incidents, computer or owner actions", async () => {
   const routes = discover().filter((r) => r.app === api && r.path.startsWith("/command")).map((r) => r.key).sort();
-  assert.deepEqual(routes, ["GET /command"]);
+  assert.deepEqual(routes, ["GET /command", "GET /command/chief-of-staff", "GET /command/objectives", "PATCH /command/objectives/:id", "POST /command/objectives", "POST /command/objectives/:id/draft", "PUT /command/departments/:id/lead"]);
   const own = await A("GET", "/command");
   assert.equal(own.status, 200);
   const ownIds = own.json.cards.map((c: any) => c.botId);

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { plainPreview } from "../../../server/src/clientshared/plaintext";
 import { api, enc, errText } from "../api";
-import { useT, type Key } from "../i18n";
-import { DESTINATION_ICON, DESTINATION_KEYWORDS, DESTINATIONS } from "../lib/destinations"; import { openDestination } from "./DestinationNav";
+import { useT } from "../i18n";
+import { matchesNavigation, navigationIndex } from "../lib/navigationSearch";
+import { useAnnouncements } from "../lib/announcements";
 import { sortedBots, useStore } from "../store";
 import type { Bot, Routine, SearchHit } from "../types";
 import { botTitle, relTime } from "../lib/format";
@@ -10,7 +11,6 @@ import { Avatar, BotAvatar } from "./Avatar";
 import { Icon, Spinner, type IconName } from "./Icon";
 import { Snippet } from "./Modals";
 import { Modal, modKey, useTick } from "./ui";
-import { activateWork, useWorkMatches, WorkRow, type WorkItem } from "./PaletteWork"; // lot B: missions and créations by title
 
 /**
  * Quick search and commands (Ctrl/Cmd+K, or the button in the header on a phone): jump to a bot, search messages
@@ -22,7 +22,7 @@ interface Command { id: string; icon: IconName; label: string; hint?: string; ke
 /** Server globalsearch.ts (OBT-088). */
 interface RoutineHit { routineId: string; botId: string; botName: string; name: string; enabled: boolean }
 interface FileHit { botId: string; botName: string; path: string; size: number; modifiedAt: number; dir: boolean }
-type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit } | { kind: "routine"; routine: RoutineHit } | { kind: "file"; file: FileHit } | WorkItem;
+type Item = { kind: "command"; command: Command } | { kind: "bot"; bot: Bot } | { kind: "hit"; hit: SearchHit } | { kind: "routine"; routine: RoutineHit } | { kind: "file"; file: FileHit };
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots);
@@ -40,11 +40,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const searching = needle.length >= 2;
   const current = selectedId ? bots[selectedId] : undefined;
 
+  const announcer = useAnnouncements((a) => !!a.state?.canAuthor);
   const commands = useMemo<Command[]>(() => {
     const s = useStore.getState();
     const list: Command[] = [
-      // The seven destinations; their keywords hold the older names of the screens inside them (lib/destinations.ts).
-      ...DESTINATIONS.map((d): Command => ({ id: `dest-${d}`, icon: DESTINATION_ICON[d], label: t("palette.cmd.goTo", { place: t(`dest.${d}` as Key) }), keywords: DESTINATION_KEYWORDS[d], run: () => openDestination(d) })),
       { id: "new-bot", icon: "plus", label: t("palette.cmd.newBot"), keywords: "new bot create nouveau créer", run: () => s.openModal({ kind: "createBot" }) },
       { id: "templates", icon: "star", label: t("tpl.open"), keywords: "template modèle modele galerie gallery équipe team import fichier", run: () => s.openModal({ kind: "templates" }) },
       { id: "catalogue", icon: "book", label: t("cat.open"), keywords: "catalogue catalog bots compétences skills prêts ready modèle template installer install", run: () => s.openModal({ kind: "catalogue" }) },
@@ -59,6 +58,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       } },
       { id: "today", icon: "sun", label: t("palette.cmd.today"), keywords: "today aujourd'hui journée résumé digest", run: () => s.setView("today") },
       { id: "tasks", icon: "tasks", label: t("palette.cmd.tasks"), keywords: "tasks tâches", run: () => s.setView("tasks") },
+      // The screens that left the sidebar for the Pixel Close mockups (NativeDestinationNav.tsx) stay one search away.
+      { id: "inbox", icon: "bell", label: t("inbox.title"), keywords: "à valider approve approbations decisions décisions inbox", run: () => s.setView("inbox") },
+      { id: "workflow", icon: "hook", label: t("finStudio.auto"), keywords: "automatisations automations workflows routines", run: () => s.setView("workflow") },
+      { id: "social", icon: "send", label: "Social Studio", keywords: "social réseaux posts publications studio", run: () => s.setView("social") },
+      { id: "design", icon: "layers", label: t("design.home.title"), keywords: "design studio maquette graphisme", run: () => s.setView("design") },
+      { id: "developer", icon: "terminal", label: t("finStudio.dev"), keywords: "developer développeur code terminal studio", run: () => s.setView("developer") },
+      ...(s.sentinel ? [{ id: "surveillance", icon: "shield" as IconName, label: t("sidebar.surveillance"), keywords: "surveillance monitoring sentinelle incidents", run: () => s.setView("surveillance") }] : []),
+      ...(announcer ? [{ id: "announcements", icon: "send" as IconName, label: t("sidebar.announcements"), keywords: "annonces announcements", run: () => s.setView("announcements") }] : []),
       { id: "sidebar", icon: "sidebar", label: t("palette.cmd.sidebar"), hint: `${modKey}B`, keywords: "sidebar barre latérale", run: () => s.toggleSidebar() },
       { id: "apps", icon: "plug", label: t("palette.cmd.apps"), keywords: "apps connectors connecter applis", run: () => s.openModal({ kind: "connectors" }) },
     ];
@@ -77,13 +84,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       list.push({ id: "bot-settings", icon: "edit", label: t("palette.cmd.botSettings", { name: current.name }), keywords: "bot settings réglages du bot", run: () => s.openBotSettings(current.id) });
     }
     return list;
-  }, [t, theme, current, computer?.browser]);
+  }, [t, theme, current, computer?.browser, announcer]);
 
-  const matched = useMemo(() => (lower ? commands.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(lower)) : commands), [commands, lower]);
-  const workMatches = useWorkMatches(lower);
+  const matched = useMemo(() => (lower ? commands.filter((c) => matchesNavigation(`${c.label} ${c.keywords}`, lower)) : commands), [commands, lower]);
   const botResults = useMemo(() => {
     const all = sortedBots(bots).sort((a, b) => Number(b.primary) - Number(a.primary) || Number(b.pinned) - Number(a.pinned));
-    return lower ? all.filter((b) => `${b.name} ${b.label} ${b.description}`.toLowerCase().includes(lower)) : all.filter((b) => !b.listHidden).slice(0, 8);
+    return lower ? all.filter((b) => matchesNavigation(`${b.name} ${b.label} ${b.description}`, lower)) : all.filter((b) => !b.listHidden).slice(0, 8);
   }, [bots, lower]);
 
   // Messages: asked 250 ms after the last keystroke; only the latest answer is kept.
@@ -108,7 +114,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const items: Item[] = [
     ...(findHere ? [{ kind: "command", command: findHere } as Item] : []),
     ...(lower ? botResults.map((bot) => ({ kind: "bot", bot }) as Item) : []),
-    ...workMatches,
     ...matched.map((command) => ({ kind: "command", command }) as Item),
     ...(lower ? [] : botResults.map((bot) => ({ kind: "bot", bot }) as Item)),
     ...(extra?.routines ?? []).map((routine) => ({ kind: "routine", routine }) as Item),
@@ -116,8 +121,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     ...hits.map((hit) => ({ kind: "hit", hit }) as Item),
   ];
 
+  const activeIndex = navigationIndex(index, items.length);
   useEffect(() => setIndex(0), [q]);
-  useEffect(() => { list.current?.querySelector(".is-highlight")?.scrollIntoView({ block: "nearest" }); }, [index]);
+  useEffect(() => setIndex(i => navigationIndex(i, items.length)), [items.length]);
+  useEffect(() => { list.current?.querySelector(".is-highlight")?.scrollIntoView({ block: "nearest" }); }, [activeIndex]);
 
   const activate = (item: Item | undefined) => {
     if (!item) return;
@@ -125,7 +132,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     onClose();
     if (item.kind === "bot") s.selectBot(item.bot.id);
     else if (item.kind === "command") Promise.resolve().then(() => item.command.run()).catch((e: unknown) => s.showToast(errText(e)));
-    else if (item.kind === "mission" || item.kind === "creation") activateWork(item);
     else if (item.kind === "routine") { s.selectBot(item.routine.botId); s.openBotSettings(item.routine.botId, "routines"); }
     else if (item.kind === "file") { s.selectBot(item.file.botId); s.toggleDetails(true); s.showToast(t("palette.fileAt", { path: item.file.path })); }
     else {
@@ -138,7 +144,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const optionId = (i: number) => `palette-opt-${i}`;
   let groupShown = "";
-  const groupOf = (it: Item) => (it.kind === "mission" ? "missions" : it.kind === "creation" ? "creations" : it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : it.kind === "routine" ? "routines" : it.kind === "file" ? "files" : "commands");
+  const groupOf = (it: Item) => (it.kind === "hit" ? "messages" : it.kind === "bot" ? "bots" : it.kind === "routine" ? "routines" : it.kind === "file" ? "files" : "commands");
 
   return (
     <Modal title={t("palette.title")} onClose={onClose} size="md" hideTitle className="search-modal palette">
@@ -153,13 +159,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           role="combobox"
           aria-expanded="true"
           aria-controls="palette-results"
-          aria-activedescendant={items.length ? optionId(index) : undefined}
+          aria-activedescendant={items.length ? optionId(activeIndex) : undefined}
           aria-autocomplete="list"
           autoFocus
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => Math.min(i + 1, items.length - 1)); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)); }
-            else if (e.key === "Enter") { e.preventDefault(); activate(items[index]); }
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); setIndex((i) => navigationIndex(i + 1, items.length)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setIndex((i) => navigationIndex(i - 1, items.length)); }
+            else if (e.key === "Enter") { e.preventDefault(); activate(items[activeIndex]); }
           }}
         />
         <kbd>Esc</kbd>
@@ -169,7 +176,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           const group = groupOf(it);
           const heading = group !== groupShown ? group : null;
           groupShown = group;
-          const cls = `search-row ${i === index ? "is-highlight" : ""} ${it.kind === "hit" ? "is-hit" : ""}`;
+          const cls = `search-row ${i === activeIndex ? "is-highlight" : ""} ${it.kind === "hit" ? "is-hit" : ""}`;
           let inner: ReactNode;
           if (it.kind === "command") {
             inner = (
@@ -190,8 +197,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 </span>
               </>
             );
-          } else if (it.kind === "mission" || it.kind === "creation") {
-            inner = <WorkRow item={it} />;
           } else if (it.kind === "routine" || it.kind === "file") {
             const name = it.kind === "routine" ? it.routine.name : it.file.path;
             const owner = it.kind === "routine" ? it.routine.botName : it.file.botName;
@@ -224,7 +229,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           return (
             <li key={`${it.kind}:${i}`} role="presentation">
               {heading && <div className="search-group" role="presentation">{t(`palette.group.${heading}`)}</div>}
-              <div id={optionId(i)} role="option" aria-selected={i === index} className={cls} onMouseMove={(e) => { if (e.movementX || e.movementY) setIndex(i); }} onClick={() => activate(it)}>
+              <div id={optionId(i)} role="option" aria-selected={i === activeIndex} className={cls} onMouseMove={(e) => { if (e.movementX || e.movementY) setIndex(i); }} onClick={() => activate(it)}>
                 {inner}
               </div>
             </li>

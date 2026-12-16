@@ -1,0 +1,33 @@
+/* V1-040 / V1-045 « Ce que le bot sait de moi » (components/AboutMe.tsx): tokens only (tokens.css). */
+.about-me { gap: 10px; }
+.about-me .section-head h3 { display: inline-flex; align-items: center; gap: 6px; }
+.about-me-count { font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-3); padding: 1px 8px; border-radius: 999px; background: var(--surface-2); }
+.about-me-intro { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.about-me-note { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.4; color: var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; }
+.about-me-note svg { flex: none; margin-top: 2px; }
+.about-me-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.about-me-item { display: flex; align-items: flex-start; gap: 6px; padding: 8px 6px 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 60%, transparent); transition: border-color 0.15s ease; }
+.about-me-item:hover { border-color: var(--border-strong); }
+.about-me-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.about-me-source { font-size: 11px; color: var(--text-3); letter-spacing: 0.01em; }
+.about-me-actions { display: flex; gap: 0; flex: none; opacity: 0.75; transition: opacity 0.15s ease; }
+.about-me-item:hover .about-me-actions, .about-me-item:focus-within .about-me-actions { opacity: 1; }
+.about-me-edit { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.about-me-edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.about-me-empty { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--text-2); background: var(--brand-soft); border-radius: 12px; padding: 10px 12px; }
+.about-me-empty svg { flex: none; margin-top: 2px; color: var(--brand); }
+.about-me-add { display: flex; gap: 6px; align-items: center; }
+.about-me-add .input { flex: 1; min-width: 0; }
+.about-me-add .btn { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.about-me-clear { display: flex; justify-content: flex-end; }
+.about-me-also { border-radius: 12px; background: var(--surface-2); padding: 10px 12px; }
+.about-me-also h4 { font-size: 12px; font-weight: 650; color: var(--text-2); margin: 0 0 6px; }
+.about-me-also ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.about-me-also li { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--text-2); }
+.about-me-also li svg { flex: none; margin-top: 2px; color: var(--text-3); }
+.about-me-privacy { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--text-3); }
+.about-me-privacy svg { flex: none; margin-top: 2px; }
+.member-prefs-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.member-prefs-list li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 8px; border-radius: 10px; }
+.member-prefs-list li:hover { background: var(--hover); }
+.member-prefs-name { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

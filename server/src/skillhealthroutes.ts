@@ -4,7 +4,8 @@ import type { Locale } from "./shared.js";
 import { CatalogError, teamCatalog, updateFromSource } from "./skillcatalog.js";
 import { healthReport, nearDuplicates, skillMeta, skillVersions } from "./skillhealth.js";
 import type { BenchResult, SkillScope } from "./skillhealthtypes.js";
-import { libraryEntries } from "./skillslibrary.js";
+import { libraryEntries, libraryFor } from "./skillslibrary.js";
+import { githubImportAllowed } from "./skillsgithub.js";
 import { audit, bots, sections, skills, skillText, type UserRecord } from "./store.js";
 import { capHolds } from "./usagecaps.js";
 
@@ -14,6 +15,7 @@ import { capHolds } from "./usagecaps.js";
  * skills and bots only (skills.owned / bots.owned).
  *   GET    /skills/health                          every skill with its health, and the curator's suggestions
  *   PATCH  /skills/:id/meta                        { pinned?, locked?, onlyOnRequest?, alwaysFull?, scope?, state? }
+ *   GET    /skills/:id/users                       the other bots that can follow it (shown before deleting it, OBT-167)
  *   GET    /skills/:id/versions                    older texts kept (10 at most)
  *   POST   /skills/:id/versions/:vid/restore       puts one back (the replaced text is kept in turn)
  *   POST   /skills/:id/update                      takes the newer text of its source (library or catalogue)
@@ -104,6 +106,12 @@ export function registerSkillHealthRoutes(api: Hono<any>) {
     if (b.state === "archived" || b.state === "active") { skillMeta.setState(s.id, b.state, "owner"); audit(user.id, "account", `Skill ${b.state === "archived" ? "archived" : "brought back"}: ${s.name}`, s.botId); }
     return c.json({ report: healthReport(user.id) });
   }));
+  // OBT-167: deleting a skill names the bots that lose it: the teammates a shared skill reaches (its own bot aside).
+  api.get("/skills/:id/users", handle((c, user) => {
+    const s = own(user, c.req.param("id")!);
+    const users = !s.shared || s.draft ? [] : bots.list(user.id, true).filter((b) => b.kind === "agent" && b.id !== s.botId && skills.refs(b.id).some((k) => k.id === s.id));
+    return c.json({ bots: users.map((b) => ({ id: b.id, name: b.name })) });
+  }));
   api.get("/skills/:id/versions", handle((c, user) => c.json({ versions: skillVersions.list(own(user, c.req.param("id")!).id) })));
   api.post("/skills/:id/versions/:vid/restore", handle((c, user) => {
     const s = own(user, c.req.param("id")!);
@@ -123,6 +131,8 @@ export function registerSkillHealthRoutes(api: Hono<any>) {
     return c.json({ result: await bench(String(b.botId ?? ""), user.id, (e.title[user.locale] ?? e.title.en), skillText({ description: t.description, body: t.body }), b) });
   }));
   api.get("/skills-catalog", handle((c, user) => c.json({ catalog: teamCatalog.list(user.id) })));
+  /** Marketplace (unified discovery): the bundled library (localized, per-bot install counts) plus the account's team catalogue. */
+  api.get("/skills/marketplace", handle((c, user) => c.json({ library: libraryFor(user.id, user.locale), catalog: teamCatalog.list(user.id), github: githubImportAllowed(user.id) })));
   api.post("/skills-catalog/:id/add", handle((c, user, b) => c.json({ report: teamCatalog.add(user.id, c.req.param("id")!, typeof b.target === "string" && b.target ? b.target : "all") })));
   api.delete("/skills-catalog/:id", handle((c, user) => { teamCatalog.remove(user.id, c.req.param("id")!); return c.json({ ok: true }); }));
 }

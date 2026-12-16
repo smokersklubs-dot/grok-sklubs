@@ -14,6 +14,7 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 
 const qp = await import("../src/qwen-private.js");
+const { HISTORY_TURNS } = await import("../src/contabo-orchestrator.js");
 const { users } = await import("../src/store.js");
 const { ProviderError } = await import("../src/llm/index.js");
 
@@ -31,7 +32,7 @@ async function fakeOrchestrator(mode: Mode = "ok"): Promise<Fake> {
       for await (const c of req) body += String(c);
       if (mode === "deny" || req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401, { "content-type": "application/json" }).end('{"error":"unauthorized"}'); return; }
       if (req.url === "/v1/capabilities") {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "0.8.1", model: "qwen4-35b-a3b", modes: ["DEEP_THINK", "FAST", "THINK", "WORK"], tools: [], queued: 0, active: 0 }));
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "0.9.9", model: "qwen4-35b-a3b", models: ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"], modes: ["DEEP_THINK", "FAST", "THINK", "WORK"], tools: [], queued: 0, active: 0 }));
         return;
       }
       if (req.method === "POST" && req.url === "/v1/jobs") {
@@ -84,7 +85,10 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(qp.qwenProvider.available(), true);
     const status = await qp.qwenStatus(true);
     assert.equal(status.state, "ready");
-    const choice = await qp.qwenModelChoice(owner.id, "fr");
+    assert.deepEqual(status.models, ["deepseek-9b", "kimi-k3-9b", "qwen4-35b-a3b"]);
+    const choices = await qp.qwenModelChoices(owner.id, "fr");
+    assert.deepEqual(choices.map((c) => c.ref), ["qwenprive:qwen4-35b-a3b", "qwenprive:deepseek-9b", "qwenprive:kimi-k3-9b"]);
+    const choice = choices[0];
     assert.equal(choice?.unavailable, undefined);
     const texts: string[] = [], thoughts: string[] = [];
     let alive = 0;
@@ -109,7 +113,9 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     assert.equal(job.objective, "Salue-moi.");
     assert.equal(job.priority, "interactive");
     assert.equal(job.workspace_id, "grokbot");
-    assert.ok(job.max_tokens >= 64 && job.max_tokens <= 2048);
+    assert.equal(job.model, "qwen4-35b-a3b");
+    assert.equal(res.model, "qwen4-35b-a3b");
+    assert.ok(job.max_tokens >= 64 && job.max_tokens <= 32768);
     assert.match(job.instructions, /^Tu es Grok, un bot de démonstration\./);
     assert.match(job.instructions, /no tools/);
     assert.deepEqual(job.history, [{ role: "user", content: "Je m'appelle Camille." }, { role: "assistant", content: "Enchanté Camille." }]);
@@ -118,20 +124,49 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     await qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "Vite" }] }] });
     assert.equal(o.jobs[1].mode, "FAST");
     assert.equal(o.jobs[1].instructions, undefined);
+    assert.equal(job.subject, undefined, "no account given: never the owner's GPU");
+    // The owner's own turn is marked for the owner's GPU; another account's turn is not.
+    const other = users.create("member-orch@example.com", "Member", "unused", "fr");
+    const quick = (userId: string) => qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], userId, messages: [{ role: "user", content: [{ type: "text", text: "Vite" }] }] });
+    await quick(owner.id);
+    await quick(other.id);
+    assert.equal(o.jobs[2].subject, "owner");
+    assert.equal(o.jobs[3].subject, undefined);
   } finally { stop(o); }
 });
 
-test("the history sent never exceeds what the orchestrator keeps (40 previous turns), still starting with the user", async () => {
+test("the chosen model goes into the job; an unknown id keeps the default", async () => {
+  const o = await fakeOrchestrator();
+  try {
+    via(o.port);
+    const base = { system: "", effort: "low" as const, tools: [], messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "?" }] }] };
+    const chosen = await qp.qwenProvider.runTurn({ ...base, model: "kimi-k3-9b" });
+    assert.equal(chosen.model, "kimi-k3-9b");
+    assert.equal(o.jobs[0].model, "kimi-k3-9b");
+    const fallback = await qp.qwenProvider.runTurn({ ...base, model: "inconnu" });
+    assert.equal(fallback.model, "qwen4-35b-a3b");
+    assert.equal(o.jobs[1].model, "qwen4-35b-a3b");
+  } finally { stop(o); }
+});
+
+test("the history sent never exceeds what the orchestrator keeps (raised limit), still starting with the user", async () => {
   const o = await fakeOrchestrator();
   try {
     via(o.port);
     const messages = Array.from({ length: 61 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: [{ type: "text" as const, text: `t${i}` }] }));
     await qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], messages });
     const h = o.jobs[0].history as { role: string; content: string }[];
-    assert.equal(h.length, 40);
+    assert.equal(h.length, 60, "under the raised limit, the whole history goes through");
     assert.equal(h[0].role, "user");
     assert.equal(h.at(-1)!.role, "assistant");
     assert.equal(o.jobs[0].objective, "t60");
+    // Past the raised limit, the oldest pairs still go first and the turn still starts with the user.
+    const many = Array.from({ length: HISTORY_TURNS + 3 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: [{ type: "text" as const, text: `t${i}` }] }));
+    await qp.qwenProvider.runTurn({ model: "qwen4-35b-a3b", system: "", effort: "low", tools: [], messages: many });
+    const capped = o.jobs[1].history as { role: string; content: string }[];
+    assert.equal(capped.length, HISTORY_TURNS);
+    assert.equal(capped[0].role, "user");
+    assert.equal(o.jobs[1].objective, `t${HISTORY_TURNS + 2}`);
   } finally { stop(o); }
 });
 
@@ -178,3 +213,6 @@ test("invalid orchestrator settings never fall back silently to the direct gatew
     assert.equal((await qp.qwenStatus(true)).state, "invalid");
   } finally { qp._setQwenEnv(null); }
 });
+
+
+test("MA03: background agent inference is sent as background to the same orchestrator",async()=>{const o=await fakeOrchestrator();try{via(o.port);const input={model:"qwen4-35b-a3b",system:"",effort:"low" as const,tools:[],messages:[{role:"user" as const,content:[{type:"text" as const,text:"synthetic task"}]}]};await qp.qwenProvider.runTurn({...input,executionPriority:"background"});await qp.qwenProvider.runTurn({...input,executionPriority:"interactive"});assert.deepEqual(o.jobs.map(j=>j.priority),["background","interactive"]);assert.equal(o.jobs.length,2);}finally{stop(o);}});

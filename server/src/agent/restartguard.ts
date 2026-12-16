@@ -1,3 +1,4 @@
+import { tr } from "../i18n.js";
 import { q } from "../db.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import { pushLater } from "../push.js";
@@ -5,6 +6,7 @@ import { runs } from "../routines.js";
 import { activeTurns, audit, clip, laneDbKey, now, rows, turnKey, users, type BotRecord, type QueuedWork } from "../store.js";
 import { external } from "./authorize.js";
 import { gt } from "./guardtext.js";
+import { forgetPagesFor } from "./navigation.js";
 import type { Turn } from "./loop.js";
 import type { Trigger } from "./turn-request.js";
 
@@ -68,6 +70,7 @@ export const RESTART_CHECK_TEXT = "Your last turn was cut off by a server restar
 export function holdAfterRestart(bot: BotRecord | null | undefined, botId: string, row: QueuedWork | undefined): boolean {
   const marks = unprotectedOf(botId);
   const [id, t] = botId.split("~");
+  if (marks.length) forgetPagesFor(botId); // held for the owner: its navigation is not resumed on its own (navigation.ts)
   if (t === undefined) q.run("DELETE FROM turn_unprotected WHERE bot_id = ?", id); else q.run("DELETE FROM turn_unprotected WHERE bot_id = ? AND thread = ?", id, Number(t) || 0);
   if (!marks.length || !bot || bot.kind !== "agent") return false;
   // The action cut off in the middle if there is one, else the last one this turn had done.
@@ -115,3 +118,19 @@ export async function gracefulStop(timeoutMs = Number(process.env.GRACEFUL_STOP_
 
 /** Tests only: back to normal. */
 export function resetGracefulStop() { stopping = false; parked.clear(); }
+
+// A process can die between showing a step and saving its outcome. Close only
+// the old live indicator in that lane. This is not a tool result or a retry.
+export function closeInterruptedSteps(bot: BotRecord, lane: string, thread: number) {
+  const marker = q.get<{started_at:number}>(lane.includes("~")
+    ? "SELECT started_at FROM lane_active_turns WHERE lane=?"
+    : "SELECT started_at FROM active_turns WHERE bot_id=?", lane);
+  if (!marker) return;
+  const open = q.all<{seq:number}>(`SELECT seq FROM rows WHERE bot_id=? AND generation=? AND thread=? AND kind='step'
+    AND created_at>=? AND json_extract(body,'$.status')='running'`, bot.id, bot.generation, thread, marker.started_at);
+  for (const {seq} of open) {
+    const body = rows.get(bot.id, bot.generation, seq)?.body;
+    if (body?.kind === "step" && body.status === "running")
+      rows.rewrite(bot, bot.generation, seq, {...body, status:"error", summary:tr(users.localeOf(bot.userId), "did not finish")});
+  }
+}

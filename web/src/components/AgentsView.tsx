@@ -5,11 +5,12 @@ import { useCapabilities } from "../lib/capabilities";
 import type { Capability } from "../../../server/src/clientshared/capabilities";
 import type { CommandState } from "../types";
 import { useCommand } from "./CommandView";
-import { capabilityName, CapabilityRow } from "./Capability";
+import { CapabilityRow } from "./Capability";
+import { useServerData } from "../lib/useServerData";
 import { TeamCard } from "./TeamCards";
 import { AgentProfile } from "./AgentProfile";
 import { useWorkRoute } from "../lib/workRoute";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { Empty, ErrorNote, Loading, Menu, MenuItem, useTick } from "./ui";
 import { XCard, XHeader, XPage, XStat } from "./XField";
 
@@ -24,7 +25,7 @@ import { XCard, XHeader, XPage, XStat } from "./XField";
  */
 export function AgentsView() {
   const agent = useWorkRoute((w) => w.agent);
-  return agent ? <AgentProfile id={agent} /> : <AgentsList />;
+  return agent ? <AgentProfile key={agent} id={agent} /> : <AgentsList />;
 }
 
 function AgentsList() {
@@ -39,14 +40,12 @@ function AgentsList() {
   const teamCaps = (["models", "computer", "voice"] as const).map((id) => caps.byId(id)).filter((c): c is Capability => !!c);
   const add = (run: () => void) => { setAddOpen(false); run(); };
   const n = (s: CommandState) => team.filter((c) => c.state === s).length;
-  // What the team can use: every capability available to at least one agent (lot D, GET /api/capabilities `agents`).
-  const usable = new Map<string, { cap: Capability; agents: number }>();
-  for (const a of caps.agents) for (const c of a.capabilities) {
-    if (c.state !== "available" || c.id.startsWith("channel:")) continue;
-    const u = usable.get(c.id);
-    if (u) u.agents++; else usable.set(c.id, { cap: c, agents: 1 });
-  }
-  const skills = [...usable.values()].sort((a, b) => b.agents - a.agents);
+  // Unknown counts (offline, an error) show « — »; the skills are the ones installed for at least one agent (GET /api/skills-library).
+  const online = useStore((st) => st.online);
+  const known = online && !!cards && !error;
+  const library = useServerData("/skills-library", parseInstalledSkills, ["roster"]);
+  const skills = online && !library.error ? library.data : null;
+  const openSkills = () => useStore.getState().openAppSettings("skills");
   return (
     <XPage className="agents-view" labelledBy="agents-title">
       <XHeader titleId="agents-title" title={t("dest.agents")} badge={t("xf.agents.badge")} lead={cards ? `${tn("agents.lead", cards.length)} · ${t("xf.agents.leadMore")}` : undefined} actions={
@@ -70,22 +69,24 @@ function AgentsList() {
         {cards && !cards.length && <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
         {team.length > 0 && (
           <div className="xf-stats xf-agent-stats" role="list">
-            <div role="listitem"><XStat compact index={0} layout="value-first" icon="users" tone="violet" label={t("xf.agents.active")} value={team.length} /></div>
-            <div role="listitem"><XStat compact index={1} layout="value-first" icon="bolt" tone="violet" label={t("command.state.working")} value={n("working") + n("waiting")} /></div>
-            <div role="listitem"><XStat compact index={2} layout="value-first" icon="pause" tone="sun" label={t("command.state.paused")} value={n("paused")} /></div>
-            <div role="listitem"><XStat compact index={3} layout="value-first" icon="moon" tone="sky" label={t("command.state.idle")} value={n("idle")} /></div>
-            <div role="listitem"><XStat compact index={4} layout="value-first" icon="layers" tone="violet" label={t("xf.agents.skills")} value={skills.length} /></div>
+            <div role="listitem"><XStat compact index={0} layout="value-first" icon="users" tone="violet" label={t("xf.agents.active")} value={known ? team.length : null} /></div>
+            <div role="listitem"><XStat compact index={1} layout="value-first" icon="bolt" tone="violet" label={t("command.state.working")} value={known ? n("working") + n("waiting") : null} /></div>
+            <div role="listitem"><XStat compact index={2} layout="value-first" icon="pause" tone="sun" label={t("command.state.paused")} value={known ? n("paused") : null} /></div>
+            <div role="listitem"><XStat compact index={3} layout="value-first" icon="moon" tone="sky" label={t("command.state.idle")} value={known ? n("idle") : null} /></div>
+            <div role="listitem"><XStat compact index={4} layout="value-first" icon="layers" tone="violet" label={t("xf.agents.skills")} value={skills ? skills.length : null} onClick={openSkills} /></div>
           </div>
         )}
         {team.length > 0 && <div className="team-grid xf-agent-grid">{team.map((c, i) => <TeamCard key={c.botId} card={c} now={now} index={i} caps={caps.agents.find((a) => a.botId === c.botId)?.capabilities} />)}</div>}
-        {skills.length > 0 && (
+        {team.length > 0 && (
           <XCard id="team-skills" icon="layers" title={t("xf.agents.teamSkills")} sub={t("xf.agents.teamSkillsLead")} index={14}
-            extra={<button type="button" className="btn xf-btn-soft" onClick={() => openModal({ kind: "catalogue", tab: "skills" })}><Icon name="settings" size={16} />{t("xf.agents.manageSkills")}</button>}>
-            <ul className="xf-skill-strip">
-              {skills.slice(0, 6).map((s) => (
-                <li key={s.cap.id}><Icon name={SKILL_ICON[s.cap.id] ?? "bolt"} size={22} /><span><b>{capabilityName(s.cap, t)}</b><span className="muted">{tn("xf.agents", s.agents)}</span></span></li>
-              ))}
-            </ul>
+            extra={<button type="button" className="btn xf-btn-soft" onClick={openSkills}><Icon name="settings" size={16} />{t("xf.agents.manageSkills")}</button>}>
+            {skills === null ? <p className="muted small">{t("ownerUI.unknown")}</p> : skills.length === 0 ? <p className="muted small">—</p> : (
+              <ul className="xf-skill-strip">
+                {skills.slice(0, 6).map((s) => (
+                  <li key={s.id}><button type="button" className="xf-skill-btn" onClick={openSkills}><Icon name="book" size={22} /><span><b>{s.title}</b><span className="muted">{tn("xf.agents", s.addedTo)}</span></span></button></li>
+                ))}
+              </ul>
+            )}
           </XCard>
         )}
         {teamCaps.length > 0 && (
@@ -98,4 +99,13 @@ function AgentsList() {
   );
 }
 
-const SKILL_ICON: Record<string, IconName> = { models: "brain", computer: "monitor", voice: "mic", images: "image", video: "film", web: "globe", search: "search", email: "mail", files: "folder", memory: "brain", browser: "globe", phone: "phone" };
+/** The installed skills (GET /api/skills-library), only those added to at least one agent; null when the answer is not as expected. */
+function parseInstalledSkills(raw: unknown): { id: string; title: string; addedTo: number }[] | null {
+  if (!raw || typeof raw !== "object" || !("skills" in raw) || !Array.isArray(raw.skills)) return null;
+  const result: { id: string; title: string; addedTo: number }[] = [];
+  for (const x of raw.skills) {
+    if (!x || typeof x.id !== "string" || typeof x.title !== "string" || !Number.isInteger(x.addedTo) || x.addedTo < 0) return null;
+    if (x.addedTo > 0) result.push({ id: x.id, title: x.title, addedTo: x.addedTo });
+  }
+  return result;
+}

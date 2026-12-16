@@ -6,8 +6,13 @@ import { useStore } from "../store";
 import type { Card } from "../types";
 import { CardKeyHint, useCardKeys } from "./CardKeys";
 import { Icon } from "./Icon";
+import { BotAvatar } from "./Avatar";
+import { relTime } from "../lib/format";
 import { CardCountdown } from "./TurnCards";
-import { IconButton } from "./ui";
+import { DestinationHeader } from "./DestinationNav";
+import { OwnerKpis, OwnerPanel } from "./OwnerOverview";
+import { HomeTabs } from "./HomeView";
+import "./OwnerPages.css";
 
 /**
  * « À valider » (backlog A-FAIRE L139; server inboxroutes.ts): every card that waits for you, across all your bots, newest
@@ -25,11 +30,11 @@ type Tab = "all" | "approval" | "question" | "other";
  * One poll for every place that shows the list or its count (sidebar row, chat header on a phone, the list itself):
  * every 20 s, when the window comes back, and after each answer.
  */
-let shared: { items: InboxEntry[] | null; error: string | null } = { items: null, error: null };
+let shared: { items: Item[] | null; error: string | null } = { items: null, error: null };
 const listeners = new Set<() => void>();
 let timer: number | null = null;
 async function refresh() {
-  try { shared = { items: (await api<{ items: InboxEntry[] }>("GET", "/inbox")).items, error: null }; } catch (e) { shared = { ...shared, error: errText(e) }; }
+  try { shared = { items: (await api<{ items: Item[] }>("GET", "/inbox")).items, error: null }; } catch (e) { shared = { ...shared, error: errText(e) }; }
   for (const l of listeners) l();
 }
 const onFocus = () => void refresh();
@@ -67,7 +72,7 @@ export function InboxNavRow({ collapsed }: { collapsed: boolean }) {
   const { items } = useInbox();
   const n = items?.length ?? 0;
   return (
-    <button type="button" className={`nav-row ${view === "inbox" ? "is-active" : ""}`} onClick={() => setView(view === "inbox" ? "chat" : "inbox")} aria-pressed={view === "inbox"}
+    <button type="button" className={`nav-row ${view === "inbox" ? "is-active" : ""}`} onClick={() => setView("inbox")} aria-pressed={view === "inbox"}
       title={collapsed ? t("inbox.title") : undefined} aria-label={collapsed ? `${t("inbox.title")}${n ? `, ${t("inbox.waiting", { n })}` : ""}` : undefined}>
       <span className="nav-row-icon"><Icon name="bell" size={19} />{collapsed && n > 0 && <span className="dot dot-attention" />}</span>
       {!collapsed && <span className="nav-row-label">{t("inbox.title")}</span>}
@@ -95,6 +100,7 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const c = i.card;
+  const bot = useStore((s) => s.bots[i.botId]);
   const approval = waitingApproval(c);
   // An editable draft or an action that cannot be undone is answered in the chat, where the whole card shows.
   const quick = !!approval && !(c.type === "approval" && (c.draft || c.irreversible)) && !approval.irreversible;
@@ -106,41 +112,41 @@ function InboxItem({ i, onDone }: { i: Item; onDone: () => Promise<void> }) {
   const decide = (decision: "allow" | "deny") => approval && send(() => api("POST", `/approvals/${encodeURIComponent(approval.approvalId)}`, { decision }));
   const answer = (index: number) => options && send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/answer`, { answer: options[index] }));
   const skip = () => send(() => api("POST", `/bots/${enc(i.botId)}/cards/${i.seq}/dismiss`));
-  // The exact message, not only its bot (docs/experience P0): the card's row in the chat, or its thread.
-  const open = () => { const s = useStore.getState(); if (i.thread) { s.jumpTo(i.botId, i.thread); s.openThreadPanel(i.botId, i.thread); } else s.jumpTo(i.botId, i.seq); };
+  const open = () => { const s = useStore.getState(); s.selectBot(i.botId); if (i.thread) s.openThreadPanel(i.botId, i.thread); };
   const keys = useCardKeys(c, { accept: quick ? () => void decide("allow") : undefined, refuse: quick ? () => void decide("deny") : options ? () => void skip() : undefined, option: (n) => void answer(n) }, { disabled: busy || (!quick && !options), label: `${i.botName} · ${inboxTitle(c) || t("inbox.untitled")}` });
+  // Pixel Close V1 (mockups-claude-design/08-decisions.png): the agent at the left, the question and its choices in the
+  // middle, the answers stacked at the right. Same routes and rules as before (drafts and irreversible actions: in the chat).
   return (
-    <li className="inbox-item card" data-inbox-item tabIndex={0} {...keys}>
-      <div className="inbox-item-head">
-        <span className="inbox-bot">{i.botName}</span>
-        <span className="muted">· {t(`inbox.kind.${i.kind}`)} · {new Date(i.createdAt).toLocaleString([], { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}</span>
+    <li className="inbox-item card is-pixel" data-inbox-item tabIndex={0} {...keys}>
+      <span className="inbox-who">{bot ? <BotAvatar bot={bot} size={40} /> : <Icon name="user" size={22} />}<span className="inbox-bot">{i.botName}</span></span>
+      <div className="inbox-body">
+        <p className="card-title inbox-item-title">{inboxTitle(c) || t("inbox.untitled")}</p>
+        <p className="inbox-item-head muted">{t("inbox.asked", { when: relTime(i.createdAt) })} · {t(`inbox.kind.${i.kind}`)}</p>
+        {approval?.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong></span></p>}
+        {c.type === "approval" && <CardCountdown until={c.expiresAt ?? (c.parked ? undefined : c.parksAt)} parks={!c.expiresAt} />}
+        {"expiresAt" in c && c.type !== "approval" && typeof c.expiresAt === "number" && <CardCountdown until={c.expiresAt} />}
+        {options && (
+          <div className="inbox-chips" role="group" aria-label={inboxTitle(c) || t("inbox.untitled")}>
+            {options.map((opt, n) => (
+              <button key={n} type="button" className="inbox-chip" disabled={busy} onClick={() => void answer(n)} aria-keyshortcuts={n < 9 ? String(n + 1) : undefined}>
+                <span className="inbox-chip-dot" aria-hidden="true" />{opt}
+              </button>
+            ))}
+          </div>
+        )}
+        {failed && <p className="card-error" role="alert">{failed}</p>}
       </div>
-      <p className="card-title inbox-item-title">{inboxTitle(c) || t("inbox.untitled")}</p>
-      {approval?.irreversible && <p className="approval-irreversible"><Icon name="alert" size={14} /><span><strong>{t("approval.irreversible")}</strong></span></p>}
-      {c.type === "approval" && <CardCountdown until={c.expiresAt ?? (c.parked ? undefined : c.parksAt)} parks={!c.expiresAt} />}
-      {"expiresAt" in c && c.type !== "approval" && typeof c.expiresAt === "number" && <CardCountdown until={c.expiresAt} />}
-      {options && (
-        <div className="card-options">
-          {options.map((opt, n) => (
-            <button key={n} type="button" className="option" disabled={busy} onClick={() => void answer(n)}>
-              <span className="option-letter">{n + 1}</span><span>{opt}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="card-actions">
-        <button type="button" className="btn btn-small" onClick={open}>{t("inbox.open")}</button>
-        <span className="spacer" />
-        {options && <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void skip()}>{t("question.skip")}</button>}
+      <div className="inbox-side">
         {quick && (
           <>
-            <button type="button" className="btn btn-small btn-ghost" disabled={busy} onClick={() => void decide("deny")} aria-label={t("inbox.deny", { title: inboxTitle(c) })}>{t("approval.deny")}</button>
-            <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void decide("allow")} aria-label={t("inbox.allow", { title: inboxTitle(c) })}>{t("inbox.allowOnce")}</button>
+            <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void decide("allow")} aria-label={t("inbox.allow", { title: inboxTitle(c) })}><Icon name="check" size={14} />{t("inbox.allowShort")}</button>
+            <button type="button" className="btn btn-small" disabled={busy} onClick={() => void decide("deny")} aria-label={t("inbox.deny", { title: inboxTitle(c) })}><Icon name="close" size={14} />{t("approval.deny")}</button>
           </>
         )}
+        {options && <button type="button" className="btn btn-small" disabled={busy} onClick={() => void skip()} aria-label={t("question.skip")}><Icon name="close" size={14} />{t("inbox.skipShort")}</button>}
+        <button type="button" className={"btn btn-small" + (quick || options ? " btn-ghost" : "")} onClick={open}>{t(quick || options ? "inbox.openShort" : "inbox.open")}</button>
       </div>
       {(quick || options) && <CardKeyHint card={c} disabled={busy} />}
-      {failed && <p className="card-error" role="alert">{failed}</p>}
     </li>
   );
 }
@@ -163,25 +169,37 @@ export function InboxView() {
   const list = (items ?? []).filter((i) => tab === "all" || i.kind === tab);
   const count = (k: Tab) => (items ?? []).filter((i) => k === "all" || i.kind === k).length;
   return (
-    <section className="main tasks-view inbox-view" aria-label={t("inbox.title")}>
-      <header className="tasks-head">
-        <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => useStore.getState().setMobileNav(true)} />
-        <h1>{t("inbox.title")}</h1>
-        <div className="segmented" role="group" aria-label={t("inbox.filterLabel")}>
-          {(["all", "approval", "question", "other"] as Tab[]).map((k) => (
-            <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? "is-active" : ""} onClick={() => setTab(k)}>
-              {t(`inbox.tab.${k}`)} <span className="inbox-tab-n">{count(k)}</span>
-            </button>
-          ))}
+    <section className="main dest-page work-view inbox-view" aria-labelledby="inbox-title">
+      <div className="inbox-home-tabs"><HomeTabs current="inbox" menu={false} /></div>
+      <DestinationHeader titleId="inbox-title" title={t("dest.tab.inbox")} badge={t("inbox.title")} lead={t("inbox.lead")} />
+      <div className="dest-body">
+      <OwnerKpis page="decisions" items={[
+        { icon: "hand", label: t("inbox.title"), value: items ? count("all") : null, tone: "warn", onClick: () => setTab("all") },
+        { icon: "check", label: t("inbox.tab.approval"), value: items ? count("approval") : null, tone: "ok", onClick: () => setTab("approval") },
+        { icon: "help", label: t("inbox.tab.question"), value: items ? count("question") : null, tone: "violet", onClick: () => setTab("question") },
+        { icon: "more", label: t("inbox.tab.other"), value: items ? count("other") : null, tone: "neutral", onClick: () => setTab("other") },
+      ]} />
+      <div className="segmented inbox-tabs" role="group" aria-label={t("inbox.filterLabel")}>
+        {(["all", "approval", "question", "other"] as Tab[]).map((k) => (
+          <button key={k} type="button" aria-pressed={tab === k} className={tab === k ? "is-active" : ""} onClick={() => setTab(k)}>
+            {t(`inbox.tab.${k}`)} <span className="inbox-tab-n">{count(k)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="inbox-grid">
+        <div className="inbox-main">
+          {error && <p className="card-error" role="alert">{error}</p>}
+          {items && !list.length && <p className="inbox-empty muted"><Icon name="check" size={16} /> {t("inbox.empty")}</p>}
+          <ul className="inbox-list" onKeyDown={moveFocus}>
+            {list.map((i) => <InboxItem key={`${i.botId}/${i.seq}`} i={i} onDone={load} />)}
+          </ul>
         </div>
-      </header>
-      <div className="tasks-body">
-      <p className="muted inbox-lead">{t("inbox.lead")} <span className="inbox-keys">{t("inbox.keys")}</span></p>
-      {error && <p className="card-error" role="alert">{error}</p>}
-      {items && !list.length && <p className="inbox-empty muted"><Icon name="check" size={16} /> {t("inbox.empty")}</p>}
-      <ul className="inbox-list" onKeyDown={moveFocus}>
-        {list.map((i) => <InboxItem key={`${i.botId}/${i.seq}`} i={i} onDone={load} />)}
-      </ul>
+        <OwnerPanel title={t("inbox.keysTitle")} icon="keyboard" className="inbox-keys-panel"><dl className="inbox-keys-list">
+          <div><dt><kbd>{t("inbox.key.enter")}</kbd></dt><dd>{t("inbox.key.enterDo")}</dd></div>
+          <div><dt><kbd>{t("inbox.key.esc")}</kbd></dt><dd>{t("inbox.key.escDo")}</dd></div>
+          <div><dt><kbd>↑ ↓</kbd></dt><dd>{t("inbox.key.nextDo")}</dd></div>
+        </dl></OwnerPanel>
+      </div>
       </div>
     </section>
   );

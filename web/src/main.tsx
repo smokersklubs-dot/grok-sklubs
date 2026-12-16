@@ -10,11 +10,15 @@ import "./styles/chat.css";
 import "./styles/panels.css";
 import "./styles/today.css";
 import "./styles/signature.css";
+import "./styles/xfield-unified.css";
+import "./styles/adaptive.css";
+import "./styles/phone-bar.css";
+// The finished Pixel Close destination styling ships in every build (App.tsx mounts those screens).
 import "./styles/destinations.css";
-import "./styles/rtl.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";
 import { listenForInstallPrompt } from "./lib/installprompt";
+import { AppMode, appModeToken } from "./components/AppMode";
 
 // L161: the colour theme the owner applied from a bot's proposal (lib/customtheme.ts).
 startCustomTheme();
@@ -42,9 +46,17 @@ if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev
   void import("./dev/promo/PromoFilm").then((m) => m.mountPromo(root));
 } else if (root && import.meta.env.DEV && new URLSearchParams(location.search).get("dev") === "gallery") {
   void import("./dev/Gallery").then((m) => m.mountGallery(root));
+} else if (root && appModeToken(location.search)) {
+  // ART-08: a creation opened alone, as an application (desktop app window or browser tab): components/AppMode.tsx.
+  const token = appModeToken(location.search)!;
+  void Promise.all([localeReady]).then(() => createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary area="app"><AppMode token={token} /></ErrorBoundary>
+    </StrictMode>,
+  ));
 } else if (root) {
   // A language other than French or English is its own file: wait for its texts before the first render (i18n/index.ts).
-  void localeReady.then(() => createRoot(root).render(
+  void Promise.all([localeReady]).then(() => createRoot(root).render(
     <StrictMode>
       <ErrorBoundary area="app"><App /></ErrorBoundary>
     </StrictMode>,

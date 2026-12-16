@@ -1,0 +1,24 @@
+/* Canvix editor (CG01 branché) : overlay par-dessus l'Atelier. Couleurs depuis tokens.css uniquement ;
+   propriétés logiques (l'arabe est en RTL) ; la mise en page se replie en colonne sur téléphone. */
+.canvix-overlay { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--ink) 55%, transparent); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.canvix-panel { background: var(--surface); color: var(--text); border-radius: var(--r-card); box-shadow: var(--shadow-card); width: 100%; max-width: 1120px; max-height: 94vh; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: "head head" "canvas side"; gap: 14px; padding: 18px; }
+.canvix-head { grid-area: head; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.canvix-head h3 { margin: 0; font-family: var(--font-display); font-size: 17px; }
+.canvix-sub { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs-meta); overflow-wrap: anywhere; }
+.canvix-canvas-wrap { grid-area: canvas; background: var(--surface-2); border-radius: var(--r-card); display: flex; align-items: center; justify-content: center; min-height: 280px; padding: 10px; }
+.canvix-canvas-wrap canvas { max-width: 100%; height: auto; display: block; background: var(--bg); touch-action: none; cursor: grab; }
+.canvix-canvas-wrap canvas:active { cursor: grabbing; }
+.canvix-error { color: var(--danger); }
+.canvix-side { grid-area: side; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.canvix-hint { margin: 0; color: var(--text-2); font-size: var(--fs-meta); line-height: 1.45; }
+.canvix-side label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-meta); font-weight: 600; color: var(--text-2); }
+.canvix-side input[type="text"] { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
+.canvix-gen { display: flex; flex-direction: column; gap: 8px; }
+.canvix-side textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-weight: 400; resize: vertical; }
+.canvix-side input[type="range"] { width: 100%; accent-color: var(--ink); }
+.canvix-side input[type="color"] { width: 100%; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.canvix-side input[type="file"] { margin-top: 4px; font-weight: 400; }
+.canvix-row { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 800px) {
+  .canvix-panel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "canvas" "side"; }
+}

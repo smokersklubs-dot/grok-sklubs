@@ -1,8 +1,14 @@
-import type { BotRecord } from "../store.js";
+import { feedback, type BotRecord } from "../store.js";
 import { PLAN_MODE_NOTE, planModeOn } from "./planmode.js";
 import { takeRecap } from "./stoprecap.js";
 import { takeLateAnswers } from "./lateanswer.js";
 import type { Trigger } from "./turn-request.js";
+
+/** The reactions the user left on this bot's messages since its last turn here, as one line for the model. */
+export function feedbackNote(bot: BotRecord, thread: number): string {
+  const notes = feedback.take(bot.id, bot.generation, thread);
+  return notes.length ? `[Feedback since your last turn, for your information only: ${notes.join(" ")}]` : "";
+}
 
 /**
  * The lines put at the top of a new turn's message besides the feedback note (loop.ts, API and subscription turns alike):

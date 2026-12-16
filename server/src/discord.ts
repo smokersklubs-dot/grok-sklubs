@@ -90,7 +90,7 @@ const patch = (botId: string, change: (i: Info) => Info) => channelStore.patch<I
  * (embed.image.url, https://discord.com/developers/docs/resources/message#embed-object-embed-image-structure, at most 10
  * per message). With `botId`, the parts that could not go out are kept with « Renvoyer » (channelresend.ts).
  */
-async function post(token: string, channel: string, text: string, components?: unknown[], replyTo?: string, botId?: string): Promise<string | null> {
+async function post(token: string, channel: string, text: string, components?: unknown[], replyTo?: string, botId?: string, allowed?: { users: string[]; roles: string[] }): Promise<string | null> {
   let last: string | null = null;
   const { text: words, images } = markdownImages(text);
   const parts = splitMessage(words, MAX_TEXT);
@@ -98,7 +98,7 @@ async function post(token: string, channel: string, text: string, components?: u
   for (const [i, part] of parts.entries()) {
     const lastOne = i === parts.length - 1;
     const extra = { ...(components && lastOne ? { components } : {}), ...(images.length && lastOne ? { embeds: images.slice(0, 10).map((im) => ({ ...(im.alt ? { title: im.alt.slice(0, 256) } : {}), image: { url: im.url } })) } : {}), ...(replyTo && i === 0 ? { message_reference: { message_id: replyTo, fail_if_not_exists: false } } : {}) };
-    const m = await rest<{ id?: string }>(token, "POST", `/channels/${encodeURIComponent(channel)}/messages`, { content: part, allowed_mentions: { parse: [] }, ...extra }).catch((err) => { console.error("[discord send]", (err as Error).message); return null; });
+    const m = await rest<{ id?: string }>(token, "POST", `/channels/${encodeURIComponent(channel)}/messages`, { content: part, allowed_mentions: allowed ? { users: allowed.users.slice(0, 100), roles: allowed.roles.slice(0, 100) } : { parse: [] }, ...extra }).catch((err) => { console.error("[discord send]", (err as Error).message); return null; });
     if (!m) { const bot = botId ? bots.byId(botId) : null; if (bot) failedSend(bot, "discord", { chat: channel }, parts.slice(i).join("\n\n")); return last; }
     last = m?.id ?? last;
   }
@@ -404,7 +404,18 @@ export const discord = {
 
 // A group's replies go back to its channel, as an answer to the message that called the bot; a change of trigger
 // reconnects (to ask for message content, or stop asking).
-registerGroupSink("discord", (bot, g) => { const s = load(bot.id); return s ? { text: async (t) => { await post(s.secret.token, g.chatId, t, undefined, lastCall.get(`${bot.id}:${g.chatId}`), bot.id); } } : null; });
+registerGroupSink("discord", (bot, g) => {
+  const s = load(bot.id);
+  if (!s) return null;
+  const key = `${bot.id}:${g.chatId}`;
+  return {
+    text: async (t) => { await post(s.secret.token, g.chatId, t, undefined, lastCall.get(key), bot.id); },
+    // V1-013 (channelhandoff.ts): after a hand-off, another bot of the owner answers the same message; mentions that notify
+    // are listed in allowed_mentions (users / roles, never with parse: https://discord.com/developers/docs/resources/message#allowed-mentions-object).
+    place: lastCall.get(key), follow: (id) => { lastCall.set(key, id); }, handle: s.info.botUserId ? `<@${s.info.botUserId}>` : undefined,
+    mention: async (t, swaps, who) => { const text = swaps.reduce((acc, x) => acc.replace(x.plain, () => x.raw), t); await post(s.secret.token, g.chatId, text, undefined, lastCall.get(key), bot.id, who); },
+  };
+});
 // DS-Bot row 127: « Renvoyer » sends the kept text again to the same channel; throws while Discord refuses.
 registerResender("discord", async (bot, target, text) => {
   const s = load(bot.id);

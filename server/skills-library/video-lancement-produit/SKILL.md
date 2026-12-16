@@ -1,0 +1,22 @@
+---
+name: video-lancement-produit
+description: Create a verified product launch film using the existing private video Studio, approved assets, a storyboard, editable motion and a measured MP4 review.
+---
+# Product launch film
+
+## Establish the facts
+Read the supplied product documentation, approved brand kit and authorized product screens. Record the release/version, actual features, audience, destination, required format, intended duration and one action. Link each material claim to its evidence; omit unverified claims and never invent a product screen, metric or customer testimonial. Use synthetic data for demonstrations when necessary and label it. Keep confidential resources within the authorized project.
+
+## Storyboard before production
+Use five beats when they fit the brief: hook, problem, product interaction, proof of value, and final action. For each shot specify duration, framing, editable title, source media, transition, sound and a receipt test. A 20-second 16:9 film at 1080p and 30 frames per second is a reversible default, not a requirement. Adapt to the requested format and keep the total duration consistent. Use real screenshots for software demonstrations and make interaction legible at the delivery size. Use video_studio_plan and the Studio's existing approval process when available. Record the accepted scenario before any paid generation.
+
+## Reuse first, then generate only what is missing
+Build an asset inventory with stable references, rights, provenance, source version, approval status and intended shot. Prefer supplied media, native text animation, local motion graphics and the existing Studio workflows. Choose an available local generator only if its prerequisites are qualified. Distinguish programmable motion from generated footage. Keep titles in editable composition layers rather than baking words into generated images. Keep the final render and editable source separate.
+
+For any external generation, show the provider, operation, input resources, model, resolution, duration, current quoted credit cost, remaining approved budget and requested transfer scope. Obtain the user's explicit approval for that specific operation before spending credits or transferring proprietary resources. If the exact quote is unavailable or the remaining budget is insufficient, use local media or stop that paid step. Do not retry a charge automatically; reconcile its status first and obtain a fresh approval for another paid attempt. A subscription, connector authorization or approved storyboard is not permission for unlimited generations. Some direct connector calls are outside the Studio payment gate: apply the same approval rule to them, or leave them unused if the rule cannot be enforced. Never expose private credentials. Commercial rights and media provenance must be checked separately.
+
+## Assemble and revise the existing project
+Use video_studio_create for a new project; read its saved version with the existing Studio tools before video_studio_update. Preserve accepted media references, voice takes, soundtrack and unchanged scenes. Use video_workflow to inspect the available native motion and pinned local workflows if needed. HyperFrames is an optional capability only where its existing Studio integration supports the requested layer. Do not assume arbitrary HTML compositions are supported in the current Studio. For revision, identify the requested change, edit only the relevant composition or shot fields, save a new version, and compare the retained resources with the previous version. Regeneration is a separate decision, not a consequence of a timing or text edit.
+
+## Render, inspect and deliver privately
+Use video_studio_render on the saved version for the MP4. Check the actual file with ffprobe: streams, dimensions, frame rate, duration and expected audio. Inspect the opening, middle, ending and all edited transitions; check title legibility, real interface details, cuts, synchronisation, audio and provenance. Record the render version and actual checks, not just planned checks. If rendering is unavailable, state that the delivered artifact is an editable project or storyboard, not a finished video. Deliver the private file and available editable source through the existing library. Publication is a separate approval. Report actual credits spent, reused assets and any remaining blockers; do not claim a provider's promotional estimate is a verified project cost.

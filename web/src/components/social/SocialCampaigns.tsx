@@ -1,6 +1,7 @@
 /** Social Studio — campaigns: a name, a goal, a pastel colour (seen on the calendar), dates, and their posts. */
 import { useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { intlLocale, useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, StatusPill } from "./SocialBits";
@@ -10,6 +11,7 @@ const COLORS = ["lavender", "rose", "mint", "sky", "peach"] as const;
 
 export function SocialCampaigns({ campaigns, posts, onChanged, onOpen }: { campaigns: Campaign[]; posts: Post[]; onChanged: (n: string) => void; onOpen: (p: Post) => void }) {
   const t = useT();
+  const api=useSocialApi();
   const loc = intlLocale();
   const [form, setForm] = useState({ name: "", goal: "", color: "lavender", startsAt: "", endsAt: "" });
   const [error, setError] = useState("");

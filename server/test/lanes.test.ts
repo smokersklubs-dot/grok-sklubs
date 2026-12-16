@@ -264,3 +264,18 @@ test("isolation: each lane sees only its own state; the live state lists the tas
   assert.equal(getLive(bot.id).tasks, undefined);
   assert.ok(usage() - before >= 2, "both lanes' model calls are counted");
 });
+
+
+test("MA03: one parallel delegation queues three independent agents before any finishes", async () => {
+  const leader=await fresh("MA03Lead"), a=await fresh("MA03Alpha"), b=await fresh("MA03Beta"), c=await fresh("MA03Gamma");
+  const {builtinTools}=await import("../src/agent/tools.js"); const {users}=await import("../src/store.js");
+  const bot=bots.byId(leader.id)!;const user=users.byId(bot.userId)!;
+  const tool=builtinTools({owner:bot.userId}).find(x=>x.spec.name==="bot_message")!;
+  try {
+    const result=await tool.run({delegations:[{bot:a.name,message:"hold MAalpha research alpha data"},{bot:b.name,message:"hold MAbeta prepare customer summary"},{bot:c.name,message:"hold MAgamma inspect mail receipts"}]},{bot,user,depth:0,origin:"user",signal:new AbortController().signal});
+    assert.equal(result.isError,false);assert.equal(JSON.parse(String(result.content)).results.filter((r:{state:string})=>r.state==="queued").length,3);
+    await until(()=>["MAalpha","MAbeta","MAgamma"].every(k=>gates.has(k)),"all three independent tasks started");
+    for (const teammate of [a,b,c]) assert.equal(getLive(teammate.id).running,true);
+  } finally {for(const k of ["MAalpha","MAbeta","MAgamma"])release(k);}
+  for(const teammate of [a,b,c,leader])await idle(teammate.id);
+});

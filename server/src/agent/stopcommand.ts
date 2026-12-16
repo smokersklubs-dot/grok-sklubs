@@ -7,6 +7,7 @@ import { stopBatchesOf } from "./batches.js";
 import { laneBusy, rowThread } from "./lanes.js";
 import { discardSteering } from "./steering.js";
 import { teammateLanes } from "./team.js";
+import { cancelTaskPlans } from "../tasktracking.js";
 import { dropWakes } from "./waitlater.js";
 
 /**
@@ -45,7 +46,10 @@ export function dropPendingWork(botId: string): number {
 }
 
 /** Whether anything of this bot runs or waits right now (only then does a typed "stop" mean Stop). */
+const hasReviewTable = () => !!q.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'end_checks'");
+
 export function hasWork(bot: BotRecord): boolean {
+  if (hasReviewTable() && q.get("SELECT 1 FROM end_checks WHERE bot_id = ?", bot.id)) return true;
   if (laneBusy(bot.id) || q.get("SELECT 1 FROM bot_queue WHERE bot_id = ? AND status IN ('pending', 'running')", bot.id)) return true;
   if (bgTasks.forBot(bot.id).some((t) => t.state === "running" || t.state === "waiting")) return true;
   return bots.children(bot.id).some((h) => laneBusy(h.id));
@@ -65,6 +69,11 @@ export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; threa
   // was already delivered) and only adds a line when it stopped more, or when work still waits.
   const interrupt = (key: string) => (opts.dropQueue ? ctl.interrupt(key, new ReportedStop()) : ctl.interrupt(key));
   const r: StopReport = { turns: 0, helpers: 0, tasks: 0, teammates: 0, dropped: 0, waiting: 0 };
+  // Clear the review lease before awaiting any helper; a late reviewer cannot revive a stopped mission.
+  if (hasReviewTable()) {
+    if (opts.thread === undefined || opts.dropQueue) q.run("DELETE FROM end_checks WHERE bot_id = ?", bot.id);
+    else q.run("DELETE FROM end_checks WHERE bot_id = ? AND thread = ?", bot.id, opts.thread);
+  }
   // Teammates first: their lanes are forgotten once the asking turn stops (team.ts).
   for (const l of teammateLanes(bot.id)) if (interrupt(laneKey(l.toId, l.thread))) r.teammates++;
   for (const t of opts.thread === undefined ? ctl.runningThreads(bot.id) : [opts.thread]) if (interrupt(laneKey(bot.id, t))) r.turns++;
@@ -74,7 +83,7 @@ export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; threa
   const pending = q.all<{ id: number; trigger: string }>("SELECT id, trigger FROM bot_queue WHERE bot_id = ? AND status = 'pending' ORDER BY id", bot.id);
   if (opts.dropQueue) {
     for (const row of pending) { cancelled.add(row.id); botQueue.done(row.id); }
-    r.dropped = pending.length + discardSteering(bot.id) + dropWakes(bot.id); // L97: planned "come back later" wakes too
+    r.dropped = pending.length + discardSteering(bot.id) + dropWakes(bot.id) + cancelTaskPlans(bot.id); // L97: planned "come back later" wakes too
   } else r.waiting = opts.thread === undefined ? pending.length : pending.filter((row) => rowThread(row) === opts.thread).length;
   return r;
 }

@@ -1,5 +1,30 @@
-import { htmlToMarkdown, isMarkdown, MARKDOWN_ACCEPT, markdownExtras } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
-import { routeQuestion } from "./delegatedask.js";
+import { recordPage, discoverFrom, explorationAllows } from "./navigation.js";
+import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
+import { describeRoutine, routines, type RoutineInput } from "../routines.js";
+import { accounts as nativeAccounts } from "../native/accounts.js";
+import { appOf } from "../native/vendors.js";
+import { schedule, unschedule, fireRoutine } from "../scheduler.js"; // routines inline (merge #226: tools-routines.ts superseded by main's inline version)
+import { linkTurnObject } from "./missionlinks.js"; // §7 automatic links: a saved file joins the turn's mission
+import { creativeGameProjectTools } from "./creative-game-project-tools.js";
+import { socialAgentTools } from "../social-agent-tools.js";
+import { socialAgentToolsEnabled } from "../social-local-policy.js";
+import { creativeGameProductionTools } from "./creative-game-production-tools.js";
+import { creativeExplorationTools } from "./creative-exploration-tools.js";
+import { creativeThreeTools } from "./creative-three-tools.js";
+import { creativeComputeConversationTools } from "./creative-compute-conversation-tools.js";
+import { hostOf } from "./tool-output-links.js";
+import { creativeScene3DTools } from "./creative-scene3d-tools.js";
+import { creativeDesignStudioTools } from "./creative-design-studio-tools.js";
+import { creativeDesignSystemTools } from "./creative-design-system-tools.js";
+import { creativeDirectorTools } from "./creative-director-tools.js";
+import { creativeMaskTools } from "./creative-mask-tools.js";
+import { creativeInspectionTools } from "./creative-inspection-tools.js";
+import { creativeDirectionTools } from "./creative-direction-tools.js";
+import { creativeGraphicTools } from "./creative-graphic-tools.js";
+import { creativeGameTools } from "./creative-game-tools.js";
+import { creativePlanTools } from "./creative-plan-tools.js";
+import { allowHttp, FORBIDDEN_HEADERS, HEADER_NAME, htmlToMarkdown, isMarkdown, libraryPath, MARKDOWN_ACCEPT, markdownExtras, sameSite, siteHost } from "./webfetchmd.js"; import { codeTools } from "./codebox.js"; // L75 web_fetch in Markdown, llms.txt ; L91 hidden code box
+import { routeQuestion } from "./delegatedask.js"; import { askNamedPerson } from "../teamask.js";
 import { unseal } from "../auth.js";
 import { emit, getLive, setLive } from "../bus.js";
 import { attachmentAt, botPathOf, browserAvailable, computerKind, isInlineImage, lastKnownUrl, readLibraryFile, readsTeamFolder, resolveInWorkspace, runShell, saveFile, screen, shellAvailable, storeBytes, teamEnabledFor, type Shot } from "../computer.js";
@@ -7,13 +32,8 @@ import { noteDiskTrouble } from "../disk.js";
 import { imageTool, videoTools } from "./tools-media.js"; import { imageEditTools } from "./tools-imageedit.js"; import { secondOpinionTools } from "./secondopinion.js"; import { formatInstruction, HELPER_FORMAT_PROP, parseHelperFormat, rememberHelperFormat, rememberQueuedFormat } from "./helperformat.js"; import { imageServiceFor } from "../mediakeys.js"; import { wan2gpTarget } from "../wan2gptarget.js";
 import { connectors, slug } from "../connectors.js";
 import { config } from "../config.js";
-import { isValidTimezone, parseCron } from "../cron.js"; import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
 import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
-import { describeRoutine, routines, type RoutineInput } from "../routines.js"; import { stripeFromTool } from "../stripetrigger.js";
-import { accounts as nativeAccounts } from "../native/accounts.js";
-import { appOf } from "../native/vendors.js";
-import { schedule, unschedule } from "../scheduler.js";
 import { GEM_KINDS, GEMS_PER_DAY, REACTIONS, TAKEOVER_REASONS, type TakeoverReason, type ActivityKind, type Connector, type Gem, type GemKind, type ReactionEmoji, type Row, type ToolGroup, type SkillExtras, SKILL_EXTRA_KEYS } from "../shared.js";
 import { q } from "../db.js";
 import { searchConfigured, searchWeb } from "../search.js"; import { cleanDay, setMarks } from "./memorymarks.js"; import { roomMemoryTools } from "./roommemory.js";
@@ -29,9 +49,9 @@ import { DRIVING, releaseControl, takeoverTimeoutMs, userDriving, waitForUser } 
 import { pushLater } from "../push.js";
 import { generatePassword, parseTotp, totpNow } from "../totp.js";
 import { seal } from "../auth.js";
-import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js";
+import { askAndWait, createRoom, deliverBotMessage, dispatchToRoom, MAX_HELPERS, MAX_HOPS, startHelper, waitsOn } from "./team.js"; import { privateMessageGate } from "./privatebots.js"; import { delegateParallel } from "./parallel-delegation-runtime.js"; import { missionBoardTools } from "./mission-board-tools.js"; import { missionSupervisorTools } from "./mission-supervisor-tools.js";
 import { addressesNoBot, BREAKER_LINE, dmChannel, postBudget, roomChannel, type Verdict } from "./roombudget.js";
-import { myComputerTools } from "./mycomputer.js"; import { myUiTools } from "./myui.js"; import { liveDocTools } from "./livedoctools.js"; import { phoneTools } from "./phonetools.js"; import { phoneUsbTools } from "./phoneusb.js"; import { voiceNoteTools } from "../voice/voicenote.js"; import { reminderCallTools } from "../voice/remindercall.js"; import { appCallTools } from "../voice/appcall.js"; import { telephonyTools } from "../telephony/tools.js"; import { remoteAgentTools } from "./remoteagenttools.js"; // wave 7: L164 L178 L177 L172 L174
+import { myComputerTools } from "./mycomputer.js"; import { myUiTools } from "./myui.js"; import { liveDocTools } from "./livedoctools.js"; import { phoneTools } from "./phonetools.js"; import { phoneUsbTools } from "./phoneusb.js"; import { voiceNoteTools } from "../voice/voicenote.js"; import { reminderCallTools } from "../voice/remindercall.js"; import { remoteAgentTools } from "./remoteagenttools.js"; // wave 7: L164 L178 L177 L172 L174
 import { botTools, profileTools, progressTools, skillImportTools, xSearchAvailable, xTools } from "./tools-team.js"; import { roomTools } from "./tools-room.js";
 import { bgTasks, publicTask, startTask, stopTask } from "./bgtasks.js"; import { batchTools } from "./batches.js"; import { bgTaskToolSpecs, TaskLimitError } from "./bgtaskspecs.js";
 import { findCode, mailAccounts } from "../native/access.js";
@@ -44,7 +64,7 @@ import { guideIndex, guideTools } from "./guides.js"; import { careTools } from 
 import { anonymise } from "./anonymise.js"; import { evidenceFields, evidenceNote, proposalEvidence } from "../skillevidence.js";
 import { apiTools, scrubSecret } from "../apiconnectors.js";
 import { botMailTools } from "../botmail.js"; import { guardVault } from "../vaultaccess.js"; import { noteLoginTyped } from "../siteregistry.js"; import { contactTools } from "../vaultcontacts.js"; import { pollTools } from "../polls.js"; import { noteHost } from "../netjournal.js"; import { applyBrowserPolicy, netGate } from "../netpolicy.js"; import { offensiveRefusal } from "../offensive.js"; import { decodedText } from "../textdecode.js"; import { afterClick, hostBeforeClick } from "./clickhosts.js";
-import { ruleTools } from "./ruletools.js"; import { factTools } from "./facttools.js";
+import { ruleTools } from "./ruletools.js"; import { factTools } from "./facttools.js"; import { memberPrefTools } from "../memberprefs.js"; import { memberOfThread } from "../memberchats.js"; // V1-040
 import { botNote } from "../skillscan.js"; import { extractSeoTags, seoTagsReport } from "../seotags.js"; import { guideSearchTools } from "./guidesearch.js"; import { contactSheetTools } from "../contactsheet.js"; import { afterSave, saveRefusal, skillFeedbackTools, skillReadOutput, skillSectionParam } from "./skilltools.js";
 import { pageTools } from "./pagetools.js";
 import { pastReportsTool, researchTool } from "../researchroutes.js"; import { scholarTool } from "../researchscholar.js"; import { placeTools, withSiteNotes } from "./memoryplaces.js"; import { myComputerPlusTools } from "./mycomputerplus.js"; import { myWindowTools } from "./mywindows.js"; import { reactArtifactTools } from "./reactartifact-tools.js"; import { portableArchiveTools } from "./portablearchivetools.js";
@@ -53,10 +73,9 @@ import { openmanWorkspace } from "./openman-tool.js";
 import { meetingTranscribe } from "../meetings.js"; import { meetingBotTools } from "../meetingbot/tools.js"; // L177 bot in a meeting
 import { videoRushTool, videoStudioTool, updateVideoStudio } from "../videostudio.js";
 import { studioMp4Tool } from "../studiomp4.js";
-import { workflowTools } from "../workflow-agent-tools.js"; import { studioRhythmTool } from "../studiorhythm.js"; import { socialAgentTools } from "../social-agent-tools.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
+import { studioRhythmTool } from "../studiorhythm.js"; import { studioBotTools, studioLinuxTools } from "../studiobottools.js"; import { studioPlanTools } from "../studioplantools.js"; import { studioCutawaysTool } from "../studiocutawaytool.js"; import { studioReframeTool } from "../studioreframetools.js";
 import { videoWorkflowTool } from "../videoworkflows.js";
-import { findProductionSkill } from "../videoproduction.js";
-import { readLibrarySkill } from "../skillslibrary.js";
+import { readAppMethod } from "./appmethods.js";
 import { githubRead, githubSearch } from "../githubsearch.js";
 import { reachAvailable, reachTools, youtubeBlockedGuide } from "../reach.js";
 import { attemptsText, DEFAULT_MAX_COST_USD, paidConsents, paidGate, runChain, searchChainAvailable, searchProviders, servedLine, transcribeProviders } from "../providers.js";
@@ -67,15 +86,17 @@ import { localTools } from "../localtools.js";
 import { videoPriceEstimate, videoServices } from "../video.js";
 import { writeComputerFile } from "../linux.js";
 import { workspaceOf } from "../computer.js";
-import { JobLimitError, jobLine, jobOutput, jobs, runCommand, stopJob } from "../jobs.js";
-import { officeAvailable, officeTools } from "../office.js";
+import { JobLimitError, runCommand } from "../jobs.js";
+import { jobTools } from "./tools-jobs.js";
+import { codeLookupTools } from "./tools-lsp.js";
+import { officeAvailable, officeTools } from "../office.js"; import { voicePrepAvailable, voicePrepTools } from "../voice/voiceprep.js"; import { videoBreakdownAvailable, videoBreakdownTool } from "../videobreakdown.js";
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
 import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
 import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
-import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { creationTools } from "./creations.js"; import { designTools } from "../design-agent.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
-import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
+import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { taskPlanTools } from "./tools-taskplan.js"; import { routineTools } from "./tools-routines.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { annotationTools } from "./tools-annotations.js"; import { sshTools } from "./tools-sshexec.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
+import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, routineMissionTools } from "../routine-missions.js"; import { missionForCreate, missionTwinResult } from "../routine-mission-create.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
 
 export interface ToolContext {
   bot: BotRecord; user: UserRecord; depth: number; signal: AbortSignal;
@@ -94,6 +115,10 @@ export interface ToolContext {
 }
 export interface ToolOutput {
   content: string | Array<TextBlock | ImageBlock>;
+  /** Optional bounded, untrusted connector data. Not an authorization or persisted workflow result. */
+  structured?: import("../connector-structured-result.js").ConnectorStructuredResult;
+  /** Internal routing metadata, never included in the model's tool result content. */
+  askReceipt?: import("./ask-receipts.js").AskReceiptScope;
   /** One short line shown next to the step in the chat. */
   summary?: string;
   isError?: boolean;
@@ -161,7 +186,12 @@ const screenTools: BuiltinTool[] = [
     activity: "reading", label: "Reading the page", outside: true, parallel: true,
     run: async (_a, c) => {
       const p = await screen.read(c.bot.id, c.user.id);
-      return { content: `${p.title}\n${p.url}${tabLine(p)}\n\n${await spillIfLong(c, p.text, 40_000)}`, summary: clip(p.title || p.url, 80) };
+      if (c.turn && !explorationAllows(c.turn, "browser_open", p.url.split("#")[0]))
+        return { content: "The active tab is not one of the remaining pages.", isError: true };
+      recordPage(c.turn, p.url, p.text);
+      // Exploration request (navigation.ts): the links of the source page come from its real document, once.
+      const followed = await discoverFrom(c.turn, p.url, () => screen.pageLinks(c.bot.id, c.user.id, p.url));
+      return { content: `${p.title}\n${p.url}${tabLine(p)}\n\n${await spillIfLong(c, p.text, 40_000)}${followed}`, summary: clip(p.title || p.url, 80) };
     },
   }),
   tool("screen_click", "Click at a position on the screen. Take a screenshot first so the coordinates are current.",
@@ -200,12 +230,8 @@ function respectDriver(t: BuiltinTool): BuiltinTool {
   return { ...t, run: async (a, c) => (userDriving(c.bot.id) ? { content: DRIVING, isError: true, summary: "the user is driving" } : t.run(a, c)) };
 }
 
-function hostOf(url: unknown): string | undefined {
-  try { return new URL(/^[a-z]+:/i.test(String(url)) ? String(url) : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return undefined; }
-}
-
 /** A command that reads a tool result kept whole on the computer (it may be a web page or an app's answer). */
-export const readsKeptOutput = (command: string) => /\.sklubot\/outputs/.test(command);
+import { readsKeptOutput } from "./tool-output-path.js"; export { readsKeptOutput } from "./tool-output-path.js";
 
 /**
  * A long tool result (over SPILL_CHARS) is kept whole on the bot's computer, ~/.sklubot/outputs/<id>.txt, when that
@@ -238,7 +264,7 @@ const workTools: BuiltinTool[] = [
       catch (err) { const why = exitProblem(err) ?? fetchProblem(err); if (why) return { content: `Could not fetch ${url}: ${why}`, isError: true, summary: "not fetched" }; throw err; }
       const type = res.headers.get("content-type") ?? "";
       if (!/text|json|xml|javascript/.test(type)) return { content: `Fetched ${url} (status ${res.status}) but it is ${type || "binary"} content, not text.`, isError: !res.ok };
-      const body = await decodedText(res); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
+      const body = await decodedText(res); if (res.ok) recordPage(c.turn, res.url || url, body); // « doit marcher »: any charset, broken bytes never fail (textdecode.ts)
       const tags = a.tags === true && /html/.test(type) ? `${seoTagsReport(extractSeoTags(body, res.url || url))}\n\n` : ""; // L117 (seotags.ts)
       return { content: `Status ${res.status}${isMarkdown(type, res.url || url) ? " (the site served Markdown)" : ""}\n\n${extra.prefix}${tags}${await spillIfLong(c, /html/.test(type) ? htmlToMarkdown(body, res.url || url) : body, 40_000)}`, summary: `${res.status} · ${hostOf(url) ?? ""}`, isError: !res.ok };
     },
@@ -282,20 +308,11 @@ const workTools: BuiltinTool[] = [
     activity: "saving", label: "Saving a file", audited: true, detail: (a) => String(a.filename ?? ""),
     run: async (a, c) => {
       const saved = saveFile(c.bot.id, String(a.filename), String(a.content));
+      linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "file", saved, saved);
       return { content: `Saved as ${saved}.`, summary: saved };
     },
   }),
 ];
-
-/** "https://www.Example.com/login" → "example.com". Empty when there is no usable host. */
-function siteHost(site: string): string {
-  const s = site.trim();
-  if (!s) return "";
-  try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
-}
-
-/** Library paths as the bot writes them ("~/files/x", "/root/files/x" or "x") → path inside the library. */
-const libraryPath = (p: string) => p.trim().replace(/^(~|\/root)\/files\//, "").replace(/^\.\//, "");
 
 const shareTools: BuiltinTool[] = [
   tool("file_send", "Show a file from your library to the user in the chat. Pictures appear inline; other files as a download.", obj({ path: str("Path of the file in your library"), caption: str("A line to go with it") }, ["path"]), {
@@ -349,13 +366,6 @@ const reactTools: BuiltinTool[] = [
     },
   }),
 ];
-
-/** A vault item may only go to its own site: the host in front, or one of its subdomains. */
-const sameSite = (here: string, wanted: string) => here === wanted || here.endsWith("." + wanted);
-const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
-/** Headers a bot may not set on a request that carries a secret (they would change where or how it goes). */
-const FORBIDDEN_HEADERS = new Set(["host", "cookie", "content-length", "connection", "transfer-encoding", "proxy-authorization", "te", "upgrade", "keep-alive"]);
-const allowHttp = () => process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
 
 /**
  * Vault tools that do not need a screen. The model never sees a value: secrets are typed by the user into a card
@@ -555,15 +565,15 @@ const knowledgeTools: BuiltinTool[] = [
     activity: "remembering", label: "Searching conversations", group: "memory",
     run: async (a, c) => conversationSearchAnswer(c.user.id, c.bot.id, a), // L73: full-text index, date filter, « messages autour » (convsearch.ts)
   }),
-  tool("skill_read", "Read the full steps of one of your skills, or of a skill a teammate shared. Your prompt lists skill names; read one before following it. A long skill gives its index first: then read the section you need.", obj({ name: str("Name of the skill"), ...skillSectionParam }, ["name"]), {
+  tool("skill_read", "Read a personal or shared skill by name, or a built-in method with sklubot/<id>. To search all built-in methods use name 'sklubot' and query. Read the relevant section of long skills.", obj({ name: str("Name of the skill"), query: str("Keywords to search the Sklubot library"), ...skillSectionParam }, ["name"]), {
     activity: "remembering", label: "Reading a skill", group: "memory",
     run: async (a, c) => {
-      const s = skills.find(c.bot.id, String(a.name));
+      const name = String(a.name).trim();
+      const explicit = name.startsWith("sklubot/") || (name === "sklubot" && a.query !== undefined);
+      const s = !explicit && skills.find(c.bot.id, name);
       if (s) return skillReadOutput(s, a.section, a.file);
-      const id = findProductionSkill(a.name);
-      const entry = id && readLibrarySkill(id, c.user.locale);
-      if (entry && a.file === undefined && a.section === undefined)
-        return { summary: entry.title, content: entry.body };
+      const entry = readAppMethod(name, c.user.locale, a);
+      if (entry) return entry;
       return { content: `You have no skill called "${a.name}", and no teammate shared one by that name.`, isError: true };
     },
   }),
@@ -673,6 +683,7 @@ const memoryTools: BuiltinTool[] = [
   tool("memory_save", "Remember a lasting fact or preference. Write one short, self-contained sentence.", obj({ text: str("The fact to remember"), until: str("Optional: the last day it holds, YYYY-MM-DD, when the user says it is only until a date") }, ["text"]), {
     activity: "remembering", label: "Saving a note",
     run: async (a, c) => {
+      if (c.origin === "member" && memberOfThread(c.bot, c.thread)) return { content: "Not kept: your memory is your owner's and is used for everyone. In this person's private conversation, keep what they want for themselves with member_pref_save.", isError: true, summary: "not kept" }; // V1-040 (memberprefs.ts)
       const text = clip(cleanInvisible(String(a.text)), 500); // L67 invisible characters removed (memorysave.ts)
       if (!text) return { content: "Nothing to remember.", isError: true };
       // Sensitive topics (health, religion, politics…) and anything that looks like a secret are not kept, unless the user
@@ -702,160 +713,28 @@ const memoryTools: BuiltinTool[] = [
   }),
 ];
 
-function announceRoutine(c: ToolContext, text: string) {
-  rows.append(c.bot, { kind: "event", event: "routine", text });
-  emit(c.user.id, { type: "routines", botId: c.bot.id });
-}
 
-function checkSchedule(scheduleExpr: string, tz: string, floor = true): string | null {
-  try { parseCron(scheduleExpr); } catch (e) { return `Invalid schedule: ${(e as Error).message}.`; } if (floor && belowFloor(scheduleExpr)) return floorRefusalForBot(scheduleExpr); // L143 (routinefloor.ts)
-  return isValidTimezone(tz) ? null : `Unknown timezone "${tz}". Use an IANA name such as Europe/Paris.`;
-}
-
-const routineTools: BuiltinTool[] = [
-  tool("routine_create",
-    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'stripe' runs on a Stripe event (stripe_event: payment succeeded, subscription_canceled, invoice_failed; min_amount and currency for 'only above X', e.g. 'if a customer pays more than 1,000 €' → payment, 1000, eur), 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event.",
-    obj({
-      name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself, in the user's language"),
-      kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar", "stripe"] },
-      stripe_event: { type: "string", enum: ["payment", "subscription_canceled", "invoice_failed"] }, min_amount: { type: "number", description: "For stripe: smallest amount that wakes you, in currency units (1000 = 1,000 €)" }, currency: str("For stripe: three-letter currency of min_amount, default eur"),
-      account: str("For email, slack and calendar: the account's exact name, e.g. \"Gmail — perso\""),
-      query: str("For email: which emails (Gmail search syntax; for Outlook words, from: and subject:). Empty: every new email in the inbox"),
-      channel: str("For slack: #channel or channel id, or @dm"),
-      mentions_only: { type: "boolean", description: "For slack: only messages that mention the app" },
-      lead_minutes: int("For calendar: minutes before the event (1 to 1440, default 10)"),
-      watch_url: str("For watch: a web address to check regularly; the routine runs when its content changes"),
-      watch_file: str("For watch: instead of a web address, a file in your library to check"),
-      watch_folder: str("For watch: instead of a web address or a file, a folder of your library (e.g. uploads/). The routine runs when new files arrive there (or a file is replaced), and the run gets their names"),
-      every_minutes: int("For watch: minutes between checks (15 to 1440, default 30). For email, slack and calendar: 2 to 1440, default 5"),
-      schedule: str("For cron: five fields — minute hour day-of-month month day-of-week, e.g. '0 9 * * 1-5'"),
-      only_if_new: { type: "array", items: { type: "string" }, description: "For cron routines that wait for something new (a reply, a new email, a page change): the mail accounts (exact names) or web addresses to check first. When nothing changed since the last run, the run is skipped without calling the model. Not for reminders or summaries, which must run every time." },
-      run_at: str("For once: ISO 8601 date and time with offset, e.g. 2030-01-31T09:00:00+01:00"),
-      timezone: str("IANA timezone for cron schedules, e.g. Europe/Paris. Ask the user if you do not know it."),
-    }, ["name", "prompt", "kind"]), {
-    activity: "planning", label: "Setting up a routine", audited: true,
-    run: async (a, c) => {
-      // A routine cannot create routines (spec 07 A7): only work the user started can set one up.
-      if (c.origin === "routine") return { content: "A routine cannot create other routines. Tell the user what you would set up, and let them ask for it.", isError: true };
-      const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar" | "stripe";
-      if (kind === "stripe") return stripeFromTool(a, c.bot.id); // « Paiement Stripe » (stripetrigger.ts): a signed webhook with its preset
-      if (kind === "email" || kind === "slack" || kind === "calendar") {
-        const all = nativeAccounts.list(c.user.id);
-        const acc = all.find((x) => x.name.toLowerCase() === String(a.account ?? "").trim().toLowerCase());
-        const fits = all.filter((x) => appOf(x.app)?.triggers.includes(kind)).map((x) => x.name);
-        if (!acc || !appOf(acc.app)!.triggers.includes(kind)) return { content: `Name the account exactly: one of ${fits.join(", ") || "(none connected — ask the user to connect one in Settings → Apps)"}.`, isError: true };
-        if (kind === "slack" && !String(a.channel ?? "").trim()) return { content: "A slack routine needs channel (#name, id or @dm).", isError: true };
-        const r = routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, native: { accountId: acc.id, query: String(a.query ?? "").trim(), channel: String(a.channel ?? "").trim(), mentionsOnly: !!a.mentions_only, leadMin: Math.min(1440, Math.max(1, Number(a.lead_minutes) || 10)), everyMin: Math.min(1440, Math.max(2, Number(a.every_minutes) || 5)) } });
-        schedule(r.id);
-        announceRoutine(c, tr(c.user.locale, "Routine created: {name} — {when}", { name: r.name, when: describeRoutine(r, c.user.locale) }));
-        return { content: JSON.stringify({ id: r.id, when: describeRoutine(r) }), summary: r.name };
-      }
-      let watch: { kind: string; target: string; everyMin: number } | undefined;
-      const tz = a.timezone ? String(a.timezone) : "UTC";
-      let runAt: number | null = null;
-      if (kind === "cron") {
-        const problem = checkSchedule(String(a.schedule ?? ""), tz);
-        if (problem) return { content: problem, isError: true };
-      } else if (kind === "once") {
-        runAt = Date.parse(String(a.run_at ?? ""));
-        if (!Number.isFinite(runAt) || runAt <= Date.now()) return { content: "run_at must be a valid date and time in the future.", isError: true };
-      } else if (kind === "watch") {
-        const everyMin = Math.min(1440, Math.max(ROUTINE_FLOOR_MIN, Number(a.every_minutes) || 30)); // L143 floor
-        if (a.watch_url) {
-          if (!/^https?:\/\//i.test(String(a.watch_url))) return { content: "watch_url must be an http(s) address.", isError: true };
-          watch = { kind: "url", target: String(a.watch_url), everyMin };
-        } else if (a.watch_file) watch = { kind: "file", target: libraryPath(String(a.watch_file)), everyMin };
-        else if (a.watch_folder) {
-          const target = libraryPath(String(a.watch_folder)).replace(/\/+$/, "");
-          try { resolveInWorkspace(c.bot.id, target); } catch (err) { return { content: `watch_folder: ${(err as Error).message}.`, isError: true }; }
-          watch = { kind: "folder", target, everyMin };
-        } else return { content: "A watch needs watch_url, watch_file or watch_folder.", isError: true };
-      } else if (kind !== "webhook") return { content: "kind must be cron, once, webhook or watch.", isError: true };
-      // "Only when something is new": the mail accounts or web addresses the routine waits for (cron routines only).
-      const inputs: RoutineInput[] = [];
-      if (kind === "cron" && Array.isArray(a.only_if_new)) {
-        const all = nativeAccounts.list(c.user.id);
-        for (const ref of a.only_if_new.map(String).slice(0, 5)) {
-          if (/^https?:\/\//i.test(ref)) { inputs.push({ kind: "url", url: ref.trim() }); continue; }
-          const acc = all.find((x) => x.name.toLowerCase() === ref.trim().toLowerCase());
-          if (!acc || (acc.app !== "gmail" && acc.app !== "outlook")) return { content: `only_if_new takes mail accounts (${all.filter((x) => x.app === "gmail" || x.app === "outlook").map((x) => x.name).join(", ") || "none connected"}) or http(s) addresses; "${ref}" is neither.`, isError: true };
-          inputs.push({ kind: "account", accountId: acc.id });
-        }
-      }
-      // No duplicates: an identical routine already set up is kept instead of a copy.
-      const twin = routines.twin(c.bot.id, { prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watchTarget: watch?.target });
-      if (twin) return { content: JSON.stringify({ id: twin.id, note: "An identical routine already exists; it was kept and no copy was made." }), summary: twin.name };
-      const r = routines.create(c.bot.id, { name: String(a.name), prompt: String(a.prompt), trigger: kind, schedule: kind === "cron" ? String(a.schedule) : "", timezone: tz, runAt, watch, inputs });
-      schedule(r.id);
-      const cost = r.projectedMonthlyUsd ? tr(c.user.locale, " · about {usd} $ a month", { usd: r.projectedMonthlyUsd.toFixed(2) }) : "";
-      announceRoutine(c, tr(c.user.locale, "Routine created: {name} — {when}", { name: r.name, when: describeRoutine(r, c.user.locale) }) + (r.skipUnchanged ? tr(c.user.locale, " (skipped when nothing is new)") : "") + cost);
-      return { content: JSON.stringify({ id: r.id, when: describeRoutine(r), webhook_url: r.hookUrl ?? undefined, projected_monthly_usd: r.projectedMonthlyUsd ?? undefined, skips_when_unchanged: r.skipUnchanged || undefined, note: watch && Number(a.every_minutes) > 0 && Number(a.every_minutes) < ROUTINE_FLOOR_MIN ? `Checks were set to every ${ROUTINE_FLOOR_MIN} minutes, the minimum: tell the user.` : undefined }), summary: r.name };
-    },
-  }),
-  tool("routine_list", "List your routines with their ids, schedules and state.", obj({}), {
-    activity: "planning", label: "Checking routines",
-    run: async (_a, c) => {
-      const list = routines.forBot(c.bot.id);
-      return { content: list.length ? JSON.stringify(list.map((r) => ({ id: r.id, name: r.name, when: describeRoutine(r), enabled: r.enabled, prompt: r.prompt, webhook_url: r.hookUrl ?? undefined }))) : "You have no routines.", summary: `${list.length} routines` };
-    },
-  }),
-  tool("routine_update", "Change one of your routines. Only the fields you pass are changed.",
-    obj({ id: str("Routine id"), name: str("New name"), prompt: str("New instruction"), schedule: str("New five-field schedule"), timezone: str("New IANA timezone"), enabled: { type: "boolean", description: "Pause (false) or resume (true)" } }, ["id"]), {
-    activity: "planning", label: "Updating a routine",
-    run: async (a, c) => {
-      const cur = routines.byId(String(a.id));
-      if (!cur || cur.botId !== c.bot.id) return { content: "No routine of yours has that id.", isError: true };
-      if (cur.trigger === "cron") {
-        const problem = checkSchedule(a.schedule ?? cur.schedule, a.timezone ?? cur.timezone, a.schedule !== undefined); // an older frequent schedule is kept
-        if (problem) return { content: problem, isError: true };
-      }
-      const r = routines.update(cur.id, { name: a.name, prompt: a.prompt, schedule: cur.trigger === "cron" ? a.schedule : undefined, timezone: a.timezone, enabled: typeof a.enabled === "boolean" ? a.enabled : undefined })!;
-      schedule(r.id); offerUndo(c.bot, { kind: "routine", ref: r.id, before: { name: cur.name, prompt: cur.prompt, schedule: cur.schedule, timezone: cur.timezone, enabled: cur.enabled }, text: undoText.routine(c.bot, r.name, cur.enabled && !r.enabled), thread: c.thread }); // L98
-      announceRoutine(c, tr(c.user.locale, "Routine updated: {name} — {when}", { name: r.name, when: r.enabled ? describeRoutine(r, c.user.locale) : tr(c.user.locale, "paused") }));
-      return { content: "Updated.", summary: r.name };
-    },
-  }),
-  tool("routine_delete", "Delete one of your routines for good.", obj({ id: str("Routine id") }, ["id"]), {
-    activity: "planning", label: "Removing a routine", audited: true,
-    run: async (a, c) => {
-      const cur = routines.byId(String(a.id));
-      if (!cur || cur.botId !== c.bot.id) return { content: "No routine of yours has that id.", isError: true };
-      unschedule(cur.id);
-      routines.remove(cur.id);
-      emit(c.user.id, { type: "routines", botId: c.bot.id });
-      return { content: "Deleted.", summary: cur.name };
-    },
-  }),
-  tool("checkins_set", "Turn proactive check-ins on or off and set their times. Only the user's main bot performs check-ins. Ask for the timezone if you do not know it.",
-    obj({ enabled: { type: "boolean" }, times: { type: "array", items: { type: "string" }, description: "Local times as HH:MM, 24-hour, at most 6" }, timezone: str("IANA timezone") }, ["enabled"]), {
-    activity: "planning", label: "Adjusting check-ins",
-    run: async (a, c) => {
-      const cur = settings.checkins(c.user.id);
-      if (a.timezone && !isValidTimezone(String(a.timezone))) return { content: `Unknown timezone "${a.timezone}".`, isError: true };
-      const times = Array.isArray(a.times) ? a.times.filter((t: unknown) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 6) : cur.times;
-      const next = { ...cur, enabled: !!a.enabled, times: times.length ? times : cur.times, timezone: a.timezone ? String(a.timezone) : cur.timezone };
-      settings.saveCheckins(c.user.id, next);
-      const text = next.enabled ? `Check-ins at ${next.times.join(", ")} (${next.timezone})` : "Check-ins off";
-      return { content: text, summary: text };
-    },
-  }),
-];
-
+import { recordTask, canUpdateTask } from "../tasktracking.js";
 const taskTools: BuiltinTool[] = [
-  tool("task_add", "Start tracking a piece of work so the user can follow it. Returns the task id.", obj({ title: str("What is being done") }, ["title"]), {
+  tool("task_add", "Start tracking a piece of work so the user can follow it. Returns the task id.", obj({ title: str("What is being done"), next: str("Next concrete step or missing input") }, ["title"]), {
     activity: "planning", label: "Tracking a task",
     run: async (a, c) => {
-      const t = tasks.create(c.bot.id, String(a.title));
+      const t = q.tx(()=>{ const task=tasks.create(c.bot.id, String(a.title)); recordTask(task,c.bot,c.thread??0,a); return task; });
       emit(c.user.id, { type: "tasks", botId: c.bot.id });
       return { content: JSON.stringify({ id: t.id }), summary: t.title };
     },
   }),
   tool("task_update", "Update a tracked task: still working, waiting on the user, or done.",
-    obj({ id: str("Task id"), state: { type: "string", enum: ["working", "needs_input", "done"] }, note: str("One line on where it stands") }, ["id", "state"]), {
+    obj({ id: str("Task id"), state: { type: "string", enum: ["working", "needs_input", "done"] }, note: str("One line on where it stands"), next: str("Remaining work"), blocker: str("What is missing or failed and what you tried"), evidence: str("Checked result, file or link, never a secret") }, ["id", "state"]), {
     activity: "planning", label: "Updating a task",
     run: async (a, c) => {
       if (!["working", "needs_input", "done"].includes(a.state)) return { content: "state must be working, needs_input or done.", isError: true };
-      const t = tasks.update(c.bot.id, String(a.id), a.state, typeof a.note === "string" ? clip(a.note, 500) : undefined);
+      const t = q.tx(()=>{
+        if(!canUpdateTask(String(a.id),c.bot,c.thread??0))return null;
+        const task=tasks.update(c.bot.id, String(a.id), a.state, typeof a.note === "string" ? clip(a.note, 500) : undefined);
+        if(task) recordTask(task,c.bot,c.thread??0,a);
+        return task;
+      });
       if (!t) return { content: "No task of yours has that id.", isError: true };
       emit(c.user.id, { type: "tasks", botId: c.bot.id });
       return { content: "Updated.", summary: `${t.title} → ${t.state.replace("_", " ")}` };
@@ -907,10 +786,12 @@ function loopRefusal(v: Extract<Verdict, { allow: false }>, where: BotRecord, c:
 }
 
 const teamTools: BuiltinTool[] = [
-  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message.`,
-    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`) }, ["bot", "message"]), {
-    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => String(a.bot ?? ""), gate: (a, ctx) => privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
+  tool("bot_message", `Send a message to another bot on the team. Their answer arrives later as a message to you — or, with wait: true, you wait for it (up to wait_seconds, default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec}) and get it right here, in this turn. Wait only when you need the answer to go on; if it takes longer, it still arrives later as a message. For independent tasks for several teammates use delegations (2–8 distinct bots), without bot, message or wait arguments. Assign each its own concrete task and expected report. All accepted requests enter their existing queues without waiting for any answer; continue your own work. Queued does not mean running. Private bots need a separate approved single message. For shared missions pass the exact mission ID. To advance an approved dependency plan use mission and advance:true only; the server selects ready tasks. Never bypass blocked dependencies by sending an ordinary delegation.`,
+    obj({ bot: str("The bot's name"), message: str("What you need, with all the context they need"), wait: { type: "boolean", description: "Wait for their answer and get it as this tool's result" }, wait_seconds: int(`How long to wait at most, in seconds (default ${config.botWaitDefaultSec}, at most ${config.botWaitMaxSec})`), mission: str("Optional exact private mission ID for batch delegation"), advance: {type:"boolean",description:"Dispatch ready tasks of this approved mission plan, without delegations or wait"}, delegations: { type: "array", minItems: 2, maxItems: 8, description: "Independent tasks, no waiting", items: { type: "object", properties: { bot: str("The teammate name"), message: str("Distinct task and expected report") }, required: ["bot", "message"], additionalProperties: false } } }), {
+    activity: "messaging", label: "Messaging a teammate", audited: true, detail: (a) => Array.isArray(a.delegations) ? `${a.delegations.length} teammates` : String(a.bot ?? ""), gate: (a, ctx) => Object.hasOwn(a, "delegations") || a.advance===true ? null : privateMessageGate(a, ctx), // « Bot privé » (privatebots.ts)
     run: async (a, c) => {
+      if (Object.hasOwn(a, "delegations") || a.advance===true) return delegateParallel(a, c);
+      if (a.mission !== undefined || typeof a.bot !== "string" || !a.bot.trim() || typeof a.message !== "string" || !a.message.trim()) return {content:"A bot name and message are required for a single delegation.",isError:true};
       const target = bots.byName(c.user.id, String(a.bot));
       const names = bots.list(c.user.id).filter((b) => b.kind === "agent" && b.id !== c.bot.id).map((b) => b.name);
       if (!target) return { content: `No bot is called "${a.bot}". The team: ${names.join(", ") || "nobody else yet"}.`, isError: true };
@@ -937,7 +818,7 @@ const teamTools: BuiltinTool[] = [
       setLive(c.user.id, c.bot.id, { running: true, activity: { kind: "thinking", since: Date.now() } });
       switch (r.kind) {
         // Its words are as trustworthy as its turn was: outside content when it had read some.
-        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted };
+        case "reply": return { content: `${target.name} answered:\n${clip(r.text, 40_000)}`, summary: tr(c.user.locale, "{bot} answered", { bot: target.name }), outside: r.tainted, askReceipt: r.receipt };
         case "silent": return { content: `${target.name} ended its turn without an answer (it may have run into a problem: its own chat says more).`, isError: true, summary: tr(c.user.locale, "no answer") };
         case "failed": return { content: `${target.name}'s turn failed (${clip(r.reason, 200)}). Nothing more will come from it for this message.`, isError: true, summary: tr(c.user.locale, "failed") };
         case "pending": return { content: `${target.name} stopped to ask its owner for an approval. Its answer will reach you later as a new message; carry on without it for now.`, summary: tr(c.user.locale, "answer later") };
@@ -1033,10 +914,10 @@ const GEM_LABEL: Record<GemKind, string> = { lead: "New lead", seo: "SEO", data:
 
 const userTools: BuiltinTool[] = [
   tool("ask_user", "Ask the user a question that only they can answer. Offer a few ready-made answers. This ends your turn; their answer arrives as their next message.",
-    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS }, ["question"]), {
+    obj({ question: str("The question"), options: { type: "array", items: { type: "string" }, description: "Up to six suggested answers" }, ...QUESTION_PROPS, person: str("Only when you are shared with a team, for a judgement call: the name of the workspace member who decides (as the team brief says). Leave it out to ask your owner.") }, ["question"]), {
     activity: "waiting", label: "Asking you",
     run: async (a, c) => {
-      const routed = await routeQuestion(a, c); if (routed) return routed; // L25: the bot that gave the work answers first (delegatedask.ts)
+      const named = await askNamedPerson(a, c); if (named) return named; const routed = await routeQuestion(a, c); if (routed) return routed; // V1-033 a named person of the team first (teamask.ts); L25: the bot that gave the work answers first (delegatedask.ts)
       const card = questionCard(a); if ("error" in card) return { content: card.error, isError: true }; // L79: why, recommended, irreversible, several answers, pictures, 2-4 questions (richquestion.ts)
       rows.append(c.bot, { kind: "card", card });
       return { content: "The question is in front of the user. Stop here and wait for their answer.", summary: clip(String(a.question), 80), endTurn: true };
@@ -1152,38 +1033,6 @@ const localServerTools: BuiltinTool[] = [
   }),
 ];
 
-/** Background jobs on the bot's own Linux computer (jobs.ts): started by shell_run. */
-const jobTools: BuiltinTool[] = [
-  tool("job_output", "Check a background job started by shell_run: its state, exit code once it ended, how long it ran, and the end of its output. wait_seconds: wait up to that long for it to end first (at most 290).", obj({ id: str("The job's id, e.g. j1a2b3c4d5"), wait_seconds: int("Wait up to this many seconds for it to end (default 0)") }, ["id"]), {
-    activity: "shell", label: "Checking a background job", parallel: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      let r: Awaited<ReturnType<typeof jobOutput>>;
-      try { r = await jobOutput(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim(), Math.min(290, Math.max(0, Number(a.wait_seconds) || 0)), c.signal); }
-      catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-      const j = r.job;
-      const head = j.status === "running" ? `[Background job ${j.id} — \`${clip(j.command, 200)}\` — still running after ${Math.round((Date.now() - j.startedAt) / 60_000)} min. Output so far: ${r.size} bytes in ${j.log}]` : jobLine({ id: j.id, command: j.command, status: j.status, exit_code: j.exitCode, started_at: j.startedAt, ended_at: j.endedAt, note: j.note }, "");
-      const outside = (teamEnabledFor(c.bot) && readsTeamFolder(j.command)) || readsKeptOutput(j.command);
-      return { content: `${head}\nEnd of its output:\n${r.tail.trim() || "(no output yet)"}${r.size > 8000 ? `\n(Only the end is shown; read more of ${j.log} with shell_run.)` : ""}`, summary: j.status === "running" ? tr(c.user.locale, "still running") : j.exitCode !== null ? `exit ${j.exitCode}` : tr(c.user.locale, j.status), ...(outside ? { outside: true } : {}) };
-    },
-  }),
-  tool("job_stop", "Stop a background job started by shell_run (the whole command and what it started).", obj({ id: str("The job's id") }, ["id"]), {
-    activity: "shell", label: "Stopping a background job", audited: true, detail: (a) => String(a.id ?? ""),
-    run: async (a, c) => {
-      try {
-        const j = await stopJob(c.bot, workspaceOf(c.bot.id), String(a.id ?? "").trim());
-        return { content: j.status === "stopped" ? `Stopped job ${j.id}.` : `Job ${j.id} had already ended (${j.status}).`, summary: j.id };
-      } catch (err) { return { content: (err as Error).message, isError: true, summary: "no such job" }; }
-    },
-  }),
-  tool("job_list", "List your background jobs (running and recently ended) with their ids and states.", obj({}), {
-    activity: "shell", label: "Listing background jobs", parallel: true,
-    run: async (_a, c) => {
-      const list = jobs.forBot(c.bot.id, 15);
-      return { content: list.length ? list.map((j) => `${j.id} · ${j.status}${j.exitCode !== null ? ` (exit ${j.exitCode})` : ""} · ${clip(j.command, 120)}`).join("\n") : "You have no background jobs.", summary: `${list.length}` };
-    },
-  }),
-];
-
 export function builtinTools(opts: { owner?: string; nativeSearch?: boolean; /** The bot's own model offers a documented web search (nativesearch.ts). */ modelSearch?: boolean; disabled?: readonly string[]; video?: "connector" | "api" | null; bgTasks?: boolean } = {}): BuiltinTool[] {
   return [...assemble(opts), ...placeTools].map(withSiteNotes).filter((t) => !t.group || !(opts.disabled ?? []).includes(t.group)); // L88 site notes, documents, project memory (memoryplaces.ts)
 }
@@ -1194,8 +1043,8 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...(computerKind() === "linux" ? inGroup("computer", [...elementTools, ...browserTabTools, ...browserDownloadTools, ...appTreeTools, ...browserPlusTools]).map(respectDriver).map(noteShots).map(recordable) : []), ...(computerKind() === "linux" ? inGroup("computer", pageAuditTools) : []),
     // On its own Linux computer a bot's commands are contained, so they do not need a permission card.
     // Background jobs and office documents: on the bots' own Linux computers only (shell_run starts the jobs).
-    ...(computerKind() === "linux" && shellAvailable() ? [...inGroup("shell", jobTools), craftReady, openmanWorkspace] : []),
-    ...(officeAvailable() ? officeTools : []),
+    ...(computerKind() === "linux" && shellAvailable() ? [...inGroup("shell", [...jobTools, ...codeLookupTools]), craftReady, openmanWorkspace] : []),
+    ...(officeAvailable() ? officeTools : []), ...(voicePrepAvailable() ? voicePrepTools : []), ...(videoBreakdownAvailable() ? [videoBreakdownTool] : []),
     // Listening, watching a video, downloading one, OCR: on the bots' own Linux computers only (media.ts).
     ...(mediaAvailable() ? inGroup("computer", [...mediaTools, meetingTranscribe, ...meetingBotTools]) : []),
     ...workTools.filter((t) => t.spec.name !== "shell_run" || shellAvailable())
@@ -1204,8 +1053,8 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     // Wave 7: Agent Reach (read-only) on the bot's Linux computer, transcription, temporary public links.
     ...(reachAvailable() ? inGroup("reach", reachTools) : []),
     ...(computerKind() === "linux" || reachAvailable() ? transcribeTools : []),
-    githubSearch, githubRead, ...socialAgentTools, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools,
-    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
+    githubSearch, githubRead, videoWorkflowTool, videoStudioTool, updateVideoStudio, ...studioBotTools, ...studioPlanTools, studioCutawaysTool, ...(computerKind() === "linux" ? [videoRushTool, studioMp4Tool, studioRhythmTool, studioReframeTool, ...studioLinuxTools] : []), ...publicLinkTools, ...(socialAgentToolsEnabled() ? inGroup("apps", socialAgentTools) : []),
+    ...knowledgeTools, ...guideTools, ...careTools, ...guideSearchTools, ...(browserAvailable() ? contactSheetTools : []), ...ruleTools, ...factTools, ...memberPrefTools, ...pageTools, ...reactArtifactTools, ...progressTools, ...profileTools, ...skillImportTools, ...botTools, ...recruitTools, ...stepGuideTools, ...boardPlanTools, ...inGroup("team", teamMdTools),
     researchTool, scholarTool, pastReportsTool, ...(xSearchAvailable(opts.owner) ? xTools : []), ...stepTools, ...secondOpinionTools, // secondopinion.ts
     ...shareTools.map((t): BuiltinTool => ({ ...t, group: "files" })), ...(imageServiceFor(opts.owner) || (opts.owner && wan2gpTarget(opts.owner)) ? [{ ...imageTool, group: "images" as const }] : []), ...imageEditTools(opts.owner),
     ...inGroup("vault", vaultTools),
@@ -1218,7 +1067,7 @@ function assemble(opts: { owner?: string; nativeSearch?: boolean; modelSearch?: 
     ...localServerTools,
     ...(opts.video ? inGroup("video", videoTools) : []),
     // The user's own computers (Sklubot Relais): offered by newTurn only to users who linked one.
-    ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, ...appCallTools, ...telephonyTools, // L154; ring in the phone app (voice/appcall.ts); telephony/tools.ts
-    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...workflowTools]), ...inGroup("tasks", taskTools), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...creationTools, ...designTools, ...inGroup("tasks", missionTools), ...inGroup("team", [...teamTools, ...roomTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
+    ...myComputerTools, ...myComputerPlusTools, ...myWindowTools, ...myUiTools, ...phoneTools, ...phoneUsbTools, ...liveDocTools, ...remoteAgentTools, ...voiceNoteTools, ...reminderCallTools, // L154
+    ...inGroup("memory", [...memoryTools, ...roomMemoryTools, ...skillFeedbackTools, ...portableArchiveTools]), ...inGroup("routines", [...routineTools, ...routineFrameTools, ...routineOptionTools, ...routineMissionTools]), ...inGroup("tasks", [...taskTools, ...taskPlanTools, ...missionTools]), ...(opts.bgTasks === false ? [] : inGroup("tasks", [...bgTaskTools, ...batchTools])), ...goalTools, ...themeTools, ...recapTools, ...waitTools, ...planTools, ...viewTools, ...dashboardTools, ...annotationTools, ...sshTools, ...creationTools, ...creativePlanTools, ...creativeGraphicTools, ...creativeGameTools, ...creativeDirectionTools, ...creativeInspectionTools, ...creativeMaskTools, ...creativeDirectorTools(), ...creativeDesignSystemTools, ...creativeDesignStudioTools, ...creativeScene3DTools, ...creativeThreeTools, ...creativeComputeConversationTools(), ...creativeExplorationTools, ...creativeGameProductionTools, ...creativeGameProjectTools(), ...inGroup("team", [...teamTools, ...roomTools, ...missionBoardTools, ...missionSupervisorTools]), ...userTools.filter((t) => t.spec.name !== "ask_takeover" || browserAvailable()), ...(computerKind() === "linux" ? [...codeTools, ...teamFolderTools] : []), ...(codeHost.available() ? toolCodeTools : []), ...reactTools,
   ];
 }

@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
 import { layoutExpression } from "./artifact-design.js";
+import { linksExpression, type PageLinksAnswer } from "./pagelinks.js";
 import { assertPublicUrl } from "./net.js";
 import { emit } from "./bus.js";
 import { bots, now, settings } from "./store.js";
@@ -276,6 +277,24 @@ export const screen = {
         } finally { await session.detach(); }
       });
   },
+  /**
+   * The links of the page in front, read from its own document (pagelinks.ts) when that page is `url`. Read-only, through
+   * the same isolated-world evaluation as `layout` (Playwright on a plain server, the CDP helper on a Linux computer).
+   */
+  async pageLinks(botId: string, userId: string, url: string): Promise<PageLinksAnswer> {
+    const expr = linksExpression(url);
+    await assertPublicUrl(url);
+    if (kind === "linux") return (await linuxScreen.layout(botId, userId, workspaceOf(botId), expr)) as PageLinksAnswer;
+    return withDesktop(botId, userId, async (d) => {
+      const session = await d.context.newCDPSession(d.page);
+      try {
+        const { frameTree } = await session.send("Page.getFrameTree");
+        const { executionContextId } = await session.send("Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "sklubot-links" });
+        const { result } = await session.send("Runtime.evaluate", { expression: expr, contextId: executionContextId, returnByValue: true, timeout: 5000 });
+        return (result.value ?? { error: "The links could not be read." }) as PageLinksAnswer;
+      } finally { await session.detach(); }
+    });
+  },
   /** L56 (pagecheck.ts): a page the bot just published, rendered from its own files in a temporary tab at each size; the bot's own tab is left as it was. */
   pageCheck: (botId: string, userId: string, req: PageCheckRequest): Promise<PageCheckAnswer> => kind === "linux" ? linuxScreen.browserOp<PageCheckAnswer>(botId, userId, workspaceOf(botId), { op: "pagecheck", ...req }, 110_000)
     : (async () => { const was = desktops.has(botId); try { return await withDesktop(botId, userId, async (d) => { const own = d.page; try { return await browserPageCheck(d.context, req); } finally { d.page = own; } }); } finally { if (!was) await closeDesktop(botId).catch(() => {}); } })(), // a browser opened only for the check is closed again
@@ -538,13 +557,13 @@ const MIME: Record<string, string> = {
   txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json", html: "text/html", zip: "application/zip",
   doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  mp3: "audio/mpeg", wav: "audio/wav", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+  glb: "model/gltf-binary", mp3: "audio/mpeg", wav: "audio/wav", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm",
 };
 export const mimeOf = (name: string) => MIME[name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream";
 /** Picture formats that are safe to show inline and that models can look at. */
 export const isInlineImage = (mime: string) => ["image/png", "image/jpeg", "image/gif", "image/webp"].includes(mime);
 /** Video formats a browser can play in the chat's player. */
-export const isInlineVideo = (mime: string) => ["video/mp4", "video/webm"].includes(mime);
+export const isInlineVideo = (mime: string) => ["video/mp4", "video/webm", "video/quicktime"].includes(mime);
 /** L154: audio the chat's player plays (a bot's voice note); never a page, never a script. */
 export const isInlineAudio = (mime: string) => ["audio/wav", "audio/mpeg", "audio/ogg"].includes(mime);
 
@@ -580,6 +599,16 @@ export function storeLibraryFile(botId: string, folder: string, name: string, wr
 
 export function storeBytes(botId: string, folder: string, name: string, bytes: Buffer): Attachment {
   return storeLibraryFile(botId, folder, name, target => { writeLibraryFile(botId, target, bytes, true); });
+}
+
+/** Trusted host delivery: preserve the exact artifact identity, never choose a new collision suffix.
+ * The existing exclusive library writer enforces storage quota and safe paths.
+ */
+export function storeExactBytes(botId: string, rel: string, bytes: Buffer): Attachment {
+  writeLibraryFile(botId, rel, bytes, true);
+  const stored = attachmentAt(botId, rel);
+  if (!stored || stored.path !== rel) throw new Error("Exact artifact not available");
+  return stored;
 }
 
 /** Where a library file sits from the bot's own point of view. */

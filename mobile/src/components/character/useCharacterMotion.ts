@@ -5,20 +5,25 @@ import { SWING_IN, SWING_OUT, blinkPlan, intensityOf, motionFor, type CharacterS
 /** A phase going 0→1 forever on the native driver, `period` ms a turn; a new period continues from where it was. */
 export function usePhase(period: number) {
   const phase = useRef(new Animated.Value(0)).current;
+  // The value as the JS side last saw it. The resume path must not depend on stopAnimation's callback:
+  // for a native-driven value that callback goes through NativeAnimatedAPI.getValue — asynchronous on
+  // device and never invoked by the Jest native mock, which left the loop stopped after backgrounding.
+  const current = useRef(0);
+  useEffect(() => {
+    const id = phase.addListener(({ value }) => { current.current = value; });
+    return () => phase.removeListener(id);
+  }, [phase]);
   useEffect(() => {
     if (!period) { phase.stopAnimation(); return; }
     let loop: Animated.CompositeAnimation | null = null;
-    let stopped = false;
-    phase.stopAnimation((at) => {
-      if (stopped) return;
-      const from = Number.isFinite(at) ? at % 1 : 0;
-      const turn = () => Animated.timing(phase, { toValue: 1, duration: period, easing: Easing.linear, useNativeDriver: true, isInteraction: false });
-      phase.setValue(from);
-      // Finish the current turn at the new pace, then loop: no jump when the expression changes.
-      loop = from < 0.001 ? Animated.loop(turn()) : Animated.sequence([Animated.timing(phase, { toValue: 1, duration: Math.max(1, (1 - from) * period), easing: Easing.linear, useNativeDriver: true, isInteraction: false }), Animated.loop(turn())]);
-      loop.start();
-    });
-    return () => { stopped = true; loop?.stop(); };
+    phase.stopAnimation();
+    const from = Number.isFinite(current.current) ? current.current % 1 : 0;
+    const turn = () => Animated.timing(phase, { toValue: 1, duration: period, easing: Easing.linear, useNativeDriver: true, isInteraction: false });
+    phase.setValue(from);
+    // Finish the current turn at the new pace, then loop: no jump when the expression changes.
+    loop = from < 0.001 ? Animated.loop(turn()) : Animated.sequence([Animated.timing(phase, { toValue: 1, duration: Math.max(1, (1 - from) * period), easing: Easing.linear, useNativeDriver: true, isInteraction: false }), Animated.loop(turn())]);
+    loop.start();
+    return () => { loop?.stop(); };
   }, [period, phase]);
   return phase;
 }

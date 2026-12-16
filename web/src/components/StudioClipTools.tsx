@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t as tr } from "../i18n";
-import { mediaUrl, type Story } from "../lib/studioStory";
+import { mediaUrl, type Story, type Visual } from "../lib/studioStory";
 import { setClipSpeed, snapSpeed, SPEED_PRESETS } from "../lib/studioSpeed";
 import { punchIns, zoomAt } from "../lib/studioClipZoom";
 import { clipLength, sourceAt, studioCleanLevels, studioZoomEases, MAX_ZOOM_KEYS, type StudioCleanLevel, type StudioClip, type StudioZoomKey } from "../../../server/src/studioclips";
@@ -8,6 +8,8 @@ import { StudioPresetPicker } from "./StudioPresetPicker";
 import { ErrorNote } from "./ui";
 import { errText } from "../api";
 import { jobActive, useStudioJob } from "../lib/studioJobs";
+import { StudioLevels } from "./StudioLevels";
+import { StudioComposite } from "./StudioComposite";
 import { StudioJobProgress } from "./StudioJobProgress";
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
@@ -17,7 +19,8 @@ const speedLabels = SPEED_PRESETS.map(String) as readonly string[];
  * Tools of the selected layer: its speed (×0.25 to ×4, the voice keeps its pitch unless asked), its zooms (a zoom at
  * the playhead, or automatic punch-ins on emphasised words) and, for a sound, voice cleaning with a before/after.
  */
-export function StudioClipTools({ bot, story, clip, time, onChange, onSeek }: {
+export function StudioClipTools({ bot, story, clip, time, source, onChange, onSeek }: {
+  source: () => Visual | undefined;
   bot: string; story: Story; clip: StudioClip; time: number;
   onChange: (story: Story, tag?: string) => void; onSeek: (time: number) => void; onBusy: (busy: boolean) => void;
 }) {
@@ -50,10 +53,13 @@ export function StudioClipTools({ bot, story, clip, time, onChange, onSeek }: {
     if (keys.length) { setError(""); setClip({ zoom: keys }, ""); } else setError(tr("studio.zoom.noWords"));
   };
   return <div className="studio-feature">
+    {clip.kind === "audio" && <StudioLevels clip={clip} at={at} inside={inside} setClip={setClip} onSeek={onSeek} />}
+    {clip.kind === "visual" && <StudioComposite clip={clip} setClip={setClip} source={source} inside={inside} />}
     <fieldset className="studio-panel-group studio-feature">
       <legend>{tr("studio.speed.title")}</legend>
       <StudioPresetPicker group="speed" label={tr("studio.speed.presets")} value={speedLabels.includes(String(speed)) ? String(speed) : undefined}
         options={speedLabels} labelOf={id => "×" + id.replace(".", ",")} onChange={v => v && changeSpeed(Number(v))} />
+      
       <label className="studio-slider">{tr("studio.speed.slider")}
         <span><input type="range" min={0.25} max={4} step={0.05} value={speed} aria-valuetext={"×" + speed}
           onChange={e => changeSpeed(snapSpeed(e.target.valueAsNumber))} /><output>×{speed}</output></span>
@@ -67,7 +73,7 @@ export function StudioClipTools({ bot, story, clip, time, onChange, onSeek }: {
     </fieldset>
     {clip.kind === "visual" && <fieldset className="studio-panel-group studio-feature">
       <legend>{tr("studio.zoom.title")}</legend>
-      <p className="studio-picker-hint">{tr("studio.zoom.hint")}</p>
+      
       <div className="studio-feature-row">
         <button type="button" className="btn btn-small" disabled={!story.words?.length} onClick={autoZoom}>{tr("studio.zoom.auto")}</button>
         {!here && <button type="button" className="btn btn-small" disabled={!inside} onClick={() => setZoom({ t: at, scale: 1.2, x: shown.x, y: shown.y, ease: "smooth" })}>{tr("studio.zoom.add")}</button>}

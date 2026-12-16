@@ -1,0 +1,11 @@
+# FIN03 — Reconciliation of original X-Field assets and native UI
+Source #155 at 981ea1a1f474e59b9fa0fe34d45d851169bff871; target #156 at 69b8b792d6e1bba103b95b9cf9a7ded333d1c089. The unified candidate has an older shell than the design branch (no destinations.ts navigation / SocialStudio on this exact revision). Do not overwrite App, store, server migrations, advanced WorkflowStudio, command center or native engines with older copies.
+- Reuse the exact two Git trees web/public/xfield (28 files) and web/public/wallpapers (2 files). No provider calls; no R2.
+- Port the existing device-scoped image/video wallpaper settings, media query helper, local assets and tests. Attach to native ChatView without removing primary mission briefs, tools, files, composer or actions.
+- Harmonize existing task/chat headers, WorkflowStudio, UnifiedStudio, video, board and intelligence chrome with original assets and current tokens. Existing native launchers remain real actions; native workflow and recorded flows stay distinct. No new studio route or runtime.
+- Repair the two TypeScript errors reported by CI 48548157862 (unavailable translation keys); use keys present in this candidate. Keep queued messages after failed requests and add narrow message action wrapping.
+- No claim that all pages are integrated: the seven-destination shell, Social Studio and full Design Studio still require file-by-file reconciliation; other studios require actual browser/engine and physical tests. All 177 companion animations are preserved separately in the backup branch; not imported here. Latest paid Seedance clip still not bundled. No merge/deployment/spend.
+Qualification: full CI on exact commit, browser checks, contrast, actual menu clicks, wallpaper playback, session isolation and native runtime. Previous skipped physical tests are not passes.
+
+## Evidence on 4d10d48134889c6a628a69623f4ef0ef2bba987f
+Node 22.22.1 in the existing sandbox: 8/8 tests passed (5 wallpaper, 3 workflow observation), 0 skipped or failed. Exact source/test Git blob hashes checked. Both asset trees match the source (30 files total). No real browser, provider execution or physical hardware tests were performed. CI run 48549116291 pending at the time of this record. Previous run 48548157862 failed two web translation keys; the correction is in 4d10d48 and still needs full CI confirmation.

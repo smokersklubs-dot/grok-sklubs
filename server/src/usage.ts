@@ -1,5 +1,7 @@
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { accountUsage, lastBotAccountUsage, observeAccount, type AccountIdentity } from "./subscriptionaccounts.js";
 import { emit } from "./bus.js";
+import { pushLater } from "./push.js";
 import { tr } from "./i18n.js";
 import { audit, bots, now, rows, settings, users } from "./store.js";
 import type { TurnUsage } from "./llm/types.js";
@@ -23,10 +25,34 @@ const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v 
  * database (subscription_usage, migration 2) so it survives a restart; the token counts of those turns are in `usage`.
  */
 export function noteSubscription(userId: string, u: SubscriptionUsage) {
-  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at",
-    userId, u.engine, u.fiveHour, u.sevenDay, u.resetsAt, u.at);
+  // Ignore malformed timestamps and out-of-order observations from concurrent bots.
+  if (!Number.isSafeInteger(u.at) || u.at <= 0) return;
+  const quota = (v: number | null) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+  const reset = typeof u.resetsAt === "number" && Number.isSafeInteger(u.resetsAt) && u.resetsAt > 0 ? u.resetsAt : null;
+  q.run("INSERT INTO subscription_usage (user_id, engine, five_hour, seven_day, resets_at, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, engine) DO UPDATE SET five_hour = excluded.five_hour, seven_day = excluded.seven_day, resets_at = excluded.resets_at, at = excluded.at WHERE excluded.at > subscription_usage.at",
+    userId, u.engine, quota(u.fiveHour), quota(u.sevenDay), reset, u.at);
   emit(userId, { type: "usage" });
 }
+/** Attribution extends the existing usage engine; failure never interrupts the model turn. */
+export function noteAccountSubscription(userId: string, botId: string, u: SubscriptionUsage, identity: AccountIdentity | null) {
+  try {
+    const alerts = observeAccount(db,userId,botId,u,identity);
+    emit(userId,{type:"usage"});
+    if (!identity || !alerts.length) return;
+    const bot = bots.primary(userId);
+    if (!bot) return;
+    const loc=users.localeOf(userId), provider=u.engine==="codex"?"ChatGPT":"Claude";
+    // One notification per newly crossed window; the durable snapshot prevents repeats from another bot.
+    for(const alert of alerts) {
+      const window=tr(loc,alert.window==="fiveHour"?"5-hour window":"7-day window");
+      const message=tr(loc,"{provider} account {account}: {threshold}% of the {window} reached.",{provider,account:identity.accountId.slice(0,8),threshold:alert.threshold,window});
+      rows.append(bot,{kind:"notice",tone:"warn",text:message},0);
+      pushLater(userId,{kind:"needs",title:provider,body:message,botId:bot.id,tag:"sub-quota-"+identity.accountId.slice(0,16)+"-"+alert.window});
+    }
+  }
+  catch { console.error("[subscription usage] could not save account observation"); }
+}
+export const lastSubscriptionForBot = (userId: string, botId: string, engine: Engine) => lastBotAccountUsage(db,userId,botId,engine);
 function subscriptionsOf(userId: string, since: number): SubscriptionUsage[] {
   const tokens = new Map(q.all<{ e: string; i: number; o: number; n: number }>(
     "SELECT CASE WHEN model LIKE 'codex:%' THEN 'codex' ELSE 'claude-code' END AS e, SUM(input_tokens) AS i, SUM(output_tokens) AS o, COUNT(*) AS n FROM usage WHERE user_id = ? AND at >= ? AND (model LIKE 'claude-code:%' OR model LIKE 'codex:%') GROUP BY e",
@@ -165,7 +191,7 @@ const priced = (p: Prices, u: TurnUsage) => {
 };
 
 /** A subscription tool (Claude Code, Codex): no per-token charge, its use is shown as tokens and window percentages. */
-export const isSubscriptionModel = (model: string) => model.startsWith("claude-code:") || model.startsWith("codex:");
+export const isSubscriptionModel = (model: string) => model.startsWith("claude-code:") || model.startsWith("codex:") || model.startsWith("acp:");
 
 /** The real cost of a call (0 when the price is unknown: see costEstimate). */
 export function costOf(model: string, u: TurnUsage, userId?: string): number {
@@ -177,6 +203,7 @@ export function costOf(model: string, u: TurnUsage, userId?: string): number {
 
 /** How a call is priced: its cost, the status written to `usage`, and the conservative estimate for an unknown price. */
 export function costEstimate(model: string, u: TurnUsage, userId?: string): { cost: number; status: "priced" | "unknown" | "subscription"; estimate: number } {
+  if (u.unavailable) return { cost: 0, status: "unknown", estimate: priced(UNKNOWN_ESTIMATE, u) };
   if (u.freeTrial) return { cost: 0, status: "priced", estimate: 0 };
   if (isSubscriptionModel(model)) return { cost: 0, status: "subscription", estimate: 0 };
   if (model === "demo") return { cost: 0, status: "priced", estimate: 0 }; // the built-in demonstration model is free
@@ -184,7 +211,7 @@ export function costEstimate(model: string, u: TurnUsage, userId?: string): { co
   return { cost: 0, status: "unknown", estimate: priced(UNKNOWN_ESTIMATE, u) };
 }
 
-/** Accounts already told this month that a model has no price (one notice per account, model and month). */
+/** Accounts already told this month that a model's price or token usage is unknown. */
 const unknownWarned = new Set<string>();
 
 /** Who started the bot's running turn (loop.ts registers it; usage.ts cannot import loop.ts). */
@@ -226,7 +253,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   addSpend(botId, e.cost + e.estimate);
   noteCost(botId, e.cost);
   emit(userId, { type: "usage" });
-  if (e.status === "unknown") warnUnknown(userId, model);
+  if (e.status === "unknown") warnUnknown(userId, model, !!u.unavailable);
   if (budgetJustNeared(userId)) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "warn", text: tr(users.localeOf(userId), "You have used 80% of this month's budget.") });
@@ -262,16 +289,18 @@ export function recordServiceCost(userId: string, botId: string, label: string, 
   told(userId, botId);
 }
 
-function warnUnknown(userId: string, model: string) {
-  const key = `${userId}|${model}|${monthStart().label}`;
+function warnUnknown(userId: string, model: string, missingUsage = false) {
+  const key = `${userId}|${model}|${missingUsage ? "usage" : "price"}|${monthStart().label}`;
   if (unknownWarned.has(key)) return;
   unknownWarned.add(key);
   const loc = users.localeOf(userId);
   const main = bots.primary(userId);
-  const text = tr(loc, "The price of the model {model} is unknown: its tokens are counted, and budgets and spend checkpoints count them at the highest known price ({in} $ / {out} $ per million tokens). The owner of this server can set its real price in Settings → Models.",
+  const text = missingUsage
+    ? tr(loc, "The model {model} did not report complete token usage. Its cost is unknown; budgets and spend checkpoints may undercount this call.", { model })
+    : tr(loc, "The price of the model {model} is unknown: its tokens are counted, and budgets and spend checkpoints count them at the highest known price ({in} $ / {out} $ per million tokens). The owner of this server can set its real price in Settings → Models.",
     { model, in: UNKNOWN_ESTIMATE[0], out: UNKNOWN_ESTIMATE[1] });
   if (main) rows.append(main, { kind: "notice", tone: "warn", text });
-  audit(userId, "system", `Model without a known price used: ${model} (counted at the conservative estimate for budgets)`);
+  audit(userId, "system", missingUsage ? `Incomplete token usage reported by model: ${model} (total cost unknown)` : `Model without a known price used: ${model} (counted at the conservative estimate for budgets)`);
 }
 
 function monthStart(): { start: number; label: string } {
@@ -300,7 +329,7 @@ export function summary(userId: string): UsageSummary {
   const budgetUsd = settings.budget(userId);
   // The budget meter counts the conservative estimate of unknown prices too (see UNKNOWN_ESTIMATE).
   const counted = totals.costUsd + totals.estimatedUsd;
-  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
+  return { month: label, totals, byBot, budgetUsd, subscriptions: subscriptionsOf(userId, start), subscriptionAccounts: accountUsage(db,userId), unknownModels, nearBudget: budgetUsd !== null && budgetUsd > 0 && counted >= budgetUsd * 0.8 };
 }
 
 /** Returns true exactly once per month: the first time spending passes 80% of the budget. */

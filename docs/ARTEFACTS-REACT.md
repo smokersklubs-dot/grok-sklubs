@@ -89,3 +89,42 @@ Les tests ciblés couvrent la compilation multifichier, les imports interdits, l
 - [esbuild : compilation pour navigateur et scripts HTML](https://esbuild.github.io/api/#platform)
 - [MDN : directive CSP sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)
 
+
+## C11 — Atelier de projet enrichi (candidat)
+
+Dans l'éditeur React, **Project tools / Outils du projet** affiche les fichiers et octets utilisés, le résumé des changements par rapport à la version chargée, et permet d'ajouter un fichier vide, de retirer un fichier non utilisé comme entrée ou de changer le point d'entrée. Les imports ne sont pas réécrits automatiquement. Toute opération prépare un aperçu de la modification ; l'application à la source reste un brouillon jusqu'à **Enregistrer et compiler**.
+
+Quatre modèles locaux sont proposés : compteur, multiplication, liste de tâches et liste de contacts fictifs. Ils remplacent le brouillon uniquement après validation explicite. Le format portable JSON peut également être importé dans le brouillon existant. Ce n'est pas une création d'un nouvel artefact indépendant ni une galerie persistante. L'état interactif des modèles est limité à la session de l'aperçu.
+
+Deux outils conversationnels complètent les outils existants :
+- `artifact_react_patch_preview` : nom de l'artefact, version courante attendue, 1–20 opérations `add`, `replace`, `remove`, `entry`. Prévisualisation structurelle des fichiers ajoutés/modifiés/retirés ; aucune compilation, sauvegarde ou mutation.
+- `artifact_react_patch` : mêmes paramètres, modifie uniquement les fichiers désignés. Les opérations add/replace fournissent le contenu intégral du fichier. Le contrôle propriétaire, la version attendue, les limites et le compilateur existants restent applicables. Prévisualiser et relire d'abord ; la prévisualisation n'est pas un jeton d'autorisation serveur. Les imports relatifs non corrigés peuvent faire échouer la compilation, sans remplacer la version précédente.
+
+Le bootstrap React comporte une limite d'erreur de rendu locale : un échec capturé affiche un message générique dans l'aperçu, sans exposer la pile ou le texte de l'exception et sans nouveau canal vers le parent. Cela ne capture pas toutes les erreurs asynchrones, erreurs au chargement du module ou boucles infinies.
+
+Recette supplémentaire (non exécutée lors de cette intervention) :
+```bash
+node --import tsx --test server/test/react-artifact-patch.test.ts server/test/react-artifact-compiler.test.ts server/test/react-artifacts.test.ts
+npm run test -w web
+npm run typecheck
+npm run build
+```
+Exécuter aussi le test navigateur natif avec Chromium disponible. Vérifier les conflits de versions, l'absence de fuite de données, l'isolation, les quotas, la conservation de brouillon, les changements multifichiers et les modèles sur mobile. Les libellés du nouveau panneau restent à intégrer au système de traduction.
+
+## C12 — Vérification temporaire et contrôle de l'aperçu (candidat)
+
+**Vérifier sans enregistrer** compile le brouillon de l'éditeur et vérifie les quotas, sans publier de page ni créer de version. Les résultats sont des diagnostics de compilation et des mesures de taille/durée, jamais du HTML exécutable. Les erreurs ne modifient pas le projet enregistré. Une vérification peut être annulée côté client ; le signal est transmis au compilateur par la requête, sous réserve de la propagation effective de l'annulation par le serveur HTTP.
+
+`POST /api/pages/:token/react-project/check` accepte exactement `{expectedVersionId, project}`. Route authentifiée et contrôlée par propriétaire/bot/version, corps JSON borné à 3 200 000 octets avant parsing, réponse privée no-store. Même quota de cadence par compte et même compilateur que la sauvegarde. Réponse : `{versionId, compiled:true, saved:false, durationMs, sourceFiles, sourceBytes, htmlBytes, assetBytes}`. Le moteur ne retourne pas les sources ou les ressources exécutables. Une version modifiée durant la compilation rend le résultat caduc.
+
+L'outil `artifact_react_check` permet au bot de faire la même vérification sur un projet complet : nom d'artefact, version attendue, point d'entrée et fichiers. Le résultat ne signifie pas que l'interface fonctionne dans le navigateur.
+
+Dans l'onglet Aperçu d'un artefact React enregistré, le panneau propose Arrêter, Redémarrer, écran adaptatif / mobile 390 px / tablette 768 px et plein écran si le navigateur l'autorise. L'arrêt ou le redémarrage détruit l'iframe et l'état local. Le changement d'onglet conserve cet état par défaut ; l'utilisateur peut choisir de détacher l'iframe lorsqu'elle est masquée. Les commandes de cycle de vie ne garantissent pas l'arrêt d'une boucle hostile bloquant le navigateur. Le délai de 10 s est uniquement un indicateur d'absence d'événement load, pas un watchdog d'exécution. La mesure de chargement ne prouve ni le rendu correct ni l'utilisation CPU/mémoire.
+
+### Frontières de sécurité
+
+Aucun assouplissement de la CSP, de la liste des modules autorisés ou des attributs de sandbox. Pas de nouveau canal postMessage, de clé API, de stockage partagé, de réseau libre ni d'exécution serveur de code généré. La vérification sans sauvegarde est une compilation seule ; une prévisualisation interactive de brouillon doit passer par un environnement isolé et qualifié, pas par du HTML injecté dans l'application hôte.
+
+Avant d'activer une API ou un stockage applicatif : définir une identité d'application et de version côté serveur, une portée propriétaire, des capacités explicites et révocables, une validation stricte des messages et des schémas de données, des quotas, une politique d'effacement/export et des contrôles contre l'exfiltration. Aucun de ces accès n'est activé par C12. Les données privées restent exclues de la mémoire collective et de la collecte par défaut.
+
+Recette supplémentaire non exécutée ici : tests `server/test/react-artifact-check-body.test.ts`, `server/test/react-artifacts.test.ts`, `server/test/react-artifact-patch.test.ts`, tests navigateur natifs, web tests, typecheck et build. Vérifier notamment les annulations, les courses entre vérification/sauvegarde, les changements de compte, la fermeture d'onglet, le plein écran iOS et les protections du bac à sable.

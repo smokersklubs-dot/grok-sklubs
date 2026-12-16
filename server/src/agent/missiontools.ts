@@ -1,227 +1,313 @@
 /**
- * Missions and Créations — the bots' side (docs/experience/MISSIONS-CREATIONS.md §7): four tools of the « tasks » family
- * (switched off per bot like the others) and the automatic links of a turn that works for a mission.
- *
- * A bot only touches its own account's missions it is responsible for or helps on, and the créations of its own library.
- * Its replies are for the model (English, like every tool); what the owner reads comes from the activity (missioni18n.ts).
+ * §7 bot tools (docs/experience/MISSIONS-CREATIONS.md): mission_create, mission_update,
+ * creation_save_version, creation_link — registered in the disableable "tasks" family (tools.ts).
+ * A bot only ever touches missions of its account where it is responsible or a helper, and
+ * creations of its own library; everything else is refused in the tool's own words.
  */
 import { q } from "../db.js";
-import { mt } from "../missioni18n.js";
-import type { ConversationTarget, MissionDetail } from "../missiontypes.js";
-import { addMissionLink, createMission, currentMission, decisionResolved, missionRow, updateMission, type MissionRow } from "../missions.js";
-import { bots, clip, type BotRecord } from "../store.js";
-import { links, recordActivity, recordChange, WorkError, type Actor } from "../workcore.js";
-import { createCreation, creationRow, saveVersion, updateCreation } from "../workcreations.js";
+import { bots, clip, newId, now, type BotRecord } from "../store.js";
+import { creations as trajStore, slugOf } from "./creations.js";
+import { resolveTurnMission } from "./missionlinks.js";
+import {
+  creationDetail, creationReaders, creationRow, creationSummary, ensureCreationVersions,
+  getCreationVersionRow, insertCreationVersion, insertMissionRow, missionDetail, missionReaders,
+  missionRow, missionSummary, normalizeCreationSources, normalizeVersionFiles, parseConstraints,
+  recordEvent, updateMissionRow, versionOut,
+  type CreationRow, type MissionRow,
+} from "../missionroutes.js";
+import {
+  CREATION_KINDS, CREATION_STATUSES, LINK_KINDS, MISSION_STATUSES,
+  type CreationVersion, type VersionFile,
+} from "../missiontypes.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
-/** What these tools read of the running turn (loop.ts Turn): its conversation, the goal it runs, the routine that started it. */
-interface TurnView { generation?: number; thread?: number; goalId?: string; ruleScope?: { routineId?: string | null } }
-const turnOf = (c: ToolContext): TurnView => (c.turn && typeof c.turn === "object" ? c.turn as TurnView : {});
-const placeOf = (c: ToolContext): ConversationTarget => {
-  const t = turnOf(c);
-  const generation = t.generation ?? c.bot.generation;
-  const thread = c.thread ?? t.thread ?? 0;
-  // The message the turn answers: the latest of the user's in this conversation place.
-  const seq = q.get<{ seq: number }>("SELECT seq FROM rows WHERE bot_id = ? AND generation = ? AND COALESCE(thread, 0) = ? AND kind = 'message' AND json_extract(body, '$.role') = 'user' ORDER BY seq DESC LIMIT 1", c.bot.id, generation, thread)?.seq ?? null;
-  return { botId: c.bot.id, generation, thread, seq };
-};
-const asBot = (c: ToolContext): Actor => ({ kind: "bot", id: c.bot.id });
-const fail = (text: string): ToolOutput => ({ content: text, isError: true, summary: "not saved" });
-const english = (e: WorkError) => mt("en", e.message, e.vars);
-const helpersOf = (m: MissionRow): string[] => { try { const v = JSON.parse(m.helpers); return Array.isArray(v) ? v : []; } catch { return []; } };
+const err = (content: string): ToolOutput => ({ content, isError: true, summary: "not done" });
+const TERMINAL: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
+const actorBot = (c: ToolContext) => ({ kind: "bot" as const, id: c.bot.id, name: c.bot.name });
 
-/** The mission a bot names, or the one its conversation works for; only one it is responsible for or helps on. */
-function missionFor(c: ToolContext, id: unknown): MissionRow | string {
-  const t = turnOf(c);
-  const m = id ? missionRow(String(id)) : currentMission(c.bot.id, t.generation ?? c.bot.generation, c.thread ?? t.thread ?? 0, t.goalId);
-  if (!m) return id ? "That mission does not exist." : "No mission is linked to this conversation: give mission_id, or create one with mission_create.";
-  if (m.user_id !== c.bot.userId || (m.bot_id !== c.bot.id && !helpersOf(m).includes(c.bot.id))) return "That mission is not one you are responsible for or help on.";
-  return m;
+function accountBot(c: ToolContext, id: unknown): BotRecord | null {
+  const b = typeof id === "string" ? bots.byId(id) : undefined;
+  return b && b.userId === c.user.id ? b : null;
 }
-
-/** One paragraph the model reads after each mission tool: where it stands and what to respect. */
-function brief(m: MissionDetail): string {
-  const c = m.constraints;
-  const parts = [`Mission ${m.id} “${m.title}”: ${m.state}${m.progress != null ? `, ${m.progress} %` : ""}${m.progressNote ? ` (${m.progressNote})` : ""}.`];
-  if (c.budgetUsd != null) parts.push(`Mission ceiling: $${c.budgetUsd.toFixed(2)} — stay under it and ask the owner before going past it.`);
-  if (c.deadline != null) parts.push(`Deadline: ${new Date(c.deadline).toISOString()}.`);
-  if (c.approvals === "ask_first") parts.push("Approvals: ask the owner before any outside action of this mission, even one you could do alone.");
-  if (m.pendingDecisions) parts.push(`${m.pendingDecisions} decision(s) wait for the owner.`);
-  return parts.join(" ");
-}
-
-/** The owner's bots named by id or name (helpers). Unknown names are reported, never invented. */
-function botsNamed(bot: BotRecord, raw: unknown): { ids: string[]; unknown: string[] } {
-  const ids: string[] = [], unknown: string[] = [];
-  const all = bots.list(bot.userId, true).filter((b) => b.kind === "agent");
-  for (const n of Array.isArray(raw) ? raw.map(String).slice(0, 10) : []) {
-    const b = all.find((x) => x.id === n) ?? all.find((x) => x.name.toLowerCase() === n.trim().toLowerCase());
-    if (b) ids.push(b.id); else unknown.push(n);
+function helpersOf(m: MissionRow): string[] {
+  try {
+    const p = JSON.parse(m.helpers) as unknown;
+    return Array.isArray(p) ? p.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
   }
-  return { ids, unknown };
 }
-
-const str = (description: string) => ({ type: "string", description });
-const num = (description: string) => ({ type: "number", description });
+/** A mission of the bot's account where this bot is responsible or a helper (§5, bot tools). */
+function botMission(c: ToolContext, id: string): MissionRow | null {
+  const m = missionRow(id);
+  if (!m || m.user_id !== c.user.id) return null;
+  return m.bot_id === c.bot.id || helpersOf(m).includes(c.bot.id) ? m : null;
+}
+function botCreation(c: ToolContext, id: unknown): CreationRow | null {
+  const r = typeof id === "string" && id ? creationRow(id) : null;
+  return r && r.bot_id === c.bot.id ? r : null;
+}
 
 export const missionTools: BuiltinTool[] = [
   {
     spec: {
       name: "mission_create",
-      description: "Create a mission for substantial work the owner asked for (several steps, a result to deliver, decisions to come): it carries the goal, who does it, its constraints, its decisions and its results, and the owner follows it in Missions. You are responsible; it is linked to this conversation, so what you publish or save while working on it is linked too. Do not create one for a quick answer.",
-      inputSchema: { type: "object", properties: {
-        title: str("A short title (a few words)"), goal: str("The goal and how to know it is done, in the owner's words"),
-        helpers: { type: "array", items: { type: "string" }, description: "Optional: your teammates (names) who help" },
-        budget_usd: num("Optional: the mission's ceiling in US dollars, if the owner gave one"),
-        deadline: str("Optional: when it must be done, as a date and time with its time zone (e.g. 2026-12-20T18:00+01:00)"),
-        approvals: { type: "string", enum: ["default", "ask_first"], description: "ask_first if the owner wants to approve every outside action of this mission" },
-        status: { type: "string", enum: ["draft", "waiting", "running"], description: "running (default) if you start now" },
-      }, required: ["title"] },
+      description: "Create a mission and become responsible for it, linked to this conversation (or to the routine that started this turn). Use it when the work ahead is a durable piece with a goal, constraints or decisions to follow — not for a one-off answer. Returns the mission as JSON.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "The mission's short title" },
+          goal: { type: "string", description: "What done looks like, in words" },
+          helpers: { type: "array", items: { type: "string" }, description: "Other bots of the account helping" },
+          status: { type: "string", enum: [...MISSION_STATUSES] },
+          constraints: { type: "object", description: "budgetUsd (number|null), deadline (ms epoch, ISO string or null), approvals (\"default\" or \"ask_first\")" },
+        },
+        required: ["title"],
+      },
     },
-    activity: "saving", label: "Creating a mission", group: "tasks", audited: true,
-    async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
-      const helpers = botsNamed(c.bot, a.helpers);
-      if (helpers.unknown.length) return fail(`No teammate called ${helpers.unknown.map((x) => `“${x}”`).join(", ")}. Nothing was created.`);
-      const t = turnOf(c);
-      const target = placeOf(c);
-      const routineId = t.ruleScope?.routineId ?? null;
+    activity: "saving", label: "Creating a mission",
+    async run(a, c) {
       try {
-        const m = createMission(c.bot.userId, {
-          title: a.title, goal: a.goal, botId: c.bot.id, helpers: helpers.ids, status: a.status ?? "running",
-          constraints: { ...(a.budget_usd != null ? { budgetUsd: Number(a.budget_usd) } : {}), ...(a.deadline ? { deadline: String(a.deadline) } : {}), ...(a.approvals ? { approvals: a.approvals } : {}) },
-        }, asBot(c), { origin: routineId ? { kind: "routine", target, ref: routineId } : { kind: "conversation", target } });
-        return { content: `${brief(m)} Update it with mission_update as you go (progress, state, links); save results with creation_save_version.`, summary: clip(m.title, 60) };
-      } catch (e) { if (e instanceof WorkError) return fail(`${english(e)} Nothing was created.`); throw e; }
+        const title = clip(String(a.title ?? "").replace(/\s+/g, " ").trim(), 200);
+        if (!title) return err("Give the mission a title.");
+        const helpers = [...new Set((Array.isArray(a.helpers) ? a.helpers : []).filter((h): h is string => typeof h === "string" && h !== c.bot.id && accountBot(c, h) != null))];
+        const status = (MISSION_STATUSES as readonly string[]).includes(String(a.status)) ? String(a.status) : "draft";
+        const constraints = parseConstraints(c.user, a.constraints);
+        const at = now();
+        const m: MissionRow = {
+          id: newId("mis"), user_id: c.user.id, created_by: c.user.id, title, goal: clip(String(a.goal ?? ""), 4000),
+          status, status_source: "own", progress: null, progress_note: "", bot_id: c.bot.id, helpers: JSON.stringify(helpers),
+          budget_usd: constraints.budgetUsd, deadline: constraints.deadline, approvals: constraints.approvals,
+          origin_kind: c.origin === "routine" ? "routine" : "conversation", origin_bot_id: c.bot.id,
+          origin_generation: c.bot.generation, origin_thread: c.thread ?? 0, origin_seq: null, origin_ref: "",
+          rev: 1, created_at: at, updated_at: at, ended_at: TERMINAL.has(status) ? at : null,
+        };
+        insertMissionRow(m);
+        recordEvent("mission", m.id, 1, actorBot(c), "created", title, {}, missionReaders(m));
+        return { content: `Mission created.\n${JSON.stringify(missionSummary(m))}`, summary: clip(title, 60) };
+      } catch (e) {
+        return err((e as Error).message);
+      }
     },
   },
   {
     spec: {
       name: "mission_update",
-      description: "Update a mission you work on: progress (0–100) with a short note, its state (running, waiting, decision, paused, blocked, stopped, done, failed, uncertain, cancelled), or a link (a page, a file of your library, a web source, a decision, an execution). Without mission_id: the mission of this conversation. With nothing to change it tells you where the mission stands and its constraints. Say « uncertain » when you cannot know whether an outside action went through — never « done ».",
-      inputSchema: { type: "object", properties: {
-        mission_id: str("Optional: the mission's id"), progress: num("Optional: 0 to 100"), note: str("Optional: one line on where it stands"),
-        status: { type: "string", enum: ["running", "waiting", "decision", "paused", "blocked", "stopped", "done", "failed", "uncertain", "cancelled"], description: "Optional: the new state" },
-        link: { type: "object", description: "Optional: something to link", properties: {
-          kind: { type: "string", enum: ["page", "file", "source", "decision", "execution", "message", "creation"] },
-          ref: str("page: its token; file: its path in your library; source: its address; decision: the approval id; execution: board:<id>, goal:<id>, bgtask:<id>; creation: its id"),
-          label: str("Optional: a few words"),
-        }, required: ["kind", "ref"] },
-      } },
+      description: "Update the mission you work on: status, progress and its note, title or goal, responsible bot, helpers, constraints, or one link (decision, execution, page, file, source, routine). Without missionId it targets the mission linked to this conversation. With no change at all it returns the mission's state and constraints.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          missionId: { type: "string", description: "Omit to use this conversation's mission" },
+          title: { type: "string" },
+          goal: { type: "string" },
+          status: { type: "string", enum: [...MISSION_STATUSES] },
+          progress: { type: "number", description: "0 to 100, or null when unknown" },
+          progressNote: { type: "string" },
+          botId: { type: "string", description: "New responsible bot (same account)" },
+          helpers: { type: "array", items: { type: "string" } },
+          constraints: { type: "object", description: "budgetUsd, deadline, approvals — partial" },
+          link: { type: "object", description: "{kind, ref, label?} — kind: conversation, message, decision, execution, creation, page, file, source, routine" },
+        },
+      },
     },
-    activity: "saving", label: "Updating a mission", group: "tasks",
-    async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
-      const m = missionFor(c, a.mission_id);
-      if (typeof m === "string") return fail(m);
+    activity: "saving", label: "Updating the mission",
+    async run(a, c) {
       try {
-        let out = updateMission(c.bot.userId, m.id, { ...(a.status !== undefined ? { status: a.status } : {}), ...(a.progress !== undefined ? { progress: a.progress } : {}), ...(a.note !== undefined ? { progressNote: a.note } : {}) }, asBot(c));
-        if (a.link && typeof a.link === "object") out = addMissionLink(c.bot.userId, m.id, a.link, asBot(c));
-        return { content: brief(out), summary: clip(`${out.title} · ${out.state}`, 60) };
-      } catch (e) { if (e instanceof WorkError) return fail(`${english(e)} Nothing was changed.`); throw e; }
+        let row: MissionRow | null = null;
+        if (typeof a.missionId === "string" && a.missionId) row = botMission(c, a.missionId);
+        else {
+          const t = resolveTurnMission(c.bot.id, c.bot.generation, c.thread ?? 0);
+          if (t) row = botMission(c, t.id);
+        }
+        if (!row) return err("No mission matches: give missionId of a mission of your account where you are responsible or a helper, or create one from this conversation first.");
+        let linkTarget: { botId: string; generation: number; thread: number; seq: number | null } | null = null;
+        let linkKind: string | null = null;
+        let linkRef = "";
+        let linkLabel = "";
+        if (a.link && typeof a.link === "object") {
+          const l = a.link as Record<string, unknown>;
+          if (!(LINK_KINDS as readonly string[]).includes(String(l.kind)) || typeof l.ref !== "string" || !l.ref.trim()) return err("That link does not work: give a kind and a ref.");
+          linkKind = String(l.kind);
+          linkRef = clip(l.ref.trim(), 500);
+          linkLabel = clip(String(l.label ?? ""), 200);
+          if (linkKind === "decision") {
+            const ap = q.get<{ bot_id: string; generation: number; seq: number }>("SELECT bot_id, generation, seq FROM approvals WHERE id = ?", linkRef);
+            if (!ap) return err("That decision does not exist.");
+            linkTarget = { botId: ap.bot_id, generation: ap.generation, thread: 0, seq: ap.seq };
+          } else if (linkKind === "message" || linkKind === "conversation") {
+            const parts = linkRef.replace(/^(message|conversation):/, "").split(":");
+            if (parts.length >= 2 && parts[0]) linkTarget = { botId: parts[0], generation: Number(parts[1]) || 0, thread: 0, seq: parts[2] !== undefined ? Number(parts[2]) : null };
+          }
+        }
+        const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints"].some((k) => a[k] !== undefined) || linkKind != null;
+        if (!has) {
+          return {
+            content: `Mission ${row.title} (${row.status}) rev ${row.rev}. Constraints: ${JSON.stringify(parseConstraints(c.user, undefined, row))} — nothing changed.`,
+            summary: clip(row.title, 60),
+          };
+        }
+        const next: MissionRow = { ...row, rev: row.rev + 1, updated_at: now() };
+        let change = "updated";
+        if (typeof a.title === "string" && clip(a.title.trim(), 200)) next.title = clip(a.title.trim(), 200);
+        if (typeof a.goal === "string") next.goal = clip(a.goal, 4000);
+        if ((MISSION_STATUSES as readonly string[]).includes(String(a.status))) {
+          next.status = String(a.status);
+          next.status_source = "own";
+          change = "status";
+          next.ended_at = TERMINAL.has(next.status) ? next.updated_at : null;
+        }
+        if ("progress" in a) {
+          next.progress = a.progress === null ? null : Math.min(100, Math.max(0, Math.round(Number(a.progress)) || 0));
+          if (change === "updated") change = "progress";
+        }
+        if (typeof a.progressNote === "string") next.progress_note = clip(a.progressNote, 500);
+        if (a.botId !== undefined) {
+          const b = accountBot(c, a.botId);
+          if (!b) return err("That bot is not on your account.");
+          next.bot_id = b.id;
+        }
+        if (Array.isArray(a.helpers)) next.helpers = JSON.stringify([...new Set(a.helpers.filter((h): h is string => typeof h === "string" && h !== next.bot_id && accountBot(c, h) != null))]);
+        if (a.constraints !== undefined) {
+          const cc = parseConstraints(c.user, a.constraints, row);
+          next.budget_usd = cc.budgetUsd;
+          next.deadline = cc.deadline;
+          next.approvals = cc.approvals;
+        }
+        updateMissionRow(next);
+        if (linkKind) {
+          const inserted = q.run(
+            "INSERT OR IGNORE INTO work_links (object_kind, object_id, kind, ref, label, target_bot_id, target_generation, target_thread, target_seq, created_at) VALUES ('mission', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            next.id, linkKind, linkRef, linkLabel, linkTarget?.botId ?? null, linkTarget?.generation ?? null, linkTarget?.thread ?? null, linkTarget?.seq ?? null, now(),
+          ).changes > 0;
+          if (inserted && change === "updated") change = "linked";
+        }
+        recordEvent("mission", next.id, next.rev, actorBot(c), change, next.title, linkKind ? { linkKind, ref: linkRef } : {}, missionReaders(next));
+        return { content: JSON.stringify(missionSummary(next)), summary: clip(next.title, 60) };
+      } catch (e) {
+        return err((e as Error).message);
+      }
     },
   },
   {
     spec: {
       name: "creation_save_version",
-      description: "Save a version of a result (a document, code, an app or artifact, an image, a video, a set of files, a report) so the owner finds it in Créations with its versions, its mission and its sources. The files must be in your library (a published page: its HTML file); they are referenced, not copied. First version: give a title (and kind). Next versions: give creation_id and base_version_id, the version you started from — if someone saved a newer one meanwhile, nothing is saved and you get the latest to start again from.",
-      inputSchema: { type: "object", properties: {
-        creation_id: str("The creation's id (absent: a new creation, or the one of yours with this title)"),
-        title: str("The creation's title (for a new one)"),
-        kind: { type: "string", enum: ["document", "code", "app", "artifact", "page", "image", "video", "audio", "files", "report", "other"], description: "What it is (for a new one)" },
-        base_version_id: str("The version you started from (absent only for the first version)"),
-        summary: str("One line: what this version changes"),
-        files: { type: "array", items: { type: "string" }, description: "Paths in your library (20 at most)" },
-        sources: { type: "array", items: { type: "object", properties: { url: { type: "string" }, title: { type: "string" } }, required: ["url"] }, description: "Optional: the web sources this version used" },
-        status: { type: "string", enum: ["draft", "review"], description: "Optional: review when you hand it to the owner for review" },
-        mission_id: str("Optional: its mission (default: the mission of this conversation)"),
-      }, required: ["files", "summary"] },
+      description: "Record a new immutable version of a creation in your library (created here when creationId is omitted). baseVersionId must be the current version id (omit it to build on the current one); a stale base is refused with the latest version's id. files are paths in your library, as [{path}] or plain path strings.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          creationId: { type: "string", description: "Omit to create the creation (title then required)" },
+          title: { type: "string" },
+          kind: { type: "string", enum: [...CREATION_KINDS] },
+          missionId: { type: "string" },
+          baseVersionId: { type: "string", description: "The version this one builds on (default: current)" },
+          summary: { type: "string" },
+          files: { type: "array", items: { type: ["string", "object"] }, description: "Library paths, as strings or {path} objects" },
+          sources: { type: "array", items: { type: "object" }, description: "{kind: url|file|creation|message, ref, title}" },
+        },
+        required: ["files"],
+      },
     },
-    activity: "saving", label: "Saving a version", group: "tasks", audited: true,
-    async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
-      const place = placeOf(c);
-      const mission = a.mission_id ? missionFor(c, a.mission_id) : currentMission(c.bot.id, place.generation, place.thread, turnOf(c).goalId);
-      if (typeof mission === "string") return fail(mission);
+    activity: "saving", label: "Saving a creation version",
+    async run(a, c) {
       try {
-        let id = a.creation_id ? String(a.creation_id) : "";
-        if (id) { const r = creationRow(id); if (!r || r.bot_id !== c.bot.id) return fail("That creation is not one of yours."); }
-        else {
-          const title = String(a.title ?? "").trim();
-          if (!title) return fail("Give the creation's title (first version) or its creation_id.");
-          const same = q.get<{ id: string }>("SELECT id FROM creations WHERE bot_id = ? AND lower(title) = lower(?) ORDER BY updated_at DESC LIMIT 1", c.bot.id, title);
-          id = same?.id ?? createCreation(c.bot.userId, { botId: c.bot.id, title, kind: a.kind ?? "other", missionId: mission?.id }, asBot(c), { origin: place }).id;
+        let row: CreationRow;
+        const existing = typeof a.creationId === "string" && a.creationId ? botCreation(c, a.creationId) : null;
+        if (typeof a.creationId === "string" && a.creationId && !existing) return err("That creation is not in your library.");
+        if (existing) {
+          row = ensureCreationVersions(existing);
+        } else {
+          const title = clip(String(a.title ?? "").replace(/\s+/g, " ").trim(), 200);
+          if (!title) return err("Give the creation a title (or an existing creationId).");
+          if (a.missionId && !botMission(c, String(a.missionId))) return err("That mission is not one you can work on.");
+          let slug = slugOf(title) || "creation";
+          for (let i = 2; trajStore.bySlug(c.bot.id, slug); i++) slug = `${slugOf(title) || "creation"}-${i}`;
+          const at = now();
+          const id = newId("cre");
+          q.run(
+            "INSERT INTO creations (id, bot_id, slug, title, stage, generation, seq, kind, status, mission_id, current_version_id, rev, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            id, c.bot.id, slug, title, "study", null, null,
+            (CREATION_KINDS as readonly string[]).includes(String(a.kind)) ? String(a.kind) : "other",
+            "draft", a.missionId ? String(a.missionId) : null, null, 1, c.user.id, at, at,
+          );
+          const made = creationRow(id);
+          if (!made) return err("That creation could not be created.");
+          row = made;
         }
-        const sources = Array.isArray(a.sources) ? a.sources.map((s: any) => ({ kind: "url", ref: String(s?.url ?? s ?? ""), title: String(s?.title ?? "") })) : undefined;
-        const { version, creation } = saveVersion(c.bot.userId, id, { baseVersionId: a.base_version_id ?? null, summary: a.summary, files: a.files, sources, ...(mission && !creationRow(id)!.mission_id ? { missionId: mission.id } : {}) }, asBot(c), { origin: place });
-        if (a.status && a.status !== creation.status) updateCreation(c.bot.userId, id, { status: a.status }, asBot(c));
-        return { content: `Version ${version.n} of “${creation.title}” saved (creation ${creation.id}, version ${version.id}${creation.missionId ? `, mission ${creation.missionId}` : ""}). Next time, base_version_id = ${version.id}.`, summary: clip(`${creation.title} · v${version.n}`, 60) };
+        const base = a.baseVersionId === undefined ? row.current_version_id : (a.baseVersionId as string | null);
+        const r = insertCreationVersion({
+          creationId: row.id, baseVersionId: base, summary: clip(String(a.summary ?? ""), 500),
+          files: normalizeVersionFiles(a.files), sources: normalizeCreationSources(a.sources), author: actorBot(c),
+        });
+        if ("missing" in r) return err("That creation is not in your library.");
+        if ("conflict" in r) {
+          const latest = r.creation.current_version_id ? getCreationVersionRow(r.creation.current_version_id) : null;
+          return err(`That creation changed since your base version. Latest version: ${latest?.id ?? "none"} (n=${latest?.n ?? 0})${latest?.summary ? ` — ${latest.summary}` : ""}. Save again with baseVersionId set to that id.`);
+        }
+        recordEvent("creation", r.version.creation_id, r.creation.rev, actorBot(c), "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
+        return { content: JSON.stringify({ creation: creationSummary(r.creation, c.user.id), version: versionOut(r.creation, r.version, c.user.id) }), summary: clip(`${r.creation.title} · v${r.version.n}`, 60) };
       } catch (e) {
-        if (!(e instanceof WorkError)) throw e;
-        const latest = e.extra.latest as { id: string; n: number; author: { name: string }; summary: string } | null | undefined;
-        if (e.extra.code === "version_conflict") return fail(latest ? `Not saved: version ${latest.n} (${latest.id}, by ${latest.author.name}: “${latest.summary}”) is newer than the one you started from. Read it, bring your change onto it, then save again with base_version_id = ${latest.id}.` : "Not saved: this creation has no version yet — save again without base_version_id.");
-        return fail(`${english(e)} Nothing was saved.`);
+        return err((e as Error).message);
       }
     },
   },
   {
     spec: {
       name: "creation_link",
-      description: "Link one of your creations to a mission, add a web source it used, or set its status (draft, review).",
-      inputSchema: { type: "object", properties: {
-        creation_id: str("The creation's id"), mission_id: str("Optional: the mission it belongs to"),
-        source: { type: "object", properties: { url: { type: "string" }, title: { type: "string" } }, required: ["url"], description: "Optional: a web source" },
-        status: { type: "string", enum: ["draft", "review"], description: "Optional" },
-      }, required: ["creation_id"] },
+      description: "Link one of your library creations to a mission of your account, add a source to its current version (this records a new version with the source added), or change its status.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          creationId: { type: "string" },
+          missionId: { type: "string", description: "A mission of your account (null to unlink)" },
+          status: { type: "string", enum: [...CREATION_STATUSES] },
+          source: { type: "object", description: "{kind: url|file|creation|message, ref, title}" },
+        },
+        required: ["creationId"],
+      },
     },
-    activity: "saving", label: "Linking a creation", group: "tasks",
-    async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
-      const r = creationRow(String(a.creation_id ?? ""));
-      if (!r || r.bot_id !== c.bot.id) return fail("That creation is not one of yours.");
+    activity: "saving", label: "Linking a creation",
+    async run(a, c) {
       try {
-        if (a.mission_id) { const m = missionFor(c, a.mission_id); if (typeof m === "string") return fail(m); updateCreation(c.bot.userId, r.id, { missionId: m.id }, asBot(c)); }
-        if (a.source?.url) {
-          const url = String(a.source.url).trim();
-          if (!/^https?:\/\/\S+$/i.test(url)) return fail("A source is a web address (http or https). Nothing was changed.");
-          if (links.add(r.owner_id, "creation", r.id, "source", url, String(a.source.title ?? ""))) recordChange("creation", r.id, asBot(c), "linked", "linked", "Linked: {kind} {label}", { kind: "source", label: String(a.source.title ?? "") || url, ref: url });
+        const found = botCreation(c, a.creationId);
+        if (!found) return err("That creation is not in your library.");
+        let row = ensureCreationVersions(found);
+        const patchFields: string[] = [];
+        const patchVals: (string | number | null)[] = [];
+        if (a.missionId !== undefined) {
+          if (a.missionId !== null && !botMission(c, String(a.missionId))) return err("That mission is not one you can work on.");
+          patchFields.push("mission_id = ?");
+          patchVals.push(a.missionId === null ? null : String(a.missionId));
         }
-        if (a.status) updateCreation(c.bot.userId, r.id, { status: a.status }, asBot(c));
-        return { content: `Creation ${r.id} “${r.title}” updated.`, summary: clip(r.title, 60) };
-      } catch (e) { if (e instanceof WorkError) return fail(`${english(e)} Nothing was changed.`); throw e; }
+        if ((CREATION_STATUSES as readonly string[]).includes(String(a.status))) {
+          patchFields.push("status = ?");
+          patchVals.push(String(a.status));
+        }
+        if (patchFields.length) {
+          q.run(`UPDATE creations SET ${patchFields.join(", ")}, rev = rev + 1, updated_at = ? WHERE id = ?`, ...patchVals, now(), row.id);
+          const reread = creationRow(row.id);
+          if (reread) row = reread;
+        }
+        let change = "updated";
+        const src = a.source as { kind?: unknown; ref?: unknown; title?: unknown } | undefined;
+        if (src && typeof src === "object") {
+          const normalized = normalizeCreationSources([src]);
+          if (!normalized.length) return err("That source does not work: give kind (url, file, creation or message), ref and title.");
+          const current = row.current_version_id ? getCreationVersionRow(row.current_version_id) : null;
+          if (!current) return err("Save a first version of this creation before adding a source.");
+          const files = (JSON.parse(current.files) as VersionFile[]).map(({ available: _drop, ...f }) => f);
+          const sources = [...normalizeCreationSources(JSON.parse(current.sources) as CreationVersion["sources"]), normalized[0]];
+          const r = insertCreationVersion({ creationId: row.id, baseVersionId: current.id, summary: current.summary, files, sources, author: actorBot(c) });
+          if (!("ok" in r)) return err("That creation changed since you opened it; try again.");
+          row = r.creation;
+          change = "version";
+          recordEvent("creation", row.id, row.rev, actorBot(c), "version", r.version.summary, { versionId: r.version.id }, creationReaders(row));
+        } else if (patchFields.length) {
+          recordEvent("creation", row.id, row.rev, actorBot(c), "updated", row.title, {}, creationReaders(row));
+        }
+        return { content: JSON.stringify(creationSummary(row, c.user.id)), summary: clip(row.title, 60) };
+      } catch (e) {
+        return err((e as Error).message);
+      }
     },
   },
 ];
-
-const OWN = new Set(missionTools.map((t) => t.spec.name).concat(["creation_render"]));
-const pageSlug = (name: unknown) => String(name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60) || "page";
-
-/** The page a page or artifact tool just made or changed (its token and title), when it can be told. */
-function pageTouched(botId: string, tool: string, input: Record<string, any>): { token: string; title: string } | null {
-  if (["page_publish", "page_edit", "artifact_update", "artifact_react_update"].includes(tool)) {
-    const s = pageSlug(input.name);
-    return q.get<{ token: string; title: string }>("SELECT token, title FROM pages WHERE bot_id = ? AND path IN (?, ?) LIMIT 1", botId, `pages/${s}.html`, `artifacts/${s}.html`) ?? null;
-  }
-  if (["artifact_create", "artifact_from_file", "artifact_react_create"].includes(tool)) return q.get<{ token: string; title: string }>("SELECT token, title FROM pages WHERE bot_id = ? ORDER BY created_at DESC LIMIT 1", botId) ?? null;
-  return null;
-}
-
-/**
- * After every tool of a turn that works for a mission (loop.ts afterTool): a line of activity, and what it produced linked
- * to the mission (a page or an artifact, a saved file). Never breaks the turn.
- */
-export function noteMissionOutput(turn: { bot: BotRecord; generation: number; thread?: number; goalId?: string }, call: { name: string; input: Record<string, any> }, out: { isError?: boolean; summary?: string }) {
-  if (OWN.has(call.name)) return;
-  try {
-    const m = currentMission(turn.bot.id, turn.generation, turn.thread ?? 0, turn.goalId);
-    if (!m) return;
-    const actor: Actor = { kind: "bot", id: turn.bot.id };
-    recordActivity("mission", m.id, actor, "tool", out.isError ? "{tool} failed." : "{tool}: {summary}", { tool: call.name, summary: clip(out.summary ?? "", 120) || "—" });
-    if (out.isError) return;
-    const page = pageTouched(turn.bot.id, call.name, call.input ?? {});
-    if (page && links.add(m.user_id, "mission", m.id, "page", page.token, page.title)) recordChange("mission", m.id, actor, "linked", "output", "Linked: {kind} {label}", { kind: "page", label: page.title, ref: page.token });
-    const file = call.name === "file_save" ? String(call.input?.filename ?? "").trim() : "";
-    if (file && links.add(m.user_id, "mission", m.id, "file", clip(file, 600), file.split("/").pop() ?? file)) recordChange("mission", m.id, actor, "linked", "output", "Linked: {kind} {label}", { kind: "file", label: file, ref: file });
-  } catch (err) { console.error("[missions]", (err as Error).message); }
-}
-
-/** An approval was answered (loop.ts decideApproval): its missions get a line and a live event. */
-export function noteDecisionAnswered(approvalId: string) {
-  try { decisionResolved(approvalId); } catch (err) { console.error("[missions]", (err as Error).message); }
-}

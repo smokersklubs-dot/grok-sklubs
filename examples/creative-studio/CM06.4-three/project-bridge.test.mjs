@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseLevel,demoRows,initialState} from './rules.mjs';import {newEconomy,action} from './simulation.mjs';import {checkpoint,readCheckpoint,portableProject} from './project-bridge.mjs';
+const l=parseLevel(demoRows),p={...l.spawn,y:.65};
+test('economy checkpoint preserves purchase',()=>{let e=newEconomy();const inventory=l.crystals.map(c=>c.id);for(const id of inventory)e=action(e,{type:'reward',id});e=action(e,{type:'buy'});const c=checkpoint(demoRows,l,{inventory,won:false,tick:20},p,e);assert.deepEqual(readCheckpoint(JSON.parse(JSON.stringify(c)),demoRows,l),c);assert.throws(()=>readCheckpoint({...c,economy:{...e,coins:99}},demoRows,l));});
+test('portable project is descriptive, not engine export',()=>{const p=portableProject(demoRows);assert.equal(p.dimension,'3d');assert.equal(p.targets[1].status,'adapter-required');assert.throws(()=>portableProject(demoRows,-1));});

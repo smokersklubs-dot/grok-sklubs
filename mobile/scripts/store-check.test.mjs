@@ -45,7 +45,10 @@ test("privacy manifest: property list written, reasons read back; the committed 
   const xml = toPlist(m);
   assert.match(xml, /<key>NSPrivacyTracking<\/key>\n\t<false\/>/);
   const r = declaredReasons(xml);
-  assert.deepEqual([...r.get("NSPrivacyAccessedAPICategoryUserDefaults")], ["CA92.1"]);
+  assert.deepEqual([...r.get("NSPrivacyAccessedAPICategoryUserDefaults")].sort(), ["1C8F.1", "CA92.1"]);
+  const widgetReasons = declaredReasons(readFileSync(join(ROOT, "targets/sklubot-live/PrivacyInfo.xcprivacy"), "utf8"));
+  assert.deepEqual([...widgetReasons.get("NSPrivacyAccessedAPICategoryUserDefaults")], ["1C8F.1"]);
+  assert.ok(m.NSPrivacyCollectedDataTypes.some(d => d.NSPrivacyCollectedDataType.endsWith("DeviceID") && d.NSPrivacyCollectedDataTypeLinked === true && d.NSPrivacyCollectedDataTypeTracking === false));
   assert.deepEqual([...r.get("NSPrivacyAccessedAPICategoryFileTimestamp")].sort(), ["0A2A.1", "3B52.1", "C617.1"]);
   assert.equal(readFileSync(join(ROOT, "store/PrivacyInfo.xcprivacy"), "utf8").replace(/\r\n/g, "\n"), xml);
   assert.ok(!m.NSPrivacyCollectedDataTypes.some((d) => d.NSPrivacyCollectedDataType.endsWith("AudioData")), "no audio on iOS (no voice calls there)");
@@ -92,6 +95,10 @@ test("the whole check: this app passes; a broken copy fails on each problem", ()
 test("L160 permission justifications: every declared permission has its reason, the forbidden ones fail", () => {
   assert.deepEqual(manifestPermissions('<uses-permission android:name="a.B"/>\n<uses-permission android:name="a.C" tools:node="remove"/>'), ["a.B"]);
   assert.deepEqual(aaptPermissions("package: fr.sklubot.app\nuses-permission: name='android.permission.CAMERA'\nuses-permission: name='android.permission.WAKE_LOCK' maxSdkVersion='30'"), ["android.permission.CAMERA", "android.permission.WAKE_LOCK"]);
+  const declared = JSON.parse(readFileSync(join(ROOT, "store/permissions.json"), "utf8")).android;
+  assert.equal(declared.length, 12);
+  assert.equal(new Set(declared.map(p => p.permission)).size, 12);
+  assert.ok(declared.some(p => p.permission === "com.google.android.c2dm.permission.RECEIVE" && p.why.includes("Firebase")));
   assert.ok(runChecks(ROOT).some((r) => r.level === "OK" && /permissions : 12 justifiées/.test(r.what)));
   const dir = mkdtempSync(join(tmpdir(), "perms-"));
   const list = join(dir, "perms.txt");

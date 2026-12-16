@@ -3,7 +3,8 @@ import { emit } from "./bus.js";
 import { computerKind, sweepIdleDesktops } from "./computer.js";
 import { config } from "./config.js";
 import { isValidTimezone, localParts, nextRun } from "./cron.js"; import { belowFloor, lastScheduled, nextFlooredRun, tooSoon, watchEvery } from "./routinefloor.js";
-import { q } from "./db.js";
+import { q, db } from "./db.js";
+import { purgeAskRecoveryText } from "./agent/ask-recovery-retention.js";
 import { enqueue, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { hostedTick, postStopNotice } from "./hosted.js";
 import { sweepUnverified } from "./publicsignup.js";
@@ -27,13 +28,14 @@ import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users } from "./store.js";
 import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
 import { routineOptions } from "./routineoptions.js";
+import { expireMissions, missionAdmission, missionContext, missionRow, missionOutstanding } from "./routine-missions.js";
+import { nightHolds } from "./nightshift.js"; // heavy routines wait for the night window (settings, nightshift.ts)
 import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
-import { runWithoutAi } from "./automations.js";
+import { automationOf, runWithoutAi } from "./automations.js";
 import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
-import { nightDeferral, runNightSummaries } from "./nightshift.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
 const due = new Map<string, number>();
@@ -54,7 +56,7 @@ export function schedule(routineId: string, after = now()) {
   const from = Math.max(now(), after); // after a left-out slot: strictly after it
   due.delete(routineId);
   floorSkips.delete(routineId);
-  if (!r || !r.enabled || config.schedulerOff) return;
+  if (!r || !r.enabled || config.schedulerOff || !missionAdmission(r)) return;
   if (r.trigger === "cron") {
     const next = nextFlooredRun(r, from); // L143: at least 15 minutes after the last scheduled run (routinefloor.ts)
     const plain = belowFloor(r.schedule) ? null : nextRun(r.schedule, r.timezone, Math.max(from, lastScheduled(r.id, null))); // never the slot that already fired
@@ -72,6 +74,7 @@ export const unschedule = (routineId: string) => { due.delete(routineId); };
  * `outside`: the payload came from outside (a webhook call); the turn treats it as outside content.
  */
 export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside?: boolean; label?: string; note?: string; byHand?: boolean; dueAt?: number; missed?: number; /** L143: values typed in « Lancer maintenant » */ params?: Record<string, string> } = {}): "fired" | "busy" | "paused" | "capped" {
+  if (!missionAdmission(r)) { unschedule(r.id); return "paused"; }
   const bot = bots.byId(r.botId);
   if (!bot) return "busy";
   // Hosted mode: a suspended account's routines are paused, and one whose models only the operator's keys pay for waits
@@ -105,18 +108,10 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
     return "capped";
   }
   // L183: heavy work waits for the subscription's quota window instead of running while it is at its limit (routinepacing.ts).
-  const quota = !opts.byHand && routineOptions(r.id).heavy ? subLimitFor(bot) : null;
+  const quota = automationOf(r.id).mode === "ai" && !opts.byHand && routineOptions(r.id).heavy ? subLimitFor(bot) : null;
   if (quota) {
     const at = deferForQuota(r.id, bot.userId, quota.until);
     runs.skipped(r.id, `Heavy routine: waits for the subscription's quota window (starts at ${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC).`);
-    emit(bot.userId, { type: "routines", botId: bot.id });
-    return "capped";
-  }
-  // « Mode nuit » (nightshift.ts): a routine marked « la nuit » (or heavy work) waits for the night window.
-  const night = nightDeferral(r, bot, !!opts.byHand);
-  if (night) {
-    const at = deferForQuota(r.id, bot.userId, night, "night");
-    runs.skipped(r.id, `Night shift: waits for the night (starts at ${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC).`);
     emit(bot.userId, { type: "routines", botId: bot.id });
     return "capped";
   }
@@ -124,9 +119,11 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   // The demo model cannot do a routine's work: skipped without a word in the chat (routinemodelguard.ts).
   if (skipForDemoModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
+  // Night shift: a heavy routine of a chosen bot waits, quietly, for the night window (manual runs bypass it).
+  if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), settings.checkins(bot.userId).timezone)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
-  if (runs.active(r.id)) {
+  if (runs.active(r.id) || missionOutstanding(r.id)) {
     runs.skipped(r.id, "Still running from the previous time: skipped.");
     if (r.trigger === "once") due.set(r.id, now() + 60_000);
     emit(bot.userId, { type: "routines", botId: bot.id });
@@ -139,8 +136,8 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   const extra = payload === undefined ? "" : `\n\n${opts.label ?? "[Data received with this call]"}\n${clip(JSON.stringify(payload, null, 2), 8000)}`;
   const runId = runs.start(r.id);
   trackRun(runId, r.id, opts.dueAt ?? null, opts.missed ?? 0, !!opts.byHand);
-  if (runWithoutAi(r, runId)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
-  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, tainted: !!opts.outside && payload !== undefined, byHand: opts.byHand || undefined });
+  if (runWithoutAi(r, runId, payload)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "fired"; } // L173: a routine without AI (automations.ts): no model turn
+  enqueue(bot.id, { kind: "routine", name: r.name, text: fillParams(r.prompt, opts.params) + readOnlyNote(r.id) + missionContext(r) + extra + (opts.note ? `\n\n${opts.note}` : ""), runId, ...(missionRow(r.id)?{missionRoutine:r.id}:{}), tainted: !!missionRow(r.id) || (!!opts.outside && payload !== undefined), byHand: opts.byHand || undefined });
   emit(bot.userId, { type: "routines", botId: bot.id });
   return "fired";
 }
@@ -172,6 +169,7 @@ export async function inputsFingerprint(r: RoutineRecord): Promise<string | null
  * failure always happen. Running more than 10 minutes late is said in the instruction.
  */
 export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired" | "skipped" | "busy" | "claimed" | "paused" | "capped"> {
+  if (!missionAdmission(r)) { unschedule(r.id); return "paused"; }
   if (tooSoon(r, slot)) { floorSkipped(r); return "skipped"; } // L143: the 15-minute floor (a made-up run after a restart, an old frequent schedule)
   if (!routines.claimSlot(r.id, String(slot))) return "claimed";
   // L62: a routine that keeps failing is spaced out instead of paused: a due time too soon after its last failure is skipped.
@@ -260,6 +258,7 @@ const accountOfRoutine = (r: RoutineRecord) => bots.byId(r.botId)?.userId ?? r.b
 export const startsWaiting = () => [...starts.values()].reduce((n, l) => n + l.length, 0);
 
 export function tickRoutines(t = now()) {
+  expireMissions(t);
   // L62 new tries of failed runs, L183 heavy runs whose quota window opened (routinepacing.ts).
   for (const d of takeDue(t)) {
     const r = routines.byId(d.routineId);
@@ -267,7 +266,6 @@ export function tickRoutines(t = now()) {
     const bot = bots.byId(r.botId);
     const note = d.kind === "retry"
       ? `[New try ${d.attempt}/${RETRY_DELAYS_MS.length} after the last run failed${d.note ? ` (${clip(d.note, 200)})` : ""}. Check what the failed run already did before redoing anything.]`
-      : d.kind === "night" ? "[This routine waited for the night shift, which has just started.]"
       : "[This heavy routine waited for the subscription's quota window, which has just reset.]";
     if (bot && d.kind === "retry") rows.append(bot, { kind: "event", event: "routine", text: lt(users.localeOf(bot.userId), "New try {n}/{max} of the routine “{name}” after a failure.", { n: d.attempt, max: RETRY_DELAYS_MS.length, name: r.name }) });
     fireRoutine(r, undefined, { note });
@@ -323,6 +321,7 @@ export const MISSED_SKIP_NOTE = "Due while the server was off: skipped, as this 
 export function catchUp() {
   let made = 0; // L62: runs made up after a restart start CATCHUP_STAGGER_MS apart, not all at once
   for (const r of interleaveByAccount(routines.allEnabled(), accountOfRoutine)) { // mission § 7: accounts in turn
+    if (!missionAdmission(r)) { unschedule(r.id); continue; }
     // One-off routines that fell due are picked up by the normal timer; only repeating ones need this.
     if (r.trigger === "cron") {
       const since = r.lastRunAt ?? r.createdAt;
@@ -425,8 +424,6 @@ export const digestSender: DigestSender = {
   mailReady: () => mailConfigured(),
 };
 const tickDigests = () => runDigests(now(), digestSender, config.publicUrl);
-/** « Mode nuit »: the morning summary (nightshift.ts), in the chat and by push. */
-const tickNightSummaries = () => runNightSummaries(now(), (userId, title, body, botId) => sendPush(userId, { kind: "digest", title, body, botId, tag: "night-summary" }));
 
 /** When the scheduler last ran its routine tick (monitor.ts: a scheduler that stopped ticking makes /api/health degraded). */
 let lastBeat = 0;
@@ -441,9 +438,12 @@ export function startScheduler() {
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };
   setInterval(guard(() => { lastBeat = Date.now(); return tickRoutines(); }), 15_000).unref();
   setInterval(guard(tickCheckins), 60_000).unref();
+  setInterval(guard(async()=>{if(process.env.MA03_REPORTING_ENABLED==="1")await (await import("./agent/mission-reporting-runtime.js")).sweepMissionReports();}), 15_000).unref();
   setInterval(guard(tickDigests), 60_000).unref();
-  setInterval(guard(tickNightSummaries), 60_000).unref();
   setInterval(guard(consolidationSweep), 60_000).unref();
+  // Reuse the native scheduler; cleanup has no execution or communication side effects.
+  guard(() => purgeAskRecoveryText(db))();
+  setInterval(guard(() => purgeAskRecoveryText(db)), 60_000).unref();
   setInterval(guard(sweepIdleDesktops), 60_000).unref();
   // L95 (computerhours.ts): computer hours counted each minute (cap enforced); computers no bot owns stopped hourly.
   if (computerKind() === "linux") { setInterval(guard(() => tickComputerHours()), 60_000).unref(); guard(() => stopOrphanComputers())(); setInterval(guard(() => stopOrphanComputers()), 3_600_000).unref(); }
@@ -452,14 +452,15 @@ export function startScheduler() {
   setInterval(guard(async () => (await import("./engineauthwatch.js")).checkEngineSignIns(dueEntries())), 5 * 60_000).unref();
   // Work left waiting for hours (an approval, a running turn) gets one reminder.
   setInterval(guard(() => { remindStuck(); }), 60_000).unref();
+  // Reconcile missed mission events; do not restart or duplicate agent turns.
+  setInterval(guard(async () => (await import("./chantierrunner.js")).reconcileChantierGoals()), 60_000).unref();
+  setInterval(guard(async () => (await import("./continuity.js")).checkContinuity()), 60_000).unref();
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
   setInterval(guard(nudgeSweep), 5 * 60_000).unref();
   // Hosted mode: subscription statuses move by date (trial → active / past_due → suspended); nothing when it is off.
   guard(() => hostedTick())();
   setInterval(guard(() => hostedTick()), 10 * 60_000).unref();
   // Mandatory e-mail verification: accounts unconfirmed past UNVERIFIED_ACCOUNT_TTL_HOURS are deleted (publicsignup.ts).
-  // Social Studio (social-publisher.ts): approved posts go out at their time, exactly once.
-  void import("./social-service.js").then((m) => m.startSocial()).catch((e) => console.error("[social]", e));
   guard(() => sweepUnverified())();
   setInterval(guard(() => sweepUnverified()), 10 * 60_000).unref();
 }

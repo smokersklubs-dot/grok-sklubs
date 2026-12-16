@@ -23,14 +23,18 @@ export const ORCHESTRATOR_MODES: Record<OrchestratorMode, { mode: string; tools:
   code: { mode: "WORK", tools: ["code.python"], conversation: false },
 };
 export const isOrchestratorMode = (v: unknown): v is OrchestratorMode => typeof v === "string" && Object.hasOwn(ORCHESTRATOR_MODES, v);
-/** Orchestrator 0.8.1 limits: the last message (4000 characters for a WORK mission, 16000 in a conversation), the
- * application's instructions (a bot's persona, conversation modes only) and the conversation history. */
-const OBJECTIVE_CHARS = { conversation: 16_000, work: 4000 };
-export const INSTRUCTIONS_CHARS = 8000;
-export const HISTORY_TURNS = 40;
-export const HISTORY_CHARS = 48_000;
+/** Orchestrator 0.9.11 limits (server env defaults, owner decision 2026-12-15): the last message (1M characters
+ * for a WORK mission, 4M in a conversation), the application's instructions (a bot's persona, conversation modes
+ * only) and the conversation history — raised to the models' full trained windows; the engine's own context and the
+ * request body cap (16 MB) stay the real bounds. */
+const OBJECTIVE_CHARS = { conversation: 4_000_000, work: 1_000_000 };
+export const INSTRUCTIONS_CHARS = 1_000_000;
+export const HISTORY_TURNS = 10_000;
+export const HISTORY_CHARS = 8_000_000;
 /** Options of one turn: the application's instructions, a token cap, the workspace the job is filed under. */
-export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; onActivity?: () => void };
+export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; model?: string; onActivity?: () => void; priority?: "interactive" | "background";
+  /** Who is speaking, as the orchestrator's Model Router reads it: "owner" opens the owner's own GPU (GPU_CLIENTS sklubot:owner). */
+  subject?: "owner" };
 
 const ERROR_STATUS = {
   orchestrator_configuration_invalid: 503,
@@ -64,10 +68,10 @@ export function readOrchestratorConfig(env: Record<string, string | undefined>):
   const host = env.CONTABO_ORCHESTRATOR_HOST;
   if (host === undefined || host === "") return null;
   const port = Number(env.CONTABO_ORCHESTRATOR_PORT ?? "8000");
-  const timeoutMs = Number(env.CONTABO_ORCHESTRATOR_TIMEOUT_MS ?? "900000");
+  const timeoutMs = Number(env.CONTABO_ORCHESTRATOR_TIMEOUT_MS ?? "21600000");
   const token = env.CONTABO_ORCHESTRATOR_TOKEN ?? "";
   if (!HOST_RE.test(host) || !Number.isSafeInteger(port) || port < 1 || port > 65535 || !Number.isSafeInteger(timeoutMs) ||
-      timeoutMs < 10_000 || timeoutMs > 3_600_000 || token.length < 32 || token.length > 512 || /[^!-~]/.test(token)) {
+      timeoutMs < 10_000 || timeoutMs > 21_600_000 || token.length < 32 || token.length > 512 || /[^!-~]/.test(token)) {
     throw new OrchestratorError("orchestrator_configuration_invalid");
   }
   return { host, port, token, timeoutMs };
@@ -110,7 +114,7 @@ function httpError(reply: Reply): OrchestratorError {
 }
 
 export type Capabilities = {
-  version: string; model: string | null; modes: OrchestratorMode[]; queued: number; active: number;
+  version: string; model: string | null; models: string[]; modes: OrchestratorMode[]; queued: number; active: number;
   /** Tokens this client used over 24 h and its daily cap (null: no cap); whether its memory (L1, L2) is enabled. Orchestrator 0.9+. */
   tokens24h?: number | null; dailyTokens?: number | null; memory?: boolean;
 };
@@ -129,7 +133,8 @@ export async function orchestratorCapabilities(config: OrchestratorConfig, timeo
       return modes.includes(spec.mode) && spec.tools.every((t) => tools.includes(t));
     });
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
-    return { version: String(b.version ?? ""), model: typeof b.model === "string" ? b.model : null, modes: offered,
+    const models = Array.isArray(b.models) ? b.models.filter((m): m is string => typeof m === "string" && !!m.trim() && m.length <= 512 && !/[\u0000-\u001f\u007f]/.test(m)) : [];
+    return { version: String(b.version ?? ""), model: typeof b.model === "string" ? b.model : null, models, modes: offered,
       queued: Number(b.queued) || 0, active: Number(b.active) || 0,
       tokens24h: isRecord(b.usage) ? num(b.usage.tokens_24h) : null, dailyTokens: isRecord(b.policy) ? num(b.policy.daily_tokens) : null,
       memory: b.memory === true };
@@ -206,12 +211,14 @@ export async function orchestratorTurn(
   const started = performance.now();
   try {
     const job = {
-      objective: last.content, mode: spec.mode, priority: "interactive",
+      objective: last.content, mode: spec.mode, priority: options.priority === "background" ? "background" : "interactive",
       ...(spec.tools.length ? { requested_tools: spec.tools } : {}),
       ...(spec.conversation && turns.length > 1 ? { history: turns.slice(0, -1) } : {}),
       ...(instructions ? { instructions } : {}),
       ...(options.maxTokens ? { max_tokens: Math.max(64, Math.min(32_768, Math.floor(options.maxTokens))) } : {}),
       ...(options.workspace ? { workspace_id: options.workspace } : {}),
+      ...(options.subject ? { subject: options.subject } : {}),
+      ...(options.model ? { model: options.model } : {}),
     };
     const created = await call(config, "POST", "/v1/jobs", controller.signal, job);
     if (created.status !== 202 || !isRecord(created.body) || typeof created.body.id !== "string" || !/^[0-9a-f]{32}$/.test(created.body.id)) throw httpError(created);

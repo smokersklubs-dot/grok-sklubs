@@ -1,3 +1,5 @@
+import { UnifiedStudio } from "./UnifiedStudio";
+import { ChiefOfStaff } from "./ChiefOfStaff";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "./AskDialog";
 import { api, errText } from "../api";
@@ -149,7 +151,8 @@ export function CommandView() {
         {view && (
           <>
             <Kpis view={view} />
-            {owned && <><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
+            <UnifiedStudio />
+            {owned && <><ChiefOfStaff /><ChantiersCommandStrip /><WorkBoardCommandStrip /><IntelligenceCommandStrip /><BotCardsSection compact /></>}
             {cards.length === 0 ? (
               <div className="cmd-empty">
                 <Empty icon="users" title={t("command.empty.title")}>{t("command.empty.text")}</Empty>
@@ -298,7 +301,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
   return (
     <article className={`cmd-card is-${c.state}`} data-card={c.botId} aria-labelledby={titleId}>
       <header className="cmd-card-head">
-        <BotAvatar bot={avatar} size={46} badge />
+        <BotAvatar bot={avatar} size={46} badge missionState={c.state} />
         <div className="cmd-card-id">
           <h3 id={titleId} className="cmd-card-name">{c.name}</h3>
           {(c.label || c.shared) && <p className="cmd-card-role">{c.label || t("command.sharedBy", { owner: c.shared!.ownerName, ws: c.shared!.workspaceName })}</p>}
@@ -314,7 +317,7 @@ function BotCard({ card: c, view, now, onIncidents }: { card: CommandCard; view:
       <div className="cmd-card-mid">
         <div className="cmd-mission">
           <p className="cmd-label">{t("command.mission")}{c.missions > 1 && <span className="cmd-more">{t("command.missionMore", { n: c.missions - 1 })}</span>}</p>
-          {c.mission ? (
+          {c.mission && !(c.mission.kind === "task" && c.state === "idle") ? (
             <p className="cmd-mission-title"><Icon name={MISSION_ICON[c.mission.kind]} size={13} /><span><span className="sr-only">{t(`command.mission.${c.mission.kind}` as Key)} : </span>{c.mission.title}</span></p>
           ) : <p className="cmd-muted">{t("command.noMission")}</p>}
         </div>

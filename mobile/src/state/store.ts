@@ -11,8 +11,7 @@ import type { Attachment, Bot, BotBundle, Live, MeResponse, Row, ServerEvent, Ta
 import { errText, getLocale, setLocale, t } from "../i18n";
 import { cardReq } from "../lib/cardActions";
 import { jsShouldNotify, liveClearBot, liveDisable, liveInFront, liveResume, liveSession, useLive } from "../live";
-import { clearBot, notifyBot, rememberSeen } from "../notify";
-import { unregisterPush } from "../notify/push";
+import { clearBot, notifyBot, rememberSeen, clearNativeAlerts } from "../notify";
 import { relayResume, relaySetServer } from "../relay";
 import { usePrefs } from "./prefs";
 import { applyEvent, applyRowsPage, emptyThread, firstWords, PAGE, type Thread } from "./reducers";
@@ -35,10 +34,6 @@ interface State {
   botsError: string | null;
   /** The chat on screen (no notification for it while the app is in front). */
   openBotId: string | null;
-  /** « Bloquer » (server moderation.ts): people whose messages in shared chats are hidden from this account. */
-  blocked: string[];
-  setBlocked(ids: string[]): void;
-  loadBlocked(): Promise<void>;
 
   init(): Promise<void>;
   setServer(origin: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" }>;
@@ -52,8 +47,7 @@ interface State {
   qrSignIn(server: string, code: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" | "expired" }>;
   signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string }): Promise<void>;
   signOut(): Promise<void>;
-  /** Apple 5.1.1(v): `password` for an account that has one, else `confirm`, the account's e-mail typed again (server routes.ts DELETE /account). */
-  deleteAccount(proof: { password?: string; confirm?: string }): Promise<void>;
+  deleteAccount(password: string): Promise<void>;
   loadBots(): Promise<void>;
   loadRows(botId: string, force?: boolean): Promise<void>;
   loadEarlier(botId: string): Promise<void>;
@@ -62,7 +56,7 @@ interface State {
   setOpenBot(botId: string | null): void;
   markRead(botId: string): Promise<void>;
   /** `clientKey`: the send key of this message (shared/sendKey.ts): the same again when the send is retried. */
-  send(botId: string, text: string, attachments: Attachment[], clientKey?: string): Promise<void>;
+  send(botId: string, text: string, attachments: Attachment[], clientKey?: string, revision?: { artifact: string; artifactVersion: number; thread?: number }): Promise<void>;
   /** Lanes (server agent/lanes.ts): `thread` stops that task only; without it every task of the bot stops. */
   stop(botId: string, thread?: number): Promise<void>;
   decide(approvalId: string, decision: "allow" | "always" | "conversation" | "deny"): Promise<void>;
@@ -95,6 +89,8 @@ function makeClient(origin: string, token: string | null): ApiClient {
 async function sessionLost() {
   const s = useStore.getState();
   if (s.boot !== "ready") return;
+  usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+  void clearNativeAlerts();
   stopStream();
   liveDisable();
   s.client?.setToken(null);
@@ -170,11 +166,6 @@ export const useStore = create<State>((set, get) => ({
   tasks: null,
   botsError: null,
   openBotId: null,
-  blocked: [],
-  setBlocked(ids) { set({ blocked: ids }); },
-  async loadBlocked() {
-    try { const r = await needClient().get<{ blocks: { userId: string }[] }>("/blocks"); set({ blocked: r.blocks.map((b) => b.userId) }); } catch { /* an older server: nobody blocked */ }
-  },
 
   async init() {
     await usePrefs.getState().load();
@@ -203,6 +194,8 @@ export const useStore = create<State>((set, get) => ({
     const health = await checkHealth(origin);
     if (!health.ok) return health;
     if (get().origin !== origin) {
+      usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+      void clearNativeAlerts();
       stopStream();
       await saveOrigin(origin);
       relaySetServer(origin);
@@ -218,6 +211,8 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async forgetServer() {
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     get().client?.setToken(null);
@@ -256,7 +251,8 @@ export const useStore = create<State>((set, get) => ({
 
   async signOut() {
     const { client, origin } = get();
-    await unregisterPush(client ? (m, p, b) => client.request(m, p, b) : null); // this phone stops getting this account's pushes
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
@@ -266,10 +262,11 @@ export const useStore = create<State>((set, get) => ({
     void get().refreshMe();
   },
 
-  async deleteAccount(proof) {
+  async deleteAccount(password) {
     const { client, origin } = get();
-    await needClient().request("DELETE", "/account", proof);
-    await unregisterPush(null); // the server removed the token with the account
+    await needClient().request("DELETE", "/account", { password });
+    usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
+    void clearNativeAlerts();
     stopStream();
     liveDisable();
     if (origin) await saveToken(origin, null);
@@ -279,13 +276,18 @@ export const useStore = create<State>((set, get) => ({
   },
 
   async loadBots() {
+    const clientAtStart = get().client;
+    const owner = get().user?.id;
+    const origin = get().origin;
     try {
-      const r = await needClient().get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
+      const client = needClient();
+      const r = await client.get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
+      if (get().boot !== "ready" || get().client !== client || get().user?.id !== owner || get().origin !== origin) return;
       const bots: Record<string, Bot> = {};
       for (const b of r.bots) bots[b.id] = b;
       set({ bots, live: r.live ?? {}, botsError: null, online: true });
     } catch (e) {
-      set({ botsError: errText(e) });
+      if (get().boot === "ready" && get().client === clientAtStart && get().user?.id === owner && get().origin === origin) set({ botsError: errText(e) });
     }
   },
 
@@ -342,8 +344,8 @@ export const useStore = create<State>((set, get) => ({
     try { await needClient().post(`/bots/${encodeURIComponent(botId)}/read`); } catch { /* the next bot event restores the count */ }
   },
 
-  async send(botId, text, attachments, clientKey) {
-    const r = await needClient().post<{ row: Row }>(`/bots/${encodeURIComponent(botId)}/messages`, { text, attachments: attachments.map((a) => a.path), ...(clientKey ? { clientKey } : {}) });
+  async send(botId, text, attachments, clientKey, revision) {
+    const r = await needClient().post<{ row: Row }>(`/bots/${encodeURIComponent(botId)}/messages`, { text, attachments: attachments.map((a) => a.path), ...(clientKey ? { clientKey } : {}), ...revision });
     const th = get().threads[botId];
     if (th && r.row && r.row.generation === th.generation) set((s) => ({ threads: { ...s.threads, [botId]: applyRowsPage(s.threads[botId], { generation: th.generation, rows: [r.row] }) } }));
   },
@@ -383,7 +385,7 @@ export const useStore = create<State>((set, get) => ({
     if (r.bundleOf && (s.bundles[r.bundleOf] || s.openBotId === r.bundleOf)) void s.loadBundle(r.bundleOf);
     // Opened chat in front: it is read as it comes.
     if (ev.type === "bot" && ev.bot.id === s.openBotId && appActive && ev.bot.unread > 0) void s.markRead(ev.bot.id);
-    if (!usePrefs.getState().notify) return;
+    if (!usePrefs.getState().notify || usePrefs.getState().nativeNotify) return;
     // The background connection notifies while the app is not in front: not twice.
     if (!jsShouldNotify(appActive, useLive.getState().enabled)) return;
     for (const a of r.alerts) {

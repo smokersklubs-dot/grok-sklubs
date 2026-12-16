@@ -10,8 +10,10 @@ import { CREATION_STATUSES } from "../../../server/src/missiontypes";
 import { Atelier } from "./Atelier";
 import { Icon } from "./Icon";
 import { BotName, CreationStatusChip, KindLabel, WorkPageHead, WorkSection } from "./WorkParts";
-import { copyText, ErrorNote, Loading } from "./ui";
+import { ErrorNote, Loading } from "./ui";
+import { CreationShare } from "./CreationShare";
 import { XHeader, XPage } from "./XField";
+import "./Work.css"; // also when a création is opened straight from its address (no list loaded before)
 
 /**
  * A création's page (`?view=creations&creation=<id>[&version=<id>]`, resolver `/creations/<id>[/versions/<id>]`): its
@@ -56,7 +58,7 @@ export function CreationPage({ id, versionId, embedded = false }: { id: string; 
     <XPage className="work-view creation-page" labelledBy="creation-title">
       <XHeader titleId="creation-title" title={cr.title} back={{ label: t("creation.back"), run: back }}
         lead={<span className="xf-creation-meta"><KindLabel kind={cr.kind} /><CreationStatusChip status={cr.status} /><BotName botId={cr.botId} size={24} /></span>}
-        actions={<button type="button" className="btn xf-btn-soft" onClick={() => void copyText(`${location.origin}/creations/${encodeURIComponent(cr.id)}`).then((ok) => useStore.getState().showToast(t(ok ? "xf.atelier.linkCopied" : "xf.atelier.linkFailed")))}><Icon name="send" size={17} />{t("xf.atelier.share")}</button>} />
+        actions={<CreationShare cr={cr} />} />
       <div className="dest-body">
         <Atelier cr={cr} onChange={c.set} versionId={shownId} onShowVersion={show} />
         <CreationHeader cr={cr} onChange={c.set} />

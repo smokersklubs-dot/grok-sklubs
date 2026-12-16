@@ -1,6 +1,7 @@
 import { guardedFetch } from "../net.js";
 import type { KokoroVoice } from "../shared.js";
 import { completeWav } from "./fish.js";
+import { collectAudio, pcmWavs } from "./pcmstream.js";
 
 /**
  * Kokoro (free, self-hosted text-to-speech) through Kokoro-FastAPI, an OpenAI-compatible server around the Kokoro-82M
@@ -69,17 +70,43 @@ export function kokoroVoiceOf(id: string, grade?: unknown): KokoroVoice {
 export interface KokoroEndpoint { url: string; trusted: boolean }
 const go = (e: KokoroEndpoint, url: string, init: RequestInit) => (e.trusted ? fetch(url, init) : guardedFetch(url, init));
 
-export async function kokoroTts(e: KokoroEndpoint, o: { text: string; voice: string; speed?: number }, signal?: AbortSignal): Promise<Buffer> {
+interface KokoroTtsOptions { text: string; voice: string; speed?: number }
+async function kokoroAudio(e: KokoroEndpoint, o: KokoroTtsOptions, stream: boolean, signal: AbortSignal): Promise<Response> {
   const speed = Number(o.speed);
   const body = {
-    model: "kokoro", input: o.text, voice: o.voice || "af_heart", response_format: "wav", stream: false,
+    model: "kokoro", input: o.text, voice: o.voice || "af_heart", response_format: stream ? "pcm" : "wav", stream,
     ...(Number.isFinite(speed) && speed > 0 && Math.abs(speed - 1) > 0.001 ? { speed: Math.min(4, Math.max(0.25, speed)) } : {}),
   };
-  const res = await go(e, `${e.url}/v1/audio/speech`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: signal ?? AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Kokoro answered ${res.status}`);
-  const audio = Buffer.from(await res.arrayBuffer());
+  const res = await go(e, `${e.url}/v1/audio/speech`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!res.ok) { void res.body?.cancel().catch(() => undefined); throw new Error(`Kokoro answered ${res.status}`); }
+  return res;
+}
+
+export async function kokoroTts(e: KokoroEndpoint, o: KokoroTtsOptions, signal?: AbortSignal): Promise<Buffer> {
+  signal ??= AbortSignal.timeout(30_000);
+  const res = await kokoroAudio(e, o, false, signal);
+  const audio = await collectAudio(res.body, signal);
   if (audio.length < 2) throw new Error("Kokoro: empty answer");
   return completeWav(audio, KOKORO_SAMPLE_RATE);
+}
+
+/** Documented PCM streaming: examples/stream_tts_playback.py (16-bit mono, 24 kHz); same voice/rate as the file path. */
+export async function* kokoroTtsStream(e: KokoroEndpoint, o: KokoroTtsOptions, signal?: AbortSignal): AsyncGenerator<Buffer> {
+  signal ??= AbortSignal.timeout(30_000);
+  const res = await kokoroAudio(e, o, true, signal);
+  const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  // Older compatible endpoints may ignore response_format. Decode their *same* response as a file, without a retry.
+  if (["audio/wav", "audio/wave", "audio/x-wav"].includes(type)) {
+    const audio = await collectAudio(res.body, signal);
+    if (audio.length < 2) throw new Error("Kokoro: empty answer");
+    yield completeWav(audio, KOKORO_SAMPLE_RATE);
+    return;
+  }
+  if (type && !["audio/pcm", "audio/x-pcm", "application/octet-stream"].includes(type)) {
+    void res.body?.cancel().catch(() => undefined);
+    throw new Error("Kokoro: expected PCM audio");
+  }
+  yield* pcmWavs(res.body, KOKORO_SAMPLE_RATE, signal);
 }
 
 const cache = new Map<string, { at: number; voices: KokoroVoice[] }>();

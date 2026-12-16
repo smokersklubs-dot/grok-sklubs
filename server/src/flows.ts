@@ -30,7 +30,7 @@ import { netGate } from "./netpolicy.js";
 import { committingKind } from "./agent/bind.js";
 import { recording, MAX_STEPS, type FlowStep } from "./agent/flowrecord.js";
 import type { ElementRequest, ElementSnapshot } from "./screen-elements.js";
-import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./store.js";
+import { audit, bots, clip, newId, now, rows, skills, users, type BotRecord } from "./store.js";
 import { wt } from "./worki18n.js";
 
 export type { FlowStep } from "./agent/flowrecord.js";
@@ -97,6 +97,43 @@ export const flows = {
     const name = o.name === undefined ? f.name : clip(String(o.name).trim(), 80) || f.name;
     q.run("UPDATE flows SET name = ?, steps = ?, updated_at = ? WHERE id = ?", name, JSON.stringify(steps.slice(0, MAX_STEPS)), now(), f.id);
     return flows.owned(userId, id)!;
+  },
+  /**
+   * Turns a recorded flow into a skill DRAFT for the same bot (the owner activates it in Skills health):
+   * the recorded steps become a numbered procedure, committing steps are flagged, blocked steps say a person
+   * or the bot must do them. Deterministic, no model call. A name clash gets a numbered suffix.
+   */
+  toSkill(userId: string, id: string) {
+    const f = flows.owned(userId, id) ?? missing();
+    if (f.recording) throw new FlowError(409, "Stop the recording before turning this flow into a skill.");
+    if (!f.steps.length) throw new FlowError(400, "Record at least one step before turning this flow into a skill.");
+    const loc = users.localeOf(userId);
+    const line = (s: FlowStep): string => {
+      let base = "";
+      if (s.kind === "open") base = wt(loc, "Open {url}", { url: s.url ?? "" });
+      else if (s.kind === "click") base = s.label ? wt(loc, "Click “{label}”", { label: s.label }) : wt(loc, "Click at ({x}, {y})", { x: s.x ?? 0, y: s.y ?? 0 });
+      else if (s.kind === "type") base = wt(loc, "Type “{text}”", { text: s.text ?? "" }) + (s.submit ? wt(loc, " and press Enter") : "");
+      else if (s.kind === "key") base = wt(loc, "Press {keys}", { keys: s.keys ?? "" });
+      else if (s.kind === "scroll") base = (s.dy ?? 0) < 0 ? wt(loc, "Scroll up") : wt(loc, "Scroll down");
+      else if (s.kind === "read") base = wt(loc, "Read the page and note what it says");
+      else if (s.kind === "element_click") base = wt(loc, "Click the {role} “{label}”", { role: s.role ?? "element", label: s.label ?? "" });
+      else if (s.kind === "element_type") base = wt(loc, "Type “{text}” in the {role} “{label}”", { text: s.text ?? "", role: s.role ?? "element", label: s.label ?? "" });
+      else if (s.kind === "element_select") base = wt(loc, "Choose “{option}” in the {role} “{label}”", { option: s.option ?? "", role: s.role ?? "element", label: s.label ?? "" });
+      else base = wt(loc, "Stop here: this step needs a person or the bot ({why}).", { why: s.why ?? "" });
+      return s.commit && s.kind !== "blocked" ? `${base} — ${wt(loc, "Check with the owner before this step: it can commit something.")}` : base;
+    };
+    const taken = new Set(skills.list(f.botId).map((k) => k.name.toLowerCase()));
+    let name = f.name;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${f.name} (${n})`;
+    const description = wt(loc, "Recorded procedure “{name}” ({n} steps).", { name: f.name, n: f.steps.length });
+    const body = [
+      `# ${name}`, "", description, "",
+      `## ${wt(loc, "Steps")}`, ...f.steps.map((s, i) => `${i + 1}. ${line(s)}`), "",
+      `## ${wt(loc, "Notes")}`, `- ${wt(loc, "Recorded as a flow too: it can be replayed without a model from « Flows ».")}`,
+    ].join("\n");
+    const skill = skills.create(f.botId, name, description, body, false, { draft: true, learned: true });
+    audit(userId, "routine", `${bots.byId(f.botId)?.name ?? "Bot"}: flow “${f.name}” turned into a skill draft`, f.botId);
+    return skill;
   },
   remove(userId: string, id: string) {
     const f = flows.owned(userId, id) ?? missing();

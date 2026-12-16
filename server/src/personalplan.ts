@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import path from "node:path";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { config } from "./config.js";
+import { personalAccountIdentity } from "./subscriptionaccounts.js";
+import type { ActiveSubscriptionAccount } from "./shared.js";
 
 // An operator enables a single personal installation by placing its Sklubot user ID
 // in this server-only directory. None of these files is mounted in a bot desktop.
@@ -35,14 +37,23 @@ function save(r: Registration) {
 export const personalActive = (owner: string) => !!load(owner)?.refresh;
 export const personalModels = (owner: string) => load(owner)?.models ?? [];
 export async function verifyPersonal(owner: string) {
-  if (!personalActive(owner)) return false;
-  let access: string;
-  try { access = await personalAccess(owner); }
-  catch (e) { if (e instanceof ExpiredGrant) return false; throw e; }
-  const res = await fetch(resource + "/models", { headers: { authorization: "Bearer " + access }, redirect: "error", signal: AbortSignal.timeout(15_000) });
-  if (res.status === 401 || res.status === 403) return false;
+  return (await verifyPersonalAccount(owner)).signedIn;
+}
+export async function verifyPersonalAccount(owner: string): Promise<{ signedIn: boolean; activeAccount: ActiveSubscriptionAccount | null }> {
+  const unavailable = { signedIn: false, activeAccount: null };
+  if (!personalActive(owner)) return unavailable;
+  let grant: Awaited<ReturnType<typeof personalGrant>>;
+  try { grant = await personalGrant(owner); }
+  catch (e) { if (e instanceof ExpiredGrant) return unavailable; throw e; }
+  const res = await fetch(resource + "/models", { headers: { authorization: "Bearer " + grant.access }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+  if (res.status === 401 || res.status === 403) return unavailable;
   if (!res.ok) throw new Error("ChatGPT could not verify this account");
-  return true;
+  const current = load(owner);
+  if (!current?.refresh || current.access !== grant.access) return unavailable;
+  const currentIdentity = personalAccountIdentity(owner, config.sessionSecret, current.sub);
+  const activeAccount = grant.identity && currentIdentity?.accountId === grant.identity.accountId
+    ? { ...grant.identity, checkedAt: Date.now() } : null;
+  return { signedIn: true, activeAccount };
 }
 function hostId() {
   const file = path.join(dir, "host-id");
@@ -114,6 +125,16 @@ export async function personalAccess(owner: string): Promise<string> {
   })().finally(() => renewing.delete(owner));
   renewing.set(owner, job);
   return job;
+}
+/** Bind the identity to the exact access grant returned by the existing renewal path.
+ * If the registration changed concurrently, preserve the request but do not attribute telemetry. */
+export async function personalGrant(owner: string) {
+  const before = load(owner);
+  const access = await personalAccess(owner);
+  const after = load(owner);
+  const identity = before?.sub && after?.sub === before.sub && after.access === access && after.refresh
+    ? personalAccountIdentity(owner,config.sessionSecret,after.sub) : null;
+  return {access,identity};
 }
 export async function disconnectPersonal(owner: string) {
   await renewing.get(owner)?.catch(() => {});

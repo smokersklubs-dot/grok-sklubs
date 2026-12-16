@@ -1,7 +1,8 @@
 import { tr } from "../i18n.js";
 import type { Engine } from "../shared.js";
-import { clip, rows } from "../store.js";
+import { rows } from "../store.js";
 import type { Turn } from "./loop.js";
+import { projectTranscript } from "./session-projections.js";
 
 /**
  * A subscription tool (Claude Code, Codex) keeps the conversation in a session of its own, in the bot's computer. When
@@ -27,15 +28,8 @@ export function rebuiltContext(turn: Pick<Turn, "bot" | "generation" | "thread" 
   // The message this turn answers is already in the prompt: not said twice.
   const last = lines[lines.length - 1];
   if (last && last.who === "User" && prompt.includes(last.text.slice(0, 200))) lines.pop();
-  const kept: string[] = [];
-  let size = 0;
   // Newest first while filling the budget, so the most recent messages are the ones that stay.
-  for (const l of lines.reverse()) {
-    const line = `${l.who}: ${clip(l.text, REBUILD_MAX_MESSAGE_CHARS)}`;
-    if (size + line.length > REBUILD_MAX_CHARS) break;
-    kept.unshift(line);
-    size += line.length + 1;
-  }
+  const kept = projectTranscript(lines, { maxMessages: REBUILD_MAX_MESSAGES, maxCharsPerLine: REBUILD_MAX_MESSAGE_CHARS, maxChars: REBUILD_MAX_CHARS });
   if (!kept.length) return "";
   return `[System: your earlier session with this tool was lost (your computer was reset, or the session expired), so this is a brand-new session and you remember nothing of it by yourself. Below is the recent conversation, oldest first, rebuilt from what Sklubot stored: older messages may be missing and long ones are shortened. Use it as context only. Do not redo work it shows as done — check the current state first when it matters. The message to answer comes after it.]\n${kept.join("\n")}\n[End of the rebuilt conversation.]\n\n`;
 }

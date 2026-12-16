@@ -99,20 +99,22 @@ export function useEntered(): boolean {
 
 /**
  * A stat card: the pastel tile, the label, the big number (counting up), a pill or a delta, a sparkline of the last
- * days. `onClick` makes the whole card a button (it opens what it counts).
+ * days. `onClick` makes the whole card a button (it opens what it counts). A `null` value is unknown (offline, an error):
+ * it shows « — », never a made-up zero.
  */
 export function XStat({ icon, tone, label, value, total, pill, spark, onClick, index = 0, layout = "label-first", compact = false }: {
-  compact?: boolean; icon: IconName; tone: XTone; label: string; value: number; total?: number; pill?: ReactNode; spark?: number[]; onClick?: () => void; index?: number; layout?: "label-first" | "value-first";
+  compact?: boolean; icon: IconName; tone: XTone; label: string; value: number | null; total?: number; pill?: ReactNode; spark?: number[]; onClick?: () => void; index?: number; layout?: "label-first" | "value-first";
 }) {
-  const n = useCountUp(value);
+  const n = useCountUp(value ?? 0);
+  const known = value !== null;
   const body = (
     <>
       <XTile icon={icon} tone={tone} size={compact ? 42 : 52} />
       <span className={`xf-stat-text is-${layout}`}>
         <span className="xf-stat-label">{label}</span>
         <span className="xf-stat-row">
-          <span className="xf-stat-n" aria-hidden="true">{n}{total !== undefined && <span className="xf-stat-total"> / {total}</span>}</span>
-          <span className="sr-only">{total !== undefined ? `${value} / ${total}` : value}</span>
+          <span className="xf-stat-n" aria-hidden="true">{known ? n : "—"}{known && total !== undefined && <span className="xf-stat-total"> / {total}</span>}</span>
+          <span className="sr-only">{!known ? "—" : total !== undefined ? `${value} / ${total}` : value}</span>
           {pill}
         </span>
       </span>

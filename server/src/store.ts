@@ -1,10 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
+import { q } from "./db.js";
+import { isPermissionPreset } from "./agent/permission-presets.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
+import { linkApprovalDecision } from "./agent/missionlinks.js";
 import type { ChatMessage } from "./llm/types.js";
 import {
   AVATAR_COLORS, AVATAR_SHAPES,
@@ -67,7 +69,7 @@ function previewOf(body: RowBody, locale: Locale): string {
     if (c.type === "pastedsecret") return tr(locale, "A secret was masked in your message");
     if (c.type === "files") return tr(locale, "Files changed: {n}", { n: c.files.length + c.more });
     if (c.type === "goal") return tr(locale, "Goal: {objective}", { objective: c.objective });
-    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "claims") return tr(locale, "Claims to check: {n}", { n: c.total }); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; if (c.type === "elicit") return tr(locale, "{app} asks you a question", { app: c.app }); // MCP elicitation; DS-Bot item 8, L158, L184 polls, L157, L99 batches
+    if (c.type === "failure") return tr(locale, "A problem needs you"); if (c.type === "claims") return tr(locale, "Claims to check: {n}", { n: c.total }); if (c.type === "view" || c.type === "trajectory") return c.title; if (c.type === "poll") return c.question; if (c.type === "pageloss") return tr(locale, "Parts of a page disappeared: {title}", { title: c.title }); if (c.type === "stepguide" || c.type === "boardplan" || c.type === "batch") return c.title; if (c.type === "elicit") return tr(locale, "{app} asks you a question", { app: c.app }); if (c.type === "meetingactions") return tr(locale, "Meeting actions to approve: {n}", { n: c.actions.length }); // V1-024; MCP elicitation; DS-Bot item 8, L158, L184 polls, L157, L99 batches
     return tr(locale, "Connect {name}", { name: c.name });
   }
   return "";
@@ -126,6 +128,9 @@ export function cleanCharacter(raw: unknown, base: Character = DEFAULT_CHARACTER
     followCursor: bool(c.followCursor, base.followCursor), blink: bool(c.blink, base.blink),
     euphoria: bool(c.euphoria, base.euphoria), shout: bool(c.shout, base.shout),
     gemThreshold: Number.isFinite(Number(c.gemThreshold)) && c.gemThreshold !== null && c.gemThreshold !== "" ? Math.min(98, Math.max(60, Math.round(Number(c.gemThreshold)))) : base.gemThreshold ?? 85,
+    // Permission preset (agent/permission-presets.ts): present only when valid (a known name or the base's) —
+    // an undefined key would change the character's exact shape, which export/import identity checks compare.
+    ...(isPermissionPreset(c.permissionPreset) ? { permissionPreset: c.permissionPreset } : isPermissionPreset(base.permissionPreset) ? { permissionPreset: base.permissionPreset } : {}),
   };
 }
 
@@ -660,6 +665,7 @@ const toApproval = (r: any): ApprovalRecord => ({ id: r.id, botId: r.bot_id, use
 export const approvals = {
   create(botId: string, userId: string, generation: number, seq: number, tool: string, id = newId("apr"), actionHash: string | null = null): ApprovalRecord {
     q.run("INSERT INTO approvals (id, bot_id, user_id, seq, generation, tool, created_at, action_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", id, botId, userId, seq, generation, tool, now(), actionHash);
+    try { linkApprovalDecision(id, botId, generation, seq); } catch { /* the mission trail must never break the approval */ }
     return approvals.byId(id)!;
   },
   /**
@@ -709,7 +715,11 @@ export const paused = {
 };
 
 // ── Per-user settings ────────────────────────────────────────────────────────
-export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number }
+/** Night shift (Réglages → Points quotidiens): heavy routines of the chosen bots (all when botIds is empty)
+ * wait for the [start, end) window in the account's timezone instead of running outside it. */
+export interface NightShiftState { enabled: boolean; heavy: boolean; botIds: string[]; start: string; end: string }
+export const NIGHT_SHIFT_DEFAULT: NightShiftState = { enabled: false, heavy: false, botIds: [], start: "23:00", end: "07:00" };
+export interface CheckinState extends CheckinSettings { lastSlot: string; quietStreak: number; night?: NightShiftState }
 const CHECKIN_DEFAULT: CheckinState = { enabled: false, times: ["09:00", "16:30"], timezone: "UTC", lastSlot: "", quietStreak: 0 };
 export const settings = {
   checkins(userId: string): CheckinState {
@@ -718,6 +728,19 @@ export const settings = {
   },
   saveCheckins(userId: string, state: CheckinState) {
     q.run("INSERT INTO settings (user_id, checkins) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET checkins = excluded.checkins", userId, JSON.stringify(state));
+  },
+  /** The account's night-shift settings (defaults when never set), kept inside the checkins JSON. */
+  nightShift(userId: string): NightShiftState {
+    const n = settings.checkins(userId).night;
+    return { ...NIGHT_SHIFT_DEFAULT, ...(n ?? {}), botIds: Array.isArray(n?.botIds) ? n.botIds.filter((x) => typeof x === "string") : [] };
+  },
+  /** Saves the night-shift settings; botIds keep only this account's own agent bots. */
+  saveNightShift(userId: string, patch: Partial<NightShiftState>): NightShiftState {
+    const cur = settings.checkins(userId);
+    const night: NightShiftState = { ...settings.nightShift(userId), ...patch };
+    night.botIds = [...new Set(night.botIds)].filter((id) => bots.owned(userId, id)?.kind === "agent");
+    settings.saveCheckins(userId, { ...cur, night });
+    return night;
   },
   budgetWarned: (userId: string) => q.get<{ budget_warned: string }>("SELECT budget_warned FROM settings WHERE user_id = ?", userId)?.budget_warned ?? "",
   setBudgetWarned: (userId: string, month: string) => q.run("UPDATE settings SET budget_warned = ? WHERE user_id = ?", month, userId),
@@ -959,11 +982,22 @@ export const pages = {
  * A bot's queue, kept on disk (bot_queue) so that work waiting behind a turn survives a restart. The order of rows (id)
  * is the order of the queue. Done rows are kept a week, then dropped (prune).
  */
-export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "held" | "limited" | "done" }
+export interface QueuedWork { id: number; bot_id: string; trigger: string; status: "pending" | "running" | "deferred" | "review" | "held" | "limited" | "done" }
 export const botQueue = {
   /** Writes a job; null when it cannot be written (a bot that is not in the database): it then runs from memory only. */
   add(botId: string, trigger: unknown): number | null {
     try { return Number(q.run("INSERT INTO bot_queue (bot_id, trigger, created_at) VALUES (?, ?, ?)", botId, JSON.stringify(trigger), now()).lastInsertRowid); } catch { return null; }
+  },
+  /** Strict inter-agent admission, called inside rows.append's transaction. No memory-only fallback. */
+  addHandoff(from: BotRecord, to: BotRecord, trigger: unknown): number {
+    if (from.userId !== to.userId) throw new Error("Cross-account agent handoff refused");
+    const result = q.run(`INSERT INTO bot_queue (bot_id, trigger, created_at)
+      SELECT target.id, ?, ? FROM bots target JOIN bots sender ON sender.id = ?
+      WHERE target.id = ? AND target.user_id = ? AND sender.user_id = target.user_id
+      AND target.generation = ? AND sender.generation = ? AND target.kind = 'agent' AND sender.kind = 'agent'`,
+      JSON.stringify(trigger), now(), from.id, to.id, to.userId, to.generation, from.generation);
+    if (Number(result.changes) !== 1) throw new Error("Agent handoff admission refused");
+    return Number(result.lastInsertRowid);
   },
   start: (id: number) => q.run("UPDATE bot_queue SET status = 'running', started_at = ? WHERE id = ?", now(), id),
   /** Done, unless it was set aside meanwhile (deferred, or waiting for the subscription: limited). */

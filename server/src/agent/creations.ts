@@ -21,11 +21,11 @@ import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "../comput
 import { CREATION_STAGES, STALL_AFTER, TRAJECTORY_SHOWN, type CreationStage, type RenderKind, type TrajectoryCard, type TrajectoryRender } from "../creationtypes.js";
 import { q } from "../db.js";
 import { pageVersions } from "../pagefiles.js";
+import { PAGE_RENDER_LIMIT } from "../pagehistory.js";
 import { clip, newId, now, pages, rows, type BotRecord } from "../store.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { botQuestions, budgetOf, budgetState, openQuestions, ownerTicks, spentOn } from "./creationplus.js";
-import { versionFromRender } from "../workcreations.js";
-import { currentMission } from "../missions.js";
+import { assignCreationToTurnMission } from "./missionlinks.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS creations (
   id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, slug TEXT NOT NULL, title TEXT NOT NULL,
@@ -39,7 +39,7 @@ q.run("CREATE INDEX IF NOT EXISTS creation_renders_by_creation ON creation_rende
 /** A copy is kept for renders up to this size (25 MB); bigger ones are listed without a preview. */
 export const RENDER_COPY_MAX = 25 * 1024 * 1024;
 /** Renders kept per creation; the oldest copies and rows go past this. */
-export const RENDERS_KEPT = 40;
+export const RENDERS_KEPT = PAGE_RENDER_LIMIT;
 /** Creations per bot. */
 export const CREATIONS_PER_BOT = 100;
 
@@ -121,8 +121,7 @@ export function recordRender(bot: Pick<BotRecord, "id" | "userId">, a: RenderInp
   let c = creations.bySlug(bot.id, slug);
   if (!c) {
     const n = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM creations WHERE bot_id = ?", bot.id)!.n;
-    // A creation with a mission or past « brouillon » is a kept result (MISSIONS-CREATIONS.md §8): only drafts go.
-    if (n >= CREATIONS_PER_BOT) q.run("DELETE FROM creations WHERE id = (SELECT id FROM creations WHERE bot_id = ? AND status = 'draft' AND mission_id IS NULL ORDER BY updated_at LIMIT 1)", bot.id);
+    if (n >= CREATIONS_PER_BOT) q.run("DELETE FROM creations WHERE id = (SELECT id FROM creations WHERE bot_id = ? ORDER BY updated_at LIMIT 1)", bot.id);
     const id = newId("cre");
     q.run("INSERT INTO creations (id, bot_id, slug, title, stage, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, bot.id, slug, title, a.stage, now(), now());
     c = creations.get(bot.id, id)!;
@@ -201,12 +200,8 @@ export const creationTools: BuiltinTool[] = [{
   async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
     const r = recordRender(c.bot, { title: a.title, stage: a.stage, path: a.path, note: a.note, questions: a.questions, resolved: a.resolved });
     if ("error" in r) return { content: `${r.error} Nothing was recorded.`, isError: true, summary: "not recorded" };
-    const row = showTrajectory(c.bot, r.creation, r.card, c.thread);
-    // Créations (workcreations.ts): the render is also a version of the creation, linked to the conversation's mission.
-    const rr = creations.render(r.creation.id, r.render.id);
-    const goalId = (c.turn as { goalId?: string } | undefined)?.goalId;
-    if (rr) versionFromRender(c.bot, r.creation.id, { id: rr.id, path: rr.path, name: rr.name, bytes: rr.bytes, digest: rr.digest, note: rr.note, pageToken: rr.page_token, pageVersion: rr.page_version },
-      { origin: { botId: c.bot.id, generation: row.generation, thread: row.thread ?? 0, seq: row.seq }, missionId: currentMission(c.bot.id, row.generation, c.thread ?? 0, goalId)?.id ?? null });
+    assignCreationToTurnMission(r.creation.id, c.bot.id, c.bot.generation, c.thread ?? 0);
+    showTrajectory(c.bot, r.creation, r.card, c.thread);
     return { content: renderReply(r), summary: clip(`${r.creation.title} · ${r.render.n}`, 60) };
   },
 }];

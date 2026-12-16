@@ -1,16 +1,49 @@
 import { useEffect, useRef, useState } from "react";
+import { StudioUnavailable } from "./StudioUnavailable";
 import { t as tr } from "../i18n";
-import { apiUpload, errText } from "../api";
+import { api, apiUpload, errText } from "../api";
 import { MAX_UPLOAD_BYTES, useStore } from "../store";
 import { scenesFrom, validStory, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
+import { Icon } from "./Icon";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { jobActive, useStudioJob } from "../lib/studioJobs";
 import { StudioJobProgress } from "./StudioJobProgress";
+import { StudioHome } from "./StudioHome";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
+
+type Collection = { title: string; films: { file: string; title: string }[] };
+function StudioCollection() {
+  const [collection, setCollection] = useState<Collection | null>(null);
+  const [current, select] = useState(0);
+  const [open, toggle] = useState(() => new URLSearchParams(location.search).get("collection") === "1");
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Collection | null>("GET", "/studio-collection", undefined, controller.signal)
+      .then(data => { if (data?.films?.length) setCollection(data); }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  if (!collection) return null;
+  const film = collection.films[current];
+  const src = "/api/studio-collection/" + film.file;
+  return <section className="studio-collection">
+    <button className="btn btn-small" type="button" aria-expanded={open} onClick={() => toggle(!open)}>
+      {collection.title} {open ? "−" : "+"}
+    </button>
+    {open && <>
+      <video key={src} src={src} aria-label={film.title} controls playsInline preload="metadata" />
+      <div>
+        <select className="input" aria-label={collection.title} value={current} onChange={e => select(Number(e.target.value))}>
+          {collection.films.map((f, i) => <option value={i} key={f.file}>{f.title}</option>)}
+        </select>
+        <a className="btn btn-small" href={src} download={film.title + ".mp4"}>{tr("attach.download")}</a>
+      </div>
+    </>}
+  </section>;
+}
 
 export function VideoStudio({ onClose }: { onClose: () => void }) {
   const bots = useStore((s) => s.bots),
@@ -34,6 +67,8 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   const singleRush = files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
   const usingRush = singleRush && subtitleRush;
   const songInput = useRef<HTMLInputElement>(null);
+  // The home (« Commencer » and « Mes montages ») comes first; the form below starts a new film.
+  const [stage, setStage] = useState<"home" | "form">(() => new URLSearchParams(location.search).get("collection") === "1" ? "form" : "home");
   const open = (target: string, result: Opened) => {
     const s = useStore.getState();
     s.selectBot(target);
@@ -48,6 +83,9 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   });
   const rushTitle = (job: { input: Record<string, unknown> }) =>
     String((job.input.rush as { title?: unknown } | undefined)?.title || tr("studio.videoStudio"));
+  useEffect(() => {
+    if (rush.job && stage === "home") setStage("form");
+  }, [rush.job, stage]);
   useEffect(() => {
     if (!bot && choices[0]) setBot(choices[0].id);
   }, [choices, bot]);
@@ -94,9 +132,17 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   }
+  if (stage === "home") return (
+    <Modal title={tr("studio.videoStudio")} className="xfield-video-modal is-home" onClose={onClose} size="xl">
+      <StudioHome
+        onStart={start => { if (start.aspect) setAspect(start.aspect); setStage("form"); }}
+        onOpen={project => open(project.botId, { token: project.token, title: project.title, botId: project.botId })} />
+    </Modal>
+  );
   return (
     <Modal
       title={tr("studio.videoStudio")}
+      className="xfield-video-modal"
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -109,11 +155,14 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           void create();
         }}
       >
+        {!busy && !jobActive(rush.job) && <button type="button" className="btn btn-small studio-home-back" onClick={() => setStage("home")}>
+          <Icon name="arrowLeft" size={15} />{tr("studio.home.back")}</button>}
+        <StudioCollection />
         <label>
           {tr("studio.projectTitle")}
           <input
             className="input"
-            autoFocus
+            autoFocus={new URLSearchParams(location.search).get("collection") !== "1"}
             required
             value={title}
             maxLength={110}
@@ -139,6 +188,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               <option value="vertical">{tr("studio.format.vertical")}</option>
               <option value="square">{tr("studio.format.square")}</option>
             </select>
+            <StudioUnavailable id="ratio-4-5" />
           </label>
         </div>
         {!usingRush && <label>

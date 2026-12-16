@@ -2,7 +2,7 @@ import { useState } from "react";
 import { tn, useT, type Key, type PluralKey } from "../i18n";
 import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
-import { parseHits, parseSourcePage, parseSources, readMatrix, sourceGroups } from "../lib/appsKnowledge";
+import { nonEmpty, parseHits, parseSourcePage, parseSources, readMatrix, shownMemories, sourceGroups } from "../lib/appsKnowledge";
 import { relTime } from "../lib/format";
 import { useServerData } from "../lib/useServerData";
 import { openRef, openSource, useWorkRoute } from "../lib/workRoute";
@@ -25,7 +25,7 @@ import "./AppsKnowledge.css";
  */
 export function KnowledgeView() {
   const source = useWorkRoute((w) => w.source);
-  return source ? <KnowledgeSourcePage id={source} /> : <KnowledgeHome />;
+  return source ? <KnowledgeSourcePage key={source} id={source} /> : <KnowledgeHome />;
 }
 
 
@@ -41,9 +41,12 @@ function KnowledgeHome() {
   const later = caps.options.filter((c) => c.state === "not_delivered" && c.params?.destination === "knowledge");
   const sources = res.data ?? [];
   const groups = sourceGroups(sources);
-  const memory = groups.find((g) => g.kind === "memory");
-  const others = groups.filter((g) => g.kind !== "memory");
-  const primary = memory?.sources.find((s) => s.botId && useStore.getState().bots[s.botId]?.primary) ?? memory?.sources[0] ?? null;
+  // The memories with notes (all of them while every one is empty); the other groups without their empty sources.
+  const memories = shownMemories(sources);
+  const memory = memories.length ? { kind: "memory" as const, sources: memories } : undefined;
+  const others = groups.filter((g) => g.kind !== "memory" && g.sources.length).map((g) => ({ ...g, sources: nonEmpty(g.sources) }));
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const primary = memories.find((s) => s.id === previewId) ?? memories.find((s) => s.botId && useStore.getState().bots[s.botId]?.primary) ?? memories[0] ?? null;
   return (
     <XPage className="knowledge-view" labelledBy="knowledge-title">
       <XHeader titleId="knowledge-title" title={t("dest.knowledge")} badge={t("dest.tab.home")} lead={t("knowledge.lead")} actions={<IconButton icon="refresh" label={t("cap.action.retry")} onClick={res.reload} className="xf-icon-soft" />} />
@@ -65,9 +68,9 @@ function KnowledgeHome() {
                 <div className="xf-grid-main-aside is-wide-aside">
                   <XCard id="k-memory" icon="brain" title={t("knowledge.kind.memory")} sub={t("knowledge.kindLead.memory")} index={0}
                     extra={<XPill tone="neutral">{tn("xf.knowledge.sources", memory.sources.length)}</XPill>}>
-                    <ul className="xf-memory-grid">{memory.sources.map((s, i) => <MemoryCard key={s.id} source={s} index={i} />)}</ul>
+                    <ul className="xf-memory-grid">{memory.sources.map((s, i) => <MemoryCard key={s.id} source={s} index={i} shown={s.id === primary?.id} onPreview={() => setPreviewId(s.id)} />)}</ul>
                   </XCard>
-                  {primary && <RecentNotes source={primary} />}
+                  {primary && <RecentNotes key={primary.id} source={primary} />}
                 </div>
               )}
               {others.length > 0 && (
@@ -110,7 +113,7 @@ function ImportLink() {
 }
 
 /** An agent's memory: its companion on a soft Higgsfield wave, how many notes, when it changed, who reads it. */
-function MemoryCard({ source, index }: { source: KnowledgeSource; index: number }) {
+function MemoryCard({ source, index, shown, onPreview }: { source: KnowledgeSource; index: number; shown: boolean; onPreview: () => void }) {
   const t = useT();
   const bot = useStore((s) => (source.botId ? s.bots[source.botId] : undefined));
   const title = sourceTitle(source, t);
@@ -122,7 +125,10 @@ function MemoryCard({ source, index }: { source: KnowledgeSource; index: number 
       {source.count !== null && <p className="app-card-line"><Icon name="file" size={15} /><span>{tn("knowledge.count.memory", source.count)}</span></p>}
       {source.updatedAt && <p className="app-card-line"><Icon name="clock" size={15} /><span>{t("knowledge.updated", { when: relTime(source.updatedAt) })}</span></p>}
       <p className="app-card-line"><Icon name="user" size={15} /><span>{readers.length ? t("knowledge.readBy", { names: readers.map((r) => r.name).join(", ") }) : t("knowledge.readByNone")}</span></p>
-      <button type="button" className="btn btn-small xf-btn-soft" onClick={() => openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>
+      <span className="xf-memory-actions">
+        <button type="button" className="btn btn-small xf-btn-soft" onClick={() => openSource(source.id)}>{t("knowledge.open")}<span className="sr-only"> — {title}</span></button>
+        <button type="button" className="btn btn-small btn-ghost" aria-pressed={shown} onClick={onPreview}>{t("ownerUI.preview")}<span className="sr-only"> — {title}</span></button>
+      </span>
     </li>
   );
 }
@@ -130,7 +136,7 @@ function MemoryCard({ source, index }: { source: KnowledgeSource; index: number 
 /** The last notes of the lead agent's memory, each with where it came from; opens the source's page. */
 function RecentNotes({ source }: { source: KnowledgeSource }) {
   const t = useT();
-  const res = useServerData(`/knowledge/sources/${encodeURIComponent(source.id)}`, parseSourcePage, KNOWLEDGE_EVENTS);
+  const res = useServerData(`/knowledge/sources/${encodeURIComponent(source.id)}?limit=3`, parseSourcePage, KNOWLEDGE_EVENTS);
   const items = (res.data?.items ?? []).slice().sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 3);
   return (
     <XCard id="k-recent" icon="bolt" title={sourceTitle(source, t)} sub={t("xf.knowledge.recentLead")} index={1}

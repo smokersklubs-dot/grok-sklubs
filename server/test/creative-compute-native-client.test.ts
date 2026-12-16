@@ -1,0 +1,31 @@
+import test,{type TestContext} from "node:test";
+import assert from "node:assert/strict";
+import {createServer} from "node:net";
+import {createHash} from "node:crypto";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {DatabaseSync} from "node:sqlite";
+import {createCreativeQueue,type WorkerOffer} from "../src/creative-compute-queue.js";
+import {createNativeBrokerPorts} from "../src/creative-compute-native-client.js";
+const hash=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
+const capacity={cpu:1,ramMiB:2048,gpu:0,vramMiB:0};
+const worker:WorkerOffer={id:"contabo-linux",engines:["blender-cpu"],capacity,privateTenant:null,production:true,paid:false};
+async function fixture(t:TestContext){
+ const dir=mkdtempSync(join(tmpdir(),"cm07-broker-")),path=join(dir,"worker.sock");
+ const db=new DatabaseSync(":memory:");t.after(()=>db.close());
+ const q=createCreativeQueue(db,{globalJobs:2,tenantJobs:2,tenantActive:1,maxRecords:10,capacity},()=>true);
+ const scope={tenantId:"alice",projectId:"one"},input=Buffer.from('{"version":1,"operation":"blender-render"}');
+ const j=q.enqueue(scope,{key:"one",operation:"blender-render",engine:"blender-cpu",inputDigest:hash(input),priority:0,units:capacity},input);
+ const c=q.claim(worker)!;q.start(j.id,worker,c.token);
+ const files=new Map(["scene.blend","model.glb","preview.png"].map(name=>[name,Buffer.from(name)]));
+ const manifest=Buffer.from(JSON.stringify({version:1,operation:j.operation,inputSha256:j.digest,artifacts:[...files].map(([path,b])=>({path,bytes:b.length,sha256:hash(b)}))}));
+ let tamper=false;const seen:string[]=[];
+ const server=createServer(conn=>{let raw="";conn.on("data",b=>{raw+=b.toString();if(!raw.endsWith("\n"))return;const x=JSON.parse(raw);seen.push(x.op);let v:unknown;if(x.op==="run")v={exitCode:0};else if(x.op==="stop")v=true;else if(x.op==="manifest")v=manifest.toString("base64");else v=(tamper?Buffer.from("x"):files.get(x.name)!).toString("base64");conn.end(JSON.stringify({ok:true,value:v})+"\n");});});
+ await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(path,resolve);});
+ t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(dir,{recursive:true,force:true});});
+ const ports=createNativeBrokerPorts({socketPath:path,token:"s".repeat(32)});
+ return {ports,q,c,scope,input,manifest,seen,signal:new AbortController().signal,tamper:()=>{tamper=true;}};
+}
+test("native transport, verified manifest and every staged byte",async t=>{const f=await fixture(t);const j=f.c.job,l={id:"lease",jobId:j.id,workerId:worker.id,expiresAt:Date.now()+30000};assert.equal((await f.ports.run(j,worker,l,f.input,f.signal)).exitCode,0);assert.equal(await f.ports.stopAndConfirm(j,worker,f.signal),true);const digest=await f.ports.verifyAndStage(j,f.signal);assert.equal(digest,hash(f.manifest));f.q.finish(j.id,worker.id,f.c.token,"succeeded",digest,true);const stage=await f.ports.readBundle(f.q.read(f.scope,j.id),f.signal);assert.equal(stage.files.length,3);assert.ok(stage.manifest.equals(f.manifest));assert.deepEqual(f.seen,["run","stop","manifest","manifest","artifact","artifact","artifact"]);});
+test("tampered transfer and wrong digest refuse delivery",async t=>{const f=await fixture(t);const j=f.c.job;f.q.finish(j.id,worker.id,f.c.token,"succeeded",hash(f.manifest),true);f.tamper();await assert.rejects(f.ports.readBundle(f.q.read(f.scope,j.id),f.signal));await assert.rejects(f.ports.readBundle({...f.q.read(f.scope,j.id),artifact:"f".repeat(64)},f.signal));});

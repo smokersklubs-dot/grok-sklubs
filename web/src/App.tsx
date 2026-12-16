@@ -1,8 +1,14 @@
 import { VideoStudio } from "./components/VideoStudio";
+import { WorkflowStudio } from "./components/WorkflowStudio";
+import { SocialStudio } from "./components/SocialStudio";
+import { DesignStudio } from "./components/design/DesignStudio";
+import { DeveloperStudio } from "./components/DeveloperStudio";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useWorkRoute } from "./lib/workRoute";
+import { forgetArtifact, recalledArtifact, rememberArtifact } from "./lib/artifactRestore";
 import { useT } from "./i18n";
 import { api, errText } from "./api";
 import { applyTheme, useStore, type Toast } from "./store";
@@ -21,20 +27,19 @@ import { ExportTemplateModal, TemplatesModal } from "./components/TeamTemplates"
 import { CatalogueModal } from "./components/Catalogue";
 import { TeamMdImportModal, TeamMdShareModal } from "./components/TeamMarkdown";
 import { Sidebar } from "./components/Sidebar";
+import { PhoneBar } from "./components/DestinationNav";
 import { SignIn } from "./components/SignIn";
 import { EmailConfirmPage, ResetPasswordPage, takeLinkAction } from "./components/AccountRecovery";
-import { TasksView } from "./components/TasksView"; import { InboxView } from "./components/InboxView"; import { LiveDocsView } from "./components/LiveDocs";
+import { InboxView } from "./components/InboxView"; import { CreationsView } from "./components/CreationsView";
 import { TodayView } from "./components/TodayView";
+import { HomeView } from "./components/HomeView";
 import { SurveillanceView } from "./components/SurveillanceView";
 import { CommandView } from "./components/CommandView";
-import { HomeView } from "./components/HomeView"; import { AgentsView } from "./components/AgentsView"; import { AppsView } from "./components/AppsView"; import { KnowledgeView } from "./components/KnowledgeView";
-import { DestinationTabs, PhoneBar } from "./components/DestinationNav"; import { PremiumXField } from "./components/PremiumXField"; import { StudioHub } from "./components/StudioHub";
-import { DESTINATION_OF, type View } from "./lib/destinations"; import { useRouteSync } from "./lib/useRoute";
-import { MissionsView } from "./components/MissionsView"; import { CreationsView } from "./components/CreationsView"; // lot B: Missions and Créations
 import { AnnouncementsView } from "./components/AnnouncementsView";
 import { SiteAnnouncementBanner } from "./components/AnnouncementCard";
 import { UpdateReady } from "./components/UpdateReady";
 import { useAnnouncements } from "./lib/announcements";
+import { useRouteSync } from "./lib/useRoute";
 import { ThreadPanel } from "./components/ThreadPanel"; import { SideChat, useSideBots } from "./components/SideChat"; import { ChatLayoutsHost } from "./components/ChatLayouts"; import { layoutClass } from "./lib/sidechat";
 import { ChantierOverlay } from "./components/Chantier"; import { WorkBoardOverlay } from "./components/WorkBoard";
 import { isDownloadPath } from "./lib/platform";
@@ -47,9 +52,6 @@ import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
-const DesignStudio = lazy(() => import("./components/design/DesignStudio").then((m) => ({ default: m.DesignStudio })));
-const WorkflowStudio = lazy(() => import("./components/WorkflowStudio").then((m) => ({ default: m.WorkflowStudio })));
-const SocialStudio = lazy(() => import("./components/SocialStudio").then((m) => ({ default: m.SocialStudio })));
 type Entry = "landing" | "login" | "signup";
 /** Where a signed-out visitor starts: ?auth=login|signup, or a link that needs the form (invitation, plan, expired link). */
 function entryFromUrl(): Entry {
@@ -134,38 +136,22 @@ function ToastView({ toast }: { toast: Toast | null }) {
   );
 }
 
-/**
- * The main column's screen for a view (lib/destinations.ts). A screen this person may not see (Surveillance, Annonces)
- * falls back to Accueil rather than to an unrelated page.
- */
-/** The destinations whose screens are tabs (lib/destinations.ts DESTINATION_TABS). */
-const TABBED = new Set(["home", "missions", "creations"]);
+// The finished Pixel Close screens are the release screens (owner's decision, 13 Dec 2026). They used to need a
+// build flag that no release build set: Connaissances and Applications then showed placeholder panels and Agents
+// showed the Centre de commandement.
+const PixelAppsView = lazy(() => import("./components/AppsView").then(m => ({ default: m.AppsView })));
+const PixelKnowledgeView = lazy(() => import("./components/KnowledgeView").then(m => ({ default: m.KnowledgeView })));
+// Missions is the full screen of the owner's mockup 04 (KPIs, state tabs, overview, load per agent, deadlines); it opens a
+// mission's page itself. The agents' long jobs stay in Accueil → Pilotage (CommandView).
+const PixelMissionsView = lazy(() => import("./components/MissionsView").then(m => ({ default: m.MissionsView })));
+const CreationPage = lazy(() => import("./components/CreationPage").then(m => ({ default: m.CreationPage })));
+const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => ({ default: m.AgentsView })));
 
-function MainView({ view, sentinel, author }: { view: View; sentinel: boolean; author: boolean }) {
-  switch (view) {
-    case "chat": return <ChatView />;
-    case "missions": return <MissionsView />;
-    case "creations": return <CreationsView />;
-    case "tasks": return <TasksView />;
-    case "inbox": return <InboxView />;
-    case "docs": return <LiveDocsView />;
-    case "today": return <TodayView />;
-    case "command": return <CommandView />;
-    case "agents": return <AgentsView />;
-    case "apps": return <AppsView />;
-    case "knowledge": return <KnowledgeView />;
-    case "workflows": return <Suspense fallback={null}><WorkflowStudio /></Suspense>; // Automatisations (WF01): its own chunk
-    case "social": return <Suspense fallback={null}><SocialStudio /></Suspense>; // Social Studio (SM01): its own chunk
-    case "design": return <div className="main dest-page ds-main"><Suspense fallback={null}><DesignStudio /></Suspense></div>; // Design Studio (components/design/DesignStudio.tsx): its own chunk, in the main column
-    case "studio3d": case "developer": return <StudioHub studio={view === "studio3d" ? "game3d" : view} />; // Production studios without a module of their own yet (StudioHub.tsx)
-    case "surveillance": return sentinel ? <SurveillanceView /> : <HomeView />;
-    case "announcements": return author ? <AnnouncementsView /> : <HomeView />;
-    default: return <HomeView />;
-  }
-}
-
-export function Shell() {
+export function Shell() { // also the gallery's « app » page (dev/GalleryApp.tsx)
   const view = useStore((s) => s.view);
+  // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
+  const openCreationId = useWorkRoute((w) => w.creation);
+  const openVersionId = useWorkRoute((w) => w.version);
   const hasBot = useStore((s) => !!(s.selectedId && s.bots[s.selectedId]));
   const detailsOpen = useStore((s) => s.detailsOpen);
   const modal = useStore((s) => s.modal);
@@ -180,7 +166,6 @@ export function Shell() {
   const siteBanner = useAnnouncements((s) => !!s.state?.site);
   const openModal = useStore((s) => s.openModal);
   const close = () => openModal(null);
-  useRouteSync(); // the screen in the address, Back / Forward, older addresses redirected (lib/useRoute.ts)
   const openThread = useStore((s) => (s.openThread && s.openThread.botId === s.selectedId ? s.openThread : null));
   const artifact = useStore(s=>s.artifact);
   const activeArtifact = view === "chat" && hasBot ? artifact : null;
@@ -188,6 +173,7 @@ export function Shell() {
   const showThread = !activeArtifact && !showSide && view === "chat" && hasBot && !!openThread;
   const showDetails = !activeArtifact && !showSide && view === "chat" && hasBot && detailsOpen && !showThread;
   useTemplateLink(); // V1-073: ?template=… opens that template's preview (TemplatePublish.tsx)
+  useRouteSync(); // durable ?view= addresses for the destinations (lib/useRoute.ts)
   useEffect(() => {
     const url = new URL(location.href);
     if (url.searchParams.get("connect") !== "sklubs-crm") return;
@@ -197,15 +183,12 @@ export function Shell() {
   }, [openModal]);
 
   return (
-    <div className={`shell ${view === "chat" ? "is-conversation" : ""} ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""}`}>
+    <div className={`shell ${activeArtifact ? "has-artifact" : ""} ${showDetails || showThread ? "has-details" : ""} ${showSide ? layoutClass(sideBots.length) : ""} ${siteBanner ? "has-site-banner" : ""} ${view === "chat" ? "is-conversation" : ""}`}>
       <SiteAnnouncementBanner />
       <UpdateReady />
       <Sidebar />
-      {/* Accueil's screens share a row of tabs above them (Synthèse, Décisions, Pilotage, Journée…), Missions (Missions, Tâches) and Créations (Créations, Documents) too; the others are the
-          main column themselves, as before (side chats and the grid layouts rely on it). */}
-      {TABBED.has(DESTINATION_OF[view])
-        ? <div className="dest-col"><PremiumXField variant="page" /><DestinationTabs /><ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary></div>
-        : <ErrorBoundary area="main" resetKey={view}><MainView view={view} sentinel={sentinel} author={author} /></ErrorBoundary>}
+      <PhoneBar />
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
@@ -231,7 +214,6 @@ export function Shell() {
 
       <ChantierOverlay /><WorkBoardOverlay />
       <Onboarding />
-      <PhoneBar />
       <ToastView toast={toast} />
       <AskDialogHost />
     </div>
@@ -302,20 +284,33 @@ function MainApp() {
       return;
     }
     const token = url.searchParams.get("artifact");
-    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return;
+    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+      // A reload (or a phone restoring the tab) brings back the page that was open, if we are still in its conversation.
+      const back = s.artifact ? null : recalledArtifact();
+      if (!back) return;
+      let live = true;
+      api<{botId:string;title:string;token?:string}>("GET", "/pages/"+back.token+"/versions").then(project=>{
+        const now = useStore.getState();
+        if (!live || now.artifact || now.view !== "chat" || now.selectedId !== project.botId) return;
+        now.showArtifact({token:project.token ?? back.token,title:project.title,botId:project.botId});
+      }, ()=>{if(live)forgetArtifact();});
+      return ()=>{live=false;};
+    }
     let active = true;
-    api<{botId:string;title:string}>("GET", "/pages/"+token+"/versions").then(project=>{
+    api<{botId:string;title:string;token?:string}>("GET", "/pages/"+token+"/versions").then(project=>{
       if (!active) return;
       s.selectBot(project.botId);
-      s.showArtifact({token,title:project.title,botId:project.botId});
+      s.showArtifact({token:project.token ?? token,title:project.title,botId:project.botId});
       url.searchParams.delete("artifact");
       history.replaceState(history.state, "", url);
     }, e=>{if(active)s.showToast(errText(e));});
     return ()=>{active=false;};
   }, [boot, unverified]);
+  useEffect(() => useStore.subscribe((st, prev) => { if (st.artifact !== prev.artifact) rememberArtifact(st.artifact); }), []);
   // Back from the Paddle checkout (/?credits=success|cancel, server credits.ts): Settings → Credits says how it went.
   useEffect(() => {
-    const v = new URLSearchParams(location.search).get("credits");
+    const params = new URLSearchParams(location.search);
+    const v = params.get("credits") ?? params.get("subscription");
     if (boot === "ready" && (v === "success" || v === "cancel")) useStore.getState().openAppSettings("subscription");
   }, [boot]);
   useShortcuts();

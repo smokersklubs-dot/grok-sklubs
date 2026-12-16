@@ -1,4 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { attachReading } from "./relay-reading.js";
+import { awaitingOwnerSpeech } from "./voice/control-stop.js";
+import { freshLiveFrame, markLiveFrame, validLivePacket, type FrameToken } from "./relay-live-observation.js";
 import { readdirSync, statSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import path from "node:path";
@@ -88,7 +91,7 @@ export interface RelayBot { id: string; name: string }
 export type DeviceKind = "computer" | "phone";
 const kindOf = (v: unknown): DeviceKind => (v === "phone" ? "phone" : "computer");
 export type RelayResult = { ok: true; result: Json } | { ok: false; code: string; message: string; retryAfterMs?: number; /** 1.10: nothing was done, trying again is safe (agent/mywindows.ts retryLine). */ retrySafe?: boolean };
-interface Pending { op: string; bot: RelayBot; finish: (r: RelayResult) => void }
+interface Pending { op: string; bot: RelayBot; session: Session | null; windowOnly: boolean; finish: (r: RelayResult) => void }
 /** `activeAt`: the last request of the bot holding the session, sent or answered (hand-over, agent/computerqueue.ts). */
 interface Session { botId: string; botName: string; grant: "once" | "always" | "test"; since: number; sessionId: string; activeAt?: number }
 interface Frame { seq: number; width: number; height: number; data: string; at: number }
@@ -117,7 +120,7 @@ class Conn {
   codesIssued = 0;
   rotating: string | null = null;
   rotatedAt = 0;
-  view: { id: string | null; starting: boolean } | null = null;
+  view: { id: string | null; starting: boolean; guarded: boolean; lastSeq: number } | null = null;
   /** Frames forwarded to viewers and not yet acknowledged by all of them: seq → viewers still to answer. */
   frameWaits = new Map<number, { viewId: string; waiting: Set<Viewer>; timer: NodeJS.Timeout }>();
   viewRetry = 0;
@@ -177,12 +180,13 @@ export function relayUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   const view = VIEW_PATH.exec(pathname);
   if (view) {
     if (!originAllowed(req.headers.origin, req.headers.host)) { refuse(socket, 403, "Forbidden"); return true; }
-    const user = userForToken(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
-    if (!user) { refuse(socket, 401, "Unauthorized"); return true; }
+    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    const user = userForToken(token);
+    if (!user || !token) { refuse(socket, 401, "Unauthorized"); return true; }
     if (emailGateBlocks(user.id)) { refuse(socket, 403, "Forbidden"); return true; }
     const device = devices.owned(user.id, view[1]);
     if (!device) { refuse(socket, 404, "Not Found"); return true; }
-    viewerWss.handleUpgrade(req, socket, head, (ws) => onViewer(ws, device));
+    viewerWss.handleUpgrade(req, socket, head, (ws) => onViewer(ws, device, token));
     return true;
   }
   return false;
@@ -211,7 +215,7 @@ const textOf = (data: RawData) => (Array.isArray(data) ? Buffer.concat(data) : B
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 function onMessage(conn: Conn, data: RawData, isBinary: boolean) {
-  if (conn.phase === "closed") return;
+  if (conn.phase === "closed" || (conn.phase === "online" && (online.get(conn.deviceId) !== conn || conn.ws.readyState !== conn.ws.OPEN))) return;
   const t = Date.now();
   if (t - conn.floodAt > 1000) { conn.floodAt = t; conn.floodCount = 0; }
   if (++conn.floodCount > FLOOD_PER_SEC) return conn.close(CLOSE.FLOOD, "too many messages");
@@ -273,6 +277,7 @@ function goOnline(conn: Conn, row: DeviceRow, rotate: boolean) {
   conn.rotatedAt = row.rotated_at;
   const older = online.get(row.id);
   online.set(row.id, conn);
+  lastFrames.delete(row.id);
   pausedAt.delete(row.id);
   if (older && older !== conn) older.close(CLOSE.REPLACED, "replaced by a newer connection");
   // The kind stays what it was at pairing: a computer's token cannot turn it into a phone, or the reverse.
@@ -401,19 +406,26 @@ function onRes(conn: Conn, msg: Json) {
   const p = conn.pending.get(msg.id);
   if (!p) return;
   conn.pending.delete(msg.id);
+  if (p.op === "screen.capture" && (!p.session || p.session !== conn.session || p.session.botId !== p.bot.id || conn.locked || conn.stoppedFromWeb || heldBack(p.bot.id, conn.deviceId))) {
+    return p.finish({ ok: false, code: "stopped", message: "capture no longer authorized" });
+  }
   if (msg.ok === true) {
     const result = isObj(msg.result) ? msg.result : {};
-    if (p.op === "session.start" && typeof result.sessionId === "string" && (!conn.session || conn.session.botId !== p.bot.id)) {
+    if (p.op === "session.start" && (conn.locked || conn.stoppedFromWeb || heldBack(p.bot.id, conn.deviceId) ||
+      (p.session !== conn.session && (!conn.session || conn.session.botId !== p.bot.id || conn.session.sessionId !== result.sessionId)))) {
+      return p.finish({ ok: false, code: "stopped", message: "control admission no longer current" });
+    }
+    if (p.op === "session.start" && typeof result.sessionId === "string" && (!conn.session || conn.session.botId !== p.bot.id || conn.session.sessionId !== result.sessionId)) {
       setSession(conn, { botId: p.bot.id, botName: p.bot.name, grant: grantOf(result.grant), since: now(), sessionId: str(result.sessionId, 64) });
     }
-    if (p.op === "screen.capture") noteCapture(conn, result);
+    if (p.op === "screen.capture" && !p.windowOnly) noteCapture(conn, result);
     return p.finish({ ok: true, result });
   }
   const e = isObj(msg.error) ? msg.error : {};
   const code = str(e.code, 40) || "internal";
   const retry = num(e.retryAfterMs, 0, 24 * 3600_000);
-  if (code === "locked" && !conn.locked) { conn.locked = true; announce(conn.userId); }
-  if (code === "no_session" && conn.session?.botId === p.bot.id) setSession(conn, null);
+  if (code === "locked" && !conn.locked) { conn.locked = true; setSession(conn, null); }
+  if (code === "no_session" && conn.session === p.session && conn.session?.botId === p.bot.id) setSession(conn, null);
   p.finish({ ok: false, code, message: str(e.message, 500) || code, ...(retry !== null ? { retryAfterMs: retry } : {}), ...(typeof e.retrySafe === "boolean" ? { retrySafe: e.retrySafe } : {}) });
 }
 
@@ -433,14 +445,35 @@ function noteCapture(conn: Conn, r: Json) {
   }
 }
 
-/**
- * Sends one request to a device and waits for its answer. Never throws: an offline device, a timeout or a stop
- * become a result with a code. Only shell.run can be cancelled on the computer (§6).
- */
+/** A delayed local approval must not survive cancellation of the request that opened it. */
+function cancelAdmission(c: Conn, bot: RelayBot) {
+  if (online.get(c.deviceId) !== c || c.session?.botId === bot.id) return;
+  holds.set(`${bot.id}:${c.deviceId}`, now() + HOLD_MS);
+  for (const p of c.pending.values()) if (p.op === "session.end" && p.bot.id === bot.id) return;
+  void relayRequest(c.deviceId, bot, "session.end", {}, { timeoutMs: 10_000 });
+}
+
+/** Sends one request. Offline, timeout and Stop return results with error codes. */
 export function relayRequest(deviceId: string, bot: RelayBot, op: string, args: Json, opts: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<RelayResult> {
   const conn = online.get(deviceId);
-  if (!conn || conn.phase !== "online") return Promise.resolve({ ok: false, code: "offline", message: "the computer is not connected" });
+  if (!conn || conn.phase !== "online" || conn.ws.readyState !== conn.ws.OPEN) return Promise.resolve({ ok: false, code: "offline", message: "the computer is not connected" });
   if (!BOT_ID.test(bot.id)) return Promise.resolve({ ok: false, code: "invalid_args", message: "invalid bot id" });
+  // The next words might be a correction or Stop. Never enqueue or replay an old gesture.
+  // Session/view termination and the owner's own controls must always get through.
+  if (bot.id !== "sklubot" && op !== "session.end" && op !== "view.stop" && op !== "view.start" && awaitingOwnerSpeech(conn.userId, bot.id)) {
+    return Promise.resolve({ ok: false, code: "voice_pending", message: "The owner is speaking. Wait for the confirmed instruction and check the screen again." });
+  }
+  if (op !== "session.end" && op !== "view.stop" && bot.id !== "sklubot" && (conn.stoppedFromWeb || ((op === "session.start" || bot.id === conn.session?.botId) && heldBack(bot.id, deviceId)))) return Promise.resolve({ ok: false, code: "stopped", message: "the user stopped control" });
+  if (op === "guard.set" && bot.id === "sklubot" && conn.session && !conn.stoppedFromWeb) {
+    // Drop access before waiting on a policy change. An active viewer can choose to reopen the view.
+    if (conn.view) {
+      stopView(conn);
+      tellViewers(deviceId, { type: "status", view: "stopped", reason: "policy_changed" });
+    }
+    conn.session = { ...conn.session };
+    conn.lastCapture = null;
+    lastFrames.delete(deviceId);
+  }
   const id = `r${++reqSeq}`;
   // Sklubot's own requests (the owner's safety rules) are not a bot's.
   if (bot.id !== "sklubot") conn.lastBotId = bot.id;
@@ -448,11 +481,16 @@ export function relayRequest(deviceId: string, bot: RelayBot, op: string, args: 
   active();
   return new Promise((resolve) => {
     const finish = (r: RelayResult) => { active(); clearTimeout(timer); opts.signal?.removeEventListener("abort", onAbort); conn.pending.delete(id); resolve(r); };
-    const onAbort = () => { if (op === "shell.run") conn.send({ type: "cancel", id }); finish({ ok: false, code: "stopped", message: "stopped" }); };
-    const timer = setTimeout(() => { if (op === "shell.run") conn.send({ type: "cancel", id }); finish({ ok: false, code: "timeout", message: "no answer from the computer in time" }); }, opts.timeoutMs ?? 30_000);
+    const cancel = () => {
+      if (!conn.pending.has(id)) return;
+      if (op === "shell.run") conn.send({ type: "cancel", id });
+      if (op === "session.start") cancelAdmission(conn, bot);
+    };
+    const onAbort = () => { cancel(); finish({ ok: false, code: "stopped", message: "stopped" }); };
+    const timer = setTimeout(() => { cancel(); finish({ ok: false, code: "timeout", message: "no answer from the computer in time" }); }, opts.timeoutMs ?? 30_000);
     if (opts.signal?.aborted) return onAbort();
     opts.signal?.addEventListener("abort", onAbort, { once: true });
-    conn.pending.set(id, { op, bot, finish });
+    conn.pending.set(id, { op, bot, finish, session: conn.session, windowOnly: args.window === true });
     if (!conn.send({ type: "req", id, bot: { id: bot.id, name: clip(str(bot.name, 60) || bot.id, 60) }, op, args })) finish({ ok: false, code: "offline", message: "the computer is not connected" });
   });
 }
@@ -479,7 +517,7 @@ function onEvent(conn: Conn, msg: Json) {
   switch (name) {
     case "relay.state":
       conn.locked = msg.locked === true;
-      if (msg.session === null) setSession(conn, null, false);
+      if (msg.session === null || conn.locked) setSession(conn, null, false);
       return announce(conn.userId);
     case "consent.requested":
       if (!bot) return;
@@ -499,7 +537,11 @@ function onEvent(conn: Conn, msg: Json) {
       return;
     }
     case "session.started": {
-      if (!bot) return;
+      if (!bot || conn.locked) return;
+      if (heldBack(bot.id, conn.deviceId) || conn.stoppedFromWeb) {
+        void relayRequest(conn.deviceId, bot, "session.end", {}, { timeoutMs: 10_000 });
+        return;
+      }
       const grant = grantOf(msg.grant);
       setSession(conn, { botId: bot.id, botName: bot.name, grant, since: now(), sessionId: str(msg.sessionId, 64) });
       conn.lastBotId = bot.id;
@@ -513,6 +555,7 @@ function onEvent(conn: Conn, msg: Json) {
     }
     case "session.ended": {
       const was = conn.session;
+      if (was && ((bot && bot.id !== was.botId) || (was.sessionId && msg.sessionId && msg.sessionId !== was.sessionId))) return;
       setSession(conn, null);
       const who = bot ?? (was ? { id: was.botId, name: was.botName } : null);
       if (!who) return;
@@ -537,7 +580,7 @@ function onEvent(conn: Conn, msg: Json) {
     }
     case "relay.locked": {
       conn.locked = true;
-      announce(conn.userId);
+      setSession(conn, null);
       const text = tr(loc, "Stop was pressed on {device}: bots can no longer use it until you allow control again on that computer.", { device: label });
       if (conn.lastBotId) chatLine(user.id, conn.lastBotId, text, "warn");
       audit(user.id, "computer", text, conn.lastBotId ? ownBotId(user.id, conn.lastBotId) : null);
@@ -552,8 +595,9 @@ function onEvent(conn: Conn, msg: Json) {
       for (const fn of outputHooks()) { try { fn(conn.userId, conn.deviceId, str(msg.ref, 64), msg.stream === "stderr" ? "stderr" : "stdout", typeof msg.text === "string" ? msg.text.slice(0, 64 * 1024) : ""); } catch (err) { console.error("[relay] output hook", err); } }
       return;
     case "view.stopped": {
-      if (conn.view && (conn.view.id === null || conn.view.id === msg.viewId)) {
+      if (conn.view?.id && conn.view.id === msg.viewId) {
         conn.view = null;
+        lastFrames.delete(conn.deviceId);
         clearFrameWaits(conn);
         tellViewers(conn.deviceId, { type: "status", view: "stopped", reason: str(msg.reason, 30) });
         // A viewer that fell behind made the relay give up: start again once, if someone still watches.
@@ -579,10 +623,13 @@ function chatLine(userId: string, botId: string, text: string, tone: "info" | "w
 }
 
 function setSession(conn: Conn, s: Session | null, tell = true) {
+  if (conn.session && s?.sessionId && s.sessionId === conn.session.sessionId && s.botId === conn.session.botId && s.grant === conn.session.grant) return; // res + event for the same admission
   conn.session = s;
+  conn.lastCapture = null;
+  conn.view = null;
+  clearFrameWaits(conn);
+  lastFrames.delete(conn.deviceId);
   if (!s) {
-    conn.view = null;
-    clearFrameWaits(conn);
     tellViewers(conn.deviceId, { type: "status", view: "stopped", reason: "session_ended" });
   }
   if (tell) announce(conn.userId);
@@ -590,11 +637,20 @@ function setSession(conn: Conn, s: Session | null, tell = true) {
 }
 
 // ── Live view (§8) ───────────────────────────────────────────────────────────
-interface Viewer { ws: WebSocket; deviceId: string; userId: string }
+interface Viewer { ws: WebSocket; deviceId: string; userId: string; authorized: () => boolean }
 const viewers = new Map<string, Set<Viewer>>();
 
-function onViewer(ws: WebSocket, device: DeviceRow) {
-  const v: Viewer = { ws, deviceId: device.id, userId: device.user_id };
+/** Recheck the existing web session on delivery. Signing out must end access even over an open socket. */
+function activeViewer(v: Viewer, userId: string) {
+  if (v.ws.readyState !== v.ws.OPEN || v.userId !== userId) return false;
+  if (v.authorized()) return true;
+  v.ws.close(4401, "viewer session expired");
+  return false;
+}
+
+function onViewer(ws: WebSocket, device: DeviceRow, token: string) {
+  const authorized = () => ws.readyState === ws.OPEN && userForToken(token)?.id === device.user_id && !emailGateBlocks(device.user_id) && !!devices.owned(device.user_id, device.id);
+  const v: Viewer = { ws, deviceId: device.id, userId: device.user_id, authorized };
   let set = viewers.get(device.id);
   if (!set) viewers.set(device.id, (set = new Set()));
   set.add(v);
@@ -602,16 +658,19 @@ function onViewer(ws: WebSocket, device: DeviceRow) {
   const conn = online.get(device.id);
   const last = lastFrames.get(device.id);
   const sendTo = (m: Json) => { try { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); } catch { /* gone */ } };
+  const reading = attachReading(ws, device.user_id, device.id, sendTo, authorized, users.localeOf(device.user_id));
   // A phone (protocol 1.2) offers no live view: its viewers get the last screenshot a bot took.
   sendTo({ type: "status", view: conn?.view?.id ? "live" : conn?.session && conn.info.capabilities.includes("view.start") ? "starting" : "idle" });
-  if (last) sendTo({ type: "frame", seq: 0, width: last.width, height: last.height, data: last.data, at: last.at, still: true });
+  if (last && conn?.session && !conn.locked && !conn.stoppedFromWeb && activeViewer(v, conn.userId)) sendTo({ type: "frame", seq: 0, width: last.width, height: last.height, data: last.data, at: last.at, still: true });
   ws.on("message", (data: RawData, isBinary: boolean) => {
     if (isBinary) return;
     let m: unknown;
     try { m = JSON.parse(textOf(data)); } catch { return; }
+    if (isObj(m) && m.type === "reading" && activeViewer(v, device.user_id)) reading.message(m);
     if (isObj(m) && m.type === "ack" && typeof m.seq === "number") viewerAck(v, m.seq);
   });
   ws.on("close", () => {
+    reading.close();
     set!.delete(v);
     if (!set!.size) viewers.delete(device.id);
     const c = online.get(device.id);
@@ -622,20 +681,21 @@ function onViewer(ws: WebSocket, device: DeviceRow) {
 
 function tellViewers(deviceId: string, m: Json) {
   const s = JSON.stringify(m);
-  for (const v of viewers.get(deviceId) ?? []) { try { if (v.ws.readyState === v.ws.OPEN) v.ws.send(s); } catch { /* gone */ } }
+  for (const v of viewers.get(deviceId) ?? []) { try { if (v.ws.readyState === v.ws.OPEN && (m.type !== "frame" || activeViewer(v, v.userId))) v.ws.send(s); } catch { /* gone */ } }
 }
 
 /** Start the live view when someone watches and a session is open; nobody watching → no view (§8). */
 function ensureView(conn: Conn) {
-  if (conn.phase !== "online" || !conn.session || conn.locked || conn.view || !viewers.get(conn.deviceId)?.size) return;
+  if (conn.phase !== "online" || online.get(conn.deviceId) !== conn || !conn.session || conn.locked || conn.stoppedFromWeb || heldBack(conn.session.botId, conn.deviceId) || conn.view || !viewers.get(conn.deviceId)?.size) return;
   if (!conn.info.capabilities.includes("view.start")) return;
   const s = conn.session;
-  conn.view = { id: null, starting: true };
+  const admission = { id: null, starting: true, guarded: false, lastSeq: 0 };
+  conn.view = admission;
   tellViewers(conn.deviceId, { type: "status", view: "starting" });
   void relayRequest(conn.deviceId, { id: s.botId, name: s.botName }, "view.start", { maxFps: 3, maxWidth: 1280, quality: 60 }, { timeoutMs: 15_000 }).then((r) => {
-    if (!conn.view || !conn.view.starting) return;
-    if (r.ok && typeof r.result.viewId === "string") {
-      conn.view = { id: r.result.viewId, starting: false };
+    if (online.get(conn.deviceId) !== conn || conn.view !== admission || conn.session !== s || conn.locked || conn.stoppedFromWeb || heldBack(s.botId, conn.deviceId)) return;
+    if (r.ok && typeof r.result.viewId === "string" && r.result.viewId.length > 0 && r.result.viewId.length <= 64) {
+      conn.view = { id: r.result.viewId, starting: false, guarded: r.result.guarded === true, lastSeq: 0 };
       tellViewers(conn.deviceId, { type: "status", view: "live" });
       if (!viewers.get(conn.deviceId)?.size) stopView(conn);
     } else {
@@ -649,6 +709,7 @@ function stopView(conn: Conn) {
   if (!conn.view) return;
   const viewId = conn.view.id;
   conn.view = null;
+  lastFrames.delete(conn.deviceId);
   clearFrameWaits(conn);
   const s = conn.session;
   void relayRequest(conn.deviceId, s ? { id: s.botId, name: s.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", viewId ? { viewId } : {}, { timeoutMs: 10_000 });
@@ -660,10 +721,8 @@ function clearFrameWaits(conn: Conn) {
 }
 
 function onFrame(conn: Conn, msg: Json) {
-  const viewId = typeof msg.viewId === "string" ? msg.viewId.slice(0, 64) : "";
-  const seq = num(msg.seq, 0, Number.MAX_SAFE_INTEGER);
-  const width = num(msg.width, 1, 10_000), height = num(msg.height, 1, 10_000);
-  if (!viewId || seq === null || !width || !height || typeof msg.data !== "string" || !BASE64.test(msg.data)) return;
+  if (online.get(conn.deviceId) !== conn || conn.stoppedFromWeb || !validLivePacket(msg, conn.view?.lastSeq ?? 0)) return;
+  const { viewId, seq, width, height } = msg;
   const watching = viewers.get(conn.deviceId);
   if (!watching?.size) {
     // Nobody looks any more: stop the view instead of acknowledging frames for no one.
@@ -671,12 +730,21 @@ function onFrame(conn: Conn, msg: Json) {
     else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
     return;
   }
-  if (conn.view && conn.view.id === null) conn.view = { id: viewId, starting: false };
-  lastFrames.set(conn.deviceId, { seq, width, height, data: msg.data, at: now() });
+  // Late or pre-admission frames must never be shown or cached. Return credit while a new view starts.
+  if (!conn.session || conn.locked || heldBack(conn.session.botId, conn.deviceId) || !conn.view || conn.view.id !== viewId || conn.view.starting) {
+    if (conn.view?.starting && conn.session && !conn.locked && !heldBack(conn.session.botId, conn.deviceId)) conn.send({ type: "view.ack", viewId, seq });
+    return;
+  }
+  conn.view.lastSeq = seq;
+  // Age at the capture source includes local foreground checks and the capture itself.
+  const age = typeof msg.ageMs === "number" && Number.isFinite(msg.ageMs) && msg.ageMs >= 0 ? msg.ageMs : null;
+  const frame = { seq, width, height, data: msg.data, at: now() - (age ?? 0) };
+  if (age !== null && conn.view.guarded) markLiveFrame(frame, { session: conn.session, view: conn.view });
+  lastFrames.set(conn.deviceId, frame);
   const payload = JSON.stringify({ type: "frame", seq, width, height, data: msg.data });
   const waiting = new Set<Viewer>();
   for (const v of watching) {
-    if (v.ws.readyState !== v.ws.OPEN || v.ws.bufferedAmount > 4 * 1024 * 1024) continue; // a slow browser skips frames
+    if (!activeViewer(v, conn.userId) || v.ws.bufferedAmount > 4 * 1024 * 1024) continue; // a slow browser skips frames
     try { v.ws.send(payload); waiting.add(v); } catch { /* gone */ }
   }
   const ack = () => conn.send({ type: "view.ack", viewId, seq });
@@ -708,6 +776,7 @@ function onClosed(conn: Conn) {
   clearFrameWaits(conn);
   if (was !== "online" || online.get(conn.deviceId) !== conn) return;
   online.delete(conn.deviceId);
+  lastFrames.delete(conn.deviceId);
   q.run("UPDATE relay_devices SET last_seen_at = ? WHERE id = ?", now(), conn.deviceId);
   // A lost connection ends the control session on the computer (§9): say so in the bot's chat.
   if (conn.session) {
@@ -760,7 +829,7 @@ export function announce(userId: string) {
 /** The live connection of one of the user's devices (null when offline or not theirs). */
 export function liveDevice(userId: string, deviceId: string): { session: Session | null; locked: boolean; screen: { width: number; height: number } | null; lastCapture: Conn["lastCapture"]; capabilities: string[]; kind: DeviceKind } | null {
   const c = online.get(deviceId);
-  if (!c || c.userId !== userId || c.phase !== "online") return null;
+  if (!c || c.userId !== userId || c.phase !== "online" || c.ws.readyState !== c.ws.OPEN) return null;
   return { session: c.session, locked: c.locked, screen: c.info.screen, lastCapture: c.lastCapture, capabilities: c.info.capabilities, kind: c.info.kind };
 }
 
@@ -777,6 +846,7 @@ export function revokeDevice(userId: string, deviceId: string): boolean {
     c.send({ type: "revoke" });
     c.close(CLOSE.REVOKED, "revoked");
   }
+  for (const v of viewers.get(row.id) ?? []) v.ws.close(4403, "device revoked");
   pausedAt.delete(row.id);
   lastFrames.delete(row.id);
   const loc = users.localeOf(userId);
@@ -792,19 +862,46 @@ export const heldBack = (botId: string, deviceId: string) => (holds.get(`${botId
 /** The user wrote to the bot: whatever they stopped before, they can now ask for again. */
 export function userSpoke(botId: string) { for (const k of holds.keys()) if (k.startsWith(`${botId}:`)) holds.delete(k); }
 
+/** A voice Stop may arrive before the first consent.requested event reaches the server.
+ * Cancel only the named bot's starts, even if a different bot controls this device. */
+export function cancelPendingStarts(userId: string, botId: string) {
+  for (const c of online.values()) {
+    if (c.userId !== userId) continue;
+    for (const p of c.pending.values()) {
+      if (p.op !== "session.start" || p.bot.id !== botId) continue;
+      cancelAdmission(c, p.bot);
+      p.finish({ ok: false, code: "stopped", message: "control stopped by owner" });
+    }
+  }
+}
+
 /** "Stop" in the web app: ends the control session on the computer, cancels its commands, and holds the bot back. */
 export function stopSession(userId: string, deviceId: string): boolean {
   const c = online.get(deviceId);
   if (!c || c.userId !== userId) return false;
   for (const [id, p] of c.pending) if (p.op === "shell.run") c.send({ type: "cancel", id });
   stops.set(deviceId, now()); // the bots waiting for this computer stop waiting too (agent/computerqueue.ts)
+  if (!c.session && c.asking?.kind === "session") cancelAdmission(c, { id: c.asking.botId, name: c.asking.botName });
+  for (const p of c.pending.values()) if (p.op === "session.start" || p.op === "screen.capture") {
+    if (p.op === "session.start") cancelAdmission(c, p.bot);
+    holds.set(`${p.bot.id}:${deviceId}`, now() + HOLD_MS);
+    p.finish({ ok: false, code: "stopped", message: "control stopped by owner" });
+  }
+  stopView(c);
+  lastFrames.delete(deviceId);
+  c.lastCapture = null;
   const s = c.session;
-  if (!s) return true;
+  if (!s || c.stoppedFromWeb) return true;
   holds.set(`${s.botId}:${deviceId}`, now() + HOLD_MS);
   c.stoppedFromWeb = true;
   void relayRequest(deviceId, { id: s.botId, name: s.botName }, "session.end", {}, { timeoutMs: 10_000 }).then((r) => {
     // An old relay that does not answer: the session is over for us all the same.
-    if (!r.ok && c.session?.sessionId === s.sessionId) setSession(c, null);
+    if (c.session === s) {
+      // Some old relays acknowledge without sending session.ended. Give the event priority for chat and audit.
+      const release = () => { if (c.session === s) { c.stoppedFromWeb = false; setSession(c, null); } };
+      if (r.ok) setTimeout(release, 1000).unref();
+      else release();
+    }
   });
   const loc = users.localeOf(userId);
   audit(userId, "computer", tr(loc, "You stopped {bot}'s control of {device} from Sklubot.", { bot: s.botName, device: deviceLabel(devices.byId(deviceId)?.name ?? c.info.name, c.info.platform) }), ownBotId(userId, s.botId));
@@ -844,7 +941,23 @@ export async function endForHandover(deviceId: string, to: RelayBot): Promise<bo
 /** Records the session a bot just opened (the relay's own event also says so). */
 export function noteSession(deviceId: string, bot: RelayBot, grant: unknown, sessionId: unknown) {
   const c = online.get(deviceId);
-  if (c && (!c.session || c.session.botId !== bot.id)) setSession(c, { botId: bot.id, botName: bot.name, grant: grantOf(grant), since: now(), sessionId: str(sessionId, 64) });
+  if (c && !c.locked && !c.stoppedFromWeb && !heldBack(bot.id, deviceId) && (!c.session || c.session.botId !== bot.id)) setSession(c, { botId: bot.id, botName: bot.name, grant: grantOf(grant), since: now(), sessionId: str(sessionId, 64) });
+}
+
+/** Pin the exact paired desktop and guarded live view. A caller must separately check its own feature opt-in. */
+export function liveViewToken(userId: string, botId: string, deviceId: string): FrameToken | null {
+  const c = online.get(deviceId);
+  if (!c || c.userId !== userId || c.phase !== "online" || c.ws.readyState !== c.ws.OPEN || c.info.kind !== "computer" || c.info.platform === "android") return null;
+  if (c.locked || c.stoppedFromWeb || heldBack(botId, deviceId) || !c.session || c.session.botId !== botId || c.session.grant === "test" || !c.session.sessionId) return null;
+  if (!c.view?.id || c.view.starting || !c.view.guarded || !devices.owned(userId, deviceId)) return null;
+  const bot = bots.owned(userId, botId);
+  if (!bot || bot.disabledTools?.includes("mycomputer") || ![...(viewers.get(deviceId) ?? [])].some((v) => activeViewer(v, userId))) return null;
+  return { session: c.session, view: c.view };
+}
+
+/** No stream start, new capture or fallback to another session when the model asks to reuse a live frame. */
+export function liveFrameForBot(userId: string, botId: string, deviceId: string, expected?: FrameToken): Frame | null {
+  return freshLiveFrame(lastFrames.get(deviceId), liveViewToken(userId, botId, deviceId), now(), expected);
 }
 
 /** Screenshot data for the web app's "last seen" picture, when no live view runs. */

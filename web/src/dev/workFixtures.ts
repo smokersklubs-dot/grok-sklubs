@@ -23,7 +23,7 @@ export function workFixture(o: FixtureOptions): WorkFixture {
   const base = (id: string, p: Partial<MissionSummary>): MissionSummary => ({
     id, title: "", goal: "", status: "running", state: "running", statusSource: "own", progress: null, progressNote: "", ownerId: "gallery-user", createdBy: "gallery-user",
     botId: JUNO, helperIds: [], constraints: { budgetUsd: null, deadline: null, approvals: "default" }, origin: { kind: "manual", target: null, ref: "" },
-    pendingDecisions: 0, creationCount: 0, rev: 4, createdAt: NOW - 9 * 24 * H, updatedAt: NOW - H, endedAt: null, ...p,
+    pendingDecisions: 0, creationCount: 0, rev: 4, createdAt: NOW - 30 * H, updatedAt: NOW - H, endedAt: null, ...p,
   });
   const version = (id: string, creationId: string, n: number, author: CreationVersion["author"], summary: string, at: number, files: CreationVersion["files"]): CreationVersion =>
     ({ id, creationId, n, baseVersionId: null, author, summary, files, sources: [], missionId: null, origin: { botId: JUNO, generation: 1, thread: 0, seq: 3 }, createdAt: at });
@@ -59,10 +59,10 @@ export function workFixture(o: FixtureOptions): WorkFixture {
     helperIds: [ATLAS], constraints: { budgetUsd: 25, deadline: NOW + 3 * 24 * H, approvals: "ask_first" }, origin: { kind: "conversation", target: { botId: JUNO, generation: 1, thread: 0, seq: 1 }, ref: "" },
     creationCount: 1, rev: 9, updatedAt: NOW - 6 * MIN,
   });
-  const blog = base("demo_mis_blog", { title: L("Article de blog : guide des tailles", "Blog post: size guide"), botId: ATLAS, status: "blocked", state: "blocked", progress: 80, progressNote: L("Attend les mesures du produit 12", "Waiting for product 12’s measurements"), creationCount: 1, constraints: { budgetUsd: null, deadline: NOW + 7 * 24 * H, approvals: "default" }, origin: { kind: "board", target: null, ref: "board:demo" }, statusSource: "board", updatedAt: NOW - 25 * MIN });
-  const posts = base("demo_mis_posts", { title: L("Calendrier des posts de décembre", "December post calendar"), botId: NOVA, status: "running", state: "running", progress: 30, constraints: { budgetUsd: null, deadline: NOW - 5 * H, approvals: "default" }, origin: { kind: "routine", target: null, ref: "routine:demo" }, createdAt: Math.max(new Date(NOW).setHours(0, 0, 0, 0), NOW - 50 * MIN), updatedAt: Math.max(new Date(NOW).setHours(0, 0, 0, 0), NOW - 50 * MIN) }); // started today: the « +1 » on Accueil
+  const blog = base("demo_mis_blog", { title: L("Article de blog : guide des tailles", "Blog post: size guide"), botId: ATLAS, status: "blocked", state: "blocked", progress: 80, progressNote: L("Attend les mesures du produit 12", "Waiting for product 12’s measurements"), creationCount: 1, origin: { kind: "board", target: null, ref: "board:demo" }, statusSource: "board", updatedAt: NOW - 25 * MIN });
+  const posts = base("demo_mis_posts", { title: L("Calendrier des posts de décembre", "December post calendar"), botId: NOVA, status: "running", state: "running", progress: 30, constraints: { budgetUsd: null, deadline: NOW - 5 * H, approvals: "default" }, origin: { kind: "routine", target: null, ref: "routine:demo" }, updatedAt: NOW - 50 * MIN });
   const tickets = base("demo_mis_tickets", { title: L("Répondre aux tickets du matin", "Answer the morning tickets"), botId: ORBIT, status: "done", state: "done", progress: 100, updatedAt: NOW - 2 * H, endedAt: NOW - 2 * H });
-  const draft = base("demo_mis_draft", { title: L("Préparer les soldes de janvier", "Prepare the January sale"), status: "draft", state: "draft", constraints: { budgetUsd: null, deadline: NOW + 33 * 24 * H, approvals: "default" }, updatedAt: NOW - 30 * H });
+  const draft = base("demo_mis_draft", { title: L("Préparer les soldes de janvier", "Prepare the January sale"), status: "draft", state: "draft", updatedAt: NOW - 30 * H });
 
   const detail = (m: MissionSummary, extra: Partial<MissionDetail> = {}): MissionDetail => ({ ...m, links: [], decisions: [], creations: summaries(m.id), activity: [], access: { canEdit: true, owner: true }, ...extra });
   const missions: MissionDetail[] = [

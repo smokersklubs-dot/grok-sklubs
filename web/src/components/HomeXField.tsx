@@ -1,13 +1,13 @@
 import { useT, tn, type Key } from "../i18n";
 import { useStore } from "../store";
-import type { CommandCard, MissionSummary, TodayLink, TodayNeed } from "../types";
+import type { CommandCard, TodayLink, TodayNeed } from "../types";
 import type { HomeIncident, HomeResult } from "../lib/home";
 import { ENGINE_BRAND } from "../lib/engines";
 import { relTime } from "../lib/format";
 import { openAgent } from "../lib/workRoute";
 import { nowLine } from "./CommandView";
 import { NEED_ICON, openLink } from "./TodayView";
-import { openDestination } from "./DestinationNav";
+import { openBoard } from "../lib/workboard";
 import { LiveMascot } from "./LiveMascot";
 import { Icon, type IconName } from "./Icon";
 import { XCard, XMeter, XPill, XStat, type XTone } from "./XField";
@@ -25,35 +25,32 @@ export function teamSplit(team: CommandCard[]) {
   return { total: team.length, operating: by(["working", "waiting"]), idle: by(["idle"]), paused: by(["paused"]), error: by(["error"]) };
 }
 
-const DAY = 86_400_000;
-/** Missions started since midnight (a « +n » on the card), and the open ones per day over the last week (its sparkline). */
-export function missionTrend(missions: MissionSummary[] | null, now: number): { today: number; spark: number[] } {
-  if (!missions) return { today: 0, spark: [] };
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const spark = Array.from({ length: 7 }, (_, i) => missions.filter((m) => m.createdAt < midnight - (5 - i) * DAY).length);
-  return { today: missions.filter((m) => m.createdAt >= midnight).length, spark };
-}
-
-export function HomeStats({ missions, newToday, decisions, incidents, team, onMissions }: { missions: number | null; newToday: number; decisions: number; incidents: number; team: CommandCard[] | null; onMissions: () => void }) {
+/**
+ * The four stat cards. A count the page does not know (offline, an error) is « — »; the « +n » beside the missions is the
+ * change since the last day recorded in the indicator history (lib/kpiHistory.ts), and its sparkline those days.
+ */
+export function HomeStats({ missions, trend, spark, decisions, incidents, team, onMissions, onDecisions, onIncidents, onTeam }: {
+  missions: number | null; trend: number | null; spark?: number[]; decisions: number | null; incidents: number | null; team: CommandCard[] | null;
+  onMissions: () => void; onDecisions: () => void; onIncidents: () => void; onTeam: () => void;
+}) {
   const t = useT();
-  const { setView } = useStore.getState();
   const split = teamSplit(team ?? []);
   return (
     <div className="xf-stats" role="list">
       <div role="listitem" className="xf-stat-cell">
-        <XStat index={0} icon="bolt" tone="violet" label={t("xf.home.missionsActive")} value={missions ?? 0} onClick={onMissions}
-          pill={newToday > 0 ? <XPill tone="mint" icon="arrowUp"><span aria-hidden="true">+{newToday}</span><span className="sr-only">{t("xf.newToday", { n: newToday })}</span></XPill> : undefined} />
+        <XStat index={0} icon="bolt" tone="violet" label={t("xf.home.missionsActive")} value={missions} onClick={onMissions} spark={spark}
+          pill={trend ? <XPill tone={trend > 0 ? "mint" : "neutral"} icon={trend > 0 ? "arrowUp" : "arrowDown"}><span aria-hidden="true">{trend > 0 ? "+" : "−"}{Math.abs(trend)}</span><span className="sr-only">{trend > 0 ? t("xf.newToday", { n: trend }) : `−${Math.abs(trend)}`}</span></XPill> : undefined} />
       </div>
       <div role="listitem" className="xf-stat-cell">
-        <XStat index={1} icon="layers" tone="sun" label={t("home.decisions")} value={decisions} onClick={() => setView("inbox")}
-          pill={decisions > 0 ? <XPill tone="sun" icon="target">{t("xf.pill.required")}</XPill> : <XPill tone="mint" icon="check">{t("xf.pill.clear")}</XPill>} />
+        <XStat index={1} icon="layers" tone="sun" label={t("home.decisions")} value={decisions} onClick={onDecisions}
+          pill={decisions === null ? undefined : decisions > 0 ? <XPill tone="sun" icon="target">{t("xf.pill.required")}</XPill> : <XPill tone="mint" icon="check">{t("xf.pill.clear")}</XPill>} />
       </div>
       <div role="listitem" className="xf-stat-cell">
-        <XStat index={2} icon="check" tone="mint" label={t("home.incidents")} value={incidents} onClick={() => setView("today")}
-          pill={incidents > 0 ? <XPill tone="rose" icon="alert">{t("xf.pill.toHandle")}</XPill> : <XPill tone="mint" icon="check">{t("xf.pill.clear")}</XPill>} />
+        <XStat index={2} icon="check" tone="mint" label={t("home.incidents")} value={incidents} onClick={onIncidents}
+          pill={incidents === null ? undefined : incidents > 0 ? <XPill tone="rose" icon="alert">{t("xf.pill.toHandle")}</XPill> : <XPill tone="mint" icon="check">{t("xf.pill.clear")}</XPill>} />
       </div>
       <div role="listitem" className="xf-stat-cell">
-        <XStat index={3} icon="users" tone="violet" label={t("xf.home.agentsOn")} value={split.operating} total={split.total} onClick={() => openDestination("agents")}
+        <XStat index={3} icon="users" tone="violet" label={t("xf.home.agentsOn")} value={team ? split.operating : null} total={split.total} onClick={onTeam}
           pill={!team ? undefined : split.error ? <XPill tone="rose" icon="alert">{t("xf.pill.inError", { n: split.error })}</XPill> : <XPill tone="mint" icon="check">{t("xf.pill.operational")}</XPill>} />
       </div>
     </div>
@@ -130,7 +127,7 @@ export function TeamRow({ team, now }: { team: CommandCard[]; now: number }) {
   return (
     <div className="xf-team-row" role="list">
       {team.map((c, i) => (
-        <span role="listitem" key={c.botId}><LiveMascot card={c} size={54} index={i} now={nowLine(c, now, t).text} onOpen={() => openAgent(c.botId)} /></span>
+        <span role="listitem" key={c.botId}><LiveMascot card={c} size={54} index={i} now={nowLine(c, now, t).text} onOpen={() => { const s = useStore.getState(); if (s.bots[c.botId] && c.can.chat) s.selectBot(c.botId); else openAgent(c.botId); }} /></span>
       ))}
     </div>
   );
@@ -160,20 +157,20 @@ export function capacityPct(team: CommandCard[]): number {
 }
 
 /** « Actions rapides »: four real entries (a dialog or a page), never a decorative button. */
-export function QuickActions({ canMission, onMission, index }: { canMission: boolean; onMission: () => void; index: number }) {
+export function QuickActions({ onMission, index }: { onMission: () => void; index: number }) {
   const t = useT();
-  const { openModal } = useStore.getState();
-  const items: { icon: IconName; label: string; run: () => void; primary?: boolean; disabled?: boolean }[] = [
-    { icon: "plus", label: t("missions.new"), run: onMission, primary: true, disabled: !canMission },
+  const { openModal, setView } = useStore.getState();
+  const items: { icon: IconName; label: string; run: () => void; primary?: boolean }[] = [
+    { icon: "plus", label: t("missions.new"), run: onMission, primary: true },
     { icon: "user", label: t("xf.quick.agent"), run: () => openModal({ kind: "createBot" }) },
-    { icon: "layers", label: t("xf.quick.knowledge"), run: () => openDestination("knowledge") },
-    { icon: "edit", label: t("xf.quick.atelier"), run: () => openDestination("creations") },
+    { icon: "layers", label: t("xf.quick.knowledge"), run: () => openBoard("team") },
+    { icon: "edit", label: t("xf.quick.atelier"), run: () => setView("design") },
   ];
   return (
     <XCard id="quick" icon="bolt" title={t("xf.home.quick")} index={index} className="xf-quick">
       <div className="xf-quick-grid">
         {items.map((a) => (
-          <button key={a.label} type="button" className={`xf-quick-btn xf-lift ${a.primary ? "is-primary" : ""}`} onClick={a.run} disabled={a.disabled} title={a.disabled ? t("xf.quick.missionNeedsAgent") : undefined}>
+          <button key={a.label} type="button" className={`xf-quick-btn xf-lift ${a.primary ? "is-primary" : ""}`} onClick={a.run}>
             <Icon name={a.icon} size={22} /><span>{a.label}</span><Icon name="chevronRight" size={18} className="xf-quick-go" />
           </button>
         ))}

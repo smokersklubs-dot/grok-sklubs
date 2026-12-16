@@ -17,7 +17,8 @@
     "check:size": "node --test scripts/file-size-ratchet.test.mjs",
     "check:docs": "node scripts/check-docs-links.mjs",
     "release:check": "node scripts/release-check.mjs",
-    "test:release": "node --test scripts/release-check.test.mjs",
+    "check:video-tools": "node scripts/video-tools-master.mjs --check && node --test scripts/video-tools-master.test.mjs",
+    "test:release": "node --test scripts/release-check.test.mjs scripts/release/drill-data.test.mjs scripts/release/drill-result.test.mjs",
     "check:i18n": "node --test scripts/i18n/check-languages.test.mjs",
     "i18n:report": "node scripts/i18n/check-languages.mjs",
     "check:size:update": "node scripts/file-size-ratchet.test.mjs --update",
@@ -26,10 +27,22 @@
     "load": "node scripts/load/run.mjs",
     "promo:shots": "cd web && node ../scripts/promo/shots.mjs",
     "promo:render": "cd web && node ../scripts/promo/render.mjs",
-    "eval": "npm run eval -w server --",
-    "test:intelligence": "node --test scripts/intelligence/benchmark.test.mjs scripts/intelligence/missions.test.mjs"
+    "test:intelligence": "node --import tsx --test scripts/intelligence/*.test.mjs",
+    "eval:agent": "node --import tsx scripts/intelligence/agent-evaluation.mjs",
+    "eval:local": "node --import tsx scripts/intelligence/local-qualification.mjs",
+    "eval:quote": "node --import tsx scripts/intelligence/quote-qualification.mjs",
+    "eval:verify": "node --import tsx scripts/intelligence/verify-report.mjs",
+    "eval": "npm run eval -w server --"
+  },
+  "overrides": {
+    "mailauth@8.0.6": {
+      "fast-xml-parser": "5.12.1"
+    }
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "devDependencies": {
+    "playwright": "1.56.1"
   }
 }

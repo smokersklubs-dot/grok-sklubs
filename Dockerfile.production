@@ -14,6 +14,8 @@ COPY server server
 COPY web web
 COPY mobile/shared mobile/shared
 RUN npm run build && npm prune --omit=dev
+# Assemble the offline renderer while every shared TS dependency is available.
+RUN node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import { writeFileSync } from 'node:fs'; writeFileSync('server/dist/studio-canvas.mjs', studioCanvasSource(), {flag:'wx'})"
 # Which build this is (server/src/buildinfo.ts → GET /api/health, the doctor, `npm run release:check`). Declared after
 # the build so a new commit only re-runs this one small step. SOURCE_COMMIT is Coolify's predefined variable for the
 # deployed Git commit, passed as a build argument once « Advanced > Build > Source commit availability » is « Available
@@ -27,7 +29,7 @@ RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_
 FROM ${NODE_IMAGE}
 # The Docker command-line client only: the engine is the host's, reached through its socket.
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 # Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts). 0 turns them off.
@@ -46,9 +48,10 @@ COPY docker/desktop/install-craft.sh docker/desktop/install-craft.sh
 COPY docker/desktop/seccomp-chromium.json docker/desktop/seccomp-chromium.json
 # The bundled skills library (server/src/skillslibrary.ts), with each skill's LICENSE.txt and NOTICE.
 COPY --from=build /app/server/skills-library server/skills-library
-COPY --from=build /app/web/src/lib/studioStory.ts /app/web/src/lib/studioTechniques.ts web/src/lib/
+# Require a loadable renderer in the final image, without access to the build tree.
+RUN --network=none node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import assert from 'node:assert/strict'; const m = await import('data:text/javascript;base64,' + Buffer.from(studioCanvasSource()).toString('base64')); assert.equal(typeof m.drawFrame, 'function'); assert.equal(typeof m.validStory, 'function')"
 COPY --from=build /app/web/dist web/dist
 # L161 docs_read (server/src/agent/caretools.ts): the bots read Sklubot's own pages, the Markdown files at the top of docs/.
-COPY docs/*.md docs/
+COPY docs/*.md docs/AMETHYST-LICENSE.txt docs/
 EXPOSE 3000
 CMD ["node", "server/dist/index.js"]

@@ -8,6 +8,15 @@ avec tes clés ; les données restent dans un fichier SQLite local.
 
 Sklubot a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
+### Reprendre l'amélioration de l'intelligence
+
+Pour Claude ou un autre développeur : commencer par [CLAUDE.md](CLAUDE.md), puis la
+[passation cognitive](docs/intelligence/CLAUDE-START-HERE.md). Elle rassemble les plans initiaux, le
+[comportement attendu](docs/intelligence/BEHAVIOR-CONTRACT.md) et les
+[capacités réellement implémentées et restant à qualifier](docs/intelligence/COGNITIVE-IMPLEMENTATION-STATUS.md).
+Le but est d'améliorer compréhension, raisonnement, méthode, attitude et persistance dans le moteur existant.
+La présence des fonctionnalités et la réussite des tests hors ligne ne démontrent pas une parité avec Grok Bot.
+
 ### Artefacts React et archives
 
 Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.
@@ -25,7 +34,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Applications** | **Catalogue d'applications à ajouter en une étape** (GitHub, Stripe, Hugging Face, documentation technique…), dont les **données de l'activité** pour la chasse aux pépites : HubSpot, Klaviyo, Intercom, Amplitude, Mixpanel, Semrush, Ahrefs, Supermetrics, Windsor.ai (GA4, Search Console, publicités…), Notion. **Connexion OAuth** dans une fenêtre du fournisseur (« Se connecter »), renouvelée automatiquement. Et tout serveur d'outils au standard ouvert MCP (URL + jeton, ou connexion OAuth détectée toute seule). Lectures automatiques, écritures soumises à approbation, « toujours autoriser » mémorisé et révocable |
 | **Coffre** | Identifiants enregistrés et chiffrés ; le bot les saisit sur son ordinateur **sans jamais voir le mot de passe**, après ton accord ; tout ce qui revient vers le modèle est nettoyé |
 | **Fichiers et images** | Pièces jointes dans la discussion (le bot voit les images, les autres fichiers arrivent sur son ordinateur), envoi de fichiers par le bot, **génération d'images** |
-| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) ; **téléphone, SMS et WhatsApp** par tes comptes Twilio et Meta (voir [docs/TELEPHONIE.md](docs/TELEPHONIE.md)) |
+| **Canaux** | **Telegram** par bot : écris à ton bot depuis ton téléphone, il te répond et te prévient quand il a besoin de toi ; **Slack** et **Discord** ; une **adresse e-mail propre au bot** (réception) |
 | **Recherche** | Dans tous les messages, y compris les conversations d'avant une remise à zéro ; recherche web pour tous les modèles (Claude nativement, les autres via Brave ou SearXNG) |
 | **Surveillance** | Routines déclenchées seulement quand une page web ou un fichier change (gratuit tant que rien ne bouge) ; [routines économes](docs/ROUTINES-ECONOMES.md) : une routine planifiée vérifie d'abord s'il y a du nouveau (sans code, ou avec un petit script sur l'ordinateur du bot) et sinon le passage est sauté, sans aucun token ; historique des exécutions avec les tokens économisés ; rattrapage des routines manquées |
 | **Pages** | Les bots publient rapports et tableaux de bord à une adresse publique, révocable |
@@ -34,7 +43,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Prudence** | Le contenu venu de l'extérieur (pages, recherches, applications) est signalé au modèle comme simple information ; après en avoir lu, même un bot « de confiance » redemande avant de modifier une application |
 | **Équipe** | Export et import d'une équipe de bots ; choix des familles d'outils par bot ; règles de réponse dans les groupes |
 | **Compte** | Lien de connexion à usage unique (`node server/dist/sign-in-link.js email`), liste d'adresses autorisées (`ALLOWED_EMAILS` — un filtre, pas une authentification : l'adresse n'est pas vérifiée, voir `.env.example`), changement de mot de passe, export de toutes tes données, suppression du compte |
-| **Langue** | Interface, textes du serveur et réponses des bots en **10 langues** : français, anglais, espagnol, allemand, italien, portugais (Brésil), chinois simplifié, japonais, arabe (de droite à gauche) et hindi ([docs/LANGUES.md](docs/LANGUES.md)) |
+| **Langue** | Interface, textes du serveur et réponses des bots en **français, anglais, espagnol, allemand et italien** ; portugais et chinois en partie (le reste s'affiche en anglais, [docs/LANGUES.md](docs/LANGUES.md)) |
 | **Téléphone** | Version mobile installable sur l'écran d'accueil (iPhone, iPad, Android). Appli Android : voir « Télécharger les applications » plus bas |
 | **Ordinateur (application)** | **Application Sklubot pour Windows, macOS et Linux** : ton Sklubot dans sa propre fenêtre, notifications, icône dans la barre avec les non-lus, et le **Relais intégré** pour que tes bots pilotent ton ordinateur avec ton accord — voir [companion/LISEZMOI.md](companion/LISEZMOI.md) |
 | **Artefacts web** | Créer un prototype privé dans le chat, le modifier, consulter ses versions et télécharger ses fichiers. [Guide des artefacts](docs/ARTEFACTS.md) |
@@ -42,7 +51,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) ; **recette de chaque version** (quelle version tourne, `npm run release:check`, essais à la main) — voir [docs/RECETTE.md](docs/RECETTE.md) ; **qualification de la version** (état, matrice fonction par fonction, exploitation, verdict) — voir [docs/release/RAPPORT-FINAL.md](docs/release/RAPPORT-FINAL.md) |
 | **Mémoire** | Souvenirs enregistrés par le bot, **apprentissage automatique** après les conversations (avec dédoublonnage), sélection des souvenirs pertinents à chaque tour, **recherche classée et rappel automatique par mots-clés** (sans modèle, [docs/MEMOIRE.md](docs/MEMOIRE.md)), **résumé automatique** des longues conversations |
 | **Compétences** | Procédures rédigées par toi, injectées dans le bot |
-| **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **déclencheur « Paiement Stripe »** prêt à l'emploi (paiement d'au moins X, abonnement résilié, facture impayée, [docs/STRIPE-ROUTINE.md](docs/STRIPE-ROUTINE.md)) ; **vue « Semaine »** des routines de toute l'équipe ; **mode nuit** avec « Résumé de 7 h » le matin ([docs/ROUTINES-ECONOMES.md](docs/ROUTINES-ECONOMES.md)) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
+| **Automatisation** | Routines créées en discutant : planifiées (cron + fuseau), ponctuelles, ou **déclenchées par webhook** ; chaque exécution travaille **dans son propre fil** (le chat principal ne reçoit que le résultat) ; **un modèle au choix par routine** (ou pour toutes les routines, pour le travail de fond) ; points réguliers proactifs du bot principal |
 | **Équipe** | Messages entre bots, assistants temporaires en parallèle (4 max, compte rendu automatique), discussions de groupe avec @mentions |
 | **Tâches** | Suivi du travail en cours, en attente de toi, terminé |
 | **Voix** | Appel vocal et dictée sur tous les navigateurs (iPhone compris) : reconnaissance et synthèse vocales du serveur (whisper.cpp + Piper, auto-hébergés et actifs par défaut), sinon celles du navigateur ; **chaque bot a sa propre voix, automatiquement et gratuitement** (Kokoro + Piper, [docs/VOIX.md](docs/VOIX.md)), ou une voix Fish Audio en un clic ; vitesse / langue par bot |

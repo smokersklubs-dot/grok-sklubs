@@ -4,7 +4,8 @@
  * the post is on the network). Also the analytics: only the numbers each network's API grants; « indisponible » else.
  */
 import { useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { intlLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, NetworkLogo, StatusPill, when } from "./SocialBits";
@@ -15,6 +16,7 @@ const rowsOf = (posts: Post[], ok: (d: Delivery) => boolean) => posts.flatMap((p
 
 function Line({ r, children }: { r: Row; children?: React.ReactNode }) {
   const t = useT();
+  const api=useSocialApi();
   const loc = intlLocale();
   const { p, d } = r;
   return (
@@ -38,8 +40,9 @@ function Line({ r, children }: { r: Row; children?: React.ReactNode }) {
   );
 }
 
-export function SocialQueue({ posts, onChanged, onOpen }: { posts: Post[]; onChanged: (n: string) => void; onOpen: (p: Post) => void }) {
+export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts: Post[]; onChanged: (n: string) => void; onOpen: (p: Post) => void; remoteEnabled:boolean }) {
   const t = useT();
+  const api=useSocialApi();
   const [error, setError] = useState("");
   const [url, setUrl] = useState<Record<string, string>>({});
   const upcoming = rowsOf(posts, (d) => d.status === "scheduled" || d.status === "publishing");
@@ -71,8 +74,8 @@ export function SocialQueue({ posts, onChanged, onOpen }: { posts: Post[]; onCha
                 <div className="sx-q-check">
                   <p>{t("social.queue.checkHelp")}</p>
                   <input className="input" type="url" placeholder="https://…" aria-label={t("social.queue.checkUrl")} value={url[r.p.id + r.d.accountId] ?? ""} onChange={(e) => setUrl((u) => ({ ...u, [r.p.id + r.d.accountId]: e.target.value }))} />
-                  <button type="button" className="btn btn-small" onClick={() => void check(r, true)}>{t("social.queue.found")}</button>
-                  <button type="button" className="btn btn-small btn-ghost" onClick={() => void check(r, false)}>{t("social.queue.notFound")}</button>
+                  <button type="button" className="btn btn-small" disabled={!remoteEnabled} onClick={() => void check(r, true)}>{t("social.queue.found")}</button>
+                  <button type="button" className="btn btn-small btn-ghost" disabled={!remoteEnabled} onClick={() => void check(r, false)}>{t("social.queue.notFound")}</button>
                 </div>
               ) : <button type="button" className="btn btn-small btn-ghost" onClick={() => onOpen(r.p)}>{t("social.queue.fix")}</button>}
             </Line>
@@ -81,7 +84,7 @@ export function SocialQueue({ posts, onChanged, onOpen }: { posts: Post[]; onCha
       </section>
       <section className="home-section" aria-labelledby="sx-q-done">
         <div className="home-section-head"><h2 id="sx-q-done"><Icon name="check" size={18} />{t("social.queue.published")}<span className="home-count">{done.length}</span></h2></div>
-        {done.length ? <ul className="sx-q-list">{done.slice(0, 60).map((r) => <Line key={r.p.id + r.d.accountId} r={r}>{r.d.remoteStatus !== "deleted" && <button type="button" className="btn btn-small btn-ghost" onClick={() => void del(r)} title={t("social.queue.deleteRemote")} aria-label={t("social.queue.deleteRemote")}><Icon name="trash" size={14} /></button>}</Line>)}</ul>
+        {done.length ? <ul className="sx-q-list">{done.slice(0, 60).map((r) => <Line key={r.p.id + r.d.accountId} r={r}>{r.d.remoteStatus !== "deleted" && <button type="button" className="btn btn-small btn-ghost" disabled={!remoteEnabled} onClick={() => void del(r)} title={t("social.queue.deleteRemote")} aria-label={t("social.queue.deleteRemote")}><Icon name="trash" size={14} /></button>}</Line>)}</ul>
           : <EmptyState icon="report" title={t("social.queue.noneDone")} />}
       </section>
     </>
@@ -90,6 +93,7 @@ export function SocialQueue({ posts, onChanged, onOpen }: { posts: Post[]; onCha
 
 export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: Overview }) {
   const t = useT();
+  const api=useSocialApi();
   const [m, setM] = useState<Record<string, Record<string, Record<string, number> | "unavailable" | { error: string }>>>({});
   const [busy, setBusy] = useState("");
   const done = posts.filter((p) => p.deliveries.some((d) => d.status === "published"));
@@ -103,7 +107,7 @@ export function SocialAnalytics({ posts, overview }: { posts: Post[]; overview: 
         {done.slice(0, 40).map((p) => (
           <li key={p.id} className="sx-an-post">
             <div className="sx-row"><strong>{p.title || p.text.slice(0, 80)}</strong><span className="sx-spacer" />
-              <button type="button" className="btn btn-small" disabled={busy === p.id} onClick={() => void refresh(p)}><Icon name="refresh" size={14} />{t("social.analytics.refresh")}</button></div>
+              <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy === p.id} onClick={() => void refresh(p)}><Icon name="refresh" size={14} />{t("social.analytics.refresh")}</button></div>
             <ul className="sx-an-rows">
               {p.deliveries.filter((d) => d.status === "published").map((d) => {
                 const got = m[p.id]?.[d.accountId] ?? d.metrics;

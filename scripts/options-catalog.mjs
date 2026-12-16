@@ -1,101 +1,134 @@
-// The catalogue of options (docs/experience/OPTIONS-INTERFACE.csv, 142 rows) as the server's capability projection
-// reads it: server/src/clientshared/optionscatalog.ts is WRITTEN by this script from the CSV, so the two never drift.
-//
-//   node scripts/options-catalog.mjs           # rewrite optionscatalog.ts from the CSV
-//   node scripts/options-catalog.mjs --check   # exit 1 when optionscatalog.ts is not what the CSV gives (web/scripts/options-catalog.test.mjs does the same)
-//
-// Per row: its destination (the CSV's `destination_cible`), what is delivered (`statut`: BASE and LIVRE are built,
-// PARTIEL partial, A_FAIRE not built yet, EXTERNE a provider's or the deployment's limit), whether it is server
-// administration (`visibilite_cible` ADMINISTRATION_DROITS_REQUIS: the server's owner only), and what a built row needs
-// from the account to work (DEPS below: a model, a computer, an app account…; read from the row's
-// `condition_disponibilite`, kept here as code because it decides a state).
+#!/usr/bin/env node
+/**
+ * Generates server/src/clientshared/optionscatalog.ts from docs/experience/OPTIONS-INTERFACE.csv.
+ * Run `node scripts/options-catalog.mjs` after changing the CSV (or the DEPS / DELIVERY_OVERRIDES /
+ * ADMIN_IDS / DESTINATIONS maps below); web/scripts/capability-client.test.mjs fails when they differ.
+ */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CSV = join(ROOT, "docs/experience/OPTIONS-INTERFACE.csv");
-const OUT = join(ROOT, "server/src/clientshared/optionscatalog.ts");
-
-/** What a built option needs before it works, by row. Rows not listed need nothing more than a signed-in account. */
-export const DEPS = {
-  models: ["INT01", "INT02", "INT03", "INT06", "INT07", "INT08", "INT10", "INT11", "INT13", "REC01", "REC02", "REC03", "REC04", "REC05", "REC06", "REC07", "REC08", "REC09", "AGT01", "AGT02", "AGT03", "AGT04", "EQU05", "EQU06"],
-  computer: ["ORD01", "ORD02", "ORD03", "ORD04", "ORD06"],
-  devices: ["ORD05", "ORD07"],
-  voice: ["VOI01", "VOI02", "VOI03", "VOI04", "VOI06"],
-  images: ["MED01", "MED03", "MED07"],
-  video: ["MED04", "MED08", "MED09"],
-  push: ["CLI03"],
-  mail: ["CON02"],
-  calendar: ["CON03"],
-  drive: ["CON04"],
-  slack: ["CON05"],
-  github: ["CON06"],
+const DESTINATIONS = {
+  "Conversations": "conversations",
+  "Réglages": "settings",
+  "Agents": "agents",
+  "Missions": "missions",
+  "Créations": "creations",
+  "Accueil": "home",
+  "Connaissances": "knowledge",
+  "Applications": "apps"
 };
-const DESTINATION = { Accueil: "home", Conversations: "conversations", Missions: "missions", "Créations": "creations", Connaissances: "knowledge", Agents: "agents", Applications: "apps", "Réglages": "settings" };
-const DELIVERY = { BASE: "built", LIVRE: "built", PARTIEL: "partial", A_FAIRE: "todo", AJOUT: "todo", EXTERNE: "external" };
+const DELIVERY_OVERRIDES = {
+  "INT05": "built",
+  "MEM07": "built",
+  "MEM08": "built",
+  "MEM09": "built",
+  "MEM10": "built",
+  "MEM13": "built",
+  "MEM14": "built",
+  "ART05": "built",
+  "ART06": "built",
+  "ART07": "built",
+  "ART08": "built",
+  "MED03": "built",
+  "MED08": "built",
+  "MED09": "built",
+  "CLI05": "partial",
+  "EQU07": "built",
+  "SEC08": "built"
+};
+const DEPS = {
+  "INT01": "models",
+  "INT02": "models",
+  "INT03": "models",
+  "INT06": "models",
+  "INT07": "models",
+  "INT08": "models",
+  "INT10": "models",
+  "INT11": "models",
+  "INT13": "models",
+  "REC01": "models",
+  "REC02": "models",
+  "REC03": "models",
+  "REC04": "models",
+  "REC05": "models",
+  "REC06": "models",
+  "REC07": "models",
+  "REC08": "models",
+  "REC09": "models",
+  "AGT01": "models",
+  "AGT02": "models",
+  "AGT03": "models",
+  "AGT04": "models",
+  "MED01": "images",
+  "MED03": "images",
+  "MED04": "video",
+  "MED07": "images",
+  "MED08": "video",
+  "MED09": "video",
+  "VOI01": "voice",
+  "VOI02": "voice",
+  "VOI03": "voice",
+  "VOI04": "voice",
+  "VOI06": "voice",
+  "CON02": "mail",
+  "CON03": "calendar",
+  "CON04": "drive",
+  "CON05": "slack",
+  "CON06": "github",
+  "ORD01": "computer",
+  "ORD02": "computer",
+  "ORD03": "computer",
+  "ORD04": "computer",
+  "ORD05": "devices",
+  "ORD06": "computer",
+  "ORD07": "devices",
+  "CLI03": "push",
+  "EQU05": "models",
+  "EQU06": "models"
+};
+const ADMIN_IDS = new Set(["SEC04", "SEC06", "SEC09", "OPS01", "OPS02", "OPS03", "OPS06", "OPS07", "ENT01", "ENT02", "ENT03", "ENT04", "ENT05", "ENT06", "ENT07"]);
+const HEADER = "/**\n * WRITTEN BY scripts/options-catalog.mjs FROM docs/experience/OPTIONS-INTERFACE.csv — do not edit by hand: change the CSV\n * (or the script's DEPS) and run `node scripts/options-catalog.mjs`; web/scripts/options-catalog.test.mjs fails when they differ.\n *\n * The 142 options of the catalogue as the capability projection reads them (clientshared/capabilities.ts\n * optionCapability): destination, what is delivered, what a built option needs, server administration.\n */\nimport type { OptionRow } from \"./capabilities.js\";\n\n";
 
-/** RFC 4180 rows (quoted fields, doubled quotes, commas and newlines inside quotes). */
-export function parseCsv(text) {
-  const rows = [];
-  let row = [], field = "", quoted = false;
+function parseCsv(text) {
+  const rows = []; let row = [], field = "", quoted = false;
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+    const c = text[i];
     if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") { row.push(field); field = ""; }
-    else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false; }
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(field); field = "";
       if (row.length > 1 || row[0] !== "") rows.push(row);
       row = [];
-    } else field += ch;
+    } else field += c;
   }
   if (field !== "" || row.length) { row.push(field); rows.push(row); }
   const [head, ...body] = rows;
-  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+  return body.filter((r) => r.length === head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-export function catalogRows(text = readFileSync(CSV, "utf8")) {
-  const depOf = new Map(Object.entries(DEPS).flatMap(([dep, ids]) => ids.map((id) => [id, dep])));
-  return parseCsv(text).map((r) => {
-    const destination = DESTINATION[r.destination_cible];
-    const delivery = DELIVERY[r.statut];
-    if (!destination) throw new Error(`${r.id}: unknown destination « ${r.destination_cible} »`);
-    if (!delivery) throw new Error(`${r.id}: unknown status « ${r.statut} »`);
-    return { id: r.id, destination, delivery, dep: delivery === "built" || delivery === "partial" ? depOf.get(r.id) ?? null : null, admin: r.visibilite_cible.includes("ADMINISTRATION_DROITS_REQUIS") };
-  });
+const baseDelivery = (statut) => ({ BASE: "built", EXTERNE: "external", PARTIEL: "partial" })[statut] ?? "todo";
+
+export function catalogRows(csvPath = join(ROOT, "docs/experience/OPTIONS-INTERFACE.csv")) {
+  return parseCsv(readFileSync(csvPath, "utf8")).map((r) => ({
+    id: r.id,
+    destination: DESTINATIONS[r.destination_cible],
+    delivery: DELIVERY_OVERRIDES[r.id] ?? baseDelivery(r.statut),
+    dep: DEPS[r.id] ?? null,
+    admin: ADMIN_IDS.has(r.id),
+  }));
 }
 
 export function render(rows) {
-  const line = (r) => `  { id: ${JSON.stringify(r.id)}, destination: ${JSON.stringify(r.destination)}, delivery: ${JSON.stringify(r.delivery)}, dep: ${JSON.stringify(r.dep)}, admin: ${r.admin} },`;
-  return `/**
- * WRITTEN BY scripts/options-catalog.mjs FROM docs/experience/OPTIONS-INTERFACE.csv — do not edit by hand: change the CSV
- * (or the script's DEPS) and run \`node scripts/options-catalog.mjs\`; web/scripts/options-catalog.test.mjs fails when they differ.
- *
- * The ${rows.length} options of the catalogue as the capability projection reads them (clientshared/capabilities.ts
- * optionCapability): destination, what is delivered, what a built option needs, server administration.
- */
-import type { OptionRow } from "./capabilities.js";
-
-export const OPTION_ROWS: OptionRow[] = [
-${rows.map(line).join("\n")}
-];
-`;
+  const body = rows.map((r) => `  { id: ${JSON.stringify(r.id)}, destination: ${JSON.stringify(r.destination)}, delivery: ${JSON.stringify(r.delivery)}, dep: ${r.dep === null ? "null" : JSON.stringify(r.dep)}, admin: ${r.admin} },`).join("\n");
+  return `${HEADER}export const OPTION_ROWS: OptionRow[] = [\n${body}\n];\n`;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const want = render(catalogRows());
-  if (process.argv.includes("--check")) {
-    let have = "";
-    try { have = readFileSync(OUT, "utf8"); } catch { /* missing */ }
-    if (have !== want) { console.error("server/src/clientshared/optionscatalog.ts differs from docs/experience/OPTIONS-INTERFACE.csv: run node scripts/options-catalog.mjs"); process.exit(1); }
-    console.log(`optionscatalog.ts matches the CSV (${catalogRows().length} rows)`);
-  } else {
-    writeFileSync(OUT, want);
-    console.log(`wrote ${OUT}`);
-  }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  writeFileSync(join(ROOT, "server/src/clientshared/optionscatalog.ts"), render(catalogRows()));
 }

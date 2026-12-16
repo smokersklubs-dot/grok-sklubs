@@ -1,16 +1,12 @@
 import { getLocales } from "expo-localization";
 import { useSyncExternalStore } from "react";
-import { I18nManager } from "react-native";
-import { LOCALE_LABELS, localeFromTag, pluralForm, textDir, type Locale } from "../../../server/src/clientshared/locales";
+import { LOCALE_LABELS, localeFromTag, pluralForm, type Locale } from "../../../server/src/clientshared/locales";
 import { en } from "./en";
 import { de, serverDe } from "./de";
 import { es, serverEs } from "./es";
 import { it, serverIt } from "./it";
 import { pt, serverPt } from "./pt";
 import { zh, serverZh } from "./zh";
-import { ja, serverJa } from "./ja";
-import { ar, serverAr } from "./ar";
-import { hi, serverHi } from "./hi";
 import { fr, type Key } from "./fr";
 
 /**
@@ -19,7 +15,7 @@ import { fr, type Key } from "./fr";
  * key. How to add a language: docs/LANGUES.md.
  */
 export type { Key, Locale };
-const DICTS: Partial<Record<Locale, Partial<Record<Key, string>>>> = { fr, en, es, de, it, pt, zh, ja, ar, hi };
+const DICTS: Partial<Record<Locale, Partial<Record<Key, string>>>> = { fr, en, es, de, it, pt, zh };
 
 /** The languages offered in the pickers (those with a dictionary), with their own names. */
 export const LANGUAGES: { id: Locale; label: string }[] = (Object.keys(LOCALE_LABELS) as Locale[])
@@ -40,22 +36,7 @@ export function deviceLocale(): Locale {
   }
 }
 
-/**
- * Arabic reads right to left: React Native mirrors the whole layout (rows, margins, icons that use `start`/`end`), but
- * only from the next start of the app (I18nManager). Texts themselves follow their own direction at once.
- */
-function applyDirection(l: Locale): void {
-  const rtl = textDir(l) === "rtl";
-  try {
-    I18nManager.allowRTL(rtl);
-    if (I18nManager.isRTL !== rtl) I18nManager.forceRTL(rtl);
-  } catch {
-    /* not available (tests, web): the layout stays left to right */
-  }
-}
-
 let current: Locale = deviceLocale();
-applyDirection(current);
 const listeners = new Set<() => void>();
 
 export const getLocale = () => current;
@@ -63,7 +44,6 @@ export function setLocale(l: Locale) {
   if (!offered(l)) l = "en";
   if (l === current) return;
   current = l;
-  applyDirection(l);
   for (const fn of listeners) fn();
 }
 
@@ -108,7 +88,7 @@ const SERVER_FR: Record<string, string> = {
   "This address is not allowed to create an account on this server.": "Cette adresse ne peut pas créer de compte sur ce serveur.",
 };
 
-const SERVER_TEXT: Partial<Record<Locale, Record<string, string>>> = { fr: SERVER_FR, es: serverEs, de: serverDe, it: serverIt, pt: serverPt, zh: serverZh, ja: serverJa, ar: serverAr, hi: serverHi };
+const SERVER_TEXT: Partial<Record<Locale, Record<string, string>>> = { fr: SERVER_FR, es: serverEs, de: serverDe, it: serverIt, pt: serverPt, zh: serverZh };
 
 /** A readable message for any error thrown by the API client. */
 export function errText(e: unknown): string {

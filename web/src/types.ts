@@ -15,14 +15,13 @@ export type * from "../../server/src/skillhealthtypes";
 /** L162 « Canaux »: Slack, Discord, IMAP and who besides the owner may talk to a bot (channelroutes.ts). */
 export type * from "../../server/src/channeltypes";
 export type * from "../../server/src/channelgrouptypes";
+export type * from "../../server/src/channelhandofftypes";
 export type * from "../../server/src/viewtypes";
 /** Cards the bots keep on the dashboard (botcards.ts). */
 export type * from "../../server/src/botcardtypes";
 /** « Catalogue de bots et compétences » (botcatalogue.ts). */
 export type * from "../../server/src/cataloguetypes";
 export type * from "../../server/src/creationtypes";
-/** Missions and Créations (missions.ts, workcreations.ts, docs/experience/MISSIONS-CREATIONS.md). */
-export type * from "../../server/src/missiontypes";
 /** L184 « sondages » (polls.ts). */
 export type * from "../../server/src/polltypes";
 /** L99 « lots en parallèle » (agent/batches.ts). */
@@ -48,3 +47,6 @@ export type * from "../../server/src/botthemetypes";
 export type * from "../../server/src/globalrecaptypes";
 /** Named model groups, the quota gauge per key, the usage by key (modelgroups.ts, keyquota.ts, usagekeys.ts). */
 export type * from "../../server/src/modelgrouptypes";
+
+/** Original mission and creation wire contracts, recovered for UI reconciliation. */
+export type * from "../../server/src/missiontypes";

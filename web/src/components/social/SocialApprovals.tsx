@@ -4,7 +4,8 @@
  * sends back the fingerprints the owner saw: if the content moved in between, nothing is approved.
  */
 import { useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { intlLocale, useT } from "../../i18n";
 import { useStore } from "../../store";
 import { BotAvatar } from "../Avatar";
@@ -14,6 +15,7 @@ import { authorOf, type Overview, type Post } from "./socialApi";
 
 export function Author({ createdBy }: { createdBy: string }) {
   const t = useT();
+  const api=useSocialApi();
   const a = authorOf(createdBy);
   const bot = useStore((s) => (a.botId ? s.bots[a.botId] : undefined));
   if (a.kind === "agent" && bot) return <span className="sx-author"><BotAvatar bot={bot} size={28} interactive named /><span>{t("social.by.agent", { name: bot.name })}</span></span>;
@@ -22,6 +24,7 @@ export function Author({ createdBy }: { createdBy: string }) {
 
 export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts: Post[]; overview: Overview; onChanged: (notice: string) => void; onOpen: (p: Post) => void }) {
   const t = useT();
+  const api=useSocialApi();
   const loc = intlLocale();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -73,7 +76,7 @@ export function SocialApprovals({ posts, overview, onChanged, onOpen }: { posts:
             <div className="sx-row">
               <button type="button" className="btn btn-small btn-ghost" onClick={() => onOpen(p)}><Icon name="edit" size={14} />{t("social.approvals.edit")}</button>
               <span className="sx-spacer" />
-              <button type="button" className="btn btn-small" disabled={busy === p.id} onClick={() => void decide(p, false)}>{t("social.approvals.reject")}</button>
+              <button type="button" className="btn btn-small" disabled={!overview.remoteEnabled || busy === p.id} onClick={() => void decide(p, false)}>{t("social.approvals.reject")}</button>
               <button type="button" className="btn btn-small btn-primary" disabled={busy === p.id} onClick={() => void decide(p, true)}><Icon name="check" size={14} />{t("social.approvals.approve")}</button>
             </div>
           </li>

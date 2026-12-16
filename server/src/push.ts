@@ -6,7 +6,7 @@ import { q } from "./db.js";
 import { fetchProblem, guardedFetch } from "./net.js";
 import { PUSH_KINDS, type PushDevice, type PushKind, type PushSettings, type PushState } from "./shared.js";
 import { clip, newId, now } from "./store.js";
-import { mobilePush, sendMobile } from "./mobilepush.js";
+import { nativeDevices, updateNativeDevice, removeNativeDevice, nativeDestinations, sendNativeDestinations } from "./nativepush.js";
 
 /**
  * Real push notifications (Web Push), so a phone or a desktop hears about a bot even when Sklubot is closed.
@@ -93,7 +93,7 @@ export function vapidHeader(endpoint: string, at = Date.now()): string {
 interface SubRow { id: string; user_id: string; endpoint: string; p256dh: string; auth_enc: string; label: string; enabled: number; created_at: number; last_ok_at: number | null; failures: number }
 const toDevice = (r: SubRow): PushDevice => ({ id: r.id, label: r.label, enabled: !!r.enabled, createdAt: r.created_at, lastOkAt: r.last_ok_at, failures: r.failures });
 
-export const DEFAULT_PUSH: PushSettings = { kinds: { needs: true, gem: true, reply: true, routine: true, computer: true, nudge: true, announce: true, call: true }, quiet: { enabled: false, start: "22:00", end: "07:00", timezone: "UTC" }, deskIdleSec: 30 };
+export const DEFAULT_PUSH: PushSettings = { kinds: { needs: true, gem: true, reply: true, routine: true, computer: true, nudge: true, announce: true }, quiet: { enabled: false, start: "22:00", end: "07:00", timezone: "UTC" }, deskIdleSec: 30 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function pushSettings(userId: string): PushSettings {
@@ -111,7 +111,7 @@ export function savePushSettings(userId: string, s: PushSettings) {
 
 export const push = {
   state: (userId: string): PushState => ({ publicKey: vapidKeys().publicKey, devices: push.devices(userId), settings: pushSettings(userId) }),
-  devices: (userId: string) => q.all<SubRow>("SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at", userId).map(toDevice),
+  devices: (userId: string): PushDevice[] => [...q.all<SubRow>("SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at", userId).map(toDevice), ...nativeDevices(userId)],
   /** Saves (or takes over) a browser's subscription. The keys are checked for shape: a P-256 point and a 16-octet secret. */
   subscribe(userId: string, sub: { endpoint: unknown; keys?: { p256dh?: unknown; auth?: unknown } }, label: string): PushDevice {
     const endpoint = String(sub.endpoint ?? "");
@@ -137,12 +137,12 @@ export const push = {
   byEndpoint(userId: string, endpoint: string) { const r = q.get<SubRow>("SELECT * FROM push_subscriptions WHERE user_id = ? AND endpoint = ?", userId, endpoint); return r ? toDevice(r) : null; },
   update(userId: string, id: string, f: { enabled?: boolean; label?: string }): PushDevice | null {
     const r = q.get<SubRow>("SELECT * FROM push_subscriptions WHERE id = ? AND user_id = ?", id, userId);
-    if (!r) return null;
+    if (!r) return updateNativeDevice(userId, id, f);
     if (typeof f.enabled === "boolean") q.run("UPDATE push_subscriptions SET enabled = ? WHERE id = ?", f.enabled ? 1 : 0, id);
     if (typeof f.label === "string" && f.label.trim()) q.run("UPDATE push_subscriptions SET label = ? WHERE id = ?", clip(f.label.trim(), 60), id);
     return toDevice(q.get<SubRow>("SELECT * FROM push_subscriptions WHERE id = ?", id)!);
   },
-  remove: (userId: string, id: string) => q.run("DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?", id, userId).changes > 0,
+  remove: (userId: string, id: string) => q.run("DELETE FROM push_subscriptions WHERE id = ? AND user_id = ?", id, userId).changes > 0 || removeNativeDevice(userId, id),
   removeEndpoint: (userId: string, endpoint: string) => q.run("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?", endpoint, userId).changes > 0,
 };
 
@@ -178,8 +178,7 @@ export function inQuietHours(s: PushSettings, at = new Date()): boolean {
  * included, decide; so neither the kind switches nor these quiet hours apply. It opens the Surveillance page.
  * `security`: a sign-in from a new device, a passkey added (newdevice.ts, L44) — always sent, like an alert; opens Security.
  */
-/** `approvalId`: the approval a « needs » is about; the phone app then shows « Autoriser » / « Refuser » (mobilepush.ts). */
-export interface PushMessage { kind: PushKind | "test" | "digest" | "sentinel" | "security"; title: string; body: string; botId?: string; tag?: string; approvalId?: string }
+export interface PushMessage { kind: PushKind | "test" | "digest" | "sentinel" | "security"; title: string; body: string; botId?: string; tag?: string }
 const recent = new Map<string, number>();
 
 /**
@@ -192,8 +191,8 @@ export async function sendPush(userId: string, msg: PushMessage): Promise<number
   if (msg.kind === "digest" ? inQuietHours(settings) : msg.kind !== "test" && msg.kind !== "sentinel" && msg.kind !== "security" && (!settings.kinds[msg.kind] || inQuietHours(settings))) return held(msg.kind !== "digest" && msg.kind !== "test" && msg.kind !== "sentinel" && msg.kind !== "security" && !settings.kinds[msg.kind] ? "kindOff" : "quiet");
   if (mutedPush(userId, msg.botId, msg.kind)) return held("muted"); // « Sourdine » on that chat (chatmute.ts)
   const subs = q.all<SubRow>("SELECT * FROM push_subscriptions WHERE user_id = ? AND enabled = 1", userId);
-  const phones = mobilePush.targets(userId); // the phone app (Expo → FCM / APNs), one notifier for both
-  if (!subs.length && !phones.length) return held("noDevice");
+  const native = nativeDestinations(userId);
+  if (!subs.length && !native.length) return held("noDevice");
   const tag = msg.tag ?? (msg.botId ? `${msg.kind}-${msg.botId}` : msg.kind);
   const key = `${userId}:${tag}:${msg.body}`;
   if (msg.kind !== "test" && (recent.get(key) ?? 0) > Date.now() - 10_000) return 0;
@@ -201,9 +200,9 @@ export async function sendPush(userId: string, msg: PushMessage): Promise<number
   recent.set(key, Date.now());
   if (recent.size > 2000) for (const [k, v] of recent) if (v < Date.now() - 60_000) recent.delete(k);
   // Kept well under the 4096 octets a push service must accept (RFC 8030 section 7.2 / RFC 8291 section 4).
-  const url = msg.kind === "digest" || msg.kind === "announce" ? "/?view=today" : msg.kind === "sentinel" ? "/?view=surveillance" : msg.kind === "security" ? "/?view=security" : msg.botId ? `/?bot=${encodeURIComponent(msg.botId)}` : "/";
-  const payload = Buffer.from(JSON.stringify({ kind: msg.kind, title: clip(msg.title, 80), body: clip(msg.body.replace(/\s+/g, " ").trim(), 300), botId: msg.botId ?? null, tag, url }));
-  let ok = await sendMobile(phones, { kind: msg.kind, title: msg.title, body: msg.body, botId: msg.botId, tag, url, approvalId: msg.approvalId });
+  const payload = Buffer.from(JSON.stringify({ kind: msg.kind, title: clip(msg.title, 80), body: clip(msg.body.replace(/\s+/g, " ").trim(), 300), botId: msg.botId ?? null, tag, url: msg.kind === "digest" || msg.kind === "announce" ? "/?view=today" : msg.kind === "sentinel" ? "/?view=surveillance" : msg.kind === "security" ? "/?view=security" : msg.botId ? `/?bot=${encodeURIComponent(msg.botId)}` : "/" }));
+  let ok = 0;
+  const nativeSent = sendNativeDestinations(userId, native, msg.kind === "test");
   await Promise.all(subs.map(async (s) => {
     const auth = unseal(s.auth_enc);
     if (!auth) return;
@@ -225,7 +224,7 @@ export async function sendPush(userId: string, msg: PushMessage): Promise<number
       if (!fetchProblem(err)) console.error("[push]", (err as Error)?.message ?? err);
     }
   }));
-  return ok;
+  return ok + await nativeSent;
 }
 
 /** Fire and forget, for the places a bot does something worth a notification. */

@@ -5,14 +5,14 @@
  */
 import { createHash } from "node:crypto";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNodeKind } from "./workflow-draft.js";
-import { isExternal, nodeDef, type WorkflowCategory } from "./clientshared/workflownodes.js";
-import { typeOf } from "./workflow-graph.js";
 
 export type PreviewStep = {
   nodeId: string;
   kind: WorkflowNodeKind;
   label: string;
   dependsOn: string[];
+  /** Earliest structural wave; not a claim that execution is permitted. */
+  wave: number;
   requiresOwnerApproval: boolean;
   advisory: string;
   state: "planned";
@@ -26,17 +26,15 @@ export type WorkflowPreview = {
   executable: false;
   approvalNodes: string[];
   steps: PreviewStep[];
+  waves: string[][];
 };
 
-const ADVISORY: Record<WorkflowCategory, string> = {
+const ADVISORY: Record<WorkflowNodeKind, string> = {
   trigger: "Trigger evaluated hypothetically; no schedule or event subscribed.",
-  logic: "Branch logic not evaluated; all paths are shown, never executed.",
+  condition: "Branch logic not evaluated; all paths are shown, never executed.",
   agent: "Agent call not made; tokens, tools, quotas and costs remain unchanged.",
-  human: "Owner approval not requested; every real run needs a fresh, scoped decision.",
-  app: "External action forbidden in preview; explicit owner approval required in a future real run.",
-  data: "No request made and no data transformed in preview.",
-  social: "No social draft written in preview; a real run only ever writes a draft, never publishes.",
-  design: "No creation opened in preview.",
+  approval: "Owner approval not requested; every real run needs a fresh, scoped decision.",
+  action: "External action forbidden in preview; explicit owner approval required in a future real run.",
   report: "Example trace only; no result, report, or artifact written.",
 };
 
@@ -52,15 +50,22 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
   const byId = new Map(snapshot.nodes.map(n => [n.id, n]));
   const parents = new Map(snapshot.nodes.map(n => [n.id, [] as string[]]));
   for (const edge of snapshot.edges) parents.get(edge.target)!.push(edge.source);
+  const waveOf = new Map<string, number>();
+  const waves: string[][] = [];
   const steps = validation.order.map(id => {
     const node = byId.get(id)!;
+    const dependsOn = [...new Set(parents.get(id)!)].sort();
+    const wave = dependsOn.length ? 1 + Math.max(...dependsOn.map(parent => waveOf.get(parent)!)) : 0;
+    waveOf.set(id, wave);
+    (waves[wave] ??= []).push(id);
     return {
       nodeId: id,
       kind: node.kind,
       label: node.label,
-      dependsOn: parents.get(id)!.slice().sort(),
-      requiresOwnerApproval: typeOf(node) === "human.approval" || isExternal(typeOf(node), node.config ?? {}),
-      advisory: ADVISORY[nodeDef(typeOf(node))?.category ?? "logic"],
+      dependsOn,
+      wave,
+      requiresOwnerApproval: node.kind === "approval" || node.kind === "action",
+      advisory: ADVISORY[node.kind],
       state: "planned" as const,
     };
   });
@@ -70,5 +75,6 @@ export function planWorkflowDraft(draft: WorkflowDraft, ownerId: string, created
     mode: "dry-run", executable: false,
     approvalNodes: steps.filter(s => s.requiresOwnerApproval).map(s => s.nodeId),
     steps,
+    waves,
   };
 }

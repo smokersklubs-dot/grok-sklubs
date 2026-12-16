@@ -11,11 +11,17 @@ import { holdAndOffer, screen as screenSecrets } from "../pastedsecrets.js";
 import { audit, bots, laneKey, rows, type BotRecord, type UserRecord } from "../store.js";
 import { botAccess } from "../workspaces.js";
 import { Vad, wavDurationMs, wavOf } from "./vad.js";
-import { sttFor, ttsFor, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
+import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
 import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
+import { SpeechQueue } from "./speechqueue.js";
+import { voiceBudgetBlock } from "./budget.js";
+import { cancelPendingStarts, listDevices, stopSession } from "../relay.js";
+import { stopCommand } from "../agent/stopcommand.js";
+import { plainVoiceReply, stopVoiceControl, trackOwnerSpeech } from "./control-stop.js";
+import { previewSpokenTarget } from "../relay-scene.js";
 
 /**
  * Server-mediated voice calls (wave 6). The browser streams the microphone as 16 kHz 16-bit mono PCM (from an
@@ -24,9 +30,9 @@ import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
  * written (text-to-speech), so the first words play before the reply is finished.
  *
  * Barge-in: when the user starts speaking while the bot talks (or is still working on its answer to the call), the
- * server tells the browser to stop playback at once (`barge_in`), drops every sentence not yet played, and cancels the
- * bot's current generation (the turn is interrupted, as with Stop). The browser also stops playback on its own as soon
- * as it hears the user, so the cut is immediate; the server's decision is the one that cancels.
+ * server tells the browser to stop playback at once (`barge_in`) and drops every sentence not yet played. On the
+ * owner's call a plain spoken answer can stop generating immediately. Ongoing work waits for a confirmed Stop or
+ * correction. The browser also stops playback as soon as it hears the user.
  *
  * Protocol (`GET /api/voice/:botId`, WebSocket, same-site Origin and the session cookie; docs/API.md):
  *  client → server  text  {"type":"hello","sampleRate":16000,"lang":"fr-FR"}   then binary PCM frames (Int16 LE)
@@ -40,8 +46,6 @@ export const VOICE_PATH = /^\/api\/voice\/([\w-]{1,80})$/;
 export const SAMPLE_RATE = 16000;
 const MIN_UTTERANCE_MS = 250;
 const MAX_CALL_MS = 60 * 60_000;
-/** Sentences being synthesized at once, ahead of playback (Fish Audio's smallest plan allows 5 concurrent requests). */
-const PREFETCH = 2;
 
 /** What can be read out: no code, links, markdown or ids — the words only. */
 export function speakableText(s: string): string {
@@ -88,6 +92,14 @@ export interface SessionDeps {
   tts: Tts;
   /** Posts what the user said to the bot. */
   submit(text: string): void;
+  /** A direct spoken Stop is consumed before any pending approval can interpret it. */
+  onUserTranscript?(text: string): boolean;
+  /** Opt-in read-only preview. An interim transcription is never a chat message or an approval. */
+  onPartial?(text: string): void;
+  /** Keep the active lane so submitUserMessage can steer it on the next confirmed utterance. */
+  steerOnSpeech?: boolean;
+  /** May this call cut off a plain answer while the model is still writing it? */
+  canInterruptReply?(): boolean;
   /** Cancels the bot's current generation. */
   interrupt(): void;
   /** Whether the bot is working on something right now. */
@@ -105,22 +117,19 @@ export interface SessionDeps {
 }
 
 /** An approval card the call is waiting on: `voice`: it may be answered by voice; `tries`: unclear answers so far. */
-interface PendingApproval { id: string; voice: boolean; tries: number }
+interface PendingApproval { id: string; voice: boolean; tries: number; announcement?: string }
 
 export interface TranscriptLine { role: "user" | "assistant"; text: string }
 
 /** One call: VAD, transcription, the reply read out, and barge-in. Transport-free, so tests drive it directly. */
 export class VoiceSession {
-  readonly vad = new Vad({ sampleRate: SAMPLE_RATE });
+  private detector = new Vad({ sampleRate: SAMPLE_RATE });
+  get vad() { return this.detector; }
   readonly transcript: TranscriptLine[] = [];
   /** Bumped by each barge-in: speech prepared for an older epoch is dropped. */
   epoch = 0;
   muted = false;
-  /** Audio sent to the browser and not yet reported as played. */
-  private unplayed = new Set<number>();
-  private ttsQueue: Promise<void> = Promise.resolve();
-  private ttsPending = 0;
-  private audioId = 0;
+  private readonly speech: SpeechQueue;
   /** Per assistant row: how much of its text was already handled, and rows cut off by a barge-in (never read further). */
   private cursor = new Map<number, number>();
   private silenced = new Set<number>();
@@ -128,7 +137,13 @@ export class VoiceSession {
   /** The user said something and the bot's answer to it has not finished being read out. */
   private awaitingReply = false;
   private partialTimer: ReturnType<typeof setInterval> | null = null;
-  private partialBusy = false;
+  private previewRequest?: AbortController;
+  private utterance = 0;
+  // Owner STT can complete out of order. An earlier final may still be a Stop.
+  private readonly pendingFinals = new Set<number>();
+  private heldFinal?: { text: string; approval: PendingApproval | null };
+  private failedFinal = false;
+  private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
   bargeIns = 0;
   /** L154 timing: when the last request was posted, whether the bot's answer (or an acknowledgement) was heard since. */
@@ -139,11 +154,35 @@ export class VoiceSession {
   /** Per assistant row: sentences and characters already read (a long answer stops after SPOKEN_SENTENCES). */
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
+  private approvalAtStart: PendingApproval | null = null;
 
-  constructor(private d: SessionDeps) {}
+  constructor(private d: SessionDeps) {
+    this.speech = new SpeechQueue(d.tts, {
+      audio: (id, wav, text) => {
+        const epoch = this.epoch;
+        // A streamed sentence carries its caption only once. Subsequent WAVs retain the existing audio/id protocol.
+        if (text) {
+          const last = this.transcript[this.transcript.length - 1];
+          if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
+        }
+        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
+        if (!this.closed && epoch === this.epoch) this.d.send(wav);
+      },
+      error: (err) => this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` }),
+    });
+  }
 
   /** The bot is talking (audio queued or playing). */
-  get speaking() { return this.unplayed.size > 0 || this.ttsPending > 0; }
+  get speaking() { return this.speech.speaking; }
+
+  get speechPending() {
+    return !this.closed && !this.muted && (this.vad.isSpeaking || this.pendingFinals.size > 0);
+  }
+
+  /** While the owner has the floor, work continues in chat but old speech must not restart. */
+  private get callerTalking() {
+    return this.d.steerOnSpeech && this.d.bargeIn.enabled && this.speechPending;
+  }
 
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
 
@@ -153,58 +192,149 @@ export class VoiceSession {
     this.vad.setStartMs(this.speaking ? this.d.bargeIn.minSpeechMs : 100);
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") {
+        this.utterance++;
+        // A spoken answer must refer to the same question from speech onset through final STT.
+        this.approvalAtStart = this.approval?.announcement ? null : this.approval;
+        this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
-        if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) this.bargeIn();
+        if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) {
+          // Don't cancel work on a syllable or discard an unresolved Stop. Only a streamed answer
+          // to this call may be cut short, never the acknowledgement or question preceding it.
+          const plainReply = this.awaitingReply && this.speaking && this.cursor.size > 0 && !this.approval &&
+            this.pendingFinals.size === 0 && this.d.canInterruptReply?.() === true;
+          this.bargeIn(!this.d.steerOnSpeech || plainReply);
+        }
         this.startPartials();
       } else {
         this.stopPartials();
         this.json({ type: "vad", speaking: false });
-        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio);
+        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio, this.approvalAtStart);
+        this.approvalAtStart = null;
       }
     }
   }
 
   /** The user cut the bot off (by voice, or with the Interrupt button). */
-  bargeIn() {
+  bargeIn(interrupt = true) {
+    if (interrupt) this.discardFinals();
     this.epoch++;
     this.bargeIns++;
-    this.cut.abort();
-    this.cut = new AbortController();
-    this.unplayed.clear();
+    this.speech.interrupt();
     for (const seq of this.cursor.keys()) this.silenced.add(seq);
+    this.cursor.clear(); this.buffers.clear(); this.spoken.clear();
     this.json({ type: "barge_in" });
-    if (this.d.botBusy()) this.d.interrupt();
+    if (interrupt && this.d.botBusy()) this.d.interrupt();
     this.awaitingReply = false;
   }
 
-  played(id: number) { this.unplayed.delete(id); }
+  /** Discard microphone preroll and work awaiting STT. The transport handles the owner-only device stop. */
+  stopTurn() {
+    this.discardFinals();
+    this.stopPartials();
+    this.detector = new Vad({ sampleRate: SAMPLE_RATE });
+    this.approval = null;
+    this.approvalAtStart = null;
+    this.bargeIn(false);
+    this.json({ type: "vad", speaking: false });
+  }
+
+  played(id: number) { this.speech.played(id); }
 
   setMuted(on: boolean) {
     this.muted = on;
-    if (on) { this.vad.flush(); this.stopPartials(); }
+    if (on) { this.discardFinals(); this.approvalAtStart = null; this.utterance++; this.detector = new Vad({ sampleRate: SAMPLE_RATE }); this.stopPartials(); }
   }
 
   private startPartials() {
     if (!this.d.partials || this.partialTimer) return;
     this.partialTimer = setInterval(() => {
-      if (this.partialBusy || !this.vad.isSpeaking) return;
+      if (this.previewRequest || this.pendingFinals.size || !this.vad.isSpeaking) return;
       const audio = this.vad.current();
       if (audio.length < SAMPLE_RATE * 0.8) return;
-      this.partialBusy = true;
-      this.d.stt(wavOf(audio, SAMPLE_RATE)).then((text) => { if (text && this.vad.isSpeaking) this.json({ type: "partial", text }); }, () => {}).finally(() => { this.partialBusy = false; });
+      // Aborting HTTP cannot preempt a decode already running in whisper.cpp.
+      // During a pause reserve that worker for the final instead of queuing a duplicate.
+      if (process.env.SKLUBOT_FAST_VOICE_STT === "1" &&
+          (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 4)) return;
+      const request = this.previewRequest = new AbortController();
+      const epoch = this.epoch, utterance = this.utterance;
+      this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
+        if (request.signal.aborted || !text || this.closed || this.muted || epoch !== this.epoch || this.utterance !== utterance || !this.vad.isSpeaking) return;
+        const partial = text.slice(-1024);
+        this.json({ type: "partial", text: partial });
+        this.d.onPartial?.(partial);
+      }, () => {}).finally(() => { if (this.previewRequest === request) this.previewRequest = undefined; });
     }, 1000);
   }
-  private stopPartials() { if (this.partialTimer) clearInterval(this.partialTimer); this.partialTimer = null; }
+  private stopPartials() {
+    if (this.partialTimer) clearInterval(this.partialTimer);
+    this.partialTimer = null;
+    // Final transcription (including Stop) takes priority over a speculative local preview.
+    this.previewRequest?.abort();
+    this.previewRequest = undefined;
+  }
 
-  private async transcribe(audio: Int16Array) {
+  private discardFinals() {
+    this.pendingFinals.clear();
+    this.heldFinal = undefined;
+    this.failedFinal = false;
+    clearTimeout(this.finalDeadline);
+    this.finalDeadline = undefined;
+  }
+
+  private invalidOverlap() {
+    this.stopTurn();
+    this.json({ type: "error", message: "speech-to-text: overlapping speech could not be verified" });
+  }
+
+  private async transcribe(audio: Int16Array, approval: PendingApproval | null) {
+    const epoch = this.epoch, utterance = this.utterance;
+    const current = () => !this.closed && !this.muted && epoch === this.epoch && utterance === this.utterance;
+    const owner = this.d.steerOnSpeech && !!this.d.onUserTranscript;
+    if (owner) {
+      // Match the realtime call's bound on unresolved earlier utterances.
+      if (this.pendingFinals.size > 8) { this.invalidOverlap(); return; }
+      if (this.pendingFinals.size) this.finalDeadline ??= setTimeout(() => this.invalidOverlap(), 12_000);
+      this.pendingFinals.add(utterance);
+    }
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); } catch (err) { this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` }); return; }
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); }
+    catch (err) {
+      if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
+      else if (!current()) return;
+      this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` });
+    }
+    // Mute, close and explicit Stop retire the whole group, even after unmute.
+    if (owner && !this.pendingFinals.delete(utterance)) return;
     // Whisper's usual hallucinations on silence or noise are not words.
-    if (!text || /^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) return;
-    if (this.closed) return;
+    if (/^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) text = "";
+    if (!owner) {
+      if (text && current()) this.acceptFinal(text, approval);
+      return;
+    }
+    // A confirmed Stop alone may preempt newer speech. Check access again via
+    // the same owner callback, without publishing any superseded transcript.
+    if (stopCommand(text)) {
+      if (current()) this.acceptFinal(text, approval);
+      else if (this.d.onUserTranscript?.(text)) this.stopTurn();
+      else this.discardFinals();
+      return;
+    }
+    if (!text && !current() && !this.failedFinal) { this.invalidOverlap(); return; }
+    if (text && current()) this.heldFinal = { text, approval };
+    if (this.pendingFinals.size) return;
+    const latest = !this.failedFinal && this.heldFinal;
+    this.discardFinals();
+    if (latest) this.acceptFinal(latest.text, latest.approval);
+  }
+
+  private acceptFinal(text: string, approval: PendingApproval | null) {
     this.transcript.push({ role: "user", text });
     this.json({ type: "final", text });
-    if (this.answerApproval(text)) return;
+    if (this.d.onUserTranscript?.(text)) { this.stopTurn(); return; }
+    // A card can change while the transcription is running. An old yes/no cannot authorize another request.
+    if (approval !== this.approval) {
+      if (clearYesNo(text)) return;
+    } else if (this.answerApproval(text)) return;
     this.awaitingReply = true;
     this.askedAt = Date.now();
     this.answered = false;
@@ -238,7 +368,14 @@ export class VoiceSession {
     this.approval = { id, voice: voice && !!this.d.decide, tries: 0 };
     this.answered = true; // the bot waits for the user: no « je travaille encore » meanwhile
     const t = speakableText(title).slice(0, 160);
-    this.say(this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t }));
+    this.approval.announcement = this.d.phrases.say(this.approval.voice ? "ask" : "onScreen", { title: t });
+    this.announceApproval();
+  }
+  private announceApproval() {
+    if (this.closed || this.callerTalking || !this.approval?.announcement) return;
+    const text = this.approval.announcement;
+    delete this.approval.announcement;
+    this.say(text);
   }
   approvalGone(id: string) {
     if (this.approval?.id !== id) return;
@@ -252,7 +389,9 @@ export class VoiceSession {
    */
   tick(now = Date.now()) {
     const p = this.d.phrases;
-    if (!p || this.closed || this.approval || !this.awaitingReply || this.speaking) return;
+    if (!p || this.closed || this.callerTalking) return;
+    if (this.approval) { this.announceApproval(); return; }
+    if (!this.awaitingReply || this.speaking) return;
     if (!this.answered && now - this.askedAt >= ACK_AFTER_MS) { this.answered = true; this.say(p.ack(this.said)); return; }
     if (this.answered && this.d.botBusy() && now - Math.max(this.lastSpokeAt, this.askedAt) >= STILL_WORKING_MS) this.say(p.waiting(this.said));
   }
@@ -264,6 +403,12 @@ export class VoiceSession {
   /** A bot reply row was written or grew. Complete sentences go to speech as they appear. */
   botText(seq: number, text: string, streaming: boolean) {
     if (this.closed || this.silenced.has(seq)) return;
+    if (this.callerTalking) {
+      // Old rows remain visible in chat. Their later chunks must not resume over a correction.
+      this.silenced.add(seq);
+      this.buffers.delete(seq); this.cursor.delete(seq); this.spoken.delete(seq);
+      return;
+    }
     const done = this.cursor.get(seq) ?? 0;
     if (text.length < done) return;
     const fresh = (this.buffers.get(seq) ?? "") + text.slice(done);
@@ -292,53 +437,18 @@ export class VoiceSession {
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
   }
 
-  /**
-   * Sentences are synthesized ahead (up to PREFETCH at once, so the next one is ready when the current one ends — no gap
-   * while the speech service works) and sent strictly in order. A barge-in (new epoch) drops every one not yet sent.
-   */
-  private prefetching = 0;
-  private cut = new AbortController();
-  private waiting: (() => void)[] = [];
-  private slot(): Promise<void> {
-    if (this.prefetching < PREFETCH) { this.prefetching++; return Promise.resolve(); }
-    return new Promise((r) => this.waiting.push(() => { this.prefetching++; r(); }));
-  }
-  private release() { this.prefetching--; this.waiting.shift()?.(); }
-
-  private speak(text: string) {
-    const epoch = this.epoch;
-    this.ttsPending++;
-    const audio: Promise<Buffer | null> = this.slot().then(async () => {
-      // Cancelled with its epoch (barge-in, hang-up): a sentence nobody will hear is not paid for to the end.
-      try { return epoch !== this.epoch || this.closed ? null : await this.d.tts(text, AbortSignal.any([this.cut.signal, AbortSignal.timeout(30_000)])); } finally { this.release(); }
-    });
-    audio.catch(() => {}); // handled in order below
-    this.ttsQueue = this.ttsQueue.then(async () => {
-      try {
-        if (epoch !== this.epoch || this.closed) return;
-        const wav = await audio;
-        if (!wav || epoch !== this.epoch || this.closed) return;
-        const id = ++this.audioId;
-        this.unplayed.add(id);
-        const last = this.transcript[this.transcript.length - 1];
-        if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
-        this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
-        this.d.send(wav);
-      } catch (err) {
-        if (epoch !== this.epoch || this.closed) return; // cancelled by a barge-in or the hang-up: not an error
-        this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` });
-      } finally { this.ttsPending--; }
-    });
-  }
+  /** One native queue handles streamed pieces and whole-file providers in sentence order. */
+  private speak(text: string) { this.speech.enqueue(text); }
 
   /** Resolves once every sentence queued so far has been turned into audio (tests). */
-  idle() { return this.ttsQueue; }
+  idle() { return this.speech.idle(); }
 
   close() {
     this.closed = true;
-    this.cut.abort();
+    this.approvalAtStart = this.approval = null;
+    this.discardFinals();
+    this.speech.close();
     this.stopPartials();
-    this.unplayed.clear();
   }
 }
 
@@ -351,19 +461,21 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   const m = VOICE_PATH.exec(new URL(req.url ?? "/", "http://local").pathname);
   if (!m) return false;
   if (!originAllowed(req.headers.origin, req.headers.host)) { refuse(socket, 403, "Forbidden"); return true; }
-  const user = userForToken(parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const user = userForToken(token);
   if (!user) { refuse(socket, 401, "Unauthorized"); return true; }
   if (emailGateBlocks(user.id)) { refuse(socket, 403, "Forbidden"); return true; }
   // The owner, or someone of the workspace whose role lets them talk to this bot (wave 6).
   const access = botAccess(user.id, m[1]);
   if (!access || !access.canTalk || access.bot.kind !== "agent") { refuse(socket, 404, "Not Found"); return true; }
   if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
+  if (voiceBudgetBlock(access.bot.userId, access.bot.id)) { refuse(socket, 429, "Voice Budget Reached"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
-  wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
+  wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, () => userForToken(token)?.id === user.id, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
   return true;
 }
 
-function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role: string; workspace: string } | null) {
+function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated: () => boolean, member: { role: string; workspace: string } | null) {
   // The services and settings are the bot owner's: they pay for them and chose them.
   const settings = voiceSettings(bot.userId);
   let stt: Stt | null = null;
@@ -371,15 +483,56 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
   let session: VoiceSession | null = null;
   let rt: RealtimeCall | null = null;
   let rtMuted = false;
+  const untrack = !member && user.id === bot.userId
+    ? trackOwnerSpeech(user.id, bot.id, () => !!(session?.speechPending || rt?.bridge.speechPending))
+    : undefined;
+  // Authorization can be withdrawn or changed during a long call, including while transcription is running.
+  const currentAccess = () => {
+    if (ws.readyState !== ws.OPEN || !authenticated()) return null;
+    const access = botAccess(user.id, bot.id);
+    if (!access?.canTalk || access.bot.kind !== "agent" || access.bot.userId !== bot.userId || access.owner !== !member ||
+        (member && (access.role !== member.role || access.share?.workspaceName !== member.workspace)) ||
+        privateViewOf(access.bot, user.id, access.owner) !== null) return null;
+    return access;
+  };
+  // Only a signed-in owner can preview words in an already opted-in view. No call to an agent, chat write,
+  // consent decision or device input occurs here. Closing a call can only remove its highlight.
+  const clearPreview = () => { if (!member && bot.userId === user.id) previewSpokenTarget(user.id, bot.id, ""); };
+  const preview = (text: string) => {
+    if (member || rtMuted || !currentAccess()?.owner || voiceBudgetBlock(bot.userId, bot.id)) return;
+    if (!text || stopCommand(text) || screenSecrets(text, user.locale).secrets.length) { clearPreview(); return; }
+    previewSpokenTarget(user.id, bot.id, text);
+  };
+  // Recheck the actual bot owner at the time of a direct caller Stop; members cannot stop owner devices.
+  const stopOwnerControl = () => {
+    const current = currentAccess()?.bot; if (member || !current || current.userId !== user.id) return false;
+    clearPreview();
+    cancelPendingStarts(user.id, bot.id);
+    return stopVoiceControl({ actorId: user.id, ownerId: current.userId, botId: bot.id, devices: () => listDevices(user.id), interrupt: () => interrupt(laneKey(bot.id, 0)), stopDevice: (id) => stopSession(user.id, id) }).accepted;
+  };
+  const spokenStop = (said: string): boolean => {
+    // Stop a live interaction even for "stop all". Clearing queued work requires the existing explicit UI control.
+    // Short commands can reach final STT without a partial. Offer only the matched
+    // on-screen word to the same owner's existing, consented live reader.
+    if (!stopCommand(said)) { preview(said); return false; }
+    stopOwnerControl();
+    rt?.cancelDelegations();
+    return true;
+  };
   let callId = "";
   /** The owner's own call is counted (notifyrules.ts noteCall): the bot's replies do not buzz the phone meanwhile. */
   let onCall = false;
   const startSeq = (bots.byId(bot.id)?.nextSeq ?? 1) - 1;
   let frames = 0;
   let windowAt = Date.now();
-  const send = (data: string | Buffer) => { if (ws.readyState === ws.OPEN) ws.send(data); };
+  const send = (data: string | Buffer) => {
+    if (ws.readyState !== ws.OPEN) { session?.close(); return; }
+    // Playback credit bounds normal clients; a forged played message must not bypass the transport byte bound.
+    if (ws.bufferedAmount + Buffer.byteLength(data) > 8 * 1024 * 1024) { session?.close(); ws.close(4008, "audio client too slow"); return; }
+    ws.send(data);
+  };
   const off = subscribe(user.id, (e) => {
-    if (!session || e.type !== "rows" || e.botId !== bot.id) return;
+    if (!session || e.type !== "rows" || e.botId !== bot.id || !currentAccess()) return;
     for (const r of e.rows) {
       if ((r.thread ?? 0) !== 0) continue;
       // L154: an approval card of the main chat is said out loud (and answered by voice when voiceApprovable allows it).
@@ -400,15 +553,23 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     warn: () => { send(JSON.stringify({ type: "notice", key: "call.silenceWarn" })); if (session) session.announce(callPhrases(user.locale).say("stillThere")); else rt?.bridge.tell("The line has been silent for a long time. Ask the user, in one short sentence, whether they are still there, and say the call ends in 30 seconds otherwise."); },
     hangUp: (why) => ws.close(why === "silence" ? CLOSE_SILENCE : CLOSE_NO_AUDIO, why),
   });
-  const ticker = setInterval(() => { if (getLive(bot.id).running || session?.speaking) watch.botActive(); watch.tick(); session?.tick(); if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []); }, 400); // L154: kept across a restart (calls.ts)
+  const ticker = setInterval(() => {
+    if (!currentAccess()) { session?.close(); rt?.close(); ws.close(4403, "access revoked"); return; }
+    if (voiceBudgetBlock(bot.userId, bot.id)) { session?.close(); rt?.close(); ws.close(4029, "voice budget reached"); return; }
+    if (getLive(bot.id).running || session?.speaking) watch.botActive();
+    watch.tick(); session?.tick();
+    if (callId) callProgress(callId, session?.transcript ?? rt?.bridge.transcript ?? []);
+  }, 400); // L154: kept across a restart (calls.ts)
   const finish = () => {
+    untrack?.();
     clearTimeout(limit);
     clearInterval(ticker);
     off();
     session?.close();
     rt?.close();
+    clearPreview();
     const fresh = bots.byId(bot.id);
-    if (callId && fresh) callEnded(fresh, callId, session?.transcript ?? rt?.bridge.transcript ?? [], user.locale);
+    if (callId && fresh && fresh.userId === bot.userId) callEnded(fresh, callId, session?.transcript ?? rt?.bridge.transcript ?? [], user.locale);
     callId = "";
     if (onCall) { noteCall(bot.id, false); onCall = false; }
   };
@@ -430,11 +591,12 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     }
     let msg: Record<string, unknown>;
     try { msg = JSON.parse(String(data)); } catch { ws.close(4400, "bad message"); return; }
+    if (!msg || typeof msg.type !== "string") { ws.close(4400, "bad message"); return; }
     if (msg.type === "interrupt" || msg.type === "mute" || msg.type === "played") watch.botActive();
     // The words the caller said, posted in the bot's chat as their voice message (classic call and real-time delegation).
     const post = (said: string): number => {
-      const b = bots.byId(bot.id);
-      if (!b) return Number.MAX_SAFE_INTEGER;
+      const b = currentAccess()?.bot;
+      if (!b || voiceBudgetBlock(bot.userId, bot.id)) { ws.close(4403, "call unavailable"); return Number.MAX_SAFE_INTEGER; }
       // A secret spoken aloud (a password read out) is masked like a typed one; only the owner is offered the vault.
       const screened = screenSecrets(said, user.locale);
       const text = screened.text;
@@ -450,11 +612,12 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
       return row.seq;
     };
     if (msg.type === "hello" && !session && !rt) {
+      if (!currentAccess()) { ws.close(4403, "access revoked"); return; }
       if (Number(msg.sampleRate) !== SAMPLE_RATE) { ws.close(4400, "16 kHz PCM only"); return; }
       // L167: the real-time voice model, when the owner turned it on and has a key for it (voice/realtime.ts).
       const live = realtimeStatus(bot.userId);
-      if (live.available) {
-        rt = startRealtimeCall({ bot, user, send, post });
+      if (live.available && !usesPrivateVoice(bot.userId, bot.id)) {
+        rt = startRealtimeCall({ bot, user, send, post, onUserTranscript: spokenStop, onPartial: preview, authorized: () => !rtMuted && !!currentAccess() });
         if (rt) {
           callId = callStarted(bots.byId(bot.id)!, user.locale, "server");
           if (!member) { noteCall(bot.id, true); onCall = true; }
@@ -462,20 +625,21 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
           return;
         }
       }
-      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined);
+      stt = sttFor(bot.userId, typeof msg.lang === "string" ? msg.lang : undefined, bot.id, "call");
       // The bot speaks with its own voice when it has one (voice/botvoice.ts), else the account's.
-      tts = ttsFor(bot.userId, { botId: bot.id });
+      tts = ttsFor(bot.userId, { botId: bot.id, attended: true });
       if (!stt || !tts) { ws.close(4409, "voice services unavailable"); return; }
       const current = bots.byId(bot.id)!;
       session = new VoiceSession({
         send, stt, tts, partials: settings.stt.provider === "whisper-cpp", bargeIn: settings.bargeIn,
-        submit: (said) => { post(said); },
-        interrupt: () => interrupt(laneKey(bot.id, 0)), // a voice call is the main chat: only its turn stops (lanes.ts)
+        submit: (said) => { post(said); }, onUserTranscript: spokenStop, onPartial: preview, steerOnSpeech: !member,
+        canInterruptReply: () => !member && !!currentAccess()?.owner && plainVoiceReply(getLive(bot.id), bot.id, listDevices(user.id)),
+        interrupt: () => { if (!member && currentAccess()?.owner) interrupt(laneKey(bot.id, 0)); }, // a voice call is the main chat: only its turn stops (lanes.ts)
         botBusy: () => getLive(bot.id).running,
         phrases: callPhrases(user.locale),
         // Only the owner's own call answers by voice (voiceApprovable checks it again); the card is updated as from the app.
         decide: member ? undefined : (approvalId, allow) => {
-          if (decideApproval(bot.userId, approvalId, allow ? "allow" : "deny")) audit(bot.userId, "channel", `${bot.name}: approval answered by voice during a call (${allow ? "yes" : "no"})`, bot.id);
+          if (currentAccess()?.owner && decideApproval(bot.userId, approvalId, allow ? "allow" : "deny")) audit(bot.userId, "channel", `${bot.name}: approval answered by voice during a call (${allow ? "yes" : "no"})`, bot.id);
         },
       });
       callId = callStarted(current, user.locale, "server");
@@ -487,15 +651,19 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, member: { role
     }
     if (rt) {
       if (msg.type === "played") rt.bridge.played(Number(msg.id));
-      else if (msg.type === "interrupt") rt.bridge.bargeIn();
-      else if (msg.type === "mute") rtMuted = msg.on === true;
-      else if (msg.type === "bye") ws.close(1000, "bye");
+      else if (msg.type === "interrupt") { rt.bridge.stopTurn(); stopOwnerControl(); rt.cancelDelegations(); }
+      else if (msg.type === "mute") {
+        rtMuted = msg.on === true;
+        rt.bridge.setMuted(rtMuted);
+        if (rtMuted) { rt.cancelDelegations(); clearPreview(); }
+      }
+      else if (msg.type === "bye") { rt.close(); ws.close(1000, "bye"); }
       return;
     }
     if (!session) return;
     if (msg.type === "played") session.played(Number(msg.id));
-    else if (msg.type === "interrupt") session.bargeIn();
-    else if (msg.type === "mute") session.setMuted(msg.on === true);
-    else if (msg.type === "bye") ws.close(1000, "bye");
+    else if (msg.type === "interrupt") { session.stopTurn(); stopOwnerControl(); }
+    else if (msg.type === "mute") { session.setMuted(msg.on === true); if (msg.on === true) clearPreview(); }
+    else if (msg.type === "bye") { session.close(); ws.close(1000, "bye"); }
   });
 }

@@ -13,7 +13,7 @@ import {
   NO_MISSION_FILTER, orderDecisions, patchOf, progressOf, reapply, sortMissions,
 } from "../src/lib/missionView.ts";
 import { DEFAULT_VIEW, DESTINATION_OF, DESTINATION_TABS, NOTHING_OPEN, SLUG, searchFor, viewFromSearch, workFromSearch } from "../src/lib/destinations.ts";
-import { homeWork } from "../src/lib/home.ts";
+import { homeWork, openMissionCount } from "../src/lib/home.ts";
 import { isWorkPath, parseWorkPath, workPathOf } from "../../server/src/clientshared/workpaths.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -34,7 +34,7 @@ test("the list's order: a decision waiting first, then what is stuck, what moves
 test("every operational state has an icon and a tone, and its word in every dictionary — never the companion's mood", () => {
   const states = ["draft", "waiting", "running", "decision", "paused", "blocked", "stopped", "done", "failed", "uncertain", "cancelled"];
   assert.deepEqual(Object.keys(MISSION_STATE).sort(), [...states].sort());
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const s of states) assert.match(dict, new RegExp(`"mission\\.status\\.${s}": "`), `${lang} mission.status.${s}`);
     for (const s of ["draft", "review", "approved", "published"]) assert.match(dict, new RegExp(`"creation\\.status\\.${s}": "`), `${lang} creation.status.${s}`);
@@ -44,9 +44,6 @@ test("every operational state has an icon and a tone, and its word in every dict
   const parts = read("../src/components/WorkParts.tsx");
   assert.match(parts, /MISSION_STATE\[state\]/);
   assert.doesNotMatch(parts, /useBotState|botState|live\[/, "the state chip never reads the bot's live state or expression");
-  // Arabic: every count in its six forms where the language has them.
-  const ar = read("../src/i18n/ar.ts");
-  for (const k of ["missions.pending", "missions.lead.decisions", "creation.files"]) for (const f of ["one", "two", "few", "many", "other"]) assert.match(ar, new RegExp(`"${k.replace(/\./g, "\\.")}_${f}"`), `${k}_${f}`);
 });
 
 test("filters: state groups, agent as responsible or helper, origin, words without accents; counts per group", () => {
@@ -133,7 +130,8 @@ test("addresses: Missions and Créations are destinations of their own, their ol
   assert.equal(searchFor("missions", "?view=home", null, { ...NOTHING_OPEN, mission: "mis_1" }), "?view=missions&mission=mis_1");
   assert.equal(searchFor("creations", "?view=missions&mission=mis_1", null, { mission: "mis_1", creation: "cre_2", version: "crv_3" }), "?view=creations&creation=cre_2&version=crv_3", "only the destination's own item");
   assert.equal(searchFor("home", "?view=missions&mission=mis_1", null, { ...NOTHING_OPEN, mission: "mis_1" }), "?view=home");
-  assert.deepEqual(workFromSearch("?view=creations&creation=cre_2&version=crv_3"), { mission: null, creation: "cre_2", version: "crv_3", agent: null, app: null, source: null });
+  assert.deepEqual(workFromSearch("?view=creations&creation=cre_2&version=crv_3"), { mission: null, creation: "cre_2", version: "crv_3", agent: null, app: null, source: null, agenda: false });
+  assert.equal(workFromSearch("?view=missions&agenda=1").agenda, true, "the agenda of Missions is in the address");
   assert.deepEqual(workFromSearch("?mission=../../etc&version=crv_1"), NOTHING_OPEN, "anything that is not an id is ignored; no version without its création");
 });
 
@@ -157,6 +155,9 @@ test("Accueil: missions in progress and recent results from the real objects; de
   assert.deepEqual(w.missions.map((m) => m.id), ["dec", "run"], "open missions only, the decision first");
   assert.deepEqual(w.results.map((c) => c.id), ["new", "old"]);
   assert.deepEqual(homeWork(null, null), { missions: null, results: null }, "not read yet: lot A's lines stay");
+  const many = Array.from({ length: 9 }, (_, i) => mission("m" + i, i === 0 ? "done" : "running"));
+  assert.equal(openMissionCount(many), 8, "« Missions actives » counts every open mission, not only the ones listed");
+  assert.equal(openMissionCount(null), null);
   const home = read("../src/components/HomeView.tsx");
   assert.match(home, /useMissionList\(\{ open: true \}\)/);
   assert.match(home, /useCreationList\(/);
@@ -189,7 +190,7 @@ test("conversation: the mission chip, and on a phone Discussion / Travail / Rés
 });
 
 test("phone: the bottom bar's short label for Conversations exists in every language and is short", () => {
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
     const m = read(`../src/i18n/${lang}.ts`).match(/"dest\.phone\.conversations": "([^"]+)"/);
     assert.ok(m, lang);
     assert.ok([...m[1]].length <= 11, `${lang}: « ${m[1]} » fits 390 px`);

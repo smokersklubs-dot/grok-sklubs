@@ -1,4 +1,4 @@
-import { useT, type Key } from "../i18n";
+import { t, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { Capability, CapabilityAction, CapabilityState } from "../../../server/src/clientshared/capabilities";
 import { openApp } from "../lib/workRoute";
@@ -57,7 +57,10 @@ export function capabilityReason(c: Capability, t: T): string {
  */
 export function runCapabilityAction(action: CapabilityAction, reload: () => void, botId?: string | null): void {
   const s = useStore.getState();
-  if (action.kind === "settings") s.openAppSettings(action.section);
+  if (action.kind === "settings") {
+    if (action.section === "telephony") { s.showToast(t("cap.reason.optNotDelivered")); return; }
+    s.openAppSettings(action.section);
+  }
   else if (action.kind === "connectors") s.openModal({ kind: "connectors", catalogId: action.catalogId });
   else if (action.kind === "app") openApp(action.app);
   else if (action.kind === "agentSettings") {

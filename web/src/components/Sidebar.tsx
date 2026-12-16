@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { askConfirm, askText } from "./AskDialog";
 import { ReviewRulesField } from "./ReviewRules"; import { ProjectModelPresetField } from "./ProjectModelPreset"; // L77 project review rules
 import { NotifyBell } from "./NotifyBell";
-import { DestinationNav } from "./DestinationNav"; import { useTablet } from "../lib/useMedia";
+import { NativeDestinationNav } from "./NativeDestinationNav";
 import { createPortal } from "react-dom";
 import { api, errText } from "../api";
 import { IDLE_LIVE, primaryBot, sortedBots, useStore } from "../store";
@@ -11,7 +11,7 @@ import { tn, useT, t as tt } from "../i18n";
 import { botTitle, initials } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { IconButton, Menu, MenuItem, Modal, modKey } from "./ui";
+import { IconButton, Menu, MenuItem, Modal, modKey, useDialogFocus, useEscape } from "./ui";
 import { PauseAllNotice, PausedBadge, setPaused } from "./Pause";
 import { AnnouncementBell } from "./AnnouncementCard";
 import { BotActivityFilter, useActivityFilter } from "./BotActivityFilter"; import { FILTER_FROM, matches } from "../lib/botactivity"; // L146
@@ -39,6 +39,19 @@ const DRAG_TYPE = "application/x-sklubot-bot";
 const FOLD_KEY = "sklubot.sidebarFolds";
 function readFolds(): Record<string, boolean> {
   try { return JSON.parse(localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; }
+}
+
+/** The phone drawer is an overlay: keyboard focus stays inside and Escape returns to its opener. */
+function MobileNavFocus({ nav }: { nav: { current: HTMLElement | null } }) {
+  useDialogFocus(nav);
+  useEscape(() => useStore.getState().setMobileNav(false));
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 720px)");
+    const changed = () => { if (!media.matches) useStore.getState().setMobileNav(false); };
+    changed(); media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, []);
+  return null;
 }
 
 /** Where a bot can be filed from its menu: pinned, a section, back to the team, hidden. */
@@ -128,7 +141,7 @@ function BotRow({ bot, live, active, collapsed }: { bot: Bot; live: Live; active
             <span className={`bot-row-preview truncate ${status === "attention" ? "is-attention" : ""}`}><StopCauseChip bot={bot} />{previewOf(bot, live)}</span>
           </span>
         )}
-        {!collapsed && bot.unread > 0 && <span className="count-badge" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
+        {!collapsed && bot.unread > 0 && <span className="count-badge" role="img" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
         {!collapsed && bot.unread === 0 && bot.threadUnread && <span className="thread-dot" role="img" aria-label={t("sidebar.threadUnread")} title={t("sidebar.threadUnread")} />}
       </button>
       {!collapsed && !bot.access && (
@@ -201,7 +214,7 @@ function SectionActions({ section }: { section: BotSection }) {
   };
   return (
     <span className="menu-wrap sidebar-group-actions">
-      {section.paused && <span className="pause-badge is-compact" title={t("pause.sectionPaused")} aria-label={t("pause.sectionPaused")}><Icon name="pause" size={10} /></span>}
+      {section.paused && <span className="pause-badge is-compact" role="img" title={t("pause.sectionPaused")} aria-label={t("pause.sectionPaused")}><Icon name="pause" size={10} /></span>}
       <button type="button" className="icon-btn sidebar-group-more" aria-label={t("sections.menu", { name: section.name })} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Icon name="more" size={15} />
       </button>
@@ -238,6 +251,7 @@ function SectionActions({ section }: { section: BotSection }) {
 }
 
 export function Sidebar() {
+  const nav = useRef<HTMLElement>(null);
   const bots = useStore((s) => s.bots);
   const live = useStore((s) => s.live);
   const selectedId = useStore((s) => s.selectedId);
@@ -253,9 +267,7 @@ export function Sidebar() {
   const [primaryProjects, setPrimaryProjects] = useState(false);
   const t = useT(); useStopCauseSync(); // L142
 
-  // A tablet (721–1100 px) shows the compact rail; expanding it lays the full sidebar over the page (like the phone's drawer).
-  const tablet = useTablet();
-  const collapsed = (collapsedPref || tablet) && !mobileNav;
+  const collapsed = collapsedPref && !mobileNav;
   const primary = useMemo(() => primaryBot(bots), [bots]);
   const sections = useStore((s) => s.sections);
   const others = useMemo(() => sortedBots(bots).filter((b) => !b.primary), [bots]);
@@ -291,10 +303,11 @@ export function Sidebar() {
 
   return (
     <>
+      {mobileNav && <MobileNavFocus nav={nav} />}
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
-      <nav className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""} ${tablet ? "is-tablet" : ""}`} aria-label={t("dest.nav")}>
+      <nav ref={nav} className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
         <div className="sidebar-top">
-          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" />Sklubot</span>}
+          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" /><span>Sklubot</span></span>}
           <span className="sidebar-top-actions">
             {!collapsed && (
               <>
@@ -318,16 +331,14 @@ export function Sidebar() {
               className="sidebar-collapse"
               label={t(collapsed ? "sidebar.expand" : "sidebar.collapse")}
               title={`${t(collapsed ? "sidebar.expand" : "sidebar.collapse")} (${modKey}B)`}
-              onClick={tablet ? () => setMobileNav(!mobileNav) : toggleSidebar}
+              onClick={toggleSidebar}
             />
             <IconButton icon="close" className="sidebar-close" label={t("sidebar.closeMenu")} onClick={() => setMobileNav(false)} />
           </span>
         </div>
 
-        {/* The destinations, then the Production group (DestinationNav.tsx, lib/destinations.ts); the conversations' bots below. */}
-        <DestinationNav collapsed={collapsed} />
+        <NativeDestinationNav collapsed={collapsed} />
         {collapsed && <AnnouncementBell row />}
-        {!collapsed && <h2 className="sidebar-heading sidebar-conv-heading">{t("dest.conversations")}</h2>}
 
         <div className="sidebar-scroll"><WorkingBar collapsed={collapsed} />
           {primary && (
@@ -407,7 +418,6 @@ export function Sidebar() {
               </span>
               <span className="bot-row-text">
                 <span className="bot-row-name">{t("sidebar.createBot")}</span>
-                <span className="bot-row-preview">{t("sidebar.createBotHint")}</span>
               </span>
             </button>
           )}
@@ -418,7 +428,6 @@ export function Sidebar() {
               </span>
               <span className="bot-row-text">
                 <span className="bot-row-name">{t("tpl.open")}</span>
-                <span className="bot-row-preview">{t("tpl.openHint")}</span>
               </span>
             </button>
           )}

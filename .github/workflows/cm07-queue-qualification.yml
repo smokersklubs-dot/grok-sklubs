@@ -1,0 +1,33 @@
+name: CM07 Queue and conversation qualification
+on:
+  push:
+    branches: ['feature/cm07-distributed-compute']
+    paths: ['server/src/creative-compute-*.ts', 'server/src/agent/creative-compute-conversation-tools.ts', 'server/test/creative-compute-*.test.ts', '.github/workflows/cm07-queue-qualification.yml']
+  pull_request:
+    paths: ['server/src/creative-compute-*.ts', 'server/src/agent/creative-compute-conversation-tools.ts', 'server/test/creative-compute-*.test.ts', '.github/workflows/cm07-queue-qualification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: CM07 queue, integration, planning and synthetic load
+        shell: bash
+        run: |
+          set -o pipefail
+          node --import tsx --test --test-timeout=120000 server/test/creative-compute-*.test.ts | tee cm07-queue-report.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cm07-queue-report
+          path: cm07-queue-report.log
+          if-no-files-found: warn
+          retention-days: 7

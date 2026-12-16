@@ -2,7 +2,7 @@ import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { MissionSummary } from "../types";
 import { groupCounts, inGroup, progressOf } from "../lib/missionView";
-import { openMission } from "../lib/workRoute";
+import { openAgenda, openMission } from "../lib/workRoute";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { Donut, XCard, XMeter, XPill, XStat, type XTone } from "./XField";
@@ -105,7 +105,7 @@ export function MissionsAside({ all, now }: { all: readonly MissionSummary[]; no
           </ul>
         </XCard>
       )}
-      <XCard id="deadlines" icon="calendar" title={t("xf.missions.deadlines")} index={6}>
+      <XCard id="deadlines" icon="calendar" title={t("xf.missions.deadlines")} index={6} more={{ label: t("agenda.title"), run: () => openAgenda() }}>
         {deadlines.length ? (
           <ul className="xf-deadlines">
             {deadlines.map((m, i) => {

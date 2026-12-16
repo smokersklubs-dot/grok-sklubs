@@ -7,7 +7,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Attachment, Bot, Live } from "../api/types";
 import { errText, useT } from "../i18n";
@@ -40,6 +40,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const running = !!live?.running;
   const canTalk = !bot.access || bot.access.canTalk;
   const canAttach = bot.kind === "agent" && !bot.access;
@@ -156,7 +157,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
     <View style={[styles.wrap, { backgroundColor: c.bg }]}>
       <Modal visible={sheet} transparent animationType="fade" onRequestClose={() => setSheet(false)}>
         <Pressable style={{ flex: 1, backgroundColor: c.scrim, justifyContent: "flex-end" }} onPress={() => setSheet(false)} accessibilityLabel={t("common.cancel")}>
-          <View style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: insets.bottom + 12 }]}>
+          <ScrollView style={[styles.sheet, { backgroundColor: c.surface, maxHeight: height - insets.top }]}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 12 }} keyboardShouldPersistTaps="handled">
             <Text accessibilityRole="header" style={{ color: c.text2, fontWeight: "700", fontSize: 13, textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 6, marginLeft: 8 }}>{t("composer.attach")}</Text>
             {([["image", t("composer.photo"), pickPhotos], ["camera", t("composer.camera"), takePhoto], ["file", t("composer.file"), pickFiles]] as const).map(([icon, label, fn]) => (
               <Pressable key={icon} accessibilityRole="button" onPress={() => choose(fn)} style={({ pressed }) => [styles.sheetRow, pressed && { backgroundColor: c.surface2 }]}>
@@ -167,7 +169,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
             <Pressable accessibilityRole="button" onPress={() => setSheet(false)} style={({ pressed }) => [styles.sheetRow, { justifyContent: "center" }, pressed && { backgroundColor: c.surface2 }]}>
               <Text style={{ color: c.text2, fontSize: 16, fontWeight: "600" }}>{t("common.cancel")}</Text>
             </Pressable>
-          </View>
+          </ScrollView>
         </Pressable>
       </Modal>
       {uploads.length ? (
@@ -207,7 +209,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           placeholderTextColor={c.text3}
           multiline
           accessibilityLabel={t("composer.placeholder", { name: bot.name })}
-          style={[styles.input, { color: c.text }]}
+          style={[styles.input, { color: c.text, maxHeight: Math.max(44, Math.min(140, height * 0.21)) }]}
           maxLength={100_000}
         />
         {showStop ? (
@@ -227,13 +229,13 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 8 },
   box: { flexDirection: "row", alignItems: "flex-end", borderWidth: 1, borderRadius: 24, paddingHorizontal: 4, paddingVertical: 4, minHeight: 48 },
-  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  input: { flex: 1, fontSize: 16, maxHeight: 140, minHeight: 40, paddingTop: 10, paddingBottom: 10, paddingHorizontal: 6 },
-  send: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  input: { flex: 1, fontSize: 16, minHeight: 44, paddingTop: 10, paddingBottom: 10, paddingHorizontal: 6 },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   uploads: { gap: 8, paddingHorizontal: 4, paddingBottom: 8 },
   upload: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 8, paddingVertical: 6 },
   uploadThumb: { width: 28, height: 28, borderRadius: 6 },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, gap: 2 },
+  sheet: { width: "100%", maxWidth: 560, alignSelf: "center", flexGrow: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, gap: 2 },
   sheetRow: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingHorizontal: 12, borderRadius: radius.md },
   readOnly: { textAlign: "center", padding: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

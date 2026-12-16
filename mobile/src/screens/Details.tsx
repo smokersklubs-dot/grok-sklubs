@@ -1,11 +1,14 @@
 /** A bot's details: Activité (routines, background tasks, members, computer), Tâches, Bibliothèque (web DetailsPanel.tsx). */
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { openWeb } from "../lib/web";
+import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { useWindowDimensions } from "react-native";
+import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, FileEntry, Routine } from "../api/types";
+import { ArtifactLibrary } from "../components/ArtifactSheet";
 import { Character, useCharacterState } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
@@ -96,7 +99,7 @@ function Activity({ bot }: { bot: Bot }) {
           <SectionTitle>{t("details.computer")}</SectionTitle>
           <Card style={{ padding: 0 }}>
             <Row icon="monitor" title={t("details.openComputer")} subtitle={t("details.computerHint")} onPress={() => nav.navigate("Computer", { botId: bot.id })} />
-            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void openWeb(origin)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
+            {!bot.access ? <Row icon="settings" title={t("details.settingsWeb")} onPress={() => void WebBrowser.openBrowserAsync(origin)} right={<Icon name="external" size={18} color={c.text3} />} /> : null}
           </Card>
         </>
       ) : null}
@@ -153,6 +156,7 @@ function Library({ bot }: { bot: Bot }) {
   };
   return (
     <View style={{ marginTop: 14, gap: 10 }}>
+      {!path && <ArtifactLibrary key={bot.id} botId={bot.id} />}
       {path ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => setPath(path.split("/").slice(0, -1).join("/"))} style={styles.crumb}>
           <Icon name="back" size={18} color={c.text2} />
@@ -179,6 +183,7 @@ export function DetailsScreen() {
   const { c } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const layout = readingInsets(useWindowDimensions().width, insets, 760);
   const nav = useNavigation();
   const { botId } = useRoute<RouteProp<RootStack, "Details">>().params;
   const bot = useStore((s) => s.bots[botId]);
@@ -189,7 +194,7 @@ export function DetailsScreen() {
   if (!bot) return null;
   const refresh = async () => { setRefreshing(true); await Promise.all([useStore.getState().loadBundle(botId), useStore.getState().loadBots()]); setRefreshing(false); };
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View style={{ ...layout, flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => nav.goBack()} hitSlop={8} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="back" size={24} color={c.text} />

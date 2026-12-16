@@ -1,10 +1,9 @@
 /**
- * Notifications:
- * - real push (FCM / APNs through Expo's push service) is the primary path when the build has an EAS project id and the
- *   server accepts the token: src/notify/push.ts (server/src/mobilepush.ts sends);
- * - while the app runs (foreground or recently in the background), the live channel raises local notifications;
- * - fallback only: when push is not registered on this phone, a background task checks the server every ~15 minutes
- *   (expo-background-task, WorkManager on Android) and tells about new unread messages and bots waiting for an answer.
+ * Local notifications (no push service, no account needed):
+ * - while the app runs (foreground or recently in the background), the live channel raises them;
+ * - when the system stopped the app, a background task checks the server every ~15 minutes (expo-background-task,
+ *   WorkManager on Android) and tells about new unread messages and bots waiting for an answer.
+ * Real push (FCM / APNs) is designed in mobile/README.md; it needs the user's own Firebase / Apple accounts.
  * Docs: https://docs.expo.dev/versions/v58.0.0/sdk/notifications/ and /sdk/background-task/
  */
 import * as BackgroundTask from "expo-background-task";
@@ -18,7 +17,8 @@ import { t } from "../i18n";
 import { firstWords } from "../state/reducers";
 import { loadOrigin, loadToken } from "../state/session";
 import { newsSince, type Seen } from "./news";
-import { needsPolling } from "./push"; // also defines the push task at startup (index.ts imports this file)
+import { usePrefs } from "../state/prefs";
+import { isNativeNotification } from "../../../server/src/clientshared/nativePushContract";
 export { newsSince };
 
 export const CHANNEL = "bots";
@@ -26,7 +26,11 @@ export const BG_TASK = "sklubot-check";
 const SEEN_KEY = "sklubot.seen";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldPlaySound: true, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }),
+  handleNotification: async (notification) => {
+    const p = usePrefs.getState();
+    const show = p.notify && (isNativeNotification(notification.request.content.data) ? p.nativeNotify : !p.nativeNotify);
+    return { shouldPlaySound: show, shouldSetBadge: false, shouldShowBanner: show, shouldShowList: show };
+  },
 });
 
 let channelReady = false;
@@ -61,6 +65,14 @@ export async function notifyBot(botId: string, title: string, body: string) {
   } catch { /* notifications off: nothing to do */ }
 }
 
+/** Remove already presented remote alerts when leaving an account. No claim about queued provider deliveries. */
+export async function clearNativeAlerts() {
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    await Promise.all(shown.filter(n => isNativeNotification(n.request.content.data)).map(n => Notifications.dismissNotificationAsync(n.request.identifier)));
+  } catch { /* OS may not expose presented notifications */ }
+}
+
 /** Notifications of one bot are cleared when its chat is opened. */
 export async function clearBot(botId: string) {
   try {
@@ -79,15 +91,20 @@ export async function rememberSeen(bots: Bot[], live: Record<string, Live>) {
 TaskManager.defineTask(BG_TASK, async () => {
   try {
     const raw = await SecureStore.getItemAsync("sklubot.prefs");
-    if (raw && (JSON.parse(raw) as { notify?: boolean }).notify === false) return BackgroundTask.BackgroundTaskResult.Success;
+    if (raw) {
+      const p = JSON.parse(raw) as { notify?: boolean; nativeNotify?: boolean };
+      if (p.notify === false || p.nativeNotify === true) return BackgroundTask.BackgroundTaskResult.Success;
+    }
     const origin = await loadOrigin();
     const token = origin ? await loadToken(origin) : null;
     if (!origin || !token) return BackgroundTask.BackgroundTaskResult.Success;
-    if (!(await needsPolling(origin))) return BackgroundTask.BackgroundTaskResult.Success; // push works: nothing to poll
     const client = new ApiClient({ origin, token, timeoutMs: 20_000 });
     const r = await client.get<{ bots: Bot[]; live: Record<string, Live> }>("/bots");
     const prevRaw = await SecureStore.getItemAsync(SEEN_KEY);
     const prev: Seen = prevRaw ? JSON.parse(prevRaw) : {};
+    const latest = await SecureStore.getItemAsync("sklubot.prefs");
+    const p = latest ? JSON.parse(latest) as { notify?: boolean; nativeNotify?: boolean } : {};
+    if (p.notify === false || p.nativeNotify === true || await loadOrigin() !== origin || await loadToken(origin) !== token) return BackgroundTask.BackgroundTaskResult.Success;
     for (const n of newsSince(prev, r.bots, r.live ?? {})) await notifyBot(n.botId, n.title, n.body);
     await rememberSeen(r.bots, r.live ?? {});
     return BackgroundTask.BackgroundTaskResult.Success;

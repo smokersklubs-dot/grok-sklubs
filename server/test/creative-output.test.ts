@@ -1,0 +1,13 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import sharp from "sharp";
+import {prepareCreativeOutput} from "../src/creative-output.js";
+import type {CreativeJob} from "../src/creative-job-state.js";
+const id="12345678-1234-1234-1234-123456789abc";
+const hash=(b:Buffer)=>createHash("sha256").update(b).digest("hex");
+const make=(width=512,height=512)=>sharp({create:{width,height,channels:3,background:"#ccddee"}}).png().toBuffer();
+const job=(b:Buffer):CreativeJob=>({version:1,id,workerId:"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",revision:4,phase:"output-verified",prefix:"sklubot_"+id.replace(/-/g,""),width:512,height:512,sceneDigest:"a".repeat(64),checkpointDigest:"b".repeat(64),workflowDigest:"c".repeat(64),outputDigest:hash(b)});
+test("preserves exact PNG bytes and records all job lineage digests",async()=>{const b=await make(),j=job(b),o=await prepareCreativeOutput(j,b);assert.ok(o.image.equals(b));assert.equal(o.manifest.outputDigest,hash(b));assert.equal(o.manifest.workflowDigest,j.workflowDigest);assert.equal(o.manifest.artisticQualityVerified,false);assert.equal(o.metadataDigest,hash(o.metadata));assert.deepEqual(JSON.parse(o.metadata.toString()),o.manifest);});
+test("deterministic output names and manifest for replay",async()=>{const b=await make(),j=job(b),a=await prepareCreativeOutput(j,b),c=await prepareCreativeOutput(j,b);assert.equal(a.imageName,"creative-"+id+".png");assert.ok(a.metadata.equals(c.metadata));assert.equal(a.metadataName,c.metadataName);});
+test("reject unverified jobs, wrong digest, invalid PNG and dimensions",async()=>{const b=await make(),j=job(b);await assert.rejects(prepareCreativeOutput({...j,phase:"submitted",outputDigest:null},b));await assert.rejects(prepareCreativeOutput({...j,outputDigest:"d".repeat(64)},b));const bad=Buffer.from("not image");await assert.rejects(prepareCreativeOutput(job(bad),bad));const wrong=await make(256,512);await assert.rejects(prepareCreativeOutput(job(wrong),wrong));});

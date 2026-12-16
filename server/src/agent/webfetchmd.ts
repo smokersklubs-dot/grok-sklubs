@@ -14,6 +14,21 @@ export const MARKDOWN_ACCEPT = "text/markdown, text/x-markdown;q=0.95, text/html
 /** Whether an answer is Markdown (by its type, or a text answer to a ".md" / llms.txt address). */
 export const isMarkdown = (type: string, url = "") => /markdown/i.test(type) || (/text\/plain/i.test(type) && /(\.md|\/llms(-full)?\.txt)(\?|#|$)/i.test(url));
 
+/** "https://www.Example.com/login" → "example.com". Empty when there is no usable host. */
+export function siteHost(site: string): string {
+  const s = site.trim();
+  if (!s) return "";
+  try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
+}
+/** Library paths as the bot writes them ("~/files/x", "/root/files/x" or "x") → path inside the library. */
+export const libraryPath = (p: string) => p.trim().replace(/^(~|\/root)\/files\//, "").replace(/^\.\//, "");
+/** A vault item may only go to its own site: the host in front, or one of its subdomains. */
+export const sameSite = (here: string, wanted: string) => here === wanted || here.endsWith("." + wanted);
+export const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
+/** Headers a bot may not set on a request that carries a secret (they would change where or how it goes). */
+export const FORBIDDEN_HEADERS = new Set(["host", "cookie", "content-length", "connection", "transfer-encoding", "proxy-authorization", "te", "upgrade", "keep-alive"]);
+export const allowHttp = () => process.env.ALLOW_PRIVATE_FETCH === "1" || process.env.ALLOW_PRIVATE_FETCH === "true";
+
 /** The site's llms.txt address for a page address. */
 export const llmsTxtOf = (url: string) => { try { return new URL("/llms.txt", url).toString(); } catch { return ""; } };
 /** The page's own Markdown copy address (llmstxt.org: the page's address + ".md"; "index.html.md" for a folder). */

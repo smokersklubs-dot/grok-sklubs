@@ -1,0 +1,18 @@
+# CM06.4 tranche 13 — Final Release, Native Platforms & Live AI Qualification
+Baseline 0bc8bf1, draft PR 103, release/product-master. CM07 deferred. No merge/deployment.
+## Confirmed baseline
+CI 48310901710 job 148327520538: 35 rules + 9 physical + 25 private server/migrations + 3 browser tests = 72/72, no skips. 9/9 autonomous scenarios, Vite 2.30 s, browser combat replay 18 ticks with zero error. Real Rapier inside the signed private artifact: registered avatar, victory, persistent encrypted checkpoint and reopening passed. Tampered document denied WASM permission. Docker known-bug fixture passed. The baseline Blender and native release jobs were cancelled, not successful.
+- Web game: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/48310901710/artifacts/16290255005
+- Evidence: https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/48310901710/artifacts/16287908817
+- Prior Linux and editable source remain verified at tranche 11 commit 84df55b, not this new revision.
+## New code
+- Native Godot source gets keyboard + touch button controls in both example and server exporter.
+- native-platform-release.mjs generates Windows x64 PE and separate PCK (unsigned qualification build; verifies machine and header) and Android debug APK (ARM64 + x86_64; checks package, launch activity, APK signature and hashes). Uses exact Godot 4.4.1 templates from existing reviewed archive. CI configures SDK 34 and a disposable debug keystore; does not use or create a release signing credential.
+- Windows runtime job downloads exact artifact, validates file hashes and starts real executable headless; Android emulator job installs exact APK, starts game, checks foreground/process and crash diagnostics, retains screenshot. Not full graphical/interactive acceptance or production signed release. Native engine remains grid-based, not full Rapier parity.
+- live-ai-qualify.mjs: explicit local OpenAI-compatible endpoint only, loopback or operator-managed SSH forward; synthetic request, real model outputs, map validation, actual Rapier playtest, separate synthetic combat regression, candidate correction tested by offline Docker worker, editable Godot sources delivered. No arbitrary model code executes on host. No provider fallback, no model credentials in reports, no live source patch or deployment. Local endpoint, exact model name, approved Docker image and explicit operator approval required. Not run in this session; no live model evidence. This harness is not a full end-to-end live SKLUBOT chat tool authorization test; repaired candidate and generated game source are separate outputs.
+## Operator live qualification
+From example directory with reviewed dependencies installed and Node 22:
+CM064_LIVE_APPROVED=1 CM064_MODEL_ENDPOINT=http://127.0.0.1:8000/v1/chat/completions CM064_MODEL_NAME=<actual-local-model> CM064_REPAIR_IMAGE_ID=<reviewed-local-image-id> npm run test:live-ai -- live-ai-evidence
+Optionally set CM064_MODEL_TOKEN in environment, do not put it in logs or Git. Use only a local/private no-cost backend and synthetic inputs. Preserve report and verify it independently. Do not send private SKLUBS data.
+## Remaining gates
+Verify final exact revision CI, Windows PE/PCK startup and APK export/emulator, Blender still and scene, real local model correction on synthetic unseen regression, live full chat generation/repair/delivery (not scripted), Godot scene asset instantiation, unified terrain+combat, performance measurements on real GPU and whole application CI. No CM07 transition until required scope is demonstrated. No paid API added; CI uses account quota.

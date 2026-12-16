@@ -198,7 +198,7 @@ export async function prepareChange(
     (validFile(f.path) || workflowEvidence(f.path)) &&
     f.type === "blob" &&
     ["100644", "100755"].includes(f.mode) &&
-    f.size <= 24000;
+    f.size <= (workflowEvidence(f.path) ? 48000 : 24000);
   const names = [...all.values()].filter(readable).map((f) => f.path);
   const requested = names.filter((p) => ctx.body.includes(p) || ctx.title.includes(p));
   const files = [...new Set([...requested, ...names.slice(0, 1000)])];
@@ -215,7 +215,7 @@ export async function prepareChange(
   )
     throw Error("Le bot doit sélectionner entre un et cinq fichiers.");
   const selected: { path: string; raw: string | null; blob?: string; mode: string; readOnly?: boolean }[] = [];
-  let chars = 0;
+  let chars = 0, evidenceChars = 0;
   for (const path of selection.paths) {
     if (!validFile(path) && !(typeof path === "string" && workflowEvidence(path) && all.has(path)))
       throw Error("Un chemin proposé est privé ou invalide.");
@@ -228,10 +228,11 @@ export async function prepareChange(
     }
     if (!readable(f)) throw Error("Le fichier sélectionné est binaire, protégé ou trop grand.");
     const hash = sha(f.sha);
-    const raw = await readBlobText(get, hash);
-    chars += raw.length;
-    if (chars > 40000) throw Error("La sélection dépasse 40 000 caractères.");
-    selected.push({ path, raw, blob: hash, mode: f.mode, ...(workflowEvidence(path) ? { readOnly: true } : {}) });
+    const readOnly = workflowEvidence(path);
+    const raw = await readBlobText(get, hash, readOnly ? 48000 : 24000);
+    if (readOnly) evidenceChars += raw.length; else chars += raw.length;
+    if (chars > 40000 || evidenceChars > 48000) throw Error("La sélection dépasse le budget de lecture.");
+    selected.push({ path, raw, blob: hash, mode: f.mode, ...(readOnly ? { readOnly: true } : {}) });
   }
   const values = privateValues(selected.map((f) => f.raw ?? ""));
   const inputs = selected.map(({ raw, blob, ...file }) => ({
@@ -284,14 +285,14 @@ export async function prepareChange(
     .map((f) => ({ path: f.path, text: f.before! }));
   return out;
 }
-async function readBlobText(get: GitRequest, hash: string): Promise<string> {
+async function readBlobText(get: GitRequest, hash: string, maxBytes = 24000): Promise<string> {
   const blob = await get("/git/blobs/" + sha(hash));
-  if (blob.encoding !== "base64" || typeof blob.content !== "string" || blob.content.length > 42000)
+  if (blob.encoding !== "base64" || typeof blob.content !== "string" || blob.content.length > (maxBytes === 24000 ? 42000 : 88000))
     throw Error("Fichier GitHub illisible.");
   const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
     Buffer.from(blob.content, "base64"),
   );
-  if (raw.includes("\0") || Buffer.byteLength(raw) > 24000)
+  if (raw.includes("\0") || Buffer.byteLength(raw) > maxBytes)
     throw Error("Le fichier sélectionné est binaire ou trop grand.");
   return raw;
 }

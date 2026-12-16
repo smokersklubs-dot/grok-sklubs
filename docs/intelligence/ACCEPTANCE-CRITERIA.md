@@ -2,6 +2,11 @@
 
 Un lot n'est « fait » que si **tout** ce qui suit est vrai et vérifiable.
 
+La reprise du 8 décembre 2026 est décrite dans [CLAUDE-START-HERE.md](CLAUDE-START-HERE.md).
+Le [contrat de comportement](BEHAVIOR-CONTRACT.md) complète ces critères pour la compréhension, la méthode,
+la correction, l'attitude et la persistance sur plusieurs échanges. L'[état de l'implémentation](COGNITIVE-IMPLEMENTATION-STATUS.md)
+distingue le code et les preuves ; une case de plan cochée n'est pas une qualification avec un modèle réel.
+
 ## Pour chaque lot
 
 - [ ] `npm run eval` : aucune sonde sous son seuil ; les seuils améliorés sont relevés dans le même commit.
@@ -33,5 +38,8 @@ Un lot n'est « fait » que si **tout** ce qui suit est vrai et vérifiable.
 
 ## Pour dire « parité avec Grok Bot » sur une brique
 
-- Fonction présente (✅ dans [GROK-BOT-PARITY.md](GROK-BOT-PARITY.md)), **et**
+- Fonction présente avec sa portée et ses preuves dans [GROK-BOT-PARITY.md](GROK-BOT-PARITY.md), **et**
 - au moins 20 scénarios réels communs passés des deux côtés, avec l'écart de réussite affiché et le nombre de lignes.
+
+Ce minimum de campagne ne prouve pas une équivalence générale : publier les conditions, répétitions, échecs et limites
+décrits dans le [contrat comportemental](BEHAVIOR-CONTRACT.md).

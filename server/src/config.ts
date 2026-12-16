@@ -150,14 +150,16 @@ export const config = {
   engineSampleMs: Math.max(0.05, num("ENGINE_CPU_SAMPLE_SEC", 15)) * 1000,
   /**
    * Model calls by API (llm/timeouts.ts), cut on our side so a silent provider never holds a turn or a bot's queue.
-   * MODEL_CONNECT_TIMEOUT_SEC: longest wait for the first byte of an answer (180 s). MODEL_IDLE_TIMEOUT_SEC: longest
-   * silence in the middle of a stream (180 s). MODEL_CALL_TIMEOUT_MIN: longest one call may last in all (30 min).
+   * MODEL_CONNECT_TIMEOUT_SEC: longest wait for the first byte of an answer. MODEL_IDLE_TIMEOUT_SEC: longest
+   * silence in the middle of a stream. MODEL_CALL_TIMEOUT_MIN: longest one call may last in all. Owner decision
+   * (2026-12-15): no default cut — a private CPU model may spend very long prefilling a full window; set a value
+   * to re-arm that one cut.
    * 0 switches one off. A call cut this way is a passing error: tried again with backoff, then the backup model, then the
    * failure card (agent/reliability.ts, agent/failures.ts). Fractions are accepted (tests use small values).
    */
-  modelConnectTimeoutMs: Math.max(0, num("MODEL_CONNECT_TIMEOUT_SEC", 180)) * 1000,
-  modelIdleTimeoutMs: Math.max(0, num("MODEL_IDLE_TIMEOUT_SEC", 180)) * 1000,
-  modelCallTimeoutMs: Math.max(0, num("MODEL_CALL_TIMEOUT_MIN", 30)) * 60_000,
+  modelConnectTimeoutMs: Math.max(0, num("MODEL_CONNECT_TIMEOUT_SEC", 0)) * 1000,
+  modelIdleTimeoutMs: Math.max(0, num("MODEL_IDLE_TIMEOUT_SEC", 0)) * 1000,
+  modelCallTimeoutMs: Math.max(0, num("MODEL_CALL_TIMEOUT_MIN", 0)) * 60_000,
   /**
    * bot_message with wait: true (ask another bot and wait for its answer in the same turn). The default wait, and the
    * most a bot may ask for, in seconds. Past it the answer still arrives later, as a message, like an ordinary bot_message.
@@ -237,6 +239,14 @@ export const config = {
   xaiSearchModel: process.env.XAI_SEARCH_MODEL ?? "grok-4.7",
   telegramApi: (process.env.TELEGRAM_API_URL ?? "https://api.telegram.org").replace(/\/$/, ""),
   webDist: path.join(ROOT, "web", "dist"),
+  /**
+   * Companion loops vault (companions-r2.ts): the private R2 bucket holding the verified FIN03
+   * archive zips, and the Cloudflare account/token used to read them. Empty account or token
+   * keeps the fallback off (bundled loops only; every other companion shows its still picture).
+   */
+  companionsR2Bucket: (process.env.COMPANIONS_R2_BUCKET ?? "sklubot-assets").trim() || "sklubot-assets",
+  cloudflareAccountId: (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").trim(),
+  cloudflareApiToken: process.env.CLOUDFLARE_API_TOKEN ?? "",
   // ── Wave 6 ──
   /** Seats a new workspace starts with, and the most an owner may set. */
   workspaceSeats: Math.max(1, num("WORKSPACE_SEATS", 10)),

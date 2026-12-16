@@ -9,8 +9,10 @@ import { currentHtml } from "../pagestore.js";
 import { creditsNote, withCommonsCredits } from "../commonsphotos.js";
 import { pages } from "../store.js";
 import type { BuiltinTool } from "../agent/tools.js";
+import { linkTurnObject } from "../agent/missionlinks.js"; // §7 automatic links: an updated artifact joins the turn's mission
 import { invalidInput, validate } from "./schema.js";
 import { artifactUpdateSchema, toolSchema } from "./schemas.js";
+import { changedPage, pageUnchanged } from "./revision.js";
 
 /**
  * P0-3 — artifact_update: several files of an artifact changed in ONE new version; the files not listed stay exactly
@@ -41,10 +43,11 @@ export const artifactUpdateTool: BuiltinTool = {
     // A React artifact (its source in artifact-project.json, compiled into the HTML) is changed as a project, so its source
     // and its preview never disagree (PR #10 reactartifacts.ts: artifact_react_update).
     if (pageFiles.get(c.bot.id, rel, "artifact-project.json") !== null) return fail("This is a React artifact: change its project with artifact_react_update.");
-    const head = pageVersions.list(c.bot.id, rel)[0];
-    if (a.version !== undefined && head && a.version !== head.id) return fail(`The artifact changed since version ${a.version}: read it again with page_source (current version: ${head.id}).`);
     const before = currentHtml(page);
     if (before === null) return fail("That artifact's page is gone. Create it again with artifact_create.");
+    const head = pageVersions.list(c.bot.id, rel)[0];
+    if (!head) return changedPage();
+    if (a.version !== undefined && a.version !== head.id) return fail(`The artifact changed since version ${a.version}: read it again with page_source (current version: ${head.id}).`);
     const beforeFiles = pageFiles.list(c.bot.id, rel);
     let html = before;
     const files = new Map<string, string>(beforeFiles.map((f) => [f.file, f.content]));
@@ -85,10 +88,12 @@ export const artifactUpdateTool: BuiltinTool = {
     const next: PageFile[] = [...files].map(([file, content]) => ({ file, content }));
     try { checkFiles(c.user.id, next.map((f) => ({ path: f.file, content: f.content })), Buffer.byteLength(html)); }
     catch (err) { if (err instanceof PageFileError) return fail(err.message); throw err; }
+    if (!pageUnchanged(page, head.id)) return changedPage();
     if (html !== before) saveFile(c.bot.id, rel, html);
     pageFiles.replace(c.bot.id, rel, next);
     pageVersions.record(c.user.id, c.bot.id, rel, html, `edited ${touched.join(", ")}`, "bot");
     emit(c.user.id, { type: "pages", token: page.token });
+    linkTurnObject(c.bot.id, c.bot.generation, c.thread ?? 0, "page", page.token, page.title);
     const kept = html !== before ? checkNothingLost(c, { token: page.token, title: page.title, path: rel }, { html: before, files: beforeFiles }, html) : "";
     const untouched = [HTML, ...next.map((f) => f.file)].filter((f) => !touched.includes(f) && (f === HTML || files.has(f)));
     const now = pageVersions.list(c.bot.id, rel)[0];

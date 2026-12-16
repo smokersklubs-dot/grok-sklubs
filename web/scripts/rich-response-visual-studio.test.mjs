@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {alignmentCommands,translateCommands,radialLayout} from '../src/rich-response/diagram-layout.ts';
+import {createDiagramState,applyDiagram,moveDiagramHistory} from '../src/rich-response/diagram-state.ts';
+import {parseSequence,parseDatabase} from '../src/rich-response/diagram-specialized.ts';
+const graph={type:'mindmap',mode:'mindmap',title:'Map',nodes:[{id:'a',label:'Root',shape:'box',x:30,y:20},{id:'b',label:'B',shape:'box',x:80,y:100},{id:'c',label:'C',shape:'box',x:300,y:150}],edges:[{id:'ab',from:'a',to:'b',label:''},{id:'ac',from:'a',to:'c',label:''}]};
+test('alignment and distribution are atomic and undoable',()=>{const s=createDiagramState(graph);const next=applyDiagram(s,0,alignmentCommands(graph,['a','b','c'],'top'));assert.ok(next.graph.nodes.every(n=>n.y===20));assert.deepEqual(moveDiagramHistory(next,'undo').graph,graph);const distributed=alignmentCommands(graph,['a','b','c'],'distribute-x');assert.deepEqual(distributed.map(c=>c.x),[30,165,300]);});
+test('translation preserves relative positions at canvas boundary',()=>{const c=translateCommands(graph,['a','b'],-100,-100);assert.equal(c[0].x,0);assert.equal(c[1].x,50);assert.equal(c[0].y,0);assert.equal(c[1].y,80);});
+test('radial and shape operations preserve graph structure',()=>{const g=radialLayout(graph);assert.deepEqual(g.edges,graph.edges);assert.ok(g.nodes.every(n=>Number.isFinite(n.x)&&n.x>=0&&n.y>=0));assert.equal(applyDiagram(createDiagramState(graph),0,[{kind:'shape',id:'a',shape:'decision'}]).graph.nodes[0].shape,'decision');});
+const seq={version:1,title:'Sequence',participants:[{id:'a',label:'A'},{id:'b',label:'B'}],messages:[{from:'a',to:'b',label:'Request',kind:'call'}]};
+test('sequence references are validated',()=>{assert.deepEqual(parseSequence(seq),seq);assert.throws(()=>parseSequence({...seq,messages:[{...seq.messages[0],to:'missing'}]}));});
+const db={version:1,title:'Database',entities:[{id:'a',label:'A',attributes:[{id:'id',label:'ID',dataType:'int',key:'primary'}]},{id:'b',label:'B',attributes:[{id:'a_id',label:'A ID',dataType:'int',key:'foreign'}]}],relations:[{fromEntity:'a',fromAttribute:'id',toEntity:'b',toAttribute:'a_id',cardinality:'1:N'}]};
+test('database relation endpoints are checked',()=>{assert.deepEqual(parseDatabase(db),db);assert.throws(()=>parseDatabase({...db,relations:[{...db.relations[0],toAttribute:'missing'}]}));});

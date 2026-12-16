@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { mustRun } from "./require-env.mjs";
 import {
   allItems, copyItems, cutOverlays, duplicateItems, hasSel, itemsIn, laneOf, nextStop, pasteItems, removeKey, removeMany,
-  setClipOff, setKey, toggleMarker, toggleSel,
+  renameMarker, setClipOff, setKey, toggleMarker, toggleSel,
 } from "../src/lib/studioTimelineEdit.ts";
 import { clipPose, duration, validStory } from "../src/lib/studioStory.ts";
 import { validCaptions } from "../../server/src/studiocaptions.ts";
@@ -17,7 +17,7 @@ import { playable, validClips, validMarkers } from "../../server/src/studioclips
 import { timecode } from "../src/lib/studioTimecode.ts";
 
 const film = () => ({
-  title: "Été", aspect: "vertical", audio: "uploads/musique.mp3", offset: 0, muted: false, markers: [1, 5.5],
+  title: "Été", aspect: "vertical", audio: "uploads/musique.mp3", offset: 0, muted: false, markers: [{ t: 1 }, { t: 5.5, name: "Fin", color: "#ff8a3d" }],
   scenes: [
     { text: "Un", seconds: 2, style: "capture", media: "uploads/a.jpg" },
     { text: "Deux", seconds: 3, style: "capture", media: "uploads/b.jpg" },
@@ -52,7 +52,7 @@ test("ripple delete: deleting a shot moves back what follows it; without ripple 
   assert.equal(rippled.clips[0].start, 2.5, "the logo moves back 3 s with the shot it followed");
   assert.equal(rippled.clips[1].start, 0, "what was before stays");
   assert.deepEqual(rippled.captions.map(c => [c.start, c.end]), [[0.2, 1.8], [2.2, 3.8]], "the subtitle inside the shot goes, the next one moves back");
-  assert.deepEqual(rippled.markers, [1, 2.5]);
+  assert.deepEqual(rippled.markers, [{ t: 1 }, { t: 2.5, name: "Fin", color: "#ff8a3d" }], "markers keep name and colour when shifted");
   assert.deepEqual([rippled.motion.start, rippled.motion.end], [2, 4]);
   assert.ok(valid(rippled));
   const plain = removeMany(s, [{ kind: "shot", index: 1 }], false);
@@ -102,8 +102,13 @@ test("copy, paste and duplicate: new layer ids, shots after the current shot, ov
 test("markers: M adds one, M on it again takes it away; ↑ ↓ jump between cuts and markers", () => {
   const s = film();
   const added = toggleMarker(s, 3.2);
-  assert.deepEqual(added.markers, [1, 3.2, 5.5]);
-  assert.deepEqual(toggleMarker(added, 3.21).markers, [1, 5.5], "within one frame: removed");
+  assert.deepEqual(added.markers, [{ t: 1 }, { t: 3.2 }, { t: 5.5, name: "Fin", color: "#ff8a3d" }]);
+  assert.deepEqual(toggleMarker(added, 3.21).markers, [{ t: 1 }, { t: 5.5, name: "Fin", color: "#ff8a3d" }], "within one frame: removed");
+  const named = renameMarker(added, 3.2, { name: "  Chapitre   un ", color: "#00ff00" });
+  assert.deepEqual(named.markers[1], { t: 3.2, name: "Chapitre un", color: "#00ff00" }, "name cleaned, colour kept");
+  const unnamed = renameMarker(named, 3.2, { name: "", color: "" });
+  assert.deepEqual(unnamed.markers[1], { t: 3.2 }, "empty name and colour are dropped");
+  assert.ok(valid(named) && valid(unnamed));
   const none = toggleMarker(toggleMarker(s, 1), 5.5);
   assert.equal("markers" in none, false, "no empty list is saved");
   assert.equal(nextStop(s, 1.2, 1), 2);
@@ -176,7 +181,7 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   const lane = (name) => page.locator(`.studio-lane[aria-label="${name}"] [data-seg]`);
   await lane("Vidéo").first().waitFor({ timeout: 30_000 });
   // Wide room: media bin on the left with the montage's files, viewer, inspector, timeline; nothing scrolls like a page.
-  await page.locator(".studio-room.is-wide .studio-bin-col .studio-bin-item").first().waitFor();
+  await page.locator(".studio-room.is-wide .studio-library .studio-bin-item").first().waitFor();
   assert.ok(await page.locator(".studio-bin-item").count() >= 6);
   assert.equal(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1), true, "the room fits the window");
   const counts = async () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".studio-lane[aria-label]")]
@@ -234,7 +239,7 @@ test("in the editing room: media bin, track headers, cutter, Shift-click, copy/p
   const w1 = await width();
   await page.locator(".studio-zoom-range").fill("50");
   assert.ok(await width() > w1 * 2);
-  await page.getByRole("button", { name: "Voir tout le film" }).click();
+  await page.getByRole("button", { name: "Tout afficher" }).click();
   // The panels resize with the keyboard on their bars.
   const tl = page.getByRole("separator", { name: "Hauteur de la frise" });
   const h1 = await page.locator(".studio-timeline").evaluate(el => el.getBoundingClientRect().height);

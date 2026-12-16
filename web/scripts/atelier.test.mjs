@@ -26,6 +26,18 @@ function memoryStorage({ refuse = false } = {}) {
 }
 const draft = (base, files = {}) => ({ creationId: "c1", baseVersionId: base, files, summary: "", at: 1 });
 
+test("ART-01: switching tabs keeps the React editor mounted, its save keeps separate text drafts", () => {
+  const atelier = read("../src/components/Atelier.tsx");
+  assert.ok(atelier.includes('tab === "code" || a.pageDirty'));
+  assert.ok(atelier.includes('hidden={tab !== "code"}'));
+  assert.ok(read("../src/components/AtelierCode.tsx").includes("leaveArtifactFile(selected?.pageToken"));
+  assert.ok(read("../src/lib/useAtelier.ts").includes("pageOnly && changedPaths(d).length ? rebase(d, r.version)"));
+  const pending = editFile(draft("v1"), "site/index.html", "draft", { text: "saved", libraryVersion: "sha-old" });
+  const moved = rebase(pending, version("v2", 2));
+  assert.equal(moved.baseVersionId, "v2");
+  assert.deepEqual(moved.files, pending.files);
+});
+
 test("only the library's text files that are still there can be edited", () => {
   assert.equal(isEditable(lib("a/index.html")), true);
   assert.equal(isEditable(lib("notes.md")), true);
@@ -89,7 +101,7 @@ test("the save state in words: enregistré, non enregistré, enregistrement, con
   assert.equal(saveState({ ...base, canEdit: false, dirty: true }), "readonly");
   for (const s of Object.keys(SAVE_STATE)) {
     assert.ok(SAVE_STATE[s].icon && SAVE_STATE[s].tone, s);
-    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
+    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
   }
 });
 

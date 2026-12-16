@@ -12,9 +12,9 @@ import {
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("the seven destinations in the dossier's order, then the Production group; Réglages is not one of them", () => {
-  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social", "design", "studio3d", "developer"]);
-  assert.deepEqual([...PRODUCTION], ["workflows", "social", "design", "studio3d", "developer"]);
+test("nine destinations, in the dossier's order then the Production group; Réglages is not one of them", () => {
+  assert.deepEqual([...DESTINATIONS], ["home", "conversations", "missions", "creations", "knowledge", "agents", "apps", "workflows", "social"]);
+  assert.deepEqual([...PRODUCTION], ["workflows", "social"]);
   assert.ok(!DESTINATIONS.includes("settings"));
 });
 
@@ -66,7 +66,7 @@ test("the address of a screen keeps the other parameters; a conversation keeps i
 
 test("on a phone: four destinations in the bar, the others in « Plus », none lost", () => {
   assert.deepEqual([...PHONE_BAR], ["home", "conversations", "missions", "agents"]);
-  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows", "social", "design", "studio3d", "developer"]);
+  assert.deepEqual([...PHONE_MORE], ["creations", "knowledge", "apps", "workflows", "social"]);
   assert.deepEqual([...PHONE_BAR, ...PHONE_MORE].sort(), [...DESTINATIONS].sort());
 });
 
@@ -82,21 +82,47 @@ test("⌘K: the old names and synonyms find their destination", () => {
     assert.ok(find(q).includes(d), `${q} → ${d}`);
   }
   const palette = read("../src/components/CommandPalette.tsx");
-  assert.match(palette, /DESTINATION_KEYWORDS\[d\]/, "the palette matches the destinations' keywords");
+  assert.match(palette, /matchesNavigation\(`\$\{c\.label\} \$\{c\.keywords\}`/, "the palette matches the destinations' keywords");
+});
+
+test("the sidebar holds the seven destinations of the mockups, then a Production group with every studio; À valider and the Accueil screens stay one search away", () => {
+  const nav = read("../src/components/NativeDestinationNav.tsx");
+  // The owner asked to see every tool in the sidebar (it used to stop at the seven destinations).
+  assert.match(nav, /destinationLabel\(locale,"production"\)/, "the Production heading");
+  for (const [id, view] of [["social", "social"], ["workflow", "workflow"], ["design", "design"], ["developer", "developer"]]) assert.match(nav, new RegExp(`id:"${id}"[^}]*view:"${view}"`), id);
+  assert.match(nav, /id:"video-studio"[^}]*icon:"play"/, "the Studio vidéo row");
+  assert.match(nav, /openModal\(\{kind:"videoStudio"\}\)/, "the Studio vidéo row opens its window");
+  assert.doesNotMatch(nav, /InboxNavRow/, "À valider stays out of the sidebar");
+  assert.equal([...nav.matchAll(/id:"(home|conversations|missions|creations|knowledge|agents|apps)"/g)].length, 0, "the seven destinations still come from CORE_DESTINATIONS");
+  const palette = read("../src/components/CommandPalette.tsx");
+  for (const v of ["inbox", "workflow", "social", "design", "developer", "surveillance", "announcements"]) assert.match(palette, new RegExp(`s\\.setView\\("${v}"\\)`), v);
+});
+
+test("the release build mounts the finished screens: Connaissances, Agents, Applications, and mission / création pages", () => {
+  const app = read("../src/App.tsx");
+  assert.doesNotMatch(app, /VITE_FIN03_PIXEL_CLOSE_CANDIDATE/, "no build flag hides the finished screens any more");
+  for (const v of ["PixelKnowledgeView", "PixelAppsView", "PixelAgentsView"]) assert.match(app, new RegExp(`<${v} />`), v);
+  assert.match(app, /view === "tasks" \? <Suspense fallback=\{<div className="boot" aria-busy="true" \/>\}><PixelMissionsView \/>/, "Missions is the full screen of mockup 04, which opens a mission's page");
+  assert.match(app, /view === "docs" \? \(openCreationId \? [\s\S]*<CreationPage /, "a création card opens its page");
+  assert.match(read("../src/main.tsx"), /^import "\.\/styles\/destinations\.css";$/m);
 });
 
 test("the shell: Accueil first, the address in sync, a real navigation with aria-current and the phone bar", () => {
-  assert.match(read("../src/store.ts"), /view: "home",/, "Accueil is the first screen");
+  assert.equal(DEFAULT_VIEW.home, "home", "Accueil is the home destination's first screen");
   const app = read("../src/App.tsx");
   assert.match(app, /useRouteSync\(\)/);
   assert.match(app, /<PhoneBar \/>/);
   const nav = read("../src/components/DestinationNav.tsx");
   assert.match(nav, /aria-current=\{current === d \? "page" : undefined\}/);
   assert.match(nav, /className="plus-sheet"/);
-  assert.match(nav, /PHONE_MORE\.filter\(\(d\) => !PRODUCTION\.includes\(d\)\)\.map/, "the other destinations as tiles");
-  assert.match(nav, /<ProductionTiles onPick=\{onClose\} \/>/, "then the studios (ProductionNav.tsx), Vidéo & Motion included");
+  assert.match(nav, /PHONE_MORE\.map/);
   assert.doesNotMatch(read("../src/components/Sidebar.tsx"), /setView\(view === "\w+" \? "chat"/, "a destination no longer flips back to the chat");
+  // The phone bar is rendered in every build, so its rules load in every build (main.tsx), not with the Pixel Close styles.
+  assert.match(read("../src/main.tsx"), /^import "\.\/styles\/phone-bar\.css";$/m);
+  const bar = read("../src/styles/phone-bar.css");
+  assert.match(bar, /^\.phone-bar \{ display: none; \}$/m, "outside a phone the bar takes no grid cell of .shell");
+  assert.match(bar, /@media \(max-width: 720px\)[\s\S]*\.phone-bar \{ position: fixed/);
+  assert.doesNotMatch(read("../src/styles/destinations.css"), /\.phone-bar/);
   const css = read("../src/styles/destinations.css");
-  assert.match(css, /@media \(max-width: 720px\)[\s\S]*\.phone-bar \{ position: fixed/);
   assert.match(css, /\.sidebar \.dest-nav \{ display: none; \}/, "the phone's drawer is the conversations' list");
 });

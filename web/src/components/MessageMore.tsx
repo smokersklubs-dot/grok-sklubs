@@ -8,6 +8,7 @@ import { RowContext } from "./Transcript";
 import { Modal } from "./ui";
 import { MessagePinDelete } from "./MessagePinDelete";
 import { MissionFromMessageAction } from "./MissionFromMessage";
+import { useMessageMemory } from "../lib/messageMemory";
 
 /**
  * Lot 4 comfort (L136 / L141 in part): « Copier » the whole message (its Markdown text), « Partager » it with the
@@ -21,17 +22,16 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   const t = useT();
   const { mode } = useContext(RowContext);
   const agent = useStore((s) => s.bots[row.botId]?.kind === "agent" && !s.bots[row.botId]?.access);
-  const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [noMemory, setNoMemory] = useState(false); // L66 « Ne pas retenir ce message » (server agent/memorykeep.ts)
+  const memoryAllowed = mode !== "readonly" && agent && mine && row.body.kind === "message" && !row.body.streaming && !row.body.origin;
+  const memory = useMessageMemory(row.botId, row.generation, row.seq, memoryAllowed);
+  const noMemory = memory.noMemory;
+  const memoryLabel = t(memory.loading ? "common.loading" : noMemory === undefined ? "common.tryAgain" : noMemory ? "msg.noMemoryOff" : "msg.noMemory");
   if (row.body.kind !== "message" || !row.body.text.trim()) return null;
   const body = row.body;
   const text = body.text;
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { useStore.getState().showToast(t("msg.copyFailed")); }
-  };
   const post = async (path: string, payload?: unknown) => {
     setBusy(true); setError(null);
     try { return await api<any>("POST", `/bots/${row.botId}/rows/${row.seq}/${path}`, payload); } catch (e) { const m = errText(e); setError(m); useStore.getState().showToast(m); return null; } finally { setBusy(false); }
@@ -41,11 +41,8 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
   const ownWords = mine && !body.origin;
   return (
     <>
-      {(body.editedTo || body.editOf) && <span className="msg-edited muted">{t(body.editedTo ? "msg.editedOld" : "msg.editedNew")}</span>}
-      <button type="button" className="msg-action" aria-label={t(copied ? "msg.copied" : "msg.copy")} title={t(copied ? "msg.copied" : "msg.copy")} onClick={() => void copy()}>
-        <Icon name={copied ? "check" : "copy"} size={15} />
-      </button>
       {mode === "main" && <MessagePinDelete row={row} />}
+      <MissionFromMessageAction row={row} />
       {canShare && (
         <button type="button" className="msg-action" aria-label={t("msg.share")} title={t("msg.share")} onClick={() => void navigator.share({ text }).catch(() => {})}>
           <Icon name="send" size={15} />
@@ -68,7 +65,7 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
         </button>
       )}
       {live && ownWords && (
-        <button type="button" className={`msg-action${noMemory ? " is-on" : ""}`} aria-pressed={noMemory} aria-label={t(noMemory ? "msg.noMemoryOff" : "msg.noMemory")} title={t(noMemory ? "msg.noMemoryOff" : "msg.noMemory")} onClick={async () => { try { await api("PUT", `/bots/${row.botId}/rows/${row.seq}/no-memory`, { on: !noMemory }); if (!noMemory) useStore.getState().showToast(t("msg.noMemoryDone")); setNoMemory(!noMemory); } catch (e) { useStore.getState().showToast(errText(e)); } }}>
+        <button type="button" className={`msg-action${noMemory ? " is-on" : ""}`} aria-pressed={noMemory} aria-busy={memory.loading || memory.busy} aria-label={memoryLabel} title={memoryLabel} disabled={memory.loading || memory.busy} onClick={() => void memory.toggle()}>
           <Icon name={noMemory ? "eyeOff" : "brain"} size={15} />
         </button>
       )}
@@ -82,7 +79,6 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
           <Icon name="thread" size={15} />
         </button>
       )}
-      <MissionFromMessageAction row={row} />{/* lot B: « Créer une mission depuis ce message » */}
       {editing !== null && (
         <Modal title={t("msg.editTitle")} onClose={() => setEditing(null)} size="md">
           <div className="modal-body">
@@ -99,5 +95,18 @@ export function MessageMore({ row, mine }: { row: Row; mine: boolean }) {
         </Modal>
       )}
     </>
+  );
+}
+
+export function CopyMessage({ text }: { text: string }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { useStore.getState().showToast(t("msg.copyFailed")); }
+  };
+  return (
+      <button type="button" className="msg-action" aria-label={t(copied ? "msg.copied" : "msg.copy")} title={t(copied ? "msg.copied" : "msg.copy")} onClick={() => void copy()}>
+        <Icon name={copied ? "check" : "copy"} size={15} />
+      </button>
   );
 }

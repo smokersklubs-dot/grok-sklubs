@@ -20,7 +20,7 @@ import { openAgent } from "../lib/workRoute";
  * Data: the « Centre de commandement » cards (GET /api/command, CommandView.tsx useCommand).
  */
 export const STATE_TONE: Record<CommandState, "ok" | "warn" | "danger" | "info" | "neutral"> = {
-  working: "info", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
+  working: "ok", waiting: "warn", error: "danger", paused: "neutral", idle: "neutral",
 };
 const STATE_PILL: Record<CommandState, XTone> = { working: "mint", waiting: "sun", error: "danger", paused: "neutral", idle: "neutral" };
 

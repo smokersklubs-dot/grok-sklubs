@@ -17,6 +17,16 @@ export function reconnectDelay(attempt: number): number | null {
   return attempt >= 0 && attempt < BACKOFF_MS.length ? BACKOFF_MS[attempt] : null;
 }
 
+/**
+ * A stream that never opened (a slow first start of the bot's computer, a relay that failed once) is tried again after 1
+ * then 3 seconds before the view falls back to screenshots: one failed first try no longer leaves the owner on screenshots
+ * for good (seen as an intermittent CI failure of the real Docker computer, touch-screen.test.mjs).
+ */
+export const FIRST_OPEN_RETRY_MS = [1000, 3000] as const;
+export function firstOpenDelay(attempt: number): number | null {
+  return attempt >= 0 && attempt < FIRST_OPEN_RETRY_MS.length ? FIRST_OPEN_RETRY_MS[attempt] : null;
+}
+
 /** What the viewer shows while the stream is down: "wait" (a try is planned in `seconds`), or "gave-up". */
 export type ReconnectView = { kind: "wait"; attempt: number; of: number; seconds: number } | { kind: "gave-up" };
 export function reconnectView(attempt: number, msLeft: number): ReconnectView {

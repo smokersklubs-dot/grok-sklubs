@@ -54,9 +54,21 @@ const FR: Record<string, string> = {
   "Could not reach the Signal service ({why}).": "Impossible de joindre le service Signal ({why}).",
   "This address does not answer like the signal-cli REST API ({why}).": "Cette adresse ne répond pas comme l'API REST signal-cli ({why}).",
   "The number {number} is not registered in this Signal service: register or link it there first.": "Le numéro {number} n'est pas enregistré dans ce service Signal : enregistre-le ou relie-le d'abord dans le service.",
+  // WhatsApp (whatsapp.ts): a linked device of a dedicated number, paired by QR in the settings.
+  "WhatsApp refused to start on this bot.": "WhatsApp a refusé de démarrer sur ce bot.",
+  "WhatsApp is not connected.": "WhatsApp n'est pas connecté.",
+  "This file is over 16 MB: send it from the app instead.": "Ce fichier dépasse 16 Mo : envoie-le depuis l'appli.",
+  // iMessage (imessage.ts): the owner's BlueBubbles service on a dedicated Mac and its password.
+  "Enter the BlueBubbles server password.": "Indique le mot de passe du serveur BlueBubbles.",
+  "Enter the address of the BlueBubbles service (for example https://my-mac.example.com).": "Indique l'adresse du service BlueBubbles (par exemple https://my-mac.example.com).",
+  "The iMessage service is on a private network: only the owner of this server can connect one. Use a public https:// address instead.": "Le service iMessage est sur un réseau privé : seul le propriétaire de ce serveur peut en relier un. Utilise plutôt une adresse publique en https://.",
+  "An iMessage service on the internet must use an https:// address.": "Un service iMessage sur Internet doit avoir une adresse en https://.",
+  "Could not reach the iMessage service ({why}).": "Impossible de joindre le service iMessage ({why}).",
+  "This address does not answer like a BlueBubbles server ({why}).": "Cette adresse ne répond pas comme un serveur BlueBubbles ({why}).",
+  "iMessage is not connected.": "iMessage n'est pas connecté.",
 };
 
 export const chText = (locale: Locale | undefined, en: string, vars: Record<string, string | number> = {}) =>
   localize(locale, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 
-export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", imap: "IMAP", sms: "SMS", whatsapp: "WhatsApp" };
+export const CHANNEL_LABEL: Record<string, string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", whatsapp: "WhatsApp", imessage: "iMessage", imap: "IMAP" };

@@ -103,7 +103,7 @@ test("one owner grant reaches future personal agents with required bot ids and e
     const tools = (await api.listTools()).tools;
     assert.deepEqual(
       tools.map((t) => t.name),
-      ["list_bots", "wait_reply", "read_messages"],
+      ["list_bots", "wait_reply", "read_messages", "list_board_tasks", "list_missions"],
     );
     assert.ok(
       tools
@@ -135,7 +135,7 @@ test("an outside writer starts work through the bot API, respects an unattended 
   try {
     assert.deepEqual(
       (await api.listTools()).tools.map((t) => t.name),
-      ["list_bots", "send_message", "create_task"],
+      ["list_bots", "send_message", "create_task", "create_board_task", "pause_bot", "resume_bot"],
     );
     q.run(
       "INSERT INTO usage_caps(user_id,bot_id,period,unit,limit_value,mode,updated_at) VALUES(?,'','day','usd',0,'unattended',?)",
@@ -187,7 +187,7 @@ test("teach: skills arrive as drafts, notes as 'to check', secrets and sensitive
   const api = await connect(issue.secret);
   try {
     const names = (await api.listTools()).tools.map((t) => t.name);
-    assert.deepEqual(names, ["list_bots", "wait_reply", "read_messages", "propose_skill", "add_note"]);
+    assert.deepEqual(names, ["list_bots", "wait_reply", "read_messages", "list_board_tasks", "list_missions", "propose_skill", "add_note"]);
     const proposed = unpack(
       await api.callTool({
         name: "propose_skill",

@@ -359,3 +359,18 @@ test("L25: a floor question (money) still goes to the owner, not to the lead bot
   await until(() => !loop.isBusy(helper.id), "helper idle");
   assert.equal(requests.filter((r) => r.texts.some((t) => t.includes("[Question from "))).length, before, "the lead was not asked");
 });
+
+test("scheduled work and routine actions need reports, ordinary silent check-ins stay quiet", async () => {
+  const { needsWorkReport, threadOf } = await import("../src/agent/turn-request.js");
+  const { unfinishedReply } = await import("../src/agent/followthrough.js");
+  const needs = (props: Record<string,unknown>) => needsWorkReport(props as Parameters<typeof needsWorkReport>[0]);
+  assert.equal(needs({origin:"system", scheduledWork:true}), true);
+  assert.equal(needs({origin:"routine"}), true);
+  assert.equal(needs({origin:"system"}), false);
+  assert.equal(needs({origin:"system", scheduledWork:true,waitsUser:true}), false);
+  assert.equal(needs({origin:"user",goalId:"goal"}), false);
+  assert.equal(threadOf({kind:"resume",thread:17}),17);
+  assert.ok(unfinishedReply("Je vais relire le guide puis chercher des créateurs.",true));
+  assert.ok(!unfinishedReply("Je vais vérifier si tu me confirmes ton accord.",false));
+  assert.ok(!unfinishedReply("Fichier relu et livré.",true));
+});

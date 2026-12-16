@@ -11,7 +11,7 @@ d'ordinateurs gratuits (`server/test/public-signup-off.test.ts` le vérifie).
 Code : `server/src/publicsignup.ts` (page d'accueil, Turnstile, limites, vérification obligatoire, nettoyage des comptes
 non confirmés, première prise en main), `server/src/freecomputers.ts` (ordinateurs gratuits),
 `server/src/migrations/013-public-signup.ts`, `014-email-gate.ts`,
-`web/src/components/Landing.tsx` (sections dans `web/src/components/landing/`, DA décrite dans [DESIGN.md](DESIGN.md)), `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
+`web/src/components/Landing.tsx`, `Turnstile.tsx`, `VerifyEmail.tsx`, `Onboarding.tsx`.
 Tests : `server/test/public-signup.test.ts`, `public-signup-off.test.ts`, `google-login.test.ts`, `free-computers.test.ts`,
 et la suite d'isolation (`isolation.test.ts`, rejouée en mode hébergé : elle vérifie route par route qu'un compte non
 confirmé reçoit 403 partout sauf sur les routes permises). Captures : `docs/screenshots/ouverture-publique/`.
@@ -111,7 +111,9 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
    adresses : rien ne dit si un compte existe). Le lien (15 min, une fois, empreinte SHA-256 seulement, 3 demandes par
    adresse et 10 par IP par quart d'heure, Turnstile et adresses jetables vérifiés pour tout le monde) connecte un compte,
    ou en crée un pour une adresse nouvelle après une dernière étape (prénom + CGU en mode hébergé) — l'adresse est alors
-   vérifiée. « Créer un compte avec un mot de passe » reste là (e-mail, mot de passe, CGU, Turnstile). La double
+   vérifiée. « Créer un compte avec un mot de passe » reste là (e-mail, mot de passe, CGU, Turnstile). « Mot de passe
+   oublié ? » demande aussi Turnstile pour toutes les adresses (3 demandes par adresse et 10 par IP par quart d'heure).
+   Turnstile échoue fermé partout : jeton absent ou refusé, ou Siteverify injoignable → rien n'est envoyé. La double
    authentification s'applique partout.
 3. **Vérification obligatoire** (« compte obligatoire, sinon ça ne fonctionne pas ») : un e-mail avec un lien (une seule
    fois ; seule son empreinte SHA-256 est gardée). Tant qu'il n'est pas ouvert, le compte peut se connecter mais ne voit

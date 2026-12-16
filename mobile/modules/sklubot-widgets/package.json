@@ -1,0 +1,7 @@
+{
+  "name": "sklubot-widgets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native Android home screen widget using the same account-minimal summary as WidgetKit.",
+  "license": "MIT"
+}

@@ -786,6 +786,21 @@ export async function holdComputer(botId: string, userId: string, workspace: str
   } catch (err) { lease.release(); throw err; }
 }
 
+/** Owner PTY access: use the same allocator; never attach to a shared computer, or wake it to read old sessions. */
+export async function withPersonalTerminalComputer<T>(botId: string, userId: string, workspace: string, start: boolean, fn: (name: string) => Promise<T>): Promise<T | null> {
+  if (!config.shellEnabled || allocator.current(botId) !== botId || allocator.isShared(botId)) return null;
+  const lease = await allocator.acquire(botId, userId);
+  try {
+    if (lease.key !== botId || allocator.isShared(lease.key) || stopping.has(botId)) return null;
+    if (start) await wake(botId, userId, workspace);
+    else if (await powerOfKey(botId) !== "running") return null;
+    const m = machines.get(botId);
+    if (!m || m.userId !== userId || stopping.has(botId)) return null;
+    m.busy++;
+    try { return await fn(nameOf(botId)); } finally { m.busy--; m.lastUsedAt = now(); }
+  } finally { lease.release(); }
+}
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function x(name: string, ...args: string[]) {
   const r = await docker(["exec", name, "xdotool", ...args], { timeoutMs: 20_000 });

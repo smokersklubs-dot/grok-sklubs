@@ -14,7 +14,7 @@ export interface ResearchBrief {
   /** L87: free sources besides the web (Hacker News, Polymarket, Reddit and YouTube through Agent Reach). */
   extras?: ResearchExtra[];
   /** « Ce qui monte en ce moment » (researchstories.ts trendScore): ranked by what people do with it per day. */
-  mode?: "trending";
+  mode?: "trending" | "pages";
 }
 export interface ResearchSource {
   url: string;
@@ -39,6 +39,8 @@ export interface ResearchFinding {
   engagement?: string;
 }
 export interface ResearchSection {
+  /** Only the owner can request another pass for a question without a citation. */
+  retryPending?: true;
   question: string;
   findings: ResearchFinding[];
   read: number;
@@ -65,6 +67,16 @@ export function publicAddress(value: unknown) {
     return null;
   }
 }
+/** A scoped page read is never a search query. Only clean public HTTPS links
+ * without credentials, signed query strings or non-standard ports enter it.
+ * The reader additionally validates all resolved addresses at connection time. */
+export function pageAddress(raw: unknown) {
+  if (typeof raw !== "string" || !/^https:\/\/[^/?#@\s:]+(?:\/[^?#\s\\]*)?$/i.test(raw)) return null;
+  const href = publicAddress(raw);
+  if (!href) return null;
+  const { hostname } = new URL(href);
+  return /^[a-z0-9.-]+\.[a-z][a-z0-9-]+$/i.test(hostname) && !/\.(?:local|localhost|internal|lan)$/i.test(hostname) ? href : null;
+}
 export function briefFrom(value: Partial<ResearchBrief>) {
   const clean = (v: unknown, max: number) =>
     typeof v === "string" && v.trim().length <= max ? v.trim() : "";
@@ -78,7 +90,10 @@ export function briefFrom(value: Partial<ResearchBrief>) {
   const seeds = value.seeds ?? [];
   if (!Array.isArray(seeds) || seeds.length > 6 || seeds.some((v) => !publicAddress(v)))
     throw Error("Indique jusqu’à six adresses web valides.");
-  const discover = value.discover !== false;
+  const pages = value.mode === "pages";
+  if (pages && (!seeds.length || seeds.some(url => !pageAddress(url))))
+    throw Error("Indique de une à six pages publiques HTTPS, sans paramètres.");
+  const discover = !pages && value.discover !== false;
   const extras = Array.isArray(value.extras) ? [...new Set(value.extras.filter((x) => RESEARCH_EXTRAS.includes(x)))] : [];
   if (!seeds.length && !discover && !value.includeX && !extras.length)
     throw Error("Ajoute une source ou active la recherche web.");
@@ -90,12 +105,12 @@ export function briefFrom(value: Partial<ResearchBrief>) {
     plan,
     seeds: [...new Set(seeds.map((v) => publicAddress(v)!))],
     discover,
-    includeX: value.includeX === true,
-    model: value.model === true,
+    includeX: !pages && value.includeX === true,
+    model: !pages && value.model === true,
     locale: isLocale(value.locale) ? value.locale : "fr",
     window: value.mode === "trending" && window === "any" ? "week" : window,
-    extras: value.mode === "trending" && !extras.length && !seeds.length ? (["hn", "reddit", "youtube"] as ResearchExtra[]) : extras,
-    ...(value.mode === "trending" ? { mode: "trending" as const } : {}),
+    extras: pages ? [] : value.mode === "trending" && !extras.length && !seeds.length ? (["hn", "reddit", "youtube"] as ResearchExtra[]) : extras,
+    ...(pages ? { mode: "pages" as const } : value.mode === "trending" ? { mode: "trending" as const } : {}),
   } satisfies ResearchBrief;
 }
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();
@@ -152,6 +167,53 @@ export function extractEvidence(question: string, sources: ResearchSource[]): Re
     .slice(0, MAX_FINDINGS)
     .map((x) => x.item);
 }
+/** Exactly the same bounded source objects must feed both the model and citation checker. */
+export function synthesisSources(sources: readonly ResearchSource[]): ResearchSource[] {
+  return sources.slice(0, 12).map(s => ({ ...s, text: s.text.slice(0, 4200) }));
+}
+
+/** Distinct read pages, not search hits or independent publishers. Keep ranked order. */
+export function uniqueResearchSources(sources: readonly ResearchSource[]): ResearchSource[] {
+  const seen = new Set<string>();
+  return sources.flatMap(s => {
+    const url = publicAddress(s.url);
+    if (!url || seen.has(url)) return [];
+    seen.add(url);
+    return [{ ...s, url }];
+  });
+}
+
+/** A literal quote must not begin or end inside a longer Latin-script word or number. */
+function hasExactQuote(text: string, quote: string): boolean {
+  const hay = compact(text);
+  const word = /[\p{Script=Latin}\p{N}]/u;
+  let from = 0;
+  while (from <= hay.length) {
+    const at = hay.indexOf(quote, from);
+    if (at < 0) return false;
+    const end = at + quote.length;
+    const left = at > 0 && word.test(hay[at - 1]) && word.test(quote[0]);
+    const right = end < hay.length && word.test(hay[end]) && word.test(quote[quote.length - 1]);
+    if (!left && !right) return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+/** Conservative literal check, not semantic entailment. A claim must not introduce a numeric
+ * observation absent from its own quote. Keep decimal separators, signs and percentage marks;
+ * only normalize whitespace used in grouped digits and before a percentage mark. No guessing
+ * units, rounding or ambiguous locale conversions. Digits inside model names are not quantities.
+ */
+function numericLiterals(value: string): Set<string> {
+  const pattern = /(?<![\p{L}\p{N}])[-+−]?\p{Nd}+(?:[ \u00a0\u202f]\p{Nd}{3}(?!\p{Nd}))*(?:[.,]\p{Nd}+)*(?:[ \u00a0\u202f]*[%‰])?(?![\p{L}\p{N}.,]\p{Nd}|[\p{L}\p{N}])/gu;
+  return new Set([...value.matchAll(pattern)].map(m => m[0].replace(/[ \u00a0\u202f]/g, "").replace("−", "-")));
+}
+export function hasQuotedNumbers(claim: string, quote: string): boolean {
+  const observed = numericLiterals(quote);
+  return [...numericLiterals(claim)].every(n => observed.has(n));
+}
+
 /** Reject invented source identifiers, unattested quotations and free-standing model text. */
 export function checkedFindings(raw: string, sources: ResearchSource[]): ResearchFinding[] {
   let data: unknown;
@@ -175,11 +237,13 @@ export function checkedFindings(raw: string, sources: ResearchSource[]): Researc
       quote.split(" ").length > 25 ||
       !claim ||
       claim.length > 500 ||
-      !compact(source.text).includes(quote)
+      !hasExactQuote(source.text, quote) ||
+      !hasQuotedNumbers(claim, quote)
     )
       continue;
-    if (!items.some((i) => i.quote === quote && i.url === source.url))
-      items.push({ claim, quote, url: source.url, title: source.title });
+    const url = publicAddress(source.url)!;
+    if (!items.some((i) => i.quote === quote && (i.url === url || i.claim === claim)))
+      items.push({ claim, quote, url, title: source.title });
     if (items.length === MAX_FINDINGS) break;
   }
   return items;

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useStore } from "../store";
 import { useT, type Key } from "../i18n";
 import { SAVE_STATE } from "../lib/atelier";
 import { useAtelier, type Atelier as AtelierState } from "../lib/useAtelier";
@@ -10,8 +11,8 @@ import { StatusChip } from "./Capability";
 import { Icon } from "./Icon";
 import { BotName } from "./WorkParts";
 import { ErrorNote } from "./ui";
-import { useStore } from "../store";
 import "./Atelier.css";
+import "./OwnerOverview.css";
 
 /**
  * The Atelier of a création (refonte lot C, docs/experience/BRIEF-REALISATION.md « Atelier et créations »): Aperçu, Code
@@ -20,7 +21,6 @@ import "./Atelier.css";
  * ligne), the summary of the coming version and « Enregistrer ». A conflict (409: a newer version) shows that version
  * and the choice — keep mine as a new version on top of it, or discard; a version made by a bot while the person edits
  * comes as a banner (compare, adopt) and never replaces the draft by itself. The draft stays in this browser until saved.
- * X-Field (docs/experience/XFIELD-PAGES.md): « Éditer » opens Code, « Améliorer » the responsible agent's conversation.
  */
 export type AtelierTab = "preview" | "code" | "versions";
 const TABS: AtelierTab[] = ["preview", "code", "versions"];
@@ -44,16 +44,16 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
     setTab(to); document.getElementById(`${uid}-${to}`)?.focus();
   };
   const st = SAVE_STATE[a.state];
+  const page=a.base?.files.find(f=>f.kind==="page"&&f.pageToken);
+  const openWorkshop=()=>{if(!page?.pageToken||a.dirty||!cr.access.owner)return;const s=useStore.getState();s.selectBot(cr.botId);if(useStore.getState().selectedId===cr.botId)s.showArtifact({token:page.pageToken,title:page.name||page.path,botId:cr.botId});};
   return (
     <section className="atelier" aria-labelledby={`${uid}-title`} data-save={a.state}>
       <header className="atelier-head">
         <h2 id={`${uid}-title`} className="atelier-title"><Icon name="edit" size={17} />{t("atelier.title")}</h2>
         <StatusChip tone={st.tone} icon={st.icon}>{t(`atelier.save.${a.state}` as Key)}</StatusChip>
         <span className="atelier-head-gap" />
-        {a.state !== "readonly" && tab !== "code" && <button type="button" className="btn xf-btn-soft xf-atelier-edit" onClick={() => setTab("code")}><Icon name="edit" size={17} />{t("xf.atelier.edit")}</button>}
-        {cr.botId && <button type="button" className="btn xf-btn-soft" onClick={() => useStore.getState().selectBot(cr.botId!)}><Icon name="sparkle" size={17} />{t("xf.atelier.improve")}</button>}
         {a.state !== "readonly" && (a.changed.length > 0 || a.state === "conflict" || a.state === "saving") && (
-          <button type="button" className="btn btn-primary" disabled={!a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
+          <button type="button" className="btn btn-primary btn-small" disabled={a.pageDirty || !a.changed.length || a.state === "saving" || a.state === "conflict" || !a.base} onClick={() => void a.save()}>
             <Icon name="check" size={15} />{t(a.state === "saving" ? "common.saving" : "atelier.saveAction")}
           </button>
         )}
@@ -67,19 +67,22 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
         </div>
       )}
       <AtelierNotices a={a} onCompare={showCompare} />
-      <div className="atelier-tabs" role="tablist" aria-label={t("atelier.tabs")}>
+      <div className="owner-atelier-toolbar"><div className="atelier-tabs" role="tablist" aria-label={t("atelier.tabs")}>
         {TABS.map((k, i) => (
           <button key={k} id={`${uid}-${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`${uid}-${k}-panel`} tabIndex={tab === k ? 0 : -1}
             className={`atelier-tab${tab === k ? " is-active" : ""}`} onClick={() => setTab(k)} onKeyDown={(e) => move(e, i)}>
-            <Icon name={k === "preview" ? "eye" : k === "code" ? "terminal" : "history"} size={17} />{t(`atelier.tab.${k}` as Key)}
-            {k === "code" && a.changed.length > 0 && <span className="atelier-dot" aria-label={t("atelier.save.unsaved")} />}
+            <Icon name={k === "preview" ? "eye" : k === "code" ? "terminal" : "history"} size={15} />{t(`atelier.tab.${k}` as Key)}
+            {k === "code" && a.dirty && <span className="atelier-dot" aria-label={t("atelier.save.unsaved")} />}
             {k === "versions" && <span className="home-count">{cr.versions.length}</span>}
           </button>
         ))}
-      </div>
+      </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button><button type="button" className="btn btn-small" disabled={!page||!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button><button type="button" className="btn btn-small" onClick={()=>useStore.getState().openAppSettings("pages")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
-        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onVersions={() => setTab("versions")} />}
-        {tab === "code" && <AtelierCode cr={cr} a={a} />}
+        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
+        {/* The React draft lives inside its editor. Preserve that instance on every tab switch. */}
+        {(tab === "code" || a.pageDirty) && (
+          <div hidden={tab !== "code"}><AtelierCode cr={cr} a={a} /></div>
+        )}
         {tab === "versions" && <AtelierVersions cr={cr} a={a} shownId={versionId ?? cr.currentVersionId} onShow={onShowVersion} onChange={onChange} compare={compare} setCompare={setCompare} />}
       </div>
     </section>

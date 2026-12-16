@@ -2,8 +2,9 @@
  * Social Studio — what the browser reads from the server (server/src/social-routes.ts) and the shared pure checks
  * (server/src/social-text.ts, the same rules the server applies before approval and before publishing).
  */
-import { useCallback, useEffect, useState } from "react";
-import { api } from "../../api";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { api as nativeApi } from "../../api";
+import { useStore } from "../../store";
 import type { Capabilities, FieldSpec, NetworkId } from "../../../../server/src/social-types.js";
 import type { Issue } from "../../../../server/src/social-text.js";
 export { countChars, validatePost } from "../../../../server/src/social-text.js";
@@ -18,7 +19,7 @@ export interface NetworkInfo {
 }
 export interface Account { id: string; network: NetworkId; externalId: string; handle: string; displayName: string; scopes: string[]; meta: Record<string, string>; status: "connected" | "needs_reauth" | "revoked"; lastError: string | null; expiresAt: number | null }
 export interface Stats { scheduled: number; awaiting: number; accounts: number; needsReauth: number; publishedWeek: number; failed: number }
-export interface Overview { stats: Stats; networks: NetworkInfo[]; accounts: Account[]; telegramBots: { id: string; name: string }[]; sandbox: boolean; redirectUri: string }
+export interface Overview { remoteEnabled:boolean; agentToolsEnabled:boolean; stats: Stats; networks: NetworkInfo[]; accounts: Account[]; telegramBots: { id: string; name: string }[]; sandbox: boolean; redirectUri: string }
 export type DeliveryStatus = "draft" | "awaiting_approval" | "scheduled" | "publishing" | "published" | "failed" | "needs_check" | "cancelled";
 export interface Variant { text?: string; title?: string; options?: Record<string, string> }
 export interface Delivery {
@@ -38,7 +39,16 @@ export interface MediaRow { id: string; name: string; mime: string; kind: "image
 export interface PostInput { title?: string; text?: string; link?: string; firstComment?: string; media?: { id: string; alt: string }[]; scheduledAt?: string | null; campaignId?: string | null; accounts?: string[]; variants?: Record<string, Variant> }
 
 /** The whole studio's data: overview (networks, accounts, counts), posts and campaigns; reload after any change. */
+export const SocialAccountContext=createContext<string|null>(null);
+export function useSocialApi(){
+ const account=useContext(SocialAccountContext);
+ return useCallback(<T=unknown>(method:string,path:string,body?:unknown)=>{
+  if(!account||useStore.getState().user?.id!==account)return Promise.reject(new Error("Active account changed."));
+  return nativeApi<T>(method,path,body,undefined,account);
+ },[account]);
+}
 export function useSocialData() {
+  const api=useSocialApi();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -50,7 +60,7 @@ export function useSocialData() {
       ]);
       setOverview(o); setPosts(p.posts); setCampaigns(c.campaigns); setError(null);
     } catch (e) { setError(e); }
-  }, []);
+  }, [api]);
   useEffect(() => { void reload(); }, [reload]);
   return { overview, posts, campaigns, error, reload };
 }

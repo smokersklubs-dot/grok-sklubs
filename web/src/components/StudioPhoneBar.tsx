@@ -9,10 +9,12 @@ export interface BarAction { id: string; icon: IconName; label: string; run: () 
  * music, subtitles, format); with an item selected, what can be done to it (cut at the playhead, delete, duplicate,
  * volume, animation, edit the text), with big labelled buttons, and « ✓ » to let go of the selection.
  */
-export function StudioPhoneBar({ label, actions, onDone }: { label: string; actions: BarAction[]; onDone?: () => void }) {
-  return <nav className={"studio-phone-bar" + (onDone ? " is-context" : "")} aria-label={label}>
+export function StudioPhoneBar({ label, actions, onDone, onBack }: { label: string; actions: BarAction[]; onDone?: () => void; onBack?: () => void }) {
+  return <nav className={"studio-phone-bar" + (onDone ? " is-context" : "") + (onBack ? " is-group" : "")} aria-label={label}>
     {onDone && <button type="button" className="studio-phone-done" onClick={onDone} aria-label={tr("studio.phone.done")} title={tr("studio.phone.done")}>
       <Icon name="check" size={22} /></button>}
+    {onBack && <button type="button" className="studio-phone-back" onClick={onBack} aria-label={tr("studio.phone.back")} title={tr("studio.phone.back")}>
+      <Icon name="chevronDown" size={22} /></button>}
     <div className="studio-phone-actions">
       {actions.map(a => <button key={a.id} type="button" data-action={a.id} className={a.danger ? "is-danger" : undefined} disabled={a.disabled} onClick={a.run}>
         <Icon name={a.icon} size={22} /><span>{a.label}</span>
@@ -21,8 +23,11 @@ export function StudioPhoneBar({ label, actions, onDone }: { label: string; acti
   </nav>;
 }
 
-/** A panel that slides up over the timeline on a phone (the preview stays visible above it). */
-export function StudioSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/**
+ * A panel that slides up over the timeline on a phone (the preview stays visible above it), like the editors people
+ * know: a handle, its title, « OK » to close it, an optional row of tools (Texte, Son), then the settings.
+ */
+export function StudioSheet({ title, onClose, tools, children }: { title: string; onClose: () => void; tools?: BarAction[]; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -31,10 +36,16 @@ export function StudioSheet({ title, onClose, children }: { title: string; onClo
   }, []);
   return <div className="studio-sheet" role="dialog" aria-label={title} ref={box}
     onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+    <span className="studio-sheet-handle" aria-hidden="true" />
     <header className="studio-sheet-head">
       <h3>{title}</h3>
-      <button type="button" className="studio-tool studio-sheet-close" onClick={onClose} aria-label={tr("studio.phone.closePanel")}><Icon name="chevronDown" size={22} /></button>
+      <button type="button" className="studio-sheet-close" onClick={onClose} aria-label={tr("studio.phone.closePanel")}>{tr("studio.phone.ok")}</button>
     </header>
+    {tools && tools.length > 0 && <div className="studio-sheet-tools" role="group" aria-label={title}>
+      {tools.map(a => <button key={a.id} type="button" data-action={a.id} className={a.danger ? "is-danger" : undefined} disabled={a.disabled} onClick={a.run}>
+        <span className="studio-sheet-tool-icon"><Icon name={a.icon} size={20} /></span><span>{a.label}</span>
+      </button>)}
+    </div>}
     <div className="studio-sheet-body">{children}</div>
   </div>;
 }

@@ -1,8 +1,10 @@
+import { admitDirectPicture, pointerLock, requireDirectPicture } from "../relay-live-observation.js";
+import { lastObservation, noteObservation, observeAfterAction, screenDigest } from "./post-action-observation.js";
 import { setLive } from "../bus.js"; import { guardVault } from "../vaultaccess.js";
 import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
 import { pushLater } from "../push.js";
-import { deviceKindOf, devices, heldBack, labelOf, liveDevice, listDevices, relayRequest, type DeviceKind, type RelayResult } from "../relay.js";
+import { deviceKindOf, devices, heldBack, labelOf, liveDevice, liveFrameForBot, listDevices, relayRequest, type DeviceKind, type RelayResult } from "../relay.js";
 import { unseal } from "../auth.js";
 import { maskSecrets } from "../shared.js";
 import { audit, bots, clip, hideForAWhile, policies, randomToken, redactSecrets, rows, vault } from "../store.js";
@@ -46,7 +48,8 @@ export const controlKey = (botName: string) => `mycomputer: control: ${botName}`
 export const commandKey = (botName: string) => `mycomputer: command: ${botName}`;
 const urlKey = (botName: string) => `mycomputer: url: ${botName}`;
 
-export interface Target { id: string; name: string; label: string; kind: DeviceKind; platform: string }
+type LiveSession = NonNullable<ReturnType<typeof liveDevice>>["session"];
+export interface Target { id: string; name: string; label: string; kind: DeviceKind; platform: string; observationSession?: LiveSession }
 
 /** The device a call is about: the one named, else the bot's own choice (computershare.ts), else the only one connected. */
 export function pick(userId: string, wanted: unknown, botId?: string): { target?: Target; error?: string } {
@@ -186,6 +189,8 @@ const REFUSALS: Record<string, { model: string; user?: string; summary: string }
   offline: { model: "That computer is not connected right now (the Sklubot Relais app is closed, paused, or the computer is off). Do not retry in a loop: tell the user.", summary: "computer offline" },
   timeout: { model: "The computer did not answer in time. Check its state (look again) before doing anything else; do not repeat an action that may have gone through.", summary: "no answer in time" },
   stopped: { model: "Stopped.", summary: "stopped" },
+  voice_pending: { model: "The owner is speaking. No action was sent. Wait for the confirmed words, then recheck the screen. Do not retry this request.", summary: "waiting for voice" },
+  fresh_screenshot_required: { model: "Take a full my_screen before pointing or clicking. The previous picture is read-only. No pointer input was sent.", summary: "full screenshot required" },
   // Files (protocol 1.1): refusals decided by the relay on the computer, from the folders the user shared there.
   forbidden: { model: "The relay refused: that file or folder is not in a folder the user shared with Sklubot, or it is hidden, a system or backup folder, a file that typically holds secrets, or a program. Do not try another path to it.", summary: "refused by the computer" },
   read_only: { model: "The user shared that folder for reading only, on their computer. Do not try to write there: tell them, or save the file in your own library instead.", summary: "read-only folder" },
@@ -252,19 +257,38 @@ export async function inSession(c: ToolContext, a: Record<string, any>, need: Ne
     const s = await takeComputer(c, t, () => startSession(c, t, reason));
     if (!s.ok) return refusal(c, t, s);
   }
-  const out = await fn(t);
-  return out;
+  const admitted = liveDevice(c.user.id, t.id);
+  if (!admitted?.session || admitted.session.botId !== c.bot.id || admitted.locked || heldBack(c.bot.id, t.id) || c.signal?.aborted) return SESSION_ENDED;
+  t.observationSession = admitted.session;
+  return fn(t);
 }
+
+function currentControl(c: ToolContext, t: Target) {
+  const live = liveDevice(c.user.id, t.id);
+  if (!live?.session) return null;
+  const session = live.session;
+  return session.botId === c.bot.id && session === t.observationSession && !live.locked && !heldBack(c.bot.id, t.id) && !c.signal?.aborted ? session : null;
+}
+
+const lostControl = (): RelayResult => ({ ok: false, code: "stopped", message: "the admitted control session ended" });
 
 /** One request; a lost session is reopened only when the app's approval allows it without asking. */
 export async function act(c: ToolContext, t: Target, op: string, args: Record<string, unknown>, timeoutMs?: number): Promise<RelayResult> {
+  const observation = currentControl(c, t);
+  if (!observation) return lostControl();
+  if (pointerLock(observation) && op.startsWith("mouse.")) return { ok: false, code: "fresh_screenshot_required", message: "Take a normal my_screen before sending pointer input; the live-view picture is read-only." };
   const r = await call(c, t, op, args, timeoutMs);
   if (r.ok || r.code !== "no_session") return r;
+  const after = liveDevice(c.user.id, t.id);
+  if (!after || after.session || c.signal?.aborted || heldBack(c.bot.id, t.id) || after.locked || pointerLock(observation)) return lostControl();
   const allowed = (policies.get(c.user.id, controlKey(c.bot.name)) === "always_allow" || allBotsControl.covers(c.user.id, c.bot.name, false)) && !c.tainted;
   if (!allowed) return { ok: false, code: "session_ended", message: "" };
   const s = await takeComputer(c, t, () => startSession(c, t, "")); // handed over meanwhile: wait for it again
   if (!s.ok) return s;
-  return call(c, t, op, args, timeoutMs);
+  const renewed = liveDevice(c.user.id, t.id)?.session;
+  if (!renewed || renewed.sessionId !== s.result.sessionId || renewed.botId !== c.bot.id || pointerLock(renewed)) return lostControl();
+  t.observationSession = renewed;
+  return currentControl(c, t) ? call(c, t, op, args, timeoutMs) : lostControl();
 }
 
 const SESSION_ENDED: ToolOutput = { content: "Your control session on this computer has ended (on the computer). If you still need it, call the tool again: the user will be asked for control again.", isError: true, summary: "session ended" };
@@ -286,16 +310,24 @@ function mediaResult(c: ToolContext, name: string, m: { mime?: string; data?: st
   return { content: [{ type: "text", text: `${name} (a picture from the computer):` }, { type: "image", mediaType: String(m.mime), data }], summary: clip(name, 60) };
 }
 
-async function capture(c: ToolContext, t: Target): Promise<{ text: string; image: ImageBlock } | RelayResult> {
+async function capture(c: ToolContext, t: Target, existingOnly = false): Promise<{ text: string; image: ImageBlock } | RelayResult> {
   const live = liveDevice(c.user.id, t.id);
+  const start = currentControl(c, t);
+  if (!start) return lostControl();
+  const prior = pointerLock(start);
   // A phone screen is tall (e.g. 1080×2400): 720 pixels wide is enough to read it, and keeps the picture small.
   const maxWidth = Math.max(64, Math.min(t.kind === "phone" ? 720 : 1280, live?.screen?.width ?? 1280));
-  const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth, quality: 70 });
+  const r = await (existingOnly ? call : act)(c, t, "screen.capture", { format: "jpeg", maxWidth, quality: 70 });
   if (!r.ok) return r;
   const res = r.result as { format?: string; width?: number; height?: number; screenWidth?: number; screenHeight?: number; data?: string };
   if (typeof res.data !== "string" || !res.data) return { ok: false, code: "internal", message: "empty capture" };
   // The window in front at this screenshot: the next click or key must still find it there (relayguard.ts).
+  if (!currentControl(c, t)) return lostControl();
   if (t.kind === "computer") await noteSeen(c, c.user.id, t.id);
+  const session = currentControl(c, t);
+  if (!session || (existingOnly && session !== start)) return lostControl();
+  if (!existingOnly && !admitDirectPicture(session, session === start ? prior : undefined)) return lostControl();
+  noteObservation(session, res.data);
   const text = t.kind === "phone"
     ? `Screenshot of the phone ${t.label}: ${res.width}×${res.height} pixels (the screen itself is ${res.screenWidth}×${res.screenHeight}). Give coordinates to my_click (a tap), my_drag and my_scroll in pixels of this picture, from its top-left corner. my_windows lists the text on screen with positions.`
     : `Screenshot of ${t.label}: ${res.width}×${res.height} pixels. Use this picture’s pixels from the top left. Use my_point to show a visible control without clicking. Use my_click or my_drag only for the requested action, check the result on the next screenshot, then my_release. The named pointer is feedback from the desktop app.`;
@@ -316,10 +348,23 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** After an action: say what was done and show the screen as it is now (a failed look is not an error of the action). */
 async function done(c: ToolContext, t: Target, said: string, summary: string): Promise<ToolOutput> {
-  await pause(600);
-  const shot = await capture(c, t);
-  if ("image" in shot) return { content: [{ type: "text", text: `${said}\n${shot.text}` } as TextBlock, shot.image], summary };
-  return { content: `${said} (No new screenshot: ${shot.ok ? "" : shot.code}.)`, summary };
+  const session = t.observationSession;
+  const current = () => {
+    const live = liveDevice(c.user.id, t.id);
+    return !!session && session.botId === c.bot.id && !!live && live.session === session && !live.locked && !heldBack(c.bot.id, t.id);
+  };
+  const baseline = session && lastObservation(session);
+  const fast = process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && t.kind === "computer" && !!baseline;
+  try {
+    const result = await observeAfterAction({ current, signal: c.signal, session: session ?? undefined, fast, read: () => capture(c, t, true),
+      usable: (shot) => "image" in shot, changed: (shot) => "image" in shot && screenDigest(shot.image.data) !== baseline });
+    if (result) {
+      const shot = result.value;
+      if ("image" in shot) return { content: [{ type: "text", text: `${said}\n${result.early ? "Immediate observation (the application may still be updating; verify before a committing action). " : ""}${shot.text}` } as TextBlock, shot.image], summary };
+      return { content: `${said} (No new screenshot: ${shot.ok ? "" : shot.code}. Verify the result before further input; do not replay this action.)`, summary };
+    }
+  } catch { /* The action was acknowledged: an observation failure must never replay it. */ }
+  return { content: `${said} (Observation interrupted or unavailable. Do not retry the action; wait for authorization if stopped, then verify the state.)`, summary };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number(v));
@@ -651,14 +696,24 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
     },
   }),
   tool("my_screen", "Take a screenshot of the USER'S OWN computer or phone (through Sklubot Relais or the Sklubot Android app), to see what is on it. The first time, this asks the user for control of the device. It is their real device: act only as they asked, carefully.",
-    obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question"), window: { type: "boolean", description: "true: only the window in front (a lighter picture, to read it; not for click coordinates). Computers only." } }), {
-    activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: controlGate, detail: (a) => (typeof a.device === "string" ? a.device : undefined),
-    run: async (a, c) => inSession(c, a, "control", String(a.reason ?? ""), async (t) => {
+    obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question"), window: { type: "boolean", description: "true: only the window in front (a lighter picture, to read it; not for click coordinates). Computers only." }, live: { type: "boolean", description: "true: inspect a fresh frame from the owner’s current live view for reading only. Never use its coordinates for clicks; take normal my_screen first. Does not start a stream." } }), {
+    activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: (a, ctx) => a.live === true ? null : controlGate(a, ctx), detail: (a) => (typeof a.device === "string" ? a.device : undefined),
+    run: async (a, c) => inSession(c, a, a.live === true ? "session-only" : "control", String(a.reason ?? ""), async (t) => {
+      if (a.live === true) {
+        const session = currentControl(c, t);
+        const frame = process.env.SKLUBOT_FAST_COMPUTER_OBSERVATION === "1" && a.window !== true && session && liveFrameForBot(c.user.id, c.bot.id, t.id);
+        if (!frame || !session) return { content: "No fresh authorized desktop view available. No new capture was requested. Respect Stop and access restrictions.", isError: true };
+        requireDirectPicture(session);
+        return { content: [{ type: "text", text: "Fresh live-view picture for observation only. Pointer input is blocked until a normal my_screen succeeds." }, { type: "image", mediaType: "image/jpeg", data: frame.data }], summary: t.name };
+      }
       if (a.window === true && t.kind === "computer") { // platform item 11: one window (companion relay-core.js screen.capture window)
         const r = await act(c, t, "screen.capture", { format: "jpeg", maxWidth: 1280, quality: 70, window: true });
         if (!r.ok) return failed(c, t, r);
+        const session = currentControl(c, t);
+        if (!session) return SESSION_ENDED;
         const w = r.result as { width?: number; height?: number; data?: string; window?: string };
         if (typeof w.data !== "string" || !w.data) return failed(c, t, { ok: false, code: "internal", message: "empty capture" });
+        requireDirectPicture(session);
         return { content: [{ type: "text", text: `Picture of one window of ${t.label} (${clip(String(w.window ?? ""), 120)}): ${w.width}×${w.height} pixels. For reading only: take a full my_screen before giving coordinates to my_click.` }, { type: "image", mediaType: "image/jpeg", data: w.data }], summary: t.name };
       }
       const shot = await capture(c, t);
@@ -674,7 +729,14 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
       const shot = liveDevice(c.user.id, t.id)?.lastCapture;
       if (!shot || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.y < 0 || a.x >= shot.width || a.y >= shot.height)
         return { content: "Use my_screen and choose a point inside that picture.", isError: true };
-      const r = await act(c, t, "mouse.move", toScreen(c, t, a.x, a.y));
+      const session = currentControl(c, t);
+      if (!session) return SESSION_ENDED;
+      const stale = () => failed(c, t, { ok: false, code: "fresh_screenshot_required", message: "Full screenshot required" });
+      if (pointerLock(session)) return stale();
+      const g = await guarded(c, t, "click");
+      if (refused(g)) return g;
+      if (currentControl(c, t) !== session || liveDevice(c.user.id, t.id)?.lastCapture !== shot) return stale();
+      const r = await act(c, t, "mouse.move", { ...toScreen(c, t, a.x, a.y), ...withExpect(g) });
       if (!r.ok) return failed(c, t, r);
       return { content: `Pointed at (${a.x}, ${a.y}) on ${t.label}. No click was sent.`, summary: `${a.x}, ${a.y}` };
     }),
@@ -861,10 +923,10 @@ export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.t
     run: async (a, c) => inSession(c, a, "session-only", "", async (t) => {
       if (t.kind === "phone") return NOT_ON_PHONE("Commands");
       const r = await act(c, t, "shell.read", { jobId: clip(String(a.job ?? ""), 64) });
-      if (!r.ok) return r.code === "not_found" ? { content: "No such background command (it belongs to an earlier control session, or another bot).", isError: true } : failed(c, t, r);
-      const o = r.result as { running?: boolean; exitCode?: number | null; stdout?: string; stderr?: string; truncated?: boolean; durationMs?: number };
+      if (!r.ok) return r.code === "not_found" ? { content: "No such background command (expired, cleared, or belonging to another bot).", isError: true } : failed(c, t, r);
+      const o = r.result as { running?: boolean; exitCode?: number | null; stdout?: string; stderr?: string; truncated?: boolean; durationMs?: number; archived?: boolean; interrupted?: boolean };
       const out = [o.stdout ? `stdout:\n${clip(masked(c.user.id, String(o.stdout)).slice(-30_000), 30_000)}` : "", o.stderr ? `stderr:\n${clip(masked(c.user.id, String(o.stderr)).slice(-10_000), 10_000)}` : ""].filter(Boolean).join("\n\n") || "(no output yet)";
-      return { content: `${o.running ? "Still running" : `Finished, exit code ${o.exitCode ?? "?"}`} after ${Math.round((Number(o.durationMs) || 0) / 1000)} s${o.truncated ? " (only the last part is kept)" : ""}.\n${out}`, summary: o.running ? tr(c.user.locale, "running") : `exit ${o.exitCode ?? "?"}` };
+      return { content: `${o.interrupted ? "Interrupted on disconnect; termination requested, final exit not verified. Archived output" : o.running ? "Still running" : `Finished, exit code ${o.exitCode ?? "?"}`} after ${Math.round((Number(o.durationMs) || 0) / 1000)} s${o.truncated ? " (only the last part is kept)" : ""}.\n${out}`, summary: o.interrupted ? "interrupted" : o.running ? tr(c.user.locale, "running") : `exit ${o.exitCode ?? "?"}` };
     }),
   }),
   tool("my_command_stop", "Stop a background command (my_command with background: true) and everything it started.", obj({ job: str("The job id my_command gave"), device: DEVICE }, ["job"]), {

@@ -23,8 +23,9 @@
 #
 # Signing status: as long as the secrets below are not set (the case on 2026-11-30), the builds are produced UNSIGNED
 # and macOS ones NOT NOTARISED: SmartScreen (Windows) and Gatekeeper (macOS) warn on first run, see
-# companion/LISEZMOI.md and docs/DEPLOIEMENT.md. Without Apple credentials electron-builder skips notarisation with a
-# warning instead of failing (electron-builder 26.18.1, app-builder-lib/out/mac/MacTargetHelper.js notarizeIfProvided: "skipped macOS notarization").
+# companion/LISEZMOI.md and docs/DEPLOIEMENT.md. The pinned builder keeps its automatic notarisation mode outside PRs;
+# without a signing certificate the build is unsigned; notarisation is skipped when its Apple credentials are absent.
+# PR qualification never receives those credentials.
 # Optional secrets:
 #   macOS  : CSC_LINK (base64 .p12 "Developer ID Application"), CSC_KEY_PASSWORD,
 #            and for notarisation APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
@@ -35,6 +36,12 @@ name: Sklubot desktop
 on:
   push:
     tags: ['desktop-v*']
+  # Every change to the desktop app also runs the Linux tests (typecheck, unit, end-to-end under Xvfb) before it is
+  # merged, so a release tag no longer finds a broken build (desktop-v1.3.0 to 1.3.2 all failed there).
+  # Same-repository PRs also build and start all three unsigned packages: dependency repairs must work on
+  # Windows and macOS too. Signing credentials and GitHub releases stay outside pull-request qualification.
+  pull_request:
+    paths: ['companion/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -83,6 +90,8 @@ jobs:
 
   build:
     needs: test-linux
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -114,15 +123,15 @@ jobs:
           done
           npm run ${{ matrix.script }}
         env:
-          # Without a certificate, do not look for one in the keychain / store (unsigned build).
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          # PR builds are always unsigned; even trusted same-repository PRs receive no signing credentials.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ github.event_name != 'pull_request' && secrets.CSC_LINK != '' }}
+          CSC_LINK: ${{ github.event_name != 'pull_request' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name != 'pull_request' && secrets.APPLE_TEAM_ID || '' }}
+          WIN_CSC_LINK: ${{ github.event_name != 'pull_request' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
       # The packaged app starts on this OS (dist/win-unpacked, dist/mac-universal, dist/linux-unpacked), blocking.
       # Linux runners have no screen: xvfb-run (package xvfb, preinstalled on ubuntu-24.04 runners:
       # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) gives it a virtual one.
@@ -135,6 +144,12 @@ jobs:
           else
             node test/smoke-start.js
           fi
+      - name: Windows packaged Relay interaction
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          SKLUBOT_WINDOWS_RELAY_TEST: '1'
+        run: node --test test/windows-relay.test.js
       - uses: actions/upload-artifact@v4
         with:
           name: sklubot-desktop-${{ runner.os }}

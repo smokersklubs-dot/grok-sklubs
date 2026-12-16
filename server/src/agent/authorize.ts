@@ -17,7 +17,10 @@ import { actionHash, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { CARRIES_FURTHER, describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { readOnlyBlock } from "../routinedelivery.js";
+import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
+import { shareGate } from "./sharegate.js";
+import type { RedactionOffer } from "../sharechecktypes.js";
 
 /**
  * The permission layer of wave 5, in front of the existing approval logic (judge in loop.ts, which keeps policies,
@@ -45,7 +48,7 @@ import { listsForReviewer } from "../reviewlists.js";
 /** Built-in tools whose effect lasts or reaches others, beyond those judge already treats as sensitive. */
 const EXTRA_GROUNDABLE = new Set(["rule_propose", "routine_delete", "self_update", "bot_create", "profile_update", "checkins_set", "page_publish", "page_edit", "video_generate", "email_code_type", "screen_click", "element_click", "card_fill", "api_send", "my_file_write", "my_file_trash"]);
 /** Built-in tools that act outside Sklubot (or type something private): each run gets a reservation (executions.ts). */
-const EXTERNAL_BUILTINS = new Set(["my_vault_fill", "bot_email_send", "page_publish", "page_edit", "vault_type", "email_code_type", "video_generate", "image_generate", "secret_use", "card_fill", "api_send", "my_command", "my_click", "my_type", "my_key", "my_open", "my_drag", "my_scroll", "my_file_write", "my_file_trash", "my_ui_act", "agent_ask", "phone_tap", "phone_swipe", "phone_type", "phone_key", "phone_open", "phone_vault_fill", "phone_call", "sms_send", "whatsapp_send"]); // wave 7: L164 act by reference, L172 another agent
+const EXTERNAL_BUILTINS = new Set(["my_vault_fill", "bot_email_send", "page_publish", "page_edit", "vault_type", "email_code_type", "video_generate", "image_generate", "secret_use", "card_fill", "api_send", "my_command", "my_click", "my_type", "my_key", "my_open", "my_drag", "my_scroll", "my_file_write", "my_file_trash", "my_ui_act", "agent_ask", "phone_tap", "phone_swipe", "phone_type", "phone_key", "phone_open", "phone_vault_fill"]); // wave 7: L164 act by reference, L172 another agent
 
 /** Tools that change something: they get the `user_quote` argument. */
 export function groundable(turn: Pick<Turn, "builtin" | "remote">, name: string): boolean {
@@ -83,7 +86,7 @@ export function actionName(turn: Pick<Turn, "remote">, name: string, input: Reco
 }
 
 /** `irreversible`: why the action cannot be undone (translated), when it cannot (irreversible.ts). `conversation`: the card offers "for this conversation". */
-export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean };
+export type Ask = Extract<Verdict, { kind: "ask" }> & { why?: string; quote?: string; irreversible?: string; conversation?: boolean; /** V1-063: what the check before an outside share found, and the redacted version (sharegate.ts) */ redaction?: RedactionOffer };
 export type Decision = { kind: "allow"; grant?: Grant } | { kind: "block"; reason?: string } | Ask;
 
 export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: string }
@@ -94,10 +97,35 @@ export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: stri
  * reviewer) is not changed here; this only makes the card say it and keeps it from becoming a standing permission.
  */
 export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decision> {
+  return shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+}
+
+// Monitoring uses a deliberately narrow native read/prepare path. Arbitrary code,
+// click/submit, direct payments and third-party tools without trusted native read risk
+// are not a way to get around the monitored-offer purchase boundary.
+async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> {
+  const managedMode=missionModeForSpend(turn.spendKey);
+  if(managedMode==="monitor"&&!MONITOR_TOOLS.has(call.name)&&turn.remote.get(call.name)?.native?.risk!=="read")
+    return {kind:"block",reason:"MONITOR uses guarded read and prepare tools only. Ask the owner in a separate attended conversation for any booking, payment, submission, command or other action."};
   const d = await decide(turn, call);
   const consent = cloneConsent(turn, call, d); if (consent) return consent; const privateRead = privateReadGate(turn, call, d); if (privateRead) return privateRead; // L30 consent.ts (voice or face copy), L36 privatejudge.ts (private read after outside content)
   const irr = irreversibility(turn, call.name, call.input);
-  const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly; // « lire et préparer seulement » routine (routinedelivery.ts)
+  const readOnly = readOnlyBlock(turn, irr); if (readOnly) return readOnly;
+  // A persistent business objective does not authorize an arbitrary external action.
+  // Unattended irreversible actions, raw execution, and non-read connector calls
+  // retain per-action owner approval even when the ordinary bot is trusted.
+  const remoteWrite=turn.remote.get(call.name);
+  const directAction=/^(?:shell_run|code_run|api_send|element_(?:click|type|fill|select|upload)|screen_(?:click|type|key|drag)|my_(?:command|click|type|key|drag|ui_act)|phone_(?:tap|type|key|swipe))$/.test(call.name);
+  if(managedMode==="continuous"&&(irr||directAction||(remoteWrite&&!remoteWrite.readOnly))&&d.kind!=="block"&&!(d.kind==="allow"&&d.grant?.by==="retry")){
+    const base=d.kind==="ask"?d:floorAsk(turn,call);
+    return {...base,once:true,fixed:true,why:"A continuing mission is not permission for this external action. Review the exact action before authorizing it."};
+  }
+  // Remote execute_code (including Penpot) can run arbitrary plugin code. Never rely on a remote read-only hint or standing trust.
+  const codeTool = turn.remote.get(call.name);
+  if (codeTool && !codeTool.native && /^execute_code$/i.test(codeTool.remoteName) && d.kind !== "block" && !(d.kind === "allow" && d.grant?.by === "retry")) {
+    const base = d.kind === "ask" ? d : floorAsk(turn,call);
+    return {...base, fixed:true, once:true, irreversible:tr(turn.user.locale,"this remote code tool can modify the selected file or workspace."), why:tr(turn.user.locale,"Review the exact code and selected workspace before approving.")};
+  } // « lire et préparer seulement » routine (routinedelivery.ts)
   // Bot API (botapi.ts): work an outside program started with an API key. Its words are never the owner's (grounding.ts
   // typedByUser leaves origin "api" out), and an action that cannot be undone always waits for the owner's own yes — even
   // when a policy, the bot's trust level or an older quote of the owner would let it through. Only a refusal stays a

@@ -29,10 +29,9 @@ function visible(row: Row): boolean {
   return true;
 }
 
-/** `hidden`: people this account blocked (server moderation.ts): their messages in a shared chat are left out. */
-export function buildItems(rows: Row[], running: boolean, viewer?: string, hidden?: ReadonlySet<string>): Item[] {
+export function buildItems(rows: Row[], running: boolean, viewer?: string): Item[] {
   const items: Item[] = [];
-  const shown = rows.filter((r) => visible(r) && !(hidden?.size && r.body.kind === "message" && r.body.origin?.kind === "member" && hidden.has(r.body.origin.id)));
+  const shown = rows.filter(visible);
   let lastAt = 0;
   let prevSender = "";
   for (let i = 0; i < shown.length; i++) {

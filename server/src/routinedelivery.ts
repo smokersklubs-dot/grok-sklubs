@@ -27,12 +27,13 @@
  */
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
+import { missionConfig } from "./routine-missions.js";
 import { emit } from "./bus.js";
 import { tr } from "./i18n.js";
 import { body, fail } from "./routeinput.js";
 import { onRunEnded, routines, type RoutineRecord } from "./routines.js";
 import { routineOptions, setRoutineOptions } from "./routineoptions.js";
-import { groups, groupSinkFor } from "./channelgroups.js";
+import { groups, groupSinkFor } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js";
 import { channelStore } from "./channelstore.js";
 import { storeBytes } from "./computer.js";
 import { queueAutomationEvent } from "./outwebhooks.js";
@@ -41,16 +42,16 @@ import type { Irreversible } from "./agent/irreversible.js";
 
 q.run("CREATE TABLE IF NOT EXISTS routine_delivery (routine_id TEXT PRIMARY KEY, dest TEXT NOT NULL DEFAULT 'thread', target TEXT NOT NULL DEFAULT '', read_only INTEGER NOT NULL DEFAULT 0)");
 
-export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "group", "file", "webhook", "none"] as const;
+export const DESTINATIONS = ["thread", "chat", "telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage", "group", "file", "webhook", "none"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 export interface RoutineDelivery { dest: Destination; target: string; readOnly: boolean }
-export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
+export interface DeliveryChoices { telegram: boolean; slack: boolean; discord: boolean; matrix: boolean; signal: boolean; whatsapp: boolean; imessage: boolean; groups: { id: string; label: string }[]; webhooks: { id: string; label: string }[] }
 
 export function deliveryOf(routineId: string): RoutineDelivery {
   const r = q.get<{ dest: string; target: string; read_only: number }>("SELECT dest, target, read_only FROM routine_delivery WHERE routine_id = ?", routineId);
   const announce = routineOptions(routineId).announce;
   const dest = r && (DESTINATIONS as readonly string[]).includes(r.dest) && r.dest !== "thread" && r.dest !== "chat" ? (r.dest as Destination) : announce;
-  return { dest, target: r?.target ?? "", readOnly: !!r?.read_only };
+  return { dest, target: r?.target ?? "", readOnly: missionConfig(routineId)?.mode==="monitor" || !!r?.read_only };
 }
 
 const routineOfRun = (runId: string) => q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", runId)?.routine_id ?? null;
@@ -68,8 +69,10 @@ export function choicesFor(bot: BotRecord): DeliveryChoices {
   const discord = channelStore.info<{ ownerId?: string | null }>(bot.id, "discord");
   const matrix = channelStore.info<{ ownerId?: string | null }>(bot.id, "matrix");
   const signal = channelStore.info<{ ownerDm?: string | null }>(bot.id, "signal");
+  const whatsappInfo = channelStore.info<{ ownerJid?: string | null }>(bot.id, "whatsapp");
+  const imessageInfo = channelStore.info<{ ownerAddress?: string | null }>(bot.id, "imessage");
   return {
-    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId, matrix: !!matrix?.ownerId, signal: !!signal?.ownerDm,
+    telegram: !!bot.telegramChatId, slack: !!slack?.ownerId, discord: !!discord?.ownerId, matrix: !!matrix?.ownerId, signal: !!signal?.ownerDm, whatsapp: !!whatsappInfo?.ownerJid, imessage: !!imessageInfo?.ownerAddress,
     groups: groups.list(bot.id).filter((g) => g.status === "allowed").map((g) => ({ id: g.id, label: `${g.name || g.chatId} (${g.channel})` })),
     webhooks: q.all<{ id: string; url: string }>("SELECT id, url FROM bot_webhooks WHERE bot_id = ? AND user_id = ? AND active = 1", bot.id, bot.userId).map((w) => ({ id: w.id, label: hostOf(w.url) })),
   };
@@ -87,11 +90,11 @@ export function setDelivery(r: RoutineRecord, patch: { dest?: unknown; target?: 
   if (!dest) throw new DeliveryError(tr(locale, "Unknown destination."));
   let target = patch.target === undefined && dest === cur.dest ? cur.target : String(patch.target ?? "").trim();
   const c = choicesFor(bot);
-  if ((dest === "telegram" || dest === "slack" || dest === "discord" || dest === "matrix" || dest === "signal") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
+  if ((dest === "telegram" || dest === "slack" || dest === "discord" || dest === "matrix" || dest === "signal" || dest === "whatsapp" || dest === "imessage") && !c[dest]) throw new DeliveryError(tr(locale, "Connect and link this channel to the bot first."));
   if (dest === "group" && !c.groups.some((g) => g.id === target)) throw new DeliveryError(tr(locale, "Choose one of the groups you turned on for this bot."));
   if (dest === "webhook" && !c.webhooks.some((w) => w.id === target)) throw new DeliveryError(tr(locale, "Choose one of this bot's outgoing webhooks."));
   if (dest !== "group" && dest !== "webhook") target = "";
-  const readOnly = typeof patch.readOnly === "boolean" ? patch.readOnly : cur.readOnly;
+  const readOnly = missionConfig(r.id)?.mode === "monitor" || (typeof patch.readOnly === "boolean" ? patch.readOnly : cur.readOnly);
   // The run works in the main chat only for « chat »; every other destination keeps it in its own thread.
   setRoutineOptions(r.id, { announce: dest === "chat" ? "chat" : "thread" });
   q.run("INSERT INTO routine_delivery (routine_id, dest, target, read_only) VALUES (?, ?, ?, ?) ON CONFLICT(routine_id) DO UPDATE SET dest = excluded.dest, target = excluded.target, read_only = excluded.read_only", r.id, dest, target, readOnly ? 1 : 0);
@@ -129,11 +132,13 @@ export async function deliverResult(r: RoutineRecord, status: string, note: stri
     else if (d.dest === "discord") { const { discord } = await import("./discord.js"); if (!(await discord.toOwner(bot, text))) throw new Error("Discord"); }
     else if (d.dest === "matrix") { const { matrix } = await import("./matrix.js"); if (!(await matrix.toOwner(bot, text))) throw new Error("Matrix"); }
     else if (d.dest === "signal") { const { signal } = await import("./signal.js"); if (!(await signal.toOwner(bot, text))) throw new Error("Signal"); }
+    else if (d.dest === "whatsapp") { const { whatsapp } = await import("./whatsapp.js"); if (!(await whatsapp.toOwner(bot, text))) throw new Error("WhatsApp"); }
+    else if (d.dest === "imessage") { const { imessage } = await import("./imessage.js"); if (!(await imessage.toOwner(bot, text))) throw new Error("iMessage"); }
     else if (d.dest === "group") {
       const g = groups.byId(bot.id, d.target);
       const sink = g && g.status === "allowed" ? groupSinkFor(bot, g) : null;
       if (!sink) throw new Error("group");
-      await sink.text(text);
+      await guardGroupPost(bot, g!, text, (t) => sink.text(t), "routine"); // V1-062 (audiencecheck.ts): held for the owner when it may show private information
     } else if (d.dest === "file") {
       const day = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
       const slug = r.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "routine";
@@ -156,7 +161,7 @@ function routineOfScope(spendKey: string | undefined): string | null {
   const m = /^routine:(.+)$/.exec(spendKey ?? "");
   return m ? routineOfRun(m[1]) : null;
 }
-export const readOnlyRoutine = (routineId: string) => deliveryOf(routineId).readOnly;
+export const readOnlyRoutine = (routineId: string) => missionConfig(routineId)?.mode === "monitor" || deliveryOf(routineId).readOnly;
 
 /** The tools gate (agent/authorize.ts): an action that cannot be undone, in a « read and prepare only » routine → refused. */
 export function readOnlyBlock(turn: { spendKey?: string; user: { locale: UserRecord["locale"] } }, irr: Irreversible | null): { kind: "block"; reason: string } | null {

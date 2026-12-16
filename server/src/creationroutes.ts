@@ -12,8 +12,12 @@ import { creations, showTrajectory, trajectoryCard } from "./agent/creations.js"
 import { craftUpdate, ownerResolves, setBudget } from "./agent/creationplus.js";
 import { isInlineImage, isInlineVideo, mimeOf } from "./computer.js";
 import type { BotRecord, UserRecord } from "./store.js";
+import { registerMissionRoutes } from "./missionroutes.js";
+import { db } from "./db.js";
+import { pinnedPageToken } from "./pagehistory.js";
 
 export function registerCreationRoutes(api: Hono<any>, ownBot: (c: Context) => BotRecord) {
+  registerMissionRoutes(api); // Missions et Créations (missionroutes.ts), registered with its sibling catalogue routes.
   api.get("/bots/:id/creations", (c) => {
     const bot = ownBot(c);
     return c.json({ creations: creations.list(bot.id).map((x) => trajectoryCard(x)) });
@@ -54,7 +58,11 @@ export function registerCreationRoutes(api: Hono<any>, ownBot: (c: Context) => B
     const r = found ? creations.render(found.id, Number(c.req.param("rid"))) : null;
     const missing = () => c.json({ error: tr((c.get("user") as UserRecord).locale, "This render has no preview.") }, 404);
     if (!r) return missing();
-    if (r.kind === "page") return r.page_token && r.page_version != null ? c.redirect(`/api/pages/${encodeURIComponent(r.page_token)}/versions/${r.page_version}/view`, 302) : missing();
+    if (r.kind === "page") {
+      const token = r.page_token && r.page_version != null && pinnedPageToken(db, bot.userId, bot.id, r.path, r.page_version);
+      c.header("Cache-Control", "private, no-store");
+      return token ? c.redirect(`/api/pages/${encodeURIComponent(token)}/versions/${r.page_version}/view`, 302) : missing();
+    }
     const full = creations.copyPath(bot.id, r);
     if (!full) return missing();
     let fd: number;

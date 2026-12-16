@@ -25,7 +25,8 @@ export function StudioExportPreset({ story, editable, onChange, onCover }: {
   return <div className="studio-panel-group studio-feature">
     {editable && <StudioPresetPicker group="platform" label={tr("studio.platform.title")} value={story.platform} options={studioPlatforms}
       noneLabel={tr("studio.platform.none")} labelOf={id => tr(`studio.platform.${id}`)} onChange={pick} />}
-    {spec && <p className="studio-picker-hint">{tr("studio.platform.summary", { width: spec.width, height: spec.height })}</p>}
+    
+    
     {spec?.maxSeconds && total > spec.maxSeconds && <p className="studio-picker-hint" role="status">
       {tr("studio.platform.tooLong", { minutes: Math.round(spec.maxSeconds / 60) })}</p>}
     <div className="studio-feature-row">

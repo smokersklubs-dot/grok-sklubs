@@ -1,12 +1,13 @@
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js";
 import { engineLogin, engineModelsFor, engineStatus } from "./agent/engine.js";
-import { disconnectPersonal, personalActive, personalEnabled, verifyPersonal } from "./personalplan.js";
+import { disconnectPersonal, personalActive, personalEnabled, verifyPersonal, verifyPersonalAccount } from "./personalplan.js";
 import { startPersonalLogin, personalLoginState } from "./personalsignin.js";
 import { computerKind, screen } from "./computer.js";
 import { config } from "./config.js";
 import { engineBlock, subscriptionEnginesFor } from "./hosted.js";
 import type { Engine, EngineStatus, Locale } from "./shared.js";
 import { audit, bots, type BotRecord, type UserRecord } from "./store.js";
+import { lastSubscriptionForBot } from "./usage.js";
 
 /**
  * « Connecter mon compte ChatGPT / Claude » (onboarding, Settings → Mes comptes IA): one click to use one's own
@@ -55,7 +56,7 @@ export function connectBlock(userId: string): Why | null {
   return null;
 }
 /** The model a bot gets when it switches to the subscription: Claude Code's first configured model, Codex's "default". */
-export const defaultEngineRef = (engine: Engine) => (engine === "codex" ? "codex:default" : `claude-code:${config.claudeCodeModels[0] ?? "sonnet"}`);
+export const defaultEngineRef = (engine: Engine) => (engine === "codex" ? "codex:default" : engine === "acp" ? "acp:opencode" : `claude-code:${config.claudeCodeModels[0] ?? "sonnet"}`);
 const engineOf = (v: unknown): Engine => (v === "codex" ? "codex" : "claude-code");
 
 export function registerSubscriptionConnectRoutes(api: Hono<any>) {
@@ -69,6 +70,13 @@ export function registerSubscriptionConnectRoutes(api: Hono<any>) {
     return own && own.kind === "agent" ? own : null;
   };
 
+  // Database-only, owner-only historical observation. Never wakes a desktop or probes a provider.
+  api.get("/connect-subscription/last-usage", (c) => {
+    const u = user(c), id = c.req.query("bot"), engine = c.req.query("engine");
+    if (!id || !bots.owned(u.id,id)) return err(c,404,"That bot does not exist.");
+    if (engine !== "claude-code" && engine !== "codex") return c.json({usage:null});
+    return c.json({usage:lastSubscriptionForBot(u.id,id,engine)});
+  });
   api.get("/connect-subscription", (c) => {
     const u = user(c);
     const why = connectBlock(u.id);
@@ -102,12 +110,12 @@ export function registerSubscriptionConnectRoutes(api: Hono<any>) {
     try {
       if (engine === "codex" && personalEnabled(u.id) && (c.req.query("personal") === "1" || personalActive(u.id))) {
         if (personalLoginState(u.id)?.error && c.req.query("poll") === "1") return err(c, 409, "The personal authorization expired or was declined. Try again.");
-        const signedIn = await verifyPersonal(u.id);
-        return c.json({ signedIn, account: signedIn ? "ChatGPT" : null, personal: true });
+        const { signedIn, activeAccount } = await verifyPersonalAccount(u.id);
+        return c.json({ signedIn, account: signedIn ? "ChatGPT" : null, activeAccount, personal: true });
       }
-      if (c.req.query("passive") === "1" && !screen.isOpen(bot.id)) return c.json({ signedIn: null, account: null });
+      if (c.req.query("passive") === "1" && !screen.isOpen(bot.id)) return c.json({ signedIn: null, account: null, activeAccount: null });
       const s = (await deps.status(bot, engine)).find((x) => x.engine === engine);
-      return c.json({ signedIn: s?.signedIn ?? null, account: s?.account ?? null });
+      return c.json({ signedIn: s?.signedIn ?? null, account: s?.account ?? null, activeAccount: s?.signedIn ? s.activeAccount ?? null : null });
     } catch { return err(c, 502, "Could not verify the subscription. Try again."); }
   });
   api.post("/connect-subscription/use", async (c) => {

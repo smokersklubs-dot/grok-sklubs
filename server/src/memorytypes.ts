@@ -22,6 +22,8 @@ export interface PromptView {
   /** L88: the shared « Fiche sur moi » (Settings → Profile) is in the instructions; « Ne rien retenir » is on for this bot. */
   profileShared: boolean;
   noLearn: boolean;
+  /** V1-081: the account's automatic learning (Settings → Memory, `autoCapture`) is on; with noLearn, the composer's « mémoire » indicator. */
+  autoLearn: boolean;
 }
 
 /** L80/L138 « Voir le résumé »: the latest summary of this conversation. */

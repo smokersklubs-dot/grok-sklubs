@@ -6,7 +6,8 @@
  * (future posts on that account are cancelled; the token is revoked at the network where its API allows it).
  */
 import { useState } from "react";
-import { api, errText } from "../../api";
+import { errText } from "../../api";
+import { useSocialApi } from "./socialApi";
 import { useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo } from "./SocialBits";
@@ -14,6 +15,7 @@ import { GUIDE_URL, type Account, type NetworkInfo, type Overview } from "./soci
 
 function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; onDone: (notice: string) => void }) {
   const t = useT();
+  const api=useSocialApi();
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -81,9 +83,11 @@ function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; on
 
 export function SocialAccounts({ overview, onChanged }: { overview: Overview; onChanged: (notice: string) => void }) {
   const t = useT();
+  const api=useSocialApi();
   const [open, setOpen] = useState<string>("");
   const [error, setError] = useState("");
   const disconnect = async (a: Account) => {
+    if(!overview.remoteEnabled)return;
     if (!window.confirm(t("social.confirm.disconnect", { handle: a.handle }))) return;
     try { const r = await api<{ cancelled: number }>("DELETE", `/social/accounts/${a.id}`); onChanged(t("social.notice.disconnected", { n: r.cancelled })); } catch (e) { setError(errText(e)); }
   };
@@ -111,13 +115,13 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
                   <span className="sx-acct-handle">{a.handle}</span>
                   {a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
                   <span className="sx-scopes">{a.scopes.slice(0, 4).map((s) => <code key={s}>{s}</code>)}</span>
-                  <button type="button" className="btn btn-small btn-ghost" onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
+                  <button type="button" className="btn btn-small btn-ghost" disabled={!overview.remoteEnabled} onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
                 </div>
               ))}
-              <button type="button" className="btn btn-small sx-net-toggle" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
+              <button type="button" className="btn btn-small sx-net-toggle" disabled={!overview.remoteEnabled} aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>
                 {accts.length ? t("social.account.add") : ready ? t("social.account.connect") : t("social.account.configure")}<Icon name="chevronDown" size={14} />
               </button>
-              {open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
+              {overview.remoteEnabled && open === n.id && <Setup n={n} overview={overview} onDone={(notice) => { onChanged(notice); }} />}
             </li>
           );
         })}

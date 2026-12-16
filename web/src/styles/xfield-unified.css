@@ -1,0 +1,63 @@
+/* Reconciled original Higgsfield assets. No changes to native routes, models, or semantic status colours. */
+:root {
+  --xfield-art: url("/xfield/xfield-light-1200.webp");
+  --xfield-direction: to right;
+  --xfield-position: right center;
+}
+:root[data-theme="dark"] { --xfield-art: url("/xfield/xfield-dark-1200.webp"); }
+:root[dir="rtl"] { --xfield-direction: to left; --xfield-position: left center; }
+:root .main > .tasks-head,
+:root .main > .chat-head,
+:root .wb-modal > .modal-head,
+:root .ic-modal > .modal-head,
+:root .xfield-video-modal > .modal-head,
+:root .artifact-dock > .dock-head,
+:root .app-settings-main {
+  background-image: linear-gradient(var(--xfield-direction), var(--surface) 0%, transparent 36%), var(--xfield-art);
+  background-repeat: no-repeat;
+  background-size: min(42%, 460px) 100%;
+  background-position: var(--xfield-position);
+}
+:root .app-settings-main { background-size: min(42%,460px) 140px; background-position-y: top; }
+:root .main > .tasks-head h1,
+:root .unified-studio .us-head h2,
+:root .xfield-video-modal > .modal-head h2 { font-family: var(--font-display); }
+:root .main.wf-studio > .wf-xfield {
+  background-image: linear-gradient(var(--xfield-direction), var(--bg) 0%, transparent 36%), var(--xfield-art);
+  background-repeat: no-repeat;
+  background-size: min(65%,800px) 100%;
+  background-position: var(--xfield-position);
+  height: min(250px,30vh);
+  opacity: .65;
+}
+:root .unified-studio .us-head {
+  background-image: linear-gradient(var(--xfield-direction), var(--surface) 0%, transparent 36%), var(--xfield-art);
+  background-repeat: no-repeat;
+  background-size: min(42%,460px) 100%;
+  background-position: var(--xfield-position);
+}
+:root .unified-studio .us-entry { border-radius: var(--r-lg); box-shadow: var(--e-1); }
+:root .unified-studio .us-icon img { object-fit: contain; }
+:root .wf-runtime-links { margin-block-end: var(--sp-6); }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  :root .us-entry:not(:disabled) { transition: transform .15s ease, box-shadow .15s ease; }
+  :root .us-entry:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--e-2); }
+}
+@media (max-width:720px),(forced-colors:active),(prefers-contrast:more) {
+  :root .main > :is(.tasks-head,.chat-head), :root .wb-modal > .modal-head,
+  :root .ic-modal > .modal-head, :root .xfield-video-modal > .modal-head,
+  :root .artifact-dock > .dock-head, :root .app-settings-main,
+  :root .main.wf-studio > .wf-xfield, :root .unified-studio .us-head { background-image: none; }
+}
+@media (forced-colors:active) { :root .unified-studio .us-entry { box-shadow: none; } }
+
+/* Seven destinations mapped onto existing FIN03 native views; the original conversations list stays separate. */
+.fin-dest-nav { flex:0 1 auto; min-height:0; max-height: min(58vh, 500px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.fin-dest-nav .nav-row-label { min-width:0; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fin-dest-secondary { border-block-start:1px solid var(--border); margin-block-start:5px; padding-block-start:5px; }
+.fin-dest-row.is-active { font-weight:650; }
+.fin-dest-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); align-items:center; margin-block-end:var(--sp-6); }
+.fin-dest-actions .btn { display:inline-flex; align-items:center; gap:var(--sp-2); }
+.fin-resource-view .fin-resource-card { border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); min-width:0; }
+@media (max-width:720px) { .fin-dest-nav { max-height: min(55dvh, 500px); } .fin-resource-view .fin-resource-card { padding:var(--sp-5); } }
+@media (forced-colors:active) { .fin-resource-view .fin-resource-card { box-shadow:none; } }

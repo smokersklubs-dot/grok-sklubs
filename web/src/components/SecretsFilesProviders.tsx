@@ -332,7 +332,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
       {editing ? (
-        <ProviderForm start={editing} preset={editing.preset ? state.presets[editing.preset] : undefined} onDone={done} onCancel={() => setEditing(null)} />
+        <ProviderForm key={editing.id ?? `new:${editing.preset}`} start={editing} preset={editing.preset ? state.presets[editing.preset] : undefined} onDone={done} onCancel={() => setEditing(null)} />
       ) : (
         <div className="provider-actions">
           {!orOpen && !state.providers.some((p) => p.preset === "openrouter") && (
@@ -348,7 +348,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
           </button>
         </div>
       )}
-      {!editing && <PresetTiles presets={state.presets} taken={new Set(listed.map((p) => p.preset ?? ""))} onPick={(p) => setEditing({ id: null, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: false, models: p.models.length ? p.models : p.modelIds?.length ? [{ ...blankModel(), id: p.modelIds[0] }] : [blankModel()], images: p.images, preset: p.preset })} />}
+      {!editing && <PresetTiles presets={state.presets} taken={new Set(listed.map((p) => p.preset ?? ""))} onPick={(p) => setEditing({ id: null, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: false, models: p.models.length ? p.models : [blankModel()], images: p.images, preset: p.preset })} />}
     </>
   );
 }

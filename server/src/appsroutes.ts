@@ -14,7 +14,7 @@
  */
 import type { Context, Hono } from "hono";
 import type { AppAgent, AppCatalogEntry, AppEntry, AppLogLine, AppScope, AppsView } from "./apptypes.js";
-import { appCapability, telephonyCapability, toolCapability, type Capability } from "./clientshared/capabilities.js";
+import { appCapability, toolCapability, type Capability } from "./clientshared/capabilities.js";
 import { CATALOG } from "./catalog.js";
 import { groups } from "./channelgroups.js";
 import { connectorAllowedFor } from "./connectorbots.js";
@@ -26,10 +26,9 @@ import { imap } from "./imapwatch.js";
 import { accounts as nativeAccounts, labelKey } from "./native/accounts.js";
 import { appsFor } from "./native/vendors.js";
 import { slack } from "./slack.js";
+import { whatsapp } from "./whatsapp.js";
+import { imessage } from "./imessage.js";
 import { bots, users, type BotRecord, type UserRecord } from "./store.js";
-import { phoneLog, phoneNumbers } from "./telephony/phonestore.js";
-import { twilioView } from "./telephony/twilio.js";
-import { whatsappView } from "./telephony/whatsapp.js";
 
 type Env = { Variables: { user: UserRecord } };
 const LOG_LINES = 30;
@@ -46,7 +45,7 @@ function journalFor(userId: string, prefixes: string[], names: Map<string, strin
 
 const agentsOf = (userId: string) => bots.list(userId).filter((b) => b.kind === "agent" && !b.hidden);
 const appsOn = (b: BotRecord) => !(b.disabledTools ?? []).includes("apps");
-const originOf = (url: string) => { try { return new URL(url).origin; } catch { return ""; } };
+const originOf = (url: string) => { try { const u = new URL(url); return u.origin + u.pathname.replace(/\/+$/, ""); } catch { return ""; } };
 const hostOf = (url: string) => { try { return new URL(url).host; } catch { return null; } };
 const safe = <T>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 
@@ -57,47 +56,35 @@ export function appsOf(user: Pick<UserRecord, "id" | "name" | "locale">, withLog
   const names = new Map(bots.list(user.id, true).map((b) => [b.id, b.name]));
   const out: AppEntry[] = [];
   const created = new Map(q.all<{ id: string; created_at: number }>("SELECT id, created_at FROM connectors WHERE user_id = ?", user.id).map((r) => [r.id, r.created_at]));
-  for (const c of safe(() => connectors.list(user.id), [])) {
+  const ownConnectors = connectors.list(user.id);
+  for (const c of ownConnectors) {
     const catalog = CATALOG.find((a) => originOf(a.url) && originOf(a.url) === originOf(c.url));
     const scopes: AppScope[] = c.tools.map((t) => ({ name: t.name, readOnly: t.readOnly }));
     const agentRows: AppAgent[] = agents.map((b) => ({ botId: b.id, name: b.name, allowed: appsOn(b) && connectorAllowedFor(c.id, b.id), detail: null }));
     out.push({
       id: c.id, kind: "tool", name: c.name, app: catalog?.id ?? null, capability: toolCapability(c),
       accounts: [{ label: c.name, identity: hostOf(c.url), connectedBy: owner, connectedAt: created.get(c.id) ?? null, status: c.status }],
-      scopes, agents: agentRows, log: withLog(c.id) ? journalFor(user.id, [`app_${slug(c.name)}__`], names) : [],
+      scopes, agents: agentRows, log: withLog(c.id) ? (ownConnectors.filter(x => slug(x.name) === slug(c.name)).length === 1 ? safe(() => journalFor(user.id, [`app_${slug(c.name)}__`], names), null) : null) : [],
     });
   }
-  const apps = appsFor(user.locale);
-  for (const a of safe(() => nativeAccounts.list(user.id), [])) {
-    const app = apps.find((x) => x.id === a.app);
+  for (const a of nativeAccounts.list(user.id)) {
     out.push({
       id: a.id, kind: "account", name: a.name, app: a.app, capability: appCapability({ id: a.id, name: a.name, status: a.status, app: a.app }),
       accounts: [{ label: a.label || a.name, identity: a.identity, connectedBy: owner, connectedAt: a.createdAt, status: a.status }],
-      scopes: (app?.scopes ?? []).map((s) => ({ name: s, readOnly: null })),
+      // OAuth catalogue requests do not prove which scopes were granted by the provider.
+      scopes: [],
       agents: agents.map((b) => ({ botId: b.id, name: b.name, allowed: appsOn(b), detail: null })),
       log: withLog(a.id) ? journalFor(user.id, [`${a.app}_${labelKey(a.label) || "main"}__`.replace(/[^a-zA-Z0-9_-]/g, "_")], names) : [],
     });
   }
-  // Telephony: the Twilio and WhatsApp accounts, the numbers and the agents they are given to, the phone log.
-  const tw = safe(() => twilioView(user.id), null), wa = safe(() => whatsappView(user.id), null), nums = safe(() => phoneNumbers.list(user.id), []);
-  if (tw?.connected || wa?.connected || nums.length) {
-    const accounts = [
-      ...(tw?.connected ? [{ label: "Twilio", identity: tw.accountSid ? `…${tw.accountSid.slice(-4)}` : null, connectedBy: owner, connectedAt: null, status: "ready" as const }] : []),
-      ...(wa?.connected ? [{ label: "WhatsApp", identity: wa.displayNumber || null, connectedBy: owner, connectedAt: null, status: "ready" as const }] : []),
-    ];
-    out.push({
-      id: "telephony", kind: "telephony", name: "Telephony", app: "telephony",
-      capability: telephonyCapability({ ok: true, value: { twilio: { connected: !!tw?.connected }, numbers: nums, whatsapp: { connected: !!wa?.connected } } }),
-      accounts, scopes: nums.map((n) => ({ name: n.number, readOnly: null, detail: [n.voice ? "voice" : "", n.sms ? "sms" : ""].filter(Boolean).join(",") })),
-      agents: agents.map((b) => { const n = nums.find((x) => x.botId === b.id); return { botId: b.id, name: b.name, allowed: !!n || wa?.botId === b.id, detail: n?.number ?? (wa?.botId === b.id ? wa.displayNumber : null) }; }),
-      log: withLog("telephony") ? safe(() => phoneLog.list(user.id, LOG_LINES), []).map((l) => ({ at: l.createdAt, botId: l.botId, botName: l.botId ? names.get(l.botId) ?? "—" : "—", code: `${l.channel}.${l.direction}`, what: l.peer, status: l.status })) : [],
-    });
-  }
+  // FIN03 has no Twilio account engine. WhatsApp and iMessage are bot channels below (whatsapp.ts, imessage.ts), never invented accounts.
   // The agents' own channels: one page per kind of channel, the agents connected to it and where they answer.
   const channels: { id: string; name: string; on: (b: BotRecord) => { identity: string | null; ok: boolean } | null; service: string }[] = [
     { id: "channel-telegram", name: "Telegram", service: "telegram", on: (b) => (b.telegram ? { identity: `@${b.telegram}`, ok: true } : null) },
     { id: "channel-slack", name: "Slack", service: "slack", on: (b) => { const s = safe(() => slack.status(b), null); return s?.connected ? { identity: s.team, ok: true } : null; } },
     { id: "channel-discord", name: "Discord", service: "discord", on: (b) => { const s = safe(() => discord.status(b), null); return s?.connected ? { identity: s.botUser, ok: s.online } : null; } },
+    { id: "channel-whatsapp", name: "WhatsApp", service: "whatsapp", on: (b) => { const s = safe(() => whatsapp.status(b), null); return s?.connected ? { identity: s.number, ok: s.online } : null; } },
+    { id: "channel-imessage", name: "iMessage", service: "imessage", on: (b) => { const s = safe(() => imessage.status(b), null); return s?.connected ? { identity: s.service, ok: s.online } : null; } },
     { id: "channel-email", name: "E-mail", service: "email", on: (b) => { const s = safe(() => imap.status(b), null); return s?.connected ? { identity: s.username, ok: true } : null; } },
   ];
   for (const ch of channels) {
@@ -146,7 +133,7 @@ export function catalogOf(user: Pick<UserRecord, "id" | "locale">, connected: Ap
     out.push({ id, kind: "channel", name, category: "channel", description: "", capability: { id: `channel:${id.slice(8)}`, state: "needs_setup", reason: "channelNoAgent", action: { kind: "agentSettings", tab: id === "channel-telegram" ? "telegram" : "channels" }, params: { name } } });
   }
   if (!connected.some((a) => a.kind === "telephony")) {
-    out.push({ id: "telephony", kind: "telephony", name: "Telephony", category: "telephony", description: "", capability: { id: "telephony", state: "needs_setup", reason: "telephonyNotConnected", action: { kind: "settings", section: "telephony" } } });
+    out.push({ id: "telephony", kind: "telephony", name: "Telephony", category: "telephony", description: "", capability: { id: "telephony", state: "not_delivered", reason: "optNotDelivered", action: null } });
   }
   return out;
 }

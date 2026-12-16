@@ -3,6 +3,7 @@ import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { ErrorNote } from "./ui";
 import "./BotCare.css";
+import { MissionWorkspace } from "./MissionWorkspace";
 
 /**
  * L161, Settings → Team (server botcare.ts, botcarework.ts):
@@ -12,7 +13,7 @@ import "./BotCare.css";
  *   MissingCapabilities   « Capacités manquantes » noted by the bots (capability_gap)
  */
 export function TeamCare() {
-  return (<><GlobalInstructions /><SharedRoles /><ShortcutsToReview /><MissingCapabilities /></>);
+  return (<><MissionWorkspace /><GlobalInstructions /><SharedRoles /><ShortcutsToReview /><MissingCapabilities /></>);
 }
 
 export function GlobalInstructions() {

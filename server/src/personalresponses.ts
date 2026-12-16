@@ -1,7 +1,8 @@
 import type { Context } from "hono";
 import { engineTokenValid } from "./agent/engine.js";
 import { bots } from "./store.js";
-import { personalAccess, personalActive, personalModels, resource } from "./personalplan.js";
+import { personalGrant, personalActive, personalModels, resource } from "./personalplan.js";
+import { noteAccountSubscription } from "./usage.js";
 import { MAX_VISION_INPUT, readVisionRequest, visionPayload } from "./visionpayload.js";
 
 let preparing = 0;
@@ -51,12 +52,13 @@ export async function personalResponses(c: Context) {
     if (err instanceof RangeError) return c.json({ error: { message: `Image batch exceeds ${MAX_VISION_INPUT / (1024 * 1024)} MiB. Send fewer images at once.` } }, 413);
     return c.json({ error: { message: "Could not read the model request or one of its images." } }, 400);
   } finally { preparing--; }
-  let access: string;
-  try { access = await personalAccess(bot.userId); }
+  let grant: Awaited<ReturnType<typeof personalGrant>>;
+  try { grant = await personalGrant(bot.userId); }
   catch { return c.json({ error: { message: "ChatGPT login required." } }, 401); }
+  const observedAt = Date.now(); // order by the grant used to start the request, not the response arrival
   try {
     const upstream = await fetch(resource + "/responses", { method: "POST", redirect: "error",
-      headers: { "content-type": "application/json", authorization: "Bearer " + access, accept: "text/event-stream",
+      headers: { "content-type": "application/json", authorization: "Bearer " + grant.access, accept: "text/event-stream",
         originator: "Sklubot", "user-agent": "Sklubot/0.1.0" },
       body: payload, signal: c.req.raw.signal });
     if (!upstream.ok) {
@@ -66,6 +68,8 @@ export async function personalResponses(c: Context) {
       return new Response(JSON.stringify({ error: { message } }), { status: upstream.status, headers: { "content-type": "application/json",
         ...(upstream.headers.has("retry-after") ? { "retry-after": upstream.headers.get("retry-after")! } : {}) } });
     }
+    // Accepted upstream request, not a reported quota or completed generation.
+    noteAccountSubscription(bot.userId,bot.id,{engine:"codex",fiveHour:null,sevenDay:null,resetsAt:null,at:observedAt},grant.identity);
     return new Response(upstream.body, { status: upstream.status, headers: {
       "content-type": upstream.headers.get("content-type") ?? "application/json", "cache-control": "no-store",
       ...(upstream.headers.has("retry-after") ? { "retry-after": upstream.headers.get("retry-after")! } : {}),

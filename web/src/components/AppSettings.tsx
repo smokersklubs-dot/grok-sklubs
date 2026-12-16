@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
+import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
-import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
+import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
 import { api, ApiError, enc, errText } from "../api";
 import { LOCALES, tn, useT, type Key } from "../i18n";
 import { useStore, type AppSection, type Theme } from "../store";
@@ -20,7 +20,8 @@ import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
-import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice"; import { TelephonySection } from "./TelephonySettings";
+import { NightShiftSection } from "./NightShiftSettings"; // night shift editor (extracted: size ratchet)
+import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
 import { GrokImportButton } from "./GrokImport";
@@ -30,9 +31,10 @@ import { TwoFactorSettings } from "./TwoFactor";
 import { AdminSection, SubscriptionSection } from "./Hosted";
 import { BackupSettings } from "./BackupSettings";
 import { SurveillanceSettingsSection } from "./SurveillanceView";
-import { TeamAskPolicy } from "./TeamAskPolicy"; import { NightShift } from "./NightShift";
+import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
+import { EvaluationCenter } from "./EvaluationCenter";
 import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
@@ -418,8 +420,9 @@ function PermissionsSection() {
 
 /* ---------- Connectors ---------- */
 
-function ConnectorsSection() {
+export function ConnectorsSection() {
   const connectors = useStore((s) => s.connectors);
+  const connectorsError = useStore((s) => s.connectorsError);
   const native = useNative();
   const { loadConnectors, closeAppSettings, openModal } = useStore.getState();
   const t = useT();
@@ -436,11 +439,11 @@ function ConnectorsSection() {
       <div className="action-row">
         <div>
           <p className="action-title">{connectors ? tn("count.app", connectors.length + (native?.accounts.length ?? 0)) : t("settings.section.connectors")}</p>
-          <p className="muted small">{t("apps.hint")}</p>
         </div>
         <button type="button" className="btn btn-small" onClick={manage}>{t("apps.manage")}</button>
       </div>
-      {!connectors && <Loading />}
+      {connectorsError && <div className="fin-dest-actions"><ErrorNote>{connectorsError}</ErrorNote><button type="button" className="btn btn-small" onClick={()=>void loadConnectors()}>{t("common.tryAgain")}</button></div>}
+      {!connectors && !connectorsError && <Loading />}
       {native && native.accounts.length > 0 && (
         <ul className="list">
           {native.accounts.map((a) => (
@@ -479,10 +482,13 @@ function ConnectorsSection() {
 /* ---------- Usage ---------- */
 
 /** Share used of each subscription's 5-hour and 7-day windows, as last reported by the provider's tool. */
-function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
+function SubscriptionUsageBlock({ subs, accounts = [] }: { subs: SubscriptionUsage[]; accounts?: NonNullable<UsageSummary["subscriptionAccounts"]> }) {
   const t = useT();
+  // Legacy token totals remain available; never repeat an account-attributed gauge as a second subscription.
+  const attributed = new Set(accounts.map(a => a.engine));
+  const entries = [...accounts, ...subs.map(s => ({...s,accountId:null,plan:null,source:null, ...(attributed.has(s.engine) ? {fiveHour:null,sevenDay:null,resetsAt:null} : {})}))];
   const meter = (label: string, value: number | null) => {
-    const percent = value === null ? null : Math.max(0, Math.min(100, Math.round(value * 100)));
+    const percent = value === null ? null : Math.max(0, Math.round(value * 100));
     return (
       <div className="meter-box">
         <div className="meter-head">
@@ -490,7 +496,7 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
           <span className={percent === null ? "muted small" : ""}>{percent === null ? t("usage.notReported") : `${percent} %`}</span>
         </div>
         {percent !== null && (
-          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={label}><span style={{ width: `${percent}%` }} /></div>
+          <div className={`meter ${percent >= 90 ? "is-over" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,percent)} aria-valuetext={percent+" %"} aria-label={label}><span style={{ width: `${Math.min(100,percent)}%` }} /></div>
         )}
       </div>
     );
@@ -500,12 +506,15 @@ function SubscriptionUsageBlock({ subs }: { subs: SubscriptionUsage[] }) {
       <h3 className="pane-heading">{t("usage.subscriptions")}</h3>
       <p className="muted small">{t("usage.subIntro")}</p>
       <div className="sub-usage">
-        {subs.map((s) => (
-          <div key={s.engine} className="sub-usage-card">
+        {entries.map((s) => (
+          <div key={s.engine + ":" + (s.accountId ?? "legacy")} className="sub-usage-card">
             <div className="sub-usage-head">
               <span className="choice-title">{ENGINE_BRAND[s.engine]} <span className="muted small">· {ENGINE_TOOL[s.engine]}</span></span>
               {s.at > 0 && <span className="muted small">{t("usage.subAt", { when: relTime(s.at) })}</span>}
             </div>
+            <p className="field-hint">{s.accountId
+              ? t("usage.subAttributed") + " · #" + s.accountId.slice(0,8) + (s.plan ? " · " + s.plan : "")
+              : t("usage.subLegacy")}</p>
             {(s.turns ?? 0) > 0 && <p className="field-hint">{t("usage.subTokens", { turns: compactNumber(s.turns ?? 0), input: compactNumber(s.inputTokens ?? 0), output: compactNumber(s.outputTokens ?? 0) })}</p>}
             {meter(t("usage.fiveHour"), s.fiveHour)}
             {meter(t("usage.sevenDay"), s.sevenDay)}
@@ -571,6 +580,7 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
+      <EvaluationCenter />
       <ErrorNote>{error}</ErrorNote>
       {!usage && !error && <Loading />}
       {usage && (
@@ -607,9 +617,9 @@ function UsageSection() {
               <span>{t("usage.unknownCost", { tokens: compactNumber(usage.totals.unknownTokens), models: (usage.unknownModels ?? []).join(", "), estimate: money(usage.totals.estimatedUsd) })}</span>
             </div>
           )}
-          <UsageChart /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
+          <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
           <UsageCapsBlock /><ComputerHoursBlock />
-          {(usage.subscriptions ?? []).length > 0 && <SubscriptionUsageBlock subs={usage.subscriptions} />}
+          {((usage.subscriptions ?? []).length > 0 || (usage.subscriptionAccounts ?? []).length > 0) && <SubscriptionUsageBlock subs={usage.subscriptions ?? []} accounts={usage.subscriptionAccounts} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
           {usage.byBot.length === 0 ? (
             <p className="muted small">{t("usage.none")}</p>
@@ -761,6 +771,7 @@ function CheckinsSection() {
               <button type="button" className="link" onClick={() => setTz(Intl.DateTimeFormat().resolvedOptions().timeZone)}>{t("checkins.tzDevice")}</button>
             </p>
           </div>
+          <NightShiftSection />
           <div className="row-gap">
             <button
               type="button"
@@ -785,7 +796,6 @@ function CheckinsSection() {
           </div>
         </>
       )}
-      <NightShift />{/* « Mode nuit » and « Résumé de 7 h » (NightShift.tsx, server nightshift.ts) */}
     </>
   );
 }
@@ -1188,6 +1198,7 @@ function DeleteAccount() {
 function AccountSection() {
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState<boolean>();
   const t = useT();
   if (!user) return null;
   return (
@@ -1206,8 +1217,8 @@ function AccountSection() {
 
       <h3 className="pane-heading">{t("account.passwordHeading")}</h3>
       <GoogleAccountBlock><PasswordForm /></GoogleAccountBlock>
-      <AccountEmailBlock />
-      <TwoFactorSettings />
+      <AccountEmailBlock twoFactorEnabled={twoFactorEnabled} />
+      <TwoFactorSettings onChanged={setTwoFactorEnabled} />
       <GoogleLoginSettings />
       <ServerMailSettings /><ServerUpdateSettings />{/* platform item 8 (ServerUpdate.tsx) */}
       <BackupSettings />
@@ -1238,11 +1249,37 @@ export function AppSettings({ section }: { section: AppSection }) {
   const t = useT();
   const hosted = useStore((s) => s.hosted);
   const sentinel = useStore((s) => s.sentinel);
+  const [query, setQuery] = useState("");
   useEscape(closeAppSettings, !blocked);
   useDialogFocus(root);
+  // Pixel Close V1 (mockups-higgsfield/12-reglages.png): on a computer, the dialog is laid out beside the app's sidebar,
+  // which stays visible like the dialog's backdrop. It stays a modal dialog (role, aria-modal, focus kept inside: Escape
+  // closes it); a click in the sidebar closes it, like a click outside a dialog, then does what it says. Phone: full screen.
+  const docked = useMedia("(min-width: 721px)");
+  useEffect(() => {
+    if (!docked) return;
+    const panel = root.current;
+    const side = document.querySelector<HTMLElement>(".shell > .sidebar");
+    if (!panel || !side) return;
+    const place = () => panel.style.setProperty("--settings-left", Math.round(side.getBoundingClientRect().right) + "px");
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(side);
+    // Native listener on the sidebar: it runs before React's own handlers (attached at the root), so the sidebar's
+    // action (open a conversation, a page, or Réglages itself again) comes after Réglages has closed.
+    const leave = (e: MouseEvent) => { if ((e.target as Element | null)?.closest("button, a")) closeAppSettings(); };
+    side.addEventListener("click", leave);
+    return () => { ro.disconnect(); side.removeEventListener("click", leave); };
+  }, [docked, closeAppSettings]);
   return (
-    <div className="app-settings" ref={root} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
-      <SettingsNavigation section={section} />
+    <div className={"app-settings" + (docked ? " is-docked" : "")} ref={root} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
+      {/* Pixel Close V1 (mockups-higgsfield/12-reglages.png): title, badge and lead over the two cards, search on the right. */}
+      <header className="app-settings-head">
+        <button className="btn btn-ghost btn-small back" type="button" onClick={closeAppSettings}><Icon name="arrowLeft" size={15} /> {t("settings.back")}</button>
+        <div className="app-settings-title"><h1>{t("settings.title")}<span className="owner-badge">{t("settings.badge")}</span></h1><p className="dest-lead">{t("settings.lead")}</p></div>
+        <input type="search" className="input settings-filter" value={query} aria-label={t("settings.find")} placeholder={t("settings.find")} onChange={(e) => setQuery(e.target.value)} />
+      </header>
+      <SettingsNavigation section={section} query={query} />
       <div className="app-settings-main">
         <IconButton icon="close" label={t("settings.close")} className="app-settings-close" onClick={closeAppSettings} />
         <div className={`app-settings-content settings-pane ${section === "admin" ? "is-wide" : ""}`}>
@@ -1267,7 +1304,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}
-          {section === "voice" && <VoiceSection />}{section === "telephony" && <TelephonySection />}{/* calls, SMS, WhatsApp (TelephonySettings.tsx) */}
+          {section === "voice" && <VoiceSection />}
           {section === "email" && <MailSection />}
           {section === "usage" && <UsageSection />}
           {section === "checkins" && <CheckinsSection />}

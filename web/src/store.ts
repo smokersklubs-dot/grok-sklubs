@@ -1,16 +1,19 @@
 import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits";
-import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact"; import type { View } from "./lib/destinations";
+import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
+import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
 import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
+import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
 export type Theme = "system" | "light" | "dark";
+export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
   | { kind: "videoStudio" }
@@ -23,7 +26,7 @@ export type ModalState =
   | { kind: "teamMdImport" } | { kind: "teamMdShare"; sectionId?: string; botIds?: string[] }
   | { kind: "connectors"; catalogId?: string; prefill?: { name: string; botId: string; seq: number } };
 export type BotSettingsTab = "general" | "skills" | "memories" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
-export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "telephony" | "email" | "account" | "subscription" | "admin" | "doctor";
+export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
 export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
@@ -98,13 +101,6 @@ function writePrefs(patch: Partial<Prefs>): void {
   } catch {
     /* storage unavailable: preferences just won't persist */
   }
-}
-
-export function applyTheme(theme: Theme): void {
-  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  // Keeps the phone status bar / installed-app title bar in step with the theme.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#121115" : "#f7f4f0");
 }
 
 /** Merge rows by seq; an incoming row replaces a stored one when its rev is higher or equal. */
@@ -200,7 +196,7 @@ interface Store {
   history: HistoryTarget | null;
 
   selectedId: string | null;
-  view: View; // the screen of the main column, and its destination (lib/destinations.ts); "inbox": « À valider » (L139)
+  view: NativeView; // "inbox": « À valider » (L139)
   detailsOpen: boolean;
   sidebarCollapsed: boolean;
   mobileNav: boolean;
@@ -261,7 +257,7 @@ interface Store {
   removeUpload(botId: string, id: string): void;
   clearUploads(botId: string, ids: string[]): void;
   setTheme(theme: Theme): void;
-  setView(view: View): void;
+  setView(view: NativeView): void;
   toggleDetails(open?: boolean): void;
   toggleSidebar(): void;
   setMobileNav(open: boolean): void;
@@ -354,7 +350,7 @@ export const useStore = create<Store>((set, get) => ({
   history: null,
 
   selectedId: prefs.selectedId,
-  view: "home", // Accueil first (docs/experience/MISE-EN-OEUVRE.md); an address can ask for another screen (lib/useRoute.ts)
+  view: "chat",
   detailsOpen: prefs.detailsOpen && !narrow,
   sidebarCollapsed: prefs.sidebarCollapsed,
   mobileNav: false,
@@ -433,11 +429,7 @@ export const useStore = create<Store>((set, get) => ({
     if (wanted) window.history.replaceState(null, "", window.location.pathname);
     // Opened from the daily digest (/?view=today): the Today page; from a Sentinelle alert (/?view=surveillance): Surveillance.
     const wantedView = new URLSearchParams(window.location.search).get("view");
-    // « Centre de commandement »: /?view=command.
-    if (wantedView === "today" || wantedView === "surveillance" || wantedView === "command" || wantedView === "docs") { // "docs": L178 shared documents
-      get().setView(wantedView);
-      window.history.replaceState(null, "", window.location.pathname);
-    }
+    consumeNativeView(wantedView, get().setView);
     // L44: a security notification (/?view=security) opens Settings → Permissions → Sécurité; « Ce n'est pas moi » (/?view=account) the password.
     if (wantedView === "security" || wantedView === "account") { get().openAppSettings(wantedView === "security" ? "permissions" : "account"); window.history.replaceState(null, "", window.location.pathname); }
     // Wave 6: opened from a workspace invitation while signed in: join, then show the bots shared there.
@@ -962,13 +954,12 @@ export const useStore = create<Store>((set, get) => ({
     set({ detailsOpen: next });
   },
   toggleSidebar() {
+    if (window.innerWidth <= 720) { set({ mobileNav: !get().mobileNav }); return; }
     const next = !get().sidebarCollapsed;
     writePrefs({ sidebarCollapsed: next });
     set({ sidebarCollapsed: next });
   },
-  setMobileNav(open) {
-    set({ mobileNav: open });
-  },
+  setMobileNav: (mobileNav) => set({ mobileNav }),
   openModal(modal) {
     set({ modal });
   },

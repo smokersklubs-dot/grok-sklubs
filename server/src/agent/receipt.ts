@@ -11,12 +11,12 @@ import { rows, type BotRecord, type UserRecord } from "../store.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
 import { lt } from "./looptext.js";
-import { announcesWork, fileRefs, missingFileRefs, type Claims } from "./claims.js";
-import { computerKind, workspaceOf } from "../computer.js";
+import { announcesWork, fileRefs, filePresenceProofs, onComputer, type Claims, type FilePresenceProofs } from "./claims.js";
+import { computerKind, workspaceOf, openLibraryFile } from "../computer.js";
 import { diskScript } from "../linux.js";
 import { jobs } from "../jobs.js";
 import { bgTasks } from "./bgtasks.js";
-import { existsSync } from "node:fs";
+import { statSync, closeSync, readSync } from "node:fs";
 import path from "node:path";
 
 export type ActKind = "sent" | "deleted" | "paid" | "published" | "scheduled" | "saved" | "created";
@@ -109,6 +109,9 @@ export function noteToolForReceipt(turn: object, call: ToolUseBlock, out: ToolOu
 export function receiptText(locale: UserRecord["locale"], r: Receipt, claims?: Claims): string {
   const parts: string[] = [];
   if (claims?.missingFiles?.length) parts.push(lt(locale, "links a file that is not there: {list}", { list: claims.missingFiles.join(", ") }));
+  if (claims?.unverifiedFiles?.length) parts.push(lt(locale, "file presence could not be verified: {list}", { list: claims.unverifiedFiles.join(", ") }));
+  if (claims?.invalidFormats?.length) parts.push(lt(locale, "invalid linked file format: {list}", { list: claims.invalidFormats.join(", ") }));
+  if (claims?.unverifiedFormats?.length) parts.push(lt(locale, "file format could not be verified: {list}", { list: claims.unverifiedFormats.join(", ") }));
   if (claims?.inProgress) parts.push(lt(locale, "says work is under way, but nothing is running"));
   if (r.saidNotDone.length) parts.push(lt(locale, "said but not done: {list}", { list: r.saidNotDone.map((k) => lt(locale, k)).join(", ") }));
   if (r.doneNotSaid.length) parts.push(lt(locale, "done but not said: {list}", { list: r.doneNotSaid.map((d) => `${lt(locale, d.kind)} (${d.tools.join(", ")})`).join(", ") }));
@@ -117,19 +120,85 @@ export function receiptText(locale: UserRecord["locale"], r: Receipt, claims?: C
 
 /**
  * Which of these absolute paths exist on the bot's computer (its own Linux computer, without waking it: diskScript; or
- * its folder on the server for the other computer kinds, where /root stands for that folder). Unknown counts as there.
+ * its folder on the server for the other computer kinds, where /root stands for that folder). Null means unknown.
  */
-let existsOnComputer = async (bot: BotRecord, paths: string[]): Promise<boolean[]> => {
+let existsOnComputer = async (bot: BotRecord, paths: string[]): Promise<(boolean | null)[]> => {
   if (computerKind() === "linux") {
     const r = await diskScript(bot.id, workspaceOf(bot.id), 'for p in "$@"; do if [ -e "$p" ]; then echo 1; else echo 0; fi; done', paths, 20_000).catch(() => null);
     const lines = r && r.code === 0 ? r.stdout.toString().trim().split(/\s+/) : [];
-    return paths.map((_, i) => lines[i] !== "0");
+    if (lines.length !== paths.length) return paths.map(() => null);
+    return paths.map((_, i) => lines[i] === "1" ? true : lines[i] === "0" ? false : null);
   }
   const ws = workspaceOf(bot.id);
-  return paths.map((p) => { const rel = p.startsWith("/root/") ? p.slice(6) : p === "/root" ? "" : null; return rel === null ? true : existsSync(path.join(ws, rel)); });
+  return paths.map((p) => {
+    const rel = p.startsWith("/root/") ? p.slice(6) : p === "/root" ? "" : null;
+    if (rel === null) return null;
+    try { statSync(path.join(ws, rel)); return true; }
+    catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      return code === "ENOENT" || code === "ENOTDIR" ? false : null;
+    }
+  });
 };
 /** For the tests. */
 export const setExistsOnComputer = (f: typeof existsOnComputer) => { existsOnComputer = f; };
+
+// Subscription tools can publish a link in chat without going through the
+// native file writer. Only check links in the bot's own deliverables folder.
+// Never probe arbitrary machine paths or treat the link as a shell command.
+const safeHomePath = (p: string) => p.startsWith("/root/") && !p.includes("\\") && p.length <= 512 && !/[\x00-\x1f]/.test(p);
+const deliverablePath = (p: string) => safeHomePath(p) && p.startsWith("/root/files/");
+
+export interface DeliveryProofs extends FilePresenceProofs {
+  formatIssues?: string[];
+  formatChecked?: string[];
+  formatUnverified?: string[];
+}
+
+const MAX_JSON_PROOF_BYTES = 256 * 1024;
+
+/** The native library is the bot's own mounted /root/files. Do not inspect a shared computer's current pointer.
+ * Inspect bounded JSON locally; report format only, never raw file content or semantic correctness.
+ */
+export async function deliveryProofs(bot: BotRecord, reply: string): Promise<DeliveryProofs> {
+  const formatIssues: string[] = [], formatChecked: string[] = [], formatUnverified: string[] = [];
+  const presence = await filePresenceProofs(reply, async paths => paths.map(absolute => {
+    const rel = absolute.slice("/root/files/".length);
+    let opened: ReturnType<typeof openLibraryFile>;
+    try { opened = openLibraryFile(bot.id, rel); }
+    catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      return code === "ENOENT" || code === "ENOTDIR" ? false : null;
+    }
+    try {
+      if (/\.json$/i.test(rel)) {
+        if (opened.size > MAX_JSON_PROOF_BYTES) formatUnverified.push(rel);
+        else {
+          const buf = Buffer.alloc(opened.size + 1);
+          let offset = 0;
+          while (offset < buf.length) {
+            const count = readSync(opened.fd, buf, offset, buf.length - offset, null);
+            if (!count) break;
+            offset += count;
+          }
+          if (offset !== opened.size) formatUnverified.push(rel);
+          else {
+            try { JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, offset))); formatChecked.push(rel); }
+            catch { formatIssues.push(rel + ": invalid JSON or UTF-8"); }
+          }
+        }
+      }
+      return true;
+    } catch { formatUnverified.push(rel); return true; }
+    finally { closeSync(opened.fd); }
+  }), deliverablePath);
+  return { ...presence, ...(formatIssues.length ? { formatIssues } : {}), ...(formatChecked.length ? { formatChecked } : {}), ...(formatUnverified.length ? { formatUnverified } : {}) };
+}
+
+/** Compatibility with callers that only need positively missing files. */
+export async function missingDeliveries(bot: BotRecord, reply: string): Promise<string[]> {
+  return (await deliveryProofs(bot, reply)).missing;
+}
 
 /** Work still running for the bot when its turn ended: background jobs and background tasks. */
 const stillRunning = (botId: string) => { try { return jobs.countRunning(botId) + bgTasks.active(botId); } catch { return 0; } };
@@ -152,8 +221,11 @@ export function postReceipt(turn: { bot: BotRecord; user: UserRecord; lastText: 
     return text;
   };
   if (!fileRefs(turn.lastText).length) return write(inProgress ? { inProgress: true } : undefined);
-  const done = missingFileRefs(turn.lastText, (p) => existsOnComputer(turn.bot, p)).catch(() => [] as string[])
-    .then((missing) => write({ ...(missing.length ? { missingFiles: missing } : {}), ...(inProgress ? { inProgress: true as const } : {}) }));
+  const done = filePresenceProofs(turn.lastText, (paths) => existsOnComputer(turn.bot, paths), safeHomePath)
+    .then(({ missing, unverified }) => {
+      const unknownDeliveries = unverified.filter((ref) => deliverablePath(onComputer(ref)));
+      return write({ ...(missing.length ? { missingFiles: missing } : {}), ...(unknownDeliveries.length ? { unverifiedFiles: unknownDeliveries } : {}), ...(inProgress ? { inProgress: true as const } : {}) });
+    });
   pendingReceipts.set(turn, done);
   return "";
 }

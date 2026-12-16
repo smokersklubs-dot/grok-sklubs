@@ -636,10 +636,61 @@ own code calls their documented interfaces; none of their code is copied into Sk
 - **MoneyPrinterTurbo** — https://github.com/harry0703/MoneyPrinterTurbo (revision 92e0f9a) — MIT License,
   Copyright (c) 2024 Harry. Local MP4 assembly of Studio projects.
 
-## xyflow/xyflow (@xyflow/react 13.0.3, @xyflow/system 1.0.1) — MIT License (Workflow Studio canvas)
+## xtermjs/xterm.js — MIT
 
-- Source: https://github.com/xyflow/xyflow — used as an npm dependency of `web/` (not copied), bundled only in the
-  Workflow Studio chunk (`web/src/components/workflow/`). Copyright (c) 2019-2025 webkid GmbH. The full MIT text ships
-  with the package (`node_modules/@xyflow/react/LICENSE`).
-- The Workflow Studio engine, node registry and templates are SKLUBOT's own code: no n8n code or node definition was
-  copied (n8n's Sustainable Use License does not allow it).
+- Source: https://github.com/xtermjs/xterm.js/tree/6.0.0; dependency `@xterm/xterm` version `6.0.0`.
+- Used as a bundled read-only terminal snapshot renderer; our native owner API remains authoritative.
+
+```text
+Copyright (c) 2017-2019, The xterm.js authors (https://github.com/xtermjs/xterm.js)
+Copyright (c) 2014-2016, SourceLair Private Company (https://www.sourcelair.com)
+Copyright (c) 2012-2013, Christopher Jeffrey (https://github.com/chjj/)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+## FFmpeg and libx264 — Debian `ffmpeg` package of the bot computer image (recorded 14/12/2026)
+
+- Installed by `docker/desktop/Dockerfile` (Debian `ffmpeg` package, with `libx264`); used by the Studio render
+  templates (`server/templates/moneyprinter/render.py`: libx264 H.264 encodes, loudnorm finish). FFmpeg's
+  full-featured builds are licensed GPL-2.0-or-later (with libx264 enabled) — https://ffmpeg.org/legal.html;
+  corresponding source: the Debian `ffmpeg` source package (https://sources.debian.org/src/ffmpeg/). Recorded
+  during the commercial-readiness licence audit (14/12/2026); the distribution terms for a closed commercial
+  build (source correspondence for the ffmpeg binary, or an LGPL-only build without libx264) are the operator's
+  decision and are NOT settled by this notice.
+
+## sharp / libvips — Apache-2.0 wrapper, LGPL-3.0-or-later platform binaries
+
+- `sharp` 0.35.5 (https://github.com/lovell/sharp) is licensed Apache-2.0; its `@img/sharp-*` platform packages
+  (prebuilt libvips) are licensed `Apache-2.0 AND LGPL-3.0-or-later`. Used server-side for image processing.
+
+## noVNC — MPL-2.0
+
+- `@novnc/novnc` 1.5.0 (https://github.com/novnc/noVNC) — Mozilla Public License 2.0. Web remote-screen client
+  for the bots' computers; unmodified npm package.
+
+## DOMPurify — MPL-2.0 OR Apache-2.0 (used under Apache-2.0)
+
+- `dompurify` 3.5.1 — dual-licensed (Mozilla Public License 2.0 OR Apache License 2.0); Sklubot uses it under
+  Apache-2.0. (Also bundled inside the served mermaid build, see above.)
+
+## lightningcss — MPL-2.0 (build-time only)
+
+- `lightningcss` (transitive build dependency of the web toolchain) — Mozilla Public License 2.0. Build-time
+  only; no lightningcss code ships in the served application.

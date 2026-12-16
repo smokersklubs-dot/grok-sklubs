@@ -13,7 +13,7 @@ import "./BotChannels.css";
  * Bot settings → "Canaux" (server channelroutes.ts, L162): who besides the owner may talk to the bot (access requests
  * with their code, the allow-list, blocked people), and the bot's Slack, Discord, Matrix, Signal and IMAP connections. Owner only.
  */
-const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", imap: "IMAP", sms: "SMS", whatsapp: "WhatsApp" };
+const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", whatsapp: "WhatsApp", imessage: "iMessage", imap: "IMAP" };
 
 type Act = (method: "PUT" | "POST" | "DELETE" | "PATCH", path: string, body?: unknown) => Promise<boolean>;
 
@@ -27,7 +27,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
   const load = () => api<BotChannels>("GET", `/bots/${enc(bot.id)}/channels`).then((v) => alive.current && (setView(v), setLoadError(null)), (e: unknown) => alive.current && setLoadError(errText(e)));
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bot.id]);
   // While a link code or a request waits: refreshed every 5 s (the owner is often switching to Slack or Discord).
-  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || (!!view.matrix?.connected && !view.matrix.linked) || (!!view.signal?.connected && !view.signal.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
+  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || (!!view.matrix?.connected && !view.matrix.linked) || (!!view.signal?.connected && !view.signal.linked) || (!!view.whatsapp?.connected && !view.whatsapp.linked) || (!!view.imessage?.connected && !view.imessage.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => void load(), 5000);
@@ -56,11 +56,13 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
         <>
           <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
           <Contacts contacts={view.contacts} act={act} />
-          <ChannelGroups groups={view.groups ?? []} act={act} />
+          <ChannelGroups groups={view.groups ?? []} act={act} botId={bot.id} />
           <SlackCard view={view} act={act} botId={bot.id} />
           <DiscordCard view={view} act={act} />
           <MatrixCard view={view} act={act} />
           <SignalCard view={view} act={act} />
+          <WhatsappCard view={view} act={act} />
+          <ImessageCard view={view} act={act} />
           <ImapCard view={view} act={act} />
         </>
       )}
@@ -156,12 +158,12 @@ function Contacts({ contacts, act }: { contacts: ChannelContact[]; act: Act }) {
             <div className="field">
               <label className="field-label" htmlFor={`${uid}s`}>{t("channels.access.service")}</label>
               <select id={`${uid}s`} className="input" value={channel} onChange={(e) => setChannel(e.target.value as ContactChannel)}>
-                {(["telegram", "slack", "discord", "matrix", "signal", "sms", "whatsapp"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
+                {(["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
               </select>
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}i`}>{t("channels.access.id")}</label>
-              <input id={`${uid}i`} className="input" value={externalId} maxLength={channel === "matrix" ? 255 : channel === "signal" ? 40 : 30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
+              <input id={`${uid}i`} className="input" value={externalId} maxLength={channel === "matrix" ? 255 : channel === "signal" ? 40 : channel === "imessage" ? 70 : 30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}n`}>{t("channels.access.name")}</label>
@@ -406,6 +408,107 @@ function SignalCard({ view, act }: { view: BotChannels; act: Act }) {
           {s.linkCode && <LinkCode code={s.linkCode} hint={t("channels.signal.linkHint", { number: s.number ?? "" })} />}
           {s.error && <p className="small channels-error">{t("channels.lastError", { error: s.error })}</p>}
           <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/signal"); }} /></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- WhatsApp ---------- */
+
+function WhatsappCard({ view, act }: { view: BotChannels; act: Act }) {
+  const t = useT();
+  const s = view.whatsapp;
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const connect = async () => {
+    setBusy(true);
+    await act("PUT", "/channels/whatsapp", {});
+    setBusy(false);
+  };
+  return (
+    <section className="channels-section channels-card">
+      <h3 className="pane-heading"><Icon name="chat" size={16} /> WhatsApp</h3>
+      {!s.connected ? (
+        <>
+          <p className="muted small">{t("channels.whatsapp.intro")}</p>
+          <p className="small channels-note"><Icon name="lock" size={13} /> {t("channels.whatsapp.warning")}</p>
+          <ol className="steps-guide">
+            <li>{t("channels.whatsapp.step1")}</li>
+            <li>{t("channels.whatsapp.step2")}</li>
+            <li>{t("channels.whatsapp.step3")}</li>
+          </ol>
+          <div className="row-end"><button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void connect()}>{t(busy ? "common.connecting" : "channels.connect")}</button></div>
+        </>
+      ) : (
+        <>
+          <State ok={s.linked && s.online}>{s.linked ? t(s.online ? "channels.whatsapp.linked" : "channels.offline", { team: "WhatsApp" }) : t("channels.whatsapp.waiting")}</State>
+          {s.qrSvg && (
+            <>
+              <img className="whatsapp-qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(s.qrSvg)}`} alt={t("channels.whatsapp.scanHint")} width={220} height={220} />
+              <p className="field-hint">{t("channels.whatsapp.scanHint")}</p>
+            </>
+          )}
+          {s.number && <p className="small muted truncate">{t("channels.whatsapp.account", { number: `+${s.number}` })}</p>}
+          {s.linkCode && <LinkCode code={s.linkCode} hint={t("channels.whatsapp.linkHint", { number: s.number ? `+${s.number}` : "" })} />}
+          {s.error && <p className="small channels-error">{t("channels.lastError", { error: s.error })}</p>}
+          <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/whatsapp"); }} /></div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/* ---------- iMessage (BlueBubbles on a dedicated Mac) ---------- */
+
+function ImessageCard({ view, act }: { view: BotChannels; act: Act }) {
+  const t = useT();
+  const uid = useId();
+  const s = view.imessage;
+  const [service, setService] = useState("https://");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const connect = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    await act("PUT", "/channels/imessage", { service: service.trim(), password });
+    setBusy(false);
+    setPassword("");
+  };
+  return (
+    <section className="channels-section channels-card">
+      <h3 className="pane-heading"><Icon name="chat" size={16} /> iMessage</h3>
+      {!s.connected ? (
+        <>
+          <p className="muted small">{t("channels.imessage.intro")}</p>
+          <p className="small channels-note"><Icon name="lock" size={13} /> {t("channels.imessage.warning")}</p>
+          <ol className="steps-guide">
+            <li>{t("channels.imessage.step1")}</li>
+            <li>{t("channels.imessage.step2")}</li>
+            <li>{t("channels.imessage.step3")}</li>
+          </ol>
+          <form className="editor" onSubmit={connect} autoComplete="off">
+            <div className="field">
+              <label className="field-label" htmlFor={`${uid}s`}>{t("channels.imessage.service")}</label>
+              <input id={`${uid}s`} className="input" type="url" inputMode="url" value={service} maxLength={300} onChange={(e) => setService(e.target.value)} placeholder="https://my-mac.example.com" autoCapitalize="off" spellCheck={false} />
+              <p className="field-hint">{t("channels.imessage.serviceHint")}</p>
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor={`${uid}p`}>{t("channels.imessage.password")}</label>
+              <input id={`${uid}p`} className="input" type="password" value={password} maxLength={200} onChange={(e) => setPassword(e.target.value)} autoComplete="off" spellCheck={false} />
+              <p className="field-hint">{t("channels.imessage.passwordHint")}</p>
+            </div>
+            <div className="row-end"><button type="submit" className="btn btn-primary btn-small" disabled={busy || !password.trim() || !service.trim()}>{t(busy ? "common.connecting" : "channels.connect")}</button></div>
+          </form>
+        </>
+      ) : (
+        <>
+          <State ok={s.linked && s.online}>{s.linked ? t(s.online ? "channels.imessage.linked" : "channels.offline", { team: "iMessage" }) : t("channels.imessage.waiting")}</State>
+          {s.service && <p className="small muted truncate">{t("channels.imessage.account", { service: s.service })}</p>}
+          {s.linkCode && <LinkCode code={s.linkCode} hint={t("channels.imessage.linkHint")} />}
+          {s.error && <p className="small channels-error">{t("channels.lastError", { error: s.error })}</p>}
+          <div className="row-end"><ConfirmButton className="btn btn-small btn-ghost-danger" label={t("channels.disconnect")} confirmLabel={t("channels.disconnectConfirm")} busyLabel={t("telegram.disconnecting")} onConfirm={async () => { await act("DELETE", "/channels/imessage"); }} /></div>
         </>
       )}
     </section>

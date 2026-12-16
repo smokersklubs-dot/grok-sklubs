@@ -14,7 +14,7 @@ import { hostedHoldsBot, isPaused, tell } from "./agent/loop.js"; import type { 
 import { capHolds } from "./usagecaps.js";
 import { bots, clip, now, rows, users, type BotRecord } from "./store.js";
 import { ct } from "./chantieri18n.js"; import { languageName } from "./clientshared/locales.js";
-import { applyLessons, chantiers, checkPlan, lessons, spend, usageBetween, type ChantierRecord } from "./chantiers.js";
+import { applyLessons, chantiers, checkPlan, lessons, spend, usageBetween, isStrategicChantier, strategicAgentAllowed, strategicPlanAllowed, type ChantierRecord } from "./chantiers.js";
 import type { ChantierPlan } from "./chantiertypes.js";
 
 export const PLANNER_MARK = "<chantier_planner>";
@@ -44,8 +44,10 @@ export function plannerSystem(locale: Locale): string {
 }
 
 export function plannerPrompt(c: ChantierRecord): string {
-  const team = bots.list(c.userId).filter((b) => b.kind === "agent" && !b.hidden).map((b) => ({ id: b.id, name: b.name, role: b.label || b.description.slice(0, 160), model: b.model || "default" }));
-  const learnt = lessons.of(c.userId).map((l) => ({ rule: l.rule, appliesTo: l.appliesTo, evidence: clip(l.evidence, 300) }));
+  const strategic = isStrategicChantier(c);
+  const team = bots.list(c.userId).filter((b) => b.kind === "agent" && !b.hidden && (!strategic || strategicAgentAllowed(c.userId,b.id))).map((b) => ({ id: b.id, name: b.name, role: b.label || b.description.slice(0, 160), model: b.model || "default" }));
+  // Strategic planning does not inject shared account lessons, whose private provenance is not established.
+  const learnt = (strategic ? [] : lessons.of(c.userId)).map((l) => ({ rule: l.rule, appliesTo: l.appliesTo, evidence: clip(l.evidence, 300) }));
   return JSON.stringify({ title: c.title, brief: c.brief, team, lessons: learnt });
 }
 
@@ -76,7 +78,7 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
   const planner = bots.byId(c.plannerBotId);
   let plan: ChantierPlan | null = null;
   let note = "";
-  if (!planner || planner.userId !== c.userId) note = ct(loc, "The planner bot is gone: fill in the plan yourself.");
+  if (!planner || planner.userId !== c.userId || (isStrategicChantier(c) && !strategicAgentAllowed(c.userId,planner.id))) note = ct(loc, "The planner bot is gone: fill in the plan yourself.");
   else {
     const held = unavailable(planner);
     if (held) note = ct(loc, "The planner could not be asked ({why}): fill in the plan yourself, or ask again later.", { why: held });
@@ -86,7 +88,8 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
         const answer = await ask(planner, plannerSystem(loc), plannerPrompt(c), false);
         const raw = JSON.parse(answer.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
         plan = checkPlan(raw, c.userId, loc).plan;
-        if (!plan.tasks.length) { plan = null; note = ct(loc, "The planner proposed no task: fill in the plan yourself."); }
+        if (!strategicPlanAllowed(c,plan)) { plan = null; note = "The proposed plan contains an ineligible strategic agent; edit it before approval."; }
+        else if (!plan.tasks.length) { plan = null; note = ct(loc, "The planner proposed no task: fill in the plan yourself."); }
       } catch (e) {
         note = ct(loc, "The planner's answer could not be read ({why}): fill in the plan yourself, or ask again.", { why: clip((e as Error).message, 120) });
       } finally {
@@ -96,10 +99,10 @@ export async function planChantier(c: ChantierRecord, ask: Ask): Promise<string[
     }
   }
   const final = plan ?? blankPlan(c);
-  applyLessons(c.userId, final);
+  if (!isStrategicChantier(c)) applyLessons(c.userId, final);
   const { problems } = checkPlan(final, c.userId, loc);
   chantiers.set(c.id, { status: "proposed", plan: final, note });
-  if (planner && planner.userId === c.userId) {
+  if (planner && planner.userId === c.userId && (!isStrategicChantier(c) || strategicAgentAllowed(c.userId,planner.id))) {
     rows.append(planner, { kind: "notice", tone: "info", text: ct(loc, "Chantier “{title}”: the plan is ready. Open it to read, edit and approve it — nothing starts before you approve.", { title: c.title }) }, 0);
     bots.bumpUnread(planner.id);
     tell({ type: "waiting", bot: planner, text: ct(loc, "Chantier “{title}”: the plan waits for your approval", { title: clip(c.title, 80) }) });

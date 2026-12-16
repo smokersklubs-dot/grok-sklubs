@@ -24,6 +24,7 @@ import { onRunEnded, routines, runs, type RoutineRecord } from "./routines.js"; 
 import { flows, startReplay } from "./flows.js";
 import { audit, bots, clip, newId, now, rows, users, type BotRecord } from "./store.js";
 import { wt } from "./worki18n.js";
+import { pinDataRoutine,runDataRoutine } from "./workflow-routine-runtime.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS routine_automation (
   routine_id TEXT PRIMARY KEY REFERENCES routines(id) ON DELETE CASCADE, mode TEXT NOT NULL DEFAULT 'ai', target TEXT NOT NULL DEFAULT '',
@@ -34,7 +35,7 @@ q.run(`CREATE TABLE IF NOT EXISTS event_triggers (
   last_fired_at INTEGER, last_note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)`);
 q.run("CREATE INDEX IF NOT EXISTS event_triggers_user ON event_triggers(user_id, event)");
 
-export const ROUTINE_MODES = ["ai", "flow", "webhook", "notice", "script"] as const;
+export const ROUTINE_MODES = ["ai", "flow", "webhook", "notice", "script", "workflow"] as const;
 export type RoutineMode = (typeof ROUTINE_MODES)[number];
 export const TRIGGER_ACTIONS = ["routine", "flow", "webhook", "notice"] as const;
 export type TriggerAction = (typeof TRIGGER_ACTIONS)[number];
@@ -85,7 +86,16 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
   const bot = bots.byId(r.botId)!;
   const cur = automationOf(r.id);
   const mode = o.mode === undefined ? cur.mode : (ROUTINE_MODES as readonly string[]).includes(String(o.mode)) ? (o.mode as RoutineMode) : bad("Unknown way of running.");
-  const target = o.mode === undefined && o.target === undefined ? cur.target : cleanTarget(userId, bot, mode, o.target ?? cur.target);
+  // A workflow binding changes what the scheduler executes. Enforce pause on the server,
+  // not only in the Workflow Studio, and do not replace an in-flight workflow binding.
+  if((mode==="workflow"||cur.mode==="workflow")&&(o.mode!==undefined||o.target!==undefined||o.afterRoutineId!==undefined||o.afterWhen!==undefined)){
+    if(r.enabled||runs.active(r.id))throw new AutomationError(409,"Pause the routine and wait for its current run to finish before changing its workflow binding.");
+  }
+  let target:string;
+  if(mode==="workflow"){
+    try{target=pinDataRoutine(r,bot,String(o.target??cur.target).trim());}
+    catch(err){throw new AutomationError(400,(err as Error).message);}
+  }else target=o.mode===undefined&&o.target===undefined?cur.target:cleanTarget(userId,bot,mode,o.target??cur.target);
   let after = cur.afterRoutineId;
   if (o.afterRoutineId !== undefined) {
     after = o.afterRoutineId ? String(o.afterRoutineId) : null;
@@ -105,12 +115,12 @@ export function setRoutineAutomation(userId: string, routineId: string, o: { mod
  * Called by the scheduler (fireRoutine) once a run was started: a routine without AI does its action here and the run
  * ends here; true means « handled, do not queue a model turn ».
  */
-export function runWithoutAi(r: RoutineRecord, runId: string): boolean {
+export function runWithoutAi(r: RoutineRecord, runId: string, payload?: unknown): boolean {
   const a = automationOf(r.id);
   if (a.mode === "ai") return false;
   const bot = bots.byId(r.botId);
   if (!bot) { runs.finish(runId, "error", "its bot is gone"); return true; }
-  void doAction(bot, a.mode, a.target, { label: r.name, routineId: r.id, fromTrigger: triggerStarted.has(r.id) }).then(
+  void doAction(bot, a.mode, a.target, { label: r.name, routineId: r.id, fromTrigger: triggerStarted.has(r.id), payload, runId }).then(
     (note) => runs.finish(runId, "done", note, () => routines.succeeded(r.id)),
     (err) => { routines.failed(r.id); runs.finish(runId, "error", clip((err as Error).message || "?", 300)); },
   ).finally(() => emit(bot.userId, { type: "routines", botId: bot.id }));
@@ -118,9 +128,15 @@ export function runWithoutAi(r: RoutineRecord, runId: string): boolean {
 }
 
 /** One action, done without a model turn. Returns a short note for the run log. */
-async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean }): Promise<string> {
+async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, target: string, ctx: { label: string; routineId?: string; event?: InternalEvent; fromTrigger?: boolean; payload?: unknown; runId?: string }): Promise<string> {
   const loc = users.localeOf(bot.userId);
   switch (mode) {
+    case "workflow": {
+      const r=ctx.routineId?routines.owned(bot.userId,ctx.routineId):null;
+      if(!r||!r.enabled)throw Error("Workflow routine unavailable.");
+      // Data received by a web address or an internal event become the workflow's trigger input.
+      return runDataRoutine(r,bot,target,{payload:ctx.payload,runId:ctx.runId,source:ctx.fromTrigger?"event":r.trigger==="webhook"?"webhook":"schedule"});
+    }
     case "flow": { const run = startReplay(bot.userId, target, ctx.event || ctx.fromTrigger ? "trigger" : "routine"); return `flow run ${run.id} started`; }
     case "webhook": {
       const ok = queueAutomationEvent(bot, target, `auto:${newId("k")}`, { source: ctx.event ? "trigger" : "routine", label: ctx.label, ...(ctx.event ? { event: ctx.event.type, subject: ctx.event.subjectId, about: ctx.event.label, data: ctx.event.data ?? {} } : {}) });
@@ -133,7 +149,9 @@ async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, targe
       if (!r || !r.enabled) throw new Error("the routine is gone or paused");
       const { fireRoutine } = await import("./scheduler.js");
       if (ctx.event) triggerStarted.set(r.id, (triggerStarted.get(r.id) ?? 0) + 1);
-      return `routine ${fireRoutine(r, undefined, { note: ctx.event ? `[Started by a trigger: ${ctx.event.type} — ${clip(ctx.event.label, 120)}]` : "" })}`;
+      // A workflow routine receives the event itself as its input; other routines get it as a note.
+      const eventInput = ctx.event && automationOf(r.id).mode === "workflow" ? { event: ctx.event.type, subject: ctx.event.subjectId, label: ctx.event.label, data: ctx.event.data ?? {} } : undefined;
+      return `routine ${fireRoutine(r, eventInput, { note: ctx.event ? `[Started by a trigger: ${ctx.event.type} — ${clip(ctx.event.label, 120)}]` : "" })}`;
     }
     case "script": {
       if (computerKind() !== "linux") throw new Error("a script runs only on a bot's own Linux computer");

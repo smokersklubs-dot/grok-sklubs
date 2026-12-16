@@ -1,0 +1,87 @@
+name: FIN03 Higgsfield original animation recovery batch 07
+on:
+  push:
+    branches: [qualification/fin03-higgsfield-original-loops]
+    paths: ['.github/workflows/fin03-higgsfield-recovery-batch.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - batch: losange-01
+            companions: 'losange-soleil losange-bleu-ciel losange-cerise losange-violet'
+          - batch: losange-02
+            companions: 'losange-emeraude losange-rose losange-orange losange-menthe'
+          - batch: fantome-01
+            companions: 'fantome-orange fantome-bleu-ciel fantome-emeraude fantome-violet fantome-lilas'
+          - batch: fantome-02
+            companions: 'fantome-rose fantome-soleil fantome-cerise fantome-menthe'
+          - batch: flamme-01
+            companions: 'flamme-cerise flamme-menthe flamme-emeraude flamme-rose flamme-soleil'
+          - batch: flamme-02
+            companions: 'flamme-bleu-ciel flamme-corail flamme-violet flamme-orange'
+    env:
+      COMPANIONS: ${{ matrix.companions }}
+      BATCH: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Recover original assets for this bounded batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/fin03-original-$BATCH"
+          mkdir "$OUT"
+          failed=0
+          for variant in $COMPANIONS; do
+            if ! node scripts/companions/recover-higgsfield-loops.mjs "$variant" "$OUT/$variant"; then
+              echo "::error::Recovery incomplete for $variant"
+              failed=1
+            fi
+          done
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=normal)"
+          exit "$failed"
+      - name: Preserve original GIFs and candidate WebP pairs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-original-${{ matrix.batch }}
+          path: ${{ runner.temp }}/fin03-original-${{ matrix.batch }}/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Produce source and WebP frame comparison sheets
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/fin03-original-$BATCH"
+          REVIEW="$RUNNER_TEMP/fin03-review-$BATCH"
+          mkdir "$REVIEW"
+          failed=0
+          for variant in $COMPANIONS; do
+            if ! node scripts/companions/review-recovered-loops.mjs "$OUT/$variant" "$REVIEW/$variant"; then
+              echo "::error::Frame review incomplete for $variant"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Preserve comparison sheets for artistic reception
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fin03-review-${{ matrix.batch }}
+          path: ${{ runner.temp }}/fin03-review-${{ matrix.batch }}/
+          if-no-files-found: warn
+          retention-days: 7

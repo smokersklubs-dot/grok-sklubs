@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiBlob, enc, errText } from "../api";
 import { t, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { Bot } from "../types";
 import type { BoardIdea, BoardTask, BoardView, IdeaUrgency, TaskKind } from "../../../server/src/workboardtypes";
-import { BOARD_TABS, byColumn, MAX_FILE, openBoard, REFUSED_EXT, sizeText, sortIdeas, useBoard, withZone, type BoardTab, type EventTrigger, type FlowRunView, type FlowView, type GuestView, type TeamNote, type WeekReview } from "../lib/workboard";
+import { BOARD_TABS, byColumn, filterBoardTasks, MAX_FILE, openBoard, REFUSED_EXT, sizeText, sortIdeas, useBoard, withZone, type BoardTab, type EventTrigger, type FlowRunView, type FlowView, type GuestView, type TeamNote, type WeekReview } from "../lib/workboard";
 import { relTime } from "../lib/format";
 import { Icon } from "./Icon";
 import { Empty, ErrorNote, Loading, Modal } from "./ui";
@@ -74,19 +74,34 @@ export function BoardPanel({ data }: { data?: BoardView }) {
   const bots = agentBots(useStore((s) => s.bots));
   const [view, setView] = useState<BoardView | null>(data ?? null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { if (!data) api<BoardView>("GET", "/board").then(setView, (e) => setError(errText(e))); }, [data]);
-  useEffect(() => { load(); if (data) return; const id = setInterval(load, 10_000); return () => clearInterval(id); }, [load, data]);
-  if (!view) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />;
-  const cols = byColumn(view.tasks);
+  const [query, setQuery] = useState("");
+  const [agent, setAgent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const request = useRef(0);
+  const load = useCallback(() => {
+    const n = ++request.current;
+    if (data) { setView(data); setError(null); return; }
+    api<BoardView>("GET", "/board").then(value => {
+      if (n === request.current) { setView(value); setError(null); }
+    }, e => { if (n === request.current) setError(errText(e)); });
+  }, [data]);
+  useEffect(() => { load(); const id = data ? undefined : window.setInterval(load, 10_000); return () => { ++request.current; if (id !== undefined) window.clearInterval(id); }; }, [load, data]);
+  if (!view) return error ? <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={load}>{t("cap.action.retry")}</button></div> : <Loading />;
+  const cols = byColumn(filterBoardTasks(view.tasks, query, agent));
   const titleOf = (id: string) => view.tasks.find((x) => x.id === id)?.title ?? "?";
-  const act = async (fn: () => Promise<unknown>) => { try { await fn(); load(); } catch (e) { toast(e); } };
+  const act = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { toast(e); } finally { setBusy(false); } };
   return (
-    <div className="wb-board">
-      <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+    <div className="wb-board" aria-busy={busy}>
+      {error && <div className="home-error"><ErrorNote>{error}</ErrorNote><button type="button" className="btn btn-small" onClick={load}>{t("cap.action.retry")}</button></div>}
+      <div className="wb-filterbar">
+        <label className="field">{t("missions.search")}<input className="input" value={query} onChange={e => setQuery(e.target.value)}/></label>
+        <label className="field">{t("missions.filter.agent")}<select className="input" value={agent} onChange={e => setAgent(e.target.value)}><option value="">{t("work.filter.any")}</option>{bots.map(bot => <option key={bot.id} value={bot.id}>{bot.name}</option>)}</select></label>
+        <button type="button" className="btn btn-small" onClick={() => {setQuery(""); setAgent("");}} disabled={!query && !agent}>{t("work.filter.clear")}</button>
+      </div>
       <BoardDecisions decisions={view.decisions} />
       <NewTask bots={bots} tasks={view.tasks} onDone={load} />
       <BoardRolesPanel roles={view.roles} sets={view.modelSets} bots={bots} act={act} />
-      <div className="wb-cols">
+      <fieldset className="wb-cols wb-task-actions" disabled={busy}>
         <section className="wb-col" aria-label={t("board.col.ideas")}>
           <h4>{t("board.col.ideas")} <span className="chip">{view.ideas.length}</span></h4>
           <NewIdea onDone={load} />
@@ -99,7 +114,7 @@ export function BoardPanel({ data }: { data?: BoardView }) {
             {cols[k].map((task) => <TaskCard key={task.id} task={task} bots={bots} titleOf={titleOf} act={act} />)}
           </section>
         ))}
-      </div>
+      </fieldset>
     </div>
   );
 }
@@ -285,6 +300,7 @@ export function FlowsPanel({ data }: { data?: { flows: FlowView[]; runs: Record<
               <div className="chantier-actions">
                 {f.recording ? <button type="button" className="btn btn-small btn-primary" onClick={() => act(() => api("POST", `/flows/${f.id}/stop`))}>{t("flows.stop")}</button>
                   : <button type="button" className="btn btn-small btn-primary" disabled={!f.steps.length} onClick={() => act(() => api("POST", `/flows/${f.id}/replay`))}><Icon name="play" size={13} />{t("flows.replay")}</button>}
+                {!f.recording && <button type="button" className="btn btn-small btn-ghost" disabled={!f.steps.length} onClick={() => act(() => api("POST", `/flows/${f.id}/to-skill`))}><Icon name="star" size={13} />{t("flows.toSkill")}</button>}
                 <button type="button" className="btn btn-small btn-ghost" aria-label={t("flows.delete")} onClick={() => act(() => api("DELETE", `/flows/${f.id}`))}><Icon name="trash" size={13} /></button>
               </div>
             </div>
@@ -397,6 +413,7 @@ function TargetField({ kind, value, onChange, flows, routines }: { kind: string;
   if (kind === "script") return <label className="field"><span>{t("auto.target.script")}</span><textarea rows={4} className="input mono" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
   if (kind === "webhook") return <label className="field"><span>{t("auto.target.webhook")}</span><input value={value} onChange={(e) => onChange(e.target.value)} placeholder="owh_…" /></label>;
   if (kind === "ai") return null;
+  if (kind === "workflow") return <label className="field"><span>Workflow JSON · ID@revision</span><input value={value} onChange={(e) => onChange(e.target.value)} placeholder="workflow-id@1" maxLength={160} /></label>;
   return <label className="field"><span>{t("auto.target.notice")}</span><input value={value} onChange={(e) => onChange(e.target.value)} maxLength={1000} /></label>;
 }
 
@@ -418,7 +435,7 @@ function RoutineModes({ routines, flows }: { routines: { id: string; name: strin
       <form className="wb-form" onSubmit={async (e) => { e.preventDefault(); try { await api("PUT", `/routines/${id}/automation`, { mode, target, afterRoutineId: after || null, afterWhen: when }); useStore.getState().showToast(t("auto.saved")); } catch (err) { toast(err); } }}>
         <div className="wb-form-grid">
           <label className="field"><span>{t("auto.routine")}</span><select value={id} onChange={(e) => setId(e.target.value)}><option value="" />{routines.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label className="field"><span>{t("auto.mode")}</span><select value={mode} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}</select></label>
+          <label className="field"><span>{t("auto.mode")}</span><select value={mode} onChange={(e) => { setMode(e.target.value); setTarget(""); }}>{MODES.map((m) => <option key={m} value={m}>{t(`auto.mode.${m}` as Key)}</option>)}<option value="workflow">Workflow JSON</option></select></label>
           <label className="field"><span>{t("auto.after")}</span><select value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t("auto.afterNone")}</option>{routines.filter((r) => r.id !== id).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
           {after && <label className="field"><span>{t("auto.afterWhen")}</span><select value={when} onChange={(e) => setWhen(e.target.value)}><option value="ok">{t("auto.afterOk")}</option><option value="any">{t("auto.afterAny")}</option></select></label>}
         </div>

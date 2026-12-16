@@ -43,3 +43,5 @@
 .channels-test-ok { color: var(--ok); overflow-wrap: anywhere; }
 .channels-note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: var(--r-md); background: var(--surface-2); }
 .channels-note svg { flex: none; margin-top: 2px; }
+/* WhatsApp pairing QR (BotChannels.tsx): crisp modules at a scannable size. */
+.whatsapp-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-md); background: #fff; padding: 6px; }

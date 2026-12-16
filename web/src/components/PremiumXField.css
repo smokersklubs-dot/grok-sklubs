@@ -66,8 +66,8 @@
 @media (min-width: 900px) {
   :root[data-theme="dark"] .premium-xfield.is-page { --xf-header-img: url("/xfield/xfield-dark-2400.webp"); }
 }
-/* Above a tab bar (Accueil) the title, and so the X and the mountains, sit lower. */
-.dest-col:has(> .dest-tabs) > .premium-xfield.is-page { --xf-head-y: 46px; }
+/* Above the tab row (Accueil) the title, and so the X and the mountains, sit lower. */
+.xf-page:has(> .xf-home-tabs) > .premium-xfield.is-page { --xf-head-y: 46px; }
 /* Phone and narrow columns: one layer, the picture as wide as the column, the X at the top right. */
 @media (max-width: 899px) {
   .premium-xfield.is-page { height: 440px; opacity: 0.9; }

@@ -1,3 +1,4 @@
+import { workshopStopped } from "../artifacts/actions.js";
 import { emit } from "../bus.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
@@ -135,6 +136,11 @@ export async function answerCheckpoint(cp: CheckpointRecord, action: "continue" 
     const t = bgTasks.byId(cp.scopeKey.slice(5));
     if (t) bgTasks.set(t.id, { state: "running" });
     if (cardBot) emit(cardBot.userId, { type: "tasks", botId: cardBot.id });
+  }
+  // The checkpoint remains binding. Its generic continuation cannot carry a preview's restricted tools.
+  if (cp.origin === "workshop") {
+    rows.append(worker, workshopStopped(loc), cp.thread);
+    return true;
   }
   const { enqueue } = await import("./loop.js");
   enqueue(worker.id, { kind: "system", text: SPEND_CONTINUE_TEXT, thread: cp.scopeKey.startsWith("chat:") ? cp.thread || undefined : undefined, tainted: cp.tainted, resumeOf: "spend", spendScope: cp.scopeKey, origin: cp.origin || undefined });

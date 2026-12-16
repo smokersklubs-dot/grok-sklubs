@@ -28,7 +28,7 @@ const { goals } = await import("../src/agent/goals.js");
 const { runningThreads } = await import("../src/agent/loop.js");
 const { checkPlan, cycleOf, lessons } = await import("../src/chantiers.js");
 const { parseVerdicts, pngSize } = await import("../src/chantierchecks.js");
-const { resumeChantiers } = await import("../src/chantierrunner.js");
+const { resumeChantiers, reconcileChantierGoals } = await import("../src/chantierrunner.js");
 const { PLANNER_MARK } = await import("../src/chantierplanner.js");
 const { REVIEW_MARK } = await import("../src/chantierchecks.js");
 const { articleCardsPlan, ARTICLE_CARDS_BRIEF, ARTICLE_CARDS_TITLE } = await import("../src/chantierexample.js");
@@ -436,4 +436,165 @@ test("shared resources: two independent tasks naming the same file never run at 
   release();
   await until(async () => (await view(cid)).chantier.status === "done", "both done, one after the other", 2400);
   holds.clear();
+});
+
+
+test("transitive dependency under repair fences sibling integration checks", async () => {
+  const plan = answered(examplePlan());
+  const [research, spec, , integration] = plan.tasks;
+  const check = { id: "marker", kind: "file_exists" as const, label: "repair marker", path: "repair-marker.txt", task: "recherche" };
+  const first = { ...integration, contract: { ...integration.contract, checks: [check] } };
+  const second = { ...first, key: "ensemble-b", title: "Second integration check" };
+  plan.tasks = [research, spec, first, second];
+  plan.edges = [
+    { from: "recherche", to: "exigences", artifact: "sources.md" },
+    { from: "exigences", to: first.key, artifact: "specification" },
+    { from: "exigences", to: second.key, artifact: "specification" },
+  ];
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((r) => { release = r; });
+  work = { ...goodWork, recherche: async (o) => {
+    await goodWork.recherche(o);
+    if (o.n > 1) { await hold; write(o.botId, `${o.out}/repair-marker.txt`, "repaired"); }
+  } };
+  const cid = await create(plan, "Transitive repair");
+  try {
+    assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+    const during = await until(async () => {
+      const v = await view(cid);
+      return v.tasks.find((t) => t.key === "recherche")?.attempts === 2 ? v : null;
+    }, "the upstream repair");
+    assert.equal(during.tasks.find((t) => t.key === "exigences")?.state, "accepted");
+    assert.equal(during.tasks.find((t) => t.key === second.key)?.state, "waiting");
+    assert.equal(during.attempts.filter((a) => a.taskKey === second.key).length, 0);
+    release();
+    const final = await until(async () => {
+      const v = await view(cid);
+      return v.chantier.status === "done" ? v : null;
+    }, "both integration checks after repair", 2400);
+    assert.equal(final.attempts.filter((a) => a.taskKey === "recherche").length, 2);
+    assert.equal(final.attempts.filter((a) => a.taskKey === second.key).length, 1);
+    assert.ok(final.tasks.every((t) => t.state === "accepted"));
+  } finally {
+    release();
+    if ((await view(cid)).chantier.status !== "done") await call("a", "POST", `/chantiers/${cid}/stop`, {});
+    await quiet();
+    work = goodWork;
+  }
+});
+
+
+test("mission reconciliation recovers a missed completion event without rerunning the agent", async () => {
+  let release: () => void = () => undefined;
+  holds.set("recherche", new Promise<void>((r) => { release = r; }));
+  work = { ...goodWork, recherche: (o) => { goodWork.recherche(o); return "silent"; } };
+  const cid = await create(answered(examplePlan()), "Mission reconciliation");
+  try {
+    assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+    await until(async () => running.has("recherche") && (await stateOf(cid, "exigences")) === "accepted", "the held research");
+    const rec = (await view(cid)).tasks.find((t) => t.key === "recherche")!;
+    // Simulate persistence succeeding but the in-process status hook being lost.
+    q.run("UPDATE bot_goals SET status = 'complete', evidence = 'sources.md écrit' WHERE id = ?", rec.goalId);
+    await reconcileChantierGoals();
+    assert.equal(await stateOf(cid, "recherche"), "running", "never review a live turn");
+    holds.delete("recherche");
+    release();
+    await quiet();
+    assert.equal(await stateOf(cid, "recherche"), "running");
+    work = goodWork;
+    assert.ok(await reconcileChantierGoals() >= 1);
+    await reconcileChantierGoals();
+    const final = await until(async () => {
+      const v = await view(cid);
+      return v.chantier.status === "done" ? v : null;
+    }, "reconciled mission finishes", 2400);
+    assert.equal(final.attempts.filter((a) => a.taskKey === "recherche").length, 1);
+    assert.equal(final.tasks.find((t) => t.key === "recherche")?.state, "accepted");
+  } finally {
+    holds.delete("recherche");
+    release();
+    if ((await view(cid)).chantier.status !== "done") await call("a", "POST", `/chantiers/${cid}/stop`, {});
+    await quiet();
+    work = goodWork;
+  }
+});
+
+test("owner gate (workflow approval block): nothing after it runs before « accept »; inputs pass through; « stop branch » stops what follows", async () => {
+  const task = (key: string, botId: string, file: string) => ({ key, title: key, role: "other" as const, botId, reviewerBotId: "", deliverable: file,
+    contract: { input: "Le brief.", output: file, checks: [{ id: "c1", kind: "file_exists" as const, label: `${file} existe`, path: file }], criteria: [], scope: ["Rien d'autre."] }, resources: [] });
+  const plan = (): ChantierPlan => ({ observations: [], assumptions: [], unknowns: [], requirements: [], maxAttempts: 1,
+    tasks: [task("avant", id.ada, "avant.md"),
+      { key: "accord", title: "Approval: publier", role: "other", botId: id.ada, reviewerBotId: "", deliverable: "", contract: { input: "Owner approval: publier.", output: "", checks: [], criteria: [], scope: [] }, resources: [], ownerGate: true },
+      task("apres", id.bea, "apres.md")],
+    edges: [{ from: "avant", to: "accord", artifact: "le texte" }, { from: "accord", to: "apres", artifact: "l'accord" }, { from: "avant", to: "apres", artifact: "le texte" }] });
+  const checked = checkPlan(plan(), bots.byId(id.ada)!.userId, "fr");
+  assert.equal(checked.plan.tasks.find((t) => t.key === "accord")?.ownerGate, true);
+  assert.deepEqual(checked.problems, [], "an approval needs no contract of its own");
+  work = { ...goodWork, avant: ({ botId, out }) => write(botId, `${out}/avant.md`, "texte"), apres: ({ botId, out }) => write(botId, `${out}/apres.md`, "publié") };
+  try {
+    for (const answer of ["accept", "stop_branch"] as const) {
+      const cid = await create(plan(), `Gate ${answer}`);
+      assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+      const v = await until(async () => { const x = await view(cid); return x.decisions.some((d) => d.taskKey === "accord" && d.status === "open") ? x : null; }, "the approval card", 2400);
+      assert.equal(v.tasks.find((t) => t.key === "avant")!.state, "accepted");
+      assert.equal(v.tasks.find((t) => t.key === "apres")!.state, "waiting", "nothing after the gate runs before the owner answers");
+      assert.equal(v.chantier.status, "waiting_owner");
+      assert.ok(!v.attempts.some((a) => a.taskKey === "accord"), "no bot runs for an approval");
+      const d = v.decisions.find((x) => x.taskKey === "accord" && x.status === "open")!;
+      assert.deepEqual(d.options, ["accept", "stop_branch"]);
+      assert.equal((await call("a", "POST", `/chantiers/${cid}/decisions/${d.id}`, { answer })).status, 200);
+      const end = await until(async () => { const x = await view(cid); return ["done", "stopped"].includes(x.chantier.status) ? x : null; }, "the gated chantier ends", 2400);
+      if (answer === "accept") {
+        assert.equal(end.chantier.status, "done");
+        assert.equal(end.tasks.find((t) => t.key === "apres")!.state, "accepted");
+      } else {
+        assert.equal(end.chantier.status, "stopped");
+        assert.equal(end.tasks.find((t) => t.key === "apres")!.state, "stopped");
+        assert.ok(!end.attempts.some((a) => a.taskKey === "apres"), "the stopped branch never ran");
+      }
+      await quiet();
+    }
+  } finally { work = goodWork; }
+});
+
+test("workflow condition: TRUE lets the next task run, FALSE skips it, two outputs pick a branch, an unreadable verdict asks the owner", async () => {
+  const task = (key: string, botId: string, file: string, extra = {}) => ({ key, title: key, role: "other" as const, botId, reviewerBotId: "", deliverable: file,
+    contract: { input: "Le brief.", output: file, checks: [{ id: "c1", kind: "file_exists" as const, label: `${file} existe`, path: file }], criteria: [], scope: ["Rien d'autre."] }, resources: [], ...extra });
+  const plan = (branched: boolean, join = false): ChantierPlan => ({ observations: [], assumptions: [], unknowns: [], requirements: [], maxAttempts: 1,
+    tasks: [task("test", id.ada, "condition.txt", { condition: true, ...(branched ? { branches: { yes: "apres", no: "sinon" } } : {}) }), task("apres", id.bea, "apres.md"), ...(branched ? [task("sinon", id.bea, "sinon.md")] : []), ...(join ? [task("fin", id.ada, "fin.md")] : [])],
+    edges: [{ from: "test", to: "apres", artifact: "le verdict" }, ...(branched ? [{ from: "test", to: "sinon", artifact: "le verdict" }] : []), ...(join ? [{ from: "apres", to: "fin", artifact: "a" }, { from: "sinon", to: "fin", artifact: "b" }] : [])] });
+  const checked = checkPlan(plan(true), bots.byId(id.ada)!.userId, "fr").plan.tasks[0];
+  assert.equal(checked.condition, true);
+  assert.deepEqual(checked.branches, { yes: "apres", no: "sinon" });
+  const cases: { verdict: string; branched: boolean; join?: boolean; status: string; ran: string[]; skipped: string[] }[] = [
+    { verdict: "TRUE\nle stock est bas", branched: false, status: "done", ran: ["apres"], skipped: [] as string[] },
+    { verdict: "FALSE\nle stock suffit", branched: false, status: "done", ran: [], skipped: ["apres"] },
+    { verdict: "TRUE\noui", branched: true, status: "done", ran: ["apres"], skipped: ["sinon"] },
+    { verdict: "FALSE\nnon", branched: true, status: "done", ran: ["sinon"], skipped: ["apres"] },
+    { verdict: "FALSE\nnon", branched: true, join: true, status: "done", ran: ["sinon", "fin"], skipped: ["apres"] },
+    { verdict: "PEUT-ÊTRE", branched: false, status: "stopped", ran: [], skipped: ["apres"] },
+  ];
+  try {
+    for (const k of cases) {
+      work = { ...goodWork, test: ({ botId, out }) => write(botId, `${out}/condition.txt`, k.verdict), apres: ({ botId, out }) => write(botId, `${out}/apres.md`, "commande"), sinon: ({ botId, out }) => write(botId, `${out}/sinon.md`, "rien"), fin: ({ botId, out }) => write(botId, `${out}/fin.md`, "fin") };
+      const cid = await create(plan(k.branched, !!k.join), `Condition ${k.verdict.slice(0, 5)} ${k.branched} ${!!k.join}`);
+      assert.equal((await call("a", "POST", `/chantiers/${cid}/approve`, {})).status, 200);
+      if (k.verdict.startsWith("PEUT")) {
+        const v = await until(async () => { const x = await view(cid); return x.decisions.some((d) => d.taskKey === "test" && d.status === "open") ? x : null; }, "the unreadable verdict card", 2400);
+        assert.equal(v.tasks.find((t) => t.key === "test")!.state, "blocked", "an unreadable verdict is never taken as TRUE");
+        assert.equal(v.tasks.find((t) => t.key === "apres")!.state, "waiting");
+        const d = v.decisions.find((x) => x.taskKey === "test" && x.status === "open")!;
+        assert.deepEqual(d.options, ["accept", "stop_branch"]);
+        assert.equal((await call("a", "POST", `/chantiers/${cid}/decisions/${d.id}`, { answer: "stop_branch" })).status, 200);
+      }
+      const end = await until(async () => { const x = await view(cid); return ["done", "stopped"].includes(x.chantier.status) ? x : null; }, "the condition chantier ends", 2400);
+      assert.equal(end.chantier.status, k.status, k.verdict);
+      for (const r of k.ran) assert.equal(end.tasks.find((t) => t.key === r)!.state, "accepted", `${r} ran`);
+      for (const r of k.skipped) {
+        assert.equal(end.tasks.find((t) => t.key === r)!.state, "stopped", `${r} skipped`);
+        assert.ok(!end.attempts.some((a) => a.taskKey === r), `${r} never ran`);
+      }
+      await quiet();
+    }
+  } finally { work = goodWork; }
 });

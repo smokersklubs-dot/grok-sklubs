@@ -10,7 +10,7 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const saveData = () => !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 const darkNow = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: dark)").matches);
 
-export function DesignHero({ children, mascot }: { children: ReactNode; mascot?: ReactNode }) {
+export function DesignHero({ children, mascot, allowMotion=false }: { children: ReactNode; mascot?: ReactNode; allowMotion?:boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [dark, setDark] = useState(false);
@@ -19,11 +19,11 @@ export function DesignHero({ children, mascot }: { children: ReactNode; mascot?:
 
   useEffect(() => {
     setDark(darkNow());
-    setMotion(!reduced() && !saveData());
+    setMotion(allowMotion && !reduced() && !saveData());
     const obs = new MutationObserver(() => setDark(darkNow()));
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => obs.disconnect();
-  }, []);
+  }, [allowMotion]);
 
   useEffect(() => {
     const v = video.current, el = box.current;

@@ -59,6 +59,12 @@ Sklubot écoute alors sur le port 3000 du conteneur ; place un proxy HTTPS (Cadd
   `"commit":"unknown"`). Vérifier une mise en ligne : `npm run release:check -- https://ton-adresse` et la
   [recette](RECETTE.md).
 - Le HTTPS est nécessaire pour le micro (dictée, appel vocal) et pour l'installation sur iPhone.
+- **Animations originales en coffre privé** : si elles ne sont pas incluses dans l'image, configure
+  `COMPANIONS_R2_BUCKET` (par défaut `sklubot-assets`), `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` dans
+  l'environnement d'exécution du service `sklubot`. Les fichiers Compose Coolify et préproduction les transmettent
+  uniquement à ce service. Utilise un jeton de lecture limité au bucket existant, jamais une variable de build.
+  Un compte ou un jeton vide désactive le secours R2 : la présence du catalogue ne prouve alors pas l'accès aux
+  boucles non incluses. La recette doit vérifier leurs véritables réponses `image/webp` et empreintes sur le serveur.
 - **Voix du serveur, active par défaut** : les services `whisper` (voix → texte, whisper.cpp, modèle `base`) et `piper`
   (texte → voix, voix françaises et anglaise gratuites, licences CC BY / CC BY-SA, une voix différente par bot :
   [VOIX.md](VOIX.md)) démarrent avec Sklubot, sans profil, sur le
@@ -150,32 +156,6 @@ et si possible `GET {adresse}/models` pour la liste des modèles).
 - Tant que rien n'est réglé, « Mon service » n'apparaît nulle part et aucun bot ne peut s'en servir. Une fois réglé, ses
   modèles s'appellent `monservice:<modèle>` (par exemple dans `DEFAULT_MODEL`) et apparaissent dans le choix du modèle
   de chaque bot. Code : `server/src/monservice.ts`, `server/src/monserviceroutes.ts`.
-
-### Fournisseurs prêts à l'emploi (Réglages → Modèles)
-
-Une tuile par fournisseur compatible OpenAI : « Ajouter » remplit l'adresse, « Créer une clé » ouvre la page de clés du
-fournisseur, tu colles la clé puis « Tester ». Chaque adresse est lue sur la documentation officielle (source et date
-dans `server/src/modelpresets.ts`, test `server/test/provider-presets.test.ts`) : OpenAI, xAI, Mistral, Groq, Together,
-Fireworks, Gemini, Cerebras, Kimi (Moonshot), Z.AI (GLM), NVIDIA Build, Cloudflare, DeepSeek, OpenRouter, Ollama et
-LM Studio (en local), et depuis le 09/12/2026 :
-
-| Fournisseur | Adresse | Clé (nom donné par sa doc) | Modèles proposés (tapés à la main, le premier pré-rempli) | Où lu |
-|---|---|---|---|---|
-| Perplexity | `https://api.perplexity.ai` (sans `/v1`) | `PERPLEXITY_API_KEY`, [console](https://console.perplexity.ai/project/keys) | `sonar`, `sonar-pro`, `sonar-reasoning-pro`, `sonar-deep-research` | [docs.perplexity.ai](https://docs.perplexity.ai/docs/sonar/openai-compatibility) |
-| Qwen (Alibaba Model Studio, région Singapour) | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `DASHSCOPE_API_KEY`, [console](https://modelstudio.console.alibabacloud.com/model/settings/api-key) | `qwen-plus`, `qwen-max`, `qwen-flash` | [alibabacloud.com](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope) |
-| MiniMax (international) | `https://api.minimax.io/v1` | `MINIMAX_API_KEY`, [console](https://platform.minimax.io/user-center/basic-information/interface-key) | `MiniMax-M4`, `MiniMax-M3.1-Flash`, `MiniMax-M3` | [platform.minimax.io](https://platform.minimax.io/docs/api-reference/text-openai-api) |
-
-**À vérifier** (lu le 09/12/2026, ces fournisseurs changent vite) :
-
-- Aucun des trois ne documente de liste des modèles (`GET /models`) : le nom du modèle se tape, les noms ci-dessus ne sont
-  que des suggestions. Vérifie-les sur la page des modèles du fournisseur avant de t'en servir.
-- Perplexity annonce la fin du « Sonar Chat Completions » au 27/09/2026 : les appels continuent, reformulés vers son
-  « Agent API ». Si un modèle `sonar…` est refusé, regarde sa page des modèles.
-- Qwen : Alibaba recommande maintenant une adresse propre à ton espace de travail
-  (`https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`) ; l'ancienne adresse ci-dessus « reste
-  utilisable » selon sa doc. Une clé ne marche que dans sa région (Singapour ici ; Pékin : `dashscope.aliyuncs.com`, à
-  taper toi-même). Tu peux remplacer l'adresse après avoir ajouté la tuile.
-- MiniMax : pour la Chine, l'adresse est `https://api.minimaxi.com/v1` (à taper toi-même).
 
 ### Pages des bots sur leur propre adresse (facultatif, recommandé)
 
@@ -318,9 +298,93 @@ sudo bash deploy/bots-firewall.sh persist  # les remet à chaque démarrage (ser
 sudo bash deploy/bots-firewall.sh status   # vérifier ;  … off  pour les retirer
 ```
 
-Coolify passe par Traefik, pas par Caddy : pour limiter aussi la taille des requêtes au niveau du proxy, ajoute au
-service `sklubot` un middleware Traefik « buffering » (`maxRequestBodyBytes`, ex. 31457280) dans ses étiquettes ;
-l'application applique de toute façon ses propres limites.
+### Taille maximale des envois au niveau du proxy (tâche 13)
+
+L'application refuse déjà elle-même les corps trop gros (`server/src/hardening.ts`, `BODY_LIMITS` : 1 Mio, soit 1 048 576 octets, par défaut,
+plus pour les envois de fichiers ; réponse 413). Le proxy peut refuser **avant** que la requête n'atteigne Sklubot.
+La valeur du proxy doit être **la plus grande limite de l'application**, sinon des envois légitimes cassent :
+
+| Limite | Valeur | Source |
+| --- | --- | --- |
+| Plus gros corps accepté par Sklubot | 97 000 000 octets (envoi direct de 96 Mo + 1 Mo d'enveloppe) | `MAX_UPLOAD_BODY`, `server/src/uploadlimits.ts` |
+| Fichiers jusqu'à 1 Go | envoyés en blocs de 8 Mo, donc sous la limite | `PART_BYTES`, même fichier |
+| Caddy (`docker-compose.vps.yml`) | `request_body { max_size 97MB }` (97 000 000 octets) | `deploy/Caddyfile`, déjà en place |
+| Traefik (Coolify) | `buffering.maxRequestBodyBytes=97000000` | à poser à la main, voir ci-dessous |
+
+Le test `server/test/proxy-body-limit.test.ts` vérifie que le Caddyfile, ce tableau et les étiquettes ci-dessous restent égaux à `MAX_UPLOAD_BODY`.
+Si cette constante change, change les deux.
+
+**Derrière un tunnel Cloudflare (`cloudflared`), sans Traefik.** Constat du 16 décembre 2026, en lecture seule via
+l'API Coolify : sur le serveur SKLUBS, le proxy de Coolify est désactivé et Sklubot est servi par un service
+`cloudflared`. Il n'y a donc pas d'étiquettes Traefik à poser ; la limite côté proxy est celle de Cloudflare.
+Source : [erreur 413 Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/).
+
+- **Plafond selon l'offre Cloudflare :** 100 Mo en Free et Pro, 200 Mo en Business, jusqu'à 5 Go en Enterprise. Au-delà,
+  la réponse est un 413. Les 97 000 000 octets de l'application passent donc sous ce plafond, même en Free.
+- **Réglage :** la « Maximum Upload Size » se change dans la page Network de la zone, pour toute la zone et non par nom
+  d'hôte. La documentation ne dit pas si les offres Free ou Pro peuvent la baisser.
+- **Règle WAF :** une règle de pare-feu sur la taille du corps (`http.request.body.size`) demande l'offre Enterprise.
+- **Délai :** Cloudflare coupe une écriture vers l'origine au bout de 30 s, sans réglage possible (erreur 524). Un envoi
+  direct de 96 Mo sur une connexion lente peut atteindre ce délai ; les envois par blocs de 8 Mo l'évitent.
+- **Non vérifié :** la documentation ne dit pas explicitement que le trafic d'un tunnel suit la même limite, même si un
+  nom d'hôte de tunnel est un enregistrement « proxied ». Fais l'essai `curl` ci-dessous sur la préprod pour le prouver.
+
+**Essai réel sur la préprod (16 décembre 2026, 12:10 UTC).** Adresse `https://sklubot-preprod.sklubs.fr`, image
+construite à 12:05 UTC. Trois envois fictifs (des zéros), sans compte, en `POST` sur `/api/bots/x/uploads`, depuis
+l'extérieur, à travers Cloudflare (en-têtes `server: cloudflare` et `cf-ray` présents) :
+
+| Corps annoncé | Réponse | Qui répond |
+| --- | --- | --- |
+| 96 000 000 octets | 401 `{"error":"Please sign in."}` | Sklubot : passe la limite de taille, refusé faute de session |
+| 98 000 000 octets | 413 `{"error":"Upload or import request too large."}` | Sklubot (`limitBodies`, en-tête `Content-Length`) |
+| 101 000 000 octets | 413, même JSON | Sklubot, et non Cloudflare |
+
+- **Conclusion.** La limite qui protège réellement la préprod est celle de l'application (97 000 000 octets). Elle
+  répond dès la lecture de l'en-tête, après seulement 23 à 26 Mo transmis. Cloudflare transmet donc la requête sans la
+  refuser d'après sa taille annoncée, même au-delà de 100 Mo. Le pare-feu applicatif tient : rien à régler côté proxy.
+- **Non testé.** Un envoi sans `Content-Length` (encodage « chunked ») au-delà de 100 Mo. C'est le seul cas où
+  Cloudflare pourrait couper avant l'application ; il n'a pas été essayé.
+
+**Coolify passe par Traefik, pas par Caddy.** (cas d'un serveur où le proxy de Coolify est actif) Traefik n'a qu'un moyen de limiter la taille : le middleware
+« buffering » ([documentation Traefik v3](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/buffering/)).
+Deux pièges, relevés dans cette documentation :
+
+1. **Ne pas mettre 30 Mo** (valeur citée ici auparavant) : les envois directs de 96 Mo seraient refusés par le proxy.
+2. **Toujours mettre `disableResponseBuffer=true`.** Par défaut ce middleware met aussi **toute la réponse** en tampon
+   avant de la transmettre, ce qui « est incompatible avec les réponses en flux comme les Server-Sent Events ». Sklubot
+   en sert (par exemple l'API compatible OpenAI, `server/src/botopenai.ts`). Avec ce réglage, la limite sur les envois
+   reste appliquée. Les WebSockets ne sont pas touchés.
+3. **Vérifier d'abord la version de Traefik de Coolify.** L'option `disableResponseBuffer` n'existe que dans les
+   versions récentes de Traefik v3, et la version minimale n'a pas été établie ici. Sur une version qui ne la connaît
+   pas, l'étiquette peut rendre le middleware invalide, et avec lui le routeur, ce qui couperait le service. Fais
+   l'essai d'abord sur la préprod, et compare avec la page de documentation de la version installée.
+
+Étiquettes à ajouter au service `sklubot` (le nom `sklubot-body` est libre) :
+
+```yaml
+labels:
+  - traefik.http.middlewares.sklubot-body.buffering.maxRequestBodyBytes=97000000
+  - traefik.http.middlewares.sklubot-body.buffering.disableResponseBuffer=true
+  - traefik.http.routers.<routeur>.middlewares=sklubot-body
+```
+
+- `<routeur>` est le nom du routeur que Coolify a généré pour ce service : il se lit dans les étiquettes affichées par
+  Coolify pour le service. Si Coolify place déjà des middlewares sur ce routeur, garde-les et ajoute
+  `sklubot-body` à la liste, séparé par une virgule. Ces points dépendent de la version de Coolify et **n'ont pas été
+  vérifiés** sur la production.
+- Au-delà de `memRequestBodyBytes` (1 Mo par défaut), Traefik écrit le corps sur son disque le temps de le lire.
+- Un envoi trop gros reçoit alors un **413** de Traefik, sans être transmis à Sklubot.
+
+Vérification après réglage (préprod, avec un fichier fictif) :
+
+```bash
+head -c 98000000 /dev/zero > /tmp/trop-gros.bin
+curl -s -i -X POST --data-binary @/tmp/trop-gros.bin https://<préprod>/api/bots/x/uploads | head -n 20
+```
+
+Les deux couches répondent `413` ; c'est le corps qui dit laquelle a refusé. S'il contient le JSON de l'application
+(`"Upload or import request too large."`), Traefik a laissé passer et le réglage n'est pas actif. Sinon, c'est Traefik
+qui a refusé. Ensuite, vérifie qu'une conversation affiche toujours ses réponses au fil de l'eau.
 
 ### Mémoire : limites par conteneur, échange et arrêt préventif (L95)
 
@@ -400,7 +464,7 @@ bouton en avant et liste :
   [page des versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) ;
 - les étapes pour l'**iPhone et l'iPad** (écran d'accueil, pas d'application native).
 
-La liste vient de `GET /api/downloads` (public, aucune donnée personnelle) ; rien n'est inventé : une plateforme sans fichier le dit, et la commande d'installation Linux en une ligne n'apparaît que si le serveur en déclare une (`install`). La page suit la DA de la page d'accueil (`web/src/components/DownloadPage.tsx`, sections dans `web/src/components/download/`, styles `lx-*.css`, `download.css`, `dlx.css`). Les mêmes fichiers d'ordinateur sont aussi
+La liste vient de `GET /api/downloads` (public, aucune donnée personnelle). Les mêmes fichiers d'ordinateur sont aussi
 proposés dans **Réglages › Ordinateurs** pour installer le Relais.
 
 Les fichiers pour ordinateur pèsent 100 à 160 Mo : GitHub refuse tout fichier de plus de 100 Mo dans un dépôt, donc

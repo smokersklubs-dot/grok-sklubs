@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mustRun } from "./require-env.js";
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { Hono } from "hono";
 
 /**
@@ -18,6 +19,7 @@ import { Hono } from "hono";
  * Needs ffmpeg/ffprobe and python3 (rush, cuts, cleaning). The render also needs Chrome or Chromium and the python
  * `websocket` module: STUDIO_E2E_PYTHON can point to a python that has it (a virtualenv). Missing tools skip the
  * test with the reason. espeak-ng is used for the speech when present, otherwise speech-like tone bursts are made.
+ * STUDIO_E2E_BROWSER selects an explicit browser command or absolute path; an invalid setting fails immediately.
  */
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-studio-e2e-"));
 process.env.DB_PATH = ":memory:";
@@ -30,8 +32,29 @@ process.env.VOICE_STT_PROVIDER = "whisper-cpp";
 delete process.env.VOICE_LOCAL;
 
 const found = (cmd: string, args = ["-version"]) => { try { return spawnSync(cmd, args, { stdio: "ignore", timeout: 20_000 }).status === 0; } catch { return false; } };
+const executableIn = (name: string, searchPath = process.env.PATH ?? ""): string | undefined => {
+  for (const directory of searchPath.split(delimiter)) {
+    const file = resolve(directory || ".", name);
+    try { accessSync(file, constants.X_OK); if (statSync(file).isFile()) return file; } catch { /* try the next PATH entry */ }
+  }
+  return undefined;
+};
+const shellQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+const chromeShim = (executable: string, log?: string) => "#!/bin/sh\nexec " + shellQuote(executable) + " \"$@\"" + (log ? " 2>>" + shellQuote(log) : "") + "\n";
+const studioBrowser = (override: string | undefined, searchPath = process.env.PATH ?? ""): string | undefined => {
+  if (override !== undefined) {
+    const executable = override ? executableIn(override, searchPath) : undefined;
+    if (!executable) throw new Error("STUDIO_E2E_BROWSER does not resolve to an executable file.");
+    if (!found(executable, ["--version"])) throw new Error("STUDIO_E2E_BROWSER failed its --version check.");
+    return executable;
+  }
+  // Full Chrome first: the real fixture uses H.264/AAC, which some Chromium builds lack.
+  return ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]
+    .map(c => executableIn(c, searchPath)).find((c): c is string => !!c && found(c, ["--version"]));
+};
 const python = process.env.STUDIO_E2E_PYTHON || "python3";
-const chrome = ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"].find(c => found(c, ["--version"]));
+// Resolve before adding the shim to PATH: a bare "chromium" would execute the shim itself forever.
+const chrome = studioBrowser(process.env.STUDIO_E2E_BROWSER);
 const missing = !found("ffmpeg") ? "ffmpeg is not installed" : !found("ffprobe") ? "ffprobe is not installed"
   : !found(python, ["-c", "import json"]) ? python + " is not installed" : "";
 const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed"
@@ -54,7 +77,52 @@ const bot = bots.create(alice.id, { name: "Monteur" });
 // The desktop: the same template, run here; its library is this test's library folder instead of /root/libraries.
 const shim = join(work, "bin");
 mkdirSync(shim, { recursive: true });
-if (chrome) { writeFileSync(join(shim, "chromium"), `#!/bin/sh\nexec ${chrome} "$@"\n`); chmodSync(join(shim, "chromium"), 0o755); }
+const chromeLog = join(work, "chromium.stderr");
+if (chrome) {
+  writeFileSync(join(shim, "chromium"), chromeShim(chrome, chromeLog)); chmodSync(join(shim, "chromium"), 0o755);
+  console.log("[e2e] browser executable:", chrome, spawnSync(chrome, ["--version"], { encoding: "utf8", timeout: 20_000 }).stdout?.trim());
+}
+test("the browser shim reaches the original executable with quoted paths and intact arguments", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-shim-"));
+  try {
+    const binaries = join(directory, "browser's bin"), shimDir = join(directory, "shim");
+    mkdirSync(binaries); mkdirSync(shimDir);
+    const original = join(binaries, "chromium");
+    writeFileSync(original, "#!/bin/sh\nprintf '%s\\n' \"$0\" \"$@\"\n", { mode: 0o755 });
+    const command = executableIn("chromium", binaries);
+    assert.equal(command, original, "the selected executable is absolute before the shim enters PATH");
+    writeFileSync(join(shimDir, "chromium"), chromeShim(command!), { mode: 0o755 });
+    const args = ["--headless", "argument with spaces", "quote's value", "literal $HOME"];
+    const result = spawnSync("chromium", args, {
+      env: { ...process.env, PATH: [shimDir, binaries].join(delimiter) },
+      encoding: "utf8", timeout: 2000, killSignal: "SIGKILL",
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trimEnd().split("\n"), [original, ...args]);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", () => {
+  const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-choice-"));
+  try {
+    const binaries = join(directory, "browser's bin");
+    mkdirSync(binaries);
+    const fallback = join(binaries, "chromium"), chosen = join(binaries, "chosen-browser");
+    writeFileSync(fallback, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(chosen, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(binaries, "not-executable"), "#!/bin/sh\nexit 0\n", { mode: 0o644 });
+    writeFileSync(join(binaries, "broken-browser"), "#!/bin/sh\nexit 7\n", { mode: 0o755 });
+    assert.equal(studioBrowser(undefined, binaries), fallback, "automatic discovery keeps its existing order");
+    assert.equal(studioBrowser("chosen-browser", binaries), chosen, "a command resolves to its absolute executable");
+    assert.equal(studioBrowser(chosen, ""), chosen, "an absolute executable does not depend on PATH");
+    for (const invalid of ["", "missing-browser", join(binaries, "missing"), binaries, "not-executable"]) {
+      assert.throws(() => studioBrowser(invalid, binaries), /STUDIO_E2E_BROWSER.*executable/,
+        "an invalid override must fail even when an automatic fallback is available");
+    }
+    assert.throws(() => studioBrowser("broken-browser", binaries), /STUDIO_E2E_BROWSER.*--version/,
+      "a failed version check must not fall back or skip");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 type Opts = { input?: string; signal?: AbortSignal; maxBytes?: number; output?: (chunk: Buffer) => Promise<void> };
 const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
@@ -81,7 +149,12 @@ setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: st
   opts.signal?.removeEventListener("abort", kill);
   const kind = /render the studio|StudioCanvas/.test(code) ? "render.py" : /Clean the voice/.test(code) ? "clean.py" : "rush.py";
   runs.push({ template: kind, seconds: (Date.now() - started) / 1000 });
-  if (status !== 0) console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+  if (status !== 0) {
+    console.log(`[e2e] ${kind} exit ${status}: ${stderr.trim().split("\n").slice(-4).join(" | ")}`);
+    if (kind === "render.py") {
+      try { console.log("[e2e] Chromium stderr:", readFileSync(chromeLog, "utf8").slice(-4000)); } catch { /* launcher may not have started */ }
+    }
+  }
   const raw = Buffer.concat(chunks);
   return { code: failed ? 1 : status, stdout: "", raw, stderr, timedOut: false };
 }) as never);
@@ -195,7 +268,7 @@ const projectPath = "artifacts/" + name + ".html";
 const story = () => JSON.parse(pageFiles.get(bot.id, projectPath, "studio.json")!);
 let ready: { version: number; seconds: number } | null = null;
 
-test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: missing || undefined, timeout: 600_000 }, async () => {
+test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: mustRun("tools", missing), timeout: 600_000 }, async () => {
   const { seconds, rush, music } = makeRush();
   storeBytes(bot.id, "uploads", "rush.mp4", rush);
   storeBytes(bot.id, "audio", "musique.wav", music);
@@ -256,7 +329,7 @@ test("rush → word timings → proposed cuts → cuts applied, captions, music,
   console.log(`[e2e] rush ${seconds} s → film ${length} s, ${review.cuts.length} cuts (${[...new Set(review.cuts.map((c: any) => c.reason))].join(", ")}); runs: ${runs.map(r => r.template + " " + r.seconds.toFixed(1) + " s").join(", ")}`);
 });
 
-test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: renderMissing || undefined, timeout: 1_200_000 }, async () => {
+test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   assert.ok(ready, "the edit of the previous test is saved");
   const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: ready.version, platforms: ["tiktok", "youtube"], narration: false });
   assert.equal(batch.status, 202, JSON.stringify(batch.json));
@@ -296,4 +369,48 @@ test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 3
   assert.ok(attachmentAt(bot.id, covered.json.cover.path));
   const renders = runs.filter(r => r.template === "render.py");
   console.log(`[e2e] ${renders.length} renders in ${((Date.now() - started) / 1000).toFixed(0)} s (${renders.map(r => r.seconds.toFixed(0) + " s").join(", ")}) for ${ready.seconds} s of film; estimate shown: ${jobs.map(j => j.estimate).join(", ")} s`);
+});
+
+async function gradeAgainstExport(grade: Record<string, unknown>, label: string) {
+  const { gradePixels } = await import("../../web/src/lib/studioGrade.ts");
+  const current = story();
+  const saved = await call("POST", `/bots/${bot.id}/video-studio`, { key, version: ready!.version, story: { ...current, effects: [{ id: "grade", amount: 1, seed: 3, grade }] } });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  ready = { ...ready!, version: saved.json.version };
+  const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: saved.json.version, platforms: ["tiktok"], narration: false });
+  assert.equal(batch.status, 202, JSON.stringify(batch.json));
+  let jobs: any[] = [];
+  for (const end = Date.now() + 18 * 60_000; Date.now() < end;) {
+    jobs = (await call("GET", `/bots/${bot.id}/studio-mp4-batch?name=${name}&version=${saved.json.version}`)).json.jobs;
+    if (jobs.every(j => j.state !== "queued" && j.state !== "working")) break;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  assert.equal(jobs[0].state, "ready", jobs[0].error ?? jobs[0].state);
+  const graded = join(work, `tiktok-grade-${label}.mp4`);
+  writeFileSync(graded, readLibraryFile(bot.id, jobs[0].file.path));
+  // Frames at 1 s, 108×192, raw RGB: the plain export predicted through the grade function against the graded export.
+  const raw = (file: string) => run("ffmpeg", ["-v", "error", "-ss", "1", "-i", file, "-frames:v", "1", "-vf", "scale=108:192", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]).stdout;
+  const plain = raw(join(work, "tiktok.mp4")), real = raw(graded);
+  assert.equal(plain.length, real.length);
+  const rgba = new Uint8ClampedArray(plain.length / 3 * 4);
+  for (let i = 0, j = 0; i < plain.length; i += 3, j += 4) { rgba[j] = plain[i]; rgba[j + 1] = plain[i + 1]; rgba[j + 2] = plain[i + 2]; rgba[j + 3] = 255; }
+  gradePixels(rgba, grade, 1);
+  let diff = 0, shift = 0, n = 0; const bias = [0, 0, 0];
+  // Captions and the progress bar are drawn after the film's effects, so only the picture above them is compared (top 100 rows of 192).
+  for (let i = 0, j = 0; i < 100 * 108 * 3; i += 3, j += 4) for (let c = 0; c < 3; c++) { bias[c] += rgba[j + c] - real[i + c]; diff += Math.abs(rgba[j + c] - real[i + c]); shift += Math.abs(plain[i + c] - real[i + c]); n++; }
+  const error = diff / n, moved = shift / n;
+  console.log(`[e2e] grade ${label}: the grade moves the export by ${moved.toFixed(1)}/255 on average; prediction vs real export: ${error.toFixed(2)}/255 (signed bias R,G,B: ${bias.map(b => (b / (n / 3)).toFixed(1)).join(", ")})`);
+  assert.ok(moved > 4, "the grade is visible in the export");
+  assert.ok(error < moved / 3 && error < 8, `export differs from the prediction by ${error.toFixed(2)}/255`);
+}
+
+test("colour grade, basic sliders: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  await gradeAgainstExport({ exposure: 0.35, contrast: 0.25, saturation: 0.3, temperature: 0.5, shadows: 0.4 }, "basic");
+});
+
+test("colour grade, curves + wheels + hue bands + LUT: same comparison with the real export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+  const { parseCube } = await import("../src/studiolut.js");
+  const lines = ["TITLE \"Chaud\"", "LUT_3D_SIZE 2", ...[0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => [Math.min(1, r * 1.0 + 0.1), g, Math.max(0, b - 0.15)].join(" "))))];
+  await gradeAgainstExport({ curves: { master: [[0, 0], [0.5, 0.62], [1, 1]], b: [[0, 0.05], [1, 0.9]] }, wheels: { lift: { r: 0.3 }, gain: { l: 0.15 } },
+    hsl: { red: { s: 0.5 }, blue: { h: -0.3 } }, lut: { ...parseCube(lines.join("\n")), amount: 0.6 } }, "rich");
 });

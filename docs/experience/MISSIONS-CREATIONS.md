@@ -133,6 +133,8 @@ Liens automatiques (`server/src/agent/missionlinks.ts`), quand le tour travaille
 - une demande d’accord devient une décision de la mission (son message exact) ;
 - `creation_render` crée aussi une version de la création (le rendu référencé).
 
+Livré (lot ponts, après les routes) : les quatre outils dans `server/src/agent/missiontools.ts`, enregistrés dans la famille désactivable `tasks` ; les liens automatiques dans `agent/missionlinks.ts` — chaque appel d’outil d’un tour est noté dans l’activité de sa mission (accroche journal), une approbation demandée devient une décision de la mission (accroche `approvals.create`), et un `creation_render` rattache sa création à la mission du tour. Livrés ensuite (2026-12-13) : les liens automatiques de pages publiées ou modifiées, d'artefacts créés ou mis à jour (accroche `linkTurnObject` dans `publishPage`, `page_edit` et `artifact_update` — un même lien une seule fois) et de fichiers enregistrés par l'outil `file_save`.
+
 ## 8. Migration 038 et reprise de l’existant
 
 `server/src/migrations/038-missions-creations.ts` :

@@ -131,3 +131,56 @@ test("a real React artifact fits the existing free plan without relaxing its quo
     assert.equal(pageLimits(otherId).fileBytes, 200_000);
   } finally { delete process.env.HOSTED_MODE; }
 });
+
+test("draft checks are owner-scoped, bounded, and do not save or return executable code", async () => {
+  const loaded = (await a("GET", `/pages/${token}/react-project`)).json;
+  const before = (await a("GET", `/pages/${token}/versions`)).json;
+  const url = `/pages/${token}/react-project/check`;
+  const valid = {expectedVersionId: loaded.versionId,project: loaded.project};
+  assert.equal((await b("POST",url,valid)).status,404);
+  assert.equal((await a("POST",url,{...valid,expectedVersionId:loaded.versionId+99})).status,409);
+  assert.equal((await a("POST",url,{...valid,extra:true})).status,400);
+  const check=await a("POST",url,valid);
+  assert.equal(check.status,200,check.text);
+  assert.match(check.headers.get("cache-control")??"",/no-store/);
+  assert.equal(check.json.compiled,true); assert.equal(check.json.saved,false);
+  assert.equal(check.json.versionId,loaded.versionId);
+  assert.ok(check.json.htmlBytes>0); assert.ok(check.json.sourceBytes>0);
+  assert.equal(Object.hasOwn(check.json,"html"),false); assert.equal(Object.hasOwn(check.json,"files"),false);
+  const checkTool=reactArtifactTools.find(t=>t.spec.name==="artifact_react_check")!;
+  const checked=await checkTool.run({name,expectedVersionId:loaded.versionId,entry:loaded.project.entry,files:loaded.project.files},ctx());
+  assert.equal(checked.isError,undefined,String(checked.content));assert.match(String(checked.content),/"saved":false/);
+  const denied=await checkTool.run({name,expectedVersionId:loaded.versionId,files:loaded.project.files},{bot:bots.byId(botId)!,user:users.byId(otherId)!,depth:0});
+  assert.equal(denied.isError,true);
+  const bad={...loaded.project,files:[{path:"App.tsx",content:"export default <broken"}]};
+  const rejected=await a("POST",url,{...valid,project:bad});
+  assert.equal(rejected.status,422);assert.ok(rejected.json.diagnostics.length);
+  assert.deepEqual((await a("GET",`/pages/${token}/react-project`)).json,loaded);
+  assert.equal((await a("GET",`/pages/${token}/versions`)).json.versions.length,before.versions.length);
+});
+
+test("starter creates a new private project for its own agent and appears in Créations", async () => {
+  const url = `/bots/${botId}/artifacts/starter`;
+  const title = "Compteur expérimental";
+  const { project } = (await a("GET", `/pages/${token}/react-project`)).json;
+  const body = { title, project };
+  assert.equal((await b("POST", url, body)).status, 404);
+  assert.equal((await a("POST", url, { ...body, name })).status, 400);
+  assert.equal((await a("POST", url, { ...body, visibility: "link" })).status, 400);
+  assert.equal((await a("POST", url, { title, project: { ...project, files: [] } })).status, 400);
+  assert.equal((await a("POST", url, { title, project: "x".repeat(3_200_001) })).status, 413);
+  const created = await a("POST", url, body);
+  assert.equal(created.status, 201, created.text);
+  assert.match(created.headers.get("cache-control") ?? "", /no-store/);
+  const fresh = created.json.token;
+  assert.notEqual(fresh, token);
+  const page = pages.byToken(fresh, process.env.PUBLIC_URL!)!;
+  assert.equal(page.visibility, "private");
+  assert.equal(page.botId, botId);
+  assert.deepEqual((await a("GET", `/pages/${fresh}/react-project`)).json.project, project);
+  const catalogue = "/creations?catalogue=1&q=compteur%20experimental";
+  const listed = await a("GET", catalogue);
+  assert.equal(listed.status, 200, listed.text);
+  assert.equal(listed.json.creations[0].workshopToken, fresh);
+  assert.equal((await b("GET", catalogue)).json.creations.length, 0);
+});

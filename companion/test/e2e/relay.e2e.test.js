@@ -38,13 +38,13 @@ async function pair(server, relay) {
 async function consentButtons(kind) {
   const height = kind === 'command' ? 440 : 340;
   const region = { x: (1280 - 600) / 2, y: Math.round((800 - height) / 2), w: 600, h: height };
-  const primary = await h.waitColor({ ...region, y: region.y + region.h - 90, h: 90 }, '#3ccfb4');
+  const primary = await h.waitColor({ ...region, y: region.y + region.h - 90, h: 90 }, '#3d7bff');
   const bmp = h.robot.screen.capture(region.x, primary.y + primary.h - 3, region.w, 1);
   const runs = [];
   let start = -1;
   for (let x = 0; x < region.w; x++) {
     const c = bmp.colorAt(x, 0);
-    const isBtn = c === '1c2a39' || c === '2a3a4c';
+    const isBtn = c === '16181b' || c === '22252a';
     if (isBtn && start < 0) start = x;
     if (!isBtn && start >= 0) { if (x - start > 30) runs.push([start, x]); start = -1; }
   }
@@ -96,6 +96,16 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   }
 
   await t.test('screen.info and screen.capture', async () => {
+    // Safety rules (guard.js): the window in front is read for real (xprop). While Sklubot's own window is in front,
+    // nothing is clicked; the target window is brought forward first.
+    const active = await server.request('window.active', {}, ALICE);
+    assert.equal(active.ok, true, JSON.stringify(active));
+    if (/sklubot/i.test(`${active.result.active?.app} ${active.result.active?.title}`)) {
+      assert.equal((await server.request('mouse.click', { x: 200, y: 380 }, ALICE)).error.code, 'blocked_app');
+      assert.equal((await server.request('screen.capture', {}, ALICE)).error.code, 'blocked_app');
+    }
+    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
+    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const info = await server.request('screen.info', {}, ALICE);
     assert.deepEqual([info.result.width, info.result.height], [1280, 800]);
     const shot = await server.request('screen.capture', { maxWidth: 640, format: 'jpeg', quality: 60 }, ALICE);
@@ -110,13 +120,6 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   });
 
   await t.test('mouse click, keyboard type, shortcut, scroll, right click', async () => {
-    // Safety rules (guard.js): the window in front is read for real (xprop). While Sklubot's own window is in front,
-    // nothing is clicked; the target window is brought forward first.
-    const active = await server.request('window.active', {}, ALICE);
-    assert.equal(active.ok, true, JSON.stringify(active));
-    if (/sklubot/i.test(`${active.result.active?.app} ${active.result.active?.title}`)) assert.equal((await server.request('mouse.click', { x: 200, y: 380 }, ALICE)).error.code, 'blocked_app');
-    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
-    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const r1 = await server.request('mouse.click', { x: 200, y: 380 }, ALICE);
     assert.equal(r1.ok, true, JSON.stringify(r1));
     await until(() => h.readTarget(targetLog).some((e) => e.type === 'mousedown' && e.button === 0), 5000, 'click received');
@@ -137,7 +140,7 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
     assert.equal((await server.request('mouse.move', { x: 640, y: 700 }, ALICE)).ok, true);
     const pos = h.robot.getMousePos();
     assert.deepEqual([pos.x, pos.y], [640, 700]);
-    await h.waitColor({ x: 624, y: 684, w: 150, h: 60 }, '#5034a1', 1800);
+    await h.waitColor({ x: 624, y: 684, w: 150, h: 60 }, '#1d5bff', 1800);
     h.screenshot(`${MODE}-bot-pointer.png`, '160x66+624+684');
     assert.equal((await server.request('mouse.drag', { fromX: 120, fromY: 300, toX: 300, toY: 320 }, ALICE)).ok, true);
   });
@@ -185,8 +188,11 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   }
 
   await t.test('live view: frames at ≤ 5 fps with acks, stops on request', async () => {
+    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
+    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const start = await server.request('view.start', { maxFps: 4, maxWidth: 480, quality: 50 }, ALICE);
     assert.equal(start.ok, true, JSON.stringify(start));
+    assert.equal(start.result.guarded, packaged, 'only a real local grant qualifies for model observation');
     const before = server.frames.length;
     const t0 = Date.now();
     // Change the screen so frames are not deduplicated.
@@ -260,7 +266,7 @@ test(`consent defaults with a real dialog (${MODE}, no test flag)`, { timeout: 2
     const r = await pending;
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(r.result.grant, 'once');
-    await h.waitColor({ x: 410, y: 12, w: 460, h: 56 }, '#b42318');
+    await h.waitColor({ x: 410, y: 12, w: 460, h: 56 }, '#c3244a');
     await h.sleep(600);
     h.screenshot('03-banner.png', '460x56+410+12');
     h.screenshot('04-main-with-session.png');

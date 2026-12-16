@@ -13,9 +13,9 @@ import { DiskCardView } from "./DiskAndTeamFolder";
 import { FilesCardView, PastedSecretCardView } from "./SecretsFilesProviders";
 import { GoalCardView } from "./GoalsAndJobs";
 import { FailureCardView } from "./Incidents"; import { ElicitCardView } from "./ElicitCard";
-import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
+import { PollCardView } from "./ChatPlus"; import { PageLossCardView } from "./PageKeep"; import { StepGuideCardView } from "./StepGuide"; import { BoardPlanCardView } from "./BoardPlan"; import { MeetingActionsCardView } from "./MeetingActions"; import { RecruitCardView } from "./RecruitCard"; import { ViewCardView } from "./ViewCard"; import { TrajectoryCardView } from "./TrajectoryCard"; import { CodeBoxCard } from "./CodeBox"; import { ClaimsCardView } from "./ValidatedFacts";
 import { sendKeysFor } from "../../../mobile/shared/sendKey";
-import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards"; import { CardKeyHint, useCardKeys } from "./CardKeys";
+import { CardCountdown, detailWithout, DraftEditor, isRichQuestion, RichQuestion } from "./TurnCards"; import { CardKeyHint, useCardKeys } from "./CardKeys"; import { RedactionPanel } from "./ShareCheck";
 
 type ApprovalCard = Extract<Card, { type: "approval" }>;
 type QuestionCard = Extract<Card, { type: "question" }>;
@@ -37,11 +37,12 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
   const [error, setError] = useState<string | null>(null);
   const floorCode = useFloorCode(card); const [code, setCode] = useState(""); // L44 (option): the approver's two-factor code on a floor card
   const [draft, setDraft] = useState<Record<string, string>>(() => card.draft ?? {}); const edited = !!card.draft && Object.keys(draft).some((k) => draft[k] !== card.draft![k]); // L83 (TurnCards.tsx)
+  const [redacted, setRedacted] = useState(false); // V1-063 (ShareCheck.tsx): the « version expurgée » chosen, attachments included
   const decide = async (decision: "allow" | "always" | "conversation" | "allbots" | "deny") => {
     setBusy(decision);
     setError(null);
     try {
-      await api("POST", `/approvals/${encodeURIComponent(card.approvalId)}`, { decision, ...(floorCode && decision !== "deny" ? { code } : {}), ...(edited && decision !== "deny" ? { draft } : {}) });
+      await api("POST", `/approvals/${encodeURIComponent(card.approvalId)}`, { decision, ...(floorCode && decision !== "deny" ? { code } : {}), ...((edited || (redacted && card.redaction?.files?.length)) && decision !== "deny" ? { draft: { ...draft, ...(redacted && card.redaction?.files?.length ? { attachments: "redacted" } : {}) } } : {}) });
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -93,6 +94,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
       </div>
       {card.detail && !(card.draft && card.status === "pending" && canDecide && !access) && <pre className="card-detail">{card.detail}</pre>}
       {card.draft && card.status === "pending" && canDecide && !access && <>{detailWithout(card.detail, Object.keys(card.draft)).trim() && <pre className="card-detail">{detailWithout(card.detail, Object.keys(card.draft))}</pre>}<DraftEditor value={draft} onChange={setDraft} disabled={busy !== null} /></>}
+      {card.redaction && card.status === "pending" && canDecide && <RedactionPanel offer={card.redaction} canEdit={!!card.draft && !access} using={redacted} onUse={() => { setDraft({ ...(card.draft ?? {}), ...card.redaction!.redacted }); setRedacted(true); }} onOriginal={() => { setDraft(card.draft ?? {}); setRedacted(false); }} />}
       {card.edited && card.status !== "pending" && <p className="card-note"><Icon name="edit" size={13} /> {t("draft.edited")}</p>}
       {card.status === "pending" && <CardCountdown until={card.expiresAt ?? (card.parked ? undefined : card.parksAt)} parks={!card.expiresAt} />}
       {(card.why || card.quote) && (
@@ -451,6 +453,8 @@ export function CardView({ card, botId, seq }: { card: Card; botId: string; seq:
       return <StepGuideCardView card={card} botId={botId} seq={seq} />; // L153 / L145 « pas à pas »
     case "boardplan":
       return <BoardPlanCardView card={card} botId={botId} seq={seq} />; // L163 plan → tableau
+    case "meetingactions":
+      return <MeetingActionsCardView card={card} botId={botId} seq={seq} />; // V1-024 meeting actions → tableau
     case "batch":
       return <BatchCardView card={card} botId={botId} />; // L99 lots en parallèle
     default:

@@ -67,6 +67,45 @@ export async function missingFileRefs(text: string, exists: (paths: string[]) =>
   return refs.filter((r) => !ok.get(onComputer(r)) && !(LINE_COL.test(r) && ok.get(onComputer(r.replace(LINE_COL, "")))));
 }
 
+export interface FilePresenceProofs {
+  present: string[];
+  missing: string[];
+  unverified: string[];
+}
+
+/**
+ * Presence is only a filesystem observation, not proof of correct content.
+ * An unavailable, malformed or partial probe never becomes a positive receipt.
+ * Restrict paths before calling the probe, including alternate line-suffix paths.
+ */
+export async function filePresenceProofs(
+  text: string,
+  exists: (paths: string[]) => Promise<(boolean | null)[]>,
+  include: (absolute: string) => boolean,
+): Promise<FilePresenceProofs> {
+  const result: FilePresenceProofs = { present: [], missing: [], unverified: [] };
+  const refs = fileRefs(text).map((ref) => {
+    const paths = [...new Set([onComputer(ref), ...(LINE_COL.test(ref) ? [onComputer(ref.replace(LINE_COL, ""))] : [])])].filter(include);
+    return { ref, paths };
+  }).filter((entry) => entry.paths.length);
+  if (!refs.length) return result;
+  if (refs.length > 32) {
+    // The limit is a verification blocker, not a silently successful check.
+    result.unverified = refs.slice(0, 32).map((entry) => entry.ref);
+    return result;
+  }
+  const paths = [...new Set(refs.flatMap((entry) => entry.paths))];
+  const values = await exists(paths).catch(() => [] as (boolean | null)[]);
+  const observations = new Map(paths.map((p, i) => [p, values[i]] as const));
+  for (const { ref, paths: alternatives } of refs) {
+    const states = alternatives.map((p) => observations.get(p));
+    if (states.includes(true)) result.present.push(ref);
+    else if (states.every((state) => state === false)) result.missing.push(ref);
+    else result.unverified.push(ref);
+  }
+  return result;
+}
+
 /**
  * Phrases that announce work in progress (DS-Bot's English and Chinese, plus French). In each sentence only what comes
  * after the last completion phrase counts: "j'exportais, c'est terminé" is done; "partie 1 finie, j'exporte encore la 2"
@@ -103,7 +142,7 @@ export function announcesWork(text: string): boolean {
   });
 }
 
-export interface Claims { missingFiles?: string[]; inProgress?: true }
+export interface Claims { missingFiles?: string[]; unverifiedFiles?: string[]; inProgress?: true ; invalidFormats?: string[]; unverifiedFormats?: string[] }
 
 /**
  * The claim marks of one final reply, or undefined. `worked`: the turn used a tool; `running`: background jobs or tasks

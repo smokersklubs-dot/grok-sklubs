@@ -7,7 +7,10 @@ import { pushLater, type PushMessage } from "../push.js";
 import { maskSecrets, type Card, type Engine, type FailureAuto, type FailureClass, type FailureRemedy, type FailureStatus, type FailureSummary, type FailureTry, type FailureView, type Locale } from "../shared.js";
 import { audit, bots, clip, newId, now, redactSecrets, rows, settings, users, type BotRecord } from "../store.js";
 import { engineOf, isEngineRef } from "./engine.js";
-import { enqueue, isPaused, type Trigger } from "./loop.js";
+import { enqueue, isPaused, hostedHoldsBot, type Trigger } from "./loop.js";
+import { laneCap, lanesRunning, laneWaiting } from "./lanes.js";
+import { capHolds } from "../usagecaps.js";
+import { keywordPick } from "./roomrouting.js";
 import { backoffDelay, type LoopStop } from "./reliability.js";
 import { failureCode } from "../sentinel/signals.js";
 import { CODEX_LIMIT_TEXT, claudeLimitFromText, subLimitFor } from "./sublimit.js";
@@ -173,7 +176,7 @@ export function decideFailure(d: DecideInput): Decision {
     const delayMs = backoffDelay(d.retries, null, d.rand ?? Math.random(), timing.retryBaseMs, timing.retryMaxMs) ?? timing.retryMaxMs;
     return { auto: "retry", delayMs, remedies, card: true, notify: false };
   }
-  if (d.teammate && HANDOFF_CLASSES.has(d.cls)) return { auto: "handoff", remedies, card: true, notify: false };
+  if (safe && d.teammate && HANDOFF_CLASSES.has(d.cls)) return { auto: "handoff", remedies, card: true, notify: false };
   return { auto: null, remedies, card: true, notify: true };
 }
 
@@ -292,22 +295,34 @@ const brainOf = (model: string) => {
 /**
  * A bot of the same account whose brain is not the failing one and works now: an agent (not a helper, not hidden, not
  * paused), on another provider or subscription, not at its subscription's limit, with no open brain failure and whose
- * provider is not failing for many bots. The account's main bot first.
+ * provider is not failing for many bots. Prefer available lane capacity, then a clear skill match, then the main bot.
  */
-export function findTeammate(bot: BotRecord, failingBrain = brainOf(bot.model)): BotRecord | null {
+export function findTeammate(bot: BotRecord, failingBrain = brainOf(bot.model), task = ""): BotRecord | null {
   if (!settings.reliability(bot.userId).mutualAid) return null;
   const t = now();
   if (isPrivateBot(bot.id)) return null; // « Bot privé »: its tasks are never handed to a teammate, nor others' to it
   const mates = bots.list(bot.userId).filter((b) => b.id !== bot.id && b.kind === "agent" && !b.hidden && !b.parentId && b.userId === bot.userId && !isPrivateBot(b.id));
-  mates.sort((a, b) => Number(b.primary) - Number(a.primary));
+  const eligible: BotRecord[] = [];
   for (const m of mates) {
     const brain = brainOf(m.model);
-    if (!brain || brain === failingBrain || isPaused(m) || subLimitFor(m) || breakerOpen(brain, t)) continue;
+    if (!brain || brain === failingBrain || isPaused(m) || subLimitFor(m) || breakerOpen(brain, t) || capHolds(m) || hostedHoldsBot(m)) continue;
     if (!isEngineRef(m.model) && !modelAvailable(m.model, m.userId)) continue;
     if (q.get(`SELECT 1 FROM bot_failures WHERE bot_id = ? AND status IN ${OPEN} AND class IN ('auth_expired','out_of_budget','provider_down','rate_limited','timeout') AND last_at > ?`, m.id, t - DEDUPE_MS)) continue;
-    return m;
+    eligible.push(m);
   }
-  return null;
+  const load = (m: BotRecord) => {
+    const cap = laneCap(m.id);
+    const active = lanesRunning(m.id);
+    const background = active.filter((lane) => lane !== "0").length;
+    const free = cap <= 1 ? Math.max(0, 1 - active.length) : Math.max(0, cap - 1 - background);
+    return { free, queued: laneWaiting(m.id) };
+  };
+  // Prefer agents who can start a background lane now; keep the foreground lane reserved.
+  const ready = eligible.filter((m) => load(m).free > 0);
+  const pool = ready.length ? ready : eligible;
+  const best = keywordPick(task, pool);
+  if (best) return best;
+  return pool.sort((a, b) => load(a).queued - load(b).queued || load(b).free - load(a).free || Number(b.primary) - Number(a.primary) || a.id.localeCompare(b.id))[0] ?? null;
 }
 
 function handTo(bot: BotRecord, mate: BotRecord, cls: FailureClass, task: string, locale: Locale | undefined) {
@@ -371,7 +386,7 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   const uncertain = !!ctx.didSomething || uncertainSince(bot.id, ctx.since);
   const prev = sameOpen(bot.id, c.cls, c.tool, t, provider, ctx.thread);
   const mayHand = ctx.trigger.kind === "user" ? !ctx.trigger.member && !ctx.trigger.api : ctx.trigger.kind === "routine";
-  const mate = mayHand && (HANDOFF_CLASSES.has(c.cls) || c.cls === "unknown" || c.cls === "subscription_limit") ? findTeammate(bot, provider) : null;
+  const mate = mayHand && (HANDOFF_CLASSES.has(c.cls) || c.cls === "unknown" || c.cls === "subscription_limit") ? findTeammate(bot, provider, taskOf(ctx.trigger)) : null;
   const decision = decideFailure({ cls: c.cls, retries: prev?.retries ?? 0, uncertain, existingRemedy: ctx.existingRemedy, fallback: ctx.fallbackUsed ?? null, teammate: mate ? { id: mate.id, name: mate.name } : null, breakerOpen: open, engine });
   const detail = clip(redactSecrets(bot.userId, String(ctx.text || (ctx.err as Error)?.message || ctx.err || "").replace(/\s+/g, " ").trim()), 400);
   const r: FailureRow = prev ? { ...prev, count: prev.count + 1, last_at: t, detail: detail || prev.detail, provider } : {

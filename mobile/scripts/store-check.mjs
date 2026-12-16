@@ -205,7 +205,7 @@ export function runChecks(root = ROOT, opts = {}) {
     if (text.length < 25 || !/seulement|quand|pendant|pour/i.test(text)) fail(`permission ${label} : texte absent ou sans raison (« ${text} »)`);
   }
   if (perm("photosPermission") && perm("cameraPermission")) ok("textes des permissions photos et appareil photo");
-  if (/appel vocal/i.test(perm("microphonePermission")) && !/pas encore disponible sur iPhone/i.test(perm("microphonePermission"))) warn("permission micro : le texte parle d'appels vocaux, qui n'existent pas encore sur iPhone (src/voice/call.ts : Android seulement). Avant l'envoi iOS, adapter le texte ou retirer la permission pour iOS (voir STORE.md).");
+  if (/appel vocal/i.test(perm("microphonePermission"))) warn("permission micro : le texte parle d'appels vocaux, qui n'existent pas encore sur iPhone (src/voice/call.ts : Android seulement). Avant l'envoi iOS, adapter le texte ou retirer la permission pour iOS (voir STORE.md).");
 
   // Privacy manifest
   let manifest = null;
@@ -223,7 +223,7 @@ export function runChecks(root = ROOT, opts = {}) {
     const ours = declaredReasons(want);
     const missing = [];
     const libs = libraryManifests(root);
-    for (const f of libs) for (const [cat, reasons] of declaredReasons(readFileSync(f, "utf8"))) for (const r of reasons) if (!ours.get(cat)?.has(r)) missing.push(`${cat.replace("NSPrivacyAccessedAPICategory", "")} ${r} (${f.slice(root.length + 1).replace(/^node_modules\//, "").split("/")[0]})`);
+    for (const f of libs) for (const [cat, reasons] of declaredReasons(readFileSync(f, "utf8"))) for (const r of reasons) if (!ours.get(cat)?.has(r)) missing.push(`${cat.replace("NSPrivacyAccessedAPICategory", "")} ${r} (${f.slice(root.length + 1).replaceAll("\\", "/").replace(/^node_modules\//, "").split("/")[0]})`);
     if (!libs.length) warn("manifeste : aucune bibliothèque installée trouvée (npm install d'abord) ; couverture des raisons non vérifiée");
     else if (missing.length) fail(`manifeste : raisons d'API manquantes : ${[...new Set(missing)].join(" ; ")}`);
     else ok(`manifeste de confidentialité : ${ours.size} catégories d'API, couvre les ${libs.length} manifestes des bibliothèques`);
@@ -233,7 +233,7 @@ export function runChecks(root = ROOT, opts = {}) {
   const sources = [...filesUnder(join(root, "src"), [".ts", ".tsx", ".json"]), ...filesUnder(join(root, "shared"), [".ts"]), ...filesUnder(join(root, "plugins"), [".js"]), ...filesUnder(join(root, "store"), [".json"]),
     ...["App.tsx", "index.ts", "app.config.ts", "metro.config.js"].map((f) => join(root, f)).filter(existsSync), ...(opts.bundles ?? [])];
   const leaks = [];
-  for (const f of sources) { const k = findKeys(readFileSync(f, "utf8")); if (k.length) leaks.push(`${f.startsWith(root) ? f.slice(root.length + 1) : f} (${k.join(", ")})`); }
+  for (const f of sources) { const k = findKeys(readFileSync(f, "utf8")); if (k.length) leaks.push(`${(f.startsWith(root) ? f.slice(root.length + 1) : f).replaceAll("\\", "/")} (${k.join(", ")})`); }
   const signing = existsSync(join(root, "assets")) ? readdirSync(join(root, "assets")).filter((f) => /\.(jks|keystore|p12|p8|pem)$|keystore\.properties/.test(f)) : [];
   if (leaks.length) fail(`clés : quelque chose qui ressemble à une clé dans ${leaks.join(" ; ")}`);
   else if (signing.length) fail(`clés : fichier de signature dans assets/ (${signing.join(", ")})`);

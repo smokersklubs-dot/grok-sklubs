@@ -5,7 +5,7 @@
  */
 import { api, ApiError, enc } from "../api";
 import type {
-  CreationDetail, CreationKind, CreationSource, CreationStatus, CreationSummary, CreationVersion, LinkKind, MissionConstraints,
+  CreationCatalogue, CreationDetail, CreationGroup, CreationKind, CreationSource, CreationStatus, CreationSummary, CreationVersion, LinkKind, MissionConstraints,
   MissionDetail, MissionStatus, MissionSummary, ResolvedRef, WorkEvent,
 } from "../../../server/src/missiontypes";
 
@@ -41,6 +41,8 @@ export const missionActivity = async (id: string, before?: number, limit?: numbe
 // ── Créations ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface CreationListFilter { missionId?: string; botId?: string; kind?: CreationKind; status?: CreationStatus; q?: string; limit?: number }
 export const listCreations = async (f: CreationListFilter = {}) => (await api<{ creations: CreationSummary[] }>("GET", `/creations${query({ ...f })}`)).creations;
+export const listCreationCatalogue = (f: CreationListFilter & { period: string; offset: number; group?: CreationGroup }, account?: string) =>
+  api<CreationCatalogue>("GET", `/creations${query({ ...f, catalogue: true })}`, undefined, undefined, account);
 export const getCreation = async (id: string) => (await api<{ creation: CreationDetail }>("GET", `/creations/${enc(id)}`)).creation;
 export const createCreation = async (input: { botId: string; title: string; kind?: CreationKind; status?: CreationStatus; missionId?: string }) => (await api<{ creation: CreationDetail }>("POST", "/creations", input)).creation;
 export const updateCreation = async (id: string, patch: { title?: string; kind?: CreationKind; status?: CreationStatus; missionId?: string | null; expectedRev?: number }) =>
@@ -54,7 +56,7 @@ export const restoreCreationVersion = (id: string, versionId: string, baseVersio
 
 // ── Stable links ─────────────────────────────────────────────────────────────────────────────────────────────────────
 /** `mission:<id>`, `creation:<id>`, `version:<id>`, `decision:<approval id>`, `message:<bot>:<generation>:<seq>`. */
-export const resolveRef = (ref: string) => api<ResolvedRef>("GET", `/resolve${query({ ref })}`);
+export const resolveRef = (ref: string, expectedAccount?: string) => api<ResolvedRef>("GET", `/resolve${query({ ref })}`, undefined, undefined, expectedAccount);
 
 /** The latest state a 409 carried (null for any other error). */
 export function conflictOf(err: unknown): { code: "revision_conflict"; mission?: MissionDetail; creation?: CreationDetail } | { code: "version_conflict"; latest: CreationVersion | null } | null {

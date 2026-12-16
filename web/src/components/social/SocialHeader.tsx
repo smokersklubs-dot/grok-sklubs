@@ -3,70 +3,34 @@
  * first, then its 10 s loop fading in when loaded — never under reduced motion or Save-Data, paused off-screen or when
  * the tab is hidden), the title with its lavender pill, the actions, and the four stat cards from the real counts.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { useStore } from "../../store";
 import { IconButton } from "../ui";
 import { XIcon } from "./SocialBits";
+import { KpiSpark } from "../OwnerOverview";
+import { sparkPoints, useKpiHistory } from "../../lib/kpiHistory";
 import type { Stats } from "./socialApi";
 
-function useDarkTheme(): boolean {
-  const read = () => document.documentElement.dataset.theme === "dark";
-  const [dark, setDark] = useState(read);
-  useEffect(() => {
-    const mo = new MutationObserver(() => setDark(read()));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => mo.disconnect();
-  }, []);
-  return dark;
-}
-
-function HeroLoop({ dark }: { dark: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [ready, setReady] = useState(false);
-  const [allowed] = useState(() => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const save = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    return !reduce && !save;
-  });
-  useEffect(() => {
-    const v = ref.current;
-    if (!v) return;
-    let visible = true;
-    const sync = () => { if (visible && !document.hidden) void v.play().catch(() => {}); else v.pause(); };
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); });
-    io.observe(v);
-    document.addEventListener("visibilitychange", sync);
-    return () => { io.disconnect(); document.removeEventListener("visibilitychange", sync); };
-  }, [allowed, dark]);
-  if (!allowed) return null;
-  const base = `/xfield/xfield-${dark ? "dark" : "light"}-loop`;
-  return (
-    <video key={base} ref={ref} className={`sx-hero-loop${ready ? " is-ready" : ""}`} muted playsInline loop autoPlay preload="none" aria-hidden="true" tabIndex={-1} onCanPlay={() => setReady(true)}>
-      <source src={`${base}.webm`} type="video/webm" />
-      <source src={`${base}.mp4`} type="video/mp4" />
-    </video>
-  );
-}
-
-export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; actions: ReactNode; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
+export function SocialHeader({ stats, actions, onStat, remoteEnabled = true }: { stats: Stats | null; actions: ReactNode; remoteEnabled?: boolean; onStat: (tab: "calendar" | "approvals" | "accounts" | "queue") => void }) {
   const t = useT();
-  const dark = useDarkTheme();
   const cards = [
     { id: "calendar" as const, icon: "publish" as const, n: stats?.scheduled, label: t("social.stat.scheduled") },
     { id: "approvals" as const, icon: "approval" as const, n: stats?.awaiting, label: t("social.stat.awaiting"), warn: !!stats?.awaiting },
     { id: "accounts" as const, icon: "social" as const, n: stats?.accounts, label: t("social.stat.accounts"), warn: !!stats?.needsReauth },
     { id: "queue" as const, icon: "report" as const, n: stats?.publishedWeek, label: t("social.stat.week") },
   ];
+  // The stat cards' daily history (lib/kpiHistory.ts): a 7-day curve once two days are recorded, as in the mockup.
+  const history = useKpiHistory("social", Object.fromEntries(cards.map((c) => [c.id, c.n ?? null])));
   return (
     <>
       <header className="sx-hero">
-        <div className="sx-hero-bg" aria-hidden="true"><HeroLoop dark={dark} /></div>
+        <div className="sx-hero-bg" aria-hidden="true" />
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile sx-hero-menu" onClick={() => useStore.getState().setMobileNav(true)} />
         <div className="sx-hero-text">
           <div className="sx-hero-title">
             <h1 id="sx-title">Social Studio</h1>
-            <span className="sx-pill">{t("social.pill")}</span>
+            <span className="sx-pill">{t(remoteEnabled ? "social.pill" : "social.pill.local")}</span>
           </div>
           <p className="sx-lead">{t("social.lead")}</p>
         </div>
@@ -79,6 +43,7 @@ export function SocialHeader({ stats, actions, onStat }: { stats: Stats | null; 
               <XIcon name={c.icon} size={44} />
               <span className="sx-stat-n">{c.n ?? "–"}</span>
               <span className="sx-stat-label">{c.label}</span>
+              {sparkPoints(history[c.id]) && <KpiSpark points={sparkPoints(history[c.id])!} tone={c.warn ? "warn" : "violet"} />}
             </button>
           </li>
         ))}
