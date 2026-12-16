@@ -4,6 +4,8 @@ import { api, errText } from "../api";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
 import { Icon } from "./Icon";
+import { StudioExportDialog } from "./StudioExportDialog";
+import type { Story } from "../lib/studioStory";
 
 type Export = {
   id: string;
@@ -24,6 +26,12 @@ export function StudioMp4({
   warnings,
   onReview,
   phone,
+  story,
+  editable = false,
+  onChange,
+  onSeek,
+  dialogOpen,
+  onDialog,
 }: {
   bot: string;
   name: string;
@@ -36,7 +44,17 @@ export function StudioMp4({
   onReview?: () => void;
   /** On a phone the top bar is narrow: while the film is made, its one button stops the export. */
   phone?: boolean;
+  /** The film, to show the export window (destination, options, points to review); without it the button exports at once. */
+  story?: Story;
+  editable?: boolean;
+  onChange?: (story: Story) => void;
+  onSeek?: (time: number) => void;
+  /** Whether the export window is open, kept by the editor so that it stays open when a save remounts this button. */
+  dialogOpen?: boolean;
+  onDialog?: (open: boolean) => void;
 }) {
+  const [ownDialog, setOwnDialog] = useState(false);
+  const dialog = dialogOpen ?? ownDialog, setDialog = onDialog ?? setOwnDialog;
   const [pending, setPending] = useState(0);
   const [choice, setVoice] = useState<boolean | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -153,7 +171,7 @@ export function StudioMp4({
       ) : (
         <button type="button" className={dirty ? "btn btn-small" : "btn btn-small btn-primary"}
           title={dirty ? tr("studio.saveTimelineExportVersion") : undefined}
-          disabled={dirty || busy} onClick={() => void start()}>
+          disabled={(dirty && !story) || busy} onClick={() => { if (story) setDialog(true); else void start(); }}>
           {job?.state === "queued"
             ? tr("studio.queued")
             : busy
@@ -165,6 +183,9 @@ export function StudioMp4({
       )}
       {!phone && job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>
         {tr("studio.job.cancel")}</button>}
+      {dialog && story && <StudioExportDialog bot={bot} story={story} editable={editable} saving={dirty} canNarrate={canNarrate} narrate={voice}
+        onNarrate={on => { setVoice(on); setJob(null); setError(""); }} onChange={next => onChange?.(next)} onSeek={time => onSeek?.(time)}
+        onExport={() => { setDialog(false); void start(true); }} onClose={() => setDialog(false)} />}
       {pending > 0 && !busy && <div className="studio-export-check" role="status">
         <span>{tr("studio.quality.beforeExport", { count: pending })}</span>
         <button type="button" className="btn btn-small" onClick={() => { setPending(0); onReview?.(); }}>{tr("studio.quality.review")}</button>

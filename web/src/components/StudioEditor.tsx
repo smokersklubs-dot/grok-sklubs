@@ -74,6 +74,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [dirty, setDirty] = useState(false),
     [busy, setBusy] = useState(false),
     [savedVersion, setSavedVersion] = useState(version),
+    [exportOpen, setExportOpen] = useState(false),
     [baseVersion, setBaseVersion] = useState(version),
     [help, setHelp] = useState(false),
     [keeping, setKeeping] = useState(false),
@@ -537,7 +538,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
           dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread}
           warnings={() => checkMontage(model).filter(p => p.severity === "warning").length}
-          onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} phone={phone} />}
+          onReview={() => { if (phone) setSheet("film"); else setTab("film"); }} phone={phone}
+          story={model} editable={editable} onChange={update} onSeek={previewAt} dialogOpen={exportOpen} onDialog={setExportOpen} />}
       </StudioTopBar>
       {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
       {editable && autosave.offline && <p className="studio-offline" role="status" data-offline>{tr("studio.save.offline")}</p>}
