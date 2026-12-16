@@ -28,6 +28,13 @@ function request(action,fields){
 Object.defineProperty(window,"sklubot",{value:Object.freeze({
  load:(scope="personal")=>request("load",{scope}),
  save:(value,revision,scope="personal")=>request("save",{scope,revision,value}),
+ records:(collection,scope="personal")=>Object.freeze({
+  list:query=>request("records",{scope,op:"list",collection,query:query||{}}),
+  get:id=>request("records",{scope,op:"get",collection,recordId:id}),
+  create:(value,id)=>request("records",{scope,op:"create",collection,value,recordId:id}),
+  update:(id,value,revision)=>request("records",{scope,op:"update",collection,recordId:id,value,revision}),
+  remove:(id,revision)=>request("records",{scope,op:"delete",collection,recordId:id,revision})
+ }),
  ask:text=>request("ask",{text}),
  connect:(app,text)=>request("connect",{app,text})
 })});
@@ -44,5 +51,6 @@ export function withArtifactSDK(html: string, nonce?: string): string {
 export const artifactGuidance = [
   "For a web artifact that needs saved entries or a model, use window.sklubot inside its current authenticated workshop preview, after a user gesture only. Provide a clear offline state when absent.",
   "await window.sklubot.load(scope) returns {revision,value}, initially null value. await window.sklubot.save(value,revision,scope) commits JSON (64 KiB max, null clears); on conflict offer reload. Scope defaults to 'personal'; 'shared' requires explicit choice. Never store secrets.",
+  "For many entries (clients, quotes, invoices…) use structured records instead of one value: const quotes=window.sklubot.records('quotes',scope); await quotes.list({q,where:{field:value},limit,offset}) returns {records:[{id,revision,value,createdAt,updatedAt}],total,hasMore}; await quotes.get(id); await quotes.create(value,id?) returns {id,revision}; await quotes.update(id,value,revision); await quotes.remove(id,revision). 64 KiB per entry, 50,000 entries per app; a stale revision is refused (offer reload). Collection names start with a letter (letters, digits, - and _). Each call is shown to the person for approval.",
   "await window.sklubot.ask(text) or await window.sklubot.connect(app,text) proposes a normal chat request. The person reviews the request and selects any answer to return as text. No direct credentials or tools. One request at a time; handle denial and timeout. Do not retry side effects automatically."
 ].join(" ");

@@ -298,9 +298,93 @@ sudo bash deploy/bots-firewall.sh persist  # les remet à chaque démarrage (ser
 sudo bash deploy/bots-firewall.sh status   # vérifier ;  … off  pour les retirer
 ```
 
-Coolify passe par Traefik, pas par Caddy : pour limiter aussi la taille des requêtes au niveau du proxy, ajoute au
-service `sklubot` un middleware Traefik « buffering » (`maxRequestBodyBytes`, ex. 31457280) dans ses étiquettes ;
-l'application applique de toute façon ses propres limites.
+### Taille maximale des envois au niveau du proxy (tâche 13)
+
+L'application refuse déjà elle-même les corps trop gros (`server/src/hardening.ts`, `BODY_LIMITS` : 1 Mio, soit 1 048 576 octets, par défaut,
+plus pour les envois de fichiers ; réponse 413). Le proxy peut refuser **avant** que la requête n'atteigne Sklubot.
+La valeur du proxy doit être **la plus grande limite de l'application**, sinon des envois légitimes cassent :
+
+| Limite | Valeur | Source |
+| --- | --- | --- |
+| Plus gros corps accepté par Sklubot | 97 000 000 octets (envoi direct de 96 Mo + 1 Mo d'enveloppe) | `MAX_UPLOAD_BODY`, `server/src/uploadlimits.ts` |
+| Fichiers jusqu'à 1 Go | envoyés en blocs de 8 Mo, donc sous la limite | `PART_BYTES`, même fichier |
+| Caddy (`docker-compose.vps.yml`) | `request_body { max_size 97MB }` (97 000 000 octets) | `deploy/Caddyfile`, déjà en place |
+| Traefik (Coolify) | `buffering.maxRequestBodyBytes=97000000` | à poser à la main, voir ci-dessous |
+
+Le test `server/test/proxy-body-limit.test.ts` vérifie que le Caddyfile, ce tableau et les étiquettes ci-dessous restent égaux à `MAX_UPLOAD_BODY`.
+Si cette constante change, change les deux.
+
+**Derrière un tunnel Cloudflare (`cloudflared`), sans Traefik.** Constat du 16 décembre 2026, en lecture seule via
+l'API Coolify : sur le serveur SKLUBS, le proxy de Coolify est désactivé et Sklubot est servi par un service
+`cloudflared`. Il n'y a donc pas d'étiquettes Traefik à poser ; la limite côté proxy est celle de Cloudflare.
+Source : [erreur 413 Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/).
+
+- **Plafond selon l'offre Cloudflare :** 100 Mo en Free et Pro, 200 Mo en Business, jusqu'à 5 Go en Enterprise. Au-delà,
+  la réponse est un 413. Les 97 000 000 octets de l'application passent donc sous ce plafond, même en Free.
+- **Réglage :** la « Maximum Upload Size » se change dans la page Network de la zone, pour toute la zone et non par nom
+  d'hôte. La documentation ne dit pas si les offres Free ou Pro peuvent la baisser.
+- **Règle WAF :** une règle de pare-feu sur la taille du corps (`http.request.body.size`) demande l'offre Enterprise.
+- **Délai :** Cloudflare coupe une écriture vers l'origine au bout de 30 s, sans réglage possible (erreur 524). Un envoi
+  direct de 96 Mo sur une connexion lente peut atteindre ce délai ; les envois par blocs de 8 Mo l'évitent.
+- **Non vérifié :** la documentation ne dit pas explicitement que le trafic d'un tunnel suit la même limite, même si un
+  nom d'hôte de tunnel est un enregistrement « proxied ». Fais l'essai `curl` ci-dessous sur la préprod pour le prouver.
+
+**Essai réel sur la préprod (16 décembre 2026, 12:10 UTC).** Adresse `https://sklubot-preprod.sklubs.fr`, image
+construite à 12:05 UTC. Trois envois fictifs (des zéros), sans compte, en `POST` sur `/api/bots/x/uploads`, depuis
+l'extérieur, à travers Cloudflare (en-têtes `server: cloudflare` et `cf-ray` présents) :
+
+| Corps annoncé | Réponse | Qui répond |
+| --- | --- | --- |
+| 96 000 000 octets | 401 `{"error":"Please sign in."}` | Sklubot : passe la limite de taille, refusé faute de session |
+| 98 000 000 octets | 413 `{"error":"Upload or import request too large."}` | Sklubot (`limitBodies`, en-tête `Content-Length`) |
+| 101 000 000 octets | 413, même JSON | Sklubot, et non Cloudflare |
+
+- **Conclusion.** La limite qui protège réellement la préprod est celle de l'application (97 000 000 octets). Elle
+  répond dès la lecture de l'en-tête, après seulement 23 à 26 Mo transmis. Cloudflare transmet donc la requête sans la
+  refuser d'après sa taille annoncée, même au-delà de 100 Mo. Le pare-feu applicatif tient : rien à régler côté proxy.
+- **Non testé.** Un envoi sans `Content-Length` (encodage « chunked ») au-delà de 100 Mo. C'est le seul cas où
+  Cloudflare pourrait couper avant l'application ; il n'a pas été essayé.
+
+**Coolify passe par Traefik, pas par Caddy.** (cas d'un serveur où le proxy de Coolify est actif) Traefik n'a qu'un moyen de limiter la taille : le middleware
+« buffering » ([documentation Traefik v3](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/buffering/)).
+Deux pièges, relevés dans cette documentation :
+
+1. **Ne pas mettre 30 Mo** (valeur citée ici auparavant) : les envois directs de 96 Mo seraient refusés par le proxy.
+2. **Toujours mettre `disableResponseBuffer=true`.** Par défaut ce middleware met aussi **toute la réponse** en tampon
+   avant de la transmettre, ce qui « est incompatible avec les réponses en flux comme les Server-Sent Events ». Sklubot
+   en sert (par exemple l'API compatible OpenAI, `server/src/botopenai.ts`). Avec ce réglage, la limite sur les envois
+   reste appliquée. Les WebSockets ne sont pas touchés.
+3. **Vérifier d'abord la version de Traefik de Coolify.** L'option `disableResponseBuffer` n'existe que dans les
+   versions récentes de Traefik v3, et la version minimale n'a pas été établie ici. Sur une version qui ne la connaît
+   pas, l'étiquette peut rendre le middleware invalide, et avec lui le routeur, ce qui couperait le service. Fais
+   l'essai d'abord sur la préprod, et compare avec la page de documentation de la version installée.
+
+Étiquettes à ajouter au service `sklubot` (le nom `sklubot-body` est libre) :
+
+```yaml
+labels:
+  - traefik.http.middlewares.sklubot-body.buffering.maxRequestBodyBytes=97000000
+  - traefik.http.middlewares.sklubot-body.buffering.disableResponseBuffer=true
+  - traefik.http.routers.<routeur>.middlewares=sklubot-body
+```
+
+- `<routeur>` est le nom du routeur que Coolify a généré pour ce service : il se lit dans les étiquettes affichées par
+  Coolify pour le service. Si Coolify place déjà des middlewares sur ce routeur, garde-les et ajoute
+  `sklubot-body` à la liste, séparé par une virgule. Ces points dépendent de la version de Coolify et **n'ont pas été
+  vérifiés** sur la production.
+- Au-delà de `memRequestBodyBytes` (1 Mo par défaut), Traefik écrit le corps sur son disque le temps de le lire.
+- Un envoi trop gros reçoit alors un **413** de Traefik, sans être transmis à Sklubot.
+
+Vérification après réglage (préprod, avec un fichier fictif) :
+
+```bash
+head -c 98000000 /dev/zero > /tmp/trop-gros.bin
+curl -s -i -X POST --data-binary @/tmp/trop-gros.bin https://<préprod>/api/bots/x/uploads | head -n 20
+```
+
+Les deux couches répondent `413` ; c'est le corps qui dit laquelle a refusé. S'il contient le JSON de l'application
+(`"Upload or import request too large."`), Traefik a laissé passer et le réglage n'est pas actif. Sinon, c'est Traefik
+qui a refusé. Ensuite, vérifie qu'une conversation affiche toujours ses réponses au fil de l'eau.
 
 ### Mémoire : limites par conteneur, échange et arrêt préventif (L95)
 
