@@ -56,7 +56,7 @@ interface State {
   setOpenBot(botId: string | null): void;
   markRead(botId: string): Promise<void>;
   /** `clientKey`: the send key of this message (shared/sendKey.ts): the same again when the send is retried. */
-  send(botId: string, text: string, attachments: Attachment[], clientKey?: string): Promise<void>;
+  send(botId: string, text: string, attachments: Attachment[], clientKey?: string, revision?: { artifact: string; artifactVersion: number; thread?: number }): Promise<void>;
   /** Lanes (server agent/lanes.ts): `thread` stops that task only; without it every task of the bot stops. */
   stop(botId: string, thread?: number): Promise<void>;
   decide(approvalId: string, decision: "allow" | "always" | "conversation" | "deny"): Promise<void>;
@@ -344,8 +344,8 @@ export const useStore = create<State>((set, get) => ({
     try { await needClient().post(`/bots/${encodeURIComponent(botId)}/read`); } catch { /* the next bot event restores the count */ }
   },
 
-  async send(botId, text, attachments, clientKey) {
-    const r = await needClient().post<{ row: Row }>(`/bots/${encodeURIComponent(botId)}/messages`, { text, attachments: attachments.map((a) => a.path), ...(clientKey ? { clientKey } : {}) });
+  async send(botId, text, attachments, clientKey, revision) {
+    const r = await needClient().post<{ row: Row }>(`/bots/${encodeURIComponent(botId)}/messages`, { text, attachments: attachments.map((a) => a.path), ...(clientKey ? { clientKey } : {}), ...revision });
     const th = get().threads[botId];
     if (th && r.row && r.row.generation === th.generation) set((s) => ({ threads: { ...s.threads, [botId]: applyRowsPage(s.threads[botId], { generation: th.generation, rows: [r.row] }) } }));
   },

@@ -5,6 +5,7 @@ import { studioTechniques } from "../../../server/src/studiotechniques";
 import { studioCameras, studioTextStyles, studioTransitions } from "../../../server/src/studiopresets";
 import { MAX_PROJECT_SECONDS, MAX_SHOTS } from "../../../server/src/studioclips";
 import { StudioPresetPicker } from "./StudioPresetPicker";
+import { TRANSITION_TYPE } from "./StudioTimeline";
 import { StudioSpeech } from "./StudioSpeech";
 import { StudioFollow } from "./StudioFollow";
 
@@ -47,7 +48,7 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
     </div>
     {s.text.trim() && <StudioPresetPicker group="text" label={tr("studio.preset.text")} value={s.textStyle} options={studioTextStyles}
       noneLabel={tr("studio.preset.text.none")} labelOf={id => tr(`studio.preset.text.${id}`)} onChange={textStyle => onPatch({ textStyle })} />}
-    {index > 0 && <StudioPresetPicker group="transition" label={tr("studio.preset.transition")} value={s.transition} options={studioTransitions}
+    {index > 0 && <StudioPresetPicker group="transition" dragType={TRANSITION_TYPE} label={tr("studio.preset.transition")} value={s.transition} options={studioTransitions}
         noneLabel={tr("studio.preset.transition.none")} labelOf={id => tr(`studio.preset.transition.${id}`)} onChange={transition => onPatch({ transition })} />}
     {picture && <>
       <StudioPresetPicker group="camera" label={tr("studio.preset.camera")} value={s.camera} options={studioCameras}

@@ -34,7 +34,7 @@
 .final-home-team {display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;}
 .final-home-team>button {display:flex;align-items:center;flex-direction:column;gap:2px;min-width:45px;max-width:70px;font-weight:600;font-size:11px;}
 .final-home-team>button span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.final-home-capacity-value {display:block;text-align:end;color:var(--ok);font-size:17px;}
+.final-home-capacity-value {font-variant-numeric:tabular-nums;}
 .final-home-capacity {display:flex;overflow:hidden;height:13px;border-radius:999px;background:var(--surface-3);margin:8px 0 12px;}
 .final-home-capacity .capacity-0 {background:linear-gradient(to right,var(--bot-lilas),var(--bot-violet));}
 .final-home-capacity .capacity-1 {background:color-mix(in srgb,var(--bot-lilas) 28%,var(--surface-2));}
@@ -66,3 +66,19 @@
   .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn{width:26px;height:30px;}
   .shell:has(.final-home)>.sidebar:not(.is-collapsed) .sidebar-brand{font-size:15px;gap:7px;}
 }
+/* Pixel Close V1: as in the owner's Accueil mockup, the artwork spans the top of the page behind the tabs, the title and
+   the top of the indicator row (it scrolls away with the content). */
+@media(min-width:721px) and (not (forced-colors:active)) and (not (prefers-contrast:more)){
+  .final-home-scroll{background-image:linear-gradient(to bottom,transparent 55%,var(--bg)),linear-gradient(var(--xfield-direction,to right),var(--bg) 0%,transparent 40%),var(--xfield-art);background-repeat:no-repeat;background-size:min(68%,820px) 260px;background-position:right top;background-attachment:local;}
+  :root[dir="rtl"] .final-home-scroll{background-position:left top;}
+  .final-home-header{background-image:none;}
+}
+/* Pixel Close V1: state chips of the mockup next to the indicator values and in the card headers. */
+.final-home-kpi-value{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.final-home-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--text-2);font-size:11.5px;font-weight:650;line-height:1.3;white-space:nowrap;}
+.final-home-panel>header>.final-home-pill{margin-inline-start:auto;}
+.final-home-pill.tone-warn{background:var(--warn-soft);color:var(--warn);}
+.final-home-pill.tone-danger{background:var(--danger-soft);color:var(--danger);}
+.final-home-pill.tone-ok{background:var(--ok-soft);color:var(--ok);}
+.final-home-pill.tone-violet{background:var(--highlight-soft);color:var(--highlight);font-size:13px;}
+@media(forced-colors:active){.final-home-pill{border:1px solid CanvasText;}}

@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { setupPageHistory, pageVersionPinned, prunePageHistory } from "./pagehistory.js";
 import { accessOf, hostedMode } from "./hosted.js";
 import { pageFrameAncestors } from "./pagesorigin.js";
 import { now } from "./store.js";
@@ -36,7 +37,7 @@ import { now } from "./store.js";
  * (page_links) and can be revoked on its own; the owner opens /p/<token> again to get a fresh one.
  *
  * VERSIONS. Every publish, edit and restore keeps the page as it was then (HTML + files); the oldest are dropped past the
- * plan's limit (PageLimits.versions).
+ * plan's limit (PageLimits.versions). Pinned creation renders remain readable within their separate retention cap.
  */
 
 /** The CDNs pages used to be allowed (cdnintegrity.ts still checks their fingerprints; legacy pages keep them). */
@@ -141,16 +142,16 @@ export const pageFiles = {
  */
 export type VersionAuthor = "bot" | "owner" | "upgrade";
 try { q.run("ALTER TABLE page_versions ADD COLUMN author TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }
+setupPageHistory(db);
 export interface PageVersion { id: number; n: number; note: string; createdAt: number; bytes: number; files: number; current: boolean; author: VersionAuthor | "" }
 export const pageVersions = {
   /** Keeps the page as it is now (HTML given, files from page_files), then drops the oldest past the plan's limit. */
   record(userId: string, botId: string, path: string, html: string, note: string, author: VersionAuthor = "bot") {
     q.run("INSERT INTO page_versions (bot_id, path, html, files, note, created_at, author) VALUES (?, ?, ?, ?, ?, ?, ?)", botId, path, html, JSON.stringify(pageFiles.list(botId, path)), note.slice(0, 120), now(), author);
-    const keep = pageLimits(userId).versions;
-    q.run("DELETE FROM page_versions WHERE bot_id = ? AND path = ? AND id NOT IN (SELECT id FROM page_versions WHERE bot_id = ? AND path = ? ORDER BY id DESC LIMIT ?)", botId, path, botId, path, keep);
+    prunePageHistory(db, botId, path, pageLimits(userId).versions);
   },
   list(botId: string, path: string): PageVersion[] {
-    const rows = q.all<{ id: number; note: string; created_at: number; bytes: number; files: number; author: string }>("SELECT id, note, created_at, length(CAST(html AS BLOB)) AS bytes, CASE WHEN json_valid(files) THEN json_array_length(files) ELSE 0 END AS files, author FROM page_versions WHERE bot_id = ? AND path = ? ORDER BY id ASC", botId, path);
+    const rows = q.all<{ id: number; note: string; created_at: number; bytes: number; files: number; author: string }>("SELECT id, note, created_at, length(CAST(html AS BLOB)) AS bytes, CASE WHEN json_valid(files) THEN json_array_length(files) ELSE 0 END AS files, author FROM page_versions WHERE bot_id = ? AND path = ? AND id NOT IN (SELECT version_id FROM creation_page_pins) ORDER BY id ASC", botId, path);
     return rows.map((r, i) => {
       return { id: r.id, n: i + 1, note: r.note, createdAt: r.created_at, bytes: r.bytes, files: r.files, current: i === rows.length - 1, author: (["bot", "owner", "upgrade"].includes(r.author) ? r.author : "") as PageVersion["author"] };
     }).reverse();
@@ -164,10 +165,10 @@ export const pageVersions = {
    * studio replaces its previous autosaved draft this way, so autosaving never pushes older versions out of the history.
    */
   drop(botId: string, path: string, id: number): boolean {
-    const rest = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM page_versions WHERE bot_id = ? AND path = ?", botId, path)?.n ?? 0;
+    const rest = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM page_versions WHERE bot_id = ? AND path = ? AND id NOT IN (SELECT version_id FROM creation_page_pins)", botId, path)?.n ?? 0;
     if (rest < 2) return false;
     try {
-      if (q.get("SELECT 1 FROM creation_renders WHERE page_token IS NOT NULL AND page_version = ? LIMIT 1", id)) return false;
+      if (pageVersionPinned(db, botId, path, id)) return false;
     } catch { return false; /* no creations table: keep the version */ }
     return Number(q.run("DELETE FROM page_versions WHERE bot_id = ? AND path = ? AND id = ?", botId, path, id).changes) > 0;
   },

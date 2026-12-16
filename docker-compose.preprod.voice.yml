@@ -1,0 +1,107 @@
+# Option de préproduction uniquement. Vérifier la configuration sans afficher les secrets.
+# docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml config --quiet
+# Dans la préproduction autorisée, vérifier le SHA attendu, les langues OCR et un aller-retour
+# vocal synthétique sans utiliser un compte ou un micro. SOURCE_COMMIT doit contenir le SHA complet.
+# docker compose -f docker-compose.preprod.yml -f docker-compose.preprod.voice.yml exec -T sklubot-preprod node --input-type=module - "$SOURCE_COMMIT" < scripts/intelligence/preprod-voice.mjs
+# Utiliser le même projet Compose que la préproduction privée, jamais celui de production.
+# Charger hors ligne les images Whisper et sklubot-piper du projet, avec les voix françaises
+# déjà intégrées à Piper. SKLUBOT_PREPROD_WHISPER_FILE désigne le fichier multilingue
+# ggml-small.bin vérifié par l'opérateur, hors du dépôt et lisible par l'UID 65534.
+# Pour revenir au profil initial, arrêter whisper et piper et recréer uniquement sklubot-preprod
+# avec docker-compose.preprod.yml. Conserver le volume de préproduction.
+
+x-private-speech: &private-speech
+  pull_policy: never
+  restart: "on-failure:3"
+  networks: [preprod_voice]
+  read_only: true
+  tmpfs: ["/tmp:size=128m,mode=1777,noexec,nosuid,nodev"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  cpu_shares: 512
+  # Ne pas conserver les transcriptions dans les journaux des moteurs.
+  logging:
+    driver: none
+
+services:
+  sklubot-preprod:
+    networks: [default, preprod_voice]
+    depends_on:
+      whisper:
+        condition: service_healthy
+      piper:
+        condition: service_healthy
+    environment:
+      # L'activation de ce profil privé laisse les autorisations du Relais et de l'OCR à l'utilisateur.
+      SKLUBOT_PREPROD_VOICE: "1"
+      SKLUBOT_FAST_VOICE_STT: "1"
+      SKLUBOT_FAST_COMPUTER_OBSERVATION: "1"
+      SKLUBOT_LIVE_TEXT: "1"
+      VOICE_LOCAL: "1"
+      VOICE_STT_PROVIDER: "whisper-cpp"
+      VOICE_STT_URL: "http://whisper:8080"
+      VOICE_TTS_PROVIDER: "piper"
+      VOICE_TTS_URL: "http://piper:5000"
+      VOICE_POCKET: "0"
+      VOICE_OMNIVOICE: "0"
+      SKLUBOT_REALTIME_INTERNAL: "0"
+
+  whisper:
+    <<: *private-speech
+    image: ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933
+    user: "65534:65534"
+    mem_limit: 2g
+    cpus: "2.0"
+    volumes:
+      - type: bind
+        source: "${SKLUBOT_PREPROD_WHISPER_FILE:?Fichier ggml-small.bin local requis}"
+        target: /models/ggml-small.bin
+        read_only: true
+        bind:
+          create_host_path: false
+    # 1.8.2 réutilise le contexte sans --no-context. Les versions qui imposent
+    # déjà l'isolation ont retiré cette option. Dans les deux cas, zéro jeton repris.
+    entrypoint:
+      - bash
+      - -ec
+      - >-
+        if whisper-server --help 2>&1 | grep -Fq -- --no-context;
+        then set -- "$$@" --no-context; fi;
+        exec whisper-server "$$@"
+      - whisper
+    command: ["--host", "0.0.0.0", "--port", "8080", "-t", "2", "-m", "/models/ggml-small.bin", "-l", "auto", "--max-context", "0"]
+    healthcheck:
+      test: ["CMD", "curl", "--noproxy", "*", "--max-time", "3", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  piper:
+    <<: *private-speech
+    image: sklubot-piper:latest
+    mem_limit: 1200m
+    cpus: "1.0"
+    environment:
+      VOICE_LOCAL: "1"
+      PIPER_VOICE: "fr_FR-siwis-medium"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import json, sys, http.client;
+          c = http.client.HTTPConnection("127.0.0.1", 5000, timeout=3);
+          c.request("GET", "/voices");
+          r = c.getresponse();
+          sys.exit(0 if r.status == 200 and "fr_FR-siwis-medium" in json.load(r) else 1)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  preprod_voice:
+    internal: true

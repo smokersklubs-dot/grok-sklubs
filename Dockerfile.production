@@ -29,7 +29,7 @@ RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_
 FROM ${NODE_IMAGE}
 # The Docker command-line client only: the engine is the host's, reached through its socket.
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3000
 # Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts). 0 turns them off.
