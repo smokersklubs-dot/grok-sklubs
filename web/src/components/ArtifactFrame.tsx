@@ -4,6 +4,7 @@ import { api, ApiError, errText } from "../api";
 import { useStore } from "../store";
 import type { Row } from "../types";
 import { atelierUrl, parseCall, recordsPath, replyChoices, validHello, type ArtifactCall } from "../lib/artifactBridge";
+import { frameChange, onArtifactData } from "../lib/artifactLive";
 import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
 import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
@@ -118,6 +119,11 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
     window.addEventListener("message",open);
     return ()=>{window.removeEventListener("message",open);port.current?.close();port.current=null;cancel.current?.abort();};
   },[available,nonce,account,guest,botId]);
+  // ART-13: someone changed this app's data. A notice only (scope, collection), sent TO the app; it reloads by itself.
+  useLayoutEffect(()=>{
+    if(!available)return;
+    return onArtifactData(n=>{if(n.token===token&&useStore.getState().user?.id===account)port.current?.postMessage(frameChange(n));});
+  },[available,token,account]);
   async function accept(p:Pending){
     if(loading.current||!target||p.call.id!==current.current||!current.current||!visible()||!account)return;
     if(p.sent){

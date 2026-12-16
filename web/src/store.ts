@@ -943,7 +943,8 @@ export const useStore = create<Store>((set, get) => ({
   },
   setView(view) {
     if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
-    set({ view, mobileNav: false });
+    // The video studio is a window over a page, not a page: changing page closes it (audit 16/12: it stayed over Social Studio).
+    set({ view, mobileNav: false, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
     const s = get();
     if (view === "tasks") void s.loadTasks();
     else if (s.selectedId && s.bots[s.selectedId]?.unread) void s.markRead(s.selectedId);
@@ -970,7 +971,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ botSettings: null });
   },
   openAppSettings(section = "general") {
-    set({ appSettings: section });
+    set({ appSettings: section, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
   },
   closeAppSettings() {
     set({ appSettings: null });

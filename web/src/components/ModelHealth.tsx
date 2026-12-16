@@ -51,7 +51,7 @@ function FixButton({ health, botId }: { health: ModelHealth; botId: string }) {
   return (
     <button type="button" className="btn btn-small btn-primary" onClick={open}>
       <Icon name={health.fix === "subscription" ? "bolt" : "key"} size={14} />
-      {t(health.status === "reconnect" ? "modelHealth.reconnect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")}
+      {t(health.status === "reconnect" ? "modelHealth.reconnect" : health.status === "none" ? "modelHealth.connect" : health.fix === "subscription" ? "modelHealth.addCredit" : "modelHealth.openModels")}
     </button>
   );
 }
@@ -69,11 +69,14 @@ export function ModelHealthBannerView({ health, error, botId, checking, onRetry 
   if ((!health || !BAD.includes(health.status)) && !error) return null;
   const alert = JSON.stringify([botId, health?.ref, health?.status, health?.reason, error]);
   if (dismissed === alert) return null;
+  // No model yet is the first step of setting up, not a fault: no alarm, no model name, one clear action.
+  const first = !error && health?.status === "none";
   return (
-    <div className={`model-health-banner is-${health?.status ?? "down"}`} role="alert">
-      <Icon name="alert" size={16} />
+    <div className={`model-health-banner is-${health?.status ?? "down"}`} role={first ? "status" : "alert"}>
+      <Icon name={first ? "key" : "alert"} size={16} />
       <span className="model-health-text">
-        {error ? <b>{error}</b> : health && <><b>{t(titleKey(health.status), { model: health.label })}</b>
+        {error ? <b>{error}</b> : first ? <><b>{t("modelHealth.noneTitle")}</b><span className="model-health-reason">{t("modelHealth.noneText")}</span></>
+        : health && <><b>{t(titleKey(health.status), { model: health.label })}</b>
         {health.reason ? <span className="model-health-reason">{health.reason}</span> : null}</>}
       </span>
       <span className="model-health-actions">
@@ -103,6 +106,7 @@ export function ModelHealthLineView({ health, error, checking, botId, intro, onR
         {intro ? <b>{intro}</b> : null}
         <span>{checking ? t("modelHealth.testing") : error ? error : ok
           ? t("modelHealth.okLine", { model: health!.label, s: ((health!.ms ?? 0) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) })
+          : health!.status === "none" ? t("modelHealth.noneTitle")
           : `${t(titleKey(health!.status), { model: health!.label })} ${health!.reason ?? ""}`}</span>
       </span>
       {!checking && !ok && <span className="model-health-actions">{health && <FixButton health={health} botId={botId} />}<button type="button" className="btn btn-small" onClick={onRetry}>{t("modelHealth.retry")}</button></span>}

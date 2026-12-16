@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 
 // Only operator-curated files, never a bot workspace. Mount after the account checks.
-export function studioCollection(dir: string) {
+// The collection is the server owner's own material (data/studio-collection): only the accounts `allowed` says yes to
+// see it — the owner (videostudio.ts) — never the customers of the same server (audit 16/12: a SKLUBS collection
+// showed in every account). Everyone else gets « no collection » (null) and 404 for its files.
+export function studioCollection(dir: string, allowed: (userId: string | undefined) => boolean = () => true) {
   function catalog() {
     try {
       if (!lstatSync(dir).isDirectory()) return null;
@@ -28,8 +31,10 @@ export function studioCollection(dir: string) {
     c.header("Cross-Origin-Resource-Policy", "same-origin");
     await next();
   });
-  app.get("/", c => c.json(catalog()));
+  const mayRead = (c: { get(key: string): unknown }) => allowed((c.get("user") as { id?: string } | undefined)?.id);
+  app.get("/", c => c.json(mayRead(c as never) ? catalog() : null));
   app.get("/:file", c => {
+    if (!mayRead(c as never)) return c.notFound();
     const file = c.req.param("file");
     if (!catalog()?.films.some(f => f.file === file)) return c.notFound();
     const path = join(dir, file);
