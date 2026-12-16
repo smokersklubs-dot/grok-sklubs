@@ -177,7 +177,6 @@ Demande du propriétaire : avoir des courbes dès maintenant.
   `v3/proposition-07-conversations.png`.
 - Tests : chat-ui, chat-navigation-reliability, touch-targets, contrast, palette, destinations 40/40 ; typecheck 0 erreur ;
   palette sans couleur hors palette ; taille 2/2.
-- `check:responsive` (après la septième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
 
 ## Huitième passe — Automatisations : aperçu du parcours et dernières exécutions
 
