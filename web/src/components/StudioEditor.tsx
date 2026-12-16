@@ -12,6 +12,7 @@ import { StudioRoughCut } from "./StudioRoughCut";
 import { roughSource, validRoughReview } from "../../../server/src/studioroughcut";
 import { StudioTimeline, type QuickAdd, type Tool } from "./StudioTimeline";
 import { StudioTopBar } from "./StudioTopBar";
+import { Icon } from "./Icon";
 import { StudioShortcuts } from "./StudioShortcuts";
 import { StudioKeepVersion } from "./StudioKeepVersion";
 import { StudioPhoneBar, StudioSheet, type BarAction } from "./StudioPhoneBar";
@@ -88,7 +89,10 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     [locked, setLocked] = useState<string[]>([]),
     [imported, setImported] = useState<string[]>([]),
     [playing, setPlaying] = useState(false),
-    [maximized, setMaximized] = useState(false),
+    // On a computer the editor opens over the whole window (the full room: media, viewer, inspector, timeline), as
+    // desktop editors do; the choice made with « Agrandir / Réduire » is remembered on this device.
+    [maximized, setMaximized] = useState(() => stored("studio.room.max", typeof window !== "undefined" && window.innerWidth >= 1180
+      && !!window.matchMedia?.("(pointer: fine)").matches)),
     [tab, setTab] = useState<Tab>("shot"),
     [binTab, setBinTab] = useState<"media" | "cuts">("media");
   const root = useRef<HTMLElement>(null);
@@ -299,7 +303,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     if (active?.getAttribute("role") === "separator") return; // its arrows, Home and End resize the panels
     const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
     const take = () => e.preventDefault();
-    if (e.key === "Escape" && maximized) { take(); setMaximized(false); return; }
+    if (e.key === "Escape" && maximized) { take(); setMaximized(false); keep("studio.room.max", false); return; }
     if (e.key === "?" && !mod) { take(); setHelp(h => !h); return; }
     if (mod && !e.altKey) {
       if (key === "s" && editable) { take(); void autosave.flush(); return; }
@@ -470,7 +474,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
   const menu: MenuItem[] = [
     ...(editable ? [{ label: tr("studio.version.title"), icon: "bookmark" as const, onSelect: () => setKeeping(true) }] : []),
     { label: tr("studio.help.title"), icon: "keyboard", hint: "?", onSelect: () => setHelp(true) },
-    { label: tr(maximized ? "studio.room.restore" : "studio.room.maximize"), icon: maximized ? "fullscreenExit" : "expand", onSelect: () => setMaximized(m => !m) },
+    { label: tr(maximized ? "studio.room.restore" : "studio.room.maximize"), icon: maximized ? "fullscreenExit" : "expand", onSelect: () => setMaximized(m => { keep("studio.room.max", !m); return !m; }) },
   ];
   // The phone's bottom bar: what can be done to the selected item, or what can be added.
   const sel = chosen.length === 1 ? chosen[0] : null;
@@ -526,6 +530,9 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       <StudioTopBar title={model.title} editable={editable} save={autosave.state} saveError={autosave.error}
         canUndo={history.past.length > 0} canRedo={history.future.length > 0}
         onRename={title => update({ ...model, title })} onUndo={() => step(undo)} onRedo={() => step(redo)} onRetry={autosave.retry} menu={menu}>
+        {!phone && <button type="button" className="studio-tool" aria-pressed={maximized} aria-label={tr(maximized ? "studio.room.restore" : "studio.room.maximize")}
+          title={tr(maximized ? "studio.room.restore" : "studio.room.maximize")} onClick={() => setMaximized(m => { keep("studio.room.max", !m); return !m; })}>
+          <Icon name={maximized ? "fullscreenExit" : "expand"} size={19} /></button>}
         {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
           dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread}
