@@ -69,6 +69,10 @@ services:
       MODEL_CONNECT_TIMEOUT_SEC: "${SKLUBOT_MODEL_CONNECT_TIMEOUT_SEC:-180}"
       MODEL_IDLE_TIMEOUT_SEC: "${SKLUBOT_MODEL_IDLE_TIMEOUT_SEC:-180}"
       MODEL_CALL_TIMEOUT_MIN: "${SKLUBOT_MODEL_CALL_TIMEOUT_MIN:-30}" 
+      # Coffre R2 des animations des compagnons (server/src/companions-r2.ts) : sans ces deux variables, les boucles
+      # non livrées avec le site répondent 404 (audit 16/12). Même nom que dans docker-compose.coolify.yml.
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       BRAVE_API_KEY: "${BRAVE_API_KEY:-}"
       SEARXNG_URL: "${SEARXNG_URL:-}"
       OPEN_SIGNUP: "${SKLUBOT_OPEN_SIGNUP:-0}"

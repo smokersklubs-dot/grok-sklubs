@@ -35,12 +35,18 @@ const unavailableLoops = new Set<string>();
 
 /** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104) — once one of its loops is known to load. */
 const warmed = new Set<string>();
+const markMissing = (id: string) => { unavailableLoops.add(id); };
 export function warmCompanionLoops(id: string, size: number) {
   const px = size * (window.devicePixelRatio || 1) > 120 ? 256 : 96;
   const key = `${id}@${px}`;
   if (warmed.has(key) || !ANIMATED_COMPANIONS[id] || !confirmedLoops.has(id) || unavailableLoops.has(id)) return;
   warmed.add(key);
-  for (const m of ANIMATED_COMPANIONS[id]) { const img = new Image(); img.decoding = "async"; img.src = animSrc(id, m, px); }
+  // One loop first: when it is missing, the others are not asked for.
+  const [first, ...rest] = ANIMATED_COMPANIONS[id];
+  const probe = new Image(); probe.decoding = "async";
+  probe.onerror = () => markMissing(id);
+  probe.onload = () => { for (const m of rest) { const img = new Image(); img.decoding = "async"; img.onerror = () => markMissing(id); img.src = animSrc(id, m, px); } };
+  probe.src = animSrc(id, first, px);
 }
 
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
