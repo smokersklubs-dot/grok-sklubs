@@ -130,7 +130,7 @@
   /* Destination page cards and side margin (destinations.css, OwnerOverview.css, Work.css): like --fs-h1 they were only
      defined inside the Social studio, so the cards of the Pixel Close pages had square corners and no shadow, and the
      pages had no side margin (content against the screen edge on a phone). Values measured on the owner's mockups. */
-  --r-card: 18px; --gutter: 22px; /* --shadow-card: in the `html` rule at the end of this file */
+  --r-card: 18px; --shadow-card: var(--e-1); --gutter: 22px;
 
   /* Spacing: the multiples of 2 already in use, named. */
   --sp-1: 4px; --sp-2: 6px; --sp-3: 8px; --sp-4: 10px; --sp-5: 12px; --sp-6: 14px; --sp-7: 16px; --sp-8: 20px; --sp-9: 24px; --sp-10: 32px;
@@ -217,11 +217,6 @@
   --display: "Bricolage Grotesque", "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", sans-serif;
 }
 
-
-/* Card shadow of the destination pages: the theme's own --e-1 (light or dark). Kept out of the :root blocks on purpose:
-   the server reads every var() token of :root as a theme colour a bot could change (botthemes.ts, finishing-l161 test),
-   and a shadow is not one. `html` is the same element as :root, so the value still follows the active theme. */
-html { --shadow-card: var(--e-1); }
 
 /* Phone: narrower side margin for the destination pages (see --gutter above). */
 @media (max-width: 720px) { :root { --gutter: 12px; } }
