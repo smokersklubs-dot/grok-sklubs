@@ -157,9 +157,9 @@ export const config = {
    * 0 switches one off. A call cut this way is a passing error: tried again with backoff, then the backup model, then the
    * failure card (agent/reliability.ts, agent/failures.ts). Fractions are accepted (tests use small values).
    */
-  modelConnectTimeoutMs: Math.max(0, num("MODEL_CONNECT_TIMEOUT_SEC", 0)) * 1000,
-  modelIdleTimeoutMs: Math.max(0, num("MODEL_IDLE_TIMEOUT_SEC", 0)) * 1000,
-  modelCallTimeoutMs: Math.max(0, num("MODEL_CALL_TIMEOUT_MIN", 0)) * 60_000,
+  modelConnectTimeoutMs: Math.max(0, num("MODEL_CONNECT_TIMEOUT_SEC", 180)) * 1000,
+  modelIdleTimeoutMs: Math.max(0, num("MODEL_IDLE_TIMEOUT_SEC", 180)) * 1000,
+  modelCallTimeoutMs: Math.max(0, num("MODEL_CALL_TIMEOUT_MIN", 30)) * 60_000,
   /**
    * bot_message with wait: true (ask another bot and wait for its answer in the same turn). The default wait, and the
    * most a bot may ask for, in seconds. Past it the answer still arrives later, as a message, like an ordinary bot_message.

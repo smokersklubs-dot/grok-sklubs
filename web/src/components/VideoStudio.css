@@ -310,6 +310,7 @@
 .xfield-video-modal .studio-form input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
 @media (pointer: coarse) {
   .xfield-video-modal .studio-form input[type="file"]::file-selector-button { height: 44px; }
+}
 
 /* Studio home (StudioHome.tsx): « Commencer » and « Mes montages », in the Studio's dark palette like the editor. */
 .modal.xfield-video-modal.is-home { --surface: #121115; --border: #2e2c33; max-width: min(1280px, 100%); height: min(900px, 100%); color-scheme: dark; background: #121115; color: #f5f1ec; border-color: #2e2c33; }

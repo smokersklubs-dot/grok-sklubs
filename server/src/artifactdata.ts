@@ -14,6 +14,7 @@ import {
   installArtifactData, grant, guestRole, canContribute, readValue, writeValue, SOURCE_BYTES,
   type ArtifactRole, type GuestRole, type Scope, collections, deleteRecord, exportRecords, getRecord, listRecords, NAME, putRecord, RECORD_ID,
 } from "./artifacts/data-store.js";
+import { notifyArtifactData, type ArtifactDataChange } from "./artifacts/live-sync.js";
 
 interface Access { page: PageRecord; user: UserRecord; role: ArtifactRole; nonce?: string }
 const writes = new RateWindow(120, 60_000);
@@ -125,6 +126,14 @@ function principal(a: Access, scope: Scope) {
   return scope === "personal" ? a.user.id : a.page.userId;
 }
 
+/** ART-13: runs a write transaction, then (only once it is committed) tells those who see the app that it changed. */
+function committed(change: (done: (c: ArtifactDataChange) => void) => Response): Response {
+  const changes: ArtifactDataChange[] = [];
+  const res = q.tx(() => change(c => changes.push(c)));
+  for (const c of changes) notifyArtifactData(c);
+  return res;
+}
+
 /** JSON for storage: no protected field name, no unsafe number, no secret-looking text (same rules as values). */
 function serialize(value: unknown): string {
   checkContent(value);
@@ -150,12 +159,13 @@ async function changeValue(c: Context, scope: Scope) {
       return v;
     });
   } catch { return fail(400, "Invalid data or sensitive field."); }
-  return q.tx(() => {
+  return committed(done => {
     const a = dataAccess(c);
     if (scope === "shared" && !canContribute(a.role)) return fail(403, "Shared data is read-only.");
     const result = writeValue(db, a.page.token, principal(a, scope), scope, revision, payload);
     if (result === "quota") return fail(413, "Artifact data quota exceeded (64 KiB per value, 8 MiB per account).");
     if (result === "conflict") return stale();
+    done({ token: a.page.token, principal: principal(a, scope), scope, revision: revision + 1 });
     return c.json({ value, revision: revision + 1 });
   });
 }
@@ -292,11 +302,12 @@ function listRecordsRoute(c: Context, scope: Scope) {
 async function writeRecordRoute(c: Context, scope: Scope, mode: "create" | "update") {
   const b = await input(c, 96 * 1024);
   const payload = serialize(b.value === undefined ? fail(400, "A value is required.") : b.value);
-  return q.tx(() => {
+  return committed(done => {
     const k = recordKey(c, scope, true);
     const id = mode === "create" ? (b.id === undefined ? newRecordId() : recordId(b.id)) : recordId(c.req.param("id"));
     const r = putRecord(db, k, id, mode === "create" ? 0 : revisionOf(b.revision), payload);
     if (r.status !== "ok") return recordStatus(r.status);
+    done({ token: k.page, principal: k.principal, scope, collections: [k.collection], revision: r.revision });
     return c.json({ id, revision: r.revision, value: b.value }, mode === "create" ? 201 : 200);
   });
 }
@@ -311,10 +322,11 @@ async function batchRoute(c: Context, scope: Scope) {
     if (!["create", "update", "delete"].includes(o.op)) return fail(400, "Invalid change.");
     return { op: o.op as "create" | "update" | "delete", collection: String(o.collection ?? ""), id: o.id, revision: o.revision, payload: o.op === "delete" ? "" : serialize(o.value) };
   });
-  return q.tx(() => {
+  return committed(done => {
     const results: { id: string; revision: number | null }[] = [];
+    let key: ReturnType<typeof recordKey> | undefined;
     for (const o of prepared) {
-      const k = recordKey(c, scope, true, o.collection);
+      const k = key = recordKey(c, scope, true, o.collection);
       if (o.op === "delete") {
         const r = deleteRecord(db, k, recordId(o.id), revisionOf(o.revision));
         if (r !== "ok") return recordStatus(r);
@@ -326,6 +338,7 @@ async function batchRoute(c: Context, scope: Scope) {
       if (r.status !== "ok") return recordStatus(r.status);
       results.push({ id, revision: r.revision });
     }
+    if (key) done({ token: key.page, principal: key.principal, scope, collections: prepared.map(o => o.collection) });
     return c.json({ results });
   });
 }
@@ -340,15 +353,18 @@ async function importRoute(c: Context, scope: Scope) {
     for (const e of list) entries.push({ collection: name, id: recordId((e as any)?.id), payload: serialize((e as any)?.value) });
   }
   if (entries.length > 5000) return fail(413, "Import at most 5,000 entries at once.");
-  return q.tx(() => {
+  return committed(done => {
     let added = 0, skipped = 0;
+    const touched = new Set<string>();
+    let key: ReturnType<typeof recordKey> | undefined;
     for (const e of entries) {
       const k = recordKey(c, scope, true, e.collection);
       if (getRecord(db, k, e.id)) { skipped++; continue; }
       const r = putRecord(db, k, e.id, 0, e.payload);
       if (r.status !== "ok") return recordStatus(r.status);
-      added++;
+      added++; key = k; touched.add(e.collection);
     }
+    if (key) done({ token: key.page, principal: key.principal, scope, collections: touched });
     return c.json({ added, skipped });
   });
 }
@@ -387,10 +403,12 @@ export function registerArtifactData(api: Hono<any>) {
     });
     api.post(`${root}/:collection`, c => writeRecordRoute(c, scope, "create"));
     api.put(`${root}/:collection/:id`, c => writeRecordRoute(c, scope, "update"));
-    api.delete(`${root}/:collection/:id`, c => q.tx(() => {
+    api.delete(`${root}/:collection/:id`, c => committed(done => {
       const k = recordKey(c, scope, true);
       const r = deleteRecord(db, k, recordId(c.req.param("id")), revisionOf(Number(c.req.query("revision"))));
-      return r === "ok" ? c.json({ ok: true }) : recordStatus(r);
+      if (r !== "ok") return recordStatus(r);
+      done({ token: k.page, principal: k.principal, scope, collections: [k.collection] });
+      return c.json({ ok: true });
     }));
   }
 }

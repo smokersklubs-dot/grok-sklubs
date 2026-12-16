@@ -17,6 +17,7 @@ import { IncidentsSection } from "./Incidents"; import { ChantiersCommandStrip }
 import { resumeWidest, setPaused } from "./Pause";
 import { Empty, ErrorNote, IconButton, Loading, Modal, useTick } from "./ui";
 import "../styles/command.css";
+import { HomeTabs } from "./HomeView";
 
 /** « Constellation de l'équipe »: the whole team as a live map, loaded only when its tab is opened. */
 const ConstellationView = lazy(() => import("./ConstellationView"));
@@ -117,6 +118,8 @@ export function CommandView() {
 
   return (
     <section className="main tasks-view command-view" aria-label={t("command.title")}>
+      {/* Accueil's tabs stay on every Accueil screen (they used to vanish on this one). */}
+      <div className="inbox-home-tabs"><HomeTabs current="command" menu={false} /></div>
       <header className="tasks-head cmd-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="cmd-heading">

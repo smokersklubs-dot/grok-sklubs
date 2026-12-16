@@ -1,5 +1,6 @@
 import { isValidTimezone, localParts } from "./cron.js"; import { localize } from "./lang/index.js";
 import { q } from "./db.js";
+import { LIVE_HEALTH_SQL } from "./healthlive.js";
 import { hostedMode, hostedSettings, isOperator, operatorBlock, subscriptions, budgetEur, spentEur } from "./hosted.js";
 import { pauses } from "./pauses.js";
 import type { Card, Locale, RowBody, TodayBotDone, TodayCost, TodayDigestSettings, TodayDone, TodayLink, TodayNeed, TodayReport, TodaySettingsView } from "./shared.js";
@@ -235,7 +236,7 @@ export function needsOf(userId: string, scope: Scope, t: number): TodayNeed[] {
   for (const a of q.all<{ id: string; app: string; label: string; error: string | null; created_at: number }>("SELECT id, app, label, error, created_at FROM native_accounts WHERE user_id = ? AND status != 'ready'", userId)) {
     out.push({ kind: "connector", botId: null, botName: "", title: `${a.app} — ${a.label}`, detail: clip(a.error ?? "", 240), at: a.created_at, link: { kind: "settings", section: "connectors" } });
   }
-  for (const h of q.all<{ name: string; detail: string; how: string; checked_at: number | null }>("SELECT name, detail, how, checked_at FROM credential_health WHERE user_id = ? AND state IN ('broken', 'reconnect')", userId)) {
+  for (const h of q.all<{ name: string; detail: string; how: string; checked_at: number | null }>(`SELECT name, detail, how, checked_at FROM credential_health WHERE user_id = ? AND state IN ('broken', 'reconnect') AND ${LIVE_HEALTH_SQL}`, userId)) {
     out.push({ kind: "connector", botId: null, botName: "", title: h.name, detail: clip(h.how || h.detail, 240), at: h.checked_at ?? t, link: { kind: "settings", section: "keys" } });
   }
   // Hosted mode: the account's plan stops work (suspended, the month's budget used up, payment overdue).
