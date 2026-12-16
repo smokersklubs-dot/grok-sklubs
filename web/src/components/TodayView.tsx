@@ -14,6 +14,7 @@ import { Icon, type IconName } from "./Icon";
 import { ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
 import { SubLimitList } from "./SubLimit";
 import { TodayAnnouncements } from "./AnnouncementCard";
+import { HomeTabs } from "./HomeView";
 
 /**
  * "Aujourd'hui": one page for the day — what only you can fix, what the bots finished (by bot), the time it saved as an
@@ -114,6 +115,8 @@ export function TodayView() {
 
   return (
     <section className="main tasks-view today-view" aria-label={t("today.title")}>
+      {/* Accueil's tabs stay on every Accueil screen (they used to vanish on this one). */}
+      <div className="inbox-home-tabs"><HomeTabs current="today" menu={false} /></div>
       <header className="tasks-head today-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="today-heading">

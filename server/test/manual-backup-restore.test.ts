@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -163,6 +163,16 @@ test("manual backup → destroy → restore into an empty folder: accounts, bots
   const pipedFile = path.join(root, "par-ssh.tar.gz.age");
   writeFileSync(pipedFile, piped.stdout);
   assert.equal(cli(["verify", "--identity", keyFile, pipedFile], baseEnv(root)).status, 0);
+
+  // Two manual backups at the same time (two windows): each has its own temporary folder, both archives are complete.
+  const runAsync = (file: string) => new Promise<number>((resolve) => {
+    const p = spawn(process.execPath, ["--no-warnings", "--import", "tsx", path.join(server, "src", "backupcheck.ts"), "backup", "--recipient", key.recipient, "--out", file], { cwd: server, env: envA, stdio: "ignore" });
+    p.on("exit", (code) => resolve(code ?? 1));
+  });
+  const twin = [path.join(root, "a.tar.gz.age"), path.join(root, "b.tar.gz.age")];
+  assert.deepEqual(await Promise.all(twin.map(runAsync)), [0, 0]);
+  for (const f of twin) assert.equal(cli(["verify", "--identity", keyFile, f], baseEnv(root)).status, 0, `${f} verifies`);
+  assert.deepEqual(readdirSync(DATA_A).filter((n) => n.startsWith(".backup-app-tmp")), [], "temporary folders removed");
 
   // 3. The server is lost.
   rmSync(DATA_A, { recursive: true, force: true });

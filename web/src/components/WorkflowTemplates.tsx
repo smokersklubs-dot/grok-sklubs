@@ -74,7 +74,7 @@ export function WorkflowTemplates({ accountId, disabled, current, onCreated, onE
     <div className="wf-actions">
       <button type="button" className="btn" aria-expanded={open} disabled={disabled} onClick={() => setOpen((v) => !v)}>{t("workflow.templates.button")}</button>
       <button type="button" className="btn" disabled={disabled || busy} onClick={() => file.current?.click()}>{t("workflow.templates.import")}</button>
-      <button type="button" className="btn" disabled={!current} onClick={download}>{t("workflow.templates.export")}</button>
+      <button type="button" className="btn" disabled={!current} title={current ? undefined : t("workflow.templates.exportNeedsDraft")} onClick={download}>{t("workflow.templates.export")}</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); }}/>
     </div>
     {open && <section className="wf-templates" aria-label={t("workflow.templates.aria")}>

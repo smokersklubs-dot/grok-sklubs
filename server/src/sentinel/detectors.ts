@@ -2,6 +2,7 @@ import { statfsSync } from "node:fs";
 import { computerKind } from "../computer.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
+import { LIVE_HEALTH_SQL } from "../healthlive.js";
 import { hostedMode, hostedSettings, isOperator, monthBounds, plans } from "../hosted.js";
 import { backupStatus, checkDocker } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
@@ -24,9 +25,9 @@ import { countSignals } from "./signals.js";
  *  - engine_watch      turn-watch notices in 6 h: stalled (audit) and engine gone (audit) ≥ 3 warn, ≥ 10 critical;
  *                      silent first reply (signals) ≥ 5 info, ≥ 15 warn
  *  - routine_failures  a routine with ≥ 3 failures in a row (warn), or paused by the server (warn)
- *  - connector_auth    an account's connections or keys refused (credential_health "broken"/"reconnect", built-in app accounts to sign in again): ≥ 1 warn
+ *  - connector_auth    an account's connections or keys refused (only those that still exist) (credential_health "broken"/"reconnect", built-in app accounts to sign in again): ≥ 1 warn
  *  - queue_stuck       queued work pending for more than 2 h: warn; more than 6 h: critical
- *  - disk_low          free space of the data folder under DISK_FREE_MIN_MB or 5 %: warn; under 256 MB: critical
+ *  - disk_low          free space of the data folder under DISK_FREE_MIN_MB or 10 %: warn; under 256 MB: critical
  *  - backup            last backup failed, or ≥ 2 in-app failures in a row: critical; last success older than 26 h: warn, 72 h: critical
  *  - hosted_budget     hosted mode: customer accounts that spent their month's AI budget: info
  *  - docker            Linux computers: /_ping through the proxy fails: critical; refused/failed Docker calls in 1 h ≥ 5 warn, ≥ 30 critical
@@ -55,7 +56,7 @@ export const THRESHOLDS = {
   engineWatch: { windowMs: 6 * H, stalled: [3, 10], gone: [3, 10], silent: [5, 15] } as const,
   routineFailures: { failing: 3 },
   queue: { warnMs: 2 * H, criticalMs: 6 * H },
-  disk: { criticalMb: 256, warnPct: 5 },
+  disk: { criticalMb: 256, warnPct: 10 }, // 5 % let a 296 GB disk sit at 93 % full in green (audit 16/12)
   backup: { warnHours: 26, criticalHours: 72, failures: 2 },
   docker: { windowMs: H, warn: 5, critical: 30 },
   cost: { ratioWarn: 3, ratioCritical: 6, minUsd: 5, criticalUsd: 20 },
@@ -131,7 +132,7 @@ const connectorAuth: Detector = {
   name: "connector_auth",
   run() {
     const per = new Map<string, number>();
-    for (const r of q.all<{ user_id: string; n: number }>("SELECT user_id, COUNT(*) AS n FROM credential_health WHERE state IN ('broken', 'reconnect') GROUP BY user_id")) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
+    for (const r of q.all<{ user_id: string; n: number }>(`SELECT user_id, COUNT(*) AS n FROM credential_health WHERE state IN ('broken', 'reconnect') AND ${LIVE_HEALTH_SQL} GROUP BY user_id`)) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
     // A built-in app account that was signed in and lost it (needs_auth with a reason); a new one never signed in is not a failure.
     for (const r of q.all<{ user_id: string; n: number }>("SELECT user_id, COUNT(*) AS n FROM native_accounts WHERE status = 'needs_auth' AND error IS NOT NULL AND error != '' GROUP BY user_id")) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
     return [...per].map(([userId, n]) => ({ fingerprint: `connector_auth:${userId}`, kind: "connector_auth", severity: "warn" as const, count: n, params: { n }, userId }));

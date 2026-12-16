@@ -4,7 +4,7 @@ import { api as nativeApi, enc, errText } from "../api";
 import { useStore } from "../store";
 import { useT } from "../i18n";
 import { openTerminalStream } from "../lib/native-terminal-stream";
-type View = { enabled: boolean; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean; operationBlocked?: boolean; policy?: {limit:number;lifetimeSeconds:number} };
+type View = { enabled: boolean; off?: "setting" | "hosted" | "shell" | "computer" | "bot" | null; online: boolean; sessions: string[]; id?: string; output?: string; styledOutput?: string; unavailable?: boolean; operationBlocked?: boolean; policy?: {limit:number;lifetimeSeconds:number} };
 
 export function NativeTerminalPanel({ botId, showUnavailable=false }: { botId: string; showUnavailable?:boolean }) {
   const account=useStore(s=>s.user?.id);
@@ -63,7 +63,7 @@ function ScopedTerminalPanel({ botId, account, showUnavailable }: { botId: strin
     if(stream.current?.ready()) await stream.current.input(value);
     else await api("POST",path(selected)+"/input",value);
   };
-  if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : showUnavailable ? <p role="status" className="muted">{view ? t("localTools.status.unavailable") : t("common.loading")}</p> : null;
+  if (!view?.enabled) return error ? <p role="alert" className="card-error">{error}</p> : showUnavailable ? <p role="status" className="muted">{view ? (view.off ? t(`terminal.off.${view.off}`) : t("localTools.status.unavailable")) : t("common.loading")}</p> : null;
   const limit = view.policy?.limit ?? 4;
   const minutes = (view.policy?.lifetimeSeconds ?? 3600) / 60;
   const unavailable = !!view.unavailable || !!view.operationBlocked;
