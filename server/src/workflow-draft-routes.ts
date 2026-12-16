@@ -3,6 +3,7 @@
  * Registered *after* the main routes.ts auth / origin / account-isolation middleware.
  * Never exposes public execution, connector credentials or approval bypasses.
  */
+import { writeApprovals } from "./workflow-write-approvals.js";
 import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
 import { chantiers, tasks } from "./chantiers.js";
@@ -135,6 +136,8 @@ export function registerWorkflowDraftRoutes(api: Hono<E>) {
       const expected = Number(c.req.query("revision"));
       if (!Number.isSafeInteger(expected) || expected < 1) throw new WorkflowStorageError(400, "Expected revision required.");
       store.remove(c.get("user").id, c.req.param("id"), expected);
+      // Deleting a workflow stops everything it waits for: its held writes are cancelled and its waiting runs closed.
+      writeApprovals.cancelForDraft(c.get("user").id, c.req.param("id"));
       return c.json({ removed: true });
     } catch (e) { return error(c, e); }
   });

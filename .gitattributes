@@ -1,0 +1,12 @@
+# Fins de ligne : LF partout, y compris sur Windows (core.autocrlf=true convertissait en CRLF à l'extraction).
+# Le serveur tourne en conteneur Linux et embarque des scripts shell dans son code (server/src/voice/voiceprep.ts) :
+# avec des CRLF, le heredoc ne se ferme plus et les tests qui lisent les fichiers compose ne trouvent plus leurs blocs.
+* text=auto eol=lf
+
+# Scripts Windows : CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Déjà enregistré en CRLF dans le dépôt : laissé tel quel.
+docs/experience/ASSETS-PERSONNAGES.csv -text

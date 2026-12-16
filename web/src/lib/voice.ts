@@ -42,6 +42,15 @@ interface Conn {
 const MIC_BASE: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
 
 let conn: Conn | null = null;
+// Hang-up must also cover the permission prompt, AudioContext resume and worklet load.
+type Opening = { stream?: MediaStream; ctx?: AudioContext };
+let opening: Opening | null = null;
+function cancelOpening(): void {
+  const pending = opening;
+  opening = null;
+  pending?.stream?.getTracks().forEach(track => track.stop());
+  if (pending?.ctx && pending.ctx.state !== "closed") void pending.ctx.close().catch(() => undefined);
+}
 let lineId = 100_000;
 /**
  * An AudioContext made and resumed INSIDE the click that starts the call. Phones (iOS Safari, Chrome on Android) keep a
@@ -91,25 +100,40 @@ function stopAll(c: Conn): void {
  * returns true when the caller took over (the browser's own speech), else the call bar shows the error.
  */
 export async function startServerCall(botId: string, lang: string, onEarlyFail?: () => boolean): Promise<boolean> {
+  cancelOpening();
+  const attempt: Opening = {};
+  opening = attempt;
   let stream: MediaStream;
   try {
     // Echo cancellation keeps the bot's own voice out of the microphone (otherwise it would cut itself off).
     stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(MIC_BASE) });
   } catch {
+    if (opening !== attempt) return true;
+    opening = null;
     dropPrimedAudio();
     patch({ status: "error", error: t("call.micDenied") });
     return true;
   }
-  const ctx = primed && primed.state !== "closed" ? primed : new AudioContext();
-  primed = null;
-  await ctx.resume().catch(() => undefined);
+  if (opening !== attempt) {
+    stream.getTracks().forEach(track => track.stop());
+    return true;
+  }
+  attempt.stream = stream;
+  let ctx: AudioContext;
   try {
+    ctx = primed && primed.state !== "closed" ? primed : new AudioContext();
+    primed = null;
+    attempt.ctx = ctx;
+    await ctx.resume().catch(() => undefined);
+    if (opening !== attempt) return true;
     await ctx.audioWorklet.addModule("/voice-worklet.js");
   } catch {
-    stream.getTracks().forEach((tr) => tr.stop());
-    void ctx.close();
+    if (opening !== attempt) return true;
+    cancelOpening();
     return false;
   }
+  if (opening !== attempt) return true;
+  opening = null;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const ws = new WebSocket(`${proto}//${location.host}/api/voice/${encodeURIComponent(botId)}`);
   ws.binaryType = "arraybuffer";
@@ -145,7 +169,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   node.port.onmessage = (e: MessageEvent<{ pcm: ArrayBuffer; level: number }>) => {
     if (c.closed) return;
     const call = getCall();
-    if (call?.muted) return;
+    if (!call || call.botId !== c.botId || call.muted) return;
     if (ws.readyState === WebSocket.OPEN) ws.send(e.data.pcm);
     // Instant duck: the user's voice over the bot's lowers it right away; the server decides whether it is a barge-in.
     const loud = e.data.level > 0.04;
@@ -156,7 +180,11 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   };
 
   let ready = false;
-  ws.onopen = () => ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang }));
+  ws.onopen = () => {
+    if (c.closed || conn !== c) { ws.close(); return; }
+    ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang }));
+    if (getCall()?.muted) serverMute(true);
+  };
   ws.onmessage = (e) => {
     if (c.closed) return;
     if (typeof e.data !== "string") {
@@ -256,6 +284,7 @@ async function switchMic(c: Conn, id: string, lost = false): Promise<boolean> {
   if (c.closed || !c.input) return false;
   let next: MediaStream;
   try { next = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(MIC_BASE, id) }); } catch {
+    if (c.closed || conn !== c) return false;
     patch({ status: "error", error: t("call.micLost") });
     return false;
   }
@@ -300,8 +329,10 @@ function failAudio(c: Conn): void {
 }
 
 export function endServerCall(): void {
+  cancelOpening();
   const c = conn;
   if (!c) return;
   if (c.ws.readyState === WebSocket.OPEN) { c.ws.send(JSON.stringify({ type: "bye" })); c.ws.close(1000, "bye"); }
+  else if (c.ws.readyState === WebSocket.CONNECTING) c.ws.close();
   teardown(c);
 }

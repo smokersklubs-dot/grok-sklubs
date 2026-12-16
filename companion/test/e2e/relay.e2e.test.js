@@ -96,6 +96,16 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   }
 
   await t.test('screen.info and screen.capture', async () => {
+    // Safety rules (guard.js): the window in front is read for real (xprop). While Sklubot's own window is in front,
+    // nothing is clicked; the target window is brought forward first.
+    const active = await server.request('window.active', {}, ALICE);
+    assert.equal(active.ok, true, JSON.stringify(active));
+    if (/sklubot/i.test(`${active.result.active?.app} ${active.result.active?.title}`)) {
+      assert.equal((await server.request('mouse.click', { x: 200, y: 380 }, ALICE)).error.code, 'blocked_app');
+      assert.equal((await server.request('screen.capture', {}, ALICE)).error.code, 'blocked_app');
+    }
+    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
+    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const info = await server.request('screen.info', {}, ALICE);
     assert.deepEqual([info.result.width, info.result.height], [1280, 800]);
     const shot = await server.request('screen.capture', { maxWidth: 640, format: 'jpeg', quality: 60 }, ALICE);
@@ -110,13 +120,6 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   });
 
   await t.test('mouse click, keyboard type, shortcut, scroll, right click', async () => {
-    // Safety rules (guard.js): the window in front is read for real (xprop). While Sklubot's own window is in front,
-    // nothing is clicked; the target window is brought forward first.
-    const active = await server.request('window.active', {}, ALICE);
-    assert.equal(active.ok, true, JSON.stringify(active));
-    if (/sklubot/i.test(`${active.result.active?.app} ${active.result.active?.title}`)) assert.equal((await server.request('mouse.click', { x: 200, y: 380 }, ALICE)).error.code, 'blocked_app');
-    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
-    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const r1 = await server.request('mouse.click', { x: 200, y: 380 }, ALICE);
     assert.equal(r1.ok, true, JSON.stringify(r1));
     await until(() => h.readTarget(targetLog).some((e) => e.type === 'mousedown' && e.button === 0), 5000, 'click received');
@@ -185,8 +188,11 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   }
 
   await t.test('live view: frames at ≤ 5 fps with acks, stops on request', async () => {
+    assert.equal((await server.request('window.focus', { title: 'Cible de test' }, ALICE)).ok, true);
+    await until(async () => /Cible de test/.test((await server.request('window.active', {}, ALICE)).result.active?.title || ''), 5000, 'target in front');
     const start = await server.request('view.start', { maxFps: 4, maxWidth: 480, quality: 50 }, ALICE);
     assert.equal(start.ok, true, JSON.stringify(start));
+    assert.equal(start.result.guarded, packaged, 'only a real local grant qualifies for model observation');
     const before = server.frames.length;
     const t0 = Date.now();
     // Change the screen so frames are not deduplicated.

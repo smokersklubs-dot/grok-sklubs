@@ -14,7 +14,8 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
+const { readForeground } = require('../../src/main/capabilities/foreground');
 const h = require('./helpers');
 
 const REPO = path.join(h.ROOT, '..');
@@ -98,6 +99,9 @@ test('real relay ↔ real Sklubot server: pairing, approvals, screenshot, comman
   });
 
   await t.test('a bot looks at the computer: approval card, session on the relay, real screenshot to the model', async () => {
+    // Show an ordinary application rather than the protected pairing/approval UI.
+    execFileSync('wmctrl', ['-a', 'Cible de test']);
+    await until(async () => /Cible de test/.test((await readForeground())?.title || ''), 5000, 'target in front');
     await call('POST', `/bots/${bot.id}/messages`, { text: 'Regarde mon écran' });
     const card = await pending(bot.id);
     assert.equal(card.card.tool, `mycomputer: control: ${bot.name}`);

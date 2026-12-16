@@ -6,9 +6,11 @@ import { MAX_UPLOAD_BYTES, useStore } from "../store";
 import { scenesFrom, validStory, type Story } from "../lib/studioStory";
 import type { Attachment } from "../types";
 import { ErrorNote, Modal } from "./ui";
+import { Icon } from "./Icon";
 import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { jobActive, useStudioJob } from "../lib/studioJobs";
 import { StudioJobProgress } from "./StudioJobProgress";
+import { StudioHome } from "./StudioHome";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
@@ -65,6 +67,8 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   const singleRush = files.length === 1 && /\.(mp4|mov|webm)$/i.test(files[0].name);
   const usingRush = singleRush && subtitleRush;
   const songInput = useRef<HTMLInputElement>(null);
+  // The home (« Commencer » and « Mes montages ») comes first; the form below starts a new film.
+  const [stage, setStage] = useState<"home" | "form">(() => new URLSearchParams(location.search).get("collection") === "1" ? "form" : "home");
   const open = (target: string, result: Opened) => {
     const s = useStore.getState();
     s.selectBot(target);
@@ -79,6 +83,9 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   });
   const rushTitle = (job: { input: Record<string, unknown> }) =>
     String((job.input.rush as { title?: unknown } | undefined)?.title || tr("studio.videoStudio"));
+  useEffect(() => {
+    if (rush.job && stage === "home") setStage("form");
+  }, [rush.job, stage]);
   useEffect(() => {
     if (!bot && choices[0]) setBot(choices[0].id);
   }, [choices, bot]);
@@ -125,6 +132,13 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   }
+  if (stage === "home") return (
+    <Modal title={tr("studio.videoStudio")} className="xfield-video-modal is-home" onClose={onClose} size="xl">
+      <StudioHome
+        onStart={start => { if (start.aspect) setAspect(start.aspect); setStage("form"); }}
+        onOpen={project => open(project.botId, { token: project.token, title: project.title, botId: project.botId })} />
+    </Modal>
+  );
   return (
     <Modal
       title={tr("studio.videoStudio")}
@@ -141,6 +155,8 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
           void create();
         }}
       >
+        {!busy && !jobActive(rush.job) && <button type="button" className="btn btn-small studio-home-back" onClick={() => setStage("home")}>
+          <Icon name="arrowLeft" size={15} />{tr("studio.home.back")}</button>}
         <StudioCollection />
         <label>
           {tr("studio.projectTitle")}

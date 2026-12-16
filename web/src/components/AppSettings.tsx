@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
+import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
@@ -1249,11 +1249,37 @@ export function AppSettings({ section }: { section: AppSection }) {
   const t = useT();
   const hosted = useStore((s) => s.hosted);
   const sentinel = useStore((s) => s.sentinel);
+  const [query, setQuery] = useState("");
   useEscape(closeAppSettings, !blocked);
   useDialogFocus(root);
+  // Pixel Close V1 (mockups-higgsfield/12-reglages.png): on a computer, the dialog is laid out beside the app's sidebar,
+  // which stays visible like the dialog's backdrop. It stays a modal dialog (role, aria-modal, focus kept inside: Escape
+  // closes it); a click in the sidebar closes it, like a click outside a dialog, then does what it says. Phone: full screen.
+  const docked = useMedia("(min-width: 721px)");
+  useEffect(() => {
+    if (!docked) return;
+    const panel = root.current;
+    const side = document.querySelector<HTMLElement>(".shell > .sidebar");
+    if (!panel || !side) return;
+    const place = () => panel.style.setProperty("--settings-left", Math.round(side.getBoundingClientRect().right) + "px");
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(side);
+    // Native listener on the sidebar: it runs before React's own handlers (attached at the root), so the sidebar's
+    // action (open a conversation, a page, or Réglages itself again) comes after Réglages has closed.
+    const leave = (e: MouseEvent) => { if ((e.target as Element | null)?.closest("button, a")) closeAppSettings(); };
+    side.addEventListener("click", leave);
+    return () => { ro.disconnect(); side.removeEventListener("click", leave); };
+  }, [docked, closeAppSettings]);
   return (
-    <div className="app-settings" ref={root} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
-      <SettingsNavigation section={section} />
+    <div className={"app-settings" + (docked ? " is-docked" : "")} ref={root} role="dialog" aria-modal="true" aria-label={t("settings.title")} tabIndex={-1}>
+      {/* Pixel Close V1 (mockups-higgsfield/12-reglages.png): title, badge and lead over the two cards, search on the right. */}
+      <header className="app-settings-head">
+        <button className="btn btn-ghost btn-small back" type="button" onClick={closeAppSettings}><Icon name="arrowLeft" size={15} /> {t("settings.back")}</button>
+        <div className="app-settings-title"><h1>{t("settings.title")}<span className="owner-badge">{t("settings.badge")}</span></h1><p className="dest-lead">{t("settings.lead")}</p></div>
+        <input type="search" className="input settings-filter" value={query} aria-label={t("settings.find")} placeholder={t("settings.find")} onChange={(e) => setQuery(e.target.value)} />
+      </header>
+      <SettingsNavigation section={section} query={query} />
       <div className="app-settings-main">
         <IconButton icon="close" label={t("settings.close")} className="app-settings-close" onClick={closeAppSettings} />
         <div className={`app-settings-content settings-pane ${section === "admin" ? "is-wide" : ""}`}>

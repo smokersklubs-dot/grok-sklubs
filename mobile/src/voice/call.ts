@@ -4,7 +4,7 @@
  * The native side (modules/sklubot-voice) captures, plays and routes audio. Android has a foreground microphone
  * service. The gated iOS qualification adapter is server-only and ends the call when the app enters the background.
  */
-import { Linking, PermissionsAndroid, Platform } from "react-native";
+import { AppState, Linking, PermissionsAndroid, Platform } from "react-native";
 import { create } from "zustand";
 import type { Row } from "../api/types";
 import { errText, getLocale, t } from "../i18n";
@@ -49,17 +49,18 @@ function lines(fn: (l: CallLine[]) => CallLine[]) { useCall.setState((s) => (s.c
 const fromSession = (p: CallPatch) => patch(p as Partial<CallState>);
 
 function fail(message: string, blocked = false) {
+  callAttempt++;
   stopSession();
   try { voiceNative?.end(); } catch { /* already ended */ }
-  patch({ status: "error", error: message, blocked, listening: false, speaking: false, hearing: false });
+  patch({ status: "error", error: message, blocked, listening: false, speaking: false, hearing: false, lines: [] });
 }
 
 function stopSession() {
   const s = session;
   session = null;
-  s?.stop();
   for (const sub of subs) sub.remove();
   subs = [];
+  s?.stop();
 }
 
 /** RECORD_AUDIO at the first call (https://reactnative.dev/docs/permissionsandroid). */
@@ -75,45 +76,83 @@ function wsUrl(origin: string, botId: string): string {
   return `${origin.replace(/^http/, "ws")}/api/voice/${encodeURIComponent(botId)}`;
 }
 
+interface CallScope {
+  botId: string;
+  active(): boolean;
+  authorized(): boolean;
+}
+
 export async function startCall(botId: string): Promise<void> {
   const store = useStore.getState();
   const bot = store.bots[botId];
   if (!bot) return;
   endCall();
   const attempt = callAttempt;
+  const { client, origin } = store;
+  const userId = store.user?.id;
+  // Bind even a pending permission prompt to its original account, server and bot.
+  const authorized = () => {
+    const s = useStore.getState(), current = s.bots[botId];
+    return s.boot === "ready" && !!userId && s.user?.id === userId && !!origin && s.origin === origin
+      && !!client?.hasSession && s.client === client && current?.kind === "agent" && (!current.access || current.access.canTalk);
+  };
+  const active = () => {
+    if (attempt !== callAttempt || get()?.botId !== botId) return false;
+    const open = useStore.getState().openBotId;
+    if (authorized() && (!open || open === botId)) return true;
+    endCall();
+    return false;
+  };
+  const scope = { botId, active, authorized };
   useCall.setState({ call: { botId, status: "connecting", error: null, blocked: false, muted: false, speaker: true, speaking: false, listening: false, hearing: false, lines: [], pipeline: null, providers: "", startedAt: null, bargedAt: null, note: null } });
+  if (!active()) return;
+  subs.push({ remove: useStore.subscribe(active) });
   const native = voiceNative;
   if (!native || !callsAvailable) { fail(t("call.unavailable")); return; }
   const mic = await micPermission().catch(() => "denied" as const);
-  if (callAttempt !== attempt || get()?.botId !== botId) return;
+  if (!active()) return;
   if (mic !== "granted") { fail(t(mic === "blocked" ? "call.micBlocked" : "call.micDenied"), mic === "blocked"); return; }
   void store.loadRows(botId);
-  let mode: "server" | "browser" = "browser";
-  try { mode = (await store.call<{ status: { mode: "server" | "browser" } }>("GET", `/bots/${encodeURIComponent(botId)}/voice`)).status.mode; } catch { /* the phone's speech then */ }
-  if (callAttempt !== attempt || get()?.botId !== botId) return;
-  if (Platform.OS === "ios" && mode !== "server") { fail(t("call.serverUnavailable")); return; }
-  try {
-    native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
-  } catch (e) { fail(errText(e)); return; }
-  subs.push(native.addListener("onHangUp", () => endCall()));
+  let mode: "server" | "browser";
+  try { mode = (await store.call<{ status: { mode: "server" | "browser" } }>("GET", `/bots/${encodeURIComponent(botId)}/voice`)).status.mode; }
+  catch { if (active()) fail(t("call.serverUnavailable")); return; }
+  if (!active()) return;
+  if (mode !== "server" && !(Platform.OS === "android" && mode === "browser")) { fail(t("call.serverUnavailable")); return; }
+  let foregroundOnly = false;
+  subs.push(native.addListener("onHangUp", () => { if (active()) endCall(); }));
   subs.push(native.addListener("onFocus", ({ state }) => {
     // A phone call (or another app) took the audio: the microphone is muted until the user unmutes.
     // Interrupt the server too, so chunks in transit cannot restart the interrupted answer after focus returns.
-    if (state !== "gain" && get()) { session?.bargeIn(); setMuted(true); patch({ note: t("call.focusLost") }); }
+    if (state !== "gain" && active()) { setMuted(true); session?.bargeIn(true); patch({ note: t("call.focusLost") }); }
   }));
   subs.push(native.addListener("onError", ({ where }) => {
+    if (!active()) return;
+    if (where === "service" && Platform.OS === "android") {
+      // Without the microphone service/notification Android permits this call only in the foreground.
+      if (AppState.currentState !== "active") { endCall(); return; }
+      if (!foregroundOnly) subs.push(AppState.addEventListener("change", (state) => {
+        if (state !== "active" && active()) endCall();
+      }));
+      foregroundOnly = true;
+    }
     if (where === "capture" || (Platform.OS === "ios" && where === "playback")) fail(t("call.ended"));
   }));
-  if (mode === "server") startServer(botId);
-  else startDevice(botId);
+  try {
+    native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
+  } catch (e) { if (active()) fail(errText(e)); return; }
+  if (!active()) return;
+  if (mode === "server") startServer(scope);
+  else startDevice(scope);
 }
 
-function startServer(botId: string) {
+function startServer(scope: CallScope) {
+  const { botId, active } = scope;
   const native = voiceNative!;
   const { client, origin, bots } = useStore.getState();
   if (!client || !origin) { fail(t("api.unreachable")); return; }
   patch({ pipeline: "server" });
   const s = new ServerCall({
+    active,
     // React Native's WebSocket: (url, protocols, { headers }) — the session cookie goes in the headers.
     connect: () => new (WebSocket as unknown as new (u: string, p: undefined, o: { headers: Record<string, string> }) => WsLike)(wsUrl(origin, botId), undefined, { headers: client.authHeaders() }),
     audio: {
@@ -131,22 +170,27 @@ function startServer(botId: string) {
     toast: (m) => patch({ note: m }),
     muted: () => !!get()?.muted,
     failed: (reason) => {
+      if (!active() || session !== s) return;
       session = null;
-      if (reason === "unavailable" && voiceNative?.recognitionAvailable()) { startDevice(botId); return; }
+      if (reason === "unavailable" && Platform.OS === "android" && voiceNative?.recognitionAvailable()) { startDevice(scope); return; }
       if (reason === "session") { fail(t("api.unreachable")); return; }
       fail(t(reason === "unavailable" ? "call.serverUnavailable" : "call.ended"));
     },
   });
   session = s;
-  if (!s.start()) { session = null; fail(t("call.ended")); }
+  try { if (!s.start()) fail(t("call.ended")); }
+  catch { if (active()) fail(t("call.ended")); }
 }
 
-function startDevice(botId: string) {
+function startDevice({ botId, active, authorized }: CallScope) {
+  if (!active()) return;
   const native = voiceNative!;
-  if (!native.recognitionAvailable()) { fail(t("call.noSpeech")); return; }
-  const bot = useStore.getState().bots[botId];
+  const { client, bots } = useStore.getState();
+  if (Platform.OS !== "android" || !client || !native.recognitionAvailable()) { fail(t("call.noSpeech")); return; }
+  const bot = bots[botId];
   patch({ pipeline: "device", status: "connecting" });
   const enc = encodeURIComponent(botId);
+  let revoked = false;
   const d = new DeviceCall({
     speech: {
       listen: (lang) => native.listen(lang),
@@ -162,22 +206,33 @@ function startDevice(botId: string) {
     lines,
     getLines: () => get()?.lines ?? [],
     toast: (m) => patch({ note: m }),
-    failed: (reason) => { session = null; fail(t(reason === "micBlocked" ? "call.micBlocked" : "call.noSpeech"), reason === "micBlocked"); },
+    failed: (reason) => { if (active()) fail(t(reason === "micBlocked" ? "call.micBlocked" : "call.noSpeech"), reason === "micBlocked"); },
     muted: () => !!get()?.muted,
     sendMessage: async (text) => {
-      const s = useStore.getState();
-      const r = await s.call<{ row: Row }>("POST", `/bots/${enc}/messages`, { text, origin: "voice" });
-      void s.loadRows(botId, true);
+      if (!active()) throw new Error("Call ended");
+      const r = await client.post<{ row: Row }>(`/bots/${enc}/messages`, { text, origin: "voice" });
+      if (active()) void useStore.getState().loadRows(botId, true);
       return r.row;
     },
     thread: () => useStore.getState().threads[botId],
     subscribe: (fn) => useStore.subscribe(fn),
-    startRecord: async () => (await useStore.getState().call<{ callId: string }>("POST", `/bots/${enc}/calls`)).callId,
-    endRecord: (callId, transcript) => useStore.getState().call("POST", `/bots/${enc}/calls/${encodeURIComponent(callId)}/end`, { transcript }),
-    sendFailed: (e) => patch({ note: t("call.sendFailed", { error: errText(e) }) }),
+    startRecord: async () => (await client.post<{ callId: string }>(`/bots/${enc}/calls`)).callId,
+    // The creation response may arrive after hang-up. Never upload via a replacement account.
+    endRecord: async (callId, transcript) => {
+      if (!revoked && authorized()) await client.post(`/bots/${enc}/calls/${encodeURIComponent(callId)}/end`, { transcript });
+    },
+    sendFailed: (e) => {
+      if (!active()) return;
+      if (e && typeof e === "object" && "status" in e && [401, 403, 404].includes(Number(e.status))) {
+        revoked = true;
+        endCall();
+        return;
+      }
+      patch({ note: t("call.sendFailed", { error: errText(e) }) });
+    },
   });
   session = d;
-  d.start();
+  try { d.start(); } catch { if (active()) fail(t("call.ended")); }
 }
 
 export function setMuted(muted: boolean) {

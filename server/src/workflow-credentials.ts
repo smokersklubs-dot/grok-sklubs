@@ -20,7 +20,7 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_credentials_owner ON workflow_credent
 export const MAX_WORKFLOW_CREDENTIALS = 50;
 export class WorkflowCredentialError extends Error { constructor(public status: 400 | 404 | 409, message: string) { super(message); } }
 export interface WorkflowCredentialView { id: string; name: string; host: string; header: string; prefix: string; createdAt: number; lastUsedAt: number | null }
-export interface WorkflowCredentialSecret { id: string; host: string; header: string; value: string }
+export interface WorkflowCredentialSecret { id: string; host: string; header: string; value: string; /** Other forms of the secret that must be masked too (the raw « utilisateur:mot de passe » and the password). */ also?: string[] }
 
 const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
 const HEADER = /^[A-Za-z0-9-]{1,60}$/;
@@ -69,6 +69,9 @@ export const workflowCredentials = {
     const plain = unsealValue(r.secret_enc);
     if (plain === null) return null;
     q.run("UPDATE workflow_credentials SET last_used_at = ? WHERE id = ?", now(), id);
-    return { id: r.id, host: r.host, header: r.header, value: r.prefix ? `${r.prefix} ${plain}` : plain };
+    // « Basic » with « utilisateur:mot de passe » : the header carries it encoded, as the service expects. A base64 token pasted as it is (no « : » in it) is sent unchanged.
+    const basic = r.prefix.toLowerCase() === "basic" && plain.includes(":");
+    const token = basic ? Buffer.from(plain, "utf8").toString("base64") : plain;
+    return { id: r.id, host: r.host, header: r.header, value: r.prefix ? `${r.prefix} ${token}` : token, ...(basic ? { also: [plain, plain.slice(plain.indexOf(":") + 1)] } : {}) };
   },
 };

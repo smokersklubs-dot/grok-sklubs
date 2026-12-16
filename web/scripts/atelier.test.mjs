@@ -26,6 +26,18 @@ function memoryStorage({ refuse = false } = {}) {
 }
 const draft = (base, files = {}) => ({ creationId: "c1", baseVersionId: base, files, summary: "", at: 1 });
 
+test("ART-01: switching tabs keeps the React editor mounted, its save keeps separate text drafts", () => {
+  const atelier = read("../src/components/Atelier.tsx");
+  assert.ok(atelier.includes('tab === "code" || a.pageDirty'));
+  assert.ok(atelier.includes('hidden={tab !== "code"}'));
+  assert.ok(read("../src/components/AtelierCode.tsx").includes("leaveArtifactFile(selected?.pageToken"));
+  assert.ok(read("../src/lib/useAtelier.ts").includes("pageOnly && changedPaths(d).length ? rebase(d, r.version)"));
+  const pending = editFile(draft("v1"), "site/index.html", "draft", { text: "saved", libraryVersion: "sha-old" });
+  const moved = rebase(pending, version("v2", 2));
+  assert.equal(moved.baseVersionId, "v2");
+  assert.deepEqual(moved.files, pending.files);
+});
+
 test("only the library's text files that are still there can be edited", () => {
   assert.equal(isEditable(lib("a/index.html")), true);
   assert.equal(isEditable(lib("notes.md")), true);

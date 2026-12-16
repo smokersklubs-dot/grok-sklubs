@@ -96,3 +96,25 @@ test("internal engine: operator XAI key enables Grok Voice for the server owner 
   }
   assert.equal(realtimeStatus(owner.id).available, false, "off again once the env is cleared");
 });
+
+test("xAI: staged tools wait for success, resolve as a batch, and can resume after a cancelled turn drains", async () => {
+  const { up, bridge, calls } = makeBridge();
+  bridge.start();
+  const action = (id: string) => up.emitMessage({ type: "response.function_call_arguments.done", call_id: id, name: "ask_bot", arguments: JSON.stringify({ request: id }) });
+  up.emitMessage({ type: "response.created", response: { id: "old" } });
+  action("old");
+  assert.deepEqual(calls, []);
+  bridge.stopTurn();
+  up.emitMessage({ type: "response.done", response: { status: "cancelled" } });
+  up.emitMessage({ type: "input_audio_buffer.speech_started", item_id: "new" });
+  up.emitMessage({ type: "input_audio_buffer.speech_stopped", item_id: "new" });
+  up.emitMessage({ type: "conversation.item.input_audio_transcription.completed", item_id: "new", transcript: "Nouvelle demande" });
+  up.emitMessage({ type: "response.created", response: { id: "new" } });
+  action("first"); action("second"); action("first");
+  up.emitMessage({ type: "response.done", response: { status: "completed", output: [] } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, ["first", "second"]);
+  assert.equal(up.sent.filter(e => e.item?.type === "function_call_output").length, 2);
+  assert.equal(up.sent.filter(e => e.type === "response.create").length, 1);
+  bridge.close();
+});

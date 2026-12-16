@@ -99,14 +99,18 @@ test("phone: tracks visible under the preview, centre playhead, contextual botto
   // « + Texte » adds a text at the playhead and opens the texts panel.
   const cues = () => page.locator('.studio-lane[aria-label="Sous-titres"] [data-seg]').count();
   const n = await cues();
-  // Two levels like a phone editor: « Son » opens a second bar with a way back, « Texte » another.
+  // Like a phone editor: « Son » and « Texte » open a sheet from the bottom with their tools on top; « OK » closes it.
+  const tools = () => page.locator(".studio-sheet-tools [data-action]").evaluateAll(list => list.map(b => b.dataset.action));
   await page.locator('[data-action="sound-group"]').tap();
-  assert.deepEqual(await actions(), ["music", "sound", "voice"]);
-  await page.getByRole("button", { name: "Retour" }).tap();
-  assert.equal((await actions()).length, 8, "back to the main bar");
+  await page.getByRole("dialog", { name: "Son" }).waitFor();
+  assert.deepEqual(await tools(), ["music", "sound", "voice"]);
+  await page.getByRole("button", { name: "Fermer le panneau" }).tap();
+  await page.getByRole("dialog", { name: "Son" }).waitFor({ state: "detached" });
+  assert.equal((await actions()).length, 8, "the main bar stays");
   await page.locator('[data-action="text-group"]').tap();
-  assert.deepEqual(await actions(), ["text", "text-templates"]);
-  await page.locator('[data-action="text"]').tap();
+  await page.getByRole("dialog", { name: "Texte" }).waitFor();
+  assert.deepEqual(await tools(), ["text", "text-templates"]);
+  await page.locator('.studio-sheet-tools [data-action="text"]').tap();
   await page.getByRole("dialog", { name: "Textes" }).waitFor();
   assert.equal(await cues(), n + 1);
   // Everything above was saved by itself, as drafts, and the status says so.

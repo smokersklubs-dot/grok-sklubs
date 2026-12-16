@@ -9,12 +9,14 @@
  */
 import { closeSync, existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
-import { q } from "./db.js";
+import { db, q } from "./db.js";
+import { resolveCreationPage, workshopToken } from "./pagehistory.js";
+import { creationCatalogue } from "./creationcatalogue.js";
 import { clip, newId, now, bots, type UserRecord } from "./store.js";
 import { tr } from "./i18n.js";
 import { fail, body, HttpError } from "./routeinput.js";
 import { emit } from "./bus.js";
-import { botAccess } from "./workspaces.js";
+import { botAccess, sharedBotsFor } from "./workspaces.js";
 import { pickCoordinatorBot } from "./workboardroles.js";
 import { creations, slugOf } from "./agent/creations.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
@@ -122,6 +124,22 @@ export const creationReaders = (c: CreationRow): string[] => {
   return [owner ?? "", c.created_by ?? ""].filter(Boolean);
 };
 
+/** All the missions and créations this account can read (same access rules as the Missions and Créations pages, but
+ *  without their 100-item display cap), reduced to their dates: the indicator history estimates past days from them
+ *  (kpihistory.ts). Read only: board tasks not yet converted to missions are not counted. */
+export function workDates(userId: string): { missions: { createdAt: number; endedAt: number | null; status: MissionStatus }[]; creations: { createdAt: number }[] } {
+  const missions = q.all<MissionRow>(
+    `SELECT m.* FROM missions m LEFT JOIN bots b ON b.id = m.bot_id
+     WHERE m.user_id = ? OR m.created_by = ? OR b.user_id = ? OR m.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId, userId,
+  ).filter((m) => missionAccess(userId, m).read)
+    .map((m) => ({ createdAt: m.created_at, endedAt: m.ended_at, status: missionSummary(m).status }));
+  const creations = q.all<CreationRow>(
+    `SELECT c.* FROM creations c JOIN bots b ON b.id = c.bot_id
+     WHERE b.user_id = ? OR c.created_by = ? OR c.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId,
+  ).filter((c) => creationAccess(userId, c).read).map((c) => ({ createdAt: c.created_at }));
+  return { missions, creations };
+}
+
 // ── Lazy conversions (§1/§8): board tasks become missions, renders become versions ─────────────
 const BOARD_STATUS: Record<string, MissionStatus> = {
   waiting: "waiting", running: "running", review: "decision", delivering: "running", blocked: "blocked", done: "done",
@@ -214,8 +232,9 @@ export function missionSummary(m: MissionRow): MissionSummary {
     pendingDecisions: pending, creationCount: creationsCount, rev: m.rev, createdAt: m.created_at, updatedAt: m.updated_at, endedAt: m.ended_at,
   };
 }
-function linkOut(r: LinkRow): WorkLink {
-  return { id: r.id, kind: r.kind as LinkKind, ref: r.ref, label: r.label, target: targetOf(r), createdAt: r.created_at };
+function linkOut(r: LinkRow, viewer: string): WorkLink {
+  const ref = r.kind === "page" ? workshopToken(db, viewer, r.ref) ?? r.ref : r.ref;
+  return { id: r.id, kind: r.kind as LinkKind, ref, label: r.label, target: targetOf(r), createdAt: r.created_at };
 }
 function eventOut(r: { id: number; rev: number; actor_kind: string; actor_id: string; actor_name: string; kind: string; text: string; data: string; at: number }): WorkEvent {
   let data: Record<string, unknown> = {};
@@ -243,8 +262,11 @@ function fileAvailable(c: CreationRow, f: VersionFile): boolean {
     return false;
   }
 }
-export function versionOut(c: CreationRow, v: VersionRow): CreationVersion {
-  const files = jsonArr<VersionFile>(v.files).map((f) => ({ ...f, available: fileAvailable(c, f) }));
+export function versionOut(c: CreationRow, v: VersionRow, viewerId?: string): CreationVersion {
+  const files = jsonArr<VersionFile>(v.files).map((file) => {
+    const f = resolveCreationPage(db, viewerId, c.bot_id, file);
+    return { ...f, available: fileAvailable(c, f) };
+  });
   return {
     id: v.id, creationId: v.creation_id, n: v.n, baseVersionId: v.base_version_id,
     author: { kind: (["user", "bot", "system"] as const).find((k) => k === v.author_kind) ?? "system", id: v.author_id, name: v.author_name },
@@ -253,12 +275,13 @@ export function versionOut(c: CreationRow, v: VersionRow): CreationVersion {
     createdAt: v.created_at,
   };
 }
-export function creationSummary(c: CreationRow): CreationSummary {
+export function creationSummary(c: CreationRow, viewerId?: string): CreationSummary {
   const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n", c.id);
   const current = versions.find((v) => v.id === c.current_version_id) ?? versions[versions.length - 1] ?? null;
   let cover: CreationSummary["cover"] = null;
   if (current) {
-    for (const f of jsonArr<VersionFile>(current.files)) {
+    for (const file of jsonArr<VersionFile>(current.files)) {
+      const f = resolveCreationPage(db, viewerId, c.bot_id, file);
       if (f.kind === "page" && f.pageToken && f.pageVersion != null) { cover = { ...f, media: "page" }; break; }
       const mime = mimeOf(f.name || f.path);
       if (isInlineImage(mime)) { cover = { ...f, media: "image" }; break; }
@@ -274,23 +297,23 @@ export function creationSummary(c: CreationRow): CreationSummary {
 }
 export function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
   const access = missionAccess(user.id, m);
-  const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'mission' AND object_id = ? ORDER BY id", m.id).map(linkOut);
+  const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'mission' AND object_id = ? ORDER BY id", m.id).map((r) => linkOut(r, user.id));
   const decisions = decisionLinks(m.id).map((d) => ({
     approvalId: d.link.ref, tool: d.tool, status: d.status, title: d.title, askedAt: d.askedAt, resolvedAt: d.resolvedAt,
     target: targetOf(d.link) ?? { botId: m.bot_id ?? "", generation: 0, thread: 0, seq: null },
   }));
   const creationsList = q.all<CreationRow>("SELECT * FROM creations WHERE mission_id = ? ORDER BY updated_at DESC", m.id)
     .filter((c) => creationAccess(user.id, c).read)
-    .map((c) => creationSummary(ensureCreationVersions(c)));
+    .map((c) => creationSummary(ensureCreationVersions(c), user.id));
   return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner } };
 }
 export function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
   const c = ensureCreationVersions(cIn);
   const access = creationAccess(user.id, c);
-  const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", c.id).map((v) => versionOut(c, v));
+  const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", c.id).map((v) => versionOut(c, v, user.id));
   const current = versions.find((v) => v.id === c.current_version_id) ?? versions[0] ?? null;
-  const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'creation' AND object_id = ? ORDER BY id", c.id).map(linkOut);
-  return { ...creationSummary(c), versions, sources: current?.sources ?? [], links, activity: eventsOf("creation", c.id), access: { canEdit: access.edit, owner: access.owner } };
+  const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'creation' AND object_id = ? ORDER BY id", c.id).map((r) => linkOut(r, user.id));
+  return { ...creationSummary(c, user.id), versions, sources: current?.sources ?? [], links, activity: eventsOf("creation", c.id), access: { canEdit: access.edit, owner: access.owner } };
 }
 
 // ── Validation helpers ─────────────────────────────────────────────────────────────────────────
@@ -571,27 +594,11 @@ export function registerMissionRoutes(api: Hono<any>): void {
 
   api.get("/creations", (c) => {
     const user = userOf(c);
-    const rows = q.all<CreationRow>(
-      `SELECT c.* FROM creations c JOIN bots b ON b.id = c.bot_id
-       WHERE b.user_id = ? OR c.created_by = ? OR c.bot_id IN (SELECT bot_id FROM bot_shares)
-       ORDER BY c.updated_at DESC LIMIT 1000`,
-      user.id, user.id,
-    ).filter((c) => creationAccess(user.id, c).read);
-    const fMission = c.req.query("missionId");
-    const fBot = c.req.query("botId");
-    const fKind = c.req.query("kind");
-    const fStatus = c.req.query("status");
-    const fq = (c.req.query("q") ?? "").toLowerCase();
-    const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 100));
-    const kept = rows.map((c) => ensureCreationVersions(c)).filter((c) => {
-      if (fMission && c.mission_id !== fMission) return false;
-      if (fBot && c.bot_id !== fBot) return false;
-      if (fKind && c.kind !== fKind) return false;
-      if (fStatus && c.status !== fStatus) return false;
-      if (fq && !c.title.toLowerCase().includes(fq)) return false;
-      return true;
-    });
-    return c.json({ creations: kept.slice(0, limit).map((c) => creationSummary(c)) });
+    const shared = sharedBotsFor(user.id).filter((a) => a.canView && a.share).map((a) => a.bot.id);
+    const result = creationCatalogue(db, user.id, shared, c.req.query(), (id) =>
+      creationSummary(ensureCreationVersions(readableCreation(user, id)), user.id));
+    c.header("Cache-Control", "private, no-store");
+    return c.json(c.req.query("catalogue") === "1" ? result : { creations: result.creations });
   });
 
   api.post("/creations", async (c) => {
@@ -653,7 +660,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", cur.id);
     const latestRow = versions.find((v) => v.id === cur.current_version_id) ?? versions[0] ?? null;
     return c.json(
-      { error: tr(user.locale, "This creation changed since you opened it."), code: "version_conflict", latest: latestRow ? versionOut(cur, latestRow) : null },
+      { error: tr(user.locale, "This creation changed since you opened it."), code: "version_conflict", latest: latestRow ? versionOut(cur, latestRow, user.id) : null },
       409,
     );
   };
@@ -674,7 +681,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     if ("missing" in r) return fail(404, tr(user.locale, "That creation does not exist."));
     if ("conflict" in r) return conflictVersion(c, user, r.creation);
     recordEvent("creation", r.version.creation_id, r.creation.rev, user, "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
-    return c.json({ version: versionOut(r.creation, r.version), creation: creationDetail(user, r.creation) }, 201);
+    return c.json({ version: versionOut(r.creation, r.version, user.id), creation: creationDetail(user, r.creation) }, 201);
   });
 
 
@@ -684,7 +691,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const ensured = ensureCreationVersions(cur);
     const v = q.get<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? AND id = ?", ensured.id, c.req.param("versionId"));
     if (!v) return fail(404, tr(user.locale, "That version does not exist."));
-    return c.json({ version: versionOut(ensured, v) });
+    return c.json({ version: versionOut(ensured, v, user.id) });
   });
 
   // The Atelier's preview and code tabs: one text file of a version as that version recorded it (web lib/atelierApi.ts).
@@ -718,7 +725,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     if ("missing" in r) return fail(404, tr(user.locale, "That version does not exist."));
     if ("conflict" in r) return conflictVersion(c, user, r.creation);
     recordEvent("creation", r.version.creation_id, r.creation.rev, user, "version", r.version.summary, { versionId: r.version.id }, creationReaders(r.creation));
-    return c.json({ version: versionOut(r.creation, r.version), creation: creationDetail(user, r.creation) }, 201);
+    return c.json({ version: versionOut(r.creation, r.version, user.id), creation: creationDetail(user, r.creation) }, 201);
   });
 
 }

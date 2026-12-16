@@ -144,6 +144,12 @@ jobs:
           else
             node test/smoke-start.js
           fi
+      - name: Windows packaged Relay interaction
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          SKLUBOT_WINDOWS_RELAY_TEST: '1'
+        run: node --test test/windows-relay.test.js
       - uses: actions/upload-artifact@v4
         with:
           name: sklubot-desktop-${{ runner.os }}

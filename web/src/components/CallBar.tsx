@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MicPicker } from "./MicPicker"; // L154
 import { useT } from "../i18n";
 import { IDLE_LIVE, useStore } from "../store";
-import { bargeIn, endCall, setMuted } from "../lib/call";
+import { bargeIn, endCall, relayCanInterrupt, setMuted } from "../lib/call";
 import { callClock } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { activityPhrase } from "./Transcript";
@@ -13,6 +13,7 @@ export function CallBar({ botId }: { botId: string }) {
   const call = useStore((s) => s.call);
   const bot = useStore((s) => s.bots[botId]);
   const live = useStore((s) => s.live[botId] ?? IDLE_LIVE);
+  const controlling = useStore((s) => relayCanInterrupt(s.relay, botId));
   const rows = useStore((s) => s.threads[botId]?.rows);
   const [expanded, setExpanded] = useState(false);
   const t = useT();
@@ -70,7 +71,7 @@ export function CallBar({ botId }: { botId: string }) {
           </div>
         ) : (
           <div className="callbar-actions">
-            {call.speaking && (
+            {(call.speaking || (isLive && call.pipeline === "server" && (live.running || controlling))) && (
               <button type="button" className="btn btn-small" onClick={bargeIn} title={t("call.interruptTitle")}>
                 {t("call.interrupt")}
               </button>

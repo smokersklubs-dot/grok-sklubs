@@ -70,10 +70,19 @@ function Item({ bot, path, kind, used, editable, busy, onAdd, onDrag }: {
  * uploaded files. Drag one onto a track, or use its « + » to put it at the playhead (pictures and videos become a new
  * shot after the current one, sounds a new sound track). « Importer » adds a file from the computer or the phone.
  */
-export function StudioMediaBin({ bot, story, editable, busy, imported, onImport, onAdd }: {
-  bot: string; story: Story; editable: boolean; busy: boolean; imported: string[];
+/** A file being sent from the computer or the phone: its name and how much has arrived (100: being prepared). */
+export interface StudioUpload { id: string; name: string; percent: number }
+
+export function StudioMediaBin({ bot, story, editable, busy, imported, uploads = [], onImport, onAdd }: {
+  bot: string; story: Story; editable: boolean; busy: boolean; imported: string[]; uploads?: StudioUpload[];
   onImport: (file: File) => void; onAdd: (path: string) => void;
 }) {
+  const [over, setOver] = useState(false);
+  const dropFiles = (event: DragEvent<HTMLElement>) => {
+    if (!editable || !event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault(); setOver(false);
+    for (const file of Array.from(event.dataTransfer.files)) if (kindOf(file.name)) onImport(file);
+  };
   const [library, setLibrary] = useState<string[]>([]);
   const [filter, setFilter] = useState<Filter>("all");
   useEffect(() => {
@@ -92,20 +101,42 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, onImport,
     event.dataTransfer.effectAllowed = "copy";
   };
   const filters: Filter[] = ["all", "used", "video", "image", "sound"];
-  return <section className="studio-bin" aria-label={tr("studio.bin.title")}>
+  const accept = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus";
+  return <section className={"studio-bin" + (over ? " is-over" : "")} aria-label={tr("studio.bin.title")}
+    onDragOver={e => { if (editable && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+    onDragLeave={e => { if (e.currentTarget === e.target) setOver(false); }} onDrop={dropFiles}>
     <header className="studio-bin-head">
       <h3>{tr("studio.bin.title")}</h3>
       {editable && <label className={"btn btn-small studio-file-pick" + (busy ? " is-busy" : "")}>
         <Icon name="upload" size={15} /> {tr("studio.bin.import")}
-        <input type="file" disabled={busy} accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus"
+        <input type="file" disabled={busy} accept={accept}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onImport(file); }} />
       </label>}
     </header>
     <div className="studio-bin-filters" role="radiogroup" aria-label={tr("studio.bin.filter")}>
       {filters.map(f => <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{tr(f === "used" ? "studio.bin.inProject" : `studio.bin.${f}`)}</button>)}
     </div>
-    {shown.length === 0 ? <p className="studio-bin-empty">{tr(items.length ? "studio.bin.noneOfKind" : "studio.bin.empty")}</p> :
+    {shown.length === 0 && !uploads.length ? (!items.length && editable
+      ? <div className="studio-bin-drop" data-empty>
+        <span className="studio-bin-drop-icon" aria-hidden="true"><Icon name="upload" size={20} /></span>
+        <strong>{tr("studio.bin.dropTitle")}</strong>
+        <small>{tr("studio.bin.dropFormats")}</small>
+        <label className={"btn btn-primary studio-file-pick" + (busy ? " is-busy" : "")}>
+          {tr("studio.bin.importFiles")}
+          <input type="file" multiple disabled={busy} accept={accept}
+            onChange={e => { const files = Array.from(e.target.files ?? []); e.target.value = ""; files.forEach(onImport); }} />
+        </label>
+      </div>
+      : <p className="studio-bin-empty">{tr(items.length ? "studio.bin.noneOfKind" : "studio.bin.empty")}</p>) :
       <ul className="studio-bin-grid">
+        {uploads.map(u => <li key={u.id} className="studio-bin-item is-uploading" aria-busy="true">
+          <span className="studio-bin-thumb" aria-hidden="true">
+            <Icon name="upload" size={18} />
+            <i className="studio-bin-progress"><b style={{ width: u.percent + "%" }} /></i>
+          </span>
+          <span className="studio-bin-name">{u.name}</span>
+          <span className="studio-bin-state" role="status">{u.percent >= 100 ? tr("studio.bin.preparing") : u.percent > 0 ? tr("studio.bin.sending", { percent: u.percent }) : tr("studio.bin.sendingStart")}</span>
+        </li>)}
         {shown.map(path => <Item key={path} bot={bot} path={path} kind={kindOf(path)!} used={used.has(path)} editable={editable} busy={busy}
           onAdd={() => onAdd(path)} onDrag={e => start(e, path)} />)}
       </ul>}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -99,7 +100,7 @@ class Relay {
   reqs: any[] = [];
   deviceId = "";
   token = "";
-  session: { id: string; name: string } | null = null;
+  session: { bot: { id: string; name: string }; sessionId: string; grant: string } | null = null;
   n = 0;
   constructor(private readonly handover = false) {}
   async open(auth: { deviceId: string; token: string } | null) {
@@ -113,7 +114,11 @@ class Relay {
   }
   send(m: unknown) { this.ws.send(JSON.stringify(m)); }
   event(name: string, data: Record<string, unknown> = {}) { this.send({ type: "event", name, ts: new Date().toISOString(), ...data }); }
-  end(reason = "bot", extra: Record<string, unknown> = {}) { const s = this.session; this.session = null; if (s) this.event("session.ended", { bot: s, reason, sessionId: "s", ...extra }); }
+  end(reason = "bot", extra: Record<string, unknown> = {}) {
+    const s = this.session;
+    this.session = null;
+    if (s) this.event("session.ended", { bot: s.bot, reason, sessionId: s.sessionId, ...extra });
+  }
   private onMessage(m: any) {
     this.msgs.push(m);
     if (m.type === "pair.code") this.code = m.code;
@@ -125,20 +130,21 @@ class Relay {
     const ok = (result: any = {}) => this.send({ type: "res", id: m.id, ok: true, result });
     const bot = { id: m.bot.id, name: m.bot.name };
     if (m.op === "session.start") {
-      if (this.session && this.session.id !== bot.id) {
-        if (!this.handover) return this.send({ type: "res", id: m.id, ok: false, error: { code: "busy", message: "another bot has the control session" } });
-        const from = this.session;
-        this.end("handover", { to: bot });
-        this.session = bot;
-        this.event("session.started", { bot, grant: "account", sessionId: `s${++this.n}`, from });
-        return ok({ sessionId: `s${this.n}`, grant: "account", from });
-      }
-      this.session = bot;
-      this.event("session.started", { bot, grant: "once", sessionId: `s${++this.n}` });
-      return ok({ sessionId: `s${this.n}`, grant: "once" });
+      if (this.session && this.session.bot.id === bot.id) return ok({ sessionId: this.session.sessionId, grant: this.session.grant, already: true });
+      const from = this.session?.bot;
+      if (from && !this.handover) return this.send({ type: "res", id: m.id, ok: false, error: { code: "busy", message: "another bot has the control session" } });
+      if (from) this.end("handover", { to: bot });
+      const admission = { sessionId: `s${++this.n}`, grant: from ? "account" : "once" };
+      this.session = { bot, ...admission };
+      this.event("session.started", { bot, ...admission, from });
+      return ok({ ...admission, from });
     }
-    if (m.op === "session.end") { if (this.session?.id === bot.id) this.end("bot"); return ok(); }
-    if (m.op === "screen.capture") return this.session?.id === bot.id ? ok({ format: "jpeg", width: 640, height: 400, screenWidth: 1280, screenHeight: 800, data: JPEG }) : this.send({ type: "res", id: m.id, ok: false, error: { code: this.session ? "busy" : "no_session", message: "x" } });
+    if (m.op === "session.end") { if (this.session?.bot.id === bot.id) this.end("bot"); return ok(); }
+    if (m.op === "screen.capture" || m.op === "window.active") {
+      if (this.session?.bot.id !== bot.id) return this.send({ type: "res", id: m.id, ok: false, error: { code: this.session ? "busy" : "no_session", message: "x" } });
+      if (m.op === "window.active") return ok({ active: { app: "gedit", bundle: "gedit", pid: 1, windowId: "0x1", title: "Test", passwordField: false } });
+      return ok({ format: "jpeg", width: 640, height: 400, screenWidth: 1280, screenHeight: 800, data: JPEG });
+    }
     if (m.op === "view.start") return ok({ viewId: "v1", maxFps: 3 });
     return ok();
   }
@@ -202,6 +208,12 @@ test("idle holder through an older relay: Sklubot ends Bob's session for Alice",
   assert.deepEqual(sent.slice(0, 2), ["session.end:Bob:handover", "session.start:Alice"]);
   assert.equal(await sessionOf(), "Alice");
   assert.ok((await relayLines(bob)).includes("Bob ne faisait plus rien sur portable-lea (Linux) : il a laissé la main à Alice."));
+  // Alice has control again. A late end for her first session must not release this one.
+  relay.event("session.ended", { bot: { id: alice.id, name: alice.name }, reason: "bot", sessionId: "s1" });
+  const processed = once(relay.ws, "pong", { signal: AbortSignal.timeout(5000) });
+  relay.ws.ping();
+  await processed;
+  assert.equal(await sessionOf(), "Alice", "stale session.ended for the same bot must be ignored");
 });
 
 test("relay 1.7 (session.handover): Sklubot does not end the session itself; the relay hands over, the chat says who", async () => {

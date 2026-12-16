@@ -6,7 +6,7 @@ import { checkFiles, PageFileError, pageFiles, pageVersions } from "./pagefiles.
 import { pages, randomToken } from "./store.js";
 import { compileReactArtifact, parseReactProject, REACT_PROJECT_FILE, ReactArtifactError, type ReactProject } from "./reactartifact-compiler.js";
 
-type SaveContext = Pick<ToolContext, "bot" | "user" | "thread"> & { signal?: AbortSignal };
+type SaveContext = Pick<ToolContext, "bot" | "user" | "thread"> & { signal?: AbortSignal; beforePublish?: () => void };
 type Page = NonNullable<ReturnType<typeof pages.byToken>>;
 const builds = new RateWindow(30, 60_000);
 
@@ -37,10 +37,12 @@ export async function saveReactArtifact(input: { title?: string; project: unknow
   // Re-read immediately before the synchronous save; never overwrite that newer revision.
   if (existing) {
     const latest = pages.byToken(existing.token, config.publicUrl);
-    if (!latest || latest.userId !== ctx.user.id || latest.botId !== ctx.bot.id || pageVersions.list(ctx.bot.id, target)[0]?.id !== input.expectedVersionId) throw new ReactArtifactError("This artifact changed during compilation. Reload it before saving.", 409);
+    if (!latest || latest.userId !== ctx.user.id || latest.botId !== ctx.bot.id || latest.visibility !== existing.visibility || pageVersions.list(ctx.bot.id, target)[0]?.id !== input.expectedVersionId) throw new ReactArtifactError("This artifact changed during compilation. Reload it before saving.", 409);
   }
   try { checkFiles(ctx.user.id, compiled.files, Buffer.byteLength(compiled.html)); }
   catch (error) { if (error instanceof PageFileError) throw new ReactArtifactError(error.message, 413); throw error; }
+  // Only for owner-reviewed collaborative changes. Recheck the invitation after compilation.
+  ctx.beforePublish?.();
   const result = publishPage({ name, title, html: compiled.html, files: compiled.files, visibility: existing?.visibility ?? "private" }, ctx, true);
   if (result.isError) throw new ReactArtifactError(result.content, 413);
   const saved = pages.forPath(ctx.bot.id, target, config.publicUrl)!;
