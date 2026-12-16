@@ -18,17 +18,13 @@ test("same bot incident is not duplicated and completed activity comes from sour
 });
 test("Accueil quick actions and « Tout voir » open what their labels say",async()=>{
  const {readFileSync}=await import("node:fs");
- // X-Field: HomeView.tsx holds the data, HomeXField.tsx draws the cards and the quick actions.
  const home=readFileSync(new URL("../src/components/HomeView.tsx",import.meta.url),"utf8");
- const xf=readFileSync(new URL("../src/components/HomeXField.tsx",import.meta.url),"utf8");
- const action=(key)=>xf.match(new RegExp(`label: t\\("${key.replace(/\./g,"\\.")}"\\), run: ([^}]+?) \\}`))?.[1];
- assert.match(home,/<QuickActions onMission=\{\(\) => setCreatingMission\(true\)\}/,"a real mission, as in Missions");
- assert.equal(action("missions.new"),"onMission, primary: true");
- assert.match(home,/<NewMissionModal onClose=\{\(\) => setCreatingMission\(false\)\} onCreated=\{\(m\) => \{ setCreatingMission\(false\); openMission\(m\.id\); \}\} \/>/);
- assert.equal(action("xf.quick.knowledge"),"() => openSource(null)","the Connaissances destination");
- assert.equal(action("finalHome.openDesignStudio"),"() => setView(\"design\")","the label names the Design Studio it opens");
- assert.doesNotMatch(home+xf,/openChantiers|openBoard\(/);
- assert.match(home,/id="activity"[^>]*\n\s*more=\{\{ label: t\("xf\.seeAll"\), run: \(\) => setView\("today"\) \}\}>\n\s*<ActivityList results=\{model\.results\}/,"the day's results: the day's report");
- assert.match(home,/id="results"[^>]*\n\s*more=\{\{ label: t\("home\.allResults"\), run: \(\) => openDestination\("creations"\) \}\}>/,"créations listed: Créations");
- assert.match(home,/POST\s*\n?\s*\*?\s*\/kpi-history/,"the header says which write runs on opening");
+ const action=(key)=>home.match(new RegExp(`t\\("finalHome\\.${key}"\\),run:\\(\\)=>([^}]+)\\}`))?.[1];
+ assert.equal(action("newMission"),"setCreatingMission(true)","a real mission, as in Missions");
+ assert.match(home,/<NewMissionModal onClose=\{\(\)=>setCreatingMission\(false\)\} onCreated=\{\(m\)=>\{ setCreatingMission\(false\); openMission\(m\.id\); \}\} \/>/);
+ assert.equal(action("addKnowledge"),"openSource(null)","the Connaissances destination");
+ assert.equal(action("openDesignStudio"),"setView(\"design\")","the label names the Design Studio it opens");
+ assert.doesNotMatch(home,/openChantiers|openBoard\(/);
+ assert.match(home,/title=\{t\("finalHome\.recent"\)\} more=\{!work\.results\?\.length && knownDay && model\.results\.length \? \(\)=>setView\("today"\) : \(\)=>openCreation\(null\)\}/,"créations listed: Créations");
+ assert.match(home,/POST \/kpi-history/,"the header says which write runs on opening");
 });

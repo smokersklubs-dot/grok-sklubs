@@ -1,10 +1,10 @@
 import { useT, tn, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { CommandCard, TodayLink, TodayNeed } from "../types";
-import type { HomeIncident, HomeResult } from "../lib/home";
+import type { HomeIncident } from "../lib/home";
 import { ENGINE_BRAND } from "../lib/engines";
 import { relTime } from "../lib/format";
-import { openAgent, openSource } from "../lib/workRoute";
+import { openAgent } from "../lib/workRoute";
 import { nowLine } from "./CommandView";
 import { NEED_ICON, openLink } from "./TodayView";
 import { LiveMascot } from "./LiveMascot";
@@ -103,15 +103,15 @@ function Line({ link, icon, tone, title, meta, pill }: { link: TodayLink | null;
   return <li>{link ? <button type="button" className="xf-row" onClick={() => openLink(link)}>{inner}</button> : <div className="xf-row">{inner}</div>}</li>;
 }
 
-/** « Activité récente »: what the agents finished, newest first; each opens where it happened. */
-export function ActivityList({ results, now }: { results: HomeResult[]; now: number }) {
+/** « Activité récente »: newest first; each opens where it happened (a création, or the day's result). */
+export function ActivityList({ items, now }: { items: { key: string; title: string; who?: string; at: number; run: (() => void) | null }[]; now: number }) {
   return (
     <ul className="xf-activity">
-      {results.map((r, i) => (
-        <li key={`${r.botId}:${r.at}:${i}`}>
-          <button type="button" className="xf-activity-row" onClick={() => openLink(r.link)} disabled={!r.link}>
+      {items.map((r) => (
+        <li key={r.key}>
+          <button type="button" className="xf-activity-row" onClick={() => r.run?.()} disabled={!r.run}>
             <span className="xf-row-icon is-mint" aria-hidden="true"><Icon name="check" size={16} /></span>
-            <span className="xf-activity-title">{r.title}<span className="sr-only"> — {r.botName}</span></span>
+            <span className="xf-activity-title">{r.title}{r.who && <span className="sr-only"> — {r.who}</span>}</span>
             <span className="xf-activity-when">{relTime(r.at, now)}</span>
           </button>
         </li>
@@ -155,21 +155,16 @@ export function capacityPct(team: CommandCard[]): number {
   return s.total ? Math.round((s.operating / s.total) * 100) : 0;
 }
 
-/** « Actions rapides »: four real entries (a dialog or a page), never a decorative button. */
-export function QuickActions({ onMission, index }: { onMission: () => void; index: number }) {
+export interface QuickAction { icon: IconName; label: string; run: () => void }
+
+/** « Actions rapides »: four real entries (a dialog or a page), never a decorative button; the first is the primary one. */
+export function QuickActions({ items, index }: { items: QuickAction[]; index: number }) {
   const t = useT();
-  const { openModal, setView } = useStore.getState();
-  const items: { icon: IconName; label: string; run: () => void; primary?: boolean }[] = [
-    { icon: "plus", label: t("missions.new"), run: onMission, primary: true },
-    { icon: "user", label: t("xf.quick.agent"), run: () => openModal({ kind: "createBot" }) },
-    { icon: "layers", label: t("xf.quick.knowledge"), run: () => openSource(null) },
-    { icon: "edit", label: t("finalHome.openDesignStudio"), run: () => setView("design") },
-  ];
   return (
     <XCard id="quick" icon="bolt" title={t("xf.home.quick")} index={index} className="xf-quick">
       <div className="xf-quick-grid">
-        {items.map((a) => (
-          <button key={a.label} type="button" className={`xf-quick-btn xf-lift ${a.primary ? "is-primary" : ""}`} onClick={a.run}>
+        {items.map((a, i) => (
+          <button key={a.label} type="button" className={`xf-quick-btn xf-lift ${i === 0 ? "is-primary" : ""}`} onClick={a.run}>
             <Icon name={a.icon} size={22} /><span>{a.label}</span><Icon name="chevronRight" size={18} className="xf-quick-go" />
           </button>
         ))}

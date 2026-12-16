@@ -32,8 +32,6 @@ export const pt: PartialDict = {
   "xf.cap.paused": "Em pausa ({n})",
   "xf.cap.error": "Com erro ({n})",
   "xf.home.quick": "Ações rápidas",
-  "xf.quick.agent": "Criar um agente",
-  "xf.quick.knowledge": "Adicionar um conhecimento",
   "xf.askedAgo": "Pedida {time}",
   "xf.missions.lead": "Gere, acompanha e faz avançar as missões da tua equipa.",
   "xf.missions.weekChange": "{pct}% numa semana",

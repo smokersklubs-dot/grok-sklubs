@@ -26,9 +26,10 @@ onglets ; tout s'arrête sous `prefers-reduced-motion`.
 - **Accueil** (`HomeView.tsx`, `HomeXField.tsx`) : les onglets de l'Accueil (`HomeTabs`, aussi au-dessus de Décisions),
   4 cartes chiffrées (missions actives et leur écart depuis le dernier jour de l'historique `lib/kpiHistory.ts`, avec sa
   courbe ; décisions, incidents, agents en opération / total ; « — » si inconnu), décisions (chacune ouvre son message
-  exact), incidents, activité récente,
-  « Vue équipe » (mascottes vivantes), « Capacité des agents » (part en opération), « Actions rapides » (vraie fenêtre
-  ou vraie page), puis missions en cours et créations récentes, consommation en détail.
+  exact), incidents, « Activité récente » (les créations modifiées en dernier, sinon les résultats du jour ; « Tout voir »
+  ouvre d'où viennent les lignes),
+  « Vue équipe » (mascottes vivantes), « Capacité des agents » (part en opération), « Actions rapides » (comme main :
+  nouvelle mission, créer un agent, Connaissances, Design Studio), puis missions en cours, consommation en détail.
 - **Missions** (`MissionsView.tsx`, `MissionsXField.tsx`) : 4 cartes avec la courbe des 7 jours, filtres en pastilles,
   recherche, agent, origine, cartes de mission (barre qui se remplit), « Vue d'ensemble » (anneau), « Charge par agent »,
   « Échéances à venir ». « Agenda » (`AgendaView.tsx`) et « Tableau » restent à un clic.

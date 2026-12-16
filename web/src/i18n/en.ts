@@ -30,8 +30,6 @@ export const en = {
   "xf.cap.paused": "Paused ({n})",
   "xf.cap.error": "In error ({n})",
   "xf.home.quick": "Quick actions",
-  "xf.quick.agent": "Create an agent",
-  "xf.quick.knowledge": "Add knowledge",
   "xf.askedAgo": "Asked {time}",
   "xf.missions.lead": "Manage, follow and move your team’s missions forward.",
   "xf.missions.weekChange": "{pct}% in a week",

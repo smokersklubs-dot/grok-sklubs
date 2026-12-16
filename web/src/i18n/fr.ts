@@ -32,8 +32,6 @@ export const fr: Dict = {
   "xf.cap.paused": "En pause ({n})",
   "xf.cap.error": "En erreur ({n})",
   "xf.home.quick": "Actions rapides",
-  "xf.quick.agent": "Créer un agent",
-  "xf.quick.knowledge": "Ajouter une connaissance",
   "xf.askedAgo": "Demandée {time}",
   "xf.missions.lead": "Gère, suis et fais avancer les missions de ton équipe.",
   "xf.missions.weekChange": "{pct} % en une semaine",

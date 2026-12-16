@@ -32,8 +32,6 @@ export const zh: PartialDict = {
   "xf.cap.paused": "已暂停（{n}）",
   "xf.cap.error": "出错（{n}）",
   "xf.home.quick": "快捷操作",
-  "xf.quick.agent": "创建智能体",
-  "xf.quick.knowledge": "添加知识",
   "xf.askedAgo": "请求于 {time}",
   "xf.missions.lead": "管理、跟进并推进团队的任务。",
   "xf.missions.weekChange": "一周内 {pct}%",

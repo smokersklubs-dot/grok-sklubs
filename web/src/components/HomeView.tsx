@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errText } from "../api";
 import { tn, useT } from "../i18n";
 import { useStore } from "../store";
 import { buildHome, HOME_WORK_SHOWN, homeWork } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
 import { MissionCard } from "./MissionsView";
-import { CreationCard } from "./CreationsView";
 import { useCapabilities } from "../lib/capabilities";
 import { money, relTime } from "../lib/format";
-import { openMission } from "../lib/workRoute";
+import { openCreation, openMission, openSource } from "../lib/workRoute";
 import { NewMissionModal } from "./MissionFromMessage";
 import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
 import { useAnnouncements } from "../lib/announcements";
@@ -22,7 +21,7 @@ import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
 import { openDestination } from "./DestinationNav";
 import { XCard, XDate, XHeader, XPage, XPill } from "./XField";
 import "./HomeView.css"; // the Accueil tab row (HomeTabs), also above Décisions
-import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, QuickActions, TeamRow } from "./HomeXField";
+import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, QuickActions, TeamRow, type QuickAction } from "./HomeXField";
 
 /**
  * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md, drawn after the owner's mockup: docs/experience/XFIELD-PAGES.md):
@@ -30,8 +29,8 @@ import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, Incid
  * decisions, each opening its exact message, and the incidents — and what the agents finished lately; beside them the
  * team's live mascots, its capacity and the quick actions; then the missions in progress and the recent créations.
  * Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts), the open
- * missions and the latest créations; on opening, the only write is the indicator history (useKpiHistory → POST
- * /kpi-history). Nothing is shown that the server did not say.
+ * missions and the latest créations; on opening, the only write is the indicator history
+ * (useKpiHistory → POST /kpi-history). Nothing is shown that the server did not say.
  */
 const MISSION_ICON: Record<string, IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const TEAM_SHOWN = 8;
@@ -86,6 +85,14 @@ export function HomeView() {
   const trend = kpiTrend(history.active) || null;
   const spark = (history.active ?? []).filter((v): v is number => v !== null);
 
+  // Quick actions go where they say: a real mission (the same NewMissionModal as Missions), Connaissances, Design Studio.
+  const quick: QuickAction[] = [
+    {icon:"plus",label:t("finalHome.newMission"),run:()=>setCreatingMission(true)},
+    {icon:"users",label:t("finalHome.createAgent"),run:()=>useStore.getState().openModal({kind:"createBot"})},
+    {icon:"layers",label:t("finalHome.addKnowledge"),run:()=>openSource(null)},
+    {icon:"edit",label:t("finalHome.openDesignStudio"),run:()=>setView("design")},
+  ];
+
   return (
     <XPage className="home-view" labelledBy="home-title">
       <div className="xf-home-tabs"><HomeTabs current="home" menu={false} /></div>
@@ -124,12 +131,13 @@ export function HomeView() {
                   <ul className="xf-rows">{model.incidents.map((i, n) => <IncidentLine key={n} incident={i} now={now} />)}</ul>
                 </XCard>
               )}
-              {/* 3. What the agents finished lately (the créations changed last are below). */}
-              {model.results.length > 0 && (
-                <XCard id="activity" icon="chart" title={t("xf.home.activity")} index={6}
-                  more={{ label: t("xf.seeAll"), run: () => setView("today") }}>
-                  <ActivityList results={model.results} now={now} />
-                </XCard>
+              {/* 3. « Activité récente »: the créations changed last, else the day's results; « Tout voir » goes where the rows come from. */}
+              {(!!work.results?.length || (knownDay && model.results.length > 0)) && (
+                <RecentCard title={t("finalHome.recent")} more={!work.results?.length && knownDay && model.results.length ? ()=>setView("today") : ()=>openCreation(null)}>
+                  <ActivityList now={now} items={work.results?.length
+                    ? work.results.map((c) => ({ key: c.id, title: c.title, at: c.updatedAt, run: () => openCreation(c.id) }))
+                    : model.results.map((r, i) => ({ key: `${r.botId}:${r.at}:${i}`, title: r.title, who: r.botName, at: r.at, run: r.link ? () => openLink(r.link) : null }))} />
+                </RecentCard>
               )}
             </div>
             <div className="xf-col">
@@ -143,7 +151,7 @@ export function HomeView() {
                   <CapacityBlock team={model.team} />
                 </XCard>
               )}
-              <QuickActions onMission={() => setCreatingMission(true)} index={9} />
+              <QuickActions items={quick} index={9} />
             </div>
           </div>
         )}
@@ -168,14 +176,6 @@ export function HomeView() {
           </XCard>
         )}
 
-        {/* 6. Recent results: the créations changed last (lot B). */}
-        {!loading && !!work.results?.length && (
-          <XCard id="results" icon="layers" title={t("home.results")} count={work.results.length} index={11} className="is-quiet"
-            more={{ label: t("home.allResults"), run: () => openDestination("creations") }}>
-            <ul className="creation-grid is-compact">{work.results.map((c) => <li key={c.id}><CreationCard c={c} now={now} /></li>)}</ul>
-          </XCard>
-        )}
-
         {/* Details, reachable but not on every card: the day's cost and the computers. */}
         {!loading && (model.cost || view) && (
           <details className="home-details">
@@ -191,9 +191,15 @@ export function HomeView() {
           </details>
         )}
       </div>
-      {creatingMission && <NewMissionModal onClose={() => setCreatingMission(false)} onCreated={(m) => { setCreatingMission(false); openMission(m.id); }} />}
+      {creatingMission && <NewMissionModal onClose={()=>setCreatingMission(false)} onCreated={(m)=>{ setCreatingMission(false); openMission(m.id); }} />}
     </XPage>
   );
+}
+
+/** « Activité récente », an X-Field card whose « Tout voir » opens where its rows come from. */
+function RecentCard({ title, more, children }: { title: string; more: () => void; children: ReactNode }) {
+  const t = useT();
+  return <XCard id="activity" icon="chart" title={title} index={6} more={{ label: t("xf.seeAll"), run: more }}>{children}</XCard>;
 }
 
 function LinkRow({ link, icon, title, meta }: { link: TodayLink | null; icon: IconName; title: string; meta: string }) {
