@@ -348,3 +348,9 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
   .studio-help-groups > section { border-inline-end: 0; border-bottom: 1px solid var(--studio-line); }
   .studio-help-lead { flex-basis: 100%; order: 3; padding-bottom: .6rem; }
 }
+
+/* More actions than the bar can show: the right edge fades out so the cut-off button reads as "scroll me". */
+.studio-phone-bar { position: relative; }
+.studio-phone-bar.has-more .studio-phone-actions { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.studio-phone-actions button.is-off { opacity: .4; }
+.studio-phone-note { position: absolute; inset-inline: .5rem; bottom: calc(100% + .35rem); margin: 0; padding: .45rem .7rem; border-radius: 10px; background: #2a282e; color: #f5f1ec; font-size: .8rem; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); pointer-events: none; z-index: 8; }
