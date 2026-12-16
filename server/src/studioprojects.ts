@@ -13,6 +13,8 @@ const MAX_PROJECTS = 60;
 
 export interface StudioProjectCard {
   token: string;
+  /** The project's page name (artifact-video-<key>): what the editor knows it by. */
+  name: string;
   title: string;
   botId: string;
   /** The first picture of the film (an uploads/ path of the bot), to show as its thumbnail. */
@@ -39,6 +41,7 @@ export function studioProjects(userId: string): StudioProjectCard[] {
     const head = pageVersions.list(bot.id, page.path)[0];
     cards.push({
       token: page.token,
+      name: match[1],
       title: story.title || page.title,
       botId: bot.id,
       thumb: story.scenes.find(s => picture.test(s.media))?.media,

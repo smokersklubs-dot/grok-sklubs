@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api } from "../api";
+import type { FileEntry } from "../types";
 import { t as tr } from "../i18n";
-import { mediaUrl, type Story } from "../lib/studioStory";
+import { duration, mediaUrl, validStory, type Story } from "../lib/studioStory";
+import type { StudioLayer } from "../../../server/src/studiolayers";
 import { studioLooks, studioTransitions } from "../../../server/src/studiopresets";
+import { studioCaptionStyles } from "../../../server/src/studioproductionsettings";
 import { TRANSITION_TYPE } from "./StudioTimeline";
 import { Icon } from "./Icon";
 
@@ -97,4 +101,154 @@ export function StudioLooksLibrary({ bot, story, editable, onChange }: { bot: st
       </button>)}
     </div>
   </div>;
+}
+
+type LayerDraft = Omit<StudioLayer, "id" | "start" | "length">;
+const INK = "#f5f1ec";
+/** Adds layers at the playhead (3 s, or what is left of the film), with fresh ids; nothing changes if the film would be invalid. */
+function addLayers(story: Story, time: number, drafts: LayerDraft[], onChange: (story: Story) => void) {
+  const total = duration(story), length = Math.round(Math.min(3, total) * 100) / 100;
+  if (length < 0.5) return;
+  const start = Math.round(Math.max(0, Math.min(time, total - length)) * 100) / 100;
+  const layers = story.layers ?? [], used = new Set(layers.map(l => l.id));
+  let n = 1;
+  const fresh = () => { while (used.has("e" + n)) n++; used.add("e" + n); return "e" + n; };
+  // Round shapes stay round whatever the format: their height follows the frame's proportions.
+  const ratio = story.aspect === "wide" ? 16 / 9 : story.aspect === "square" ? 1 : 9 / 16;
+  const round = (d: LayerDraft) => d.kind === "shape" && ["ellipse", "ring", "star", "polygon"].includes(d.shape ?? "") && d.w !== undefined
+    ? { ...d, h: Math.round(d.w * ratio * 1000) / 1000 } : d;
+  const next = { ...story, layers: [...layers, ...drafts.map(d => ({ ...round(d), id: fresh(), start, length }) as StudioLayer)] };
+  if (validStory(next)) onChange(next);
+}
+
+const TEXT_STYLES: { id: "title" | "subtitle" | "body" | "label" | "number" | "quote"; sample: string; draft: LayerDraft }[] = [
+  { id: "title", sample: "Aa", draft: { kind: "text", text: "", font: "sans", weight: 700, size: 0.11, color: INK, align: "center", x: 0.5, y: 0.5, w: 0.84, h: 0.2 } },
+  { id: "subtitle", sample: "Aa", draft: { kind: "text", text: "", font: "sans", weight: 500, size: 0.06, color: INK, align: "center", x: 0.5, y: 0.62, w: 0.8, h: 0.1 } },
+  { id: "body", sample: "Aa", draft: { kind: "text", text: "", font: "sans", weight: 400, size: 0.045, color: "#bab4bf", align: "center", x: 0.5, y: 0.7, w: 0.8, h: 0.1 } },
+  { id: "label", sample: "AA", draft: { kind: "text", text: "", font: "sans", weight: 600, size: 0.045, color: INK, align: "center", upper: true, x: 0.5, y: 0.2, w: 0.6, h: 0.08 } },
+  { id: "number", sample: "12", draft: { kind: "text", text: "", font: "condensed", weight: 700, size: 0.14, color: INK, align: "center", x: 0.5, y: 0.45, w: 0.7, h: 0.22 } },
+  { id: "quote", sample: "« »", draft: { kind: "text", text: "", font: "serif", weight: 500, size: 0.07, color: INK, align: "center", x: 0.5, y: 0.5, w: 0.84, h: 0.2 } },
+];
+/** « Texte › Styles »: ready text styles; a click puts one at the playhead, its words then edited in the inspector. */
+export function StudioTextStyles({ story, time, editable, onChange }: { story: Story; time: number; editable: boolean; onChange: (story: Story) => void }) {
+  return <div className="studio-lib-block">
+    <h3 className="studio-lib-label">{tr("studio.lib.styles")}</h3>
+    <div className="studio-lib-grid">
+      {TEXT_STYLES.map(s => <button key={s.id} type="button" className="studio-lib-style" data-style={s.id} disabled={!editable}
+        onClick={() => addLayers(story, time, [{ ...s.draft, text: tr(`studio.lib.style.${s.id}.text` as const) }], onChange)}>
+        <span className="studio-lib-style-sample">{tr(`studio.lib.style.${s.id}.text` as const)}</span>
+        <span className="studio-lib-style-name">{tr(`studio.lib.style.${s.id}` as const)}</span>
+      </button>)}
+    </div>
+  </div>;
+}
+
+const SHAPES: { id: "circle" | "rounded" | "line" | "arrow" | "star" | "ring" | "hexagon" | "dot" | "bar"; d: string; filled?: boolean; draft: LayerDraft }[] = [
+  { id: "circle", d: "M20 6a14 14 0 1 1 0 28a14 14 0 1 1 0-28z", draft: { kind: "shape", shape: "ellipse", fill: "none", stroke: INK, strokeWidth: 0.006, x: 0.5, y: 0.5, w: 0.3, h: 0.3 } },
+  { id: "rounded", d: "M8 10h24a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z", draft: { kind: "shape", shape: "rect", radius: 0.2, fill: "none", stroke: INK, strokeWidth: 0.006, x: 0.5, y: 0.5, w: 0.5, h: 0.28 } },
+  { id: "line", d: "M6 20h28", draft: { kind: "shape", shape: "line", stroke: INK, strokeWidth: 0.006, x: 0.5, y: 0.5, w: 0.6, h: 0.01 } },
+  { id: "arrow", d: "M6 20h26M24 12l8 8-8 8", draft: { kind: "shape", shape: "arrow", fill: INK, x: 0.5, y: 0.5, w: 0.3, h: 0.1 } },
+  { id: "star", d: "M20 5l4.3 9.2 10 1.1-7.5 6.8 2.1 9.9L20 27l-8.9 5 2.1-9.9-7.5-6.8 10-1.1z", draft: { kind: "shape", shape: "star", fill: INK, x: 0.5, y: 0.5, w: 0.22, h: 0.22 } },
+  { id: "ring", d: "M20 7a13 13 0 1 1 0 26a13 13 0 1 1 0-26zM20 13a7 7 0 1 1 0 14a7 7 0 1 1 0-14z", draft: { kind: "shape", shape: "ring", fill: INK, x: 0.5, y: 0.5, w: 0.24, h: 0.24 } },
+  { id: "hexagon", d: "M20 6l12 7v14l-12 7-12-7V13z", draft: { kind: "shape", shape: "polygon", sides: 6, fill: "none", stroke: INK, strokeWidth: 0.006, x: 0.5, y: 0.5, w: 0.26, h: 0.26 } },
+  { id: "dot", d: "M20 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24z", filled: true, draft: { kind: "shape", shape: "ellipse", fill: INK, x: 0.5, y: 0.5, w: 0.12, h: 0.12 } },
+  { id: "bar", d: "M6 18h28v4H6z", filled: true, draft: { kind: "shape", shape: "rect", radius: 0.5, fill: INK, x: 0.5, y: 0.82, w: 0.5, h: 0.012 } },
+];
+const BADGES: { id: "new" | "limited" | "delivery" | "minimum"; fill: string; ink: string; radius: number }[] = [
+  { id: "new", fill: "#f2eeea", ink: "#1e1c22", radius: 0.5 },
+  { id: "limited", fill: "#232127", ink: INK, radius: 0.15 },
+  { id: "delivery", fill: "#1c2742", ink: "#9cc4f0", radius: 0.15 },
+  { id: "minimum", fill: "#3a2a45", ink: "#cb9be4", radius: 0.15 },
+];
+/** « Éléments »: shapes and badges put at the playhead, and the brand's logo as a picture layer. */
+export function StudioElements({ story, time, editable, busy, onChange, onLogo }: {
+  story: Story; time: number; editable: boolean; busy: boolean; onChange: (story: Story) => void; onLogo: (file: File) => void;
+}) {
+  return <div className="studio-lib-section">
+    <div className="studio-lib-grid is-three">
+      {SHAPES.map(s => <button key={s.id} type="button" className="studio-lib-shape" disabled={!editable}
+        aria-label={tr(`studio.lib.shape.${s.id}` as const)} title={tr(`studio.lib.shape.${s.id}` as const)} onClick={() => addLayers(story, time, [s.draft], onChange)}>
+        <svg width="40" height="40" viewBox="0 0 40 40" fill={s.filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={s.d} /></svg>
+      </button>)}
+    </div>
+    <h3 className="studio-lib-label">{tr("studio.lib.badges")}</h3>
+    <div className="studio-lib-badges">
+      {BADGES.map(b => <button key={b.id} type="button" className="studio-lib-badge" disabled={!editable}
+        style={{ background: b.fill, color: b.ink, borderRadius: b.radius >= 0.5 ? 999 : 6, border: b.id === "limited" ? "1px solid #f5f1ec" : 0 }}
+        onClick={() => addLayers(story, time, [
+          { kind: "shape", shape: "rect", radius: b.radius, fill: b.fill, x: 0.5, y: 0.16, w: 0.36, h: 0.07, ...(b.id === "limited" ? { stroke: INK, strokeWidth: 0.003 } : {}) },
+          { kind: "text", text: tr(`studio.lib.badge.${b.id}` as const), font: "sans", weight: 600, size: 0.035, color: b.ink, align: "center", x: 0.5, y: 0.16, w: 0.34, h: 0.06 },
+        ], onChange)}>{tr(`studio.lib.badge.${b.id}` as const)}</button>)}
+    </div>
+    <h3 className="studio-lib-label">{tr("studio.lib.logo")}</h3>
+    <label className={"studio-lib-logo" + (busy ? " is-busy" : "")}>
+      <Icon name="upload" size={18} /><span>{tr("studio.lib.logoAdd")}</span>
+      <input type="file" accept=".png,.svg,.webp" disabled={!editable || busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onLogo(f); }} />
+    </label>
+  </div>;
+}
+
+const CAPTION_LOOK: Record<(typeof studioCaptionStyles)[number], { box: string; ink: string; hl?: boolean }> = {
+  classic: { box: "rgba(18,17,21,.85)", ink: "#f5f1ec" },
+  editorial: { box: "transparent", ink: "#f5f1ec", hl: true },
+  contrast: { box: "#f2eeea", ink: "#1e1c22" },
+  amber: { box: "transparent", ink: "#f6cd58" },
+};
+const at = (t: number) => String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(Math.floor(t % 60)).padStart(2, "0") + "," + Math.floor((t % 1) * 10);
+/** « Légendes »: the subtitle look as cards, then each line with its moment (a click goes there). */
+export function StudioCaptionsLibrary({ story, editable, onChange, onSeek }: {
+  story: Story; editable: boolean; onChange: (story: Story) => void; onSeek: (time: number) => void;
+}) {
+  const captions = story.captions ?? [];
+  const current = story.captionStyle ?? "classic";
+  return <div className="studio-lib-block">
+    <h3 className="studio-lib-label">{tr("studio.lib.styles")}</h3>
+    <div className="studio-lib-grid">
+      {studioCaptionStyles.map(id => { const look = CAPTION_LOOK[id]; return <button key={id} type="button" className="studio-lib-style" aria-pressed={current === id}
+        disabled={!editable || !captions.length} onClick={() => onChange({ ...story, captionStyle: id })}>
+        <span className="studio-lib-caption" style={{ background: look.box, color: look.ink }}>{tr("studio.lib.captionSample")}</span>
+        <span className="studio-lib-style-name">{tr(`studio.subtitleStyle.${id}`)}</span>
+      </button>; })}
+    </div>
+    <h3 className="studio-lib-label">{tr("studio.lib.lines")}</h3>
+    {captions.length ? <ol className="studio-lib-lines">
+      {captions.map((c, i) => <li key={i}><button type="button" onClick={() => onSeek(c.start)}>
+        <span className="studio-lib-time">{at(c.start)}</span><span>{c.text}</span>
+      </button></li>)}
+    </ol> : <p className="studio-lib-hint">{tr("studio.lib.noLines")}</p>}
+  </div>;
+}
+
+/** « Audio › Musique »: the tracks of the bot's library (audio/ and the sounds sent to it), to listen to and use. */
+export function StudioMusicLibrary({ bot, story, editable, onUse }: { bot: string; story: Story; editable: boolean; onUse: (path: string) => void }) {
+  const [tracks, setTracks] = useState<string[] | null>(null);
+  const [playing, setPlaying] = useState("");
+  const player = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    const list = (folder: string) => api<{ entries: FileEntry[] }>("GET", "/bots/" + encodeURIComponent(bot) + "/files?path=" + folder, undefined, request.signal)
+      .then(r => r.entries.filter(f => !f.dir && /\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(f.name)).sort((a, b) => b.modifiedAt - a.modifiedAt).map(f => folder + "/" + f.name))
+      .catch(() => [] as string[]);
+    void Promise.all([list("audio"), list("uploads")]).then(([a, u]) => { if (!request.signal.aborted) setTracks([...new Set([...a, ...u])].slice(0, 40)); });
+    return () => { request.abort(); player.current?.pause(); };
+  }, [bot]);
+  const listen = (path: string) => {
+    player.current?.pause();
+    if (playing === path) { setPlaying(""); return; }
+    const audio = new Audio(mediaUrl(bot, path));
+    audio.onended = () => setPlaying("");
+    player.current = audio; setPlaying(path); void audio.play().catch(() => setPlaying(""));
+  };
+  const nameOf = (p: string) => (p.split("/").pop() ?? p).replace(/\.[a-z0-9]{2,4}$/i, "");
+  if (tracks === null) return <p className="studio-lib-hint" role="status">{tr("common.loading")}</p>;
+  if (!tracks.length) return null;
+  return <ul className="studio-lib-tracks">
+    {tracks.map(path => <li key={path} className={story.audio === path ? "is-used" : undefined}>
+      <button type="button" className="studio-lib-listen" aria-pressed={playing === path} aria-label={tr("studio.lib.listen", { name: nameOf(path) })} onClick={() => listen(path)}>
+        <Icon name={playing === path ? "pause" : "play"} size={12} /></button>
+      <span className="studio-lib-track-name">{nameOf(path)}</span>
+      <button type="button" className="studio-lib-use" disabled={!editable || story.audio === path} aria-label={tr("studio.lib.useMusic", { name: nameOf(path) })}
+        onClick={() => onUse(path)}><Icon name={story.audio === path ? "check" : "plus"} size={14} /></button>
+    </li>)}
+  </ul>;
 }

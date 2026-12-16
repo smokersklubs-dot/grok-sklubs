@@ -207,6 +207,7 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     // The editor autosaves: the gallery answers like the server (a new version each time) and keeps what was sent,
     // so web/scripts/studio-phone.test.mjs can check the drafts.
     let version = 1;
+    let sharing = "private";
     const saves: unknown[] = [];
     const uploads: unknown[] = [];
     (window as unknown as { __studioUploads: unknown[] }).__studioUploads = uploads;
@@ -221,6 +222,10 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
       }
       if (bare && url.includes("/api/bots/gallery-bot/files?path=uploads")) return json({ entries: [] });
+      // « Partager »: the sample film's page, private until shared (web/scripts/studio-library.test.mjs).
+      if (!home && url.endsWith("/api/video-studio/projects")) return json({ projects: [{ token: "gallery-page", name: "artifact-video-00000000-0000-4000-8000-000000000000" }] });
+      if (url.endsWith("/api/pages") && (!init?.method || init.method === "GET")) return json({ pages: [{ token: "gallery-page", url: "https://pages.exemple.test/p/gallery-page", visibility: sharing }] });
+      if (url.endsWith("/api/pages/gallery-page") && init?.method === "PATCH") { sharing = JSON.parse(String(init.body)).visibility; return json({ ok: true }); }
       if (home && url.endsWith("/api/video-studio/projects")) return json({ projects: home === "empty" ? [] : homeProjects(o.lang === "en") });
       if (url.endsWith("/gallery-bot/video-studio/score") && init?.method === "POST") return json({ path: "audio/score-test.wav" });
       if (url.includes("/gallery-studio/studio.json")) return json(film);

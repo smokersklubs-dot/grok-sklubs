@@ -73,15 +73,18 @@ function EffectThumb({ id, onLayer }: { id: StudioEffectId; onLayer: boolean }) 
 }
 
 /** The effects of the film, of a picture layer or of a motion layer: strength, colours, speed, and a gallery to add one. */
-function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
+function EffectsEditor({ legend, list, onLayer, disabled, onChange, gallery = false }: {
   legend: string; list: StudioEffect[]; onLayer: boolean; disabled: boolean; onChange: (list: StudioEffect[], tag?: string) => void;
+  /** The library's « Effets »: the gallery is always shown, a card adds its effect at once. */
+  gallery?: boolean;
 }) {
-  const [adding, setAdding] = useState(false);
+  const [opened, setAdding] = useState(false);
+  const adding = gallery || opened;
   const choices = studioEffectIds.filter(id => (onLayer || !layerOnlyEffects.includes(id)) && !list.some(e => e.id === id));
   const set = (i: number, patch: Partial<StudioEffect>, tag: string) => onChange(list.map((e, j) => j === i ? { ...e, ...patch } : e), tag + ":" + i);
   return <fieldset className="studio-panel-group studio-gfx-effects" disabled={disabled}>
     <legend>{legend}</legend>
-    {list.length === 0 && <p className="studio-picker-hint">{tr("studio.gfx.noEffect")}</p>}
+    {list.length === 0 && !gallery && <p className="studio-picker-hint">{tr("studio.gfx.noEffect")}</p>}
     {list.map((fx, i) => <div className="studio-gfx-fx" key={fx.id}>
       <EffectThumb id={fx.id} onLayer={onLayer} />
       <div className="studio-gfx-fx-body">
@@ -100,7 +103,7 @@ function EffectsEditor({ legend, list, onLayer, disabled, onChange }: {
         onClick={() => onChange(list.filter((_, j) => j !== i))}><Icon name="close" size={14} /></button>
     </div>)}
     {list.length < MAX_EFFECTS
-      ? <button type="button" className="btn btn-small" aria-expanded={adding} onClick={() => setAdding(a => !a)}>{tr("studio.gfx.addEffect")}</button>
+      ? !gallery && <button type="button" className="btn btn-small" aria-expanded={adding} onClick={() => setAdding(a => !a)}>{tr("studio.gfx.addEffect")}</button>
       : <p className="studio-picker-hint">{tr("studio.gfx.maxEffects")}</p>}
     {adding && list.length < MAX_EFFECTS && <div className="studio-gfx-fxgrid">
       {choices.map(id => <button key={id} type="button" className="studio-gfx-card" onClick={() => {
@@ -197,7 +200,9 @@ const layerLabel = (l: StudioLayer) => l.preset ? say(`studio.gfx.preset.${l.pre
  */
 /** The parts of « Graphismes » the redesigned Studio places apart: presets (by categories), layers, effects, brand. */
 export type GraphicsPart = "presets" | "layers" | "effects" | "brand";
-export function StudioGraphics({ story, time, editable, busy, clipId, onChange, onSeek, parts, categories = presetCategories }: {
+export function StudioGraphics({ story, time, editable, busy, clipId, onChange, onSeek, parts, categories = presetCategories, gallery = false }: {
+  /** Effects shown as an open gallery (the library's « Effets »). */
+  gallery?: boolean;
   story: Story; time: number; editable: boolean; busy: boolean; clipId?: string; onChange: Change; onSeek: (t: number) => void;
   /** Which parts to show (all by default). */
   parts?: GraphicsPart[];
@@ -288,9 +293,9 @@ export function StudioGraphics({ story, time, editable, busy, clipId, onChange, 
     {show("layers") && selected && editable && selected.kind !== "group" && <EffectsEditor legend={tr("studio.gfx.effects.layer")} list={selected.effects ?? []}
       onLayer={selected.kind === "text" || selected.kind === "shape"} disabled={disabled}
       onChange={(list, tag) => apply(withLayers(story, layers.map(l => l.id === selected.id ? withEffects(l, list) : l)), tag && "gfx:" + selected.id + ":" + tag)} />}
-    {show("effects") && clip && editable && <EffectsEditor legend={tr("studio.gfx.effects.clip", { name: clip.name })} list={clip.effects ?? []} onLayer={false} disabled={disabled}
+    {show("effects") && clip && editable && <EffectsEditor gallery={gallery} legend={tr("studio.gfx.effects.clip", { name: clip.name })} list={clip.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply({ ...story, clips: story.clips!.map(c => c.id === clip.id ? withEffects(c, list) : c) }, tag && "clipfx:" + clip.id + ":" + tag)} />}
-    {show("effects") && editable && <EffectsEditor legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
+    {show("effects") && editable && !(gallery && clip) && <EffectsEditor gallery={gallery} legend={tr("studio.gfx.effects.film")} list={story.effects ?? []} onLayer={false} disabled={disabled}
       onChange={(list, tag) => apply(withEffects(story, list), tag && "filmfx:" + tag)} />}
     {show("brand") && editable && <fieldset className="studio-panel-group" disabled={disabled}>
       <legend title={tr("studio.gfx.brandHint")}>{tr("studio.gfx.brand")}</legend>

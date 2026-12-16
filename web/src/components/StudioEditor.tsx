@@ -7,6 +7,7 @@ import { copyItems, duplicateItems, laneOf, nextStop, pasteItems, removeMany, se
 import { useStore } from "../store";
 import type { Attachment } from "../types";
 import { StudioMp4 } from "./StudioMp4";
+import { StudioShare } from "./StudioShare";
 import { StudioPlayback, type PlayerControl } from "./StudioPlayback";
 import { StudioRoughCut } from "./StudioRoughCut";
 import { roughSource, validRoughReview } from "../../../server/src/studioroughcut";
@@ -29,7 +30,7 @@ import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
 import { studioTransitions } from "../../../server/src/studiopresets";
 import { platformSpecs } from "../../../server/src/studioplatforms";
-import { StudioLibrary, StudioLooksLibrary, StudioRail, StudioTransitionsLibrary, type RailTool } from "./StudioLibrary";
+import { StudioCaptionsLibrary, StudioElements, StudioMusicLibrary, StudioLibrary, StudioLooksLibrary, StudioRail, StudioTextStyles, StudioTransitionsLibrary, type RailTool } from "./StudioLibrary";
 import { StudioMediaBin, kindOf, type StudioUpload } from "./StudioMediaBin";
 import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioWordCaptions } from "./StudioWordCaptions";
@@ -522,8 +523,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     setSelection([{ kind: "shot", index }]);
     previewAt(model.scenes.slice(0, index).reduce((sum, scene) => sum + scene.seconds, 0));
   };
-  const graphics = (parts: GraphicsPart[], categories?: readonly PresetCategory[]) => <StudioGraphics story={model} time={time} editable={editable} busy={busy}
-    clipId={current?.kind === "clip" ? current.id : undefined} onChange={update} onSeek={previewAt} parts={parts} categories={categories} />;
+  const graphics = (parts: GraphicsPart[], categories?: readonly PresetCategory[], gallery = false) => <StudioGraphics story={model} time={time} editable={editable} busy={busy}
+    clipId={current?.kind === "clip" ? current.id : undefined} onChange={update} onSeek={previewAt} parts={parts} categories={categories} gallery={gallery} />;
   const filmPart = (part: "music" | "look" | "settings") => <StudioFilmPanel part={part} scoreProject={{ name, version: savedVersion, dirty: dirty || busy }} bot={bot} story={model} fr={fr} editable={editable} busy={busy} solo={solo} onSolo={setSolo}
     onChange={next => update(changeFraming(next), "film")} onMusicFile={f => void upload(f, audio => update({ ...model, audio }))}
     player={player} time={time} onSeek={previewAt} exportTo={mp4 ? { name, version: savedVersion, thread, dirty: dirty || busy } : undefined} />;
@@ -541,16 +542,27 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
             {tr(recording ? "studio.voice.stop" : "studio.lib.record")}</button>
         </div>
       </div>
-      : filmPart("music"))}
+      : <div className="studio-lib-section">
+        <StudioMusicLibrary bot={bot} story={model} editable={editable && !busy} onUse={audio => update({ ...model, audio }, "film")} />
+        {filmPart("music")}
+      </div>)}
     {railTool === "text" && <div className="studio-lib-section">
       {editable && <button type="button" className="btn studio-lib-add" onClick={() => quickAdd("text")}><Icon name="text" size={15} />{tr("studio.lib.addText")}</button>}
-      {graphics(["presets", "layers"], ["titles", "lower", "quotes", "lists", "data", "cta"])}
+      <StudioTextStyles story={model} time={time} editable={editable && !busy} onChange={next => update(next, "gfx")} />
+      {graphics(["presets", "layers"])}
     </div>}
-    {railTool === "elements" && graphics(["presets", "layers", "brand"], ["callouts", "social", "wipes", "loops"])}
-    {railTool === "effects" && graphics(["effects"])}
+    {railTool === "elements" && <>
+      <StudioElements story={model} time={time} editable={editable} busy={busy} onChange={next => update(next, "gfx")}
+        onLogo={f => void upload(f, path => { setImported(list => [path, ...list.filter(p => p !== path)]); void place(path, "clip", time); })} />
+      {graphics(["layers", "brand"])}
+    </>}
+    {railTool === "effects" && graphics(["effects"], undefined, true)}
     {railTool === "transitions" && <StudioTransitionsLibrary bot={bot} story={model} time={time} editable={editable && !busy} onApply={applyTransition} />}
     {railTool === "color" && <StudioLooksLibrary bot={bot} story={model} editable={editable && !busy} onChange={next => update(next, "film")} />}
-    {railTool === "captions" && textPane}
+    {railTool === "captions" && <div className="studio-lib-section">
+      <StudioCaptionsLibrary story={model} editable={editable && !busy} onChange={next => update(next, "captions")} onSeek={previewAt} />
+      {textPane}
+    </div>}
   </StudioLibrary>;
   // The inspector follows the selection: a shot, a text, a layer or sound, the music; with nothing chosen, the film.
   const selKind = current?.kind ?? null;
@@ -613,7 +625,6 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     { id: "media", icon: "image", label: tr("studio.add.media"), run: () => quickAdd("media") },
     { id: "sound-group", icon: "music", label: tr("studio.phone.sound"), run: () => {
       setSheet("film"); setSheetTools("sound");
-      requestAnimationFrame(() => document.querySelector(".studio-sheet-body .studio-score")?.scrollIntoView({ block: "start" }));
     } },
     { id: "text-group", icon: "text", label: tr("studio.phone.text"), run: () => { setSheet("shot"); setSheetTools("text"); } },
     { id: "effects", icon: "sparkle", label: tr("studio.phone.effects"), run: () => { setSheet("graphics"); setSheetTools("effects"); } },
@@ -648,6 +659,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
         crumbs={phone ? undefined : ["Sklubot", tr("studio.crumb")]} phone={phone}
         detail={Math.min(...(model.platform ? [platformSpecs[model.platform].width, platformSpecs[model.platform].height] : [1080])) + "p"}>
         {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
+        {!phone && mp4 && editable && <StudioShare name={name} />}
         {mp4 && <StudioMp4 key={name + "/" + savedVersion} bot={bot} name={name} version={savedVersion}
           dirty={dirty || busy} canNarrate={model.scenes.some(scene => scene.text.trim())} thread={thread}
           warnings={() => checkMontage(model).filter(p => p.severity === "warning").length}
@@ -668,9 +680,20 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
           onDone={chosen.length ? () => setSelection([]) : undefined} />}
         {sheet && <StudioSheet title={sheetTools ? tr(sheetTools === "sound" ? "studio.phone.sound" : sheetTools === "effects" ? "studio.phone.effects" : "studio.phone.text") : tr(tabKey[sheet])}
           tools={sheetTools && sheetTools !== "effects" ? groups[sheetTools] : undefined}
-          onClose={() => { setSheet(null); setSheetTools(null); }}>{sheet === "media" ? bin : pane}</StudioSheet>}
+          onClose={() => { setSheet(null); setSheetTools(null); }}>
+          {sheetTools === "text" ? <div className="studio-lib-section">
+            <StudioTextStyles story={model} time={time} editable={editable && !busy} onChange={next => update(next, "gfx")} />
+            {pane}
+          </div>
+          : sheetTools === "sound" ? <div className="studio-lib-section">
+            <StudioMusicLibrary bot={bot} story={model} editable={editable && !busy} onUse={audio => update({ ...model, audio }, "film")} />
+            {filmPart("music")}
+          </div>
+          : sheetTools === "effects" ? graphics(["effects"], undefined, true)
+          : sheet === "media" ? bin : pane}
+        </StudioSheet>}
       </> : <div className={"studio-room-grid is-desk" + (library ? "" : " no-library")}>
-        <StudioRail tool={railTool} onTool={t => setRailTool(cur => cur === t ? null : t)} />
+        <StudioRail tool={railTool} onTool={t => setRailTool(cur => cur === t && layout === "medium" ? null : t)} />
         {library}
         {viewer}
         {inspectorPanel}

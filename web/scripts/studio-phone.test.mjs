@@ -203,7 +203,7 @@ test("phone: the colour grade sheet saves its sliders and the preview gets brigh
     return s / n;
   });
   await page.locator('.studio-phone-bar [data-action="effects"]').click();
-  await page.getByRole("button", { name: /Ajouter un effet/ }).click();
+  // The effects sheet opens on the gallery: a card adds its effect at once.
   await page.locator(".studio-gfx-card", { hasText: "Étalonnage" }).click();
   const slider = page.locator(".studio-gfx-fx label", { hasText: "Exposition" }).locator("input");
   await slider.waitFor();
