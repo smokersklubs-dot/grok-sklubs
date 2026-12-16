@@ -209,3 +209,17 @@
   .studio-room :is(.studio-bin-item,.studio-chip,.studio-tool,.studio-bin-add) { transition:none; }
   .studio-room :is(.studio-bin-item,.studio-chip):active { transform:none; }
 }
+
+/* Gesture feedback (Gestes sur la timeline): the item lifts, its former place stays dashed, a blue line shows what it
+   snapped to, a tip gives the gap or the new length, the cut under a dragged transition lights up, the cutter's line
+   says where it cuts. Nothing here takes pointer events. */
+.studio-seg.is-dragging { z-index: 3; }
+.studio-seg.is-dragging .studio-seg-body { border-color: #f5f1ec; box-shadow: 0 0 0 1px #f5f1ec, 0 10px 24px rgba(0, 0, 0, .6); transform: translateY(-3px); }
+.studio-seg-origin { position: absolute; top: .2rem; bottom: .2rem; z-index: 1; box-sizing: border-box; border: 1.5px dashed #46434c; border-radius: .4rem; pointer-events: none; }
+.studio-snap-line { position: absolute; top: 0; bottom: 0; z-index: 5; width: 2px; margin-left: -1px; background: #9cc4f0; pointer-events: none; }
+.studio-snap-line > span, .studio-drag-tip { position: absolute; z-index: 6; white-space: nowrap; padding: .15rem .45rem; border-radius: 5px; font: 600 .68rem/1.3 ui-monospace, monospace; font-variant-numeric: tabular-nums; pointer-events: none; }
+.studio-snap-line > span { top: .15rem; left: .35rem; background: #9cc4f0; color: #1e1c22; }
+.studio-drag-tip { top: 1.9rem; transform: translateX(-50%); background: #f2eeea; color: #1e1c22; }
+.studio-razor-guide .studio-drag-tip.is-razor { top: auto; bottom: .4rem; left: .4rem; transform: none; }
+.studio-junction { position: absolute; top: .1rem; bottom: .1rem; z-index: 4; width: .9rem; margin-left: -.45rem; border: 2px solid #9cc4f0; border-radius: .4rem; background: rgba(156, 196, 240, .28); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .studio-seg-body { transition: transform .12s ease, box-shadow .12s ease; } }

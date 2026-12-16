@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { t as tr } from "../i18n";
+import { intlLocale, t as tr } from "../i18n";
 import { duration, mediaUrl, type Story } from "../lib/studioStory";
 import { beatTimes, moveItem, moveShot, shotStarts, snap, snapTargets, span, trimItem, type Edge, type Selection } from "../lib/studioTimelineOps";
 import { hasSel, itemsIn, laneOf, markerT, renameMarker, selKey, toggleSel } from "../lib/studioTimelineEdit";
@@ -24,14 +24,18 @@ type Segment = { sel: Selection; start: number; end: number; text: string; thumb
 type Lane = { key: string; label: string; tone: Tone; icon: IconName; segments: Segment[]; toggle?: { on: boolean; kind: "eye" | "sound"; id?: string } };
 type Drag = {
   id: number; mode: "scrub" | "move" | "trim" | "box"; sel?: Selection; edge?: Edge; x: number; y: number; base: Story;
-  from?: { start: number; end: number }; moved: boolean; touch: boolean; preview?: Story; additive?: boolean;
+  from?: { start: number; end: number }; moved: boolean; touch: boolean; preview?: Story; additive?: boolean; lane?: string;
 };
+/** What a gesture will do, shown before the mouse is let go: the item's former place, the snap line, a short tip. */
+type Hint = { sel?: Selection; lane?: string; origin?: { start: number; end: number }; snap?: number; tip?: { at: number; text: string; top?: number }; junction?: number };
 export type Tool = "select" | "razor";
 /** The quick « + » buttons of the timeline (and of the phone's bottom bar). */
 export type QuickAdd = "media" | "text" | "music" | "sound";
 /** « Superposition », « Superposition 2 »…: the first of a kind needs no number. */
 const nth = (label: string, i: number) => i ? label + " " + (i + 1) : label;
 export const MEDIA_TYPE = "application/x-sklubot-studio-media";
+/** A transition dragged from the shot panel onto the cut between two shots. */
+export const TRANSITION_TYPE = "application/x-sklubot-studio-transition";
 
 const fileName = (path: string) => (path.split("/").pop() || path).replace(/\.[a-z0-9]{2,4}$/i, "");
 const isVideo = (path: string) => /\.(mp4|webm|mov)$/i.test(path);
@@ -91,6 +95,8 @@ export interface TimelineProps {
   onLock: (lane: string) => void; onToggleTrack: (lane: string, id?: string) => void;
   onDropMedia: (path: string, tone: Tone | "", time: number) => void;
   onAdd?: (what: QuickAdd) => void;
+  /** A transition dropped on the cut before shot `index`. */
+  onTransition?: (index: number, transition: string) => void;
 }
 
 export function StudioTimeline(p: TimelineProps) {
@@ -99,6 +105,7 @@ export function StudioTimeline(p: TimelineProps) {
   const [zoom, setZoom] = useState(phone ? 3 : 1);
   const [guide, setGuide] = useState<number | null>(null);
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
   const content = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), heads = useRef<HTMLDivElement>(null), drag = useRef<Drag | null>(null);
   const total = duration(story);
   const percent = (s: number) => (100 * s / total) + "%";
@@ -187,6 +194,15 @@ export function StudioTimeline(p: TimelineProps) {
   };
   const snapped = (t: number, except?: Selection) => snapOn
     ? snap(t, [...snapTargets(story, time, except), ...(story.markers ?? []).map(markerT)], 10 * secondsPerPx()) : t;
+  const seconds = (n: number) => new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+  const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + seconds(Math.abs(n)) + " s";
+  /** The cut nearest to a time (index of the shot it starts), within reach of the pointer. */
+  const junctionAt = (t: number) => {
+    const starts = shotStarts(story), reach = Math.max(0.4, 28 * secondsPerPx());
+    let best = -1, gap = reach;
+    starts.forEach((s, i) => { if (i > 0 && Math.abs(s - t) <= gap) { best = i; gap = Math.abs(s - t); } });
+    return best;
+  };
   const nearMarker = (story.markers ?? []).map(m => typeof m === "number" ? { t: m } : m).find(m => Math.abs(m.t - time) < 0.5);
 
   function down(event: ReactPointerEvent<HTMLDivElement>) {
@@ -220,7 +236,7 @@ export function StudioTimeline(p: TimelineProps) {
     const chosen = hasSel(selection, sel);
     const draggable = editable && !isLocked(sel) && seg.dataset.drag === "1" && (!touch || chosen || !!edge);
     drag.current = { ...base, mode: edge ? "trim" : "move", sel, edge, from: span(story, sel) ?? undefined,
-      additive: event.shiftKey || event.ctrlKey || event.metaKey };
+      additive: event.shiftKey || event.ctrlKey || event.metaKey, lane: seg.closest<HTMLElement>(".studio-lane")?.dataset.lane };
     if (draggable) { event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); }
   }
   function move(event: ReactPointerEvent<HTMLDivElement>) {
@@ -243,13 +259,19 @@ export function StudioTimeline(p: TimelineProps) {
     d.moved = true;
     const dt = dx * secondsPerPx();
     let next: Story;
+    const shown: Hint = { sel: d.sel, lane: d.lane, origin: d.from };
     if (d.mode === "trim" && d.edge) {
-      const edgeAt = d.edge === "start" ? d.from.start : d.from.end;
-      next = trimItem(d.base, d.sel, d.edge, snapped(edgeAt + dt, d.sel) - edgeAt);
+      const edgeAt = d.edge === "start" ? d.from.start : d.from.end, raw = edgeAt + dt, at = snapped(raw, d.sel);
+      next = trimItem(d.base, d.sel, d.edge, at - edgeAt);
+      const now = span(next, d.sel);
+      if (Math.abs(at - raw) > 1e-6) shown.snap = at;
+      if (now) shown.tip = { at: d.edge === "start" ? now.start : now.end, text: tr("studio.tl.hintLength", { seconds: seconds(now.end - now.start) }) };
     } else if (d.sel.kind === "shot") {
       const at = timeAt(event.clientX), starts = shotStarts(d.base);
-      const to = Math.max(0, starts.findLastIndex(s => s <= at));
-      next = moveShot(d.base, d.sel.index, Math.min(to, d.base.scenes.length - 1));
+      const to = Math.min(Math.max(0, starts.findLastIndex(s => s <= at)), d.base.scenes.length - 1);
+      next = moveShot(d.base, d.sel.index, to);
+      shown.junction = to;
+      shown.tip = { at: starts[to], text: tr("studio.tl.hintShot", { n: to + 1 }) };
     } else {
       const start = d.from.start + dt, length = d.from.end - d.from.start;
       const a = snapped(start, d.sel), b = snapped(start + length, d.sel) - length;
@@ -258,14 +280,26 @@ export function StudioTimeline(p: TimelineProps) {
       // Every selected item that is not a shot moves together with the one being dragged.
       const group = hasSel(selection, d.sel) ? selection.filter(s => s.kind !== "shot" && !isLocked(s)) : [d.sel];
       next = group.reduce((acc, s) => moveItem(acc, s, delta), d.base);
+      // What is shown is where the item really lands (a neighbour can stop it short of the pointer).
+      const now = span(next, d.sel);
+      if (now) {
+        if (Math.abs(now.start - a) < 1e-6 && a !== start) shown.snap = a;
+        else if (Math.abs(now.end - (b + length)) < 1e-6 && b !== start) shown.snap = b + length;
+        shown.tip = { at: now.start, text: signed(now.start - d.from.start) };
+      }
     }
     d.preview = next;
+    // The tip sits just above the track being worked on.
+    const row = content.current?.querySelector<HTMLElement>(`.studio-lane[data-lane="${CSS.escape(d.lane ?? "")}"]`);
+    if (shown.tip && row) shown.tip.top = Math.max(0, row.offsetTop - 20);
+    setHint(shown);
     p.onPreview(next);
   }
   function up(event: ReactPointerEvent<HTMLDivElement>, cancelled = false) {
     const d = drag.current;
     if (!d || d.id !== event.pointerId) return;
     drag.current = null;
+    setHint(null);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     if (d.mode === "scrub") return;
     if (d.mode === "box") {
@@ -307,6 +341,12 @@ export function StudioTimeline(p: TimelineProps) {
     }
   }
   function drop(event: DragEvent<HTMLDivElement>) {
+    if (event.dataTransfer.types.includes(TRANSITION_TYPE)) {
+      const transition = event.dataTransfer.getData(TRANSITION_TYPE), index = junctionAt(timeAt(event.clientX));
+      setHint(null);
+      if (editable && index > 0 && p.onTransition) { event.preventDefault(); p.onTransition(index, transition); }
+      return;
+    }
     const path = event.dataTransfer.getData(MEDIA_TYPE);
     if (!path || !editable) return;
     event.preventDefault();
@@ -394,7 +434,20 @@ export function StudioTimeline(p: TimelineProps) {
         <div className="studio-timeline-content" ref={content} style={{ width: trackPx + "px" }}
           onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e, true)}
           onPointerLeave={() => setGuide(null)}
-          onDragOver={e => { if (editable && e.dataTransfer.types.includes(MEDIA_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          onDragOver={e => {
+            if (editable && p.onTransition && e.dataTransfer.types.includes(TRANSITION_TYPE)) {
+              const index = junctionAt(timeAt(e.clientX));
+              if (index > 0) {
+                e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+                const at = shotStarts(story)[index];
+                const row = content.current?.querySelector<HTMLElement>('.studio-lane[data-lane="shots"]');
+                if (hint?.junction !== index) setHint({ junction: index, tip: { at, text: tr("studio.tl.hintTransition"), top: row ? Math.max(0, row.offsetTop - 20) : undefined } });
+              } else if (hint) setHint(null);
+              return;
+            }
+            if (editable && e.dataTransfer.types.includes(MEDIA_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; }
+          }}
+          onDragLeave={e => { if (hint?.junction !== undefined && !e.currentTarget.contains(e.relatedTarget as Node | null)) setHint(null); }}
           onDrop={drop}>
           <div className="studio-ruler">
             {ruler.map(s => <span key={s} className="studio-tick" style={{ left: percent(s) }}>{clock(s, step < 1)}</span>)}
@@ -407,7 +460,8 @@ export function StudioTimeline(p: TimelineProps) {
             {lane.segments.map((seg, i) => {
               const chosen = hasSel(selection, seg.sel) && (lane.key === "shots" || seg.sel.kind !== "shot");
               const px = pxOf(seg.end - seg.start);
-              return <div key={i} className={"studio-seg" + (chosen ? " is-selected" : "") + (seg.thumb ? " has-thumb" : "") + (seg.off ? " is-off" : "")}
+              const lifted = !!hint?.sel && selKey(hint.sel) === selKey(seg.sel) && (lane.key === hint.lane);
+              return <div key={i} className={"studio-seg" + (chosen ? " is-selected" : "") + (seg.thumb ? " has-thumb" : "") + (seg.off ? " is-off" : "") + (lifted ? " is-dragging" : "")}
                 data-seg={JSON.stringify(seg.sel)} data-drag={seg.drag ? "1" : "0"}
                 style={{ left: percent(seg.start), width: percent(seg.end - seg.start), ...(seg.thumb ? { "--thumb": `url("${seg.thumb}")` } : {}) } as CSSProperties}>
                 <button type="button" className="studio-seg-body" aria-pressed={chosen}
@@ -428,6 +482,10 @@ export function StudioTimeline(p: TimelineProps) {
                 </>}
               </div>;
             })}
+            {hint?.origin && hint.lane === lane.key && <div className="studio-seg-origin" aria-hidden="true"
+              style={{ left: percent(hint.origin.start), width: percent(hint.origin.end - hint.origin.start) }} />}
+            {hint?.junction !== undefined && lane.key === "shots" && <div className="studio-junction" aria-hidden="true"
+              style={{ left: percent(shotStarts(story)[hint.junction]) }} />}
           </div>)}
           {ghosts.map(g => <div key={g.what} className={"studio-lane studio-lane-ghost studio-tone-" + g.tone}>
             <button type="button" className="studio-ghost-add" data-ghost={g.what} onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}
@@ -437,7 +495,11 @@ export function StudioTimeline(p: TimelineProps) {
             <span>{tr("studio.tl.dropSound")}</span>
           </div>}
           {box && <div className="studio-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden="true" />}
-          {guide !== null && tool === "razor" && <div className="studio-razor-guide" aria-hidden="true" style={{ left: percent(guide) }} />}
+          {guide !== null && tool === "razor" && <div className="studio-razor-guide" aria-hidden="true" style={{ left: percent(guide) }}>
+            <span className="studio-drag-tip is-razor">{tr("studio.tl.hintSplit", { time: clock(guide, true) })}</span></div>}
+          {hint?.snap !== undefined && <div className="studio-snap-line" aria-hidden="true" style={{ left: percent(hint.snap) }}>
+            <span>{tr("studio.tl.hintSnap", { time: clock(hint.snap, true) })}</span></div>}
+          {hint?.tip && <span className="studio-drag-tip" role="status" style={{ left: percent(hint.tip.at), ...(hint.tip.top !== undefined ? { top: hint.tip.top } : {}) }}>{hint.tip.text}</span>}
           {!phone && <div className="studio-playhead" aria-hidden="true" style={{ left: percent(Math.min(time, total)) }} />}
         </div>
         {phone && <span className="studio-phone-pad" aria-hidden="true" />}

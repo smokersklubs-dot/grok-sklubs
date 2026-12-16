@@ -27,6 +27,7 @@ import { StudioSubtitles } from "./StudioSubtitles";
 import { StudioMotionEditor } from "./StudioMotionEditor";
 import { StudioShotPanel } from "./StudioShotPanel";
 import { StudioFilmPanel } from "./StudioFilmPanel";
+import { studioTransitions } from "../../../server/src/studiopresets";
 import { StudioMediaBin, kindOf, type StudioUpload } from "./StudioMediaBin";
 import { StudioKeyframes } from "./StudioKeyframes";
 import { StudioWordCaptions } from "./StudioWordCaptions";
@@ -478,7 +479,14 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     onTool={setTool} onMarker={() => update(toggleMarker(model, time))}
     onLock={lane => setLocked(list => list.includes(lane) ? list.filter(l => l !== lane) : [...list, lane])}
     onToggleTrack={toggleTrack} onAdd={editable ? quickAdd : undefined}
-    onDropMedia={(path, tone, at) => void place(path, kindOf(path) !== "sound" && (tone === "picture" || tone === "") ? "shot" : "clip", at)} />;
+    onDropMedia={(path, tone, at) => void place(path, kindOf(path) !== "sound" && (tone === "picture" || tone === "") ? "shot" : "clip", at)}
+    onTransition={(index, transition) => {
+      if (!(studioTransitions as readonly string[]).includes(transition) || !model.scenes[index]) return;
+      commit({ ...model, scenes: model.scenes.map((scene, i) => i === index ? { ...scene, transition: transition as typeof scene.transition } : scene) }, model);
+      // Show that shot: its panel (which follows the playhead) now has the transition.
+      setSelection([{ kind: "shot", index }]);
+      previewAt(model.scenes.slice(0, index).reduce((sum, scene) => sum + scene.seconds, 0));
+    }} />;
   const menu: MenuItem[] = [
     ...(editable ? [{ label: tr("studio.version.title"), icon: "bookmark" as const, onSelect: () => setKeeping(true) }] : []),
     { label: tr("studio.help.title"), icon: "keyboard", hint: "?", onSelect: () => setHelp(true) },
