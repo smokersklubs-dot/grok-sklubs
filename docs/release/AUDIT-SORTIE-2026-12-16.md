@@ -114,3 +114,24 @@ Le reste du travail consiste surtout à prouver et à décider, beaucoup moins �
 8. Pilote limité.
 
 Sans les décisions de la section A, le projet ne peut pas dépasser environ 60 %.
+
+## Mise à jour du 16/12 au soir
+
+Chantiers lancés après l'audit. Tous sont en PR brouillon : aucun n'est fusionné, aucun n'est en production.
+
+| Chantier | PR | Résultat vérifié |
+|---|---|---|
+| Documents d'état et audit | #304 | Le JSON se lit sans erreur et les liens des documents sont vérifiés. |
+| Route R2 des compagnons | #305 | Lecture de la seule partie utile du ZIP (Range), caches bornés, ETag et 304, cache d'un jour revalidé. 16/16 tests passent, avec R2 simulé. Le Range sur la vraie API R2 n'est pas vérifié. |
+| Échec « rush » sous Windows | #296 | Les scripts du studio sont écrits pour Linux (`os.O_DIRECTORY` absent sous Windows). Ce n'est pas un bug du produit : test sauté sous Windows, toujours obligatoire en CI. |
+| Première campagne avec un vrai modèle | #313 | `eval:local`, `claude-code:sonnet` (claude-sonnet-5-5), 6/6 missions réussies, 21 appels. Une seule répétition, 6 missions courtes. Coût non mesuré (abonnement). Pas de comparaison avec Grok Bot. |
+
+Décisions du propriétaire du 16/12 :
+- les PR restent en brouillon et c'est le propriétaire qui fusionne ;
+- Design Studio : la #291 (Canvix) est retenue pour la V1 ;
+- recette Social autorisée, mais bloquée parce que la préprod n'a aucun compte ;
+- budget pour les tests sur un vrai modèle : 20 € maximum. Le compte OpenRouter n'a plus de crédit (erreur 402), donc 0 € dépensé.
+
+Avancement révisé :
+- Intelligence : environ 50 %. Une première preuve avec un vrai modèle existe, mais elle est étroite.
+- Ensemble du projet : environ 48 %, une fois les PR fusionnées.
