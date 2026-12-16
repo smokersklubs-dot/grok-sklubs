@@ -310,6 +310,7 @@
 .xfield-video-modal .studio-form input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
 @media (pointer: coarse) {
   .xfield-video-modal .studio-form input[type="file"]::file-selector-button { height: 44px; }
+}
 
 /* Studio home (StudioHome.tsx): « Commencer » and « Mes montages », in the Studio's dark palette like the editor. */
 .modal.xfield-video-modal.is-home { --surface: #121115; --border: #2e2c33; max-width: min(1280px, 100%); height: min(900px, 100%); color-scheme: dark; background: #121115; color: #f5f1ec; border-color: #2e2c33; }
@@ -362,4 +363,13 @@
   .studio-home-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-home-start { min-height: 7.5rem; }
   .studio-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
+}
+
+
+/* Phone: the panel's own chrome (versions, download, sharing) is slimmed down so the preview gets the room. */
+@media (max-width: 650px) {
+  .artifact-content.is-studio > .artifact-tools { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px 8px; }
+  .artifact-content.is-studio > .artifact-tools label { flex: 1 1 auto; min-width: 0; font-size: 0; }
+  .artifact-content.is-studio > .artifact-tools select { width: 100%; min-width: 0; min-height: 36px; padding: 2px 6px; font-size: 12.5px; }
+  .artifact-content.is-studio > .artifact-tools .btn { padding-inline: 6px; font-size: 12.5px; white-space: nowrap; flex: none; }
 }

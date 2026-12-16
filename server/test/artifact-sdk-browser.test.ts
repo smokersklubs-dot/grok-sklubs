@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -39,15 +39,21 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     plugins:[{name:"account-fixture",setup(ctx){
       ctx.onResolve({filter:/^(\.\.\/store|\.\.?\/i18n)$/},a=>({path:a.path,namespace:"fixture"}));
       ctx.onLoad({filter:/.*/,namespace:"fixture"},a=>({contents:a.path.includes("i18n")
-        ? 'export const t=k=>k; export const useLocale=()=>"en"'
+        ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"'
         : `const state={user:{id:"owner"},locale:"en",threads:{b:{rows:[]}},addRows(_,rows){this.threads.b.rows=rows}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});`}));
     }}]});
   const project=await compileReactArtifact(artifactTemplate("task-board"),"Tasks");
   const browser=await chromium.launch({executablePath,headless:true,args:["--disable-gpu"]});
   try{
-    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const page=await browser.newPage({viewport:{width:390,height:844},permissions:["clipboard-read","clipboard-write"]});
     page.setDefaultTimeout(7000);
+    // ART-09: headless Chromium has no desktop notification centre; the parent's Notification constructor is recorded.
+    // A string, not a function: the test compiler would add helpers that do not exist in the page.
+    await page.addInitScript(`if(window.top===window){window.notes=[];window.Notification=function(title,o){window.notes.push([title,o&&o.body])};
+      Notification.permission="granted";Notification.requestPermission=()=>Promise.resolve("granted");}`);
+    const downloads:any[]=[];
+    page.on("download",(d:any)=>downloads.push(d));
     const calls:any[]=[];
     const failures:string[]=[];
     page.on("pageerror",(e:Error)=>failures.push(e.message));
@@ -103,10 +109,70 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     assert.equal(calls[2].body.artifactVersion,3);
     await button("Share this text").click();
     await page.frames()[1].waitForFunction(()=>(window as any).reply==="Reviewed text");
+
+    // ART-09: each device capability is shown first, does nothing when declined and acts only after approval.
+    const sys=(method:string,...args:unknown[])=>frame.locator("body").evaluate((_:unknown,[m,a]:any)=>{
+      const w=window as any;w.reply=undefined;
+      w.sklubot[m](...a).then((r:unknown)=>w.reply=r,(e:Error)=>w.reply=e.message);
+    },[method,args]);
+    const replied=(v:unknown)=>page.frames()[1].waitForFunction((v:string)=>JSON.stringify((window as any).reply)===v,JSON.stringify(v));
+    const panel=page.getByRole("region",{name:"Preview request"});
+    const notes=()=>page.evaluate(()=>(window as any).notes);
+    const clipboard=()=>page.evaluate(()=>navigator.clipboard.readText());
+    await sys("notify","Reminder","Coffee break");
+    await panel.getByText("Coffee break").waitFor();
+    await button("Decline").click();await replied("denied");
+    assert.deepEqual(await notes(),[]);
+    await sys("notify","Reminder","Coffee break");
+    await button("Show the notification").click();await replied(true);
+    assert.deepEqual(await notes(),[["Reminder","Coffee break"]]);
+    await page.evaluate(()=>navigator.clipboard.writeText("before"));
+    await sys("copy","List\tA");
+    await panel.getByText("Copy to the clipboard").waitFor();
+    await button("Decline").click();await replied("denied");
+    assert.equal(await clipboard(),"before");
+    await sys("copy","List\tA");
+    await button("Copy this text").click();await replied(true);
+    assert.equal(await clipboard(),"List\tA");
+    await sys("saveFile","report.csv","a;b\n1;2");
+    await panel.getByText(/report\.csv/).waitFor();
+    await button("Decline").click();await replied("denied");
+    assert.equal(downloads.length,0);
+    await sys("saveFile","run.bat","echo");await replied("unavailable");
+    assert.equal(await panel.count(),0);
+    await sys("saveFile","report.csv","a;b\n1;2");
+    const download=page.waitForEvent("download");
+    await button("Download this file").click();
+    const file=await download;await replied(true);
+    assert.equal(file.suggestedFilename(),"report.csv");
+    assert.equal(readFileSync(await file.path(),"utf8"),"a;b\n1;2");
+    const choose=async (buffer:Buffer)=>{
+      const chooser=page.waitForEvent("filechooser");
+      await button("Choose the file").click();
+      await (await chooser).setFiles({name:"notes.csv",mimeType:"text/csv",buffer});
+    };
+    await sys("openFile",".csv");
+    await panel.getByText(".csv").waitFor();
+    await choose(Buffer.from("x;y"));
+    await panel.getByText(/notes\.csv/).waitFor();
+    assert.equal(await frame.locator("body").evaluate(()=>(window as any).reply),undefined);
+    await button("Share this file").click();await replied({name:"notes.csv",text:"x;y"});
+    await sys("openFile","");
+    await choose(Buffer.alloc(1048577,97));await replied("too_large");
+    await page.getByRole("alert").getByText("File refused: over 1 MB or not text.").waitFor();
+    assert.equal(downloads.length,1);
+    assert.equal(calls.length,3);
     await page.goto("http://localhost:3001/?guest");
     await frame.getByText("Task board").waitFor();
     await ask("ask");
     await page.frames()[1].waitForFunction(()=>(window as any).reply==="unavailable");
+    // A guest may not raise system notifications, but may copy after approval.
+    await sys("notify","Guest","Hello");await replied("unavailable");
+    assert.equal(await panel.count(),0);
+    await sys("copy","guest text");
+    await button("Copy this text").click();await replied(true);
+    assert.equal(await clipboard(),"guest text");
+    assert.deepEqual(await notes(),[]);
     assert.equal(calls.length,3);
     assert.deepEqual(failures,[]);
   }finally{await browser.close()}
@@ -121,7 +187,7 @@ test("ART-02: clearing an empty group or a paginated search reopens chat artifac
     "../store": `const state={user:{id:"owner"},online:true,bots:{a:{id:"a"},b:{id:"b"}},selectedId:"a",
       selectBot(id){state.selectedId=id}, showArtifact(item){window.opened={...item,selected:state.selectedId}}};
       export const primaryBot=()=>state.bots.a,useStore=Object.assign(fn=>fn(state),{getState:()=>state});`,
-    "../i18n": "export const t=k=>k,useT=()=>t;",
+    "../i18n": "export const t=k=>k,useT=()=>t,useLocale=()=>\"en\",intlLocale=()=>\"en\";",
     "./i18n": "export const t=k=>k;",
     "../lib/workRoute": "export const useWorkRoute=fn=>fn({}), openCreation=()=>{};",
     "./workEvents": "export const onWorkEvent=()=>()=>{};",

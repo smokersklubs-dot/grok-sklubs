@@ -43,6 +43,22 @@ Classés par effet sur un acheteur qui découvre le produit.
 | 6 | La barre d'outils du clip défile sans indice : « Delete » est coupé en « Delet » à 390 px. | Paraît cassé, et le bouton le plus dangereux est celui qu'on voit mal. | Ombre de bord, ou réduire l'espacement. |
 | 7 | Sur iPhone 13 dans le panneau, l'aperçu fait environ 130 px de haut (15 % de l'écran). | Pour un éditeur vidéo, l'aperçu est trop petit. | Passer le panneau en plein écran pour un projet vidéo. Change la mise en page : à valider avec toi. |
 
+### Suivi — constats 1 à 7 retraités (branche `claude/audit-constats-restants-*`)
+
+Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non revérifié sur appareil physique.
+
+| # | État | Ce qui a changé |
+| --- | --- | --- |
+| 1 | Corrigé (PR #298) | Premier écran sans modèle : bandeau neutre « No model connected ». |
+| 2 | Corrigé avec le 1 | Le bandeau n'est plus rouge ; la carte du projet reste lisible (non remesuré pixel par pixel). |
+| 3 | Corrigé | Le « 4:5 Unavailable » a disparu avec la refonte. « Open timeline » grisé explique au toucher : « Donne un nom à ta vidéo pour continuer » (aucun texte permanent). |
+| 4 | Corrigé | « Découper » grisé reste touchable et affiche 3 s : « Place la tête de lecture sur le plan pour le couper ». |
+| 5 | Partiel | « Sharing and data » est le bouton de partage, rangé dans la ligne Versions / Télécharger. « Save a quick copy » reste sans texte ajouté. |
+| 6 | Corrigé | Fondu au bord droit de la barre quand d'autres boutons sont cachés. |
+| 7 | Amélioré | En-tête du panneau réduit à une ligne : l'aperçu gagne environ 44 px (zone de 241 à 259 px de haut). Il reste modeste : l'en-tête de l'éditeur et la zone de saisie du chat occupent encore la place. |
+
+**Défaut trouvé pendant ce suivi et corrigé :** sur téléphone, la tête de lecture centrale était dessinée environ 2 s en avance sur l'horloge (la grille comptait une colonne de libellés masquée, le plan démarrait à x = 0). Mesure après correction : début du plan à 195 px pour une tête à 194 px, et le défilement suit l'horloge.
+
 ## 4. Non testé (à ne pas présenter comme validé)
 
 - Export MP4 réel et bouton « Lire l'export » : le serveur local n'a pas le Docker bureau.

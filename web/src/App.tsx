@@ -148,7 +148,7 @@ const PixelMissionsView = lazy(() => import("./components/MissionsView").then(m 
 const CreationPage = lazy(() => import("./components/CreationPage").then(m => ({ default: m.CreationPage })));
 const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => ({ default: m.AgentsView })));
 
-function Shell() {
+export function Shell() { // also the gallery's « app » page (dev/GalleryApp.tsx)
   const view = useStore((s) => s.view);
   // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
   const openCreationId = useWorkRoute((w) => w.creation);

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { StudioUnavailable } from "./StudioUnavailable";
 import { t as tr } from "../i18n";
 import { api, apiUpload, errText } from "../api";
 import { MAX_UPLOAD_BYTES, useStore } from "../store";
@@ -188,7 +187,6 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               <option value="vertical">{tr("studio.format.vertical")}</option>
               <option value="square">{tr("studio.format.square")}</option>
             </select>
-            <StudioUnavailable id="ratio-4-5" />
           </label>
         </div>
         {!usingRush && <label>
@@ -244,7 +242,8 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
             <button type="button" className="btn btn-small" onClick={rush.forget}>{tr("studio.job.close")}</button>
           </div>
         </div>}
-        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !title.trim() || !bot}>
+        <button className="btn btn-primary" disabled={busy || jobActive(rush.job) || !bot} aria-disabled={!title.trim() ? true : undefined}
+          onClick={event => { if (!title.trim()) { event.preventDefault(); setError(tr("studio.needTitle")); } }}>
           {busy ? progress || (tr("studio.preparing")) : tr("studio.openTimeline")}
         </button>
       </form>

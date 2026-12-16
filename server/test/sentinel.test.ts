@@ -163,7 +163,12 @@ test("routine_failures, connector_auth, queue_stuck: from the routines, credenti
   assert.equal(find(r, "routine_failures:r_paused")!.params.v, "paused");
   assert.equal(find(r, "routine_failures:r_paused")!.userId, userB);
 
+  q.run("INSERT INTO connectors (id, user_id, name, url, created_at) VALUES ('c1', ?, 'Notion', 'https://mcp.example', ?)", userB, t);
   q.run("INSERT INTO credential_health (user_id, kind, ref_id, name, state) VALUES (?, 'connector', 'c1', 'Notion', 'broken')", userB);
+  // A key deleted since its last check (audit 16/12: « 1 connexion à refaire » nobody could find): not counted.
+  q.run("INSERT INTO credential_health (user_id, kind, ref_id, name, state) VALUES (?, 'vault', 'v_gone', 'Old key', 'broken')", userB);
+  // A connection deleted after it broke: its health row stays behind and must not count (audit 16/12).
+  q.run("INSERT INTO credential_health (user_id, kind, ref_id, name, state) VALUES (?, 'connector', 'c_gone', 'Ancienne', 'broken')", userB);
   q.run("INSERT INTO credential_health (user_id, kind, ref_id, name, state) VALUES (?, 'vault', 'v1', 'OpenAI', 'ok')", userB);
   q.run("INSERT INTO native_accounts (id, user_id, app, label, status, error, created_at) VALUES ('na1', ?, 'gmail', 'perso', 'needs_auth', 'invalid_grant', ?)", userB, t);
   q.run("INSERT INTO native_accounts (id, user_id, app, label, status, created_at) VALUES ('na2', ?, 'gmail', 'new', 'needs_auth', ?)", userA, t);
@@ -179,7 +184,7 @@ test("routine_failures, connector_auth, queue_stuck: from the routines, credenti
   q.run("INSERT INTO bot_queue (bot_id, trigger, status, created_at) VALUES (?, '{}', 'pending', ?)", botA, t - 7 * H);
   qs = await runOne("queue_stuck", t);
   assert.equal(qs[0].severity, "critical");
-  q.run("DELETE FROM bot_queue"); q.run("DELETE FROM routines"); q.run("DELETE FROM credential_health"); q.run("DELETE FROM native_accounts");
+  q.run("DELETE FROM bot_queue"); q.run("DELETE FROM routines"); q.run("DELETE FROM credential_health"); q.run("DELETE FROM native_accounts"); q.run("DELETE FROM connectors");
 });
 
 test("disk_low and backup: free space thresholds; a failed or old backup", async () => {
@@ -190,6 +195,8 @@ test("disk_low and backup: free space thresholds; a failed or old backup", async
     assert.equal((await runOne("disk_low")).length, 0);
     det.diskProbe.read = () => ({ freeMb: 5_000, totalMb: 200_000 });
     assert.equal((await runOne("disk_low"))[0].severity, "warn", "under 5 % free");
+    det.diskProbe.read = () => ({ freeMb: 15_000, totalMb: 200_000 });
+    assert.equal((await runOne("disk_low"))[0]?.severity, "warn", "7.5 % free (92.5 % full) is a warning now");
     det.diskProbe.read = () => ({ freeMb: 200, totalMb: 200_000 });
     const d = (await runOne("disk_low"))[0];
     assert.equal(d.severity, "critical");

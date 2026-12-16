@@ -9,6 +9,7 @@ import { ErrorNote, IconButton, Loading, Toggle, useTick } from "./ui";
 import { SubLimitList } from "./SubLimit";
 import { ReportsSection } from "./ReportsSection";
 import "../styles/surveillance.css";
+import { HomeTabs } from "./HomeView";
 
 /**
  * Page « Surveillance » (owner and hosted operators only; server: server/src/sentinel/). What the Sentinelle found: the
@@ -66,6 +67,8 @@ export function SurveillanceView() {
 
   return (
     <section className="main tasks-view today-view surveillance-view" aria-label={t("surv.title")}>
+      {/* Accueil's tabs stay on every Accueil screen (they used to vanish on this one). */}
+      <div className="inbox-home-tabs"><HomeTabs current="surveillance" menu={false} /></div>
       <header className="tasks-head today-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="today-heading">
