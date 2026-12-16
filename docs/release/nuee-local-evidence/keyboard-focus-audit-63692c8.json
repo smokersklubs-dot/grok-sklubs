@@ -1,0 +1,57 @@
+{
+ "pages": 180,
+ "pagesWithFocusable": 175,
+ "focusedElements": 2886,
+ "invisibleFocus": 27,
+ "byClass": [
+  [
+   "g ",
+   24
+  ],
+  [
+   "iframe ",
+   3
+  ]
+ ],
+ "examples": {
+  "section=confort9&long=1": [
+   "iframe «»"
+  ],
+  "section=chantier": [
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export des images — Bloquée»",
+   "g «Vérification d'ensemble — En attente»",
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export des images — En attente»",
+   "g «Vérification d'ensemble — En attente»"
+  ],
+  "section=chantier&long=1&theme=dark&lang=en": [
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export the images of every card in portr»",
+   "g «Vérification d'ensemble — Waiting»",
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export the images of every card in portr»",
+   "g «Vérification d'ensemble — Waiting»"
+  ],
+  "section=chantier&empty=1": [
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export des images — Bloquée»",
+   "g «Vérification d'ensemble — En attente»",
+   "g «Recherche : formats des réseaux sociaux »",
+   "g «Cahier des charges et cartes d'exemple —»",
+   "g «Export des images — En attente»",
+   "g «Vérification d'ensemble — En attente»"
+  ],
+  "section=pages": [
+   "iframe «»"
+  ],
+  "section=pages&theme=dark&lang=en": [
+   "iframe «»"
+  ]
+ }
+}

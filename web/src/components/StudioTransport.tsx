@@ -1,8 +1,8 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { t as tr } from "../i18n";
 import { clock, position } from "../lib/studioClock";
 import { FPS } from "../lib/studioTimecode";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { StudioMenu } from "./StudioMenu";
 
 /**
@@ -11,8 +11,8 @@ import { StudioMenu } from "./StudioMenu";
  * the pointer before a click, and full screen. Looping, the safe-area guides and frame-by-frame steps live in the « ⋯ »
  * menu (their keyboard shortcuts keep working). Shown once: the timeline below has no second clock.
  */
-export function StudioTransport({ time, total, playing, ready, locked, loop, guides, fullscreen, full, onToggle, onSeek, onLoop, onGuides, onFullscreen }: {
-  time: number; total: number; playing: boolean; ready: boolean; locked: boolean;
+export function StudioTransport({ time, total, playing, ready, locked, loop, guides, fullscreen, full, onToggle, onSeek, onLoop, onGuides, onFullscreen, desk = false, cuts = [], extra }: {
+  time: number; total: number; playing: boolean; ready: boolean; locked: boolean; desk?: boolean; cuts?: number[]; extra?: ReactNode;
   loop: boolean; guides: boolean; fullscreen: boolean; full: boolean;
   onToggle: () => void; onSeek: (seconds: number) => void; onLoop: () => void; onGuides: () => void; onFullscreen: () => void;
 }) {
@@ -28,6 +28,32 @@ export function StudioTransport({ time, total, playing, ready, locked, loop, gui
   // Tenths only for a paused playhead between two seconds (« 0:04.5 »); the hover bubble always has them.
   const shown = position(time, total, !playing && Math.floor(time * 10 + 1e-6) % 10 !== 0);
   const playLabel = tr(playing ? "goal.pause" : "studio.play");
+  if (desk) {
+    // The maquette's computer transport: the time on the left; previous shot, previous frame, play, next frame, next shot
+    // in the middle; loop and full screen on the right. The timeline is the scrub bar.
+    const before = [...cuts].reverse().find(c => c < time - 0.05) ?? 0;
+    const after = cuts.find(c => c > time + 0.05) ?? total;
+    const key = (label: string, icon: IconName, run: () => void, extra = {}) => <button type="button" className="studio-player-key" disabled={locked}
+      aria-label={label} title={label} onClick={run} {...extra}><Icon name={icon} size={17} /></button>;
+    return <div className="studio-transport is-desk">
+      <output className="studio-timecode" title={shown.exact} aria-label={tr("studio.player.at", { time: shown.text, total: shown.total })}>
+        <b>{shown.text}</b> <span>/ {shown.total}</span>
+      </output>
+      <div className="studio-transport-keys">
+        {key(tr("studio.player.prevShot"), "skipStart", () => onSeek(before))}
+        {key(tr("studio.view.frameBack"), "frameBack", () => frame(-1))}
+        <button type="button" className="studio-player-key studio-player-play" aria-label={playLabel} title={playLabel + " (" + tr("studio.key.space") + ")"}
+          disabled={!ready || locked} onClick={onToggle}><Icon name={playing ? "pause" : "play"} size={18} /></button>
+        {key(tr("studio.view.frameForward"), "frameForward", () => frame(1))}
+        {key(tr("studio.player.nextShot"), "skipEnd", () => onSeek(after))}
+      </div>
+      <div className="studio-transport-end">
+        <button type="button" className="studio-player-key" aria-pressed={loop} aria-label={tr("studio.view.loop")} title={tr("studio.view.loop")} onClick={onLoop}><Icon name="loop" size={17} /></button>
+        {fullscreen && <button type="button" className="studio-player-key" aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
+          title={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={onFullscreen}><Icon name={full ? "fullscreenExit" : "fullscreen"} size={17} /></button>}
+      </div>
+    </div>;
+  }
   return <div className="studio-transport">
     <div className={"studio-scrub" + (scrubbing ? " is-scrubbing" : "")} ref={bar}
       onPointerMove={e => { if (e.pointerType !== "touch") setHover(at(e.clientX)); }} onPointerLeave={() => setHover(null)}
@@ -50,25 +76,12 @@ export function StudioTransport({ time, total, playing, ready, locked, loop, gui
         <b>{shown.text}</b> <span>/ {shown.total}</span>
       </output>
       <div className="studio-transport-keys">
-        <button type="button" className="studio-player-key" disabled={locked} aria-label={tr("studio.player.back5")}
-          title={tr("studio.player.back5")} onClick={() => onSeek(clamp(time - 5))}><Icon name="back5" size={22} /></button>
+        {extra}
         <button type="button" className="studio-player-key studio-player-play" aria-label={playLabel} title={playLabel + " (" + tr("studio.key.space") + ")"}
-          disabled={!ready || locked} onClick={onToggle}><Icon name={playing ? "pause" : "play"} size={24} /></button>
-        <button type="button" className="studio-player-key" disabled={locked} aria-label={tr("studio.player.forward5")}
-          title={tr("studio.player.forward5")} onClick={() => onSeek(clamp(time + 5))}><Icon name="forward5" size={22} /></button>
-      </div>
-      <div className="studio-transport-end">
-        <StudioMenu label={tr("studio.player.more")} items={[
-          { label: tr("studio.view.loop"), icon: "loop", checked: loop, onSelect: onLoop },
-          { label: tr("studio.view.guides"), icon: "safeArea", checked: guides, onSelect: onGuides },
-          { label: tr("studio.view.frameBack"), icon: "frameBack", hint: "←", disabled: locked, onSelect: () => frame(-1) },
-          { label: tr("studio.view.frameForward"), icon: "frameForward", hint: "→", disabled: locked, onSelect: () => frame(1) },
-          { label: tr("studio.view.start"), icon: "skipStart", hint: tr("studio.key.home"), disabled: locked, onSelect: () => onSeek(0) },
-          { label: tr("studio.view.end"), icon: "skipEnd", hint: tr("studio.key.end"), disabled: locked, onSelect: () => onSeek(total) },
-        ]} />
+          disabled={!ready || locked} onClick={onToggle}><Icon name={playing ? "pause" : "play"} size={20} /></button>
         {fullscreen && <button type="button" className="studio-player-key" aria-label={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")}
           title={tr(full ? "frame.exitFullscreen" : "frame.fullscreen")} onClick={onFullscreen}>
-          <Icon name={full ? "fullscreenExit" : "fullscreen"} size={20} />
+          <Icon name={full ? "fullscreenExit" : "fullscreen"} size={18} />
         </button>}
       </div>
     </div>

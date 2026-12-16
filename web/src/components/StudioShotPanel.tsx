@@ -52,7 +52,7 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
         noneLabel={tr("studio.preset.transition.none")} labelOf={id => tr(`studio.preset.transition.${id}`)} onChange={transition => onPatch({ transition })} />}
     {picture && <>
       <StudioPresetPicker group="camera" label={tr("studio.preset.camera")} value={s.camera} options={studioCameras}
-        noneLabel={tr("studio.preset.camera.none")} labelOf={id => tr(`studio.preset.camera.${id}`)} hint={tr("studio.preset.cameraHint")}
+        noneLabel={tr("studio.preset.camera.none")} labelOf={id => tr(`studio.preset.camera.${id}`)}
         onChange={camera => onPatch({ camera })} />
       <div className="studio-picker">
         <span className="studio-picker-label">{tr("studio.preset.focus")}</span>
@@ -62,7 +62,7 @@ export function StudioShotPanel({ bot, story, index, time = 0, fr, version, busy
               aria-label={tr("studio.preset.focusCell", { n: i + 1 })} onClick={() => onPatch({ focus: cell })}><i /></button>)}
           </div>
           <div className="studio-focus-side">
-            <p className="studio-picker-hint">{tr("studio.preset.focusHint")}</p>
+            
             <button type="button" className="btn btn-small" aria-pressed={!s.focus && !s.camera && !s.track}
               onClick={() => onPatch({ focus: undefined, camera: undefined, track: undefined })}>{tr("studio.preset.focusOff")}</button>
           </div>
