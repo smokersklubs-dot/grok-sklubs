@@ -275,3 +275,6 @@
 /* « Réglages du bloc » is a child of the step grid: it spans the whole row instead of collapsing to one narrow column. */
 .wf-step > .wf-block-settings, .wf-block-settings { grid-column: 1 / -1; width: 100%; min-width: 0; }
 .wf-block-settings > summary { cursor: pointer; font: 600 var(--fs-ui)/1.4 var(--font); padding: var(--sp-2) 0; min-height: 32px; }
+.wf-run-filters { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: end; margin: var(--sp-3) 0; }
+.wf-run-filters label { display: grid; gap: var(--sp-1); font-size: var(--fs-meta); color: var(--text-2); min-width: 150px; }
+.wf-run-filters select { min-height: 36px; }

@@ -24,11 +24,13 @@ function StepLog({ run }: { run: WorkflowRun }) {
 export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, onRun }: Props) {
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
   const [open, setOpen] = useState<string>("");
+  const [filter, setFilter] = useState<"all" | "error" | "awaiting_approval" | "ok">("all");
+  const [source, setSource] = useState<"all" | "manual" | "auto">("all");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(async (signal?: AbortSignal) => {
-    const r = await api<{ runs: WorkflowRun[] }>("GET", "/workflow-drafts/" + encodeURIComponent(draftId) + "/runs?limit=20", undefined, signal, accountId);
+    const r = await api<{ runs: WorkflowRun[] }>("GET", "/workflow-drafts/" + encodeURIComponent(draftId) + "/runs?limit=50", undefined, signal, accountId);
     setRuns(r.runs);
     return r.runs;
   }, [accountId, draftId]);
@@ -49,10 +51,11 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
       }
       const r = await api<{ run: WorkflowRun }>("POST", "/workflow-drafts/" + encodeURIComponent(draftId) + "/run", body, undefined, accountId);
       onRun(r.run); setOpen(r.run.id);
-      setRuns((prev) => [r.run, ...(prev ?? []).filter((x) => x.id !== r.run.id)].slice(0, 20));
+      setRuns((prev) => [r.run, ...(prev ?? []).filter((x) => x.id !== r.run.id)].slice(0, 50));
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   const last = runs?.[0];
+  const visible = (runs ?? []).filter((r) => (filter === "all" || r.status === filter) && (source === "all" || (source === "manual" ? r.source === "manual" : r.source !== "manual")));
   return <section className="wf-runtime wf-run" aria-label="Exécutions">
     <div className="wf-panel-head">
       <h3>Exécution réelle</h3>
@@ -67,7 +70,13 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
     {busy && <p role="status">Exécution en cours : chaque bloc s’affichera avec son résultat.</p>}
     {runs === null && !error && <p role="status">Chargement…</p>}
     {runs?.length === 0 && <p>Aucune exécution pour l’instant.</p>}
-    {!!runs?.length && <ul className="wf-run-list">{runs.map((r) => <li key={r.id} data-status={r.status}>
+    {!!runs?.length && <div className="wf-run-filters" role="group" aria-label="Filtrer l’historique">
+      <label>Résultat<select className="input" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}><option value="all">Tous</option><option value="ok">Réussies</option><option value="error">En erreur</option><option value="awaiting_approval">En attente d’approbation</option></select></label>
+      <label>Départ<select className="input" value={source} onChange={(e) => setSource(e.target.value as typeof source)}><option value="all">Tous</option><option value="manual">Manuel</option><option value="auto">Automatique</option></select></label>
+      <small role="status">{visible.length} sur {runs.length}</small>
+    </div>}
+    {!!runs?.length && visible.length === 0 && <p>Aucune exécution ne correspond à ces filtres.</p>}
+    {!!runs?.length && <ul className="wf-run-list">{visible.map((r) => <li key={r.id} data-status={r.status}>
       <button type="button" className="wf-run-row" aria-expanded={open === r.id} onClick={() => { setOpen(open === r.id ? "" : r.id); if (r.revision === revision) onRun(r); }}>
         <span className="wf-rf-badge" data-state={r.status}>{RUN_LABEL[r.status]}</span>
         <span>{new Date(r.startedAt).toLocaleString("fr-FR")} · {SOURCE[r.source]} · version {r.revision}{r.endedAt ? " · " + duration(r.endedAt - r.startedAt) : ""}</span>
