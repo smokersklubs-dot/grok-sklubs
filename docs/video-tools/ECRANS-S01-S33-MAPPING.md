@@ -43,7 +43,7 @@ Légende de l'état fonctionnel (moteur + commande + test qui existent aujourd'h
 
 ## Décision du propriétaire sur les quatre manques de moteur (13 décembre 2026)
 
-« Indisponible partout » : 4:5 (S02, S19), mixage avancé (S08), courbes de vitesse (S18) et export libre (S27) n'ont pas de moteur et n'en reçoivent pas. L'éditeur les affiche en texte simple avec leur raison (`StudioUnavailable`, jamais un bouton), dans la feuille Film, les réglages de son, le panneau d'un clip et le formulaire de nouveau projet ; `video_studio_catalog` les liste sous `unavailable` pour les bots. Source unique : `server/src/studiounavailable.ts`. Test : `studio-phone` (iPhone 13 émulé et bureau) et `studio-motion`.
+« Indisponible partout » : 4:5 (S02, S19), mixage avancé (S08), courbes de vitesse (S18) et export libre (S27) n'ont pas de moteur et n'en reçoivent pas. L'éditeur et le formulaire de nouveau projet ne leur donnent aucun contrôle ni aucun avis (jamais un bouton qui ne mène nulle part) ; `video_studio_catalog` les liste sous `unavailable` pour les bots. Source unique : `server/src/studiounavailable.ts`. Test : `studio-phone` (iPhone 13 émulé et bureau) et `studio-motion`.
 
 ## Raccordements faits le 14 décembre 2026
 
