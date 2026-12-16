@@ -13,7 +13,7 @@ import type { UserRecord } from "./store.js";
 import { newId } from "./store.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { workflowCredentials, WorkflowCredentialError } from "./workflow-credentials.js";
-import { checkRunnable, runWorkflow, workflowRuns } from "./workflow-runner.js";
+import { checkRunnableFor, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
 
 type E = { Variables: { user: UserRecord } };
@@ -46,7 +46,7 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
       if (!item) throw new WorkflowStorageError(404, "Workflow introuvable.");
       if (body.expectedRevision !== undefined && body.expectedRevision !== item.revision)
         throw new WorkflowStorageError(409, "Le workflow a changé depuis ton dernier enregistrement : recharge-le avant de l'exécuter.");
-      try { checkRunnable(item.draft); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
+      try { checkRunnableFor(item.draft, ownerId); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
       if (running.has(ownerId)) return c.json({ error: "Une exécution est déjà en cours : attends qu'elle se termine." }, 409);
       running.add(ownerId);
       try {

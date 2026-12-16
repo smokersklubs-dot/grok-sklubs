@@ -21,7 +21,8 @@ import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
 import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
 import { boundedJson, evaluateWorkflowData, type Json } from "./workflow-data.js";
-import { runHttpBlock, type HttpAttempt } from "./workflow-http.js";
+import { fillJson, runHttpBlock, type HttpAttempt } from "./workflow-http.js";
+import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -32,8 +33,8 @@ q.run("CREATE INDEX IF NOT EXISTS workflow_runs_draft ON workflow_runs(owner_id,
 
 export const RUN_SOURCES = ["manual", "schedule", "webhook", "event"] as const;
 export type RunSource = (typeof RUN_SOURCES)[number];
-export const RUN_LIMITS = { nodes: 50, http: 20, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
-export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean }
+export const RUN_LIMITS = { nodes: 50, http: 20, reads: MAX_READS, ms: 5 * 60_000, bytes: 512_000, keep: 50 };
+export interface RunStep { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped"; startedAt: number; ms: number; attempts?: HttpAttempt[]; output?: string; error?: string; uncertain?: boolean; read?: boolean }
 export interface WorkflowRun { id: string; draftId: string; revision: number; source: RunSource; status: "running" | "ok" | "error"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null }
 
 const PREVIEW = 4000;
@@ -48,6 +49,7 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
   if (draft.nodes.length > RUN_LIMITS.nodes) fail(`Un workflow exécuté directement compte ${RUN_LIMITS.nodes} blocs au plus.`);
   const routes = new Map<string, { yes: string; no: string }>();
   let http = 0;
+  let reads = 0;
   for (const n of draft.nodes) {
     if (n.kind === "agent" || n.kind === "approval") fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
     if (n.kind === "condition") {
@@ -64,11 +66,24 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
       const op = n.config?.operation as Record<string, unknown> | undefined;
       if (!op || typeof op !== "object" || Array.isArray(op)) fail(`Le bloc « ${n.label} » n'a pas d'opération : choisis un traitement ou un appel à un service.`);
       if (op!.kind === "http") http++;
+      else if (op!.kind === "connector_read") { reads++; try { parseConnectorReadOp(op); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message}`); } }
       else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
     }
   }
+  if (reads > RUN_LIMITS.reads) fail(`Au plus ${RUN_LIMITS.reads} lectures de connecteur par workflow.`);
   if (http > RUN_LIMITS.http) fail(`Au plus ${RUN_LIMITS.http} appels à un service par workflow.`);
   return { order: v.order, routes };
+}
+
+/** checkRunnable plus the contract check of every pinned connector read (no network call, no effect). */
+export function checkRunnableFor(draft: WorkflowDraft, ownerId: string) {
+  const plan = checkRunnable(draft);
+  for (const n of draft.nodes) {
+    const op = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
+    if (op?.kind !== "connector_read") continue;
+    try { preflightConnectorRead(ownerId, parseConnectorReadOp(op)); } catch (e) { fail(`Le bloc « ${n.label} » : ${(e as Error).message.replace(/^Lecture de connecteur : /, "")}`); }
+  }
+  return plan;
 }
 
 function preview(value: Json, secrets: string[]): string {
@@ -84,7 +99,7 @@ export interface RunOptions { source: RunSource; input?: unknown; revision: numb
 /** Runs the graph now and returns the finished run (also stored). Never throws for a block failure: the run says it. */
 export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: RunOptions): Promise<WorkflowRun> {
   assertWorkflowOwner(draft, ownerId);
-  const { order, routes } = checkRunnable(draft);
+  const { order, routes } = checkRunnableFor(draft, ownerId);
   const id = newId("wrun");
   const startedAt = now();
   q.run("INSERT INTO workflow_runs (id, owner_id, draft_id, revision, source, status, started_at, routine_run_id) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)",
@@ -162,6 +177,12 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
       if (out.uncertain) step.uncertain = true;
       if (out.failed) fail(out.failed);
       return out.output;
+    }
+    if (op.kind === "connector_read") {
+      const read = parseConnectorReadOp(op);
+      const out = await runConnectorRead(ownerId, read, fillJson(read.input, single()) as Record<string, Json>, node.label, signal);
+      step.read = true;
+      return out;
     }
     if (op.kind === "merge" && inputs.length > 1) return evaluateWorkflowData(inputs, op);
     return evaluateWorkflowData(single(), op);

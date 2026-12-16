@@ -1,6 +1,6 @@
 import { q } from "./db.js";
 import { evaluateRoutineGraph,pinRoutineGraph,resolveRoutineGraph,runPinnedRoutineGraph,type RoutineDraftSnapshot } from "./workflow-routine-data.js";
-import { checkRunnable,runWorkflow,type RunSource } from "./workflow-runner.js";
+import { checkRunnableFor,runWorkflow,type RunSource } from "./workflow-runner.js";
 import type { WorkflowDraft } from "./workflow-draft.js";
 import type { RoutineRecord } from "./routines.js";
 import type { BotRecord } from "./store.js";
@@ -24,7 +24,7 @@ export function pinDataRoutine(r:RoutineRecord,bot:BotRecord,target:string){
  const p=resolveRoutineGraph(bot.userId,target,lookup);
  if(replayable(p.item.draft,bot.userId))return pinRoutineGraph(bot.userId,target,lookup);
  // Graphs with « Appel à un service » blocks or a trigger source run through the workflow runner (checked, no effect).
- checkRunnable(p.item.draft);
+ checkRunnableFor(p.item.draft,bot.userId);
  return p.pinned;
 }
 /**
