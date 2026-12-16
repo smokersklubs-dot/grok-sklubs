@@ -1,6 +1,8 @@
 // Task 20 (plan V1): account export and deletion end to end, with fictional data only.
-// Two accounts are filled through the real routes; A exports, then deletes itself. The test then scans EVERY table of
-// the database for a row still pointing at A (its user id or its bots' ids) and checks that B is untouched.
+// Two accounts are filled (bots, memories, skills, vault through the routes; a routine and a message through the store);
+// A exports, then deletes itself. Then every column of every table is searched for any of A's ids (account, bots,
+// routines, skills, memories, vault items) or its e-mail address, exact or inside a text (JSON); B's rows are counted
+// before and after. Not seeded here: connectors, team folder, voice clones, design docs, workspaces.
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,25 +38,21 @@ function client(token: string) {
   };
 }
 
-/** Every (table, column) that refers to an account or a bot. */
-function ownerColumns(): { table: string; column: string; kind: "user" | "bot" }[] {
-  const out: { table: string; column: string; kind: "user" | "bot" }[] = [];
-  for (const t of q.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) {
-    for (const c of q.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t.name.replace(/'/g, "''")}')`)) {
-      // user_id, owner_id, owner, asked_user_id… / bot_id, bot, origin_bot_id, from_bot, author_bot, card_bot_id…
-      if (/^(owner|owner_id|.*user_id)$/.test(c.name) || (t.name === "users" && c.name === "id")) out.push({ table: t.name, column: c.name, kind: "user" });
-      else if (/^(bot|.*bot_id|(from|to|author|proposed_by|origin)_bot)$/.test(c.name) || (t.name === "bots" && c.name === "id")) out.push({ table: t.name, column: c.name, kind: "bot" });
-    }
-  }
-  return out;
+const tables = () => q.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name);
+const columns = (table: string) => q.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table.replace(/'/g, "''")}')`).map((c) => c.name);
+/** Every id that belongs to an account: itself, its bots, and their routines, skills, memories; its vault items. */
+function idsOf(userId: string): string[] {
+  const botIds = q.all<{ id: string }>("SELECT id FROM bots WHERE user_id = ?", userId).map((r) => r.id);
+  const childIds = (table: string) => botIds.flatMap((b) => q.all<{ id: string }>(`SELECT id FROM ${table} WHERE bot_id = ?`, b).map((r) => String(r.id)));
+  return [userId, ...botIds, ...childIds("routines"), ...childIds("skills"), ...childIds("memories"), ...q.all<{ id: string }>("SELECT id FROM vault WHERE user_id = ?", userId).map((r) => String(r.id))];
 }
-function leftovers(userId: string, botIds: string[]): string[] {
+/** Rows of any table holding one of the needles in any column, exactly or inside a longer text. */
+function leftovers(needles: string[]): string[] {
   const found: string[] = [];
-  for (const { table, column, kind } of ownerColumns()) {
-    const ids = kind === "user" ? [userId] : botIds;
-    if (!ids.length) continue;
-    const n = q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${table}" WHERE "${column}" IN (${ids.map(() => "?").join(",")})`, ...ids)!.n;
-    if (n) found.push(`${table}.${column}: ${n}`);
+  for (const t of tables()) for (const c of columns(t)) {
+    const where = needles.map(() => `(CAST("${c}" AS TEXT) = ? OR instr(CAST("${c}" AS TEXT), ?) > 0)`).join(" OR ");
+    const n = q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM "${t}" WHERE ${where}`, ...needles.flatMap((x) => [x, x]))!.n;
+    if (n) found.push(`${t}.${c}: ${n}`);
   }
   return found;
 }
@@ -80,10 +78,12 @@ test("export holds the account's own fictional data only, deletion removes every
   const callA = client(tokenA), callB = client(createSession(b.id).token);
   const botA = await fill(callA, a.id, "AAA");
   const botB = await fill(callB, b.id, "BBB");
-  const botIdsA = bots.list(a.id, true).map((x) => x.id);
-  assert.ok(botIdsA.includes(botA.id));
-  assert.ok(ownerColumns().length > 10, "the scan sees the account and bot columns");
-  assert.ok(leftovers(a.id, botIdsA).length > 0, "before deletion the scan finds A's rows (the probe works)");
+  // Long, unique values only (UUIDs, the address), so a match is never a coincidence.
+  const needlesA = [...idsOf(a.id), "alice@example.invalid"].filter((x) => x.length >= 12);
+  const needlesB = [...idsOf(b.id), "bruno@example.invalid"].filter((x) => x.length >= 12);
+  assert.ok(needlesA.length >= 6, `A's ids collected: ${needlesA.length}`);
+  assert.ok(bots.list(a.id, true).some((x) => x.id === botA.id));
+  assert.ok(leftovers(needlesA).length >= 6, "before deletion the search finds A's rows (the probe works)");
 
   // ── Export ──
   const exp = await callA("GET", "/export/data");
@@ -105,6 +105,8 @@ test("export holds the account's own fictional data only, deletion removes every
   // The export is logged after the file is built: it shows in the next export's activity.
   assert.match(JSON.stringify((await callA("GET", "/export/data")).json.activity), /Data exported/);
 
+  const before = leftovers(needlesB);
+
   // ── Deletion ──
   assert.equal((await callA("DELETE", "/account", { password: "wrong-password" })).status, 401);
   assert.equal(users.byEmail("alice@example.invalid")?.id, a.id, "a wrong password deletes nothing");
@@ -116,11 +118,13 @@ test("export holds the account's own fictional data only, deletion removes every
   assert.equal((await stale("GET", "/export/data")).status, 401, "nor the export");
   assert.ok(!(await stale("GET", "/me")).json?.user, "/me (public) no longer sees a signed-in user");
   const relogin = await api.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "alice@example.invalid", password: PASSWORD }) });
-  assert.notEqual(relogin.status, 200, "the deleted account cannot sign in");
+  assert.equal(relogin.status, 401, "the deleted account cannot sign in");
   assert.equal(users.byEmail("alice@example.invalid"), null);
-  assert.deepEqual(leftovers(a.id, botIdsA), [], "no row of any table still points at the deleted account or its bots");
+  assert.deepEqual(leftovers(needlesA), [], "no column of any table still holds an id or the address of the deleted account");
 
   // ── B is untouched ──
+  const afterB = leftovers(needlesB).filter((x) => !/^(sessions|audit)\./.test(x)); // B's own use since adds log lines
+  assert.deepEqual(afterB, before.filter((x) => !/^(sessions|audit)\./.test(x)), "the same rows of B exist before and after");
   const expB = await callB("GET", "/export/data");
   assert.equal(expB.status, 200);
   const ebB = expB.json.bots.find((x: any) => x.id === botB.id);
