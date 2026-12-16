@@ -407,7 +407,7 @@ export function StudioTimeline(p: TimelineProps) {
     </div>}
     <div className="studio-timeline-body">
     <div className="studio-timeline-scroll" ref={scroller} onScroll={phone ? scrolled : undefined}>
-      <div className="studio-timeline-grid" style={phone ? { gridTemplateColumns: `auto ${half}px ${trackPx}px ${half}px` } : undefined}>
+      <div className="studio-timeline-grid" style={phone ? { gridTemplateColumns: `${half}px ${trackPx}px ${half}px` } : undefined}>
         <div className="studio-lane-labels" ref={heads}>
           <span className="studio-ruler-label" />
           {lanes.map(lane => {
