@@ -19,7 +19,7 @@ Sources et fiabilité : le catalogue n8n vient de ma connaissance du produit, re
 | n8n | SKLUBOT | Commentaire |
 |---|---|---|
 | Manuel | ✅ | Bouton « Exécuter maintenant » |
-| Planification (intervalle, cron, fuseau) | 🟡 | Via une routine liée ; pas de sélecteur d'intervalle dans le bloc déclencheur ; il faut un agent |
+| Planification (intervalle, cron, fuseau) | 🟡 | Le panneau « Routine » du Studio crée et lie la routine (fréquence prédéfinie : 15 min / heure / jour, expression cron, fuseau) ; elle reste en pause jusqu'à activation ; il faut un agent éligible ; **correction : une version précédente de cet audit disait à tort qu'il n'y avait pas de sélecteur** |
 | Webhook (méthodes, auth, test/production, réponse) | 🟡 | Adresse de routine à jeton ; pas de choix de méthode, pas d'authentification configurable, pas de « répondre au webhook », pas d'URL de test distincte |
 | Formulaire | ❌ | |
 | Chat | ❌ | Le produit a un chat d'agent, pas un déclencheur de workflow |
@@ -145,7 +145,7 @@ Défauts connus de mon propre travail :
 | 3 | Branche d'erreur par bloc + workflow d'erreur | Un échec ne doit pas tout arrêter | M | Non |
 | 4 | Écritures natives Gmail et Slack, approuvées | Cas d'usage n°1 des utilisateurs | L | Oui : périmètre des applications |
 | 5 | Approbations permanentes bornées pour les workflows planifiés | Sinon rien d'automatique ne part | M | Oui : sécurité et dépense |
-| 6 | Déclencheur planification/webhook configurable dans le bloc | Aujourd'hui il faut passer par une routine | M | Non |
+| 6 | Déclencheur planification/webhook configurable dans le bloc | Déjà possible depuis le panneau « Routine » du Studio (cron, webhook, événement) ; reste : le faire dans le bloc déclencheur lui-même, choix de méthode et d'authentification du webhook | S | Non |
 | 7 | Attendre (délai/date) et reprise du graphe après approbation | Complète 2 et 5 | L | Non |
 | 8 | Sous-workflows | Réutilisation | L | Non |
 | 9 | Texte, date, nombres en ligne (mini-langage fermé, sans code) | Remplace la plupart des usages du nœud Code | L | Non |
