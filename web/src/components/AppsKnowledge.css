@@ -97,3 +97,15 @@
   .knowledge-search { flex-wrap: wrap; border-radius: 16px; padding-inline-start: 12px; }
   .knowledge-search .btn { flex: 1 1 100%; }
 }
+
+/* Marketplace: search, group chips, computed badges, workflow template cards. */
+.app-search { display: flex; flex-direction: column; gap: 8px; margin-block: 4px 10px; }
+.app-search .input { width: 100%; max-width: 420px; }
+.app-chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.app-search-count { font-size: 13px; color: var(--text-3); margin: 0; }
+.app-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 10px; color: #fff; font-weight: 700; font-size: 14px; letter-spacing: .02em; }
+.app-template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
+.app-template-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 12px; background: var(--surface, transparent); }
+.app-template-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; font-size: 13px; overflow-wrap: anywhere; }
+.app-template-done { font-size: 13px; margin: 6px 0; }
+@media (max-width: 480px) { .app-template-grid { grid-template-columns: 1fr; } .app-template-card { flex-wrap: wrap; } }

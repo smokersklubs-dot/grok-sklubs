@@ -58,7 +58,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,agentNames,reference,
    if(r.routine.enabled||r.automation.mode!=="workflow"||!r.automation.target.startsWith(reference+"@"))throw Error(t("workflow.routine.createUnconfirmed"));
    setItems(prev=>[...prev.filter(x=>x.id!==r.routine.id),r.routine]);setId(r.routine.id);
    if(r.hookUrl)setHookUrl(r.hookUrl);
-   setNotice(t(start==="webhook"?"workflow.routine.createdWebhook":start==="event"?"workflow.routine.createdEvent":"workflow.routine.createdCron"));
+   setNotice(t(start==="webhook"?"workflow.routine.createdWebhook":start==="event"?"workflow.routine.createdEvent":"workflow.routine.createdCron")+(start==="webhook"?" "+t("workflow.routine.webhookSecurity"):""));
   }catch(e){setError(errText(e));}finally{setBusy(false);}
  }
  async function toggle(enabled:boolean){
