@@ -4,8 +4,8 @@
 //   node web/scripts/shots-xfield.mjs compare <out-dir>   each page at 1586×992 (the size of the owner's mockups), light
 //                                                         theme, French; web/scripts/xfield-compare.py then builds the
 //                                                         side-by-side, the 50 % overlay and the diff score.
-//   node web/scripts/shots-xfield.mjs pages <out-dir>     each page at 1440 light, 1440 dark and 390 light, plus the
-//                                                         production studios as main draws them (no X-Field skin).
+//   node web/scripts/shots-xfield.mjs pages <out-dir>     each page at 1440 light, 1440 dark and 390 light. The production
+//                                                         studios are main's and are not drawn by the gallery's fake API.
 //
 // Starts its own Vite dev server; needs Playwright's Chromium. Motion is reduced so the pictures are stable.
 import { createServer } from "vite";
@@ -27,12 +27,6 @@ export const PAGES = [
   { name: "applications", q: "view=apps", wait: ".app-card" },
   { name: "connaissances", q: "view=knowledge", wait: ".readers-table" },
   { name: "atelier", q: "view=creations&creation=demo_cre_site", wait: ".atelier" },
-];
-const STUDIOS = [
-  { name: "automatisations", q: "view=workflow", wait: ".main" },
-  { name: "social", q: "view=social", wait: ".main" },
-  { name: "design", q: "view=design", wait: ".main" },
-  { name: "developer", q: "view=developer", wait: ".main" },
 ];
 
 const server = await createServer({ root: ROOT, configFile: join(ROOT, "vite.config.ts"), logLevel: "error", server: { port: 0, strictPort: false, hmr: false } });
@@ -64,7 +58,7 @@ try {
   };
   if (MODE === "compare") await run(1586, 992, "light", null, PAGES, "", 1);
   else {
-    const all = [...PAGES, ...STUDIOS];
+    const all = PAGES;
     await run(1440, 900, "light", null, all, "-1440-light", 1);
     await run(1440, 900, "dark", null, all, "-1440-dark", 1);
     await run(390, 844, "light", null, all, "-390-light", 2);
