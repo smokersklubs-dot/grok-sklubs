@@ -137,3 +137,18 @@ Demande du propriétaire : « ajoute l'historique pour les courbes ».
   typecheck 0 erreur ; palette, i18n 20/20, taille 2/2 réussis.
 - Limite : sur un compte réel, les courbes se remplissent à partir d'aujourd'hui, au fil des jours où les pages sont ouvertes.
 - `check:responsive` (après la quatrième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+
+## Cinquième passe — jours passés reconstruits à partir des dates enregistrées
+
+Demande du propriétaire : avoir des courbes dès maintenant.
+
+- Reconstruits pour les 6 jours précédents (jamais aujourd'hui, jamais avant la création du compte, jamais par-dessus une
+  valeur réellement vue) : **Créations** (nombre de créations, par date de création) et **Missions › Terminées**
+  (missions au statut « terminée », par date de fin). Mêmes listes et mêmes droits d'accès que les pages
+  (`visibleWorkDates` dans `server/src/missionroutes.ts`), fin de journée à l'heure du navigateur.
+- Marqués `rebuilt` dans la base et renvoyés comme tels par `GET /api/kpi-history`.
+- **Non reconstruits** (aucun état jour par jour n'existe) : missions en cours, décision requise, arrêtées ; créations
+  par statut ; décisions ; publications ; automatisations ; agenda. Ils se remplissent à partir d'aujourd'hui.
+- Limite assumée : une mission terminée puis rouverte n'est plus comptée « terminée » les jours passés (on ne connaît
+  que son statut actuel).
+- Tests : `server/test/kpi-history.test.ts` 5/5 ; tests serveur missions-créations et isolation 31/31.
