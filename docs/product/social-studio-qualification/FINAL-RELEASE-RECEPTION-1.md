@@ -48,6 +48,12 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   propre (npm ci, build, prune, rendu hors ligne, fichiers copiés, démarrage + `/api/health`) passent ; le build Docker
   complet n'a pas pu être reproduit ici. Hypothèses non vérifiées : limite de téléchargement d'image, mémoire/disque du
   build, ou contrôle de santé. La branche de l'application a été remise sur `main`. Aucune preuve de préproduction à ce jour.
+- Cause établie ensuite (lecture seule des journaux Coolify par une session sur le PC du propriétaire) : les deux échecs
+  venaient de « Docker Compose file not found at: /docker-compose.preprod.yml ». Ce fichier existait sur `main` mais pas sur la
+  branche du candidat (`a1c67da`). Correctif : `main` rapportée dans la branche (fusion `fe2aaff`, sans conflit ; rien n'est
+  fusionné dans `main`). Le déploiement de `sklubot-preprod` sur `fe2aaff` a ensuite **réussi** (statut Coolify `finished`,
+  application `running:healthy`). Non vérifié : le health HTTP depuis l'extérieur (la route Cloudflare n'existe pas encore),
+  la réception Social Studio, les connexions OAuth et la sauvegarde/restauration de cette préproduction.
 
 ## Phase 03 — 18 maquettes
 - Outils étendus : `scripts/pixel_close.py --manifest …` (taille et SHA par référence, mêmes règles strictes : ni resize ni
