@@ -1,0 +1,68 @@
+# Sklubot server + web app in one image. The bots' Linux computers are separate containers that this
+# server starts through the host's Docker engine (see docker-compose.coolify.yml).
+ARG NODE_IMAGE=node:22-bookworm-slim
+ARG DOCKER_CLI_IMAGE=docker:28-cli
+FROM ${DOCKER_CLI_IMAGE} AS dockercli
+FROM ${NODE_IMAGE} AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci
+COPY tsconfig.base.json ./
+COPY server server
+COPY web web
+COPY mobile/shared mobile/shared
+# Disposable Docker acceptance of unchanged PR tests. No host, model or external network access.
+RUN --network=none --mount=type=tmpfs,target=/tmp cd /app/server && \
+    env -i PATH="$PATH" HOME=/tmp node --import tsx --test --test-reporter=tap --test-timeout=120000 \
+      test/computer-share.test.ts test/relay.test.ts test/voice-stop.test.ts test/wave6-voice.test.ts > /tmp/voice254.tap 2>&1 || \
+    { grep -E '^not ok |^# (tests|pass|fail|skipped|cancelled) ' /tmp/voice254.tap || true; exit 1; }; \
+    grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' /tmp/voice254.tap > /app/relay-validation.txt && \
+    grep -qx '# pass 53' /app/relay-validation.txt && grep -qx '# tests 53' /app/relay-validation.txt && \
+    grep -qx '# skipped 0' /app/relay-validation.txt && grep -qx '# fail 0' /app/relay-validation.txt && cat /app/relay-validation.txt
+RUN npm run build && npm prune --omit=dev
+# Assemble the offline renderer while every shared TS dependency is available.
+RUN node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import { writeFileSync } from 'node:fs'; writeFileSync('server/dist/studio-canvas.mjs', studioCanvasSource(), {flag:'wx'})"
+# Which build this is (server/src/buildinfo.ts → GET /api/health, the doctor, `npm run release:check`). Declared after
+# the build so a new commit only re-runs this one small step. SOURCE_COMMIT is Coolify's predefined variable for the
+# deployed Git commit, passed as a build argument once « Advanced > Build > Source commit availability » is « Available
+# during build » (https://coolify.io/docs/knowledge-base/environment-variables). By hand or in CI:
+#   docker build --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) -f Dockerfile.production .
+# Missing: "unknown". SKLUBOT_BUILT_AT (ISO date) is optional: the date of this step otherwise.
+ARG SOURCE_COMMIT=unknown
+ARG SKLUBOT_BUILT_AT=
+RUN node -e 'const c=process.env.SOURCE_COMMIT||"unknown",b=process.env.SKLUBOT_BUILT_AT||new Date().toISOString();require("fs").writeFileSync("build-info.json",JSON.stringify({commit:/^[0-9a-f]{7,40}$/i.test(c)?c:"unknown",builtAt:b})+"\n")'
+
+FROM ${NODE_IMAGE}
+# The Docker command-line client only: the engine is the host's, reached through its socket.
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+RUN apt-get update && apt-get install -y --no-install-recommends curl tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production DATA_DIR=/data PORT=3000
+# Free models called directly on Kilo, OpenRouter and Gemini (server/src/freellmapi.ts). 0 turns them off.
+ENV FREELLMAPI_ENABLED=1
+COPY --from=build /app/node_modules node_modules
+COPY --from=build /app/package.json /app/build-info.json ./
+COPY --from=build /app/server/package.json server/
+COPY --from=build /app/server/dist server/dist
+# The built-in team templates (server/src/teamfile.ts) are read from server/templates, next to dist.
+COPY --from=build /app/server/templates server/templates
+# S3: the JavaScript libraries Sklubot serves to pages itself, instead of a CDN (server/src/runtimelibs.ts, manifest.json).
+COPY --from=build /app/server/runtime server/runtime
+COPY docker/desktop/install-craft.sh docker/desktop/install-craft.sh
+# L48: the seccomp profile the bots' computers are created with (Chromium's own sandbox), read by the server and by
+# its Docker proxy, which lets only this exact profile through (server/src/browsersandbox.ts, dockerproxy.ts).
+COPY docker/desktop/seccomp-chromium.json docker/desktop/seccomp-chromium.json
+# The bundled skills library (server/src/skillslibrary.ts), with each skill's LICENSE.txt and NOTICE.
+COPY --from=build /app/server/skills-library server/skills-library
+# Require a loadable renderer in the final image, without access to the build tree.
+RUN --network=none node --input-type=module -e "import { studioCanvasSource } from './server/dist/studiocanvassource.js'; import assert from 'node:assert/strict'; const m = await import('data:text/javascript;base64,' + Buffer.from(studioCanvasSource()).toString('base64')); assert.equal(typeof m.drawFrame, 'function'); assert.equal(typeof m.validStory, 'function')"
+COPY --from=build /app/web/dist web/dist
+# L161 docs_read (server/src/agent/caretools.ts): the bots read Sklubot's own pages, the Markdown files at the top of docs/.
+COPY docs/*.md docs/AMETHYST-LICENSE.txt docs/
+EXPOSE 3000
+COPY --from=build /app/relay-validation.txt /app/relay-validation.txt
+COPY preprod-test-254.mjs /app/preprod-test-254.mjs
+# Never forward Coolify or host credentials to the disposable test process.
+ENTRYPOINT ["/usr/bin/env","-i","PATH=/usr/local/bin:/usr/bin:/bin","HOME=/tmp","NODE_ENV=production","DATA_DIR=/data","DB_PATH=/data/sklubot.db","PORT=3000","SKLUBOT_RELAY_IMAGE_CHECK=1","SKLUBOT_FAST_VOICE_STT=1","SKLUBOT_FAST_COMPUTER_OBSERVATION=1","SKLUBOT_LIVE_TEXT=1","node","/app/preprod-test-254.mjs","023bf8fc29f8bf506efca350bf37f44da0f93fa9"]

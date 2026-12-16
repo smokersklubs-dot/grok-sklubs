@@ -1,62 +1,24 @@
-# Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
-# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
-# inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
-# pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
-# La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
+# Temporary private acceptance build for PR #254. No persistent or host storage.
+# This manifest is restricted to the existing manual preproduction resource.
 services:
   sklubot:
     build:
       context: .
-      dockerfile: Dockerfile.production
+      dockerfile: Dockerfile.preprod254
       args:
-        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
-    restart: unless-stopped
-    mem_limit: 1g
-    environment:
-      PORT: "3000"
-      PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
-      SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
-      DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
-      # Facultatif : lecture des animations originales du coffre privé, uniquement par le serveur.
-      COMPANIONS_R2_BUCKET: "${COMPANIONS_R2_BUCKET:-sklubot-assets}"
-      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
-      CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
-      TRUST_PROXY: "1"
-      OPEN_SIGNUP: "0"
-      ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS}"
-      # Code demandé à la création du premier compte (à lire dans Coolify, jamais dans Git).
-      SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
-      EMAIL_VERIFICATION: "0"
-      HOSTED_MODE: "0"
-      MAX_DESKTOPS: "0"
-      VOICE_LOCAL: "0"
-      VOICE_KOKORO: "0"
-      SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
-      SKLUBOT_FAST_COMPUTER_OBSERVATION: "${SKLUBOT_FAST_COMPUTER_OBSERVATION:-0}"
-      SKLUBOT_LIVE_TEXT: "${SKLUBOT_LIVE_TEXT:-0}"
-      SKLUBOT_RELAY_VISION_MODEL: "${SKLUBOT_RELAY_VISION_MODEL:-}"
-      SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
-    volumes:
-      - sklubot_preprod_data:/data
+        SOURCE_COMMIT: "023bf8fc29f8bf506efca350bf37f44da0f93fa9"
+    restart: "no"
     read_only: true
+    mem_limit: 1g
+    cpus: "1.5"
     tmpfs:
-      - /tmp
-    cap_drop:
-      - ALL
-    security_opt:
-      - "no-new-privileges:true"
-    # Seulement sur la machine (127.0.0.1) : l'accès public passe par une route du tunnel Cloudflare existant
-    # (sklubot-preprod.sklubs.fr → ce conteneur, port 3000), à ajouter dans le tableau de bord Cloudflare.
-    ports:
-      - "127.0.0.1:13090:3000"
+      - /tmp:rw,nosuid,nodev,size=256m,mode=1777
+      - /data:rw,nosuid,nodev,size=3g,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 60s
-
-
-volumes:
-  sklubot_preprod_data:
-    name: sklubot_preprod_data
+      test: ["CMD-SHELL", "test -e /tmp/validated-254 && curl --noproxy '*' -fsS http://127.0.0.1:3000/api/health >/dev/null"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 45s
