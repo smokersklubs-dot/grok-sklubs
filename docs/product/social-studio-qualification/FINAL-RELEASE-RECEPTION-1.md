@@ -54,6 +54,12 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   fusionné dans `main`). Le déploiement de `sklubot-preprod` sur `fe2aaff` a ensuite **réussi** (statut Coolify `finished`,
   application `running:healthy`). Non vérifié : le health HTTP depuis l'extérieur (la route Cloudflare n'existe pas encore),
   la réception Social Studio, les connexions OAuth et la sauvegarde/restauration de cette préproduction.
+- Route publique créée par le propriétaire (tunnel Cloudflare « sklubot », commit `95d7d769` : la préproduction rejoint
+  le réseau `sklubot_net` sous le nom `sklubot-preprod`, jamais `sklubot`). Après fusion de `main` et redéploiement sur
+  `d00732a` (statut Coolify `finished`, `running:healthy`), `GET https://sklubot-preprod.sklubs.fr/api/health` répond
+  `ok` (version 0.1.0) après un court 502 de démarrage. Le champ `commit` vaut `unknown` : la variable `SOURCE_COMMIT`
+  n'est pas transmise au build (réglage Coolify « Source commit availability » à vérifier). Compte synthétique, réception
+  Social Studio, OAuth, appareils et sauvegarde/restauration de la préproduction : toujours non faits.
 
 ## Phase 03 — 18 maquettes
 - Outils étendus : `scripts/pixel_close.py --manifest …` (taille et SHA par référence, mêmes règles strictes : ni resize ni
