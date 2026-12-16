@@ -304,8 +304,6 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
   border: 1px dashed currentColor; border-radius: 8px; background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: .8rem; white-space: nowrap; }
 
 /* A capability the studio does not have: plain text with its reason, never a button. */
-.studio-unavailable { margin: 6px 0 0; padding: 6px 10px; border-left: 3px solid rgba(255,255,255,.28); font-size: .74rem; line-height: 1.35; opacity: .8; }
-.studio-unavailable strong { font-weight: 600; }
 .studio-offline { margin: 0; padding: 6px 12px; border-left: 3px solid #e0a63a; background: rgba(224,166,58,.12); font-size: .78rem; line-height: 1.35; }
 
 /* S31: at the finger, a clip bar is at least 44 px high. Tablet: the lane is taller (lane minus the .2rem above and

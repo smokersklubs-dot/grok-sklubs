@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { StudioUnavailable } from "./StudioUnavailable";
 import { t as tr } from "../i18n";
 import { api, apiUpload, errText } from "../api";
 import { MAX_UPLOAD_BYTES, useStore } from "../store";
@@ -188,7 +187,6 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
               <option value="vertical">{tr("studio.format.vertical")}</option>
               <option value="square">{tr("studio.format.square")}</option>
             </select>
-            <StudioUnavailable id="ratio-4-5" />
           </label>
         </div>
         {!usingRush && <label>
