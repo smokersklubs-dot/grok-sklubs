@@ -64,3 +64,10 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 - La route d'approbation attend la fin du reste de l'exécution (jusqu'à 5 minutes).
 - Les sorties d'étapes ne sont gardées qu'en aperçu (~4 Ko) : l'aperçu en direct l'indique mais ne remplace pas une exécution.
 - Aucune des preuves ci-dessus n'a utilisé de vrai service ni de vrai modèle.
+
+## F. Suite complète du serveur (constat du 16/12, environnement du conteneur)
+
+- 3505 tests : 3425 réussis, 28 en échec, 52 ignorés.
+- Les 28 échecs tiennent à 11 fichiers. Ils ont été rejoués sur `main` (copie propre) : **desk, elements, team-disk, browser-frames, browser-tabs, browser-text, bench-computer-browser-lab, artifact-sandbox-browser, artifacts-p0 échouent à l'identique**. Cause relevée : Docker et le navigateur du bureau ne sont pas disponibles dans ce conteneur (`COMPUTER=linux was requested but Docker is not installed`).
+- Les fichiers `privatebot-roundtable`, `provider-presets`, `public-signup-off` ont échoué dans la suite complète mais passent isolément ; la suite a été lancée pendant que je modifiais les sources, donc ce résultat n'est pas fiable. Une relance complète sans modification reste à faire.
+- Aucun échec n'est propre à cette branche. Ces tests (navigateur, Docker) restent **non qualifiés** : ils demandent un environnement qui les exécute.
