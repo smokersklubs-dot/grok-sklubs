@@ -94,17 +94,19 @@ export function fillTemplate(template: string, item: FeedItem, signature = ""): 
 // ── Storage and the reader ────────────────────────────────────────────────────────────────────────────────────────────
 export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: DraftMaker; accountIds: (ownerId: string) => string[]; clock?: () => number }) {
   const clock = deps.clock ?? Date.now;
+  // Own tables, created here like other module tables (workflow_runs…). Not prefixed social_: that prefix is reserved for
+  // the V46 publishing schema, which the migration lineage guard compares exactly (migrations/046-unified-social-schema.ts).
   db.exec(`
-    CREATE TABLE IF NOT EXISTS social_signatures (
-      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, is_default INTEGER NOT NULL DEFAULT 0,
+    CREATE TABLE IF NOT EXISTS post_signatures (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, text TEXT NOT NULL, is_default INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
-    CREATE INDEX IF NOT EXISTS social_signatures_owner ON social_signatures(owner_id);
-    CREATE TABLE IF NOT EXISTS social_feeds (
-      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, accounts TEXT NOT NULL DEFAULT '[]',
+    CREATE INDEX IF NOT EXISTS post_signatures_owner ON post_signatures(owner_id);
+    CREATE TABLE IF NOT EXISTS rss_feeds (
+      id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, url TEXT NOT NULL, accounts TEXT NOT NULL DEFAULT '[]',
       template TEXT NOT NULL, signature_id TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_checked_at INTEGER, last_error TEXT,
       drafts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, UNIQUE(owner_id, url));
-    CREATE TABLE IF NOT EXISTS social_feed_seen (
-      feed_id TEXT NOT NULL REFERENCES social_feeds(id) ON DELETE CASCADE, item_key TEXT NOT NULL, seen_at INTEGER NOT NULL,
+    CREATE TABLE IF NOT EXISTS rss_feed_seen (
+      feed_id TEXT NOT NULL REFERENCES rss_feeds(id) ON DELETE CASCADE, item_key TEXT NOT NULL, seen_at INTEGER NOT NULL,
       PRIMARY KEY(feed_id, item_key));`);
   const all = <T>(sql: string, ...p: (string | number | null)[]) => db.prepare(sql).all(...p) as T[];
   const get = <T>(sql: string, ...p: (string | number | null)[]) => db.prepare(sql).get(...p) as T | undefined;
@@ -117,30 +119,30 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
   const id = (v: string) => { if (!ID.test(v)) throw new SocialError(404, "Not found."); return v; };
 
   const signatures = {
-    list: (ownerId: string) => all<SigRow>("SELECT * FROM social_signatures WHERE owner_id = ? ORDER BY is_default DESC, name", ownerId).map(sig),
-    one(ownerId: string, sid: string) { const r = get<SigRow>("SELECT * FROM social_signatures WHERE owner_id = ? AND id = ?", ownerId, id(sid)); if (!r) throw new SocialError(404, "Signature not found."); return sig(r); },
+    list: (ownerId: string) => all<SigRow>("SELECT * FROM post_signatures WHERE owner_id = ? ORDER BY is_default DESC, name", ownerId).map(sig),
+    one(ownerId: string, sid: string) { const r = get<SigRow>("SELECT * FROM post_signatures WHERE owner_id = ? AND id = ?", ownerId, id(sid)); if (!r) throw new SocialError(404, "Signature not found."); return sig(r); },
     save(ownerId: string, input: Record<string, unknown>, sid?: string) {
+      if (sid) signatures.one(ownerId, sid); // someone else's id is a 404 before anything about the content
       const name = text(input.name, 80, "The name", true), body = text(input.text, 2000, "The signature", true);
       const isDefault = input.isDefault === true;
       const t = clock();
       if (sid) {
-        signatures.one(ownerId, sid);
-        run("UPDATE social_signatures SET name = ?, text = ?, updated_at = ? WHERE owner_id = ? AND id = ?", name, body, t, ownerId, sid);
+        run("UPDATE post_signatures SET name = ?, text = ?, updated_at = ? WHERE owner_id = ? AND id = ?", name, body, t, ownerId, sid);
       } else {
-        if ((get<{ n: number }>("SELECT COUNT(*) AS n FROM social_signatures WHERE owner_id = ?", ownerId)?.n ?? 0) >= MAX_SIGNATURES) throw new SocialError(409, `${MAX_SIGNATURES} signatures at most.`, "limit");
+        if ((get<{ n: number }>("SELECT COUNT(*) AS n FROM post_signatures WHERE owner_id = ?", ownerId)?.n ?? 0) >= MAX_SIGNATURES) throw new SocialError(409, `${MAX_SIGNATURES} signatures at most.`, "limit");
         sid = "sg_" + randomUUID().replace(/-/g, "").slice(0, 20);
-        run("INSERT INTO social_signatures (id, owner_id, name, text, is_default, created_at, updated_at) VALUES (?,?,?,?,0,?,?)", sid, ownerId, name, body, t, t);
+        run("INSERT INTO post_signatures (id, owner_id, name, text, is_default, created_at, updated_at) VALUES (?,?,?,?,0,?,?)", sid, ownerId, name, body, t, t);
       }
       if (input.isDefault !== undefined) {
-        if (isDefault) run("UPDATE social_signatures SET is_default = 0 WHERE owner_id = ?", ownerId);
-        run("UPDATE social_signatures SET is_default = ? WHERE owner_id = ? AND id = ?", isDefault ? 1 : 0, ownerId, sid);
+        if (isDefault) run("UPDATE post_signatures SET is_default = 0 WHERE owner_id = ?", ownerId);
+        run("UPDATE post_signatures SET is_default = ? WHERE owner_id = ? AND id = ?", isDefault ? 1 : 0, ownerId, sid);
       }
       return signatures.one(ownerId, sid);
     },
     remove(ownerId: string, sid: string) {
       signatures.one(ownerId, sid);
-      run("UPDATE social_feeds SET signature_id = NULL WHERE owner_id = ? AND signature_id = ?", ownerId, sid);
-      run("DELETE FROM social_signatures WHERE owner_id = ? AND id = ?", ownerId, sid);
+      run("UPDATE rss_feeds SET signature_id = NULL WHERE owner_id = ? AND signature_id = ?", ownerId, sid);
+      run("DELETE FROM post_signatures WHERE owner_id = ? AND id = ?", ownerId, sid);
     },
   };
 
@@ -160,18 +162,18 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
   };
 
   const feeds = {
-    list: (ownerId: string) => all<FeedRow>("SELECT * FROM social_feeds WHERE owner_id = ? ORDER BY created_at", ownerId).map(feed),
-    one(ownerId: string, fid: string) { const r = get<FeedRow>("SELECT * FROM social_feeds WHERE owner_id = ? AND id = ?", ownerId, id(fid)); if (!r) throw new SocialError(404, "Feed not found."); return feed(r); },
+    list: (ownerId: string) => all<FeedRow>("SELECT * FROM rss_feeds WHERE owner_id = ? ORDER BY created_at", ownerId).map(feed),
+    one(ownerId: string, fid: string) { const r = get<FeedRow>("SELECT * FROM rss_feeds WHERE owner_id = ? AND id = ?", ownerId, id(fid)); if (!r) throw new SocialError(404, "Feed not found."); return feed(r); },
     /** Adds a feed after reading it once: what it already lists is remembered, so only later articles become drafts. */
     async add(ownerId: string, input: Record<string, unknown>) {
       const url = cleanUrl(input.url);
-      if ((get<{ n: number }>("SELECT COUNT(*) AS n FROM social_feeds WHERE owner_id = ?", ownerId)?.n ?? 0) >= MAX_FEEDS) throw new SocialError(409, `${MAX_FEEDS} feeds at most.`, "limit");
-      if (get("SELECT 1 FROM social_feeds WHERE owner_id = ? AND url = ?", ownerId, url)) throw new SocialError(409, "This feed is already followed.", "duplicate");
+      if ((get<{ n: number }>("SELECT COUNT(*) AS n FROM rss_feeds WHERE owner_id = ?", ownerId)?.n ?? 0) >= MAX_FEEDS) throw new SocialError(409, `${MAX_FEEDS} feeds at most.`, "limit");
+      if (get("SELECT 1 FROM rss_feeds WHERE owner_id = ? AND url = ?", ownerId, url)) throw new SocialError(409, "This feed is already followed.", "duplicate");
       const items = await read(url);
       const signatureId = input.signatureId ? signatures.one(ownerId, String(input.signatureId)).id : null;
       const fid = "fd_" + randomUUID().replace(/-/g, "").slice(0, 20), t = clock();
       const name = text(input.name, 80, "The name") || shortName(url);
-      run("INSERT INTO social_feeds (id, owner_id, name, url, accounts, template, signature_id, enabled, last_checked_at, created_at) VALUES (?,?,?,?,?,?,?,1,?,?)",
+      run("INSERT INTO rss_feeds (id, owner_id, name, url, accounts, template, signature_id, enabled, last_checked_at, created_at) VALUES (?,?,?,?,?,?,?,1,?,?)",
         fid, ownerId, name, url, JSON.stringify(cleanAccounts(ownerId, input.accounts)), text(input.template, 2000, "The model") || DEFAULT_TEMPLATE, signatureId, t, t);
       remember(fid, items.map((i) => i.key), t);
       return { feed: feeds.one(ownerId, fid), found: items.length };
@@ -183,11 +185,11 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
       const accounts = input.accounts !== undefined ? cleanAccounts(ownerId, input.accounts) : f.accounts;
       const signatureId = input.signatureId === undefined ? f.signatureId : input.signatureId ? signatures.one(ownerId, String(input.signatureId)).id : null;
       const enabled = input.enabled === undefined ? f.enabled : input.enabled === true;
-      run("UPDATE social_feeds SET name = ?, template = ?, accounts = ?, signature_id = ?, enabled = ? WHERE owner_id = ? AND id = ?",
+      run("UPDATE rss_feeds SET name = ?, template = ?, accounts = ?, signature_id = ?, enabled = ? WHERE owner_id = ? AND id = ?",
         name, template, JSON.stringify(accounts), signatureId, enabled ? 1 : 0, ownerId, fid);
       return feeds.one(ownerId, fid);
     },
-    remove(ownerId: string, fid: string) { feeds.one(ownerId, fid); run("DELETE FROM social_feeds WHERE owner_id = ? AND id = ?", ownerId, fid); },
+    remove(ownerId: string, fid: string) { feeds.one(ownerId, fid); run("DELETE FROM rss_feeds WHERE owner_id = ? AND id = ?", ownerId, fid); },
     /** « Vérifier maintenant »: at most once a minute per feed. */
     async checkNow(ownerId: string, fid: string) {
       const f = feeds.one(ownerId, fid);
@@ -206,9 +208,9 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
     return parseFeed(r.text);
   }
   function remember(fid: string, keys: string[], t: number) {
-    for (const k of keys) run("INSERT OR IGNORE INTO social_feed_seen (feed_id, item_key, seen_at) VALUES (?,?,?)", fid, k, t);
+    for (const k of keys) run("INSERT OR IGNORE INTO rss_feed_seen (feed_id, item_key, seen_at) VALUES (?,?,?)", fid, k, t);
     // Keep the newest MAX_SEEN keys: an article that falls out of the feed and comes back much later is drafted again.
-    run(`DELETE FROM social_feed_seen WHERE feed_id = ? AND item_key NOT IN (SELECT item_key FROM social_feed_seen WHERE feed_id = ? ORDER BY seen_at DESC LIMIT ${MAX_SEEN})`, fid, fid);
+    run(`DELETE FROM rss_feed_seen WHERE feed_id = ? AND item_key NOT IN (SELECT item_key FROM rss_feed_seen WHERE feed_id = ? ORDER BY seen_at DESC LIMIT ${MAX_SEEN})`, fid, fid);
   }
   /** Reads one feed and drafts its new articles (oldest first, 5 at most; the rest wait for the next read). */
   async function check(ownerId: string, f: Feed): Promise<{ drafts: string[]; pending: number }> {
@@ -216,12 +218,12 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
     let items: FeedItem[];
     try { items = await read(f.url); }
     catch (e) {
-      run("UPDATE social_feeds SET last_checked_at = ?, last_error = ? WHERE id = ?", t, e instanceof Error ? e.message.slice(0, 300) : "error", f.id);
+      run("UPDATE rss_feeds SET last_checked_at = ?, last_error = ? WHERE id = ?", t, e instanceof Error ? e.message.slice(0, 300) : "error", f.id);
       throw e;
     }
-    const seen = new Set(all<{ item_key: string }>("SELECT item_key FROM social_feed_seen WHERE feed_id = ?", f.id).map((r) => r.item_key));
+    const seen = new Set(all<{ item_key: string }>("SELECT item_key FROM rss_feed_seen WHERE feed_id = ?", f.id).map((r) => r.item_key));
     const fresh = items.filter((i) => !seen.has(i.key)).reverse();
-    const signature = f.signatureId ? (get<{ text: string }>("SELECT text FROM social_signatures WHERE owner_id = ? AND id = ?", ownerId, f.signatureId)?.text ?? "") : "";
+    const signature = f.signatureId ? (get<{ text: string }>("SELECT text FROM post_signatures WHERE owner_id = ? AND id = ?", ownerId, f.signatureId)?.text ?? "") : "";
     const mine = new Set(deps.accountIds(ownerId));
     const drafts: string[] = [];
     for (const item of fresh.slice(0, MAX_DRAFTS_PER_READ)) {
@@ -229,12 +231,12 @@ export function createSocialFeeds(db: Db, deps: { fetch: FeedFetch; draft: Draft
       remember(f.id, [item.key], clock());
       drafts.push(post.id);
     }
-    run("UPDATE social_feeds SET last_checked_at = ?, last_error = NULL, drafts = drafts + ? WHERE id = ?", t, drafts.length, f.id);
+    run("UPDATE rss_feeds SET last_checked_at = ?, last_error = NULL, drafts = drafts + ? WHERE id = ?", t, drafts.length, f.id);
     return { drafts, pending: Math.max(0, fresh.length - drafts.length) };
   }
   /** The timer's pass: every enabled feed not read for 30 minutes, one after the other. Errors stay on the feed. */
   async function tick() {
-    const due = all<FeedRow>("SELECT * FROM social_feeds WHERE enabled = 1 AND (last_checked_at IS NULL OR last_checked_at <= ?) ORDER BY last_checked_at LIMIT 50", clock() - FEED_EVERY_MS);
+    const due = all<FeedRow>("SELECT * FROM rss_feeds WHERE enabled = 1 AND (last_checked_at IS NULL OR last_checked_at <= ?) ORDER BY last_checked_at LIMIT 50", clock() - FEED_EVERY_MS);
     for (const r of due) { try { await check(r.owner_id, feed(r)); } catch { /* kept in last_error */ } }
   }
   return { signatures, feeds, tick, check };

@@ -39,6 +39,7 @@ test("template: placeholders, signature on its own paragraph, empty lines collap
 
 function setup() {
   const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE users (id TEXT PRIMARY KEY); INSERT INTO users VALUES ('A'), ('B');");
   let body = rss([{ guid: "old1", title: "Ancien 1" }, { guid: "old2", title: "Ancien 2" }]);
   let status = 200;
   const drafts: { owner: string; input: { title: string; text: string; link?: string; accounts?: string[] } }[] = [];
