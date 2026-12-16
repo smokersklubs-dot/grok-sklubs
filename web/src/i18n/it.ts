@@ -34,7 +34,6 @@ export const it: PartialDict = {
   "xf.home.quick": "Azioni rapide",
   "xf.quick.agent": "Crea un agente",
   "xf.quick.knowledge": "Aggiungi una conoscenza",
-  "xf.quick.atelier": "Apri l’atelier",
   "xf.askedAgo": "Richiesta {time}",
   "xf.missions.lead": "Gestisci, segui e fai avanzare le missioni della tua squadra.",
   "xf.missions.weekChange": "{pct}% in una settimana",

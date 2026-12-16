@@ -32,7 +32,6 @@ export const en = {
   "xf.home.quick": "Quick actions",
   "xf.quick.agent": "Create an agent",
   "xf.quick.knowledge": "Add knowledge",
-  "xf.quick.atelier": "Open the workshop",
   "xf.askedAgo": "Asked {time}",
   "xf.missions.lead": "Manage, follow and move your team’s missions forward.",
   "xf.missions.weekChange": "{pct}% in a week",

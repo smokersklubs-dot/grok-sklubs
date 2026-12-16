@@ -163,7 +163,7 @@ export function QuickActions({ onMission, index }: { onMission: () => void; inde
     { icon: "plus", label: t("missions.new"), run: onMission, primary: true },
     { icon: "user", label: t("xf.quick.agent"), run: () => openModal({ kind: "createBot" }) },
     { icon: "layers", label: t("xf.quick.knowledge"), run: () => openSource(null) },
-    { icon: "edit", label: t("xf.quick.atelier"), run: () => setView("design") },
+    { icon: "edit", label: t("finalHome.openDesignStudio"), run: () => setView("design") },
   ];
   return (
     <XCard id="quick" icon="bolt" title={t("xf.home.quick")} index={index} className="xf-quick">

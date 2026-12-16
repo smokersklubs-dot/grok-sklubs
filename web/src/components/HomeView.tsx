@@ -29,8 +29,9 @@ import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, Incid
  * the four counts first (missions, decisions, incidents, agents in operation), then what waits for the person — the
  * decisions, each opening its exact message, and the incidents — and what the agents finished lately; beside them the
  * team's live mascots, its capacity and the quick actions; then the missions in progress and the recent créations.
- * Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts) and the missions
- * list; nothing is shown that the server did not say.
+ * Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts), the open
+ * missions and the latest créations; on opening, the only write is the indicator history (useKpiHistory → POST
+ * /kpi-history). Nothing is shown that the server did not say.
  */
 const MISSION_ICON: Record<string, IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
 const TEAM_SHOWN = 8;
