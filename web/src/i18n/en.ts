@@ -9560,6 +9560,8 @@ export const en = {
   "studio.imagesClips": "Images and clips",
   "studio.preparing": "Preparing…",
   "studio.openTimeline": "Open timeline",
+  "studio.needTitle": "Give your video a name to continue.",
+  "studio.phone.splitHint": "Move the playhead onto the clip to cut it.",
   "webws.back": "Back",
   "webws.forward": "Forward",
   "webws.addressSearch": "Address or search",

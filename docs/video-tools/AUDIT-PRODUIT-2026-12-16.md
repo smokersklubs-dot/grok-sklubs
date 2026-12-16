@@ -51,8 +51,8 @@ Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non rev
 | --- | --- | --- |
 | 1 | Corrigé (PR #298) | Premier écran sans modèle : bandeau neutre « No model connected ». |
 | 2 | Corrigé avec le 1 | Le bandeau n'est plus rouge ; la carte du projet reste lisible (non remesuré pixel par pixel). |
-| 3 | Corrigé | Le « 4:5 Unavailable » a disparu avec la refonte. « Open timeline » grisé reste sans texte : le propriétaire a demandé de retirer les textes d’aide. |
-| 4 | Non corrigé (décision) | « Découper » grisé reste muet, par choix : pas de texte d’aide. |
+| 3 | Corrigé | Le « 4:5 Unavailable » a disparu avec la refonte. « Open timeline » grisé explique au toucher : « Donne un nom à ta vidéo pour continuer » (aucun texte permanent). |
+| 4 | Corrigé | « Découper » grisé reste touchable et affiche 3 s : « Place la tête de lecture sur le plan pour le couper ». |
 | 5 | Partiel | « Sharing and data » est le bouton de partage, rangé dans la ligne Versions / Télécharger. « Save a quick copy » reste sans texte ajouté. |
 | 6 | Corrigé | Fondu au bord droit de la barre quand d'autres boutons sont cachés. |
 | 7 | Amélioré | En-tête du panneau réduit à une ligne : l'aperçu gagne environ 44 px (zone de 241 à 259 px de haut). Il reste modeste : l'en-tête de l'éditeur et la zone de saisie du chat occupent encore la place. |
