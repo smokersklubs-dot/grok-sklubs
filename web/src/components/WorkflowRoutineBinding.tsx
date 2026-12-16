@@ -56,7 +56,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,agentNames,reference,
    if(r.routine.enabled||r.automation.mode!=="workflow"||!r.automation.target.startsWith(reference+"@"))throw Error("Création non confirmée.");
    setItems(prev=>[...prev.filter(x=>x.id!==r.routine.id),r.routine]);setId(r.routine.id);
    if(r.hookUrl)setHookUrl(r.hookUrl);
-   setNotice(start==="webhook"?"Routine créée en pause avec son adresse web. Active-la, puis envoie tes données en POST JSON à cette adresse.":start==="event"?"Routine créée en pause, reliée à l’événement. Active-la pour qu’elle se déclenche.":"Routine créée en pause. Active-la uniquement après vérification.");
+   setNotice(start==="webhook"?"Routine créée en pause avec son adresse web. Active-la, puis envoie tes données en POST JSON à cette adresse. Pour la protéger (signature HMAC, doublons, plafond d’appels), ouvre les réglages de la routine dans la page de l’agent.":start==="event"?"Routine créée en pause, reliée à l’événement. Active-la pour qu’elle se déclenche.":"Routine créée en pause. Active-la uniquement après vérification.");
   }catch(e){setError(errText(e));}finally{setBusy(false);}
  }
  async function toggle(enabled:boolean){
