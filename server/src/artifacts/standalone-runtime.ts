@@ -136,7 +136,11 @@ Object.defineProperty(window,"sklubot",{value:Object.freeze({
  records:function(collection,scope){return records(collection,scope)},
  exportData:exportData,importData:importData,
  ask:function(){return fail("unavailable")},
- connect:function(){return fail("unavailable")}
+ connect:function(){return fail("unavailable")},
+ notify:function(){return fail("unavailable")},
+ copy:function(){return fail("unavailable")},
+ saveFile:function(){return fail("unavailable")},
+ openFile:function(){return fail("unavailable")}
 })});
 })`;
 

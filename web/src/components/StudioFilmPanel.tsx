@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { t as tr } from "../i18n";
 import { duration, type Story } from "../lib/studioStory";
 import { studioLooks } from "../../../server/src/studiopresets";
@@ -14,13 +15,14 @@ import { StudioQualityCheck } from "./StudioQualityCheck";
 import { StudioCutaways } from "./StudioCutaways";
 import { StudioPacing } from "./StudioPacing";
 import { StudioMultiExport } from "./StudioMultiExport";
-import { StudioUnavailable } from "./StudioUnavailable";
 import type { PlayerControl } from "./StudioPlayback";
 
 const formats = ["vertical", "square", "wide"] as const;
 
 /** Settings of the whole film: format, colour look, music, sound, the « Généré par IA » mention and the credits. */
-export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile, player, time, onSeek, exportTo, scoreProject }: {
+export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, onChange, onMusicFile, player, time, onSeek, exportTo, scoreProject, part = "all" }: {
+  /** « music »: the soundtrack only (Audio › Musique); « look »: the film's look only (Couleur); « settings »: the rest. */
+  part?: "all" | "music" | "look" | "settings";
   bot: string; story: Story; fr: boolean; editable: boolean; busy: boolean; solo: string;
   /** The saved project, for « Toutes les plateformes » (MP4 exports on the bot's desktop). */
   scoreProject?: ScoreProject;
@@ -39,7 +41,16 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
   };
   const total = duration(story);
   const speakers = Array.from(new Set(story.scenes.flatMap(c => c.speech ? [c.speech.speaker] : [])));
+  const all = part === "all", music = all || part === "music", settings = all || part === "settings";
+  if (part === "look") return <div className="studio-panel studio-film-panel">
+    {editable && <fieldset className="studio-panel-group" disabled={busy}>
+      <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
+        labelOf={id => tr(`studio.preset.look.${id}`)}
+        onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />
+    </fieldset>}
+  </div>;
   return <div className="studio-panel studio-film-panel">
+    {settings && <>
     <StudioExportPreset story={story} editable={editable && !busy} onChange={onChange} onCover={cover} />
     {exportTo && <StudioMultiExport key={exportTo.name + "/" + exportTo.version} bot={bot} {...exportTo} story={story} player={player} time={time} />}
     {editable && <fieldset className="studio-panel-group" disabled={busy}>
@@ -49,14 +60,16 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
           const { platform, ...rest } = story;
           onChange(platform && platformSpecs[platform].aspect !== aspect ? { ...rest, aspect } : { ...story, aspect });
         }} />
-      <StudioUnavailable id="ratio-4-5" />
-      <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
+      
+      {all && <StudioPresetPicker group="look" label={tr("studio.preset.look")} value={story.look ?? "neutral"} options={studioLooks}
         labelOf={id => tr(`studio.preset.look.${id}`)}
-        onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />
+        onChange={look => { const { look: _old, ...rest } = story; onChange(look && look !== "neutral" ? { ...rest, look } : rest); }} />}
     </fieldset>}
-    <fieldset className="studio-panel-group" disabled={busy || !editable}>
+    </>}
+    {music && <>
+    <fieldset className="studio-panel-group studio-music" disabled={busy || !editable}>
       <legend>{tr("studio.film.music")}</legend>
-      {story.audio ? <p className="studio-music-name">♪ {story.audio.split("/").pop()!.replace(/\.[a-z0-9]{2,4}$/i, "")}</p>
+      {story.audio ? <p className="studio-music-name"><Icon name="music" size={14} /> {story.audio.split("/").pop()!.replace(/\.[a-z0-9]{2,4}$/i, "")}</p>
         : !editable && <p className="studio-picker-hint">{tr("studio.film.noMusic")}</p>}
       {editable && <div className="studio-actions">
         <label className="btn btn-small studio-file-pick">
@@ -82,6 +95,8 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
     </fieldset>
     {editable && <StudioDucking story={story} onChange={onChange} />}
     {editable && <StudioSoundSettings mix={story.mix} disabled={busy} onChange={mix => onChange({ ...story, mix })} />}
+    </>}
+    {settings && <>
     <StudioQualityCheck story={story} player={player} editable={editable && !busy} onSeek={onSeek} onChange={onChange} />
     {editable && <StudioCutaways bot={bot} story={story} editable={!busy} time={time} onSeek={onSeek} onChange={onChange} />}
     {(editable || story.pace) && <StudioPacing bot={bot} story={story} editable={editable && !busy} onChange={onChange} />}
@@ -95,5 +110,6 @@ export function StudioFilmPanel({ bot, story, fr, editable, busy, solo, onSolo, 
       {tr("studio.showAiGeneratedVideo")}
     </label>}
     <StudioCredits />
+    </>}
   </div>;
 }

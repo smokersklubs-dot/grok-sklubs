@@ -85,7 +85,15 @@ test("the pages: real states, the existing flows reused, the exact message of a 
   assert.match(know, /apps\.offline/);
   assert.match(page, /res\.notFound/, "an app that is not this account's");
   assert.match(source, /res\.notFound/);
-  assert.match(page, /openModal\(\{ kind: "connectors", catalogId \}\)/, "reconnect and disconnect through the existing catalogue");
+  assert.match(page, /openModal\(\{ kind: "connectors", catalogId \}\)/, "reconnect and manage through the existing catalogue");
+  // « Déconnecter » really disconnects (it used to open the same catalogue window as « Gérer »): a two-step confirmation,
+  // then the existing removal calls, then the lists are read again and the page goes back to the list.
+  assert.match(page, /<ConfirmButton[^>]*label=\{t\("apps\.disconnect"\)\}[^>]*onConfirm=\{disconnect\}/, "disconnect asks for confirmation first");
+  assert.doesNotMatch(page, /onClick=\{\(\) => s\.openModal\(\{ kind: "connectors", catalogId \}\)\}>\{t\("apps\.disconnect"\)\}/, "disconnect no longer just opens the catalogue");
+  assert.match(page, /api\("DELETE", app\.kind === "account" \? `\/native\/accounts\/\$\{encodeURIComponent\(app\.id\)\}` : `\/connectors\/\$\{encodeURIComponent\(app\.id\)\}`\)/, "the existing disconnect routes");
+  assert.match(page, /s\.loadNative\(\) : s\.loadConnectors\(\)/, "the lists are read again");
+  assert.match(page, /onGone=\{\(\) => \{ res\.reload\(\); back\(\); \}\}/, "the page is refreshed and goes back");
+  assert.doesNotMatch(page, /window\.confirm/, "the app's own confirmation, not the browser's");
   assert.doesNotMatch(page, /openAppSettings\("telephony"\)/, "no dead telephony route: the historical Twilio screen is absent from the unified shell");
   assert.match(page, /apps\.page\.logPhone/, "telephony: the phone log note instead");
   assert.match(page, /openBotSettings\(first, app\.app === "telegram" \? "telegram" : "channels"\)/, "an agent's channels");

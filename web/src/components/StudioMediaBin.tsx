@@ -73,8 +73,14 @@ function Item({ bot, path, kind, used, editable, busy, onAdd, onDrag }: {
 /** A file being sent from the computer or the phone: its name and how much has arrived (100: being prepared). */
 export interface StudioUpload { id: string; name: string; percent: number }
 
-export function StudioMediaBin({ bot, story, editable, busy, imported, uploads = [], onImport, onAdd }: {
+export function StudioMediaBin({ bot, story, editable, busy, imported, uploads = [], only, query = "", compact = false, onImport, onAdd }: {
+  /** The library of the redesigned Studio: short labels so the filters hold on one line. */
+  compact?: boolean;
   bot: string; story: Story; editable: boolean; busy: boolean; imported: string[]; uploads?: StudioUpload[];
+  /** One kind only (Audio › Effets sonores: the sounds), without the filter row. */
+  only?: MediaKind;
+  /** Words to find in the names (the library's search field). */
+  query?: string;
   onImport: (file: File) => void; onAdd: (path: string) => void;
 }) {
   const [over, setOver] = useState(false);
@@ -94,7 +100,9 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, uploads =
   }, [bot]);
   const used = useMemo(() => new Set([...story.scenes.flatMap(s => [s.media, s.speech?.path ?? ""]), story.audio, ...(story.clips ?? []).map(c => c.path)].filter(Boolean)), [story]);
   const items = [...new Set([...imported, ...used, ...library])].filter(p => kindOf(p));
-  const shown = items.filter(p => filter === "all" || (filter === "used" ? used.has(p) : kindOf(p) === filter));
+  const words = query.trim().toLocaleLowerCase();
+  const shown = items.filter(p => (only ? kindOf(p) === only : filter === "all" || (filter === "used" ? used.has(p) : kindOf(p) === filter))
+    && (!words || titleOf(p).toLocaleLowerCase().includes(words)));
   const start = (event: DragEvent<HTMLElement>, path: string) => {
     event.dataTransfer.setData(MEDIA_TYPE, path);
     event.dataTransfer.setData("text/plain", titleOf(path));
@@ -113,9 +121,9 @@ export function StudioMediaBin({ bot, story, editable, busy, imported, uploads =
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onImport(file); }} />
       </label>}
     </header>
-    <div className="studio-bin-filters" role="radiogroup" aria-label={tr("studio.bin.filter")}>
-      {filters.map(f => <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{tr(f === "used" ? "studio.bin.inProject" : `studio.bin.${f}`)}</button>)}
-    </div>
+    {!only && <div className="studio-bin-filters" role="radiogroup" aria-label={tr("studio.bin.filter")}>
+      {filters.map(f => <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}>{tr(f === "used" ? (compact ? "studio.bin.inMontage" : "studio.bin.inProject") : `studio.bin.${f}`)}</button>)}
+    </div>}
     {shown.length === 0 && !uploads.length ? (!items.length && editable
       ? <div className="studio-bin-drop" data-empty>
         <span className="studio-bin-drop-icon" aria-hidden="true"><Icon name="upload" size={20} /></span>

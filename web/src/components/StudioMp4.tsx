@@ -129,7 +129,7 @@ export function StudioMp4({
   };
   return (
     <div className="studio-mp4">
-      {canNarrate && <details className="studio-export-options">
+      {canNarrate && !story && <details className="studio-export-options">
         <summary>{tr("studio.exportOptions")}</summary>
         <label><input
           type="checkbox"
@@ -144,9 +144,9 @@ export function StudioMp4({
         {tr("studio.narrateCaptions")}
         </label>
       </details>}
-      <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
+      {!story && <a className="btn btn-small" href={"/api/bots/" + encodeURIComponent(bot) + "/video-studio/markers.csv?key=" + encodeURIComponent(name.replace(/^artifact-video-/, "")) + "&version=" + version} download>
         {tr("studio.markersCsv")}
-      </a>
+      </a>}
       {phone && job && (job.state === "working" || job.state === "queued") ? (
         <button type="button" className="btn btn-small studio-mp4-cancel is-phone" aria-label={tr("studio.export.stopLong")}
           title={tr("studio.export.stopLong")} onClick={() => void cancel()}>
@@ -183,7 +183,7 @@ export function StudioMp4({
               ? tr("studio.renderingMp")
               : job?.state === "failed"
                 ? tr("studio.retryMp")
-                : tr("studio.createMp")}
+                : tr(story ? "studio.export.open" : "studio.createMp")}
         </button>
       )}
       {!phone && job && (job.state === "working" || job.state === "queued") && <button type="button" className="btn btn-small studio-mp4-cancel" onClick={() => void cancel()}>

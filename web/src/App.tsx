@@ -8,6 +8,7 @@ import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useWorkRoute } from "./lib/workRoute";
+import { forgetArtifact, recalledArtifact, rememberArtifact } from "./lib/artifactRestore";
 import { useT } from "./i18n";
 import { api, errText } from "./api";
 import { applyTheme, useStore, type Toast } from "./store";
@@ -283,7 +284,18 @@ function MainApp() {
       return;
     }
     const token = url.searchParams.get("artifact");
-    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return;
+    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+      // A reload (or a phone restoring the tab) brings back the page that was open, if we are still in its conversation.
+      const back = s.artifact ? null : recalledArtifact();
+      if (!back) return;
+      let live = true;
+      api<{botId:string;title:string;token?:string}>("GET", "/pages/"+back.token+"/versions").then(project=>{
+        const now = useStore.getState();
+        if (!live || now.artifact || now.view !== "chat" || now.selectedId !== project.botId) return;
+        now.showArtifact({token:project.token ?? back.token,title:project.title,botId:project.botId});
+      }, ()=>{if(live)forgetArtifact();});
+      return ()=>{live=false;};
+    }
     let active = true;
     api<{botId:string;title:string;token?:string}>("GET", "/pages/"+token+"/versions").then(project=>{
       if (!active) return;
@@ -294,6 +306,7 @@ function MainApp() {
     }, e=>{if(active)s.showToast(errText(e));});
     return ()=>{active=false;};
   }, [boot, unverified]);
+  useEffect(() => useStore.subscribe((st, prev) => { if (st.artifact !== prev.artifact) rememberArtifact(st.artifact); }), []);
   // Back from the Paddle checkout (/?credits=success|cancel, server credits.ts): Settings → Credits says how it went.
   useEffect(() => {
     const params = new URLSearchParams(location.search);

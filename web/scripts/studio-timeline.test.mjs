@@ -150,7 +150,12 @@ test("in the editor, S splits the selected shot, Ctrl+Z / Ctrl+Shift+Z undo and 
   // The friendly time is shown once, under the preview; the frame-accurate timecode is its tooltip.
   const exact = () => page.locator(".studio-timecode").getAttribute("title");
   // Seek to 1.5 s with the playhead slider, select the first shot, split it with S.
-  await page.locator(".studio-transport input[type=range]").fill("1.5");
+  // The timeline is the scrub bar: a click on the ruler at 1.5 s.
+  const ruler = await page.locator(".studio-ruler").boundingBox();
+  const total = await page.evaluate(() => Number(document.querySelector(".studio-timecode")?.getAttribute("title")?.split("/ ")[1]?.split(":").slice(1, 3).reduce((m, x) => m * 60 + Number(x), 0)) || 13);
+  await page.keyboard.press("n"); // no snapping, so the click lands where it is
+  await page.mouse.click(ruler.x + ruler.width * 1.5 / total, ruler.y + ruler.height / 2);
+  await page.keyboard.press("n");
   await shots.first().click();
   await page.locator("body").click({ position: { x: 2, y: 2 } }).catch(() => {});
   await page.keyboard.press("s");

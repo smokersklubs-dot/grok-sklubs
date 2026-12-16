@@ -56,6 +56,7 @@ async function exercise(page: any) {
     out.staleSave = await t(s.save({ settings: { tva: 5 } }, 0));
     out.ask = await t(s.ask("Résume"));
     out.connect = await t(s.connect("Demo", "Liste"));
+    out.device = [await t(s.notify("A", "B")), await t(s.copy("x")), await t(s.saveFile("a.txt", "x")), await t(s.openFile())];
     return out;
   });
 }
@@ -99,6 +100,7 @@ test("ART-14: an exported app keeps its entries in the browser, offline, from a 
       assert.deepEqual(r.staleSave, { error: "conflict" });
       assert.deepEqual(r.ask, { error: "unavailable" });
       assert.deepEqual(r.connect, { error: "unavailable" });
+      assert.deepEqual(r.device, Array(4).fill({ error: "unavailable" }));
 
       await page.reload();
       const after = await page.evaluate(async () => {
