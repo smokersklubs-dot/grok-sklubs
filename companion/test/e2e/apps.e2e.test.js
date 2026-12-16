@@ -18,6 +18,15 @@ const path = require('node:path');
 const h = require('./helpers');
 const { execFileSync } = require('node:child_process');
 const key = (k) => execFileSync('xdotool', ['key', k]);
+/** Waits for the app's native question (a window titled « Sklubot »), brings it to the front, then presses a key. */
+async function answer(k) {
+  const found = await until(() => {
+    try { return execFileSync('xdotool', ['search', '--name', '^Sklubot$']).toString().trim().split('\n').filter(Boolean).pop(); } catch { return null; }
+  }, 20000, 'the native question');
+  try { execFileSync('xdotool', ['windowactivate', '--sync', found]); } catch { /* no window manager: it already has the focus */ }
+  await h.sleep(300);
+  key(k);
+}
 
 const MODE = process.env.RELAIS_MODE || 'dev';
 const packaged = MODE === 'packaged';
@@ -101,9 +110,9 @@ test(`installed applications (${MODE}): sklubot://app/<token> windows, install a
     await until(() => mine.reports.main, 30000, `main window\n${app.output}`);
     assert.deepEqual(mine.reports.main, { apps: true });
     // The native question is up: the person presses Enter on « Installer » (the default button).
-    await h.sleep(2500);
+    await h.sleep(800);
     h.screenshot(`apps-${MODE}-02-install-question.png`);
-    key('Return');
+    await answer('Return');
     const done = await until(() => mine.reports.install || (mine.reports.error && { error: mine.reports.error }), 20000, `install answered\n${app.output}`);
     assert.deepEqual(done, { ok: true, shortcut: true });
     assert.deepEqual((await until(() => mine.reports.list, 10000, 'list')).map((a) => [a.id, a.title, a.shortcut]), [[TOKEN, 'Devis packaging', true]]);
@@ -122,9 +131,9 @@ test(`installed applications (${MODE}): sklubot://app/<token> windows, install a
     mine.reports.main = undefined;
     app = h.launchRelay({ packaged, dataDir, env });
     await until(() => mine.reports.main, 30000, 'main window again');
-    await h.sleep(2500);
+    await h.sleep(800);
     h.screenshot(`apps-${MODE}-03-uninstall-question.png`);
-    key('Return'); // the default is « Annuler »
+    await answer('Return'); // the default is « Annuler »
     assert.deepEqual(await until(() => mine.reports.uninstall, 20000, 'uninstall answered'), { ok: false, reason: 'declined' });
     assert.ok(fs.existsSync(entry), 'Enter kept the application installed');
     assert.equal((await until(() => mine.reports.list2, 10000, 'list2')).length, 1);
