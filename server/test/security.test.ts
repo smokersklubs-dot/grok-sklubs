@@ -377,3 +377,16 @@ test("sign-in attempts are limited per client address, which a client cannot spo
   for (let i = 0; i < 25 && last !== 403; i++) last = (await call("POST", "/auth/signup", { email: `new${i}@example.com`, password: "password123" }, { "x-forwarded-for": "198.51.100.9" })).status;
   assert.equal(last, 403);
 });
+
+// Hard probe 2026-12-16: the per-account counter is keyed by address + account, so failures from one
+// address cannot lock the account out for its owner signing in from another address.
+test("sign-in failures from one address do not lock the account for another address", async () => {
+  for (let i = 0; i < 8; i++) {
+    const r = await call("POST", "/auth/login", { email: "max@example.com", password: "wrong-password" }, { "x-forwarded-for": "198.51.100.30" });
+    assert.equal(r.status, 401);
+  }
+  const throttled = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.30" });
+  assert.equal(throttled.status, 403, "the failing address stays throttled, even with the right password");
+  const elsewhere = await call("POST", "/auth/login", { email: "max@example.com", password: "password123" }, { "x-forwarded-for": "198.51.100.31" });
+  assert.equal(elsewhere.status, 200, "the owner signs in from another address");
+});
