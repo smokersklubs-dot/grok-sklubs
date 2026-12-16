@@ -2,6 +2,7 @@ import { statfsSync } from "node:fs";
 import { computerKind } from "../computer.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
+import { LIVE_HEALTH_SQL } from "../healthlive.js";
 import { hostedMode, hostedSettings, isOperator, monthBounds, plans } from "../hosted.js";
 import { backupStatus, checkDocker } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
@@ -131,7 +132,7 @@ const connectorAuth: Detector = {
   name: "connector_auth",
   run() {
     const per = new Map<string, number>();
-    for (const r of q.all<{ user_id: string; n: number }>("SELECT user_id, COUNT(*) AS n FROM credential_health WHERE state IN ('broken', 'reconnect') GROUP BY user_id")) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
+    for (const r of q.all<{ user_id: string; n: number }>(`SELECT user_id, COUNT(*) AS n FROM credential_health WHERE state IN ('broken', 'reconnect') AND ${LIVE_HEALTH_SQL} GROUP BY user_id`)) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
     // A built-in app account that was signed in and lost it (needs_auth with a reason); a new one never signed in is not a failure.
     for (const r of q.all<{ user_id: string; n: number }>("SELECT user_id, COUNT(*) AS n FROM native_accounts WHERE status = 'needs_auth' AND error IS NOT NULL AND error != '' GROUP BY user_id")) per.set(r.user_id, (per.get(r.user_id) ?? 0) + r.n);
     return [...per].map(([userId, n]) => ({ fingerprint: `connector_auth:${userId}`, kind: "connector_auth", severity: "warn" as const, count: n, params: { n }, userId }));
