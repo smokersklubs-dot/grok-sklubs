@@ -300,7 +300,7 @@ sudo bash deploy/bots-firewall.sh status   # vérifier ;  … off  pour les reti
 
 ### Taille maximale des envois au niveau du proxy (tâche 13)
 
-L'application refuse déjà elle-même les corps trop gros (`server/src/hardening.ts`, `BODY_LIMITS` : 1 Mo par défaut,
+L'application refuse déjà elle-même les corps trop gros (`server/src/hardening.ts`, `BODY_LIMITS` : 1 Mio, soit 1 048 576 octets, par défaut,
 plus pour les envois de fichiers ; réponse 413). Le proxy peut refuser **avant** que la requête n'atteigne Sklubot.
 La valeur du proxy doit être **la plus grande limite de l'application**, sinon des envois légitimes cassent :
 
@@ -309,9 +309,9 @@ La valeur du proxy doit être **la plus grande limite de l'application**, sinon 
 | Plus gros corps accepté par Sklubot | 97 000 000 octets (envoi direct de 96 Mo + 1 Mo d'enveloppe) | `MAX_UPLOAD_BODY`, `server/src/uploadlimits.ts` |
 | Fichiers jusqu'à 1 Go | envoyés en blocs de 8 Mo, donc sous la limite | `PART_BYTES`, même fichier |
 | Caddy (`docker-compose.vps.yml`) | `request_body { max_size 97MB }` (97 000 000 octets) | `deploy/Caddyfile`, déjà en place |
-| Traefik (Coolify) | `maxRequestBodyBytes=97000000` | à poser à la main, voir ci-dessous |
+| Traefik (Coolify) | `buffering.maxRequestBodyBytes=97000000` | à poser à la main, voir ci-dessous |
 
-Le test `server/test/proxy-body-limit.test.ts` vérifie que le Caddyfile et ce tableau restent égaux à `MAX_UPLOAD_BODY`.
+Le test `server/test/proxy-body-limit.test.ts` vérifie que le Caddyfile, ce tableau et les étiquettes ci-dessous restent égaux à `MAX_UPLOAD_BODY`.
 Si cette constante change, change les deux.
 
 **Coolify passe par Traefik, pas par Caddy.** Traefik n'a qu'un moyen de limiter la taille : le middleware
@@ -323,6 +323,10 @@ Deux pièges, relevés dans cette documentation :
    avant de la transmettre, ce qui « est incompatible avec les réponses en flux comme les Server-Sent Events ». Sklubot
    en sert (par exemple l'API compatible OpenAI, `server/src/botopenai.ts`). Avec ce réglage, la limite sur les envois
    reste appliquée. Les WebSockets ne sont pas touchés.
+3. **Vérifier d'abord la version de Traefik de Coolify.** L'option `disableResponseBuffer` n'existe que dans les
+   versions récentes de Traefik v3, et la version minimale n'a pas été établie ici. Sur une version qui ne la connaît
+   pas, l'étiquette peut rendre le middleware invalide, et avec lui le routeur, ce qui couperait le service. Fais
+   l'essai d'abord sur la préprod, et compare avec la page de documentation de la version installée.
 
 Étiquettes à ajouter au service `sklubot` (le nom `sklubot-body` est libre) :
 

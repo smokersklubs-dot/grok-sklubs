@@ -21,9 +21,9 @@ test("Caddy's request_body max_size matches MAX_UPLOAD_BODY (Caddy MB = 1,000,00
 
 test("the documented Traefik label matches MAX_UPLOAD_BODY and keeps responses streamed", () => {
   const doc = read("docs/DEPLOIEMENT.md");
-  const m = doc.match(/buffering\.maxRequestBodyBytes=(\d+)/);
-  assert.ok(m, "docs/DEPLOIEMENT.md documents the Traefik label");
-  assert.equal(Number(m![1]), MAX_UPLOAD_BODY);
+  const values = [...doc.matchAll(/buffering\.maxRequestBodyBytes=(\d+)/g)].map((m) => Number(m[1]));
+  assert.ok(values.length >= 2, "docs/DEPLOIEMENT.md gives the value in its table and in the labels");
+  for (const v of values) assert.equal(v, MAX_UPLOAD_BODY);
   assert.match(doc, /buffering\.disableResponseBuffer=true/);
   assert.doesNotMatch(doc, /31457280/, "the old 30 MB value would refuse legitimate uploads");
 });
