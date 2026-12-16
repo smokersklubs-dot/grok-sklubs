@@ -165,3 +165,4 @@ Demande du propriétaire : avoir des courbes dès maintenant.
   (3 → 2), « Passer » aussi (2 → 1). Captures : `v3/proposition-08-decisions-cartes.png`, `v3/08-decisions-cartes-390.png`.
 - Tests : destinations, inbox-keys, native-destinations, touch-targets, contrast, palette 29/29 ; typecheck 0 erreur ;
   i18n 20/20 ; palette sans couleur hors palette.
+- `check:responsive` (après la sixième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
