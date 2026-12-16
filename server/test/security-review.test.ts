@@ -179,10 +179,11 @@ test("Info: the Codex tool's MCP token goes through a private file read by the w
   const { ENGINE_WRAPPER, SECRET_ENV_FILE, secretEnvFile } = await import("../src/agent/engine.js");
   const { execFileSync } = await import("node:child_process");
   const { existsSync, writeFileSync } = await import("node:fs");
-  const dir = mkdtempSync(path.join(tmpdir(), "sklubot-wrap-"));
-  const file = path.join(dir, "turn-secrets.env");
+  // Forward slashes: the wrapper is a shell script, and on a Windows host sh would read C:\Users\… as escapes.
+  const dir = mkdtempSync(path.join(tmpdir(), "sklubot-wrap-")).replace(/\\/g, "/");
+  const file = `${dir}/turn-secrets.env`;
   writeFileSync(file, secretEnvFile({ SKLUBOT_MCP_TOKEN: "abc123'quote" }), { mode: 0o600 });
-  const wrapper = ENGINE_WRAPPER.split(SECRET_ENV_FILE).join(file).replace("/tmp/sklubot-engine.pid", path.join(dir, "pid"));
+  const wrapper = ENGINE_WRAPPER.split(SECRET_ENV_FILE).join(file).replace("/tmp/sklubot-engine.pid", `${dir}/pid`);
   const out = execFileSync("sh", ["-c", wrapper, "sh", "sh", "-c", 'printf %s "$SKLUBOT_MCP_TOKEN"']).toString();
   assert.equal(out, "abc123'quote");
   assert.equal(existsSync(file), false, "the file is gone before the tool runs");
