@@ -1,0 +1,116 @@
+# Audit de sortie SKLUBOT V1.0 — 16 décembre 2026
+
+Base auditée : `main` au commit `e725fc7a`. Audit en lecture seule : rien n'a été modifié, déployé ou acheté.
+Références :
+- docs/release/FINAL-RELEASE-V1-MASTER.md (étapes P0 à P7) ;
+- docs/commercial-master/RELEASE-GATES.md (portes G01 à G07) ;
+- docs/release/CODEX-FINAL-RELEASE-STATUS.json.
+
+**Verdict : NON PRÊT pour une sortie commerciale.**
+Le produit tourne en production et sa CI est verte. En revanche, presque aucune porte de sortie n'est franchie avec une preuve réelle : paiement, restauration, alertes, appareils physiques, boutiques, compagnons servis et validation par un vrai modèle.
+
+## Avancement global estimé : environ 47 %
+
+| Domaine | Poids | Avancement | Pourquoi |
+|---|---|---|---|
+| Produit et studios (accueil, chat, bots, missions, Atelier, Social, Design, Workflow, vidéo, CM07, Qwen) | 25 % | ~55 % | Le cœur est en production et la CI est verte. Social, Design et Workflow n'ont aucun parcours réel abouti. Le matériel et Qwen ne sont pas prouvés. |
+| Commercial, sécurité, exploitation | 25 % | ~45 % | Les abonnements et l'audit de sécurité en CI sont codés. Il manque le paiement en sandbox, la restauration de la production, les alertes, la charge sur le VPS et l'audit indépendant. |
+| Distribution multiplateforme | 20 % | ~40 % | Les builds existent pour les 5 systèmes. Il n'y a aucune signature Windows, macOS ou iOS, aucun test physique réussi et aucune boutique. |
+| Compagnons (R2, 177 variantes, 2 850 boucles) | 15 % | ~45 % | Les fichiers sont récupérés et vérifiés en CI. Rien n'est dans R2, et seuls 4 compagnons sur 177 sont animés pour les utilisateurs. |
+| Intelligence et comportement | 15 % | ~45 % | C01 à C04 sont codés et testés hors ligne. Il n'y a aucune validation avec un vrai modèle ni comparaison avec Grok Bot. |
+
+Ces chiffres sont des estimations pondérées. Ce ne sont pas des mesures.
+
+Une autre façon de lire l'état :
+- **ce qui est codé** représente environ 85 % du périmètre ;
+- **ce qui est prouvé en conditions réelles** (préprod, production, appareil physique, vrai modèle) en représente environ 15 %.
+
+Le reste du travail consiste surtout à prouver et à décider, beaucoup moins à coder.
+
+## Constats importants
+
+1. **La production suit `main` automatiquement.** `/api/health` renvoie le commit `e725fc7a`, construit le 16/12 à 18:10. Toute fusion dans `main` part donc en production. Or 10 PR sont ouvertes, dont la #291 « Canvix remplace le Design Studio » (+3 619 lignes). Elle contredit le mandat « pas de deuxième studio, pas de nouvelle fonctionnalité ».
+2. **Les #291, #286 et #285 se recouvrent sur le Design Studio.** Il faut une décision du propriétaire avant toute fusion.
+3. **La préprod ne qualifie pas le candidat.** Elle tourne sur `claude/peaceful-hypatia-i41yml`, qui a 129 commits de retard sur `main`, et `/api/health` y renvoie `commit: unknown`.
+4. **La production était `unhealthy` le 15/12**, à cause de la sonde OmniVoice (NUEE-B-HEALTH.md). Elle répond `ok` le 16/12.
+5. **Plusieurs documents d'état sont périmés :**
+   - CODEX-FINAL-RELEASE-STATUS.json (12/12), alors que #166, #167 et #169 ont été fusionnées depuis ;
+   - COGNITIVE-IMPLEMENTATION-STATUS.md (8/12) ;
+   - BLOCKERS.md et RECETTE PAY-2, qui disent les abonnements absents alors qu'ils sont codés ;
+   - les gates C01-C04.
+6. **Sous Windows, la suite de tests serveur** compte 3 525 réussis, 1 échec et 152 ignorés (PR brouillon #296). L'échec restant est le test « rush » du studio vidéo, cause non trouvée.
+7. **Dependabot et l'analyse de code GitHub sont désactivés.**
+
+## État par porte du dossier maître
+
+| Porte | État | Ce qui manque |
+|---|---|---|
+| P0 Accès, VPS, préprod, sauvegarde | Partiel | La sauvegarde de production du 16/12 est vérifiée. Il manque la restauration isolée et la mesure RPO/RTO, la sauvegarde planifiée avec copie hors serveur, et une préprod alignée sur `main`. |
+| P1 R2, originaux privés | BLOQUÉ | Aucun reçu 40/40. Le bucket listait 0 archive au 12/12. Il faut un jeton R2 dédié. |
+| P2 Patrimoine et validation artistique | Hors ligne seulement | 177 variantes et 2 850 boucles sont vérifiées en CI. La validation artistique n'est pas faite, et le cas éclair-jaune/ninja_poof n'est pas tranché. |
+| P3 Raccordement au produit | Codé, non testé en réel | La route R2 renvoie 404 sans clés, donc 173 compagnons restent en portrait fixe. Pas d'ETag ni de cache immuable, et le ZIP est retéléchargé à chaque changement de compagnon. |
+| P4 Consolidation | Partiel | La CI est verte. iOS et ordinateur ne sont pas compilés sur `main`. Matériel (RTX 4060, Guardian), NeDO sur GPU, SFTP/PTY et export MP4 réel ne sont pas qualifiés. |
+| P5 Infra commerciale et domaine | RESTANT | Nom et domaine ne sont pas choisis. TLS strict, WAF et rate limits ne sont pas prouvés. Paddle n'est pas configuré en préprod. |
+| P6 Distribution et conformité | RESTANT | Signatures, boutiques, tests physiques et politique de paiement par plateforme manquent. Les pages légales et l'export/suppression de compte sont codés. |
+| P7 Réception finale | NON PRÊT | Dépend de tout ce qui précède. |
+| G01 à G07 (commercial) | NON EXÉCUTÉS | Aucun registre de preuves depuis le 9/12. |
+
+## Ce qui manque pour atteindre 100 %
+
+### A. Décisions du propriétaire (bloquantes, rien ne peut avancer sans elles)
+1. **Gel :** interdire toute fusion fonctionnelle dans `main` jusqu'à la sortie, puisque `main` part en production.
+2. **Design Studio :** choisir entre #291 (Canvix), #286 (X-Field) et #285, ou les refuser.
+3. **Offre commerciale :** valider la grille tarifaire et les plans, et dire si les abonnements récurrents sont vendus en V1.
+4. **Nom commercial et domaine** (P5).
+5. **Comptes et frais :**
+   - Google Play Console (25 $) ;
+   - Apple Developer (99 $/an) et compte Expo ;
+   - certificat de signature Windows et Apple Developer ID ;
+   - Paddle sandbox ;
+   - jeton Cloudflare R2 dédié.
+6. **Budget** pour la campagne de validation avec un vrai modèle (intelligence) et la comparaison avec Grok Bot.
+7. **Validation artistique** des 177 compagnons et 2 850 boucles.
+8. **Ancienne appli `android/` (WebView)** et extension navigateur : les garder ou les retirer.
+9. **Clé de données dédiée (DATA_KEYS)** en production : la créer ou non, et comment migrer sans perte.
+
+### B. Opérateur (VPS, Coolify, appareils)
+1. Aligner la préprod sur `main`, avec le commit visible dans `/api/health`.
+2. Restaurer la sauvegarde du 16/12 dans un environnement isolé et mesurer RPO/RTO. Mettre en place une sauvegarde planifiée avec copie hors serveur.
+3. Brancher un moniteur externe sur `/api/health` et prouver qu'une alerte arrive.
+4. Envoyer les 40 archives dans R2 avec relecture SHA, publier le reçu 40/40, tester la restauration, puis mettre le jeton de lecture côté serveur.
+5. Recette Paddle sandbox en préprod : achat de crédits, remboursement, abonnement, renouvellement, annulation.
+6. Recette Social Studio en préprod (demandée le 16/12, en attente de ton accord).
+7. Test d'endurance 12 h et charge sur la préprod VPS.
+8. Première réponse réelle de Qwen sur Contabo, et inventaire matériel CM07 (RTX 4060, Guardian).
+9. Tests physiques : Samsung (PWA puis Play), iPhone (TestFlight), PC Windows, Mac et Linux.
+10. Mise en place de TLS strict, WAF, rate limits et protection de l'admin Coolify, puis un vrai rollback testé.
+
+### C. Code (faisable par les agents, sans décision supplémentaire)
+1. Compagnons : durcir la route R2 (ETag, cache immuable, cache borné, plus de téléchargement du ZIP entier) et générer la liste depuis le lot approuvé.
+2. Workflow Studio : WF04 (blocs Agent et Validation humaine) et WF08 (connecteurs).
+3. Compiler iOS et l'appli ordinateur sur `main`, et reconstruire un AAB Android à jour.
+4. Remettre à jour les documents d'état et les registres de preuves :
+   - CODEX-FINAL-RELEASE-STATUS.json ;
+   - COGNITIVE-IMPLEMENTATION-STATUS.md ;
+   - BLOCKERS.md et RECETTE ;
+   - le registre G01 à G07.
+5. Activer Dependabot et l'analyse de code (avec l'accord du propriétaire).
+6. Trouver la cause de l'échec du test « rush » sous Windows.
+7. Social SO02 à SO15 et Design DG01 à DG10, **seulement** dans le périmètre existant décidé en A2.
+
+### D. Code et opérateur ensemble
+1. Campagne de validation avec un vrai modèle (B01 à B12, C01 à C09), puis comparaison avec Grok Bot.
+2. Export MP4 réel et recette multi-écrans sur appareils.
+3. Pilote limité (G07), puis décision de lancement signée par le propriétaire.
+
+## Chemin critique conseillé
+1. Gel de `main` et décision sur le Design Studio.
+2. Préprod alignée.
+3. Restauration et alertes.
+4. Paddle sandbox et recettes des studios en préprod.
+5. R2 et compagnons.
+6. Signatures et boutiques.
+7. Validation avec un vrai modèle.
+8. Pilote limité.
+
+Sans les décisions de la section A, le projet ne peut pas dépasser environ 60 %.

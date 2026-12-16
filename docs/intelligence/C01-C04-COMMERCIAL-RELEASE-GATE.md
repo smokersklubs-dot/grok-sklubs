@@ -32,3 +32,29 @@ TAP: 6 tests, 6 pass, 0 fail, 0 skipped, 0 cancelled, 453.567075 ms. Covered per
 ## Commercial acceptance
 No percentage of completion inferred from commit count. Each gate must have exact SHA, executed commands, environment, test results and limitations. A feature shown in UI is not evidence that it works. Keep unavailable capabilities explicitly unavailable rather than promise them to customers. Controlled beta only after its own security/functional gates and actual user onboarding pass. General release only after all applicable gates pass.
 Next execution: FIN01 + FIN02 before any cosmetic work. Use FINAL-MASTER-C01-C04.4-TO-C04.9.md and REA-CLEAN-ROOM-CONSOLIDATION.md; review latest refs and cross-branch contracts before changes. No merge or deploy authorized by this document.
+
+## Mise à jour du 16 décembre 2026 (main `e725fc7a`)
+Le contenu ci-dessus reste l'état du 9 décembre. Cette section ne modifie que les statuts vérifiables le 16/12, sans exécuter de nouvelle campagne.
+Référence : [audit de sortie du 16/12](../release/AUDIT-SORTIE-2026-12-16.md). États autorisés : REMAINING, BLOCKED, CODED_NOT_TESTED, PASS_LOCAL, PASS_STAGING, PASS_PHYSICAL, PASS_PRODUCTION, FAIL, SKIP.
+
+Faits vérifiés le 16/12 :
+- PR #124 et PR #118 : fermées sans fusion (`gh pr view 124|118 --json state,mergedAt` → `CLOSED`, `mergedAt` vide). Elles ne sont plus les références de ces portes.
+- PR #217 fusionnée le 15/12, commit [`3f1682e5`](https://github.com/smokersklubs-dot/grok-sklubs/commit/3f1682e59898b631145171ca55f27b8628727232) : durcissement P0 de C01 à C04 (voir [COGNITIVE-IMPLEMENTATION-STATUS.md, section 7](COGNITIVE-IMPLEMENTATION-STATUS.md#7-mise-à-jour-du-16-décembre-2026)).
+- [CI `ci` réussie sur `e725fc7a`](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666) : job `server` 3 741 tests, 0 échec, 4 ignorés ; `npm run test:intelligence` 112/112.
+- Production `https://sklubot.sklubs.fr/api/health` → `commit` `e725fc7a`, `status` `ok` (lu le 16/12 vers 19:08 UTC). La production suit `main` automatiquement.
+- Préprod `https://sklubot-preprod.sklubs.fr/api/health` → `commit` `unknown` ; sa branche selon l'audit (`claude/peaceful-hypatia-i41yml`) a 129 commits de retard sur `main` (`git rev-list --count`).
+
+| Gate | Statut au 16/12 | Preuve | Reste |
+|---|---|---|---|
+| FIN01 | PASS_LOCAL (CI) | Run [49865139666](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666) sur `e725fc7a` ; #124 fermée | Workflow `android` non lancé sur `e725fc7a` ; iOS et application ordinateur non compilés sur `main` (audit, porte P4) |
+| FIN02 | Non revérifié (statut du 09/12 conservé : Partial) | — | Scénarios de crash et de reprise sans rejeu |
+| FIN03 | REMAINING | #118 fermée sans fusion ; matériel (RTX 4060, Guardian) non qualifié selon l'audit (porte P4) | Inventaire matériel et admission réelle |
+| FIN04 | Non revérifié (statut du 09/12 conservé : Partial) | SFTP/PTY non qualifiés selon l'audit (porte P4) | Essais Docker/tmux/SSH réels |
+| FIN05 | Non revérifié (statut du 09/12 conservé : Not qualified) | — | Trois agents réels simultanés |
+| FIN06 | REMAINING | Social, Design et Workflow sans parcours réel abouti selon l'audit | Recettes en préprod alignée |
+| FIN07 | REMAINING | Tests web en CI verts (PASS_LOCAL) ; aucun test physique réussi selon l'audit | Appareils physiques et boutiques |
+| FIN08 | REMAINING | Abonnements Paddle codés et désactivés (`server/src/billing/subscriptions.ts:33`), 21 tests hors ligne verts en CI, jamais testés en sandbox | Paddle sandbox, restauration, audit indépendant |
+| FIN09 | BLOCKED | Préprod `commit: unknown`, 129 commits de retard ; production déployée automatiquement depuis `main` | Préprod alignée, restauration prouvée, rollback testé, gel de `main` décidé par le propriétaire |
+
+Intelligence C01 à C04 : PASS_LOCAL avec réponses de modèle scriptées. La validation avec un modèle réel et la comparaison avec Grok Bot restent REMAINING.
+Aucune fusion, aucun déploiement et aucune dépense ne sont autorisés par cette mise à jour.
