@@ -1,5 +1,5 @@
 {
- "date": "2026-12-16T14:01:43.373Z",
+ "date": "2026-12-16T17:55:41.215Z",
  "results": [
   {
    "name": "Alice starts with no stored design",
@@ -9,7 +9,7 @@
   {
    "name": "design stored on the server with its title and 2 layers",
    "ok": true,
-   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797429664587,\"bots\":[],\"updatedBy\":\"owner\"}"
+   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797443702053,\"bots\":[],\"updatedBy\":\"owner\"}"
   },
   {
    "name": "reopening restores title",
@@ -79,7 +79,7 @@
   {
    "name": "companion tool edits the shared design",
    "ok": true,
-   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_295c3e0f30fd4214a47a\",\"l"
+   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_ddba6159579846c7a1af\",\"l"
   },
   {
    "name": "same version again is refused (conflict)",
@@ -99,7 +99,7 @@
   {
    "name": "second companion edit lands (the owner's screen does not follow: polling paused)",
    "ok": true,
-   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":4,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_295c3e0f30fd4214a47a\",\"l"
+   "extra": "{\"id\":\"81399d61-b756-4512-a0f5-7c6c3e45ff6e\",\"title\":\"Affiche Alice\",\"version\":4,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_ddba6159579846c7a1af\",\"l"
   },
   {
    "name": "owner's save then shows the conflict, nothing overwritten",
