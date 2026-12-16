@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks"; import { oneLine } from "./displayname.js"; import { isLocale } from "./clientshared/locales.js";
 import { ownWordsOf } from "./clientshared/newworkwords.js"; import { plainPreview } from "./clientshared/plaintext.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { q } from "./db.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
+import { q } from "./db.js";
+import { isPermissionPreset } from "./agent/permission-presets.js"; import { isAssumed } from "./policyassume.js"; import { pagesBase } from "./pagesorigin.js";
 import { pauses } from "./pauses.js"; import { UNNAMED_BOT_AUTONOMY } from "./botdefaults.js";
 import { emit } from "./bus.js"; import { unreadThreads } from "./threadseen.js";
 import { tr } from "./i18n.js";
@@ -127,6 +128,9 @@ export function cleanCharacter(raw: unknown, base: Character = DEFAULT_CHARACTER
     followCursor: bool(c.followCursor, base.followCursor), blink: bool(c.blink, base.blink),
     euphoria: bool(c.euphoria, base.euphoria), shout: bool(c.shout, base.shout),
     gemThreshold: Number.isFinite(Number(c.gemThreshold)) && c.gemThreshold !== null && c.gemThreshold !== "" ? Math.min(98, Math.max(60, Math.round(Number(c.gemThreshold)))) : base.gemThreshold ?? 85,
+    // Permission preset (agent/permission-presets.ts): present only when valid (a known name or the base's) —
+    // an undefined key would change the character's exact shape, which export/import identity checks compare.
+    ...(isPermissionPreset(c.permissionPreset) ? { permissionPreset: c.permissionPreset } : isPermissionPreset(base.permissionPreset) ? { permissionPreset: base.permissionPreset } : {}),
   };
 }
 

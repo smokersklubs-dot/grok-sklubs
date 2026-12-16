@@ -426,7 +426,8 @@ export async function answerCapCard(userId: string, stopId: string, action: stri
 
 /** Work set aside, run because a person pressed "Continue": it is theirs now (a bot's message is passed on as such). */
 function asPersonsWork(t: Record<string, unknown>): Record<string, unknown> {
-  if (t.kind === "user") return t;
+  // Keep the approval bound to its paused Workshop turn instead of queuing a system turn behind it.
+  if (t.kind === "user" || (t.kind === "resume" && t.workshop)) return t;
   if (t.kind === "bot") return { kind: "system", byPerson: true, depth: t.depth, tainted: t.tainted, text: `${String(t.fromName ?? "Another bot")} wrote to you while a usage cap held your work; the user asked you to go on now:\n${String(t.text ?? "")}` };
   const { unattended: _u, goalRound: _g, jobIds: _j, ...rest } = t;
   return { ...rest, kind: "system", byPerson: true };

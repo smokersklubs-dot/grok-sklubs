@@ -349,3 +349,55 @@ test("ART-01: an owner reopens the original creation after rotation and pruning,
   assert.equal(guarded.status, 200, guarded.text);
   assert.equal(pf.pageFiles.get(page.botId, page.path, "css/site.css"), "body{color:#123}");
 });
+
+test("ART-04: a preview reaching step, time or spending limits cannot restart with all tools", async () => {
+  const { config } = await import("../src/config.js");
+  const { rows } = await import("../src/store.js");
+  const { workshopStopped } = await import("../src/artifacts/actions.js");
+  const { continueAfterStepLimit } = await import("../src/agent/loop.js");
+  const { overTimeBudget } = await import("../src/agent/turnbudget.js");
+  const { answerCheckpoint, checkpoints, raiseCheckpoint, scopeKey } = await import("../src/agent/spend.js");
+  const {bot, user} = ctx("a");
+  const title = "Limits ART-04";
+  const made = await pageTools.find(t => t.spec.name === "artifact_create")!.run({title, html:HTML}, ctx("a"));
+  assert.equal(made.isError, undefined, String(made.content));
+  const page = pages.list(user.id, "").find(p => p.title === title)!;
+  const version = (await A.api("GET", "/pages/" + page.token + "/versions")).json.versions[0].id;
+  const notices = () => rows.list(bot.id, bot.generation).filter(r => r.body.kind === "notice" && r.body.text === workshopStopped(user.locale).text);
+  const checkStop = (before: number) => {
+    const stopped = notices();
+    assert.equal(stopped.length, before + 1);
+    const last = stopped.at(-1)!;
+    assert.ok(!("action" in last.body));
+    assert.equal(continueAfterStepLimit(bot, last.seq), false);
+  };
+  const max = config.maxSteps;
+  const minutes = process.env.TURN_TIME_BUDGET_MINUTES;
+  try {
+    config.maxSteps = 0;
+    const before = notices().length;
+    const sent = await A.api("POST", "/bots/" + bot.id + "/messages", {
+      artifact:page.token, artifactVersion:version, artifactAction:"ask", text:"[Atelier] Describe", clientKey:"workshop-limits-1",
+    });
+    assert.equal(sent.status, 200, sent.text);
+    for (let i=0; i<500 && notices().length===before; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    checkStop(before);
+    config.maxSteps = max;
+
+    process.env.TURN_TIME_BUDGET_MINUTES = "1";
+    const turn = {bot, user, thread:0, workshop:{version, connectorId:"demo"}};
+    assert.equal(overTimeBudget(turn, 1000), false);
+    assert.equal(overTimeBudget(turn, 61000), true);
+    checkStop(before+1);
+
+    const id = raiseCheckpoint(bot, scopeKey.chat(0), {spent:1, threshold:1}, {thread:0, tainted:true, origin:"workshop"});
+    const cp = checkpoints.byId(id)!;
+    assert.equal(await answerCheckpoint(cp, "continue"), true);
+    assert.equal(await answerCheckpoint(cp, "continue"), false);
+    checkStop(before+2);
+  } finally {
+    config.maxSteps = max;
+    if (minutes === undefined) delete process.env.TURN_TIME_BUDGET_MINUTES;
+    else process.env.TURN_TIME_BUDGET_MINUTES = minutes;
+  }
+});

@@ -35,7 +35,7 @@ import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
-import { markVerified } from "./publicsignup.js";
+import { checkTurnstile, markVerified } from "./publicsignup.js";
 import { mailHtml, type MailAction } from "./mailhtml.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
@@ -278,13 +278,16 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
   // Whether "forgot password" can send anything (instance-wide, says nothing about any account).
   api.get("/auth/password/status", (c) => c.json({ mail: mailConfigured() }));
 
-  api.post("/auth/password/forgot", handle(publicLoc, (c, locale, b) => {
+  api.post("/auth/password/forgot", handle(publicLoc, async (c, locale, b) => {
     sameSite(c);
     const email = cleanEmail(b.email);
     deps.throttle(`forgot-ip:${deps.clientIp(c)}`, 10);
     if (!validEmail(email)) throw new AccountMailError(400, "Enter a valid email address.");
     deps.throttle(`forgot:${email}`, 3);
     if (!mailConfigured()) throw new AccountMailError(409, "This server cannot send e-mails yet (no SMTP account).");
+    // Open servers (publicsignup.ts): the same anti-robot check as the e-mail link, for every address (says nothing about
+    // accounts). Fails closed: a missing or refused token, or Siteverify unreachable, sends nothing. No-op without Turnstile keys.
+    if (config.openSignup) await checkTurnstile(b.turnstileToken, deps.clientIp(c));
     const user = users.byEmail(email);
     if (user) {
       const token = newResetToken(user.id);

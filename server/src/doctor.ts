@@ -43,6 +43,8 @@ export interface DoctorFacts {
   /** `models`: how many models the account can use (null: not counted here — the web app adds that line from GET /models). */
   /** `botsNoModel`: bots whose chosen model is not set up here (they answer with the demo model); `botsModelDown`: bots whose model failed its last health check (modelhealth.ts). */
   account: { twoFactor: boolean; models: number | null; vaultProblems: number; bots: number; pausedAll: boolean; botsNoModel: number; botsModelDown: number };
+  /** Effective composition summary (no secrets): permission preset names, private-model windows, tool families. */
+  composition?: { permissionPresets: string[]; qwenWindows: Record<string, number>; toolGroups: string[] };
   now: number;
 }
 

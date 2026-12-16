@@ -48,6 +48,12 @@ export interface Character {
   shout: boolean;
   /** How good an opportunity must be (its own score, 0-100) before the bot goes euphoric. */
   gemThreshold: number;
+  /**
+   * Named permission preset (agent/permission-presets.ts), persisted in this JSON blob on purpose:
+   * the bot schema's migration lineage is guarded (latest pinned at V51, V52 reserved offline), so a
+   * new preset needs no schema change. Absent or unknown = standard.
+   */
+  permissionPreset?: string;
 }
 /** What kind of gem the bot found while working on the user's business. */
 export const GEM_KINDS = ["lead", "seo", "data", "opportunity", "deal", "saving", "other"] as const;

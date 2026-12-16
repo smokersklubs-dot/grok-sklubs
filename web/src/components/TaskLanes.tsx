@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import { t, tn } from "../i18n";
 import { useStore } from "../store";
 import type { Bot, Live, Row } from "../types";
 import { activityPhrase } from "./Transcript";
 import { Icon } from "./Icon";
-import { useEscape } from "./ui";
+import { useEscape, useFocusReturn } from "./ui";
 
 /**
  * Lanes (server agent/lanes.ts): a bot runs up to 3 tasks at once (its main chat, a routine, a teammate's request…).
@@ -39,7 +39,9 @@ export function TaskLanes({ bot, live }: { bot: Bot; live: Live }) {
   const [open, setOpen] = useState(false);
   const [stopping, setStopping] = useState<Set<number | "all">>(new Set());
   const tasks = live.tasks ?? [];
+  const trigger = useRef<HTMLButtonElement>(null);
   useEscape(() => setOpen(false), open);
+  useFocusReturn(open, trigger);
   if (tasks.length < 2) return null;
   const stop = async (thread?: number) => {
     const key = thread ?? "all";
@@ -50,7 +52,7 @@ export function TaskLanes({ bot, live }: { bot: Bot; live: Live }) {
   const phrase = (task: Task) => (task.activity?.kind === "waiting" && task.activity.detail ? task.activity.detail : activityPhrase({ running: task.running, activity: task.activity, awaiting: task.awaiting, startedAt: task.startedAt, queued: 0 }, rows, Date.now()));
   return (
     <div className="menu-wrap lanes-wrap">
-      <button type="button" className="lanes-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={t("lanes.title")}>
+      <button ref={trigger} type="button" className="lanes-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} title={t("lanes.title")}>
         <span className="lanes-dot" aria-hidden="true" />
         {tn("lanes.count", tasks.length)}
       </button>

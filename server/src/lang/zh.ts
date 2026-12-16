@@ -22,6 +22,7 @@ export const zh: Record<string, string> = {
   "Provide changed source up to 512 KiB.": "请提供修改后的源代码，最大 512 KiB。",
   "The owner must review existing proposals first.": "所有者需要先审核待处理的提议。",
   "Invalid review.": "审核决定无效。",
+  "Workshop request stopped. Check what was done before sending a new request from the preview.": "工作坊请求已停止。请先核实已完成的操作，再从预览中提交新请求。",
   "The workshop changed before the request could run. Reopen the preview.": "请求执行前工作区已更改，请重新打开预览。",
   "Invalid restore request.": "恢复请求无效。",
   "Agent not found.": "找不到智能体。",

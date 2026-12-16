@@ -141,7 +141,7 @@ function BotRow({ bot, live, active, collapsed }: { bot: Bot; live: Live; active
             <span className={`bot-row-preview truncate ${status === "attention" ? "is-attention" : ""}`}><StopCauseChip bot={bot} />{previewOf(bot, live)}</span>
           </span>
         )}
-        {!collapsed && bot.unread > 0 && <span className="count-badge" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
+        {!collapsed && bot.unread > 0 && <span className="count-badge" role="img" aria-label={tn("sidebar.unread", bot.unread)}>{bot.unread > 99 ? "99+" : bot.unread}</span>}
         {!collapsed && bot.unread === 0 && bot.threadUnread && <span className="thread-dot" role="img" aria-label={t("sidebar.threadUnread")} title={t("sidebar.threadUnread")} />}
       </button>
       {!collapsed && !bot.access && (
@@ -214,7 +214,7 @@ function SectionActions({ section }: { section: BotSection }) {
   };
   return (
     <span className="menu-wrap sidebar-group-actions">
-      {section.paused && <span className="pause-badge is-compact" title={t("pause.sectionPaused")} aria-label={t("pause.sectionPaused")}><Icon name="pause" size={10} /></span>}
+      {section.paused && <span className="pause-badge is-compact" role="img" title={t("pause.sectionPaused")} aria-label={t("pause.sectionPaused")}><Icon name="pause" size={10} /></span>}
       <button type="button" className="icon-btn sidebar-group-more" aria-label={t("sections.menu", { name: section.name })} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <Icon name="more" size={15} />
       </button>

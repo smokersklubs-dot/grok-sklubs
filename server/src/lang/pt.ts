@@ -22,6 +22,7 @@ export const pt: Record<string, string> = {
   "Provide changed source up to 512 KiB.": "Envia o código alterado com, no máximo, 512 KiB.",
   "The owner must review existing proposals first.": "O proprietário tem de rever primeiro as propostas pendentes.",
   "Invalid review.": "Decisão inválida.",
+  "Workshop request stopped. Check what was done before sending a new request from the preview.": "O pedido da oficina foi interrompido. Verifica o que já foi feito antes de enviar outro pedido a partir da pré-visualização.",
   "The workshop changed before the request could run. Reopen the preview.": "O espaço mudou antes da execução. Reabre a pré-visualização.",
   "Invalid restore request.": "Pedido de restauro inválido.",
   "Agent not found.": "Agente não encontrado.",

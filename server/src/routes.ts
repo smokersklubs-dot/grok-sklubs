@@ -1,4 +1,4 @@
-import { workshopScope, workshopRequest } from "./artifacts/actions.js";
+import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
 import { isEngineRef } from "./agent/engine.js";
 import { registerAppsRoutes } from "./appsroutes.js";
 import { registerCapabilityRoutes } from "./capabilityprojection.js";
@@ -106,7 +106,7 @@ import { firstTaskIdeas } from "./ideas.js";
 import { guideIndex } from "./agent/guides.js";
 import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
-import { registerVoiceRoutes } from "./voice/routes.js";
+import { registerVoiceRoutes, removeVoiceClones } from "./voice/routes.js";
 import { registerTranscribeRoute } from "./voice/transcribe.js";
 import { registerSpeakRoute } from "./voice/speak.js";
 import { adminView, approversOf, botAccess, exportWorkspace, invites, resources, SHARED_SETTINGS, sharedBotsFor, sharedBotView, shares, workspaces, WorkspaceError, wsAudit, type BotAccess } from "./workspaces.js";
@@ -869,7 +869,7 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
-  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && !access.bot.disabledTools.includes("apps") ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
+  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && workshopAppsAllowed(access.bot) ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
   if (b.artifactAction !== undefined) {
     if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:tr(c.get("user").locale, "Check the preview request and connected app access.") },403);
     if (isEngineRef(access.bot.model)) return c.json({ error:tr(c.get("user").locale, "Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat.") },400);
@@ -1375,12 +1375,13 @@ api.put("/account/password", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder). */
+/** Removes an account and everything it owns (its bots and their computers, connectors, team folder, voice clones). */
 async function removeAccountData(userId: string) {
   assertSubscriptionDeletionSafe(userId);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   removeTeamFolder(userId);
+  await removeVoiceClones(userId);
   account.remove(userId);
 }
 // Unverified accounts past their deadline are removed the same way (publicsignup.ts sweepUnverified).

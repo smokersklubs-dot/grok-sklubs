@@ -1,3 +1,15 @@
+import { effectiveDisabledGroups } from "../agent/permission-presets.js";
+import { tr } from "../i18n.js";
+
+export function workshopAppsAllowed(bot: { disabledTools: readonly string[]; character: {permissionPreset?: string} } | null | undefined) {
+  return !!bot && !effectiveDisabledGroups({disabledTools:bot.disabledTools, permissionPreset:bot.character.permissionPreset}).includes("apps");
+}
+
+/** A generic Continue or retry would restore all the bot's tools. Request fresh review instead. */
+export function workshopStopped(locale: string) {
+  return { kind: "notice", tone: "warn", text: tr(locale, "Workshop request stopped. Check what was done before sending a new request from the preview.") } as const;
+}
+
 /** Scope created by the server, not by the embedded document. No page URL, credential,
  * connector schema or conversation content is copied to the preview or to this scope. */
 export type WorkshopScope = { version: number; connectorId: string | null };
