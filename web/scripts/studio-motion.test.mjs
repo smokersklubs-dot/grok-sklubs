@@ -155,6 +155,7 @@ test("in the editor, the Graphismes panel adds, edits and breaks apart a templat
   assert.ok(story.layers.some(l => l.parent === story.layers[0].id && l.text === "Alex"), "the template is rebuilt with the new name");
   await page.getByRole("button", { name: "Séparer en calques" }).click();
   await page.waitForFunction(() => { const l = window.__studioSaves.at(-1)?.story.layers; return l?.length && !l[0].preset; }, null, { timeout: 15_000 });
+  await page.locator('.studio-rail-btn[data-tool="effects"]').click();
   const effects = page.locator(".studio-gfx-effects").last();
   await effects.getByRole("button", { name: "Ajouter un effet" }).click();
   await effects.getByRole("button", { name: "Noir et blanc" }).click();

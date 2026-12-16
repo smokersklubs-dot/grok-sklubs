@@ -255,11 +255,20 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
   useEffect(() => {
     if (!ready || !tab) return;
     // Optional inspector tab from the address, for screenshots: wait for the editor, then open it.
+    // The redesigned Studio has a rail on the left and an inspector that follows the selection: the former tab names
+    // open the same settings there (graphics: Texte; text: Légendes; film: Audio; shot / layers: select a shot / a layer).
     const timer = setInterval(() => {
-      const button = document.querySelector<HTMLButtonElement>("#studio-tab-" + tab);
-      if (!button || !document.querySelector(".studio-timeline-content")) return;
+      if (!document.querySelector(".studio-timeline-content")) return;
+      const old = document.querySelector<HTMLButtonElement>("#studio-tab-" + tab);
+      const rail = { graphics: "text", text: "captions", film: "audio", media: "media" }[tab];
+      const target = old ?? (rail ? document.querySelector<HTMLButtonElement>(`.studio-rail-btn[data-tool="${rail}"]`)
+        : tab === "shot" ? document.querySelector<HTMLElement>('.studio-lane[data-lane="shots"] .studio-seg-body')
+        : tab === "layers" ? [...document.querySelectorAll<HTMLElement>(".studio-insp-tabs button")].find(b => b.dataset.tab === "layers") ?? null : null);
+      if (!target) return;
       clearInterval(timer);
-      button.click();
+      // A shot is chosen like with the keyboard (Enter on it); the timeline selects on pointer gestures, not on clicks.
+      if (tab === "shot") target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      else if (target.getAttribute("aria-pressed") !== "true") target.click();
     }, 100);
     return () => clearInterval(timer);
   }, [ready, tab]);
