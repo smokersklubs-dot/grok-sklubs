@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errText } from "../api";
 import { useStore } from "../store";
-import type { CreationDetail, CreationSummary, MissionDetail, MissionSummary } from "../types";
-import { getCreation, getMission, listCreations, listMissions, type CreationListFilter, type MissionListFilter } from "./workApi";
+import type { CreationCatalogue, CreationDetail, CreationSummary, MissionDetail, MissionSummary } from "../types";
+import { getCreation, getMission, listCreationCatalogue, listCreations, listMissions, type CreationListFilter, type MissionListFilter } from "./workApi";
 import { onWorkEvent } from "./workEvents";
 import { useWorkRevision } from "./useWorkRevision";
 
@@ -50,6 +50,15 @@ export function useMissionList(filter: MissionListFilter = {}, enabled = true): 
 export function useCreationList(filter: CreationListFilter = {}, enabled = true): Loaded<CreationSummary[]> {
   const key = JSON.stringify(filter);
   return useLoaded(enabled ? () => listCreations(filter) : null, [key, enabled], "creation");
+}
+
+/** Only this destination requests the projection of standalone pages. Existing creation pickers
+ * and mission links must always keep resolving to a real creation id. */
+export function useCreationCatalogue(filter: Parameters<typeof listCreationCatalogue>[0]): Loaded<CreationCatalogue> {
+  const account = useStore((s) => s.user?.id);
+  const pages = useStore((s) => s.pagesTick);
+  const list = useLoaded(() => listCreationCatalogue(filter, account), [account, JSON.stringify(filter), pages], "creation");
+  return list;
 }
 
 /** One mission, read again whenever the server announces a newer revision than the one shown. */

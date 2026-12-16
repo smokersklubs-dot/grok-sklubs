@@ -37,7 +37,7 @@ services:
       SKLUBOT_RELAY_VISION_MODEL: "${SKLUBOT_RELAY_VISION_MODEL:-}"
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
     volumes:
-      - sklubot_preprod_data:/data
+      - sklubot_preprod_data_v2:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -58,5 +58,8 @@ services:
 
 
 volumes:
-  sklubot_preprod_data:
-    name: sklubot_preprod_data
+  # V2 (16/12/2026) : base vide, à la demande du propriétaire. L'ancien volume « sklubot_preprod_data » avait été migré
+  # en V50 par une branche divergente (« Database schema lineage mismatch at version 50 ») et bloquait tout démarrage.
+  # Il n'est PAS supprimé : il reste sur la machine, intact, pour une conversion éventuelle (offline-quota-v50, PR #267).
+  sklubot_preprod_data_v2:
+    name: sklubot_preprod_data_v2

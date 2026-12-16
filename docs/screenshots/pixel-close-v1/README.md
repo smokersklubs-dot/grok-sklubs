@@ -1,0 +1,139 @@
+# Pixel Close V1 — comparaison aux maquettes et corrections (15 décembre 2026)
+
+Tâche 24 du plan d'action (nuée E, branche `claude/nuee-e-pixel-close`). Référence normative : les six maquettes du
+propriétaire, `docs/product/pixel-close-references/` (1320 × 826). Règle appliquée : le code se rapproche des maquettes,
+jamais l'inverse ; couleurs uniquement par tokens existants ; aucune nouvelle fonctionnalité.
+
+Captures réelles de l'application (build web local, serveur local, compte fictif Léa / Juno / Nova / Atlas, clair,
+fr-FR, `deviceScaleFactor` 1), même procédé que `scripts/shots-pages.mjs` :
+
+- `avant/` et `apres/` : `<page>-1320.png` (format des maquettes), `<page>-1440.png` et `<page>-390.png` (page entière) ;
+- `compare-<page>.png` : à gauche la maquette, à droite l'application (6 pages avec maquette).
+
+Images réduites à 256 couleurs pour le poids du dépôt. Comparaison **visuelle** : les données de test ne sont pas
+celles des maquettes (8 agents, missions, incidents), donc `scripts/pixel_close.py` ne peut pas donner une égalité pixel.
+
+## Résultat par page
+
+| Page | Écarts trouvés | Corrigés | Restants |
+|---|---|---|---|
+| Toutes | Cartes à coins carrés et sans ombre (maquettes : arrondies, ombrées) ; sur téléphone, contenu collé au bord de l'écran. Cause : `--r-card`, `--shadow-card`, `--gutter` jamais définis hors Social Studio | Oui : tokens définis dans `tokens.css` (18 px, ombre `--e-1`, marge 22 px / 12 px sur téléphone) | — |
+| 01 Accueil | Dessin (croisement + montagnes) réduit à un coin en haut à droite ; pas de pastilles d'état sur les indicateurs ; « Vue équipe » : pastille verte au lieu de « N agents » à droite ; « Capacité » : pourcentage hors de l'en-tête | Oui : dessin sur le haut de page jusque derrière les indicateurs ; pastilles « Requise », « À traiter », « Opérationnel » (affichées seulement si la donnée le justifie) ; « N agents » et « N % » en pastille | Pastille de tendance « +1 » (pas d'historique : ce serait une nouvelle fonction) ; bloc « Conversations » de la barre latérale (dépend des données) ; texte un peu plus grand que la maquette |
+| 02 Applications | Dessin réduit ; libellé sous la valeur (maquette : au-dessus) ; pastilles Gérer / Opérationnels / Disponibles absentes | Oui | Tendance « +1 » (pas d'historique) |
+| 03 Connaissances | « Dossier d'équipe (~/team) » cassé sur 3 lignes par la pastille d'état ; dessin réduit | Oui : le nom tient sur une ligne, l'état passe dessous | Collections, Notes, Archives, « Qui lit quoi », « Ajouter et régler » non affichées sans données (comportement existant) |
+| 04 Missions | Dessin réduit ; cartes plates ; filtres collés au bord sur téléphone | Oui | Mini-courbes des indicateurs (pas de série historique) ; bouton de réglage des filtres |
+| 05 Agents | Dessin réduit ; libellés « Au travail / En pause / En veille » en texte simple (maquette : pastilles colorées) | Oui | Compétences par domaine (aucune compétence dans le compte de test) ; section « Ce que l'équipe peut utiliser » en plus de la maquette |
+| 06 Atelier | Dessin réduit ; cartes plates | Oui | Boutons « Partager » / « Enregistrer » de l'en-tête : aucune fonction de partage d'une création n'existe (nouvelle fonctionnalité, hors périmètre) ; aperçu et « Édition rapide » absents sans version (normal) |
+
+Les pages sans maquette normative profitent des tokens corrigés. Décisions, Créations et la création ouverte reçoivent
+aussi le dessin pleine largeur.
+
+## Pages sans maquette normative (deuxième passe)
+
+Ces pages ont été comparées aux propositions Claude Design (`docs/product/mockups-claude-design/`), qui reconstruisent les
+propositions Higgsfield. Les planches `apres/proposition-<page>.png` montrent la proposition à gauche et l'application
+à droite. Ces propositions **n'ont pas été validées** par le propriétaire (leur README : « À valider par le propriétaire
+avant tout code »). Je n'ai donc corrigé que les écarts de mise en page par rapport aux six maquettes normatives, et
+listé le reste sans le coder.
+
+| Page | Écarts par rapport à la proposition | Corrigé | Non codé (proposition non validée ou donnée) |
+|---|---|---|---|
+| Créations (liste) | Bouton « Nouvelle création » ; onglets Toutes / Pages / Documents / Visuels au lieu des listes de filtres ; grille de vignettes sur 3 colonnes ; mini-courbes des indicateurs | — | Tout : changement de design ou nouvelle fonction (courbes) |
+| Conversations | Pas d'en-tête agent « En ligne · Modèle » ; panneau latéral Activité / Tâches / Bibliothèque déjà présent | — | En-tête agent ; l'alerte « modèle indisponible » vient du compte de test sans modèle |
+| Décisions | Onglets de l'Accueil (Synthèse, Décisions…) au-dessus du titre ; cartes de décision avec Autoriser / Refuser ; raccourcis en liste | — | Onglets et mise en page des cartes (aucune décision dans le compte de test) |
+| Agenda | Pas de proposition Claude Design ; cohérent avec la DA (en-tête, indicateurs, cartes) | — | — |
+| Automatisations | **Titre décalé vers la droite et plus bas que les autres pages** (marge interne de 32 px) ; mini-courbes ; liste « Mes workflows » + aperçu du parcours | Oui : même marge haute et latérale que les pages normatives | Courbes, aperçu du parcours, « Dernières exécutions » |
+| Social Studio | **Titre poussé 50 px plus bas que sur les autres pages** (bandeau de 168 px aligné en bas) ; mini-courbes ; panneau « À valider » à côté du calendrier | Oui : titre en haut, même marge que les pages normatives | Courbes ; panneau « À valider » latéral |
+| Réglages | Pas de maquette ni de proposition | — | — |
+
+## Thème sombre
+
+Il n'existe aucune maquette sombre : j'ai comparé chaque page en sombre avec la même page en clair
+(`sombre/<page>-1320.png` et `-390.png`, toutes les pages). Les compositions, les bandeaux (version sombre du dessin),
+les pastilles d'état et les cartes arrondies sont identiques dans les deux thèmes. Le texte reste lisible et rien ne
+déborde. Je n'ai trouvé aucun écart propre au thème sombre, donc aucune correction n'était nécessaire. `check:contrast` réussit.
+
+## Limites
+
+- Thème clair : 1320 / 1440 / 390 px ; thème sombre : 1320 / 390 px, comparé au clair faute de maquette sombre.
+- Aucune mesure pixel contre les maquettes (données différentes).
+
+## Vérifications exécutées (sur le code de ce lot)
+
+- `npm run typecheck` : réussi (server + web).
+- `npm run build` : réussi (web + server).
+- `npm run check:palette -w web` : « 163 feuilles de style, 16 couleurs de référence, aucune couleur hors palette ».
+- `npm run check:responsive -w web` : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+- `node --test web/scripts/touch-targets.test.mjs` : 3/3 réussis.
+- Tests web des pages touchées (apps-knowledge, destinations, missions-ui, ui-controls, check-contrast, check-palette,
+  companion-accent, chat-navigation-reliability, usage-keys-responsive, work-demo-ui, touch-targets, canvix-persistence,
+  evaluation-center, settings-recovery, subscription-payments, voice-evaluation-ui) : 91/91 réussis, 0 ignoré.
+- `npm run check:size` : 2/2 ; `npm run check:i18n` : 20/20.
+
+Note d'environnement : le Playwright du projet cherche un navigateur absent de ce conteneur ; les contrôles navigateur
+ont été lancés avec le Chromium préinstallé (`/opt/pw-browsers/chromium`) via un préchargement local, sans modifier les
+scripts. Sans lui, 5 tests échouent et 15 sont ignorés pour « Chromium did not start » — cause d'environnement, pas de code.
+La suite complète `npm test -w web` n'a pas été lancée en entier (plus de 10 minutes) : seuls les tests listés ci-dessus.
+
+### Deuxième passe (thème sombre, pages sans maquette) — vérifications
+
+- `npm run typecheck` : 0 erreur ; `npm run build -w web` : réussi ; `npm run check:size` : 2/2.
+- `check:palette` : aucune couleur hors palette.
+- `check:responsive` : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+- destinations, native-destinations, touch-targets, check-contrast, check-palette : 27/27 réussis.
+
+## Troisième passe — maquettes Higgsfield + Claude Design, puis code (demande du propriétaire)
+
+Le propriétaire a demandé d'utiliser Higgsfield pour créer les pages manquantes, puis Claude Design pour les mettre
+dans l'outil, et de coder le tout.
+
+1. **Higgsfield** : nouvelle maquette `docs/product/mockups-higgsfield/12-reglages.png` (GPT Image 2.6, 1 image ;
+   références : maquettes Accueil et Missions du propriétaire + capture de la page actuelle).
+2. **Claude Design** (dans Claude, canevas privé « Sklubot — pages sans maquette (V1) ») : Réglages et Agenda
+   reconstruits en HTML aux couleurs et polices de Sklubot. Rendus : `docs/product/mockups-claude-design/12-reglages.png`,
+   `canvas-12-reglages-09-agenda.png`. Les 5 autres pages avaient déjà leur maquette Higgsfield + Claude Design.
+3. **Code** : captures dans `v3/` (1320 clair, 390, 1320 sombre) et planches `v3/proposition-<page>.png`
+   (maquette à gauche, application à droite).
+
+| Page | Corrigé selon la maquette | Restant (et pourquoi) |
+|---|---|---|
+| Réglages | En-tête titre + pastille « Préférences » + sous-titre, recherche à droite ; sections dans une carte (groupes en petites capitales, section active en lavande) ; section ouverte dans une carte ; dessin en haut ; téléphone conservé avec liste déroulante | Barre latérale de l'appli absente : Réglages s'ouvre en plein écran par-dessus l'appli (la changer en page change la navigation) |
+| Décisions | Onglets de l'Accueil au-dessus du titre (composant partagé `HomeTabs`) ; raccourcis clavier en liste | Présentation des cartes de décision (avatar à gauche, Autoriser / Refuser empilés) non vérifiable : aucune décision dans le compte de test ; indicateur « traitées cette semaine » (pas de compteur existant) |
+| Créations | Bouton « Nouvelle création » relié à `POST /creations` (existant, jamais branché) — testé : création puis ouverture de sa page ; onglets Toutes / Pages / Documents / Visuels ; cartes en vignettes sur 3 colonnes | Filtres détaillés conservés (la proposition n'a que la recherche) |
+| Social Studio | Panneau « À valider » à côté du calendrier ; « Valider » ouvre l'onglet de validation (vérification d'empreinte conservée) | — |
+| Conversations | Nom de l'agent à gauche de l'en-tête | Statut « En ligne » ; le reste de l'écart vient du compte de test sans modèle |
+| Automatisations | Introduction courte ; actions de l'éditeur compactes | La proposition remplace l'éditeur de carte par un aperçu de parcours et une liste « Dernières exécutions » : non fait, l'éditeur réel est conservé |
+| Agenda | Déjà conforme (PR #236) ; maquette Claude Design ajoutée | — |
+| Toutes | — | Mini-courbes et tendances « +1 » des indicateurs : il faudrait garder un historique des chiffres (nouvelle fonction côté serveur) ; « Partager » dans l'Atelier : aucune fonction de partage d'une création |
+
+### Vérifications de la troisième passe
+
+- `npm run typecheck -w web` : 0 erreur ; `npm run build -w web` : réussi.
+- `check:palette` : « 164 feuilles de style, 16 couleurs de référence, aucune couleur hors palette ».
+- `check:i18n` : 20/20 ; nouvelles chaînes en fr et en (Réglages : 7 langues).
+- Tests web : chat-navigation-reliability, chat-ui, missions-ui, destinations, native-destinations, touch-targets,
+  check-contrast, check-palette, apps-knowledge, ui-controls, work-demo-ui, settings-recovery, usage-keys-responsive,
+  companion-accent : 89/89 réussis, 0 ignoré.
+- Parcours réel « Nouvelle création » (navigateur, 1320 et 390 px) : création enregistrée puis page ouverte.
+- `check:responsive` (après la troisième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+- `npm run typecheck` (server + web) : 0 erreur ; `npm run build` : réussi ; `check:size` : 2/2.
+
+## Quatrième passe — historique des indicateurs, courbes et tendances
+
+Demande du propriétaire : « ajoute l'historique pour les courbes ».
+
+- **Serveur** (`server/src/kpihistory.ts`, routes `POST/GET /api/kpi-history`) : une valeur par compte, page, indicateur
+  et jour (la dernière du jour), lecture des 7 derniers jours, conservation 120 jours, compte connecté uniquement
+  (aucun contenu, seulement les nombres déjà affichés). Table créée au premier usage, sans étape de migration (la
+  numérotation 52 est réservée à une autre lignée de base, FIN03).
+- **Pages** : chaque page enregistre les chiffres qu'elle affiche pour le jour local et trace la courbe des 7 derniers
+  jours. Courbes sur Missions, Décisions, Créations, Automatisations, Social Studio et Agenda (là où les maquettes en ont) ;
+  tendance « +N / −N » seule sur l'Accueil (Missions actives) et Applications ; rien sur Agents (comme la maquette).
+- **Honnêteté** : un jour où la page n'a pas été ouverte reste vide ; une courbe n'apparaît qu'à partir de deux jours
+  enregistrés, une tendance qu'avec un jour précédent enregistré. Rien n'est inventé ou reconstruit après coup.
+- Captures `v3/courbes-*.png` : jours passés **fictifs** insérés dans la base de test pour montrer le rendu.
+- Tests : `server/test/kpi-history.test.ts` 4/4 (enregistrement, trous, isolation entre comptes, valeurs invalides,
+  purge, routes) ; `web/scripts/kpi-history.test.mjs` 3/3 (tendance, courbe, jour local) ; tests web des pages 64/64 ;
+  typecheck 0 erreur ; palette, i18n 20/20, taille 2/2 réussis.
+- Limite : sur un compte réel, les courbes se remplissent à partir d'aujourd'hui, au fil des jours où les pages sont ouvertes.
+- `check:responsive` (après la quatrième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».

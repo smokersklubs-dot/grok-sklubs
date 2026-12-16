@@ -8,6 +8,7 @@ import { useWindowDimensions } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, FileEntry, Routine } from "../api/types";
+import { ArtifactLibrary } from "../components/ArtifactSheet";
 import { Character, useCharacterState } from "../components/Character";
 import { Icon } from "../components/Icon";
 import { Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
@@ -155,6 +156,7 @@ function Library({ bot }: { bot: Bot }) {
   };
   return (
     <View style={{ marginTop: 14, gap: 10 }}>
+      {!path && <ArtifactLibrary key={bot.id} botId={bot.id} />}
       {path ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => setPath(path.split("/").slice(0, -1).join("/"))} style={styles.crumb}>
           <Icon name="back" size={18} color={c.text2} />

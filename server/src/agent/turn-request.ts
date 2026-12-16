@@ -12,7 +12,7 @@ import { routineOpening } from "./routineframe.js";
  * from its first step, exactly as if it had read that content itself.
  */
 export type MissionTaskRef={board:string;task:string;generation:number};
-export type Trigger = WorkTrigger & { continuation?: "restart" | "restart_after_action" | "quota" };
+export type Trigger = WorkTrigger & { workshop?: import("../artifacts/actions.js").WorkshopScope; continuation?: "restart" | "restart_after_action" | "quota" };
 type WorkTrigger =
   /** `skill`: the user typed "/skill <name>": the bot is told to follow that skill, whose steps ride along. */
   | { kind: "user"; text: string; voice?: boolean; attachments?: Attachment[]; channel?: "telegram"; thread?: number; skill?: ForcedSkill; /** Wave 6: written by someone of a workspace the bot is shared with, not its owner. */ member?: MemberAuthor; /** Bot API: written by an outside program through an API key, not typed by the owner. */ api?: ApiAuthor; /** Goal mode: this message is the objective of that goal (its first round). */ goal?: string }

@@ -51,7 +51,7 @@ function AppsCatalogue() {
         </>
       } />
       <div className="dest-body owner-app-grid">
-        <OwnerKpis items={[{icon:"plug",label:t("apps.connected"),value:known?apps.data!.apps.length:null},{icon:"layers",label:t("ownerUI.authorized"),value:known?authorized.size+" / "+listedAgents.size:null,tone:"warn",onClick:()=>openModal({kind:"connectors"})},{icon:"bolt",label:t("ownerUI.channels"),value:known?channels:null},{icon:"layers",label:t("ownerUI.services"),value:online&&caps.ready&&!caps.failed?services.length:null}]}/>
+        <OwnerKpis page="apps" curves={false} labelFirst items={[{icon:"plug",label:t("apps.connected"),value:known?apps.data!.apps.length:null},{icon:"layers",label:t("ownerUI.authorized"),value:known?authorized.size+" / "+listedAgents.size:null,hvalue:known?authorized.size:null,tone:"warn",pill:known?{tone:"violet",text:t("ownerUI.kpiManage")}:undefined,onClick:()=>openModal({kind:"connectors"})},{icon:"bolt",label:t("ownerUI.channels"),value:known?channels:null,pill:known&&channels?{tone:"ok",icon:"check",text:t("ownerUI.kpiOperational")}:undefined},{icon:"layers",label:t("ownerUI.services"),value:online&&caps.ready&&!caps.failed?services.length:null,pill:online&&caps.ready&&!caps.failed&&services.some(c=>c.state==="available")?{tone:"violet",icon:"check",text:t("ownerUI.kpiAvailable")}:undefined}]}/>
         {!online && <p className="home-offline" role="status"><Icon name="alert" size={14} />{t("apps.offline")}</p>}
         <section className="home-section" aria-labelledby="apps-connected">
           <header className="home-section-head"><h2 id="apps-connected"><Icon name="plug" size={19}/>{t("apps.connected")}</h2>{apps.data && <span className="home-count">{apps.data.apps.length}</span>}</header>
@@ -93,7 +93,8 @@ function AppCard({ app }: { app: AppEntry }) {
       {who && <p className="app-card-line"><Icon name="user" size={13} /><span>{who}</span></p>}
       {use.total > 0 && <p className="app-card-line"><Icon name="users" size={13} /><span>{t("apps.usedBy", { n: use.n, total: use.total })}</span></p>}
       {app.capability.state !== "available" && <p className="app-card-why">{capabilityReason(app.capability, t)}</p>}
-      <div className="owner-app-avatars">{allowed.slice(0,4).map(a=>bots[a.botId]?<BotAvatar key={a.botId} bot={bots[a.botId]} size={23} named/>:null)}{allowed.length>4&&<span className="home-count">+{allowed.length-4}</span>}</div>
+      {/* No name is written beside these avatars: each one says « <name>, <state> » (not `named`), in a labelled group. */}
+      <div className="owner-app-avatars" role="group" aria-label={t("ownerUI.authorized")}>{allowed.slice(0,4).map(a=>bots[a.botId]?<BotAvatar key={a.botId} bot={bots[a.botId]} size={23}/>:null)}{allowed.length>4&&<span className="home-count">+{allowed.length-4}</span>}</div>
       <div className="owner-app-actions"><button type="button" className="btn btn-small" onClick={() => openApp(app.id)}>{t("apps.open")}<Icon name="external" size={14}/><span className="sr-only"> — {name}</span></button><button type="button" className="icon-btn" aria-label={t("apps.manageApp")+" — "+name} onClick={()=>openApp(app.id)}><Icon name="more" size={17}/></button></div>
     </li>
   );

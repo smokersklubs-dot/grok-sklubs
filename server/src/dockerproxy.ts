@@ -274,11 +274,14 @@ export function route(method: string, rawUrl: string, p: ProxyPolicy): Route {
 
 // ── The server ───────────────────────────────────────────────────────────────
 const MAX_BODY = 1_000_000;
+/** Docker answers the proxy reads whole (container inspect, exec create): beyond this, refused (502) and dropped. */
+const MAX_RESPONSE = 8_000_000;
 
-export interface ProxyOptions { socketPath: string; policy: ProxyPolicy; log?: (line: string) => void }
+export interface ProxyOptions { socketPath: string; policy: ProxyPolicy; log?: (line: string) => void; maxResponse?: number }
 
 export function createDockerProxy(o: ProxyOptions) {
   const log = o.log ?? ((line: string) => console.log(line));
+  const maxResponse = o.maxResponse ?? MAX_RESPONSE;
   /** Exec instances created through this proxy (exec id → when it was last seen), so /exec/<id> only reaches those. */
   const execs = new Map<string, number>();
   const EXEC_TTL = 24 * 3_600_000;
@@ -293,7 +296,11 @@ export function createDockerProxy(o: ProxyOptions) {
     new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
       const r = http.request({ socketPath: o.socketPath, method, path, headers }, (res) => {
         const chunks: Buffer[] = [];
-        res.on("data", (c: Buffer) => chunks.push(c));
+        let size = 0;
+        res.on("data", (c: Buffer) => {
+          size += c.length;
+          if (size > maxResponse) { reject(new Error("Docker's answer is too large")); res.destroy(); r.destroy(); } else chunks.push(c);
+        });
         res.on("end", () => resolve({ status: res.statusCode ?? 502, headers: res.headers, body: Buffer.concat(chunks) }));
         res.on("error", reject);
       });
@@ -309,17 +316,22 @@ export function createDockerProxy(o: ProxyOptions) {
     try { const j = JSON.parse(r.body.toString("utf8")); return j?.Config?.Labels?.[o.policy.label] ? "yes" : "foreign"; } catch { return "foreign"; }
   }
 
-  const send = (res: ServerResponse, status: number, message: string) => {
+  const send = (res: ServerResponse, status: number, message: string, close = false) => {
     if (res.headersSent) { res.destroy(); return; }
     const body = JSON.stringify({ message });
-    res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
+    res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...(close ? { connection: "close" } : {}) });
     res.end(body);
   };
 
+  /** The request body, or null when it is too large: the rest is discarded (not buffered) so the 413 can still be sent. */
   const readBody = (req: IncomingMessage) => new Promise<Buffer | null>((resolve) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    req.on("data", (c: Buffer) => { size += c.length; if (size > MAX_BODY) { resolve(null); req.destroy(); } else chunks.push(c); });
+    req.on("data", (c: Buffer) => {
+      if (size > MAX_BODY) return;
+      size += c.length;
+      if (size > MAX_BODY) { chunks.length = 0; resolve(null); } else chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", () => resolve(null));
   });
@@ -331,8 +343,20 @@ export function createDockerProxy(o: ProxyOptions) {
     const up = http.request({ socketPath: o.socketPath, method: req.method, path, headers }, (r) => {
       if (onJson && (r.statusCode ?? 0) < 300) {
         const chunks: Buffer[] = [];
-        r.on("data", (c: Buffer) => chunks.push(c));
+        let size = 0;
+        let over = false;
+        r.on("data", (c: Buffer) => {
+          if (over) return;
+          size += c.length;
+          if (size <= maxResponse) { chunks.push(c); return; }
+          over = true;
+          chunks.length = 0;
+          log(`[docker-proxy] refused ${req.method} ${path.split("?")[0]}: Docker's answer is too large`);
+          send(res, 502, "Refused by Sklubot's Docker proxy: Docker's answer is too large");
+          r.destroy(); up.destroy();
+        });
         r.on("end", () => {
+          if (over) return;
           const buf = Buffer.concat(chunks);
           try { onJson(JSON.parse(buf.toString("utf8"))); } catch { /* not JSON */ }
           res.writeHead(r.statusCode ?? 502, r.headers);
@@ -344,7 +368,7 @@ export function createDockerProxy(o: ProxyOptions) {
       res.flushHeaders();
       r.pipe(res);
     });
-    up.on("error", (err) => send(res, 502, `docker: ${err.message}`));
+    up.on("error", (err) => { if (!res.writableEnded) send(res, 502, `docker: ${err.message}`); });
     // The client went away before the answer was over (a stopped command): the call to Docker is dropped too.
     res.on("close", () => { if (!res.writableFinished) up.destroy(); });
     if (body) up.end(body); else req.pipe(up);
@@ -355,6 +379,10 @@ export function createDockerProxy(o: ProxyOptions) {
     const url = req.url ?? "/";
     const r = route(method, url, o.policy);
     const refuse = (status: number, reason: string) => { log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: ${reason}`); send(res, status, `Refused by Sklubot's Docker proxy: ${reason}`); };
+    const tooLarge = () => {
+      log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: body too large`);
+      send(res, 413, "Refused by Sklubot's Docker proxy: body too large", true);
+    };
     try {
       switch (r.kind) {
         case "deny": return refuse(r.status, r.reason);
@@ -362,7 +390,7 @@ export function createDockerProxy(o: ProxyOptions) {
         case "list": return forward(req, res, `${url.split("?")[0]}?${r.query.toString()}`, null);
         case "create": {
           const body = await readBody(req);
-          if (!body) return refuse(413, "body too large");
+          if (!body) return tooLarge();
           let j: any;
           try { j = JSON.parse(body.toString("utf8")); } catch { return refuse(400, "the body is not JSON"); }
           const why = checkCreate(j, new URL(url, "http://proxy").searchParams, o.policy);
@@ -371,7 +399,7 @@ export function createDockerProxy(o: ProxyOptions) {
         }
         case "network-create": case "volume-create": {
           const body = await readBody(req);
-          if (!body) return refuse(413, "body too large");
+          if (!body) return tooLarge();
           let j: any;
           try { j = JSON.parse(body.toString("utf8")); } catch { return refuse(400, "the body is not JSON"); }
           const why = r.kind === "network-create" ? checkNetworkCreate(j, o.policy) : checkVolumeCreate(j, o.policy);
@@ -385,7 +413,7 @@ export function createDockerProxy(o: ProxyOptions) {
           if (who === "foreign") return refuse(404, "not one of Sklubot's containers");
           if (r.exec) {
             const body = await readBody(req);
-            if (!body) return refuse(413, "body too large");
+            if (!body) return tooLarge();
             let j: any;
             try { j = JSON.parse(body.toString("utf8")); } catch { return refuse(400, "the body is not JSON"); }
             const why = checkExecCreate(j);

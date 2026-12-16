@@ -261,13 +261,15 @@ test("WebSocket protocol: hello, an utterance transcribed and posted, the reply 
   const before = msgs.filter((m) => m.type === "barge_in").length;
   await stream(ws, join(tone(600, 0.3, 440)));
   await until(() => msgs.filter((m) => m.type === "barge_in").length > before, "barge-in");
+  // On the owner's call, speaking over the bot stops the playback at once; only the confirmed word « stop » cancels the
+  // turn (session.ts: the final words steer the same turn, a confirmed Stop interrupts it).
+  await stream(ws, noise(900));
+  await until(() => msgs.find((m) => m.type === "final" && m.text === "stop"), `stop transcribed ${JSON.stringify(msgs.map((m) => m.type + (m.text ? ":" + m.text : "")))}`);
   // The generation is cancelled: the model stops writing, the bot goes idle, the story is not read any further.
   await until(() => aborted >= 1, `generation cancelled (calls ${modelCalls}, tts ${JSON.stringify(ttsCalls)}, msgs ${JSON.stringify(msgs.map((m) => m.type + (m.text ? ":" + m.text : "")))})`);
   await until(async () => !(await call("GET", "/bots")).json.live[bot.id]?.running || null, "bot idle");
   const readSoFar = ttsCalls.length;
   assert.ok(readSoFar < 20, `only part of the story was read (${readSoFar})`);
-  await stream(ws, noise(900));
-  await until(() => msgs.find((m) => m.type === "final" && m.text === "stop"), `stop transcribed ${JSON.stringify(msgs.map((m) => m.type + (m.text ? ":" + m.text : "")))}`);
   // Hanging up records the call with its transcript.
   ws.send(JSON.stringify({ type: "bye" }));
   await until(async () => ((await call("GET", `/bots/${bot.id}/rows`)).json.rows as Row[]).find((r) => r.body.kind === "event" && r.body.event === "call" && r.body.call?.phase === "ended"), "call ended row");

@@ -21,6 +21,7 @@ import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "../comput
 import { CREATION_STAGES, STALL_AFTER, TRAJECTORY_SHOWN, type CreationStage, type RenderKind, type TrajectoryCard, type TrajectoryRender } from "../creationtypes.js";
 import { q } from "../db.js";
 import { pageVersions } from "../pagefiles.js";
+import { PAGE_RENDER_LIMIT } from "../pagehistory.js";
 import { clip, newId, now, pages, rows, type BotRecord } from "../store.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { botQuestions, budgetOf, budgetState, openQuestions, ownerTicks, spentOn } from "./creationplus.js";
@@ -38,7 +39,7 @@ q.run("CREATE INDEX IF NOT EXISTS creation_renders_by_creation ON creation_rende
 /** A copy is kept for renders up to this size (25 MB); bigger ones are listed without a preview. */
 export const RENDER_COPY_MAX = 25 * 1024 * 1024;
 /** Renders kept per creation; the oldest copies and rows go past this. */
-export const RENDERS_KEPT = 40;
+export const RENDERS_KEPT = PAGE_RENDER_LIMIT;
 /** Creations per bot. */
 export const CREATIONS_PER_BOT = 100;
 

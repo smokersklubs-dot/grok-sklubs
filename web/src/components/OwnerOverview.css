@@ -158,3 +158,35 @@
 .owner-mission-tabs .work-groups button.is-active{background:var(--highlight-soft);color:var(--highlight);box-shadow:none;}
 .owner-mission-tabs .work-group-n{min-width:0;padding:0 3px;font-size:11px;background:transparent;}
 .owner-mission-actions .btn{min-height:30px;padding-inline:10px;}
+
+/* Pixel Close V1: in the owner's mockups the artwork (light cross + mountains) spans the whole top of the page, behind
+   the title and the top of the indicator row, instead of a thin strip squeezed into the header. Desktop only. */
+@media(min-width:721px) and (not (forced-colors:active)) and (not (prefers-contrast:more)){
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page:not(.is-embedded),.inbox-view,.creations-view){
+    background-image:linear-gradient(to bottom,transparent 55%,var(--bg)),linear-gradient(var(--xfield-direction),var(--bg) 0%,transparent 40%),var(--xfield-art);
+    background-repeat:no-repeat;background-size:min(68%,780px) 250px;background-position:var(--xfield-position-top,right top);
+  }
+  :root[dir="rtl"] .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page:not(.is-embedded),.inbox-view,.creations-view){--xfield-position-top:left top;}
+  :root .main:is(.apps-view,.knowledge-view,.missions-view,.agents-view,.creation-page:not(.is-embedded),.inbox-view,.creations-view)>:is(.dest-head,.work-page-head){background-image:none;}
+}
+/* Pixel Close V1: indicator chips of the mockups (state beside the value, or the label drawn as a chip). */
+.owner-kpi-value{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;order:-1;}
+.owner-kpi-value>strong{font-family:var(--font-display);font-size:24px;line-height:1.08;font-variant-numeric:tabular-nums;}
+.owner-kpis.is-label-first .owner-kpi-value{order:0;}
+.owner-kpi-pill{display:inline-flex;align-items:center;gap:4px;width:max-content;max-width:100%;padding:2px 9px;border-radius:var(--r-pill);background:var(--surface-2);color:var(--text-2);font-size:11.5px;font-weight:650;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.owner-kpi-pill.tone-ok{background:var(--ok-soft);color:var(--ok);}
+.owner-kpi-pill.tone-warn{background:var(--warn-soft);color:var(--warn);}
+.owner-kpi-pill.tone-danger{background:var(--danger-soft);color:var(--danger);}
+.owner-kpi-pill.tone-violet{background:var(--highlight-soft);color:var(--highlight);}
+@media(forced-colors:active){.owner-kpi-pill{border:1px solid CanvasText;}}
+/* Pixel Close V1: a file row keeps its name on one line (as in the Connaissances mockup); a state chip goes under it
+   instead of squeezing the name into three lines in a narrow card. */
+.owner-file-row>span>:last-child:not(small){align-self:flex-start;}
+/* Pixel Close V1: the 7-day curve at the right of an indicator (only from recorded days, lib/kpiHistory.ts). */
+.owner-kpi{position:relative;}
+.owner-kpi-spark{position:absolute;inset-inline-end:12px;top:12px;color:var(--highlight);}
+.owner-kpi:has(.owner-kpi-spark) .owner-kpi-value{padding-inline-end:68px;}
+.owner-kpi-spark.tone-warn{color:var(--warn);}
+.owner-kpi-spark.tone-ok{color:var(--ok);}
+.owner-kpi-spark.tone-neutral{color:var(--text-3);}
+@media(max-width:720px){.owner-kpi-spark{display:none;}}
