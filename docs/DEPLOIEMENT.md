@@ -329,6 +329,22 @@ Source : [erreur 413 Cloudflare](https://developers.cloudflare.com/support/troub
 - **Non vérifié :** la documentation ne dit pas explicitement que le trafic d'un tunnel suit la même limite, même si un
   nom d'hôte de tunnel est un enregistrement « proxied ». Fais l'essai `curl` ci-dessous sur la préprod pour le prouver.
 
+**Essai réel sur la préprod (16 décembre 2026, 12:10 UTC).** Adresse `https://sklubot-preprod.sklubs.fr`, image
+construite à 12:05 UTC. Trois envois fictifs (des zéros), sans compte, en `POST` sur `/api/bots/x/uploads`, depuis
+l'extérieur, à travers Cloudflare (en-têtes `server: cloudflare` et `cf-ray` présents) :
+
+| Corps annoncé | Réponse | Qui répond |
+| --- | --- | --- |
+| 96 000 000 octets | 401 `{"error":"Please sign in."}` | Sklubot : passe la limite de taille, refusé faute de session |
+| 98 000 000 octets | 413 `{"error":"Upload or import request too large."}` | Sklubot (`limitBodies`, en-tête `Content-Length`) |
+| 101 000 000 octets | 413, même JSON | Sklubot, et non Cloudflare |
+
+- **Conclusion.** La limite qui protège réellement la préprod est celle de l'application (97 000 000 octets). Elle
+  répond dès la lecture de l'en-tête, après seulement 23 à 26 Mo transmis. Cloudflare transmet donc la requête sans la
+  refuser d'après sa taille annoncée, même au-delà de 100 Mo. Le pare-feu applicatif tient : rien à régler côté proxy.
+- **Non testé.** Un envoi sans `Content-Length` (encodage « chunked ») au-delà de 100 Mo. C'est le seul cas où
+  Cloudflare pourrait couper avant l'application ; il n'a pas été essayé.
+
 **Coolify passe par Traefik, pas par Caddy.** (cas d'un serveur où le proxy de Coolify est actif) Traefik n'a qu'un moyen de limiter la taille : le middleware
 « buffering » ([documentation Traefik v3](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/buffering/)).
 Deux pièges, relevés dans cette documentation :
