@@ -149,7 +149,7 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-keep-field .input { min-height: 44px; background: var(--studio-bg); color: var(--studio-ink); border: 1px solid var(--studio-line); border-radius: .55rem; padding: 0 .7rem; font: inherit; }
 .studio-keep-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .studio-keep .btn:not(.btn-primary) { background: var(--studio-raise); color: var(--studio-ink); border-color: var(--studio-line); }
-.studio-keep .btn-primary { background: var(--studio-accent); color: var(--studio-accent-ink); border-color: var(--studio-accent); }
+.studio-keep .btn-primary { background: var(--studio-primary); color: var(--studio-primary-ink); border-color: var(--studio-primary); }
 @keyframes studio-fade { from { opacity: 0; } }
 
 /* Phone: top bar, preview (about 42 % of the height), the timeline (scrolls under a fixed playhead), the bottom bar. */

@@ -156,7 +156,7 @@
 
 /* FIN03 — Premium X-Field, original Higgsfield assets and native film editor.
    A deliberately dark grading surface in either app theme; match the shared
-   obsidian palette, keep clip hues and the mint playhead meaningful. */
+   obsidian palette, keep clip hues and the light playhead meaningful. */
 .studio-room.studio-workspace {
   --studio-ink: #f5f1ec;
   --studio-muted: #bab4bf;
@@ -164,7 +164,8 @@
   --studio-surface: #1a191d;
   --studio-raise: #232127;
   --studio-line: #46434c;
-  --studio-accent: var(--bot-menthe);
+  --studio-accent: #9cc4f0;
+  --studio-accent-rgb: 156, 196, 240;
   color: var(--studio-ink);
   color-scheme: dark;
 }
