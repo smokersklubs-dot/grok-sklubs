@@ -1,0 +1,145 @@
+{
+ "date": "2026-12-16T14:01:43.373Z",
+ "results": [
+  {
+   "name": "Alice starts with no stored design",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "design stored on the server with its title and 2 layers",
+   "ok": true,
+   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":1,\"width\":1080,\"height\":1080,\"layers\":2,\"updatedAt\":1797429664587,\"bots\":[],\"updatedBy\":\"owner\"}"
+  },
+  {
+   "name": "reopening restores title",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "reopening restores both layers",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's picker shows no design",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot read Alice's design (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot overwrite it (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob cannot delete it (404)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's list is empty",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "no session: 401",
+   "ok": true,
+   "extra": "401"
+  },
+  {
+   "name": "stale tab gets a conflict banner",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "server kept the first tab's save (3 layers: rect, text, ellipse)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "keeping a copy creates a second design, original intact",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "no grant yet: API shows no companion",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "ticking the companion grants it on this design only",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "companion tool edits the shared design",
+   "ok": true,
+   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":3,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_295c3e0f30fd4214a47a\",\"l"
+  },
+  {
+   "name": "same version again is refused (conflict)",
+   "ok": true,
+   "extra": "Version conflict: the design is at version 3; read it again"
+  },
+  {
+   "name": "design now has the companion's layer, marked as companion-made, updatedBy bot",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "idle owner sees the companion's layer without reloading",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "second companion edit lands (the owner's screen does not follow: polling paused)",
+   "ok": true,
+   "extra": "{\"id\":\"e9b99a58-7a57-4816-8156-49d24ddf58db\",\"title\":\"Affiche Alice\",\"version\":4,\"page\":{\"width\":1080,\"height\":1080,\"background\":\"var(--bot-blanc-perle)\"},\"updatedBy\":\"bot:bot_295c3e0f30fd4214a47a\",\"l"
+  },
+  {
+   "name": "owner's save then shows the conflict, nothing overwritten",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "reloading shows the companion's layers",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "revoking removes the grant",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tool refused after revocation",
+   "ok": true,
+   "extra": "Design not found"
+  },
+  {
+   "name": "Bob cannot grant Alice's companion on his side",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "delete needs a confirmation click",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "confirmed delete removes it",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Bob's data still untouched and empty",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}

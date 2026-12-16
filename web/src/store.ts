@@ -17,6 +17,7 @@ export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
   | { kind: "videoStudio" }
+  | { kind: "designStudio" }
   | { kind: "createBot" }
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
