@@ -43,7 +43,7 @@ const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
 class WriteHeld extends Error { constructor(public approvalId: string, public what: string) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
+export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
 
 /** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
 export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: Map<string, { yes: string; no: string }> } {
@@ -73,6 +73,18 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
       else if (!LOCAL_OPS.includes(String(op!.kind))) fail(`Le bloc « ${n.label} » a une opération inconnue.`);
     }
   }
+  // « {{@Étape/…}} » must name exactly one block: an unknown or duplicated name fails before anything runs.
+  const labels = new Map<string, number>();
+  for (const n of draft.nodes) labels.set(n.label.trim(), (labels.get(n.label.trim()) ?? 0) + 1);
+  for (const n of draft.nodes) {
+    const cfg = n.config ? JSON.stringify(n.config) : "";
+    for (const m of cfg.matchAll(/\{\{\s*@([^{}/]+)/g)) {
+      const label = m[1]!.trim();
+      const count = labels.get(label) ?? 0;
+      if (count === 0) fail(`Le bloc « ${n.label} » référence « ${label} », qui n'existe pas (un nom d'étape ne peut pas contenir « / », « { » ni « } »).`);
+      if (count > 1) fail(`Le bloc « ${n.label} » référence « ${label} », mais plusieurs étapes portent ce nom : renomme-en une.`);
+    }
+  }
   if (reads > RUN_LIMITS.reads) fail(`Au plus ${RUN_LIMITS.reads} lectures de connecteur par workflow.`);
   if (http > RUN_LIMITS.http) fail(`Au plus ${RUN_LIMITS.http} appels à un service par workflow.`);
   return { order: v.order, routes };
@@ -93,7 +105,14 @@ function preview(value: Json, secrets: string[]): string {
   let s = JSON.stringify(value) ?? "null";
   for (const secret of secrets) if (secret) s = s.split(secret).join("•••");
   s = maskSecrets(s, "•••").text;
-  return s.length > PREVIEW ? s.slice(0, PREVIEW) + "…" : s;
+  if (s.length <= PREVIEW) return s;
+  // Secrets are masked on the whole text first; then a list or a text table is cut at a clean boundary so the preview stays valid JSON.
+  try {
+    const v = JSON.parse(s) as Json;
+    if (Array.isArray(v)) { let n = v.length; while (n > 0 && JSON.stringify(v.slice(0, n)).length > PREVIEW) n = Math.floor(n * 0.8); return JSON.stringify(v.slice(0, n)); }
+    if (typeof v === "string" && v.includes("\n")) { const lines = v.split("\n"); let n = lines.length; while (n > 2 && JSON.stringify(lines.slice(0, n).join("\n")).length > PREVIEW) n = Math.floor(n * 0.8); return JSON.stringify(lines.slice(0, n).join("\n")); }
+  } catch { /* fall through to the plain cut */ }
+  return s.slice(0, PREVIEW) + "…";
 }
 const sha = (v: Json) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
@@ -131,12 +150,12 @@ export async function runWorkflow(draft: WorkflowDraft, ownerId: string, opts: R
       const step: RunStep = { nodeId, label: node.label, kind: node.kind, status: "ok", startedAt: t0, ms: 0 };
       try {
         if (deadline.signal.aborted) fail("Temps maximal du workflow atteint (5 minutes).");
-        const named: Record<string, Json> = {}; for (const [nid, v] of results) named[byId.get(nid)!.label] = v;
+        const named: Record<string, Json> = Object.create(null); for (const [nid, v] of results) named[byId.get(nid)!.label.trim()] = v;
         const value = await runNode(node, inputs, opts, ownerId, routes, choices, deadline.signal, step, secrets, { runId: id, draft, named });
         total += Buffer.byteLength(JSON.stringify(value));
         if (total > RUN_LIMITS.bytes) fail("Le workflow fait circuler plus de 512 Ko de données.");
         results.set(nodeId, value);
-        step.fields = describeFields(value).map((f) => ({ ...f, sample: preview(f.sample, secrets).replace(/^"|"$/g, "") }));
+        step.fields = describeFields(value, 40, (t) => { let r = t; for (const secret of secrets) if (secret) r = r.split(secret).join("•••"); return maskSecrets(r, "•••").text; });
         step.output = step.output ? `${step.output} · ${preview(value, secrets)}` : preview(value, secrets);
       } catch (err) {
         if (err instanceof WriteHeld) {

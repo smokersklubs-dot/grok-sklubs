@@ -6,7 +6,11 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return <div className="wf-table-wrap" tabIndex={0} role="region" aria-label="Résultat en tableau"><table className="wf-table"><thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{head.map((_, c) => <td key={c}>{r[c] ?? ""}</td>)}</tr>)}</tbody></table></div>;
 }
 const cells = (line: string) => line.replace(/^\|\s?/, "").replace(/\s?\|$/, "").split(/(?<!\\)\s\|\s/).map((c) => c.replace(/\\\|/g, "|"));
-export function WorkflowReadableResult({ result }: { result: string }) {
+export function WorkflowReadableResult({ result, limited }: { result: string; limited?: boolean }) {
+  const note = limited ? <p className="wf-http-note">Aperçu limité à environ 4 Ko : la fin du résultat n’est pas affichée ici.</p> : null;
+  return <>{<Body result={result}/>}{note}</>;
+}
+function Body({ result }: { result: string }) {
   let v: J;
   try { v = JSON.parse(result) as J; } catch { return <><p className="wf-http-note">Résultat tronqué : affiché tel quel.</p><pre>{result}</pre></>; }
   if (typeof v === "string" && /^\|.*\|\n\| ---/.test(v)) {

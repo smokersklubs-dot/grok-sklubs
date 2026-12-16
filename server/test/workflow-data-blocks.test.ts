@@ -119,3 +119,63 @@ test("a failing data block is an error with the block's name, never a silent emp
   assert.match(run.error, /Tri/);
   assert.equal(run.result, null);
 });
+
+test("live preview route: pure, owner-session only, bounded, refuses non-local operations", async () => {
+  const { api } = await import("../src/routes.js");
+  const { createSession } = await import("../src/auth.js");
+  const u = users.create("wf-prev@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const cookie = `sklubot_session=${createSession(u.id).token}`;
+  const post = async (body: unknown, c: string | null = cookie) => {
+    const res = await api.request("/workflow-ops/preview", { method: "POST", headers: { "content-type": "application/json", ...(c ? { cookie: c } : {}), "x-forwarded-for": "198.51.100.77" }, body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) as any };
+  };
+  const ok = await post({ sample: orders, operation: { kind: "sort", path: "/total", order: "desc" } });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json.value.map((o: any) => o.id), [1, 3, 2]);
+  const bad = await post({ sample: orders, operation: { kind: "split", path: "/nope" } });
+  assert.equal(bad.json.ok, false);
+  assert.match(bad.json.error, /ne s'applique pas/);
+  assert.equal((await post({ sample: 1, operation: { kind: "http", url: "https://x.test" } })).json.ok, false, "no network block through preview");
+  assert.equal((await post({ sample: 1, operation: { kind: "connector_read" } })).json.ok, false);
+  assert.ok([401, 403].includes((await post({ sample: 1, operation: { kind: "select", path: "" } }, null)).status));
+  const big = await post({ sample: "x".repeat(300_000), operation: { kind: "select", path: "" } });
+  assert.equal(big.status, 413);
+});
+
+test("review fixes: numeric text, empty lists, scalars, name clash", () => {
+  assert.deepEqual(ev([{ t: "10.5" }, { t: "2" }, { t: 3 }, { t: "abc" }], { kind: "summarize", aggregates: [{ name: "s", fn: "sum", path: "/t" }] }), [{ s: 15.5 }]);
+  assert.deepEqual(ev([], { kind: "summarize", aggregates: [{ name: "n", fn: "count" }, { name: "s", fn: "sum", path: "/t" }] }), [{ n: 0, s: null }]);
+  assert.deepEqual(ev([], { kind: "summarize", groupBy: "/a", aggregates: [{ name: "n", fn: "count" }] }), []);
+  assert.throws(() => ev([{ a: 1 }], { kind: "summarize", groupBy: "/a", aggregates: [{ name: "groupe", fn: "count" }] }));
+  assert.equal(ev([], { kind: "format" }), "(aucun résultat)");
+  assert.equal(ev(["a", "b"], { kind: "format" }), "| valeur |\n| --- |\n| a |\n| b |");
+});
+
+test("review fixes: field catalogue is redacted before cutting and bounded in size", () => {
+  const secret = "Bearer " + "Z".repeat(50);
+  const f = describeFields({ token: secret }, 40, (t) => t.split(secret).join("•••"));
+  assert.equal(f[0]!.sample, "•••");
+  const huge = describeFields({ [("k".repeat(40_000))]: { [("j".repeat(40_000))]: 1 }, a: "x".repeat(100_000) });
+  assert.ok(JSON.stringify(huge).length < 10_000);
+});
+
+test("review fixes: a long table result stays valid JSON; a named reference to a missing or duplicated step is refused before running", async () => {
+  const owner = users.create("wf-data3@example.test", "Owner", hashPassword("owner-password-1"), "fr");
+  const rows = Array.from({ length: 300 }, (_, i) => ({ id: i, nom: "client numéro " + i }));
+  const d: WorkflowDraft = { id: "wf-data3", ownerId: owner.id, version: 1, status: "draft", nodes: [
+    { id: "t", kind: "trigger", label: "Départ", config: { input: rows } },
+    { id: "f", kind: "action", label: "Lisible", config: { operation: { kind: "format", mode: "table" } } },
+    { id: "r", kind: "report", label: "Rapport" },
+  ], edges: [{ id: "e1", source: "t", target: "f" }, { id: "e2", source: "f", target: "r" }] };
+  const run = await runWorkflow(d, owner.id, { source: "manual", revision: 1 });
+  assert.equal(run.status, "ok", run.error);
+  const text = JSON.parse(run.result!) as string;
+  assert.match(text, /^\| id \| nom \|\n\| --- \| --- \|\n\| 0 \| client numéro 0 \|/);
+  assert.ok(text.split("\n").length > 20 && text.split("\n").length < 300, "cut at a line, not at a character");
+  const { checkRunnable } = await import("../src/workflow-runner.js");
+  const call = (label2: string): WorkflowDraft => ({ ...d, nodes: [...d.nodes.slice(0, 2), { id: "h", kind: "action", label: "Appel", config: { operation: { kind: "http", method: "GET", url: "https://exemple.test/{{@" + label2 + "/id}}" } } }, d.nodes[2]!, ], edges: [...d.edges, { id: "e3", source: "f", target: "h" }] });
+  assert.throws(() => checkRunnable(call("Inconnu")), /n'existe pas/);
+  const dup = call("Lisible"); dup.nodes.push({ id: "x", kind: "action", label: "Lisible", config: { operation: { kind: "select", path: "" } } }); dup.edges.push({ id: "e4", source: "t", target: "x" });
+  assert.throws(() => checkRunnable(dup), /plusieurs étapes/);
+  assert.doesNotThrow(() => checkRunnable(call("Lisible")));
+});

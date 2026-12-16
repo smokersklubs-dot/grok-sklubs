@@ -146,18 +146,21 @@ function extraOperation(data:Json,op:Record<string,unknown>):Json|undefined{
   case "summarize":{ // Group + count/sum/avg/min/max.
    if(!Array.isArray(data)||data.length>1000)return bad();
    const group=op.groupBy===undefined?null:pointer(op.groupBy);
+   const gname=typeof op.groupName==="string"?name(op.groupName):"groupe";
    const aggs=Array.isArray(op.aggregates)?op.aggregates:[];
    if(!aggs.length||aggs.length>10)return bad();
    const spec=aggs.map(a=>{if(!plain(a)||!["count","sum","avg","min","max"].includes(String(a.fn)))return bad();return {name:name(a.name),fn:String(a.fn),path:a.fn==="count"&&a.path===undefined?null:pointer(a.path)};});
+   if(group&&spec.some(x=>x.name===gname))bad();
    const groups=new Map<string,{key:Json;items:Json[]}>();
+   if(!group)groups.set("null",{key:null,items:[]});
    for(const it of data){const g=group?lookup(it,group):{found:true,value:null as Json};const key=g.found?g.value:null;const id=JSON.stringify(key);let e=groups.get(id);if(!e){if(groups.size>=200)bad();e={key,items:[]};groups.set(id,e);}e.items.push(it);}
    return boundedJson([...groups.values()].map(({key,items})=>{
     const o:Record<string,Json>=Object.create(null);
-    if(group)o[String(op.groupName&&typeof op.groupName==="string"?name(op.groupName):"groupe")]=key;
+    if(group)o[gname]=key;
     for(const s of spec){
      const vals=s.path?items.map(i=>lookup(i,s.path!)).filter(g=>g.found).map(g=>g.value):items;
      if(s.fn==="count"){o[s.name]=vals.length;continue;}
-     const nums=vals.filter((v):v is number=>typeof v==="number");
+     const nums=vals.map(v=>typeof v==="string"&&/^-?\d+(\.\d+)?$/.test(v.trim())?Number(v):v).filter((v):v is number=>typeof v==="number"&&Number.isFinite(v));
      o[s.name]=!nums.length?null:s.fn==="sum"?nums.reduce((a,b)=>a+b,0):s.fn==="avg"?nums.reduce((a,b)=>a+b,0)/nums.length:s.fn==="min"?Math.min(...nums):Math.max(...nums);
     }
     return o;
@@ -170,8 +173,9 @@ function extraOperation(data:Json,op:Record<string,unknown>):Json|undefined{
    if(mode==="table"||mode===undefined){
     let cols:(readonly [string,string[]])[];
     if(plain(op.columns)){cols=Object.entries(op.columns).map(([h,p])=>[name(h),pointer(p)] as const);}
-    else{const keys=new Set<string>();for(const it of items)if(plain(it))for(const k of Object.keys(it))keys.add(k);cols=[...keys].slice(0,12).map(k=>[k,[k]] as const);}
+    else{const keys=new Set<string>();for(const it of items)if(plain(it))for(const k of Object.keys(it))keys.add(k);cols=[...keys].slice(0,12).map(k=>[k,[k]] as const);if(!cols.length)cols=[["valeur",[]]];}
     if(!cols.length||cols.length>12)return bad();
+    if(Array.isArray(data)&&!data.length)return "(aucun résultat)";
     text=[`| ${cols.map(c=>cell(c[0])).join(" | ")} |`,`| ${cols.map(()=>"---").join(" | ")} |`,...items.map(it=>`| ${cols.map(c=>{const g=lookup(it,c[1]);return cell(g.found?g.value:null);}).join(" | ")} |`)].join("\n");
    }else if(mode==="list"){
     text=items.map(it=>plain(it)?Object.entries(it).slice(0,30).map(([k,v])=>`- ${k} : ${show(v as Json)}`).join("\n"):`- ${show(it)}`).join("\n\n");
@@ -188,13 +192,13 @@ function extraOperation(data:Json,op:Record<string,unknown>):Json|undefined{
 
 export type FieldInfo={path:string;type:string;sample:string};
 /** Field catalogue of a value (for the field picker): JSON-pointer path, type, short sample. Arrays are described by their first item (path uses /0). */
-export function describeFields(value:Json,max=40):FieldInfo[]{
- const out:FieldInfo[]=[];
+export function describeFields(value:Json,max=40,redact:(s:string)=>string=x=>x):FieldInfo[]{
+ const out:FieldInfo[]=[];let bytes=0;
  const esc=(k:string)=>k.replace(/~/g,"~0").replace(/\//g,"~1");
  function walk(v:Json,path:string,depth:number){
-  if(out.length>=max)return;
+  if(out.length>=max||bytes>8000||path.length>200)return;
   const t=v===null?"vide":Array.isArray(v)?"liste":typeof v==="object"?"objet":typeof v==="number"?"nombre":typeof v==="boolean"?"oui/non":"texte";
-  if(path!==""||t==="liste")out.push({path,type:t,sample:Array.isArray(v)?`${v.length} élément(s)`:t==="objet"?`${Object.keys(v as object).length} champ(s)`:String(v).slice(0,40)});
+  if(path!==""||t==="liste"){const f={path:redact(path),type:t,sample:Array.isArray(v)?`${v.length} élément(s)`:t==="objet"?`${Object.keys(v as object).length} champ(s)`:redact(String(v)).slice(0,40)};bytes+=f.path.length+f.sample.length+20;out.push(f);}
   if(depth>=5)return;
   if(Array.isArray(v)){if(v.length)walk(v[0]!,path+"/0",depth+1);}
   else if(v&&typeof v==="object")for(const [k,x] of Object.entries(v).slice(0,40))if(!forbidden.has(k))walk(x,path+"/"+esc(k),depth+1);

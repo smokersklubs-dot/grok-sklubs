@@ -76,7 +76,7 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
         {r.error && <p role="alert">{r.error}</p>}
         {r.status === "awaiting_approval" && <p role="status">Une écriture attend ton approbation : rien n’a été envoyé. Réponds dans « Écritures à approuver ».</p>}
         <StepLog run={r}/>
-        {r.result !== null && <><h4>Résultat</h4><WorkflowReadableResult result={r.result}/><details><summary>Voir le brut</summary><pre>{r.result}</pre></details></>}
+        {r.result !== null && <><h4>Résultat</h4><WorkflowReadableResult result={r.result} limited={r.result.length >= 3800}/><details><summary>Voir le brut</summary><pre>{r.result}</pre></details></>}
       </div>}
     </li>)}</ul>}
     {last && last.revision !== revision && <p className="wf-http-note">La dernière exécution porte sur une version antérieure.</p>}

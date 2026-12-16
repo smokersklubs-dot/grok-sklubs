@@ -15,7 +15,8 @@ import type { UserRecord } from "./store.js";
 import { newId } from "./store.js";
 import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft-store.js";
 import { workflowCredentials, WorkflowCredentialError } from "./workflow-credentials.js";
-import { checkRunnableFor, runWorkflow, workflowRuns } from "./workflow-runner.js";
+import { evaluateWorkflowData } from "./workflow-data.js";
+import { checkRunnableFor, LOCAL_OPS, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
 import { writeApprovals, WriteApprovalError, type WriteStatus } from "./workflow-write-approvals.js";
 
@@ -70,6 +71,23 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
         const run = await runWorkflow(item.draft, ownerId, { source: "manual", revision: item.revision, ...(body.input !== undefined ? { input: body.input } : {}) });
         return c.json({ run });
       } finally { running.delete(ownerId); }
+    } catch (e) { return failure(c, e); }
+  });
+  /** Live preview of a local data block on a sample (the previous step's last output). Pure computation: no run is stored, nothing is sent, no connector or model is touched. */
+  api.post("/workflow-ops/preview", async (c) => {
+    try {
+      const body = await json(c, 200_000);
+      const op = body.operation;
+      if (!op || typeof op !== "object" || Array.isArray(op) || !LOCAL_OPS.includes(String((op as Record<string, unknown>).kind)))
+        return c.json({ ok: false, error: "Opération inconnue." });
+      try {
+        const value = evaluateWorkflowData(body.sample === undefined ? null : body.sample, op);
+        const text = JSON.stringify(value);
+        if (Buffer.byteLength(text) > 100_000) return c.json({ ok: false, error: "Résultat trop long pour l'aperçu (il sera complet à l'exécution)." });
+        return c.json({ ok: true, value });
+      } catch {
+        return c.json({ ok: false, error: "Cette opération ne s'applique pas à cet échantillon : champ absent, liste attendue ou paramètre incomplet." });
+      }
     } catch (e) { return failure(c, e); }
   });
   api.get("/workflow-drafts/:id/runs", (c) => {
