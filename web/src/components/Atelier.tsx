@@ -1,10 +1,11 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useStore } from "../store";
 import { useT, type Key } from "../i18n";
 import { SAVE_STATE } from "../lib/atelier";
 import { useAtelier, type Atelier as AtelierState } from "../lib/useAtelier";
 import type { CreationDetail } from "../types";
 import { AtelierCode } from "./AtelierCode";
+import { AtelierFirstVersion } from "./AtelierFirstVersion";
 import { AtelierPreview } from "./AtelierPreview";
 import { AtelierVersions } from "./AtelierVersions";
 import { StatusChip } from "./Capability";
@@ -46,6 +47,9 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
   const st = SAVE_STATE[a.state];
   const page=a.base?.files.find(f=>f.kind==="page"&&f.pageToken);
   const openWorkshop=()=>{if(!page?.pageToken||a.dirty||!cr.access.owner)return;const s=useStore.getState();s.selectBot(cr.botId);if(useStore.getState().selectedId===cr.botId)s.showArtifact({token:page.pageToken,title:page.name||page.path,botId:cr.botId});};
+  // « Paramètres »: this création's own settings (status, mission, agent: the « À propos » section of its page).
+  const openSettings=(e:MouseEvent<HTMLButtonElement>)=>{const about=e.currentTarget.closest(".creation-page")?.querySelector<HTMLElement>(".work-section.is-about");if(!about)return;about.scrollIntoView({behavior:"smooth",block:"start"});(about.querySelector<HTMLElement>("select, button")??about).focus({preventScroll:true});};
+  const empty = !cr.currentVersionId && !a.baseVersionId;
   return (
     <section className="atelier" aria-labelledby={`${uid}-title`} data-save={a.state}>
       <header className="atelier-head">
@@ -76,11 +80,12 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
             {k === "versions" && <span className="home-count">{cr.versions.length}</span>}
           </button>
         ))}
-      </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button><button type="button" className="btn btn-small" disabled={!page||!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button><button type="button" className="btn btn-small" onClick={()=>useStore.getState().openAppSettings("pages")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
+      </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button>{page&&<button type="button" className="btn btn-small" disabled={!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button>}<button type="button" className="btn btn-small" onClick={openSettings} title={t("creation.settingsHint")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
-        {tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
+        {empty && tab !== "versions" && <AtelierFirstVersion cr={cr} onChange={onChange} />}
+        {!empty && tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
         {/* The React draft lives inside its editor. Preserve that instance on every tab switch. */}
-        {(tab === "code" || a.pageDirty) && (
+        {!empty && (tab === "code" || a.pageDirty) && (
           <div hidden={tab !== "code"}><AtelierCode cr={cr} a={a} /></div>
         )}
         {tab === "versions" && <AtelierVersions cr={cr} a={a} shownId={versionId ?? cr.currentVersionId} onShow={onShowVersion} onChange={onChange} compare={compare} setCompare={setCompare} />}

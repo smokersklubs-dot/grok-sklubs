@@ -8,6 +8,8 @@
 .atelier-head-gap { flex: 1; }
 .atelier-summary { display: flex; flex-direction: column; gap: 4px; }
 .atelier-summary .input { max-width: none; }
+.atelier-first { display: flex; flex-direction: column; gap: 12px; }
+.atelier-first .input { max-width: none; }
 .atelier-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-size: 13.5px; }
 .atelier-banner { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--info-soft, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--info) 35%, transparent); }
 .atelier-banner-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; font-weight: 650; }

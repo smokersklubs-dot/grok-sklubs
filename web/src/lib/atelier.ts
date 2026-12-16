@@ -236,3 +236,36 @@ export function indent(text: string, selStart: number, selEnd: number, outdent: 
   const next = text.slice(0, lineStart) + changed.join("\n") + text.slice(blockEnd);
   return { text: next, start: Math.max(lineStart, selStart + first), end: Math.max(lineStart, selEnd + total) };
 }
+
+// ── The first version of an empty création ───────────────────────────────────────────────────────────────────────────
+/**
+ * « Nouvelle création » makes a création with no version; the Atelier then offers to write its first file. That file is
+ * a text file at the root of the agent's library (PUT /bots/:id/files/text with no base: a file already there is refused),
+ * then version 1 pins it with the digest the write returned (POST /creations/:id/versions on no base), so the version
+ * reads its own text exactly — the same two calls as « Enregistrer », no other route.
+ */
+const HTML_KINDS: readonly string[] = ["page", "app", "artifact", "code"];
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** The proposed file name: the title as a slug, `.html` for the kinds made of a page, `.md` otherwise. */
+export function firstVersionPath(title: string, kind: string): string {
+  const slug = title.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "creation";
+  return `${slug}${HTML_KINDS.includes(kind) ? ".html" : ".md"}`;
+}
+
+/** The text the editor starts from: a heading with the title, as HTML or Markdown after the file's extension. */
+export function firstVersionText(title: string, path: string): string {
+  return /\.html?$/i.test(path) ? `<!doctype html>\n<meta charset="utf-8">\n<title>${esc(title)}</title>\n<h1>${esc(title)}</h1>\n` : `# ${title}\n\n`;
+}
+
+/** A name the first version can use: a text file of the library's root, no folder, no `..`. Returns it trimmed, or null. */
+export function firstVersionName(raw: string): string | null {
+  const p = raw.trim();
+  if (!p || p.includes("/") || p.includes("\\") || p.startsWith(".") || p.length > 120) return null;
+  return isEditable({ kind: "library", path: p, name: p, bytes: 0, digest: null }) ? p : null;
+}
+
+/** The file version 1 records, pinned to the text just written (its digest is the library version the write returned). */
+export function firstVersionFile(path: string, written: { version: string; size: number }): VersionFile {
+  return { kind: "library", path, name: path, bytes: written.size, digest: written.version };
+}
