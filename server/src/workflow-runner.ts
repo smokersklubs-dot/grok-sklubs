@@ -43,7 +43,7 @@ const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
 class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format"];
+export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format", "transform"];
 
 /** Throws, before any effect, when the graph has a block the runner does not run, or exceeds its limits. */
 type Switch = { targets: string[]; fallback: string };

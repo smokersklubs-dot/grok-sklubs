@@ -179,3 +179,36 @@ test("review fixes: a long table result stays valid JSON; a named reference to a
   assert.throws(() => checkRunnable(dup), /plusieurs étapes/);
   assert.doesNotThrow(() => checkRunnable(call("Lisible")));
 });
+
+test("transform: text, number and date functions on every item, bounded and without code or regex", () => {
+  const rows = [{ nom: "  Ana  ", prix: "12.345", d: "2025-03-09T10:20:30Z", n: 4 }];
+  const out = ev(rows, { kind: "transform", fields: {
+    maj: { fn: "upper", path: "/nom" }, net: { fn: "trim", path: "/nom" }, ttc: { fn: "mul", path: "/prix", by: 1.2 }, rond: { fn: "round", path: "/prix", digits: 2 },
+    jour: { fn: "date", path: "/d", format: "fr" }, plus: { fn: "addDays", path: "/d", by: 7 }, texte: { fn: "concat", parts: ["Client : ", { path: "/nom" }, " (", { path: "/n" }, ")"] },
+    rem: { fn: "replace", path: "/nom", find: "Ana", with: "Zoé" }, sous: { fn: "substring", path: "/nom", start: 2, end: 5 }, long: { fn: "length", path: "/nom" },
+  } }) as any[];
+  assert.equal(out[0].maj, "  ANA  "); assert.equal(out[0].net, "Ana"); assert.equal(out[0].rond, 12.35);
+  assert.equal(Math.round(out[0].ttc * 1000) / 1000, 14.814); assert.equal(out[0].jour, "09/03/2025");
+  assert.equal(out[0].plus, "2025-03-16T10:20:30.000Z"); assert.equal(out[0].texte, "Client :   Ana   (4)");
+  assert.equal(out[0].rem, "  Zoé  "); assert.equal(out[0].sous, "Ana"); assert.equal(out[0].long, 7);
+  assert.equal(out[0].nom, "  Ana  ", "the other fields are kept");
+  assert.deepEqual(ev({ a: 1 }, { kind: "transform", keep: false, fields: { b: { fn: "add", path: "/a", by: 2 } } }), { b: 3 });
+});
+
+test("transform refuses what is not computable instead of inventing a value", () => {
+  const t = (fields: unknown, data: unknown = { a: "x", n: 5 }) => () => raw(data as never, { kind: "transform", fields } as never);
+  assert.throws(t({ b: { fn: "toNumber", path: "/a" } }));      // « x » is not a number
+  assert.throws(t({ b: { fn: "div", path: "/n", by: 0 } }));    // division by zero
+  assert.throws(t({ b: { fn: "date", path: "/a" } }));          // not a date
+  assert.throws(t({ b: { fn: "nope", path: "/a" } }));          // unknown function
+  assert.throws(t({ b: { fn: "upper", path: "/absent" } }));    // missing field
+  assert.throws(t({ b: { fn: "replace", path: "/a", find: "", with: "y" } }));
+  assert.throws(t({ b: { fn: "round", path: "/n", digits: 9 } }));
+  assert.throws(t({ __proto__: { fn: "upper", path: "/a" } }));
+  assert.throws(t({}));
+});
+
+test("transform works as a workflow block and in the preview ops list", async () => {
+  const { LOCAL_OPS } = await import("../src/workflow-runner.js");
+  assert.ok(LOCAL_OPS.includes("transform"));
+});

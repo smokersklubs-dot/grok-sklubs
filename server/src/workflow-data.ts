@@ -117,6 +117,52 @@ const rank=(v:Json|undefined):[number,string|number]=>typeof v==="number"?[0,v]:
 const cmp=(a:Json|undefined,b:Json|undefined)=>{const x=rank(a),y=rank(b);return x[0]-y[0]||(x[1]<y[1]?-1:x[1]>y[1]?1:0);};
 const show=(v:Json|undefined):string=>v===undefined||v===null?"":typeof v==="string"?v:JSON.stringify(v);
 const cell=(v:Json|undefined)=>show(v).replace(/\|/g,"\\|").replace(/\r?\n/g," ").slice(0,200);
+const TRANSFORMS=new Set(["upper","lower","trim","length","toNumber","toText","round","abs","add","sub","mul","div","replace","concat","substring","date","addDays"]);
+const text=(v:Json|undefined):string=>{const t=show(v);if(t.length>10000)bad();return t;};
+const num=(v:Json|undefined):number=>{const n=typeof v==="number"?v:typeof v==="string"&&v.trim()!==""?Number(v):NaN;if(!Number.isFinite(n))return bad();return n;};
+/** One computed value. The operand is `path` (a value of the item) or a constant `value`; `by` / `byPath` is the second operand. */
+function applyTransform(item:Json,s:Record<string,unknown>):Json{
+ const fn=String(s.fn);
+ const operand=():Json=>{if(s.path!==undefined){const g=lookup(item,pointer(s.path));if(!g.found)return bad();return g.value;}if(s.value!==undefined&&scalar(s.value))return s.value as Json;return bad();};
+ const second=():Json=>{if(s.byPath!==undefined){const g=lookup(item,pointer(s.byPath));if(!g.found)return bad();return g.value;}if(s.by!==undefined&&scalar(s.by))return s.by as Json;return bad();};
+ if(fn==="concat"){
+  if(!Array.isArray(s.parts)||!s.parts.length||s.parts.length>10)return bad();
+  return s.parts.map(p=>{if(plain(p)&&p.path!==undefined){const g=lookup(item,pointer(p.path));return g.found?show(g.value):"";}if(scalar(p))return show(p as Json);return bad();}).join("").slice(0,10000);
+ }
+ const v=operand();
+ switch(fn){
+  case "upper":return text(v).toUpperCase();
+  case "lower":return text(v).toLowerCase();
+  case "trim":return text(v).trim();
+  case "length":return Array.isArray(v)?v.length:text(v).length;
+  case "toText":return text(v);
+  case "toNumber":return num(v);
+  case "abs":return Math.abs(num(v));
+  case "round":{const d=s.digits===undefined?0:Number(s.digits);if(!Number.isInteger(d)||d<0||d>6)return bad();const f=10**d;return Math.round(num(v)*f)/f;}
+  case "add":return num(v)+num(second());
+  case "sub":return num(v)-num(second());
+  case "mul":return num(v)*num(second());
+  case "div":{const b=num(second());if(b===0)return bad();return num(v)/b;}
+  case "replace":{const find=s.find;if(typeof find!=="string"||!find||find.length>200||typeof s.with!=="string"||s.with.length>200)return bad();return text(v).split(find).join(s.with);}
+  case "substring":{const a=Number(s.start),b=s.end===undefined?undefined:Number(s.end);if(!Number.isInteger(a)||a<0||(b!==undefined&&(!Number.isInteger(b)||b<a)))return bad();return text(v).slice(a,b);}
+  case "date":{
+   const raw=typeof v==="number"?v:text(v);const d=new Date(raw);if(Number.isNaN(d.getTime()))return bad();
+   const f=s.format===undefined?"iso":String(s.format);
+   if(f==="iso")return d.toISOString();
+   if(f==="date")return d.toISOString().slice(0,10);
+   if(f==="time")return d.toISOString().slice(11,19);
+   if(f==="fr"){const p=(n:number)=>String(n).padStart(2,"0");return `${p(d.getUTCDate())}/${p(d.getUTCMonth()+1)}/${d.getUTCFullYear()}`;}
+   if(f==="timestamp")return d.getTime();
+   return bad();
+  }
+  case "addDays":{
+   const d=new Date(typeof v==="number"?v:text(v));if(Number.isNaN(d.getTime()))return bad();
+   const n=num(s.by as Json);if(!Number.isInteger(n)||Math.abs(n)>36500)return bad();
+   d.setUTCDate(d.getUTCDate()+n);return d.toISOString();
+  }
+ }
+ return bad();
+}
 function extraOperation(data:Json,op:Record<string,unknown>):Json|undefined{
  switch(op.kind){
   case "split":{ // Split Out: every element of the list found at `path` becomes its own item; `keep` copies parent fields onto each.
@@ -168,6 +214,19 @@ function extraOperation(data:Json,op:Record<string,unknown>):Json|undefined{
     if(keepAll&&item!==null&&typeof item==="object"&&!Array.isArray(item))Object.assign(o,item);
     for(const [k,p] of maps){const g=lookup(item,p);o[k]=g.found?g.value:null;}
     for(const [k,v] of consts)o[k]=v;
+    return o;
+   };
+   return boundedJson(Array.isArray(data)?asItems(data).map(one):one(data));
+  }
+  case "transform":{ // Text / number / date functions, one computed field per entry. No expression language, no regex, no code.
+   const entries=plain(op.fields)?Object.entries(op.fields):[];
+   if(!entries.length||entries.length>20)return bad();
+   const specs=entries.map(([k,v])=>{if(!plain(v)||typeof v.fn!=="string"||!TRANSFORMS.has(v.fn))return bad();return {name:name(k),spec:v as Record<string,unknown>};});
+   const keepAll=op.keep!==false;
+   const one=(item:Json):Json=>{
+    const o:Record<string,Json>=Object.create(null);
+    if(keepAll&&item!==null&&typeof item==="object"&&!Array.isArray(item))Object.assign(o,item);
+    for(const {name:k,spec} of specs)o[k]=applyTransform(item,spec);
     return o;
    };
    return boundedJson(Array.isArray(data)?asItems(data).map(one):one(data));
