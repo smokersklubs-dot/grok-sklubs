@@ -303,17 +303,18 @@ test("owner Stop cancels only the named pending start before consent is visible"
 
 test("a bot looks at the user's computer: approval card first, then the relay's session, then the picture reaches the model", async () => {
   requests.length = 0;
+  const from = relay.reqs.length; // The preceding Stop regression deliberately issued requests for another bot.
   await say(bot, 'call my_screen {"reason":"Check the invoice"}');
   const card = await pendingApproval(bot);
   assert.equal(card.tool, `mycomputer: control: ${bot.name}`);
   assert.match(card.title, /prendre le contrôle de portable-lea/);
   assert.ok(!card.once, "taking control can be allowed always");
-  assert.equal(relay.reqs.length, 0, "nothing reaches the computer before the user allows it");
+  assert.equal(relay.reqs.length, from, "nothing reaches the computer before the user allows it");
   await decide(card.approvalId, "allow");
-  const start = await relay.waitReq("session.start");
+  const start = await relay.waitReq("session.start", from);
   assert.deepEqual(start.bot, { id: bot.id, name: bot.name }, "the real bot id and name are sent");
   assert.equal(start.args.reason, "Check the invoice");
-  const cap = await relay.waitReq("screen.capture");
+  const cap = await relay.waitReq("screen.capture", from);
   assert.equal(cap.args.format, "jpeg");
   await replied(bot, "Tool said:");
   const result = requests.flatMap((r) => r.messages).flatMap((m) => m.content).find((b) => b.type === "tool_result" && b.content.some((c) => c.type === "image"));

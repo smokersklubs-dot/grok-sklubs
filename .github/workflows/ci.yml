@@ -502,6 +502,14 @@ jobs:
       - name: Chromium for qualification
         run: |
           npx --no-install playwright install --with-deps chromium
+      # Exercise the actual API and sockets before building the desktop image. The
+      # complete server suite below still runs all of these in the release environment.
+      - name: Voice interruption, Relay consent and control handover
+        working-directory: server
+        run: |
+          node --import tsx --test --test-timeout=120000 \
+            test/computer-share.test.ts test/relay.test.ts \
+            test/voice-stop.test.ts test/wave6-voice.test.ts
       - name: Real browser and SKLUBOT memory, scripted model responses
         env:
           EVALUATION_TEST_ARTIFACTS_DIR: qualification-artifacts/journey
