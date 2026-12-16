@@ -23,6 +23,7 @@ import { registerStudioClean } from "./studioclean.js";
 import { registerStudioPacing } from "./studiopacingroutes.js";
 import { registerReactArtifactRoutes } from "./reactartifact-routes.js";
 import { exportArtifact } from "./artifact-export.js";
+import { forExport } from "./artifacts/standalone-runtime.js";
 import { audit, pages, randomToken, type UserRecord } from "./store.js";
 import { db, q } from "./db.js";
 import { rotateWorkshopLink, workshopToken } from "./pagehistory.js";
@@ -179,7 +180,7 @@ export function registerPageApi(api: Hono<any>) {
     const snapshot = id === undefined ? { html: readHtml(page), files: pageFiles.list(page.botId, page.path) }
       : pageVersions.get(page.botId, page.path, Number(id));
     if (snapshot?.html == null) return gone(c);
-    return exportArtifact(artifactName(page).replace(/[^\w-]/g, "-"), snapshot.html, snapshot.files, c.req.query("format") === "zip" ? "zip" : "tar");
+    return exportArtifact(artifactName(page).replace(/[^\w-]/g, "-"), forExport(snapshot.html, page), snapshot.files, c.req.query("format") === "zip" ? "zip" : "tar");
   });
   api.get("/pages/:token/versions", (c) => {
     const owner = (c.get("user") as UserRecord).id;

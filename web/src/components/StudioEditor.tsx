@@ -635,7 +635,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
     ...(model.plan ? [{ id: "plan", icon: "tasks" as const, label: tr("studio.panel.plan"), run: open("plan") }] : []),
     ...(rough ? [{ id: "cuts", icon: "scissors" as const, label: tr(tabKey.cuts), run: open("cuts") }] : []),
   ] : [
-    ...(sel && sel.kind !== "music" && sel.kind !== "motion" ? [{ id: "split", icon: "scissors" as const, label: tr("studio.phone.split"), run: () => split(sel, time), disabled: !canSplit }] : []),
+    ...(sel && sel.kind !== "music" && sel.kind !== "motion" ? [{ id: "split", icon: "scissors" as const, label: tr("studio.phone.split"), run: () => split(sel, time), disabled: !canSplit, hint: tr("studio.phone.splitHint") }] : []),
     ...(sel?.kind === "shot" ? [
       { id: "edit-text", icon: "text" as const, label: tr("studio.phone.editText"), run: open("shot", true) },
       { id: "animation", icon: "sparkle" as const, label: tr("studio.phone.animation"), run: open("shot") },

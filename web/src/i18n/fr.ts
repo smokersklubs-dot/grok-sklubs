@@ -9562,6 +9562,8 @@ export const fr: Dict = {
   "studio.imagesClips": "Images et clips",
   "studio.preparing": "Préparation…",
   "studio.openTimeline": "Ouvrir le montage",
+  "studio.needTitle": "Donne un nom à ta vidéo pour continuer.",
+  "studio.phone.splitHint": "Place la tête de lecture sur le plan pour le couper.",
   "webws.back": "Précédent",
   "webws.forward": "Suivant",
   "webws.addressSearch": "Adresse ou recherche",
