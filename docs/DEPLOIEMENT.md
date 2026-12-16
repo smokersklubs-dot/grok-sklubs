@@ -314,7 +314,22 @@ La valeur du proxy doit être **la plus grande limite de l'application**, sinon 
 Le test `server/test/proxy-body-limit.test.ts` vérifie que le Caddyfile, ce tableau et les étiquettes ci-dessous restent égaux à `MAX_UPLOAD_BODY`.
 Si cette constante change, change les deux.
 
-**Coolify passe par Traefik, pas par Caddy.** Traefik n'a qu'un moyen de limiter la taille : le middleware
+**Derrière un tunnel Cloudflare (`cloudflared`), sans Traefik.** Constat du 16 décembre 2026, en lecture seule via
+l'API Coolify : sur le serveur SKLUBS, le proxy de Coolify est désactivé et Sklubot est servi par un service
+`cloudflared`. Il n'y a donc pas d'étiquettes Traefik à poser ; la limite côté proxy est celle de Cloudflare.
+Source : [erreur 413 Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/).
+
+- **Plafond selon l'offre Cloudflare :** 100 Mo en Free et Pro, 200 Mo en Business, jusqu'à 5 Go en Enterprise. Au-delà,
+  la réponse est un 413. Les 97 000 000 octets de l'application passent donc sous ce plafond, même en Free.
+- **Réglage :** la « Maximum Upload Size » se change dans la page Network de la zone, pour toute la zone et non par nom
+  d'hôte. La documentation ne dit pas si les offres Free ou Pro peuvent la baisser.
+- **Règle WAF :** une règle de pare-feu sur la taille du corps (`http.request.body.size`) demande l'offre Enterprise.
+- **Délai :** Cloudflare coupe une écriture vers l'origine au bout de 30 s, sans réglage possible (erreur 524). Un envoi
+  direct de 96 Mo sur une connexion lente peut atteindre ce délai ; les envois par blocs de 8 Mo l'évitent.
+- **Non vérifié :** la documentation ne dit pas explicitement que le trafic d'un tunnel suit la même limite, même si un
+  nom d'hôte de tunnel est un enregistrement « proxied ». Fais l'essai `curl` ci-dessous sur la préprod pour le prouver.
+
+**Coolify passe par Traefik, pas par Caddy.** (cas d'un serveur où le proxy de Coolify est actif) Traefik n'a qu'un moyen de limiter la taille : le middleware
 « buffering » ([documentation Traefik v3](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/buffering/)).
 Deux pièges, relevés dans cette documentation :
 
