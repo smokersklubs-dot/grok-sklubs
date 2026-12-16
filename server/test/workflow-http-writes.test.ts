@@ -35,7 +35,7 @@ const run = (op: Record<string, unknown>) => {
   const d: WorkflowDraft = { id: "w" + Math.random().toString(36).slice(2, 8), ownerId: owner.id, version: 1, status: "draft",
     nodes: [{ id: "s", kind: "trigger", label: "In", config: { input: { a: 1 } } }, { id: "c", kind: "action", label: "Appel", config: { operation: { kind: "http", retryDelayMs: 100, retries: 3, ...op } } }, { id: "r", kind: "report", label: "Out" }],
     edges: [{ id: "e1", source: "s", target: "c" }, { id: "e2", source: "c", target: "r" }] };
-  return runWorkflow(d, owner.id, { source: "schedule", revision: 1 });
+  return runWorkflow(d, owner.id, { source: "manual", revision: 1 });
 };
 const count = (needle: string) => hits.filter((h) => h.includes(needle)).length;
 

@@ -5,6 +5,8 @@
  *  - GET  /workflow-runs/:id            one run;
  *  - GET/POST/DELETE /workflow-credentials  saved keys for the « Appel à un service » block (the secret is accepted on
  *    creation and never returned);
+ *  - GET  /workflow-approvals[?status=pending]   external writes held for the owner (unattended runs never write on their own);
+ *  - POST /workflow-approvals/:id/decision {decision:"approve"|"refuse"}   approve = that exact request is sent once;
  *  - GET  /workflow-templates           ready-made workflows; POST /workflow-templates/use {template} copies one into a new draft.
  */
 import type { Context, Hono } from "hono";
@@ -15,6 +17,7 @@ import { createWorkflowDraftStore, WorkflowStorageError } from "./workflow-draft
 import { workflowCredentials, WorkflowCredentialError } from "./workflow-credentials.js";
 import { checkRunnableFor, runWorkflow, workflowRuns } from "./workflow-runner.js";
 import { WORKFLOW_TEMPLATES } from "./workflow-templates.js";
+import { writeApprovals, WriteApprovalError, type WriteStatus } from "./workflow-write-approvals.js";
 
 type E = { Variables: { user: UserRecord } };
 const store = createWorkflowDraftStore(db);
@@ -33,11 +36,25 @@ async function json(c: Context<E>, max = 100_000): Promise<Record<string, unknow
   return data as Record<string, unknown>;
 }
 function failure(c: Context<E>, e: unknown) {
+  if (e instanceof WriteApprovalError) return c.json({ error: e.message }, e.status as 404 | 409);
   if (e instanceof WorkflowStorageError || e instanceof WorkflowCredentialError) return c.json({ error: e.message }, e.status);
   throw e;
 }
 
+const WRITE_STATUS = new Set(["pending", "sending", "done", "failed", "uncertain", "refused", "expired"]);
 export function registerWorkflowRunRoutes(api: Hono<E>) {
+  api.get("/workflow-approvals", (c) => {
+    const status = c.req.query("status");
+    if (status !== undefined && !WRITE_STATUS.has(status)) return c.json({ error: "Statut inconnu." }, 400);
+    return c.json({ approvals: writeApprovals.list(c.get("user").id, status as WriteStatus | undefined) });
+  });
+  api.post("/workflow-approvals/:id/decision", async (c) => {
+    try {
+      const body = await json(c, 2_000);
+      if (body.decision !== "approve" && body.decision !== "refuse") throw new WorkflowStorageError(400, "Réponds « approve » ou « refuse ».");
+      return c.json({ approval: await writeApprovals.decide(c.get("user").id, c.req.param("id"), body.decision) });
+    } catch (e) { return failure(c, e); }
+  });
   api.post("/workflow-drafts/:id/run", async (c) => {
     const ownerId = c.get("user").id;
     try {

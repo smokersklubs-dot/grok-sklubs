@@ -149,10 +149,27 @@ function neverSent(err: unknown): boolean {
 }
 export const UNCERTAIN_WRITE = "résultat incertain : l'écriture a peut-être été faite, elle n'est pas relancée. Vérifie dans le service avant de recommencer.";
 
-/** One HTTP block: the call, its retries, and its output. `signal` is the run's deadline. */
-export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
+export interface ResolvedRequest { op: HttpOperation; url: string; bodyText: string | undefined }
+/** The exact request this block would send for this input: address filled, body written. No network, no key. */
+export function resolveRequest(rawOp: unknown, input: Json): ResolvedRequest {
   const op = parseHttpOperation(rawOp);
   const url = fillUrl(op.url, input);
+  let bodyText: string | undefined;
+  if (op.body.mode === "input") bodyText = JSON.stringify(input);
+  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input));
+  if (bodyText !== undefined && Buffer.byteLength(bodyText) > 256_000) bad("le corps dépasse 256 Ko.");
+  return { op, url, bodyText };
+}
+/** A write changes something in the service; only GET is a read. */
+export const isWriteRequest = (r: { op: HttpOperation }) => r.op.method !== "GET";
+
+/** One HTTP block: the call, its retries, and its output. `signal` is the run's deadline. */
+export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
+  return sendRequest(ownerId, resolveRequest(rawOp, input), signal, fetcher);
+}
+/** Sends an already resolved request (the key is added here, only for its own host). */
+export async function sendRequest(ownerId: string, resolved: ResolvedRequest, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
+  const { op, url, bodyText: body } = resolved;
   const headers = new Headers({ ...op.headers, "user-agent": "Sklubot-Workflow/1" });
   const secrets: string[] = [];
   if (op.credentialId) {
@@ -162,10 +179,7 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
     headers.set(cred!.header, cred!.value);
     secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "");
   }
-  let body: string | undefined;
-  if (op.body.mode === "input") body = JSON.stringify(input);
-  else if (op.body.mode === "json") body = JSON.stringify(fillJson(op.body.value, input));
-  if (body !== undefined) { if (Buffer.byteLength(body) > 256_000) bad("le corps dépasse 256 Ko."); headers.set("content-type", "application/json"); }
+  if (body !== undefined) headers.set("content-type", "application/json");
 
   const attempts: HttpAttempt[] = [];
   let last: { status: number; contentType: string; text: string } | null = null;
