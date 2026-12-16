@@ -1,34 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
 import type { WorkflowDraft } from "../../../server/src/workflow-draft.js";
+import { exportWorkflow, importWorkflow } from "./workflowExchange";
 
 type Stored = { draft: WorkflowDraft; revision: number; createdAt: number; updatedAt: number };
 type Template = { id: string; name: string; description: string; category: string; needs: string[]; nodes: WorkflowDraft["nodes"] };
 type Props = { accountId: string; disabled: boolean; current: WorkflowDraft | null; onCreated: (item: Stored, notice: string) => void; onError: (message: string) => void };
-
-export const EXPORT_FORMAT = "sklubot-workflow";
-const uuid = () => crypto.randomUUID().replace(/-/g, "");
-
-/** The file written by « Exporter »: the graph only; saved keys stay on the server, so their references are removed. */
-export function exportWorkflow(draft: WorkflowDraft): string {
-  const nodes = draft.nodes.map((n) => {
-    const op = n.config?.operation as Record<string, unknown> | undefined;
-    if (!op || op.kind !== "http" || !("credentialId" in op)) return n;
-    const { credentialId: _drop, ...rest } = op;
-    return { ...n, config: { ...n.config, operation: rest } };
-  });
-  return JSON.stringify({ format: EXPORT_FORMAT, version: 1, exportedAt: new Date().toISOString(), nodes, edges: draft.edges }, null, 2);
-}
-/** Reads an exported file (or a bare {nodes, edges}) into a new draft for this account; the server validates it. */
-export function importWorkflow(text: string, ownerId: string): WorkflowDraft {
-  if (text.length > 500_000) throw Error("Fichier trop volumineux (500 Ko au plus).");
-  let data: unknown;
-  try { data = JSON.parse(text); } catch { throw Error("Ce fichier n’est pas un JSON lisible."); }
-  const o = data as Record<string, unknown> | null;
-  if (!o || typeof o !== "object" || !Array.isArray(o.nodes) || !Array.isArray(o.edges)) throw Error("Ce fichier ne contient pas de workflow (blocs et liens attendus).");
-  if (o.format !== undefined && o.format !== EXPORT_FORMAT) throw Error("Format de workflow inconnu.");
-  return { id: "wf_" + uuid(), ownerId, version: 1, status: "draft", nodes: o.nodes as WorkflowDraft["nodes"], edges: o.edges as WorkflowDraft["edges"] };
-}
 
 /** « Modèles » (ready-made workflows), plus import from and export to a JSON file. */
 export function WorkflowTemplates({ accountId, disabled, current, onCreated, onError }: Props) {
