@@ -4305,7 +4305,7 @@ export const fr: Dict = {
   "card.number": "Numéro de carte",
   "card.keep": "laisse vide pour garder •••• {last4}",
   "card.expiry": "Expiration",
-  "card.cvc": "Cryptogramme",
+  "card.cvcNote": "Le cryptogramme n'est jamais enregistré : tu le taperas toi-même au moment de payer.",
   "card.holder": "Nom sur la carte",
   "card.daily": "Plafond par jour ($)",
   "card.monthly": "Plafond par mois ($)",

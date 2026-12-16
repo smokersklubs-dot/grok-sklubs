@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, errText } from "../api";
 import { sideText, useLocale, type Locale } from "../i18n";
 import { fill } from "../i18n/lookup";
@@ -66,17 +66,34 @@ const TX = {
     hintFish: "API officielle de Fish Audio avec ta propre clé (fish.audio → API Keys). La clé est scellée sur le serveur et jamais renvoyée au navigateur. Choisis la voix de chaque bot dans ses réglages.",
     hintKokoro: "Kokoro tourne sur ton serveur (profil « kokoro »), sans clé ni coût. Choisis la voix de chaque bot dans ses réglages.",
     tabPiper: "Piper (gratuit)",
-    tabOmniVoice: "OmniVoice (gratuit)",
-    noOmniVoice: "OmniVoice n'est pas installé sur ce serveur (profil « omnivoice », voir le guide d'installation).",
+    tabOmniVoice: "OmniVoice · labo",
+    noOmniVoice: "Ce laboratoire non commercial est désactivé par défaut. L’hébergeur doit l’activer et configurer son moteur pour permettre les essais.",
     rightsOmni: "Voix OmniVoice servies par ton propre serveur (moteur Apache-2.0) : rien ne sort. Un clone n'est créé que depuis un échantillon que tu fournis toi-même, et reste rattaché à ton compte.",
     omniCloneChip: "mon clone",
     omniDesignChip: "design",
     omniCreateTitle: "Cloner une voix",
-    omniCreateHint: "Envoie un échantillon audio de 3 à 10 secondes (ta voix, avec ton accord). La transcription est facultative : elle est reconnue automatiquement sinon. La création peut prendre une minute sur CPU.",
+    omniCreateHint: "Import a 2–30 second reference, up to 10 MiB. Name the profile and transcribe exactly what is said. Creation saves a reusable profile; it does not train a new model.",
     omniNamePh: "Nom du clone",
-    omniTextPh: "Transcription de l'échantillon (optionnel)",
+    omniTextPh: "Transcription exacte de l’échantillon (obligatoire)",
     omniCreate: "Créer le clone",
     omniCreating: "Création en cours…",
+    cloneConsent: "Je suis cette personne ou j’ai son autorisation explicite pour créer et utiliser ce profil vocal.",
+    cloneFileLabel: "Référence audio (2–30 secondes, 10 Mio maximum)",
+    cloneSizeError: "Choisis un fichier audio non vide de 10 Mio maximum.",
+    cloneDurationError: "La référence doit durer de 2 à 30 secondes.",
+    cloneDecodeError: "Ce navigateur ne peut pas lire la durée de ce fichier. Essaie une référence WAV, MP3 ou M4A lisible.",
+    cloneChecking: "Vérification locale du fichier…",
+    cloneReady: "Référence prête : {seconds} s. Rien n’est envoyé avant « Créer le clone ».",
+    cloneRequired: "Ajoute une référence valide, un nom, sa transcription et ton accord.",
+    cloneCreated: "Profil créé. Écoute-le, puis choisis-le pour ce bot.",
+    deleteClone: "Supprimer le clone",
+    deleteCloneConfirm: "Confirmer la suppression",
+    deleteCloneHint: "Supprimer « {name} » rend ce profil indisponible pour les bots qui l’utilisent.",
+    cloneDeleted: "Profil supprimé. Les bots qui l’utilisaient reprennent leur voix automatique.",
+    cancel: "Annuler",
+    deleting: "Suppression…",
+    presetChip: "voix installée",
+    internalConfigured: "Adresse et accès gérés par l’hébergeur. Aucune URL ni clé de compte n’est envoyée à ce moteur.",
     omniPasteDesign: "Ou décris une voix (ex. female, elderly, british accent)",
     providerOmniVoice: "OmniVoice (auto-hébergé, gratuit)",
     tabPocket: "Pocket (gratuit)",
@@ -166,17 +183,34 @@ const TX = {
     hintFish: "Fish Audio's official API with your own key (fish.audio → API Keys). The key is sealed on the server and never sent back to the browser. Choose each bot's voice in its settings.",
     hintKokoro: "Kokoro runs on your server (profile \"kokoro\"), no key, no cost. Choose each bot's voice in its settings.",
     tabPiper: "Piper (free)",
-    tabOmniVoice: "OmniVoice (free)",
-    noOmniVoice: "OmniVoice is not installed on this server (profile \"omnivoice\", see the installation guide).",
+    tabOmniVoice: "OmniVoice · lab",
+    noOmniVoice: "This non-commercial lab is off by default. The host must enable it and configure its engine before tests are available.",
     rightsOmni: "OmniVoice voices served by your own server (Apache-2.0 engine): nothing leaves it. A clone is only made from a sample you provide yourself, and stays attached to your account.",
     omniCloneChip: "my clone",
     omniDesignChip: "design",
     omniCreateTitle: "Clone a voice",
-    omniCreateHint: "Upload a 3–10 second audio sample (your voice, with your consent). The transcript is optional: it is recognized automatically otherwise. Creation can take a minute on CPU.",
+    omniCreateHint: "Import a 2–30 second reference, up to 10 MiB. Name the profile and transcribe exactly what is said. Creation saves a reusable profile; it does not train a new model.",
     omniNamePh: "Clone name",
-    omniTextPh: "Sample transcript (optional)",
+    omniTextPh: "Exact sample transcript (required)",
     omniCreate: "Create clone",
     omniCreating: "Creating…",
+    cloneConsent: "I am this person or have their explicit permission to create and use this voice profile.",
+    cloneFileLabel: "Audio reference (2–30 seconds, up to 10 MiB)",
+    cloneSizeError: "Choose a non-empty audio file of up to 10 MiB.",
+    cloneDurationError: "The reference must last 2–30 seconds.",
+    cloneDecodeError: "This browser cannot read this file’s duration. Try a readable WAV, MP3 or M4A reference.",
+    cloneChecking: "Checking the file locally…",
+    cloneReady: "Reference ready: {seconds} s. Nothing is sent before “Create clone”.",
+    cloneRequired: "Add a valid reference, its name and transcript, and your consent.",
+    cloneCreated: "Profile created. Listen, then choose it for this bot.",
+    deleteClone: "Delete clone",
+    deleteCloneConfirm: "Confirm deletion",
+    deleteCloneHint: "Deleting “{name}” makes this profile unavailable to bots using it.",
+    cloneDeleted: "Profile deleted. Bots that used it are back to their automatic voice.",
+    cancel: "Cancel",
+    deleting: "Deleting…",
+    presetChip: "installed voice",
+    internalConfigured: "Address and access are managed by the host. No account URL or key is sent to this engine.",
     omniPasteDesign: "Or describe a voice (e.g. female, elderly, british accent)",
     providerOmniVoice: "OmniVoice (self-hosted, free)",
     tabPocket: "Pocket (free)",
@@ -290,7 +324,7 @@ export function BotVoicePicker({ bot, onChanged }: { bot: Bot; onChanged?: () =>
       </div>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       <ErrorNote onDismiss={preview.clearError}>{preview.error}</ErrorNote>
-      {open && <VoicePickerModal bot={bot} info={info} onClose={() => { preview.stop(); setOpen(false); }} onPick={(b) => void save(b)} />}
+      {open && <VoicePickerModal bot={bot} info={info} onClose={() => { preview.stop(); setOpen(false); }} onPick={(b) => void save(b)} onRefresh={load} />}
     </div>
   );
 }
@@ -306,15 +340,15 @@ export function BotVoiceChangeModal({ bot, onClose, onSaved }: { bot: Bot; onClo
   };
   return (
     <>
-      <VoicePickerModal bot={bot} info={info} onClose={onClose} onPick={(b) => void save(b)} />
+      <VoicePickerModal bot={bot} info={info} onClose={onClose} onPick={(b) => void save(b)} onRefresh={() => { void api<ChoiceInfo>("GET", `/bots/${bot.id}/voice/choice`).then(setInfo, (e) => setError(errText(e))); }} />
       {error && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
     </>
   );
 }
 
-function VoicePickerModal({ bot, info, onClose, onPick }: { bot: Bot; info: ChoiceInfo; onClose: () => void; onPick: (body: Record<string, unknown>) => void }) {
+function VoicePickerModal({ bot, info, onClose, onPick, onRefresh }: { bot: Bot; info: ChoiceInfo; onClose: () => void; onPick: (body: Record<string, unknown>) => void; onRefresh: () => void }) {
   const vt = useVT();
-  const [tab, setTab] = useState<VoiceProvider>(info.choice?.provider ?? (info.piper?.available ? "piper" : info.fish.hasKey || !info.kokoro.available ? "fish" : "kokoro"));
+  const [tab, setTab] = useState<VoiceProvider>(info.choice?.provider ?? (info.pocket?.available ? "pocket" : info.piper?.available ? "piper" : info.fish.hasKey || !info.kokoro.available ? "fish" : "kokoro"));
   const preview = usePreview(bot.id);
   const botLang = bot.voice.lang && bot.voice.lang !== "auto" ? bot.voice.lang.slice(0, 2).toLowerCase() : "";
   return (
@@ -328,8 +362,7 @@ function VoicePickerModal({ bot, info, onClose, onPick }: { bot: Bot; info: Choi
         {tab === "fish"
           ? <FishTab bot={bot} info={info} botLang={botLang} preview={preview} onPick={onPick} />
           : tab === "piper" ? <PiperTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
-          : tab === "omnivoice" ? <OmniVoiceTab info={info} preview={preview} onPick={onPick} />
-          : tab === "pocket" ? <PocketTab info={info} botLang={botLang} preview={preview} onPick={onPick} />
+          : tab === "omnivoice" || tab === "pocket" ? <InternalVoiceTab key={tab} provider={tab} info={info} preview={preview} onPick={onPick} onRefresh={onRefresh} />
           : <KokoroTab info={info} botLang={botLang} preview={preview} onPick={onPick} />}
         <ErrorNote onDismiss={preview.clearError}>{preview.error}</ErrorNote>
       </div>
@@ -534,154 +567,160 @@ function KokoroTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLa
   );
 }
 
-function OmniVoiceTab({ info, preview, onPick }: { info: ChoiceInfo; preview: Preview; onPick: (b: Record<string, unknown>) => void }) {
-  const vt = useVT();
-  const [voices, setVoices] = useState<OmniVoiceVoice[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pasted, setPasted] = useState("");
-  const [cloneName, setCloneName] = useState("");
-  const [cloneText, setCloneText] = useState("");
-  const [cloneFile, setCloneFile] = useState<File | null>(null);
-  const [creating, setCreating] = useState(false);
-  const load = useCallback(() => { if (info.omnivoice?.available) void api<{ voices: OmniVoiceVoice[] }>("GET", "/voice/omnivoice/voices").then((r) => setVoices(r.voices), (e) => setError(errText(e))); }, [info.omnivoice?.available]);
-  useEffect(load, [load]);
-  if (!info.omnivoice?.available) return <div className="voice-empty"><p>{vt("noOmniVoice")}</p></div>;
-  const chosen = info.choice?.provider === "omnivoice" ? info.choice.voiceId : "";
-  const createClone = async () => {
-    if (!cloneFile || creating) return;
-    setCreating(true); setError(null);
+type InternalProvider = "pocket" | "omnivoice";
+type InternalVoice = PocketVoice | OmniVoiceVoice;
+const MAX_REFERENCE_BYTES = 10 * 1024 * 1024;
+
+/** Read only local metadata. This neither plays nor uploads the reference; the server validates it again. */
+function referenceDuration(file: File, signal: AbortSignal): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const audio = new Audio(), url = URL.createObjectURL(file);
+    let timer: ReturnType<typeof setTimeout>;
+    const cleanup = () => {
+      clearTimeout(timer); signal.removeEventListener("abort", cancel);
+      audio.onloadedmetadata = audio.onerror = null;
+      audio.removeAttribute("src"); audio.load(); URL.revokeObjectURL(url);
+    };
+    const fail = () => { cleanup(); reject(new Error("metadata")); };
+    const cancel = () => { cleanup(); reject(new DOMException("Aborted", "AbortError")); };
+    audio.onloadedmetadata = () => { const duration = audio.duration; cleanup(); Number.isFinite(duration) ? resolve(duration) : reject(new Error("metadata")); };
+    audio.onerror = fail;
+    timer = setTimeout(fail, 10_000);
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) { cancel(); return; }
+    audio.preload = "metadata"; audio.src = url;
+  });
+}
+
+/** One upload/consent flow for both internal engines; cloning does not imply model training. */
+function InternalCloneForm({ provider, onCreated }: { provider: InternalProvider; onCreated: () => void }) {
+  const vt = useVT(), id = useId();
+  const [name, setName] = useState(""), [transcript, setTranscript] = useState("");
+  const [reference, setReference] = useState<{ file: File; duration: number } | null>(null);
+  const [consent, setConsent] = useState(false), [checking, setChecking] = useState(false), [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null), [done, setDone] = useState(false);
+  const input = useRef<HTMLInputElement | null>(null), pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  const chooseReference = async (file: File | null) => {
+    pending.current?.abort();
+    const controller = new AbortController(); pending.current = controller;
+    setReference(null); setConsent(false); setChecking(false); setError(null); setDone(false);
+    if (!file) return;
+    if (!file.size || file.size > MAX_REFERENCE_BYTES) { setError(vt("cloneSizeError")); return; }
+    setChecking(true);
+    try {
+      const duration = await referenceDuration(file, controller.signal);
+      if (controller.signal.aborted) return;
+      if (duration < 2 || duration > 30) { setError(vt("cloneDurationError")); return; }
+      setReference({ file, duration });
+    } catch { if (!controller.signal.aborted) setError(vt("cloneDecodeError")); }
+    finally { if (!controller.signal.aborted) setChecking(false); }
+  };
+  const ready = !!reference && !!name.trim() && !!transcript.trim() && consent && !checking;
+  const create = async () => {
+    if (!ready || !reference || creating) { if (!creating) setError(vt("cloneRequired")); return; }
+    setCreating(true); setError(null); setDone(false);
     try {
       const form = new FormData();
-      form.set("audio", cloneFile);
-      form.set("name", cloneName.trim() || "Clone");
-      if (cloneText.trim()) form.set("text", cloneText.trim());
-      const res = await fetch("/api/voice/omnivoice/clones", { method: "POST", credentials: "same-origin", body: form });
-      if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? `HTTP ${res.status}`); }
-      setCloneFile(null); setCloneName(""); setCloneText("");
-      load();
+      form.set("audio", reference.file); form.set("name", name.trim());
+      form.set("text", transcript.trim()); form.set("consent", "true");
+      const res = await fetch("/api/voice/" + provider + "/clones", { method: "POST", credentials: "same-origin", body: form });
+      if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? ("HTTP " + res.status)); }
+      setReference(null); setName(""); setTranscript(""); setConsent(false); setDone(true);
+      if (input.current) input.current.value = "";
+      onCreated();
     } catch (e) { setError(errText(e)); }
     finally { setCreating(false); }
   };
   return (
-    <>
-      <p className="voice-rights small">{vt("rightsOmni")}</p>
+    <div className="voice-paste">
+      <h4 className="field-label">{vt("omniCreateTitle")}</h4>
+      <p className="muted small" id={id + "-hint"}>{vt("omniCreateHint")}</p>
+      <label className="field-label" htmlFor={id + "-file"}>{vt("cloneFileLabel")}</label>
+      <input ref={input} id={id + "-file"} type="file" accept="audio/*" className="input input-small" disabled={creating} aria-describedby={id + "-hint"} style={{ flex: "none" }} onChange={(e) => void chooseReference(e.target.files?.[0] ?? null)} />
+      {checking && <p className="muted small" role="status">{vt("cloneChecking")}</p>}
+      {reference && <p className="muted small" role="status">{vt("cloneReady", { seconds: Math.round(reference.duration * 10) / 10 })}</p>}
+      <label className="field-label" htmlFor={id + "-name"}>{vt("omniNamePh")}</label>
+      <input id={id + "-name"} className="input input-small" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required disabled={creating} autoComplete="off" style={{ flex: "none" }} />
+      <label className="field-label" htmlFor={id + "-text"}>{vt("omniTextPh")}</label>
+      <textarea id={id + "-text"} className="input" value={transcript} onChange={(e) => setTranscript(e.target.value)} maxLength={2000} rows={3} required disabled={creating} autoComplete="off" style={{ flex: "none", resize: "vertical" }} />
+      <label className="radio-row"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} disabled={creating} /> {vt("cloneConsent")}</label>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
-      {!voices && !error && <Spinner />}
-      <ul className="voice-list">
-        {(voices ?? []).map((v) => (
-          <li key={v.id} className={`voice-item${v.id === chosen ? " is-chosen" : ""}`}>
-            <div className="voice-item-main">
-              <p className="voice-item-title">{v.name} <span className="muted small mono">{v.id}</span></p>
-              <p className="voice-item-meta">
-                <span className="chip chip-soft">{v.kind === "clone" ? vt("omniCloneChip") : vt("omniDesignChip")}</span>
-                {v.gender && <span className="chip chip-soft">{vt(v.gender)}</span>}
-              </p>
-            </div>
-            <div className="voice-item-actions">
-              <button type="button" className="btn btn-small" disabled={!!preview.playing} onClick={() => void preview.play("omnivoice", v.id, v.language)}>
-                <Icon name="play" size={12} /> {vt(preview.playing === `omnivoice:${v.id}` ? "listening" : "listen")}
-              </button>
-              <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen} onClick={() => onPick({ provider: "omnivoice", voiceId: v.id, name: v.name, author: v.kind === "clone" ? "OmniVoice clone" : "OmniVoice", language: v.language })}>
-                {vt(v.id === chosen ? "chosen" : "choose")}
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="voice-paste">
-        <label className="field-label" htmlFor="omni-clone">{vt("omniCreateTitle")}</label>
-        <p className="muted small">{vt("omniCreateHint")}</p>
-        <div className="row-gap">
-          <input id="omni-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
-          <input className="input input-small" value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={vt("omniNamePh")} disabled={creating} autoComplete="off" />
-          <input className="input input-small" value={cloneText} onChange={(e) => setCloneText(e.target.value)} placeholder={vt("omniTextPh")} disabled={creating} autoComplete="off" />
-          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
-        </div>
-      </div>
-      <div className="voice-paste">
-        <label className="field-label" htmlFor="omni-design">{vt("omniPasteDesign")}</label>
-        <div className="row-gap">
-          <input id="omni-design" className="input" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="female, young adult, british accent" autoComplete="off" />
-          <button type="button" className="btn btn-small" disabled={!pasted.trim() || !!preview.playing} onClick={() => void preview.play("omnivoice", `design:${pasted.trim()}`)}><Icon name="play" size={12} /> {vt("listen")}</button>
-          <button type="button" className="btn btn-small btn-primary" disabled={!pasted.trim()} onClick={() => onPick({ provider: "omnivoice", voiceId: `design:${pasted.trim()}`, name: pasted.trim(), author: "OmniVoice", language: "" })}>{vt("use")}</button>
-        </div>
-      </div>
-    </>
+      {done && <p className="muted small" role="status">{vt("cloneCreated")}</p>}
+      <div className="row-gap"><button type="button" className="btn btn-small btn-primary" disabled={!ready || creating} onClick={() => void create()}>{vt(creating ? "omniCreating" : "omniCreate")}</button></div>
+    </div>
   );
 }
 
-function PocketTab({ info, botLang, preview, onPick }: { info: ChoiceInfo; botLang: string; preview: Preview; onPick: (b: Record<string, unknown>) => void }) {
+function InternalVoiceTab({ provider, info, preview, onPick, onRefresh }: { provider: InternalProvider; info: ChoiceInfo; preview: Preview; onPick: (b: Record<string, unknown>) => void; onRefresh: () => void }) {
   const vt = useVT();
-  const [voices, setVoices] = useState<PocketVoice[] | null>(null);
-  const [lang, setLang] = useState(botLang);
-  const [error, setError] = useState<string | null>(null);
-  const [cloneName, setCloneName] = useState("");
-  const [cloneFile, setCloneFile] = useState<File | null>(null);
-  const [creating, setCreating] = useState(false);
-  const load = useCallback(() => { if (info.pocket?.available) void api<{ voices: PocketVoice[] }>("GET", "/voice/pocket/voices").then((r) => setVoices(r.voices), (e) => setError(errText(e))); }, [info.pocket?.available]);
+  const [voices, setVoices] = useState<InternalVoice[] | null>(null);
+  const [error, setError] = useState<string | null>(null), [deleted, setDeleted] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null), [deleting, setDeleting] = useState(false);
+  const available = !!info[provider]?.available;
+  const load = useCallback(() => {
+    if (available) void api<{ voices: InternalVoice[] }>("GET", "/voice/" + provider + "/voices").then((r) => { setVoices(r.voices); setError(null); }, (e) => setError(errText(e)));
+  }, [provider, available]);
   useEffect(load, [load]);
-  if (!info.pocket?.available) return <div className="voice-empty"><p>{vt("noPocket")}</p></div>;
-  const langs = [...new Set((voices ?? []).map((v) => v.language.slice(0, 2)).filter(Boolean))].sort();
-  const shown = (voices ?? []).filter((v) => !lang || v.language.toLowerCase().startsWith(lang));
-  const chosen = info.choice?.provider === "pocket" ? info.choice.voiceId : "";
-  const createClone = async () => {
-    if (!cloneFile || creating) return;
-    setCreating(true); setError(null);
+  if (!available) return <div className="voice-empty"><p>{vt(provider === "pocket" ? "noPocket" : "noOmniVoice")}</p></div>;
+  const chosen = info.choice?.provider === provider ? info.choice.voiceId : "";
+  const remove = async (voice: InternalVoice) => {
+    if (voice.kind !== "clone" || deleting) return;
+    setDeleting(true); setError(null); setDeleted(false); preview.stop();
     try {
-      const form = new FormData();
-      form.set("audio", cloneFile);
-      form.set("name", cloneName.trim() || "Clone");
-      form.set("language", lang || "fr");
-      const res = await fetch("/api/voice/pocket/clones", { method: "POST", credentials: "same-origin", body: form });
-      if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? `HTTP ${res.status}`); }
-      setCloneFile(null); setCloneName("");
-      load();
+      await api("DELETE", "/voice/" + provider + "/clones/" + encodeURIComponent(voice.id.slice("clone:".length)));
+      setVoices((current) => current?.filter((v) => v.id !== voice.id) ?? null);
+      setConfirmDelete(null); setDeleted(true); onRefresh(); load();
     } catch (e) { setError(errText(e)); }
-    finally { setCreating(false); }
+    finally { setDeleting(false); }
   };
   return (
     <>
-      <div className="voice-filters">
-        <select className="input input-small" value={lang} onChange={(e) => setLang(e.target.value)} aria-label={vt("anyLang")}>
-          <option value="">{vt("anyLang")}</option>
-          {langs.map((l) => <option key={l} value={l}>{l}</option>)}
-        </select>
-      </div>
-      <p className="voice-rights small">{vt("rightsPocket")}</p>
+      <p className="voice-rights small">{vt(provider === "pocket" ? "rightsPocket" : "rightsOmni")}</p>
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      {deleted && <p className="muted small" role="status">{vt("cloneDeleted")}</p>}
       {!voices && !error && <Spinner />}
+      {voices?.length === 0 && <p className="muted">{vt("empty")}</p>}
       <ul className="voice-list">
-        {shown.map((v) => (
-          <li key={v.id} className={`voice-item${v.id === chosen ? " is-chosen" : ""}`}>
+        {(voices ?? []).map((v) => (
+          <li key={v.id} className={"voice-item" + (v.id === chosen ? " is-chosen" : "")} style={{ flexWrap: "wrap" }}>
             <div className="voice-item-main">
               <p className="voice-item-title">{v.name} <span className="muted small mono">{v.id}</span></p>
               <p className="voice-item-meta">
+                <span className="chip chip-soft">{vt(v.kind === "clone" ? "omniCloneChip" : v.kind === "catalog" ? "presetChip" : "omniDesignChip")}</span>
                 {v.language && <span className="chip">{v.language}</span>}
-                <span className="chip chip-soft">{v.kind === "clone" ? vt("omniCloneChip") : vt("omniDesignChip")}</span>
                 {v.gender && <span className="chip chip-soft">{vt(v.gender)}</span>}
               </p>
             </div>
-            <div className="voice-item-actions">
-              <button type="button" className="btn btn-small" disabled={!!preview.playing} onClick={() => void preview.play("pocket", v.id, v.language)}>
-                <Icon name="play" size={12} /> {vt(preview.playing === `pocket:${v.id}` ? "listening" : "listen")}
+            <div className="voice-item-actions" style={{ flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-small" disabled={!!preview.playing || deleting} onClick={() => void preview.play(provider, v.id, v.language)} aria-label={vt("listen") + " — " + v.name}>
+                <Icon name="play" size={12} /> {vt(preview.playing === provider + ":" + v.id ? "listening" : "listen")}
               </button>
-              <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen} onClick={() => onPick({ provider: "pocket", voiceId: v.id, name: v.name, author: v.kind === "clone" ? "Pocket TTS clone" : "Pocket TTS", language: v.language })}>
+              <button type="button" className="btn btn-small btn-primary" disabled={v.id === chosen || deleting} onClick={() => { preview.stop(); onPick({ provider, voiceId: v.id, name: v.name, author: providerName(provider), language: v.language }); }}>
                 {vt(v.id === chosen ? "chosen" : "choose")}
               </button>
+              {v.kind === "clone" && <button type="button" className="btn btn-small btn-ghost" disabled={deleting} onClick={() => setConfirmDelete(v.id)} aria-label={vt("deleteClone") + " — " + v.name}>{vt("deleteClone")}</button>}
             </div>
+            {confirmDelete === v.id && <div style={{ flexBasis: "100%", minWidth: 0 }}>
+              <p className="muted small">{vt("deleteCloneHint", { name: v.name })}</p>
+              <div className="row-gap" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <button type="button" className="btn btn-small" disabled={deleting} onClick={() => void remove(v)}>{vt(deleting ? "deleting" : "deleteCloneConfirm")}</button>
+                <button type="button" className="btn btn-small btn-ghost" disabled={deleting} onClick={() => setConfirmDelete(null)}>{vt("cancel")}</button>
+              </div>
+            </div>}
           </li>
         ))}
       </ul>
-      {voices && !shown.length && <p className="muted">{vt("empty")}</p>}
-      <div className="voice-paste">
-        <label className="field-label" htmlFor="pocket-clone">{vt("omniCreateTitle")}</label>
-        <p className="muted small">{vt("omniCreateHint")}</p>
+      <InternalCloneForm provider={provider} onCreated={load} />
+      {provider === "omnivoice" && <div className="voice-paste">
+        <label className="field-label" htmlFor="omni-design">{vt("omniPasteDesign")}</label>
         <div className="row-gap">
-          <input id="pocket-clone" type="file" accept="audio/*" className="input input-small" disabled={creating} onChange={(e) => setCloneFile(e.target.files?.[0] ?? null)} />
-          <input className="input input-small" value={cloneName} onChange={(e) => setCloneName(e.target.value)} placeholder={vt("omniNamePh")} disabled={creating} autoComplete="off" />
-          <button type="button" className="btn btn-small btn-primary" disabled={!cloneFile || creating} onClick={() => void createClone()}>{creating ? vt("omniCreating") : vt("omniCreate")}</button>
+          <input id="omni-design" className="input" value={pasted} onChange={(e) => setPasted(e.target.value)} maxLength={160} placeholder="female, young adult, british accent" autoComplete="off" />
+          <button type="button" className="btn btn-small" disabled={!pasted.trim() || !!preview.playing} onClick={() => void preview.play("omnivoice", "design:" + pasted.trim())}><Icon name="play" size={12} /> {vt("listen")}</button>
+          <button type="button" className="btn btn-small btn-primary" disabled={!pasted.trim()} onClick={() => { preview.stop(); onPick({ provider: "omnivoice", voiceId: "design:" + pasted.trim(), name: pasted.trim(), author: "OmniVoice", language: "" }); }}>{vt("use")}</button>
         </div>
-      </div>
+      </div>}
     </>
   );
 }

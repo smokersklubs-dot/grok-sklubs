@@ -6,6 +6,8 @@ Une sauvegarde qu'on n'a jamais restaurée n'est pas une sauvegarde. Deux façon
   un téléphone, sans SSH, et envoie chaque nuit une copie **chiffrée** hors du serveur, vers un stockage S3
   (OVHcloud, Hetzner, Scaleway…). Elle ne contient pas les ordinateurs des bots (voir [plus bas](#sauvegarde-automatique-depuis-lapplication-sans-ssh)) ;
 - **les scripts** ci-dessous, en SSH sur la machine : sauvegarde complète, ordinateurs des bots compris.
+- **la sauvegarde manuelle** (`backupcheck.js backup`), lancée à la main depuis ton ordinateur, sans S3 ni
+  planification : [release/EXPLOITATION.md](release/EXPLOITATION.md#sauvegarde-manuelle-hors-serveur-sans-sauvegarde-automatique).
 
 Sklubot fournit trois scripts, à lancer **sur la machine qui fait tourner Docker** (le VPS, ou le serveur que Coolify
 pilote, en SSH) :
