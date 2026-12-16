@@ -208,3 +208,17 @@ Demande du propriétaire : avoir des courbes dès maintenant.
 - Le bouton « Enregistrer » de la maquette n'est pas ajouté : l'Atelier enregistre déjà chaque modification (« Enregistré »).
 - Tests : atelier, destinations, missions-ui, touch-targets, contrast, palette 46/46 ; typecheck 0 erreur ; i18n 20/20 ;
   palette sans couleur hors palette ; taille 2/2.
+
+## Dixième passe — Réglages à côté de la barre latérale
+
+- Sur ordinateur, Réglages s'ouvre à droite de la barre latérale de l'appli (sa position suit la largeur réelle de la
+  barre, repliée ou non), comme sur la maquette 12-reglages. Sur téléphone, il reste en plein écran.
+- Accessibilité conservée (test `a11y-v1` : rôle « dialog », modale, focus gardé à l'intérieur) : la barre latérale
+  visible joue le rôle du fond d'une fenêtre ; un clic dedans ferme Réglages puis fait l'action cliquée ; au clavier,
+  Échap ferme Réglages.
+- Vérifié dans le navigateur : Réglages commence au bord droit de la barre (262 px à 1320 px de large) ; un clic sur
+  « Missions » ferme Réglages et ouvre Missions ; Échap ferme Réglages ; téléphone inchangé. Captures :
+  `v3/proposition-12-reglages.png`, `v3/12-reglages-1320.png`, `v3/12-reglages-1320-sombre.png`.
+- Tests : a11y-v1, agent-profile, apps-knowledge, destinations, settings-recovery, touch-targets, contrast, palette,
+  chat-navigation-reliability 58/58 ; typecheck 0 erreur ; palette ; taille 2/2.
+- Avec cette passe, tous les écarts relevés avec les maquettes sont traités.
