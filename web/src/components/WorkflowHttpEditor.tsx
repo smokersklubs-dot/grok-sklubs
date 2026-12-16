@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export type WorkflowKey = { id: string; name: string; host: string; header: string; prefix: string; createdAt: number; lastUsedAt: number | null };
+export type WorkflowKey = { location?: "header" | "query"; id: string; name: string; host: string; header: string; prefix: string; createdAt: number; lastUsedAt: number | null };
 type Props = { config?: Record<string, unknown>; keys: WorkflowKey[]; disabled: boolean; onApply: (config: Record<string, unknown>) => void };
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const num = (v: unknown, d: number) => typeof v === "number" && Number.isFinite(v) ? v : d;
