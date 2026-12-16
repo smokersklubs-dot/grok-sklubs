@@ -375,7 +375,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
             {CREATE_KINDS.map(kind => <button key={kind} type="button" className="btn btn-small" onClick={() => addNode(kind)} disabled={busy || edited.nodes.length >= 100 || edited.edges.length >= 300}>{kind === "action" ? "Traitement des données" : LABELS[kind]}</button>)}
             <button type="button" className="btn btn-small" onClick={removeLast} disabled={busy || edited.nodes.length <= 1}>Retirer le dernier</button>
           </div>
-          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} onRun={setLastRun}/>
+          <WorkflowRunPanel key={accountId+":"+current.draft.id+":"+runTick} accountId={accountId} draftId={current.draft.id} revision={current.revision} dirty={dirty} disabled={busy} blocks={current.draft.nodes.map(n=>({id:n.id,label:n.label}))} onRun={setLastRun}/>
           <WorkflowWriteApprovals key={accountId+":"+current.draft.id+":approvals"} accountId={accountId} draftId={current.draft.id} disabled={busy} onDecided={()=>setRunTick(t=>t+1)}/>
           <WorkflowKeys accountId={accountId} keys={keys} disabled={busy} onChange={setKeys}/>
           <section className="wf-runtime" aria-label="Programmation native">

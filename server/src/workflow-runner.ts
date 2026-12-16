@@ -142,7 +142,7 @@ function preview(value: Json, secrets: string[]): string {
 }
 const sha = (v: Json) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
-export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof sendRequest>[3]; deadlineMs?: number }
+export interface RunOptions { source: RunSource; input?: unknown; revision: number; routineRunId?: string; fetcher?: Parameters<typeof sendRequest>[3]; deadlineMs?: number; /** Manual test « jusqu'à ce bloc » : seuls ce bloc et ceux qui le précèdent s'exécutent. */ until?: string }
 
 /** Where a run stands: enough to continue it after the owner answered a held write. */
 interface RunState {
@@ -188,6 +188,12 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
   for (const e of draft.edges) parents.get(e.target)!.push(e.source);
   const sinks = new Set(draft.nodes.filter((n) => !draft.edges.some((e) => e.source === n.id)).map((n) => n.id));
   const secrets = st.secrets;
+  // « Exécuter jusqu'à ce bloc » : le bloc visé et ses ancêtres seulement ; les autres sont sautés.
+  let needed: Set<string> | null = null;
+  if (opts.until) {
+    needed = new Set([opts.until]);
+    for (let grown = true; grown;) { grown = false; for (const e of draft.edges) if (needed.has(e.target) && !needed.has(e.source)) { needed.add(e.source); grown = true; } }
+  }
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), opts.deadlineMs ?? RUN_LIMITS.ms);
   let total = st.total;
@@ -199,6 +205,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
       const node = byId.get(nodeId)!;
       const incoming = [...parents.get(nodeId)!].sort();
       const active = incoming.filter((p) => results.has(p) && (!choices.has(p) || choices.get(p) === nodeId));
+      if (needed && !needed.has(nodeId)) { steps.push({ nodeId, label: node.label, kind: node.kind, status: "skipped", startedAt: now(), ms: 0 }); continue; }
       if (error || held || (incoming.length && !active.length)) { steps.push({ nodeId, label: node.label, kind: node.kind, status: "skipped", startedAt: now(), ms: 0 }); continue; }
       const inputs = active.map((p) => results.get(p)!);
       const t0 = now();
@@ -239,7 +246,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
       steps.push(step);
     }
   } finally { clearTimeout(timer); }
-  const reached = [...sinks].filter((s) => results.has(s));
+  const reached = opts.until ? [opts.until].filter((s) => results.has(s)) : [...sinks].filter((s) => results.has(s));
   const result: Json = !error && !held ? (reached.length === 1 ? results.get(reached[0]!)! : Object.fromEntries(reached.map((s) => [byId.get(s)!.label, results.get(s)!]))) : null;
   const status = error ? "error" : held ? "awaiting_approval" : "ok";
   const resultText = error || held ? null : preview(result, secrets);

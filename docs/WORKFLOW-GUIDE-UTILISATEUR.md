@@ -67,6 +67,8 @@ Un résultat incertain (délai dépassé, connexion coupée, serveur arrêté pe
 
 Dans « Réglages du bloc » d'une étape de traitement, **Données épinglées** fixe sa sortie (JSON, 100 Ko au plus), ou reprend la dernière sortie d'un clic. En **« Exécuter maintenant »** uniquement, le bloc n'est pas exécuté : aucun appel, aucune écriture. Les exécutions automatiques **ignorent toujours** l'épinglage. Vide = pas d'épinglage.
 
+Dans le panneau d'exécution, **« Jusqu'où exécuter »** lance un test partiel : le bloc choisi et ceux qui le précèdent s'exécutent (les écritures qui le précèdent partent vraiment, comme dans une exécution manuelle), les suivants sont sautés. Épingle un bloc d'écriture pour ne pas l'envoyer pendant le test.
+
 ## 8. Démarrer automatiquement
 
 Dans le panneau « Routine » du Studio, choisis un agent et un départ : **à heure fixe** (toutes les 15 minutes, toutes les heures, chaque jour, ou une expression cron, avec fuseau), **adresse web** (webhook), ou **événement** (par exemple « une routine échoue »). La routine est créée **en pause** : tu l'actives toi-même. Un workflow qui doit réagir à un échec se déclenche sur l'événement « une routine échoue ».

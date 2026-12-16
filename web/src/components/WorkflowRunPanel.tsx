@@ -5,7 +5,7 @@ import { api, errText } from "../api";
 export type RunStep = { nodeId: string; label: string; kind: string; status: "ok" | "error" | "skipped" | "waiting"; startedAt: number; ms: number; attempts?: { attempt: number; status: number | null; ms: number; error: string | null }[]; output?: string; pinned?: boolean; partial?: boolean; ignored?: boolean; fields?: { path: string; type: string; sample: string }[]; error?: string; uncertain?: boolean; read?: boolean };
 export type WorkflowRun = { id: string; draftId: string; revision: number; source: "manual" | "schedule" | "webhook" | "event"; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null };
 
-type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; onRun: (run: WorkflowRun | null) => void };
+type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; blocks?: { id: string; label: string }[]; onRun: (run: WorkflowRun | null) => void };
 const SOURCE: Record<WorkflowRun["source"], string> = { manual: "Manuel", schedule: "Programmé", webhook: "Adresse web", event: "Événement" };
 const STEP: Record<RunStep["status"], string> = { ok: "Réussi", error: "Échec", skipped: "Ignoré", waiting: "En attente" };
 const RUN_LABEL: Record<WorkflowRun["status"], string> = { ok: "Réussi", error: "Échec", running: "En cours", awaiting_approval: "En attente d’approbation" };
@@ -21,7 +21,8 @@ function StepLog({ run }: { run: WorkflowRun }) {
 }
 
 /** « Exécuter maintenant » on the saved version, and the log of every run (manual, schedule, web address, event). */
-export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, onRun }: Props) {
+export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, blocks = [], onRun }: Props) {
+  const [until, setUntil] = useState("");
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
   const [open, setOpen] = useState<string>("");
   const [filter, setFilter] = useState<"all" | "error" | "awaiting_approval" | "ok">("all");
@@ -45,6 +46,7 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
     setBusy(true); setError("");
     try {
       let body: Record<string, unknown> = { expectedRevision: revision };
+      if (until && blocks.some((b) => b.id === until)) body = { ...body, until };
       if (input.trim()) {
         if (input.length > 64000) throw Error("Données de test trop volumineuses.");
         try { body = { ...body, input: JSON.parse(input) }; } catch { throw Error("Les données de test ne sont pas un JSON valide."); }
@@ -62,6 +64,13 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
       <button type="button" className="btn btn-primary btn-small" disabled={busy || disabled || dirty} onClick={() => void run()}>{busy ? "Exécution…" : "Exécuter maintenant"}</button>
     </div>
     <p>Exécute la version enregistrée : les appels à un service partent vraiment, écritures comprises, car c’est toi qui lances. Dans une exécution programmée, par adresse web ou sur événement, une écriture attend ton approbation. Les blocs agent IA et validation humaine passent par un chantier.</p>
+    {blocks.length > 1 && <label className="wf-run-until">Jusqu’où exécuter
+      <select className="input" value={until} disabled={busy} onChange={(e) => setUntil(e.target.value)}>
+        <option value="">Tout le workflow</option>
+        {blocks.map((b) => <option key={b.id} value={b.id}>Jusqu’au bloc « {b.label} »</option>)}
+      </select>
+    </label>}
+    {until && <p role="status">Test partiel : seuls ce bloc et ceux qui le précèdent s’exécutent, écritures comprises. Les blocs suivants sont sautés.</p>}
     {dirty && <p role="status">Enregistre les modifications avant d’exécuter.</p>}
     <details className="wf-run-input"><summary>Données de test (facultatif)</summary>
       <label>JSON remplaçant les données du déclencheur<textarea className="input" rows={3} maxLength={64000} spellCheck={false} placeholder='{"ville": "Lyon"}' value={input} onChange={(e) => setInput(e.target.value)}/></label>
