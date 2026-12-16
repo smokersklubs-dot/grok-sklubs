@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { WorkflowReadableResult } from "./WorkflowReadableResult";
+import { fromTransformLines, toTransformLines } from "./workflowTransformLines";
 export type FieldRow = { path: string; type: string; sample: string };
 export type UpstreamFields = { label: string; fields: FieldRow[]; value?: unknown; partial?: boolean }[];
 type Props = { kind: "trigger" | "action"; config?: Record<string, unknown>; disabled: boolean; onApply: (config: Record<string, unknown>) => void; upstream?: UpstreamFields; accountId?: string };
 type Op = Record<string, unknown>;
 type Mode = "path" | "lines" | "template";
-const KINDS: [string, string, string][] = [["select", "Prendre un champ", "→"], ["filter", "Filtrer la liste", "⏷"], ["map", "Extraire des champs", "▤"], ["set", "Modifier / ajouter des champs", "✎"], ["split", "Séparer une liste", "⑂"], ["sort", "Trier", "⇅"], ["limit", "Limiter", "⋯"], ["unique", "Retirer les doublons", "◇"], ["summarize", "Résumer / regrouper", "Σ"], ["format", "Mettre en forme", "☰"], ["merge", "Fusionner des listes", "⊕"], ["condition", "Condition (vrai / faux)", "?"]];
+const KINDS: [string, string, string][] = [["select", "Prendre un champ", "→"], ["filter", "Filtrer la liste", "⏷"], ["map", "Extraire des champs", "▤"], ["set", "Modifier / ajouter des champs", "✎"], ["split", "Séparer une liste", "⑂"], ["sort", "Trier", "⇅"], ["limit", "Limiter", "⋯"], ["unique", "Retirer les doublons", "◇"], ["summarize", "Résumer / regrouper", "Σ"], ["format", "Mettre en forme", "☰"], ["merge", "Fusionner des listes", "⊕"], ["condition", "Condition (vrai / faux)", "?"], ["transform", "Texte, nombres, dates", "ƒ"]];
 const kinds = KINDS.map((k) => k[0]);
 const GLYPH: Record<string, string> = { texte: "Aa", nombre: "#", liste: "[ ]", objet: "{ }", "oui/non": "✓", vide: "∅" };
 const initial = (kind: Props["kind"], config?: Record<string, unknown>) => JSON.stringify(kind === "trigger" ? config?.input ?? {} : config?.operation ?? { kind: "select", path: "" }, null, 2);
@@ -78,6 +79,7 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
     } catch (e) { setError(e instanceof Error ? e.message : "JSON invalide."); }
   }
   const field = (label: string, key: string, hint = "/champ") => <label className="wf-ndv-field">{label}<input className="input wf-mono" list={id} placeholder={hint} value={String(op?.[key] ?? "")} onFocus={() => setFocus({ key, mode: "path" })} onChange={(e) => set({ [key]: e.target.value })}/></label>;
+  const tlines = (label: string, hint: string, rows = 5) => <label className="wf-ndv-field">{label}<textarea className="input wf-mono" rows={rows} placeholder={hint} value={drafts.transform ?? toTransformLines(op?.fields)} onFocus={() => setFocus({ key: "transform", mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, transform: e.target.value })); set({ fields: fromTransformLines(e.target.value) }, "transform"); }}/></label>;
   const lines = (label: string, key: string, hint: string, rows = 3) => <label className="wf-ndv-field">{label}<textarea className="input wf-mono" rows={rows} placeholder={hint} value={drafts[key] ?? toLines(op?.[key])} onFocus={() => setFocus({ key, mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, [key]: e.target.value })); set({ [key]: fromLines(e.target.value) }, key); }}/></label>;
   const test = (op?.test && typeof op.test === "object" ? op.test : {}) as Op;
   const head = KINDS.find((x) => x[0] === k);
@@ -122,6 +124,7 @@ export function WorkflowDataEditor({ kind, config, disabled, onApply, upstream =
           {k === "split" && lines("Champs du parent à garder (nom=/chemin)", "keep", "commande=/id")}
           {k === "map" && lines("Champs à extraire (nom=/chemin)", "fields", "client=/client\ntotal=/total", 4)}
           {k === "set" && <>{lines("Champs à ajouter ou renommer (nom=/chemin)", "fields", "nom=/client")}{lines("Valeurs fixes (nom=texte)", "constants", "source=boutique", 2)}<label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> Garder aussi les autres champs</label></>}
+          {k === "transform" && <>{tlines("Champs calculés (nom=fonction:/champ:réglage)", "maj=upper:/nom\nttc=mul:/prix:1.2\njour=date:/date:fr\nfiche=concat:Client |/nom", 5)}<p className="wf-ndv-hint">Texte : upper, lower, trim, length, replace (:ancien|nouveau), substring (:début|fin), concat (parties séparées par |). Nombre : toNumber, round (:décimales), abs, add, sub, mul, div (:valeur ou :/champ). Date : date (:iso, date, time, fr, timestamp), addDays (:jours). Un calcul impossible arrête le bloc avec un message.</p><label className="wf-ndv-check"><input type="checkbox" checked={op.keep !== false} onChange={(e) => set({ keep: e.target.checked ? undefined : false })}/> Garder aussi les autres champs</label></>}
           {k === "summarize" && <>{field("Regrouper par (vide = tout)", "groupBy", "/pays")}<label className="wf-ndv-field">Calculs (nom=fonction:/chemin · count, sum, avg, min, max)<textarea className="input wf-mono" rows={3} placeholder={"commandes=count\ntotal=sum:/total"} value={drafts.aggregates ?? aggLines(op.aggregates)} onFocus={() => setFocus({ key: "aggregates", mode: "lines" })} onChange={(e) => { setDrafts((d) => ({ ...d, aggregates: e.target.value })); set({ aggregates: fromAgg(e.target.value) }, "aggregates"); }}/></label></>}
           {k === "format" && <><label className="wf-ndv-field">Présentation<select className="input" value={String(op.mode ?? "table")} onChange={(e) => set({ mode: e.target.value })}><option value="table">Tableau</option><option value="list">Liste</option><option value="text">Texte (modèle)</option></select></label>
             {(op.mode ?? "table") === "table" && lines("Colonnes (Titre=/chemin · vide = toutes)", "columns", "Client=/client\nTotal=/total", 3)}

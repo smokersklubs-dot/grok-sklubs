@@ -30,7 +30,7 @@ Principe : aucune ligne n'est « livrable » sans preuve ; rien n'est déclaré 
 | B5 | **Branche d'erreur dédiée et workflow d'erreur** | A9 | Sortie « erreur » sur le bloc ; réglage « en cas d'échec, lancer le workflow X » |
 | B6 | **Déclencheur configurable dans le bloc** (intervalle, cron, fuseau ; webhook : méthode, secret) | — | Création de la routine depuis le Studio ; plus besoin de passer par un agent |
 | B7 | **Sous-workflows** | B5 | Appel avec entrée/sortie, profondeur ≤ 3, pas de cycle |
-| B8 | **Texte, date, nombres en ligne** (mini-langage fermé) — ✅ moteur + 3 tests (`transform`) ; ⬜ éditeur dans le Studio | — | Fonctions fixes (majuscules, remplacer, découper, date +/−, arrondi) ; pas de code évalué ; tests de bornes |
+| B8 | **Texte, date, nombres en ligne** (mini-langage fermé) — ✅ moteur + éditeur Studio (`transform`), tests ; ⬜ non vérifié dans Chromium | — | Fonctions fixes (majuscules, remplacer, découper, date +/−, arrondi) ; pas de code évalué ; tests de bornes |
 | B9 | **Exécutions** : filtres, épingler des données, exécuter une étape | — | Chromium |
 | B10 | **Authentifications HTTP** : Basic, clé en paramètre, OAuth2 🔒 | — | Stockage de jetons chiffré, rafraîchissement, test avec faux serveur OAuth |
 | B11 | Import / export, étiquettes, notes, désactiver un bloc | — | Tests aller-retour |
