@@ -11,13 +11,13 @@ import type { WorkflowRuntimeStatus, WorkflowNodeStatus } from "../../../server/
 import type { WorkflowDraft, WorkflowNodeKind, WorkflowPosition } from "../../../server/src/workflow-draft.js";
 
 /** What the last real run (« Exécuter maintenant », schedule, web address, event) did with each block. */
-export type RunMark = "ok" | "error" | "skipped";
+export type RunMark = "ok" | "error" | "skipped" | "waiting" | "uncertain";
 type StepData = { label: string; kind: WorkflowNodeKind; caption: string; detail: string; bot?: Bot; runtime?: WorkflowNodeStatus["state"]; run?: RunMark; http: boolean };
 type StepNode = Node<StepData, "step">;
 
 const GAP_X = 220, GAP_Y = 120;
 const STATUS: Record<WorkflowNodeStatus["state"], string> = { waiting: "En attente", running: "En cours", checking: "Vérification", accepted: "Accepté", repairing: "Correction", blocked: "Bloqué", stopped: "Arrêté", planned: "À approuver", unknown: "Inconnu" };
-const RUN: Record<RunMark, string> = { ok: "Réussi", error: "Échec", skipped: "Ignoré" };
+const RUN: Record<RunMark, string> = { ok: "Réussi", error: "Échec", skipped: "Ignoré", waiting: "En attente", uncertain: "Incertain" };
 
 function StepCard({ data, selected }: NodeProps<StepNode>) {
   return <div className="wf-rf-node" data-kind={data.kind} data-http={data.http || undefined} data-runtime={data.runtime} data-run={data.run} data-selected={selected || undefined}

@@ -125,6 +125,7 @@
 .wf-rf-node[data-run="ok"] { border-color:var(--ok); }
 .wf-rf-node[data-run="error"] { border-color:var(--danger); box-shadow:var(--e-1), 0 0 0 2px var(--danger-soft); }
 .wf-rf-node[data-run="skipped"] { opacity:.6; }
+.wf-rf-node[data-run="waiting"],.wf-rf-node[data-run="uncertain"] { border-color:var(--highlight); border-style:dashed; box-shadow:var(--e-1), 0 0 0 2px var(--highlight-soft); }
 .wf-rf-node[data-runtime="running"],.wf-rf-node[data-runtime="checking"] { border-color:var(--accent); }
 .wf-rf-node[data-runtime="accepted"] { border-color:var(--ok); }
 .wf-rf-node[data-runtime="blocked"] { border-color:var(--danger); }
@@ -139,7 +140,12 @@
 .wf-rf-badge { flex:none; align-self:start; padding:1px 8px; border-radius:var(--r-pill); font-size:var(--fs-meta); font-weight:600; background:var(--surface-2); color:var(--text-2); border:1px solid var(--border); }
 .wf-rf-badge[data-state="ok"],.wf-rf-badge[data-state="accepted"] { background:var(--ok-soft); color:var(--ok); border-color:transparent; }
 .wf-rf-badge[data-state="error"],.wf-rf-badge[data-state="blocked"] { background:var(--danger-soft); color:var(--danger); border-color:transparent; }
-.wf-rf-badge[data-state="running"] { background:var(--highlight-soft); color:var(--highlight); border-color:transparent; }
+.wf-rf-badge[data-state="running"],.wf-rf-badge[data-state="waiting"],.wf-rf-badge[data-state="awaiting_approval"],.wf-rf-badge[data-state="uncertain"],.wf-rf-badge[data-state="pending"] { background:var(--highlight-soft); color:var(--highlight); border-color:transparent; }
+.wf-approvals ul { list-style:none; padding:0; margin:var(--sp-4) 0 0; display:grid; gap:var(--sp-4); }
+.wf-approvals li { border:1px solid var(--border); border-radius:var(--r-md); padding:var(--sp-4); display:grid; gap:var(--sp-3); min-width:0; }
+.wf-approvals pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; max-height:200px; overflow:auto; }
+.wf-approvals .wf-approval-actions { display:flex; flex-wrap:wrap; gap:var(--sp-3); }
+.wf-approvals .wf-approval-actions .btn { min-height:36px; }
 .wf-rf .react-flow__edge.is-ran .react-flow__edge-path { stroke:var(--ok); }
 .wf-rf .react-flow__edge.is-verified .react-flow__edge-path { stroke:var(--ok); stroke-dasharray:6 4; }
 .wf-rf .react-flow__edge.is-vrai .react-flow__edge-text { fill:var(--ok); font-weight:700; }
