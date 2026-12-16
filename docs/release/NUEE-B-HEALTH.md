@@ -80,3 +80,29 @@ Le relevé `running:healthy` de 20:41 n'est pas une preuve fiable : un autre dé
 terminé qu'à 21:20. À 21:23, après d'autres déploiements, la préprod est `restarting:unknown` (boucle de redémarrages),
 au commit `4d3fe861`. Selon la session coordinatrice, la même boucle se produit avec l'ancienne branche, donc la cause
 viendrait de l'environnement ; ce n'est pas vérifié ici. La préprod n'est donc **pas** qualifiée saine sur `main`.
+
+## Résultat en production (lecture seule, 22:59 UTC)
+
+- La production a été redéployée par la session coordinatrice (et non par cette session) au commit `652060b1`, qui contient le correctif (fusion `a6d87169`). Le déploiement s'est terminé à 22:23 UTC.
+- 36 minutes plus tard, Coolify indiquait `running:unknown`, et non plus `running:unhealthy`. `last_online_at` valait 22:54:41 et `https://sklubot.sklubs.fr/api/health` répondait 200.
+- `unknown` veut dire qu'aucun conteneur n'est en échec de sonde, mais qu'au moins un service n'a pas de sonde de santé (par exemple whisper, piper ou kokoro, qui n'ont pas de HEALTHCHECK). Pour afficher « healthy », il faudrait ajouter une sonde à chacun de ces services. C'est un changement distinct, qui n'a pas été fait.
+
+## Sondes ajoutées pour passer de « unknown » à « healthy » (23:20 UTC)
+
+Coolify 4.4.7 (`ContainerStatusAggregator`) affiche `running:unknown` dès qu'un conteneur en marche n'a pas de sonde de santé. Les services lancés une seule fois (`restart: "no"` : desktop-image, whisper-model) sont exclus automatiquement. Quatre services en marche n'avaient pas de sonde. Une sonde leur est ajoutée dans `docker-compose.coolify.yml` :
+
+| Service | Sonde | En veille |
+|---|---|---|
+| docker-proxy | `node` → `GET /_ping` (port 2375), seule route que le proxy transmet telle quelle | pas de veille |
+| whisper | `curl` → `GET /health` (port 8080) | `SKLUBOT_VOICE_LOCAL=0` → sain |
+| piper | `python3` → `GET /voices` (port 5000) | `SKLUBOT_VOICE_LOCAL=0` → sain |
+| kokoro | `python` → `GET /health` (port 8880, sans clé) | `SKLUBOT_VOICE_LOCAL=0` ou `SKLUBOT_KOKORO=0` → sain |
+
+Les outils et les routes ont été vérifiés dans les images épinglées : whisper.cpp `sha256:203ed2a3…` contient `curl` et la route `/health` ; pour kokoro-fastapi-cpu v0.10.0, la route `/health` est définie hors des routes protégées dans `api/src/main.py`. Les sondes ont été exécutées en local par le moteur de santé de Docker :
+
+- whisper actif : healthy ; whisper en veille : healthy ; whisper actif sans serveur : **unhealthy** (une vraie panne reste visible) ;
+- kokoro actif : healthy, environ 12 s après le démarrage ; kokoro en veille : healthy ;
+- piper : la commande de sonde renvoie 0 sur un serveur piper-tts 1.8.0 lancé en local. L'image `docker/piper` n'a pas pu être construite ici, car le proxy du bac à sable bloquait `pip`. Le paquet a donc été installé dans `python:3.12.12-slim-bookworm`, la même base que l'image ;
+- docker-proxy : `server/src/dockerproxy.ts` lancé avec Node 22 : sonde à 0 quand il tourne, à 1 quand il est arrêté.
+
+`docker compose config` valide le fichier. Rien n'a été déployé : le résultat en production reste à constater après la fusion et le redéploiement.
