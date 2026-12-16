@@ -57,6 +57,9 @@ async function exercise(page: any) {
     out.ask = await t(s.ask("Résume"));
     out.connect = await t(s.connect("Demo", "Liste"));
     out.device = [await t(s.notify("A", "B")), await t(s.copy("x")), await t(s.saveFile("a.txt", "x")), await t(s.openFile())];
+    const stop = s.onChange(() => { out.changed = true; });
+    out.onChange = typeof stop;
+    stop();
     return out;
   });
 }
@@ -101,6 +104,8 @@ test("ART-14: an exported app keeps its entries in the browser, offline, from a 
       assert.deepEqual(r.ask, { error: "unavailable" });
       assert.deepEqual(r.connect, { error: "unavailable" });
       assert.deepEqual(r.device, Array(4).fill({ error: "unavailable" }));
+      assert.equal(r.onChange, "function", "onChange returns an unsubscribe function, so a live-sync app still starts offline");
+      assert.equal(r.changed, undefined);
 
       await page.reload();
       const after = await page.evaluate(async () => {

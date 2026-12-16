@@ -140,7 +140,8 @@ Object.defineProperty(window,"sklubot",{value:Object.freeze({
  notify:function(){return fail("unavailable")},
  copy:function(){return fail("unavailable")},
  saveFile:function(){return fail("unavailable")},
- openFile:function(){return fail("unavailable")}
+ openFile:function(){return fail("unavailable")},
+ onChange:function(fn){if(typeof fn!=="function")throw new TypeError("callback");return function(){}}
 })});
 })`;
 
