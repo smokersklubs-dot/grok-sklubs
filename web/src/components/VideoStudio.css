@@ -365,7 +365,6 @@
   .studio-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
 }
 
-.xfield-video-modal .studio-need-title { margin: calc(var(--sp-3, 8px) * -1) 0 0; color: var(--text-2); font-size: 13px; text-align: center; }
 
 /* Phone: the panel's own chrome (versions, download, sharing) is slimmed down so the preview gets the room. */
 @media (max-width: 650px) {

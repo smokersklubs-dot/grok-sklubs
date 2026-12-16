@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t as tr } from "../i18n";
 import { Icon, type IconName } from "./Icon";
 
-export interface BarAction { id: string; icon: IconName; label: string; run: () => void; disabled?: boolean; danger?: boolean; hint?: string }
+export interface BarAction { id: string; icon: IconName; label: string; run: () => void; disabled?: boolean; danger?: boolean }
 
 /**
  * The phone's bottom bar, always in reach of the thumb. With nothing selected it offers what to add (media, text,
@@ -12,7 +12,6 @@ export interface BarAction { id: string; icon: IconName; label: string; run: () 
 export function StudioPhoneBar({ label, actions, onDone, onBack }: { label: string; actions: BarAction[]; onDone?: () => void; onBack?: () => void }) {
   const strip = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
-  const [note, setNote] = useState("");
   // An edge fade tells there is more to scroll to; a button that cannot act says why instead of staying silent.
   const measure = () => {
     const el = strip.current;
@@ -26,25 +25,16 @@ export function StudioPhoneBar({ label, actions, onDone, onBack }: { label: stri
     watch.observe(el);
     return () => watch.disconnect();
   }, [actions.length]);
-  useEffect(() => {
-    if (!note) return;
-    const id = setTimeout(() => setNote(""), 3000);
-    return () => clearTimeout(id);
-  }, [note]);
-  const say = (text: string) => setNote(text);
   return <nav className={"studio-phone-bar" + (onDone ? " is-context" : "") + (onBack ? " is-group" : "") + (more ? " has-more" : "")} aria-label={label}>
     {onDone && <button type="button" className="studio-phone-done" onClick={onDone} aria-label={tr("studio.phone.done")} title={tr("studio.phone.done")}>
       <Icon name="check" size={22} /></button>}
     {onBack && <button type="button" className="studio-phone-back" onClick={onBack} aria-label={tr("studio.phone.back")} title={tr("studio.phone.back")}>
       <Icon name="chevronDown" size={22} /></button>}
     <div className="studio-phone-actions" ref={strip} onScroll={measure}>
-      {actions.map(a => <button key={a.id} type="button" data-action={a.id} className={(a.danger ? "is-danger" : "") + (a.disabled && a.hint ? " is-off" : "") || undefined}
-        disabled={a.disabled && !a.hint} aria-disabled={a.disabled && a.hint ? true : undefined}
-        onClick={a.disabled && a.hint ? () => say(a.hint!) : a.run}>
+      {actions.map(a => <button key={a.id} type="button" data-action={a.id} className={a.danger ? "is-danger" : undefined} disabled={a.disabled} onClick={a.run}>
         <Icon name={a.icon} size={22} /><span>{a.label}</span>
       </button>)}
     </div>
-    {note && <p className="studio-phone-note" role="status">{note}</p>}
   </nav>;
 }
 

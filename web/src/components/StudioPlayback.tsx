@@ -365,14 +365,12 @@ export function StudioPlayback({
         <button
           className="btn btn-primary btn-small"
           disabled={!ready || mode === "play"}
-          title={tr("studio.exportVideoHint")}
           onClick={() => (mode === "export" ? stop.current() : void start(true))}
         >
           {mode === "export"
             ? tr("studio.cancelExport")
             : tr("studio.exportVideo")}
-        </button>
-        <small className="studio-browser-export-hint">{tr("studio.exportVideoHint")}</small></div>}
+        </button></div>}
       <ErrorNote>{error}</ErrorNote>
     </div>
   );
