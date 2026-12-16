@@ -161,7 +161,7 @@ test("Accueil: missions in progress and recent results from the real objects; de
   const home = read("../src/components/HomeView.tsx");
   assert.match(home, /useMissionList\(\{ open: true \}\)/);
   assert.match(home, /useCreationList\(/);
-  assert.match(home, /<NeedRow /, "decisions still open their exact message (TodayView openLink)");
+  assert.match(home, /<DecisionRow /, "decisions still open their exact message (HomeXField.tsx, TodayView openLink)");
 });
 
 test("« Créer une mission depuis ce message »: in the message's actions, the exact message as origin", () => {

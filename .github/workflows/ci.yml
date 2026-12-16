@@ -382,6 +382,10 @@ jobs:
         working-directory: examples/creative-studio/CM06.4-three
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub refuses the runners' token requests (401/429): pull docker.io images through Google's mirror first.
+      - name: Docker Hub through mirror.gcr.io
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/ci/docker-hub-mirror.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -542,6 +546,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub refuses the runners' token requests (401/429): pull docker.io images through Google's mirror first.
+      - name: Docker Hub through mirror.gcr.io
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/ci/docker-hub-mirror.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22
