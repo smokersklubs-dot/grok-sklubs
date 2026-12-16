@@ -8,14 +8,14 @@ import { facebook, instagram, instagramLogin, threads } from "./social-net-meta.
 import { linkedin, linkedinPage, x } from "./social-net-linkedin-x.js";
 import { nostr } from "./social-net-nostr.js";
 import { pinterest, reddit } from "./social-net-pins.js";
-import { postiz, sandbox, sandboxEnabled } from "./social-net-postiz.js";
+import { sandbox, sandboxEnabled } from "./social-net-sandbox.js";
 import { googleBusiness, tiktok, youtube } from "./social-net-video.js";
 import type { NetworkId, NetworkModule } from "./social-types.js";
 
 export const NETWORKS: Record<NetworkId, NetworkModule> = {
   facebook, instagram, instagram_login: instagramLogin, threads, linkedin, linkedin_page: linkedinPage, x, tiktok, youtube,
   pinterest, reddit, bluesky, mastodon, telegram, discord, google_business: googleBusiness, wordpress, medium, devto, nostr,
-  postiz, sandbox,
+  sandbox,
 };
 
 /** Per account: at most `perDay` publishes in 24 h, and `minGapMs` between two (from each network's documented limits). */
@@ -24,7 +24,7 @@ export const RATE: Partial<Record<NetworkId, { perDay: number; minGapMs: number 
   threads: { perDay: 250, minGapMs: 30_000 }, x: { perDay: 50, minGapMs: 60_000 }, tiktok: { perDay: 15, minGapMs: 120_000 },
   youtube: { perDay: 6, minGapMs: 300_000 }, reddit: { perDay: 20, minGapMs: 600_000 }, pinterest: { perDay: 100, minGapMs: 30_000 },
   linkedin: { perDay: 100, minGapMs: 60_000 }, linkedin_page: { perDay: 100, minGapMs: 60_000 }, google_business: { perDay: 20, minGapMs: 60_000 },
-  postiz: { perDay: 200, minGapMs: 360_000 }, bluesky: { perDay: 300, minGapMs: 10_000 }, medium: { perDay: 10, minGapMs: 600_000 }, devto: { perDay: 10, minGapMs: 300_000 },
+  bluesky: { perDay: 300, minGapMs: 10_000 }, medium: { perDay: 10, minGapMs: 600_000 }, devto: { perDay: 10, minGapMs: 300_000 },
 };
 export const rateOf = (id: NetworkId) => RATE[id] ?? { perDay: 200, minGapMs: 5_000 };
 

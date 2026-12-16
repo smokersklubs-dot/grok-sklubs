@@ -1,6 +1,6 @@
 /**
  * Official brand marks of the networks, monochrome, from Simple Icons 16.40.0 (https://simpleicons.org, licence CC0 1.0,
- * public domain; each mark stays its owner's trademark and is used only to name the network). LinkedIn, Nostr and Postiz
+ * public domain; each mark stays its owner's trademark and is used only to name the network). LinkedIn and Nostr
  * are not in Simple Icons (LinkedIn asked for its removal): they are shown as a lettered badge, never a look-alike logo.
  * Google Business Profile uses Google's mark. Paths are 24×24.
  */
@@ -24,4 +24,4 @@ export const LOGO_PATHS: Record<string, string> = {
 };
 LOGO_PATHS.instagram_login = LOGO_PATHS.instagram;
 /** Networks without a mark in Simple Icons: their lettered badge. */
-export const LOGO_LETTERS: Record<string, string> = { linkedin: "in", linkedin_page: "in", nostr: "N", postiz: "Pz", sandbox: "SB" };
+export const LOGO_LETTERS: Record<string, string> = { linkedin: "in", linkedin_page: "in", nostr: "N", sandbox: "SB" };

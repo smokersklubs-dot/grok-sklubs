@@ -13,7 +13,7 @@ process.env.NO_SCHEDULER = "1";
 const { socialStudio } = await import("../src/migrations/social-studio-candidate.js");
 const { createSocialStore, SocialError } = await import("../src/social-store.js");
 const { createPublisher, LEASE_MS } = await import("../src/social-publisher.js");
-const { sandboxState } = await import("../src/social-net-postiz.js");
+const { sandboxState } = await import("../src/social-net-sandbox.js");
 const { authorizeUrl, finishOAuth, pkceChallenge } = await import("../src/social-oauth.js");
 const { AmbiguousError } = await import("../src/social-types.js");
 import type { Http, HttpReq } from "../src/social-types.js";
@@ -261,4 +261,16 @@ test("agents get draft tools only: no tool approves, publishes or deletes", asyn
   const names = socialAgentTools.map((t) => t.spec.name);
   assert.deepEqual(names, ["social_status", "social_draft_create", "social_draft_revise", "social_schedule_propose", "social_request_approval"]);
   assert.ok(!names.some((n) => /approve$|publish|delete/.test(n)));
+});
+
+test("a Postiz account left from before the network was removed is disconnected once at start-up", () => {
+  const { db, store } = setup();
+  const old = store.accounts.upsert("owner_A", "postiz" as never, { externalId: "int1", handle: "linkedin · sklubs", displayName: "Old", creds: { apiKey: "KEY" }, scopes: ["public API"] });
+  createSocialStore(db);
+  const row = db.prepare("SELECT status FROM social_accounts WHERE id = ?").get(old.id) as { status: string };
+  assert.equal(row.status, "revoked");
+  assert.ok(!store.accounts.list("owner_A").some((a: { id: string }) => a.id === old.id), "no longer listed");
+  assert.ok(store.accounts.list("owner_A").some((a: { network: string }) => a.network === "sandbox"), "other accounts untouched");
+  createSocialStore(db); // a second start changes nothing more
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM social_audit WHERE action = 'account.revoke'").get() as { n: number }).n, 1);
 });

@@ -374,7 +374,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   };
   if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
   if(routePath.startsWith("/social/")){
-    const socialValues:Record<string,string>={id:ids.socialMedia,network:"postiz",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
+    const socialValues:Record<string,string>={id:ids.socialMedia,network:"bluesky",accountId:ids.socialAccount,postId:ids.socialPost,campaignId:ids.socialCampaign};
     return socialValues[param];
   }
   if(routePath.startsWith("/design/")){

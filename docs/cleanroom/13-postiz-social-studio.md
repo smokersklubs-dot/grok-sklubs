@@ -22,9 +22,9 @@ Date : 2026-12-16. Demande du propriétaire : Social Studio doit être **l'outil
 
 ## Ancrages natifs Sklubot existants
 
-`social-registry.ts`, `social-service.ts`, `social-publisher.ts`, `social-oauth.ts`, `social-store.ts`, et un module par famille de réseaux : `social-net-meta.ts`, `social-net-linkedin-x.ts`, `social-net-fediverse.ts`, `social-net-pins.ts`, `social-net-video.ts`, `social-net-chat.ts`, `social-net-nostr.ts`, `social-net-postiz.ts`. S'y ajoutent `social-local-policy.ts` (le verrou « mode local »), `social-agent-tools.ts` et, côté web, `SocialStudio.tsx` avec `components/social/*`.
+`social-registry.ts`, `social-service.ts`, `social-publisher.ts`, `social-oauth.ts`, `social-store.ts`, et un module par famille de réseaux : `social-net-meta.ts`, `social-net-linkedin-x.ts`, `social-net-fediverse.ts`, `social-net-pins.ts`, `social-net-video.ts`, `social-net-chat.ts`, `social-net-nostr.ts`, et le bac à sable `social-net-sandbox.ts`. S'y ajoutent `social-local-policy.ts` (le verrou « mode local »), `social-agent-tools.ts` et, côté web, `SocialStudio.tsx` avec `components/social/*`.
 
-**Le moteur existe déjà ; c'est la mise en service et le parcours qui manquent.** `social-net-postiz.ts` reste une option d'auto-hébergement : il n'est pas activé dans l'offre commerciale, et aucune fonction vendue n'en dépend.
+**Le moteur existe déjà ; c'est la mise en service et le parcours qui manquent.** L'ancien branchement facultatif vers une instance Postiz a été **retiré du produit** le 16/12/2026 sur décision du propriétaire : aucun module, texte ni réglage ne le mentionne plus, et un compte Postiz restant est déconnecté au démarrage.
 
 ## Écarts constatés en production le 16/12/2026
 

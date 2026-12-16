@@ -33,7 +33,7 @@ du Studio.
 
 Identifiants : `facebook`, `instagram`, `instagram_login`, `threads`, `linkedin`, `linkedin_page`, `x`, `tiktok`,
 `youtube`, `pinterest`, `reddit`, `bluesky`, `mastodon`, `telegram`, `discord`, `google_business`, `wordpress`, `medium`,
-`devto`, `nostr`, `postiz` (et `sandbox`, seulement avec `SOCIAL_SANDBOX=1`).
+`devto`, `nostr` (et `sandbox`, seulement avec `SOCIAL_SANDBOX=1`).
 
 ## Ce qui est garanti, quel que soit le réseau
 
@@ -266,16 +266,6 @@ l’adresse de retour suivante (elle est aussi affichée dans Social Studio → 
 - Donne ta **clé privée** (`nsec1…`, gardée chiffrée sur le serveur) et tes relais `wss://…`. Les médias sont des liens
   dans la note. Sans doublon par construction (même contenu et même heure = même événement).
 
-<a id="postiz"></a>
-## Postiz (facultatif)
-
-- Un **Postiz séparé** (le tien ou Postiz Cloud) peut servir de passerelle : Sklubot l’appelle côté serveur par son
-  **API publique documentée** (<https://docs.postiz.com/public-api/introduction>) avec ta clé d’API. Aucun code de Postiz
-  (AGPL-3.0) n’est dans Sklubot.
-- Dans Postiz : **Settings → Public API** → copie la clé. Dans Sklubot : l’adresse de l’API (`https://api.postiz.com/public/v1`
-  ou `https://ton-postiz/api/public/v1`) et la clé. Chaque canal connecté dans Postiz devient un compte ici.
-- Limite de l’API publique Postiz : 30 requêtes par heure ; Sklubot espace les envois en conséquence.
-
 <a id="sandbox"></a>
 ## Bac à sable local
 
@@ -289,7 +279,7 @@ après réception, une limite de débit et un refus.
 
 | Élément | État |
 |---|---|
-| 21 modules réseaux + Postiz + bac à sable | codé ; tests hors ligne sur réponses enregistrées (`social-providers.test.ts`) |
+| 21 modules réseaux + bac à sable (Postiz retiré le 16/12/2026) | codé ; tests hors ligne sur réponses enregistrées (`social-providers.test.ts`) |
 | OAuth (PKCE pour X et Google), validation liée au contenu, idempotence et réconciliation, isolation des comptes | codé ; tests hors ligne |
 | Publication par défaut | **fermée** (mode local, `SOCIAL_REMOTE_NETWORKS` vide) |
 | Publication sur un vrai réseau | **non qualifiée** : aucune appli développeur ni compte de test fourni ; voir chaque section pour ce qu’il faut créer |

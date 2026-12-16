@@ -23,7 +23,7 @@ test("qualification mode: approved post published once, nothing replayed or lost
       const { users } = await import("./src/store.ts");
       const { createSession, SESSION_COOKIE } = await import("./src/auth.ts");
       const { social, publisher } = await import("./src/social-service.ts");
-      const { sandboxState } = await import("./src/social-net-postiz.ts");
+      const { sandboxState } = await import("./src/social-net-sandbox.ts");
       const u = users.create("ss24@example.invalid", "Fixture", "unused-test-hash");
       const cookie = SESSION_COOKIE + "=" + createSession(u.id).token;
       const call = async (method, route, payload) => {
@@ -55,7 +55,7 @@ test("qualification mode: approved post published once, nothing replayed or lost
 
     const second = run(`
       const { social, publisher } = await import("./src/social-service.ts");
-      const { sandboxState } = await import("./src/social-net-postiz.ts");
+      const { sandboxState } = await import("./src/social-net-sandbox.ts");
       const ticks = await publisher.tick();
       const post = social.posts.view(${JSON.stringify(first.uid)}, ${JSON.stringify(first.id)});
       console.log(JSON.stringify({ ticks, calls: sandboxState.calls, deliveries: post.deliveries.map((d) => ({ status: d.status, externalId: d.externalId })) }));

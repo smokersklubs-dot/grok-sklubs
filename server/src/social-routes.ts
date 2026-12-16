@@ -11,7 +11,7 @@ import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./soc
 import { socialHttp } from "./social-http.js";
 import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, social, telegramBots } from "./social-service.js";
 import { SocialError } from "./social-store.js";
-import { sandboxEnabled } from "./social-net-postiz.js";
+import { sandboxEnabled } from "./social-net-sandbox.js";
 import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
 import type { UserRecord } from "./store.js";
 
