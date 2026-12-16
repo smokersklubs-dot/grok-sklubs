@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
 import { relTime } from "../lib/format";
@@ -17,8 +17,6 @@ export function MemoryPlaces({ bot }: { bot: Bot }) {
   const t = useT();
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [notes, setNotes] = useState<SiteNote[] | null>(null);
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
   const [site, setSite] = useState("");
   const [siteText, setSiteText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +41,7 @@ export function MemoryPlaces({ bot }: { bot: Bot }) {
             ))}
           </ul>
         )}
-        <form className="mem-places-form" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api("POST", "/docbase", { kind: "bot", id: bot.id, name, text }); setName(""); setText(""); }); }}>
-          <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t("places.docName")} aria-label={t("places.docName")} />
-          <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("places.docText")} aria-label={t("places.docText")} />
-          <button className="btn btn-small" disabled={!name.trim() || !text.trim()}>{t("places.addDoc")}</button>
-        </form>
+        <DocForm botId={bot.id} onAdded={load} />
       </section>
       <section>
         <p className="action-title">{t("places.sites")}</p>
@@ -70,5 +64,50 @@ export function MemoryPlaces({ bot }: { bot: Bot }) {
       </section>
       <ErrorNote>{error}</ErrorNote>
     </div>
+  );
+}
+
+/** Above this size a chosen file is not read (the server keeps 200 000 characters at most per document). */
+const DOC_FILE_MAX_BYTES = 1_000_000;
+
+/**
+ * The form that adds a document to an agent's « Documents » (POST /docbase, kind « bot »): a name and the pasted text, or
+ * a plain text file (.txt, .md) read in the browser into the same fields. Used here and by Connaissances.
+ */
+export function DocForm({ botId, onAdded }: { botId: string; onAdded: () => void }) {
+  const t = useT();
+  const [name, setName] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setError(null);
+    if (f.size > DOC_FILE_MAX_BYTES) { setError(t("places.docFileTooBig")); return; }
+    try {
+      setText(await f.text());
+      if (!name.trim()) setName(f.name.replace(/\.(txt|md|markdown)$/i, "").slice(0, 120));
+    } catch (e) { setError(errText(e)); }
+  };
+  const submit = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api("POST", "/docbase", { kind: "bot", id: botId, name, text });
+      setName("");
+      setText("");
+      onAdded();
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <form className="mem-places-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <input className="input" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={t("places.docName")} aria-label={t("places.docName")} />
+      <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("places.docText")} aria-label={t("places.docText")} />
+      <input ref={file} type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); }} />
+      <button type="button" className="btn btn-ghost btn-small" onClick={() => file.current?.click()}>{t("places.docFile")}</button>
+      <button className="btn btn-small" disabled={busy || !name.trim() || !text.trim()}>{t("places.addDoc")}</button>
+      <ErrorNote>{error}</ErrorNote>
+    </form>
   );
 }

@@ -1,3 +1,4 @@
+import { text as tx } from "../i18n/lookup.ts";
 import type { WorkflowDraft } from "../../../server/src/workflow-draft.js";
 
 export const EXPORT_FORMAT = "sklubot-workflow";
@@ -17,12 +18,12 @@ export function exportWorkflow(draft: WorkflowDraft): string {
 }
 /** Reads an exported file (or a bare {nodes, edges}) into a new draft for this account; the server validates it. */
 export function importWorkflow(text: string, ownerId: string): WorkflowDraft {
-  if (text.length > 500_000) throw Error("Fichier trop volumineux (500 Ko au plus).");
+  if (text.length > 500_000) throw Error(tx("workflow.templates.fileTooBig", "File too large (500 KB at most)."));
   let data: unknown;
-  try { data = JSON.parse(text); } catch { throw Error("Ce fichier n’est pas un JSON lisible."); }
+  try { data = JSON.parse(text); } catch { throw Error(tx("workflow.templates.notJson", "This file is not readable JSON.")); }
   const o = data as Record<string, unknown> | null;
-  if (!o || typeof o !== "object" || !Array.isArray(o.nodes) || !Array.isArray(o.edges)) throw Error("Ce fichier ne contient pas de workflow (blocs et liens attendus).");
-  if (o.format !== undefined && o.format !== EXPORT_FORMAT) throw Error("Format de workflow inconnu.");
+  if (!o || typeof o !== "object" || !Array.isArray(o.nodes) || !Array.isArray(o.edges)) throw Error(tx("workflow.templates.noWorkflow", "This file contains no workflow (blocks and links expected)."));
+  if (o.format !== undefined && o.format !== EXPORT_FORMAT) throw Error(tx("workflow.templates.unknownFormat", "Unknown workflow format."));
   return { id: "wf_" + uuid(), ownerId, version: 1, status: "draft", nodes: o.nodes as WorkflowDraft["nodes"], edges: o.edges as WorkflowDraft["edges"] };
 }
 

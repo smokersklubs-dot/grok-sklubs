@@ -6,8 +6,20 @@ import { audit, type BotRecord } from "./store.js";
 import { fail } from "./routeinput.js";
 import { terminalArgs, terminalId, terminalInput, terminalSessions, validTerminalId, bufferArgs, terminalPolicy } from "./competitor/terminal-protocol.js";
 
-export const nativeTerminalEnabled = (bot: BotRecord) => process.env.SKLUBOT_NATIVE_TERMINAL === "1" &&
-  !hostedMode() && config.shellEnabled && computerKind() === "linux" && bot.kind === "agent" && machineOf(bot.id) === bot.id;
+export const nativeTerminalEnabled = (bot: BotRecord) => nativeTerminalOff(bot) === null;
+/**
+ * Why the terminal is off for this bot, or null when it is on. The panel shows the reason and what to do instead of a
+ * bare « Indisponible » (audit 16/12). Same conditions, same order, as before.
+ */
+export type NativeTerminalOff = "setting" | "hosted" | "shell" | "computer" | "bot";
+export function nativeTerminalOff(bot: BotRecord): NativeTerminalOff | null {
+  if (process.env.SKLUBOT_NATIVE_TERMINAL !== "1") return "setting";
+  if (hostedMode()) return "hosted";
+  if (!config.shellEnabled) return "shell";
+  if (computerKind() !== "linux") return "computer";
+  if (bot.kind !== "agent" || machineOf(bot.id) !== bot.id) return "bot";
+  return null;
+}
 import { terminalDisplay } from "./competitor/terminal-display.js";
 import { sshProfiles, sshLaunchBinding, terminalLaunchAllowed } from "./competitor/ssh-profile.js";
 import { db } from "./db.js";
@@ -30,7 +42,7 @@ async function list(run: Command) {
 }
 export async function nativeTerminal(bot: BotRecord, action: "list" | "create" | "capture" | "input" | "close", id = "", value?: unknown) {
   if (!nativeTerminalEnabled(bot)) {
-    if (action === "list") return { enabled: false, online: false, sessions: [] as string[] };
+    if (action === "list") return { enabled: false, online: false, sessions: [] as string[], off: nativeTerminalOff(bot) };
     return fail(404, "Native terminal is not enabled for this computer.");
   }
   if (action !== "list" && action !== "create" && !validTerminalId(id)) return fail(404, "Terminal does not exist.");

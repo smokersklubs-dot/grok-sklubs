@@ -20,7 +20,7 @@ import { db, q } from "./db.js";
 import { createWorkflowDraftStore } from "./workflow-draft-store.js";
 import { maskSecrets } from "./shared.js";
 import { newId, now } from "./store.js";
-import { assertWorkflowOwner, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
+import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
 import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
 import { WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
@@ -57,7 +57,7 @@ export function checkRunnable(draft: WorkflowDraft): { order: string[]; routes: 
   let http = 0;
   let reads = 0;
   for (const n of draft.nodes) {
-    if (n.kind === "agent" || n.kind === "approval") fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
+    if (isChantierOnlyKind(n.kind)) fail(`Le bloc « ${n.label} » (${n.kind === "agent" ? "agent IA" : "validation humaine"}) passe par un chantier : utilise « Préparer un chantier ».`);
     if (n.kind === "condition") {
       if (has(n.config, "cases")) {
         // Several outputs (Switch): ordered cases, each leading to one of this block's next blocks, plus an optional default.

@@ -121,8 +121,9 @@ function ArtifactPanelContent({
       setBusy(false);
     }
   };
+  const isStudio = !!project && !!version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json");
   return (
-    <aside className="artifact-content" aria-label={project?.title || title}>
+    <aside className={"artifact-content" + (isStudio ? " is-studio" : "")} aria-label={project?.title || title}>
       <header className="dock-head">
         <Icon name="panel" size={18} />
         <strong>{project?.title || title}</strong>

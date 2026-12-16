@@ -50,7 +50,7 @@ export function StudioPacing({ bot, story, editable, onChange }: { bot: string; 
   const total = pace ? pace.rhythm.reduce((a, b) => a + b, 0) : 0;
   return <details className="studio-panel-group studio-pacing" open={open || !!fresh || undefined} onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>{tr("studio.pacing.title")}</summary>
-    <p className="studio-picker-hint">{tr("studio.pacing.hint")}</p>
+    
     {editable && <div className="studio-pacing-pick">
       {files && !files.length && <p className="studio-picker-hint">{tr("studio.pacing.noVideo")}</p>}
       {files && files.length > 0 && <label className="studio-picker-label">{tr("studio.pacing.choose")}

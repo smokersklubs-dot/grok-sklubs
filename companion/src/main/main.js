@@ -201,7 +201,10 @@ async function boot() {
     openRelayPanel: () => showMain(),
     log,
   });
-  appShell.show();
+  // ART-08: launched from an installed application's shortcut (sklubot://app/<token>): only that window opens, not
+  // the main Sklubot window (it stays one click away in the menu, the tray or the Dock).
+  const launchedApp = earlyDeepLink ? parseDeepLink(earlyDeepLink) : null;
+  if (!(launchedApp && launchedApp.action === 'app' && appShell && store && appSettingsServer())) appShell.show();
   registerProtocol();
   if (earlyDeepLink) { const l = earlyDeepLink; earlyDeepLink = null; onDeepLink(l, 'launch'); }
   if (store.settings.server) startConnection();
@@ -232,8 +235,8 @@ function registerProtocol() {
 }
 
 /**
- * A sklubot:// link (deep-link.js): only `sklubot://relier`, which does what the menu item « Relier cet ordinateur… »
- * does. Anything else is ignored; anything after ? or # is dropped unread. Never a code, never an account.
+ * A sklubot:// link (deep-link.js): `sklubot://relier`, which does what the menu item « Relier cet ordinateur… »
+ * does, or `sklubot://app/<token>`, which opens an installed creation in its own window (ART-08). Anything else is ignored; anything after ? or # is dropped unread. Never a code, never an account.
  * @param {string} raw @param {'open-url'|'second-instance'|'launch'} via
  */
 function onDeepLink(raw, via) {
@@ -245,7 +248,13 @@ function onDeepLink(raw, via) {
     return;
   }
   if (r.dropped) log({ kind: 'deeplink.params_ignored', via, url: shown(raw) });
+  if (r.action === 'app') { appShell.openApp(r.token); return; }
   appShell.requestLink('deeplink');
+}
+
+/** The Sklubot window's server (sklubot.json), as opposed to the relay's own server address. */
+function appSettingsServer() {
+  return !!(appSettings && appSettings.server);
 }
 
 /** The relay is on when the user set it up in the relay panel (a server address there); "Oublier ce serveur" turns it off. */

@@ -31,7 +31,7 @@ const cases = [
   ["03-connaissances", "knowledge", ".knowledge-view"],
   ["04-missions", "tasks", ".missions-view"],
   ["05-agents", "agents", ".agents-view"],
-  ["06-atelier", "docs", ".livedoc-view"],
+  ["06-atelier", "docs", ".creations-view"],
 ];
 try {
   const context = await browser.newContext({ baseURL: origin.origin, storageState, viewport: { width: 1320, height: 826 }, deviceScaleFactor: 1, locale: "fr-FR", timezoneId: "Europe/Paris", colorScheme: "light", reducedMotion: "reduce" });

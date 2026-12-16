@@ -1,5 +1,4 @@
 import { t as tr } from "../i18n";
-import { StudioUnavailable } from "./StudioUnavailable";
 import { defaultStudioMix, type StudioMix } from "../../../server/src/studioproductionsettings";
 
 export function StudioSoundSettings({ mix = defaultStudioMix, disabled, onChange }: {
@@ -21,7 +20,7 @@ export function StudioSoundSettings({ mix = defaultStudioMix, disabled, onChange
           onChange={event => onChange({ ...mix, [c.key]: event.target.valueAsNumber })} />
         <output>{mix[c.key]} {c.unit}</output>
       </label>)}
-      <StudioUnavailable id="mix-advanced" />
+      
       <button type="button" className="btn btn-small" onClick={() => onChange(defaultStudioMix)}>
         {tr("studio.audioReset")}
       </button>

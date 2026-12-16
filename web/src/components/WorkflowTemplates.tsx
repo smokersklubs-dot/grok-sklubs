@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errText } from "../api";
+import { t as tr, useT } from "../i18n";
 import type { WorkflowDraft } from "../../../server/src/workflow-draft.js";
 import { exportWorkflow, importWorkflow } from "./workflowExchange";
 
@@ -9,6 +10,7 @@ type Props = { accountId: string; disabled: boolean; current: WorkflowDraft | nu
 
 /** « Modèles » (ready-made workflows), plus import from and export to a JSON file. */
 export function WorkflowTemplates({ accountId, disabled, current, onCreated, onError }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,12 +21,12 @@ export function WorkflowTemplates({ accountId, disabled, current, onCreated, onE
     api<{ templates: Template[] }>("GET", "/workflow-templates", undefined, c.signal, accountId).then((r) => setTemplates(r.templates)).catch((e) => { if (!c.signal.aborted) onError(errText(e)); });
     return () => c.abort();
   }, [open, templates, accountId]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function use(t: Template) {
+  async function use(tpl: Template) {
     if (busy || disabled) return;
     setBusy(true);
     try {
-      const r = await api<{ item: Stored }>("POST", "/workflow-templates/use", { template: t.id }, undefined, accountId);
-      onCreated(r.item, `Modèle « ${t.name} » copié dans un nouveau workflow.${t.needs.length ? " À compléter : " + t.needs.join(", ") + "." : ""}`);
+      const r = await api<{ item: Stored }>("POST", "/workflow-templates/use", { template: tpl.id }, undefined, accountId);
+      onCreated(r.item, t("workflow.templates.copied", { name: tpl.name }) + (tpl.needs.length ? " " + t("workflow.templates.toComplete", { list: tpl.needs.join(", ") }) : ""));
       setOpen(false);
     } catch (e) { onError(errText(e)); } finally { setBusy(false); }
   }
@@ -34,7 +36,7 @@ export function WorkflowTemplates({ accountId, disabled, current, onCreated, onE
     try {
       const draft = importWorkflow(await f.text(), accountId);
       const r = await api<{ item: Stored }>("POST", "/workflow-drafts", draft, undefined, accountId);
-      onCreated(r.item, `Workflow importé depuis « ${f.name.slice(0, 80)} ». Rattache les clés des appels à un service si besoin.`);
+      onCreated(r.item, t("workflow.templates.imported", { file: f.name.slice(0, 80) }));
     } catch (e) { onError(errText(e)); } finally { setBusy(false); if (file.current) file.current.value = ""; }
   }
   function download() {
@@ -47,20 +49,20 @@ export function WorkflowTemplates({ accountId, disabled, current, onCreated, onE
   }
   return <>
     <div className="wf-actions">
-      <button type="button" className="btn" aria-expanded={open} disabled={disabled} onClick={() => setOpen((v) => !v)}>Modèles</button>
-      <button type="button" className="btn" disabled={disabled || busy} onClick={() => file.current?.click()}>Importer</button>
-      <button type="button" className="btn" disabled={!current} onClick={download}>Exporter</button>
+      <button type="button" className="btn" aria-expanded={open} disabled={disabled} onClick={() => setOpen((v) => !v)}>{t("workflow.templates.button")}</button>
+      <button type="button" className="btn" disabled={disabled || busy} onClick={() => file.current?.click()}>{t("workflow.templates.import")}</button>
+      <button type="button" className="btn" disabled={!current} title={current ? undefined : t("workflow.templates.exportNeedsDraft")} onClick={download}>{t("workflow.templates.export")}</button>
       <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); }}/>
     </div>
-    {open && <section className="wf-templates" aria-label="Modèles de workflows">
-      <h3>Modèles prêts à l’emploi</h3>
-      <p>Chaque modèle crée un nouveau workflow que tu peux modifier. Les services publics utilisés (Open-Meteo, Frankfurter) sont gratuits et sans clé.</p>
-      {!templates ? <p role="status">Chargement…</p> : <ul>{templates.map((t) => <li key={t.id} className="wf-template">
-        <small>{t.category} · {t.nodes.length} blocs</small>
-        <strong>{t.name}</strong>
-        <p>{t.description}</p>
-        {t.needs.length > 0 && <p className="wf-http-note">À compléter : {t.needs.join(", ")}</p>}
-        <button type="button" className="btn btn-small" disabled={busy || disabled} onClick={() => void use(t)}>Utiliser ce modèle</button>
+    {open && <section className="wf-templates" aria-label={t("workflow.templates.aria")}>
+      <h3>{t("workflow.templates.title")}</h3>
+      <p>{t("workflow.templates.text")}</p>
+      {!templates ? <p role="status">{t("workflow.common.loading")}</p> : <ul>{templates.map((tpl) => <li key={tpl.id} className="wf-template">
+        <small>{tpl.category} · {t("workflow.common.blocks", { n: tpl.nodes.length })}</small>
+        <strong>{tpl.name}</strong>
+        <p>{tpl.description}</p>
+        {tpl.needs.length > 0 && <p className="wf-http-note">{t("workflow.templates.toComplete", { list: tpl.needs.join(", ") })}</p>}
+        <button type="button" className="btn btn-small" disabled={busy || disabled} onClick={() => void use(tpl)}>{t("workflow.templates.use")}</button>
       </li>)}</ul>}
     </section>}
   </>;

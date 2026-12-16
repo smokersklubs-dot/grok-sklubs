@@ -47,7 +47,7 @@ const dialog = page => page.getByRole("dialog", { name: "Exporter la vidéo" });
 
 test("export window: destination sets the facts, each point to review leads to its moment, export starts", { skip, timeout: 120_000 }, async t => {
   const { page, errors, exports } = await open(t);
-  await page.getByRole("button", { name: "Créer la vidéo" }).click();
+  await page.getByRole("button", { name: "Exporter", exact: true }).click();
   const win = dialog(page);
   await win.waitFor();
   assert.match(await win.locator(".studio-export-caption").innerText(), /1080 × 1920/);
@@ -71,7 +71,7 @@ test("export window: destination sets the facts, each point to review leads to i
     await page.waitForTimeout(300);
     const after = await page.locator(".studio-transport, .studio-player").first().innerText().catch(() => "");
     assert.notEqual(after, before, "the playhead moved to the point to review");
-    await page.getByRole("button", { name: "Créer la vidéo" }).click();
+    await page.getByRole("button", { name: "Exporter", exact: true }).click();
     await win.waitFor();
   }
   const exportButton = win.locator(".studio-export-foot .btn-primary");
@@ -85,7 +85,7 @@ test("export window: destination sets the facts, each point to review leads to i
 
 test("export window on a phone: fits the screen, 44 px targets", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t, playwright.devices["iPhone 13"]);
-  await page.getByRole("button", { name: "Créer la vidéo" }).tap();
+  await page.getByRole("button", { name: "Exporter", exact: true }).tap();
   await dialog(page).waitFor();
   await page.waitForTimeout(400);
   const report = await page.evaluate(() => {

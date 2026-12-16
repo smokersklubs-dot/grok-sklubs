@@ -66,7 +66,7 @@ test("export under way: a status card while it renders, then « Export terminé 
       return real(input, init);
     };
   });
-  await page.getByRole("button", { name: "Créer la vidéo" }).click();
+  await page.getByRole("button", { name: "Exporter", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Exporter la vidéo" });
   await dialog.waitFor();
   await page.waitForFunction(() => !document.querySelector(".studio-export-foot .btn-primary")?.hasAttribute("disabled"));

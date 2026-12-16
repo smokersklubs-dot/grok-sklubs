@@ -31,8 +31,8 @@ test("aller-retour : l'import crée un nouveau brouillon pour le compte courant"
 });
 
 test("l'import refuse un fichier illisible, sans workflow, d'un autre format ou trop gros", () => {
-  assert.throws(() => importWorkflow("pas du json", "o"), /JSON/);
-  assert.throws(() => importWorkflow('{"x":1}', "o"), /workflow/);
-  assert.throws(() => importWorkflow('{"format":"autre","nodes":[],"edges":[]}', "o"), /Format/);
-  assert.throws(() => importWorkflow(" ".repeat(500_001), "o"), /volumineux/);
+  assert.throws(() => importWorkflow("pas du json", "o"), /JSON|json/i);
+  assert.throws(() => importWorkflow('{"x":1}', "o"), /workflow/i);
+  assert.throws(() => importWorkflow('{"format":"autre","nodes":[],"edges":[]}', "o"), /format/i);
+  assert.throws(() => importWorkflow(" ".repeat(500_001), "o"), /large|volumineux/i);
 });

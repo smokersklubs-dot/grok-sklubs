@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
@@ -43,6 +43,17 @@ export function PagePreview({ text, page, botId, thread, readOnly }: {
   const revision = useStore((s) => s.pageChanges[token] ?? 0);
   const own = useStore((s) => !!botId && !!s.bots[botId] && !s.bots[botId].access);
   const frame = useRef<HTMLIFrameElement>(null);
+  // Task 26 (keyboard): a focused iframe matches no :focus selector in Chromium and gets no focus event. When this window
+  // loses focus to our own frame, mark the frame's box so the usual focus ring shows; clear it when focus comes back.
+  const [frameFocused, setFrameFocused] = useState(false);
+  useEffect(() => {
+    const onBlur = () => setTimeout(() => setFrameFocused(!!frame.current && document.activeElement === frame.current));
+    const onBack = () => setFrameFocused(false);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onBack);
+    document.addEventListener("focusin", onBack);
+    return () => { window.removeEventListener("blur", onBlur); window.removeEventListener("focus", onBack); document.removeEventListener("focusin", onBack); };
+  }, []);
   if (!link) return null;
   const comment = own && !readOnly; // L140: only the bot's owner, never in a read-only earlier conversation
   return (
@@ -55,7 +66,7 @@ export function PagePreview({ text, page, botId, thread, readOnly }: {
         </button>
       </figcaption>
       {shown && (
-        <div className="page-preview-frame">
+        <div className={`page-preview-frame${frameFocused ? " is-focused" : ""}`}>
           <iframe ref={frame} key={revision} src={sourceOf(link.url, comment)} title={link.title} sandbox="allow-scripts allow-popups" loading="lazy" referrerPolicy="no-referrer" />
         </div>
       )}

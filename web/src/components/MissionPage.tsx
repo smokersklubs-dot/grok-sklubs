@@ -93,9 +93,40 @@ function MissionSummaryBlock({ mission }: { mission: MissionDetail }) {
         <div><dt>{t("mission.origin")}</dt><dd>{t(`mission.origin.${mission.origin.kind}` as Key)}{mission.origin.target && <> · <button type="button" className="link" onClick={() => openConversationTarget(mission.origin.target!)}>{t("mission.openOrigin")}</button></>}</dd></div>
         <div><dt>{t("mission.created.at")}</dt><dd>{relTime(mission.createdAt, now)}</dd></div>
       </dl>
-      {mission.statusSource === "board" && <p className="dest-note"><Icon name="tasks" size={14} />{t("mission.fromBoard")}</p>}
+      {mission.statusSource === "board" ? <p className="dest-note"><Icon name="tasks" size={14} />{t("mission.fromBoard")}</p> : <MissionLaunchNote mission={mission} now={now} />}
     </WorkSection>
   );
+}
+
+/** Whether the mission was entrusted to its agent (the native engine, server/src/missionlaunch.ts), or why not yet. */
+function MissionLaunchNote({ mission, now }: { mission: MissionDetail; now: number }) {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  if (mission.origin.kind === "board") return null;
+  const l = mission.launch;
+  if (l) {
+    return (
+      <p className="dest-note" data-launch="done"><Icon name="bolt" size={14} />
+        {t("mission.launch.done", { bot: bots[l.botId]?.name ?? "?", time: relTime(l.at, now) })}{" · "}
+        <button type="button" className="link" onClick={() => { if (!openConversationTarget(l.target)) useStore.getState().showToast(t("work.cannotOpen")); }}>{t("mission.launch.open")}</button>
+      </p>
+    );
+  }
+  const key: Key | null = !mission.botId || !bots[mission.botId] ? "mission.launch.noAgent"
+    : mission.status === "draft" ? "mission.launch.draft"
+    : mission.status === "running" ? (bots[mission.botId].access ? "mission.launch.notStarted" : "mission.launch.resave") : null;
+  return key ? <p className="dest-note" data-launch="none"><Icon name="info" size={14} />{t(key)}</p> : null;
+}
+
+function activityText(e: WorkEvent, t: ReturnType<typeof useT>): string {
+  const d = e.data as { reason?: string; status?: string };
+  if (e.kind === "launched") return t("mission.activity.launched", { bot: e.text });
+  if (e.kind === "launch_skipped") return t(`mission.activity.skipped.${d.reason === "not_owner" || d.reason === "error" ? d.reason : "no_agent"}` as Key, { bot: e.text });
+  if (e.kind === "agent_goal") {
+    const s = ["complete", "blocked", "limit", "stopped"].includes(String(d.status)) ? String(d.status) : "stopped";
+    return t(`mission.activity.goal.${s}` as Key) + (e.text ? ` — ${e.text}` : "");
+  }
+  return e.text;
 }
 
 const DECISION_TONE: Record<string, { tone: "warn" | "ok" | "neutral"; icon: IconName; key: Key }> = {
@@ -212,7 +243,7 @@ function MissionActivity({ mission }: { mission: MissionDetail }) {
           {all.map((e) => (
             <li key={e.id}>
               <span className={`work-activity-dot is-${e.actor.kind}`} aria-hidden="true" />
-              <span className="work-activity-text"><b>{e.actor.kind === "system" ? t("mission.actor.system") : e.actor.name}</b> {e.text}</span>
+              <span className="work-activity-text"><b>{e.actor.kind === "system" ? t("mission.actor.system") : e.actor.name}</b> {activityText(e, t)}</span>
               <time className="work-activity-when" dateTime={new Date(e.at).toISOString()}>{relTime(e.at, now)}</time>
             </li>
           ))}
