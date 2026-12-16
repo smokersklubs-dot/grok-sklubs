@@ -9,15 +9,16 @@
  *
  * Only the account's own numbers (counts it already sees), never content. Kept 120 days. A day the account did not open
  * the page has no value (null): the curve shows a gap rather than an invented number — except the two indicators that
- * the stored dates give exactly: the number of créations (each one's creation date) and the finished missions (status
- * « done » with its end date). Those past days are rebuilt from the same lists the pages show (missionroutes.ts
- * visibleWorkDates), marked `rebuilt`, and never overwrite a value that was seen. The table is created on first use (no
+ * the stored dates allow to estimate: the number of créations (each one's creation date) and the finished missions
+ * (status « done » with its end date). Those past days are computed when read from all the missions and créations the
+ * account can see today (missionroutes.ts workDates, no page cap), marked `rebuilt`, never stored, and never replace a
+ * value that was seen. A GET only reads. The table is created on first use (no
  * migration step), like the creations trajectory table in agent/creations.ts.
  */
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
 import type { UserRecord } from "./store.js";
-import { visibleWorkDates } from "./missionroutes.js";
+import { workDates } from "./missionroutes.js";
 
 type Env = { Variables: { user: UserRecord } };
 export const KPI_PAGES = ["home", "apps", "missions", "agents", "creations", "decisions", "social", "workflows", "agenda"] as const;
@@ -61,51 +62,55 @@ export function recordKpis(userId: string, page: string, day: string, values: Re
 
 /** The keys the pages give these indicators (web OwnerKpis: k + position). Créations: « Créations » first; Missions:
  *  « Terminées » third (groups open, decision, done, ended). */
-const REBUILT: Record<string, Record<string, (w: ReturnType<typeof visibleWorkDates>, end: number) => number>> = {
+const REBUILT: Record<string, Record<string, (w: ReturnType<typeof workDates>, end: number) => number>> = {
   creations: { k0: (w, end) => w.creations.filter((c) => c.createdAt <= end).length },
   missions: { k2: (w, end) => w.missions.filter((m) => m.status === "done" && m.endedAt !== null && m.endedAt <= end).length },
 };
 
-/** Fills the days before `lastDay` that have no value for the rebuildable indicators (never today, never a seen value).
+/** The days before `lastDay` that have no seen value for the rebuildable indicators, computed when read and never
+ *  stored: a rebuilt day follows the account's current missions and créations (an item deleted since then is no longer
+ *  counted), so it is an estimate, shown as such (`rebuilt`), and a seen value always wins. Never today.
  *  `tzOffset`: the viewer's getTimezoneOffset() in minutes, so a day ends at the viewer's midnight. */
-export function rebuildKpis(userId: string, page: string, lastDay: string, days: number, tzOffset = 0, now = Date.now()): number {
+function fillRebuilt(userId: string, page: string, out: ReturnType<typeof readSeen>, tzOffset: number): void {
   const rules = REBUILT[page];
-  if (!rules) return 0;
-  ensure();
+  if (!rules) return;
   const created = q.get<{ created_at: number }>("SELECT created_at FROM users WHERE id = ?", userId)?.created_at ?? 0;
-  const last = Date.parse(lastDay + "T12:00:00Z");
-  let work: ReturnType<typeof visibleWorkDates> | null = null;
-  let n = 0;
-  for (let i = 1; i < days; i++) {
-    const day = utcDay(last - i * DAY_MS);
-    const end = Date.parse(day + "T23:59:59.999Z") + tzOffset * 60_000;
-    if (end < created) break; // no day before the account existed
+  let work: ReturnType<typeof workDates> | null = null;
+  for (let i = 0; i < out.days.length - 1; i++) {
+    const end = Date.parse(out.days[i] + "T23:59:59.999Z") + tzOffset * 60_000;
+    if (end < created) continue; // no day before the account existed
     for (const [key, count] of Object.entries(rules)) {
-      if (q.get("SELECT 1 FROM kpi_history WHERE user_id = ? AND page = ? AND key = ? AND day = ?", userId, page, key, day)) continue;
-      work ??= visibleWorkDates(userId);
-      q.run("INSERT OR IGNORE INTO kpi_history (user_id, page, key, day, value, updated_at, source) VALUES (?, ?, ?, ?, ?, ?, 'rebuilt')",
-        userId, page, key, day, count(work, end), now);
-      n++;
+      const series = (out.series[key] ??= out.days.map(() => null));
+      if (series[i] !== null) continue;
+      work ??= workDates(userId);
+      series[i] = count(work, end);
+      (out.rebuilt[key] ??= out.days.map(() => false))[i] = true;
     }
   }
-  return n;
 }
 
-export function readKpis(userId: string, page: string, lastDay: string, days: number): { days: string[]; series: Record<string, (number | null)[]>; rebuilt: Record<string, boolean[]> } {
+function readSeen(userId: string, page: string, lastDay: string, days: number): { days: string[]; series: Record<string, (number | null)[]>; rebuilt: Record<string, boolean[]> } {
   ensure();
   const end = Date.parse(lastDay + "T12:00:00Z");
   const list = Array.from({ length: days }, (_, i) => utcDay(end - (days - 1 - i) * DAY_MS));
-  const rows = q.all<{ key: string; day: string; value: number; source: string }>(
-    "SELECT key, day, value, source FROM kpi_history WHERE user_id = ? AND page = ? AND day >= ? AND day <= ?", userId, page, list[0], list[list.length - 1]);
+  const rows = q.all<{ key: string; day: string; value: number }>(
+    "SELECT key, day, value FROM kpi_history WHERE user_id = ? AND page = ? AND day >= ? AND day <= ? AND source = 'seen'", userId, page, list[0], list[list.length - 1]);
   const series: Record<string, (number | null)[]> = {};
   const rebuilt: Record<string, boolean[]> = {};
   for (const r of rows) {
     const at = list.indexOf(r.day);
     if (at < 0) continue;
     (series[r.key] ??= list.map(() => null))[at] = r.value;
-    (rebuilt[r.key] ??= list.map(() => false))[at] = r.source === "rebuilt";
+    (rebuilt[r.key] ??= list.map(() => false))[at] = false;
   }
   return { days: list, series, rebuilt };
+}
+
+/** The seen values of the last `days` days, plus the rebuilt estimates for the empty past days (fillRebuilt). Read only. */
+export function readKpis(userId: string, page: string, lastDay: string, days: number, tzOffset = 0): { days: string[]; series: Record<string, (number | null)[]>; rebuilt: Record<string, boolean[]> } {
+  const out = readSeen(userId, page, lastDay, days);
+  fillRebuilt(userId, page, out, tzOffset);
+  return out;
 }
 
 export function registerKpiHistoryRoutes(api: Hono<Env>): void {
@@ -123,7 +128,6 @@ export function registerKpiHistoryRoutes(api: Hono<Env>): void {
     const days = Math.min(MAX_DAYS, Math.max(2, Number(c.req.query("days")) || 7));
     const day = acceptDay(c.req.query("day"));
     const tz = Math.max(-840, Math.min(840, Math.trunc(Number(c.req.query("tz")) || 0)));
-    rebuildKpis(user(c).id, page, day, days, tz);
-    return c.json(readKpis(user(c).id, page, day, days));
+    return c.json(readKpis(user(c).id, page, day, days, tz));
   });
 }

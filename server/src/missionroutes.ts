@@ -124,23 +124,19 @@ export const creationReaders = (c: CreationRow): string[] => {
   return [owner ?? "", c.created_by ?? ""].filter(Boolean);
 };
 
-/** The missions and créations the Missions and Créations pages list for this account (same queries, same access rules,
- *  same default cap of 100 most recently updated), reduced to their dates: the indicator history rebuilds past days
- *  from them (kpihistory.ts). */
-export const PAGE_LIST_CAP = 100;
-export function visibleWorkDates(userId: string): { missions: { createdAt: number; endedAt: number | null; status: MissionStatus }[]; creations: { createdAt: number }[] } {
-  ensureBoardMissions(userId);
+/** All the missions and créations this account can read (same access rules as the Missions and Créations pages, but
+ *  without their 100-item display cap), reduced to their dates: the indicator history estimates past days from them
+ *  (kpihistory.ts). Read only: board tasks not yet converted to missions are not counted. */
+export function workDates(userId: string): { missions: { createdAt: number; endedAt: number | null; status: MissionStatus }[]; creations: { createdAt: number }[] } {
   const missions = q.all<MissionRow>(
     `SELECT m.* FROM missions m LEFT JOIN bots b ON b.id = m.bot_id
-     WHERE m.user_id = ? OR m.created_by = ? OR b.user_id = ? OR m.bot_id IN (SELECT bot_id FROM bot_shares)
-     ORDER BY m.updated_at DESC LIMIT 500`, userId, userId, userId,
-  ).filter((m) => missionAccess(userId, m).read).slice(0, PAGE_LIST_CAP)
+     WHERE m.user_id = ? OR m.created_by = ? OR b.user_id = ? OR m.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId, userId,
+  ).filter((m) => missionAccess(userId, m).read)
     .map((m) => ({ createdAt: m.created_at, endedAt: m.ended_at, status: missionSummary(m).status }));
   const creations = q.all<CreationRow>(
     `SELECT c.* FROM creations c JOIN bots b ON b.id = c.bot_id
-     WHERE b.user_id = ? OR c.created_by = ? OR c.bot_id IN (SELECT bot_id FROM bot_shares)
-     ORDER BY c.updated_at DESC LIMIT 1000`, userId, userId,
-  ).filter((c) => creationAccess(userId, c).read).slice(0, PAGE_LIST_CAP).map((c) => ({ createdAt: c.created_at }));
+     WHERE b.user_id = ? OR c.created_by = ? OR c.bot_id IN (SELECT bot_id FROM bot_shares)`, userId, userId,
+  ).filter((c) => creationAccess(userId, c).read).map((c) => ({ createdAt: c.created_at }));
   return { missions, creations };
 }
 
