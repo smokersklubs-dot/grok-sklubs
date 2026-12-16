@@ -40,6 +40,14 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
   (application existante à réutiliser ou nouvelle application dédiée ?).
 - Substitut local isolé, sans lien avec la production : serveur compilé, `/api/health` OK, session authentifiée, migrations
   appliquées au démarrage, Social Studio disponible. Sauvegarde/rollback Coolify : **non qualifiés** (rien déployé).
+- Mise à jour (feu vert « tu as tous les droits » du propriétaire) : l'application existante `sklubot-preprod` (projet
+  « Recette isolée », volume et réseau séparés de la production) a été pointée sur la branche du candidat puis déployée deux
+  fois sur `a1c67da`. **Les deux déploiements ont échoué** (statut `failed`, environ 3 minutes) ; le conteneur en cours
+  (ancien contenu de `main`, `running:healthy`) n'a pas été remplacé. Cause **non établie** : les journaux de déploiement
+  sont refusés au jeton API (`read:sensitive`). Les étapes de `Dockerfile.production` rejouées sans Docker sur un clone
+  propre (npm ci, build, prune, rendu hors ligne, fichiers copiés, démarrage + `/api/health`) passent ; le build Docker
+  complet n'a pas pu être reproduit ici. Hypothèses non vérifiées : limite de téléchargement d'image, mémoire/disque du
+  build, ou contrôle de santé. La branche de l'application a été remise sur `main`. Aucune preuve de préproduction à ce jour.
 
 ## Phase 03 — 18 maquettes
 - Outils étendus : `scripts/pixel_close.py --manifest …` (taille et SHA par référence, mêmes règles strictes : ni resize ni
@@ -82,6 +90,7 @@ shell désactivé). Les chiffres ci-dessous sont ceux observés ; rien n'est sim
 | `8c3a1f1` | android 49175575156 | échec d'infrastructure (téléchargement de l'image émulateur expiré) |
 | `68067c3` | ci 49192507071, tentatives 1 et 2 | vert |
 | `68067c3` | android (workflow_dispatch) | vert |
+| `a1c67da` | ci 49502930422, tentatives 1 et 2 | vert (test tactile Docker passé 2 fois de suite : insuffisant pour le déclarer stable) |
 
 ## Phase 04 — fonctionnalités (qualifié via API réelle, compte synthétique)
 Création campagne, création/modification de brouillon, verrou de révision (modification périmée refusée : « stale »),
