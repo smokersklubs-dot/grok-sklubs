@@ -1,5 +1,5 @@
 import { exportWork } from "./accountpurge.js"; import { removeAccountData } from "./account-removal.js";
-import { workshopScope, workshopRequest } from "./artifacts/actions.js";
+import { workshopScope, workshopRequest, workshopAppsAllowed } from "./artifacts/actions.js";
 import { isEngineRef } from "./agent/engine.js";
 import { registerAppsRoutes } from "./appsroutes.js";
 import { registerKpiHistoryRoutes } from "./kpihistory.js";
@@ -871,7 +871,7 @@ api.post("/bots/:id/rows/:seq/reactions", async (c) => {
 api.post("/bots/:id/messages", (c) => sendOnce(c, accessBot(c, "talk").bot.id, async () => { // one message per send key (sendkeys.ts)
   const access = accessBot(c, "talk");
   const b = await body(c); noteBrowserTimezone(c.get("user").id, c.req.header("x-time-zone")); // L92 (agent/turnstamp.ts)
-  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && !access.bot.disabledTools.includes("apps") ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
+  const workshop = b.artifactAction === undefined ? null : workshopScope(b, () => access.owner && workshopAppsAllowed(access.bot) ? connectors.capabilitySnapshot(access.bot.userId, access.bot.id) : []);
   if (b.artifactAction !== undefined) {
     if (!access.owner || access.bot.kind !== "agent" || !workshop) return c.json({ error:tr(c.get("user").locale, "Check the preview request and connected app access.") },403);
     if (isEngineRef(access.bot.model)) return c.json({ error:tr(c.get("user").locale, "Choose a native model for a restricted preview request. Subscription CLI tools are available through normal chat.") },400);

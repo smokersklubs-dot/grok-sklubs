@@ -111,3 +111,81 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     assert.deepEqual(failures,[]);
   }finally{await browser.close()}
 });
+
+// Exercise the real catalogue, paginated loader and link to the Atelier together.
+// The surrounding destinations and current account are fixtures, as in the preview test above.
+test("ART-02: clearing an empty group or a paginated search reopens chat artifacts in their own bot", {
+  skip: mustRun("browser", !available && "Chromium not installed"),
+}, async () => {
+  const fixtures: Record<string, string> = {
+    "../store": `const state={user:{id:"owner"},online:true,bots:{a:{id:"a"},b:{id:"b"}},selectedId:"a",
+      selectBot(id){state.selectedId=id}, showArtifact(item){window.opened={...item,selected:state.selectedId}}};
+      export const primaryBot=()=>state.bots.a,useStore=Object.assign(fn=>fn(state),{getState:()=>state});`,
+    "../i18n": "export const t=k=>k,useT=()=>t;",
+    "./i18n": "export const t=k=>k;",
+    "../lib/workRoute": "export const useWorkRoute=fn=>fn({}), openCreation=()=>{};",
+    "./workEvents": "export const onWorkEvent=()=>()=>{};",
+    "./useWorkRevision": "export const useWorkRevision=()=>0;",
+    "../lib/format": "export const relTime=()=>'';",
+    "./WorkParts": `export const BotName=()=>null, CreationStatusChip=BotName, FilterSelect=BotName, KindLabel=BotName;
+      export const SearchField=({value,onChange,label})=><input aria-label={label} value={value} onChange={e=>onChange(e.target.value)}/>;`,
+    "./ui": "export const Empty=()=>null, Loading=Empty, ErrorNote=Empty, IconButton=Empty, useTick=()=>0;",
+  };
+  for (const [file, name] of Object.entries({ArtifactStart:"ArtifactStart", SharedArtifacts:"SharedArtifacts",
+    CreationPage:"CreationPage", DestinationNav:"DestinationHeader", LiveDocs:"LiveDocsView", OwnerOverview:"OwnerKpis", Icon:"Icon"}))
+    fixtures["./"+file]="export const "+name+"=()=>null;";
+  const bundle = await build({bundle:true,write:false,tsconfigRaw:{},jsx:"automatic",format:"iife",
+    stdin:{resolveDir:dir,loader:"tsx",contents:`import {createRoot} from "react-dom/client";
+      import {CreationsView} from "./components/CreationsView";
+      createRoot(document.getElementById("root")).render(<CreationsView/>);`},
+    plugins:[{name:"catalogue-fixtures",setup(ctx){
+      ctx.onResolve({filter:/\.css$/},a=>({path:a.path,namespace:"empty-style"}));
+      ctx.onLoad({filter:/.*/,namespace:"empty-style"},()=>({contents:""}));
+      ctx.onResolve({filter:/^\./},a=>Object.hasOwn(fixtures,a.path)?{path:a.path,namespace:"catalogue"}:undefined);
+      ctx.onLoad({filter:/.*/,namespace:"catalogue"},a=>({contents:fixtures[a.path],loader:"tsx",resolveDir:dir}));
+    }}]});
+  const browser=await chromium.launch({executablePath,headless:true,args:["--disable-gpu"]});
+  try {
+    for(const width of [390,1440]){
+      const page=await browser.newPage({viewport:{width,height:844}});
+      page.setDefaultTimeout(10000);
+      const requests:URLSearchParams[]=[];
+      await page.route("**/*",async (route:any)=>{
+        const url=new URL(route.request().url());
+        if(url.origin!=="http://localhost:3001")return route.abort();
+        if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:'<meta charset="utf-8"><div id="root"></div><script src="/app.js"></script>'});
+        if(url.pathname==="/app.js")return route.fulfill({contentType:"application/javascript",body:bundle.outputFiles[0].text});
+        if(url.pathname==="/api/missions")return route.fulfill({json:{missions:[]}});
+        if(url.pathname!=="/api/creations")return route.abort();
+        const f=url.searchParams;
+        requests.push(f);
+        const offset=Number(f.get("offset")),empty=f.get("group")==="visuals";
+        const title=f.get("q")?"Found "+offset:"Chat "+offset;
+        const item={id:"page-1",title,kind:"artifact",botId:"b",status:"draft",versionCount:1,workshopToken:"test"};
+        return route.fulfill({json:{creations:empty?[]:[item],offset,limit:100,matches:empty?0:101,
+          stats:{total:101,groups:{all:101,pages:101,documents:0,visuals:0}}}});
+      });
+      await page.goto("http://localhost:3001/");
+      const group=(key:string)=>page.getByRole("button",{name:"creations.group."+key});
+      const clear=(selector:string)=>page.locator(selector).getByRole("button",{name:"work.filter.clear"});
+      await page.getByText("Chat 0").waitFor();
+      await group("visuals").click();
+      await clear(".work-empty").click();
+      await page.getByText("Chat 0").waitFor();
+      assert.equal(await group("all").getAttribute("aria-pressed"),"true");
+      await group("pages").click();
+      await clear(".work-filters").waitFor();
+      await page.getByLabel("creations.search").fill("demo");
+      await page.getByText("Found 0").waitFor();
+      await page.getByRole("button",{name:"find.next"}).click();
+      await page.getByText("Found 100").waitFor();
+      await clear(".work-filters").click();
+      await page.getByText("Chat 0").click();
+      const last=requests.at(-1)!;
+      assert.deepEqual([last.get("group"),last.get("q")||"",Number(last.get("offset"))],["all","",0]);
+      assert.deepEqual(await page.evaluate(()=>(window as any).opened),
+        {token:"test",botId:"b",title:"Chat 0",selected:"b"});
+      await page.close();
+    }
+  } finally {await browser.close()}
+});

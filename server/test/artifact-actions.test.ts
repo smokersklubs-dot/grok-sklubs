@@ -1,6 +1,10 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {scopeWorkshopTurn, workshopScope, permittedRemote, workshopRequest} from "../src/artifacts/actions.js";
+import {mkdtempSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "sklubot-workshop-actions-"));
+const {scopeWorkshopTurn, workshopScope, permittedRemote, workshopRequest, workshopAppsAllowed, workshopStopped} = await import("../src/artifacts/actions.js");
 
 const ask={text:"[Atelier] Summarize",artifact:"t",artifactVersion:3,clientKey:"1234abcd",artifactAction:"ask"};
 const connect={...ask,artifactAction:"connect",artifactApp:"Demo",text:"[Atelier] @Demo List projects"};
@@ -36,4 +40,20 @@ test("scope pins a single MCP identity across approval and inventory changes",()
   turn.remote.set("list",{connectorId:"replacement"});
   scopeWorkshopTurn(turn,JSON.parse(JSON.stringify(scope)));
   assert.equal(turn.remote.size+turn.tools.length,0);
+});
+
+test("ART-04: app permissions combine the bot and its active preset, including after approval", () => {
+  const bot = (permissionPreset: string, disabledTools: string[] = []) => ({disabledTools,character:{permissionPreset}});
+  assert.equal(workshopAppsAllowed(null), false);
+  assert.equal(workshopAppsAllowed(bot("standard")), true);
+  assert.equal(workshopAppsAllowed(bot("bureau")), true);
+  assert.equal(workshopAppsAllowed(bot("standard", ["apps"])), false);
+  for (const preset of ["lecture", "discret"]) assert.equal(workshopAppsAllowed(bot(preset)), false);
+});
+
+test("ART-04: a stopped preview asks for a fresh review in each locale, with no generic resume", () => {
+  const locales = ["en","fr","es","it","de","pt","zh"];
+  const notices = locales.map(workshopStopped);
+  assert.equal(new Set(notices.map(n => n.text)).size, locales.length);
+  assert.ok(notices.every(n => n.kind === "notice" && !("action" in n)));
 });

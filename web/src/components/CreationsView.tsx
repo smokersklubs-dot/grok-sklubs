@@ -67,6 +67,11 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
     setOffset(0);
     setFilter((f) => ({ ...f, ...p }));
   };
+  const clearFilters = () => {
+    setGroup("all");
+    setSearch("");
+    set(NO_CREATION_FILTER);
+  };
   const botIds = result?.botIds ?? [...new Set(all.map((c) => c.botId))];
   const missionIds = new Set(result?.missionIds ?? all.map((c) => c.missionId).filter(Boolean));
   const missionOptions = (missions.data ?? []).filter((m) => missionIds.has(m.id)).map((m) => ({ value: m.id, label: m.title }));
@@ -98,7 +103,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
             <FilterSelect label={t("creations.filter.kind")} value={filter.kind ?? ""} options={CREATION_KINDS.map((k) => ({ value: k, label: t(`creation.kind.${k}` as Key) }))} onChange={(v) => set({ kind: (v || null) as CreationKind | null })} />
             <FilterSelect label={t("creations.filter.status")} value={filter.status ?? ""} options={CREATION_STATUSES.map((s) => ({ value: s, label: t(`creation.status.${s}` as Key) }))} onChange={(v) => set({ status: (v || null) as CreationStatus | null })} />
             <FilterSelect label={t("creations.filter.date")} value={filter.period === "all" ? "" : filter.period} options={PERIODS.filter((p) => p !== "all").map((p) => ({ value: p, label: t(`creations.period.${p}` as Key) }))} onChange={(v) => set({ period: (v || "all") as Period })} />
-            {activeFilters(filter) > 0 && <button type="button" className="btn btn-small btn-ghost" onClick={() => set(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>}
+            {(activeFilters(filter) > 0 || group !== "all") && <button type="button" className="btn btn-small btn-ghost" onClick={clearFilters}>{t("work.filter.clear")}</button>}
           </div>
         </div>
 
@@ -114,7 +119,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
         {list.data && total > 0 && shown.length === 0 && offset === 0 && (
           <div className="work-empty">
             <Empty icon="search" title={t("creations.noMatch")}>{t("work.noMatchText")}</Empty>
-            <button type="button" className="btn btn-small btn-ghost" onClick={() => set(NO_CREATION_FILTER)}>{t("work.filter.clear")}</button>
+            <button type="button" className="btn btn-small btn-ghost" onClick={clearFilters}>{t("work.filter.clear")}</button>
           </div>
         )}
         {shown.length > 0 && <ul className="creation-grid" aria-label={t("dest.creations")}>{shown.map((c) => <li key={c.id}><CreationCard c={c} now={now} missionTitle={missions.data?.find((m) => m.id === c.missionId)?.title} /></li>)}</ul>}

@@ -27,6 +27,7 @@ const FR: Record<string, string> = {
   "Provide changed source up to 512 KiB.": "Fournis un code source modifié de 512 Kio maximum.",
   "The owner must review existing proposals first.": "Le propriétaire doit d’abord examiner les propositions en attente.",
   "Invalid review.": "Décision non valide.",
+  "Workshop request stopped. Check what was done before sending a new request from the preview.": "Demande de l’Atelier interrompue. Vérifie les actions déjà réalisées avant de renvoyer une demande depuis l’aperçu.",
   "The workshop changed before the request could run. Reopen the preview.": "L’atelier a changé avant l’exécution de la demande. Rouvre l’aperçu.",
   "Invalid restore request.": "Demande de restauration non valide.",
   "Agent not found.": "Agent introuvable.",
