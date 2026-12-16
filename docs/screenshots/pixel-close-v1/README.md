@@ -166,3 +166,14 @@ Demande du propriétaire : avoir des courbes dès maintenant.
 - Tests : destinations, inbox-keys, native-destinations, touch-targets, contrast, palette 29/29 ; typecheck 0 erreur ;
   i18n 20/20 ; palette sans couleur hors palette.
 - `check:responsive` (après la sixième passe) : « 180 pages × 4 widths: nothing wider than the screen, every end reachable by scrolling ».
+
+## Septième passe — état de l'agent dans l'en-tête de Conversations
+
+- La maquette montre « ● En ligne ». L'appli n'a pas de notion d'agent « en ligne » : afficher ce mot en permanence serait
+  inventer. À la même place et avec la même pastille, l'en-tête montre l'**état réel** de l'agent, calculé comme sur sa
+  fiche (`operationalState`, lib/agentProfile.ts) : Au travail (vert), En attente de toi (orange du jeu de couleurs
+  « avertissement »), En erreur (rouge), En veille (gris). « En pause » reste dans la pastille du nom (déjà existante).
+- Masqué sous 480 px pour laisser la place au nom. Captures : `v3/07-conversations-etat.png` (clair, sombre, téléphone),
+  `v3/proposition-07-conversations.png`.
+- Tests : chat-ui, chat-navigation-reliability, touch-targets, contrast, palette, destinations 40/40 ; typecheck 0 erreur ;
+  palette sans couleur hors palette ; taille 2/2.

@@ -3,7 +3,8 @@ import { MissionChip, SurfaceBody, SurfaceTabs, useConversationMissions, useSurf
 import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
 import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
+import { operationalState } from "../lib/agentProfile";
 import { IDLE_LIVE, useStore } from "../store";
 import { accentStyle, companionAccent } from "../lib/colors";
 import { botTitle } from "../lib/format";
@@ -28,6 +29,7 @@ export function ChatView() {
   const bot = useStore((s) => (s.selectedId ? s.bots[s.selectedId] : undefined));
   const thread = useStore((s) => (s.selectedId ? s.threads[s.selectedId] : undefined));
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
+  const headState = operationalState({ pause: bot?.pause, live });
   const detailsOpen = useStore((s) => s.detailsOpen);
   const recording = useStore((s) => (s.selectedId ? s.recordings[s.selectedId] : null));
   const { toggleDetails, openViewer, openBotSettings, resetConversation, showToast, setMobileNav, openModal, openFind } = useStore.getState();
@@ -77,6 +79,9 @@ export function ChatView() {
             <PausedBadge bot={bot} />
             <Icon name="chevronDown" size={14} />
           </button>
+          {/* Pixel Close V1 (mockups-claude-design/07-conversations.png): where the agent is, beside its name — its real
+              state (lib/agentProfile.ts operationalState), never a made-up « online »; « En pause » is already in the pill. */}
+          {bot.kind === "agent" && headState !== "paused" && <span className={`chat-head-state is-${headState}`}><span className="chat-head-dot" aria-hidden="true" />{t(`command.state.${headState}` as Key)}</span>}
           <Menu open={menu} onClose={close} align="center" label={t("chat.actions", { name: bot.name })}>
             <MenuItem
               icon="panel"
