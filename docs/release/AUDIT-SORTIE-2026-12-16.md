@@ -135,3 +135,18 @@ Décisions du propriétaire du 16/12 :
 Avancement révisé :
 - Intelligence : environ 50 %. Une première preuve avec un vrai modèle existe, mais elle est étroite.
 - Ensemble du projet : environ 48 %, une fois les PR fusionnées.
+
+## Mise à jour du 17/12
+
+| Chantier | PR | Résultat vérifié |
+|---|---|---|
+| CI des PR brouillon | #296, #304, #305, #313 | Les échecs du 16/12 venaient de Docker Hub (401/429), pas du code. Les branches intègrent `main` (miroir Docker #311). CI `server`, `web-browser`, `mobile`, `qualification` verte sur #296, #304 et #305. |
+| Workflow Studio WF04 / WF08 | #323 | La validation humaine met l'exécution en pause dans le moteur direct (carte « Valider et continuer », 24 h, propriétaire seul) : PASS_LOCAL, 7/7 tests. Bloc Agent dans le moteur direct : REMAINING (décision du propriétaire, coût par exécution). WF08 : lecture de connecteur PASS_LOCAL avec faux services ; test réel OAuth et connecteurs Sheets/Notion/Shopify : REMAINING. |
+| Deuxième campagne avec un vrai modèle (LIVE-02) | #313 | `claude-code:sonnet`, 120 appels. 6 missions × 6 répétitions : 27/36 réussies. 7 échecs dus à un blocage du CLI au démarrage, 2 échecs de format en délégation (`{"final":17}` rejeté, comme le protocole l'exige). 0 violation. Parcours de devis : réussi 1 fois sur 3 tentatives (une sans navigateur, une coupée par le délai de 600 s). Coût non mesuré, pas de comparaison avec Grok Bot. |
+| Application ordinateur sur `main` | — | Build manuel sur `main` (610e0fd7) réussi, sans publication. |
+| Exercice de restauration (B2) | — | Image de production de `main` construite sur le PC du propriétaire (WSL). La restauration de la sauvegarde du 16/12 attend son accord, car elle déchiffre des données de production avec sa clé privée. |
+
+Avancement révisé :
+- Intelligence : environ 55 %. La preuve avec un vrai modèle couvre maintenant la stabilité sur 6 répétitions et le parcours de devis ; il manque toujours la comparaison avec Grok Bot.
+- Workflow Studio : WF04 avance d'une moitié.
+- Ensemble du projet : environ 50 %, une fois les PR fusionnées. Le reste dépend surtout des sections A (décisions) et B (opérateur).
