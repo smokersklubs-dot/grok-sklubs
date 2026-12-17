@@ -2,6 +2,9 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: PartialDict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "输入你的电子邮件地址以确认",
+  "reports.author": "共享聊天中某人的消息：{name}",
   // X-Field, pages (Premium Light, docs/experience/XFIELD-PAGES.md)
   "xf.mcard.menu": "“{title}”的操作",
   "xf.mcard.open": "打开任务",

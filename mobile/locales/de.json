@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Sklubot nutzt die Kamera nur, wenn du ein Foto für einen Bot aufnimmst.",
+    "NSPhotoLibraryUsageDescription": "Sklubot greift nur auf deine Fotos zu, wenn du eines an eine Nachricht anhängst.",
+    "NSMicrophoneUsageDescription": "Sklubot nutzt das Mikrofon nur, wenn du selbst eine Sprachfunktion mit einem Bot startest."
+  }
+}

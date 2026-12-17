@@ -18,7 +18,7 @@ async function fixture(t:TestContext){
  t.after(async()=>{await service.close();db.close();rmSync(dir,{recursive:true,force:true});});
  return {registry,key,path,client:createCreativeWorkerTransportClient(path,profile.id,key),advance:(n:number)=>{now+=n;}};
 }
-test("private socket authenticates reconnect and heartbeat; old session cannot revive",async t=>{
+test("private socket authenticates reconnect and heartbeat; old session cannot revive",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const f=await fixture(t);assert.equal(lstatSync(f.path).mode&0o777,0o600);
  const wrong=createCreativeWorkerTransportClient(f.path,profile.id,"0".repeat(64));
  await assert.rejects(wrong.connect(signal()));
@@ -38,7 +38,7 @@ function raw(path:string,payload:string){return new Promise<string>((resolve,rej
  socket.on("data",b=>out+=b.toString());socket.on("error",reject);
  socket.on("close",()=>resolve(out));
 });}
-test("transport refuses extra fields, multiple frames, enrollment and oversized requests",async t=>{
+test("transport refuses extra fields, multiple frames, enrollment and oversized requests",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const f=await fixture(t);
  const base={id:profile.id,key:f.key,op:"connect"};
  for(const body of [{...base,capacity:999},{...base,op:"provision"},{...base,op:"run"}]){

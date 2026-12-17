@@ -9,12 +9,14 @@ import { db, q } from "./db.js";
  * without this module their rows stayed behind after the deletion (sealed vault-provider settings, remote agents'
  * tokens, shared links still open to the public, live documents, usage…). Everything here is keyed by the deleted
  * account's own ids, collected before the deletion; nothing belonging to another account is touched.
+ * One exception: user_blocks rows NAMING the deleted person in someone else's « Bloquer » list (moderation.ts) go too,
+ * since they hold that person's name and id.
  * test/account-delete.test.ts checks that every table of the schema is either cascaded, listed here, or knowingly kept.
  */
 
 /** Tables holding the account's rows under a user column but without a cascading foreign key. */
 export const ACCOUNT_KEYED: readonly (readonly [table: string, column: string])[] = [
-  ["usage", "user_id"], ["upload_sessions", "owner"], ["social_attempts", "owner_id"], ["chat_mutes", "user_id"],
+  ["usage", "user_id"], ["user_blocks", "blocked_id"], ["upload_sessions", "owner"], ["social_attempts", "owner_id"], ["chat_mutes", "user_id"],
   ["live_activity_tokens", "user_id"], ["vault_live", "user_id"], ["free_requests", "user_id"],
   ["member_threads", "user_id"], ["mail_signatures", "user_id"], ["bot_post_log", "user_id"], ["bot_post_channels", "user_id"],
   ["private_bots", "user_id"], ["team_followups", "user_id"], ["team_task_assignees", "user_id"], ["team_alert_sends", "user_id"],

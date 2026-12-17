@@ -19,7 +19,7 @@ function size(memKib: number, freeKib: number): number {
   return Number(r.stdout.trim());
 }
 
-test("swap size rule: memory rounded up, 2 to 4 GB, none from 8 GB, 5 GB of disk always kept free", () => {
+test("swap size rule: memory rounded up, 2 to 4 GB, none from 8 GB, 5 GB of disk always kept free", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const disk = 100 * GIB;
   assert.equal(size(1 * GIB - 100, disk), 2);
   assert.equal(size(2 * GIB, disk), 2);
@@ -64,7 +64,7 @@ function setup(o: { memKib: number; swaps?: string; freeKib?: number; fs?: strin
   return { root, run, cmds, fstab, defaults, swapfile: env.SKLUBOT_SWAPFILE, sysctl: env.SKLUBOT_SYSCTL_FILE };
 }
 
-test("small server without swap: a swap file is made, added to fstab once, earlyoom installed and set to spare node/ssh/docker", () => {
+test("small server without swap: a swap file is made, added to fstab once, earlyoom installed and set to spare node/ssh/docker", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const s = setup({ memKib: 2 * GIB, earlyoom: "missing" });
   const r = s.run();
   assert.equal(r.status, 0, r.stderr);
@@ -92,7 +92,7 @@ test("small server without swap: a swap file is made, added to fstab once, early
   assert.equal(readFileSync(s.defaults, "utf8"), conf);
 });
 
-test("a server with 8 GB or with a swap already: no swap file", () => {
+test("a server with 8 GB or with a swap already: no swap file", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const big = setup({ memKib: 16 * GIB });
   assert.match(big.run().stdout, /pas nécessaire/);
   assert.equal(existsSync(big.swapfile), false);
@@ -101,7 +101,7 @@ test("a server with 8 GB or with a swap already: no swap file", () => {
   assert.equal(has.cmds().some((c) => c.startsWith("fallocate")), false);
 });
 
-test("not enough disk, Btrfs, or a kernel that refuses swap: nothing is left behind", () => {
+test("not enough disk, Btrfs, or a kernel that refuses swap: nothing is left behind", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const full = setup({ memKib: 2 * GIB, freeKib: 5 * GIB });
   assert.match(full.run().stdout, /pas assez de place/);
   assert.equal(existsSync(full.swapfile), false);
@@ -116,14 +116,14 @@ test("not enough disk, Btrfs, or a kernel that refuses swap: nothing is left beh
   assert.equal(readFileSync(refused.fstab, "utf8").includes("swap"), false);
 });
 
-test("an existing swap file that is not a swap is never touched or deleted", () => {
+test("an existing swap file that is not a swap is never touched or deleted", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const s = setup({ memKib: 2 * GIB, swaponFails: true });
   writeFileSync(s.swapfile, "someone's data");
   assert.match(s.run().stdout, /n'y touche pas/);
   assert.equal(readFileSync(s.swapfile, "utf8"), "someone's data");
 });
 
-test("earlyoom: settings the administrator wrote are kept; ours are refreshed; a missing package never fails the install", () => {
+test("earlyoom: settings the administrator wrote are kept; ours are refreshed; a missing package never fails the install", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const custom = setup({ memKib: 16 * GIB, earlyoom: "installed", defaults: 'EARLYOOM_ARGS="-m 3 --avoid ^(foo)$"\n' });
   assert.match(custom.run().stdout, /personnalisé/);
   assert.equal(readFileSync(custom.defaults, "utf8"), 'EARLYOOM_ARGS="-m 3 --avoid ^(foo)$"\n');
@@ -136,7 +136,7 @@ test("earlyoom: settings the administrator wrote are kept; ours are refreshed; a
   assert.match(r.stdout, /indisponible/);
 });
 
-test("install.sh runs the memory guard after fetching Sklubot, never as a blocking step", () => {
+test("install.sh runs the memory guard after fetching Sklubot, never as a blocking step", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const install = readFileSync(path.join(repo, "deploy", "install.sh"), "utf8");
   assert.match(install, /bash deploy\/memory-guard\.sh \|\| info/);
   assert.ok(install.indexOf("memory-guard.sh") > install.indexOf('cd "$DIR"'));

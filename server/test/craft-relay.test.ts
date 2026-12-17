@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 // L23: Craft Anything's questions relayed to the owner live. The guard (docker/desktop/install-craft.sh) gives a rebuild
@@ -15,7 +16,7 @@ process.env.NO_SCHEDULER = "1";
 
 const { parsePendingAsk, answerLine, relayedRebuild, relayText, QUESTION_PROMPT, APPROVAL_PROMPT } = await import("../src/agent/craft-relay.js");
 const { craftCommandRefusal } = await import("../src/agent/craft-run.js");
-const SCRIPT = new URL("../../docker/desktop/install-craft.sh", import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL("../../docker/desktop/install-craft.sh", import.meta.url));
 
 /** What the CLI prints for a question without --unattended (prompt_answer), then the line it read. */
 const ASK = `Studying the request …\n\n? Which colour scheme should the build use?\n  The reference uses a light theme.\n  1) Keep the original light theme\n  2) A dark theme\n${QUESTION_PROMPT}`;
@@ -73,7 +74,7 @@ test("which rebuilds are relayed, and the bot is told to ask the owner, never to
   assert.match(craftCommandRefusal("craft-anything-cli rebuild --deep - x")!, /clean-room mode only/);
 });
 
-test("the guard: a rebuild without --unattended waits on its answer pipe; the answer written there reaches the builder", async () => {
+test("the guard: a rebuild without --unattended waits on its answer pipe; the answer written there reaches the builder", { skip: process.platform === "win32" ? "Windows host: the guard and the fake builder are shell scripts run by their path" : false }, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "sklubot-craftrelay-"));
   const env = { ...process.env, CRAFT_BIN_DIR: path.join(root, "bin"), CRAFT_LIB_DIR: path.join(root, "lib"), CRAFT_LOG_DIR: path.join(root, "runs") };
   fakeOfficial(path.join(root, "lib", "craft-anything-cli"));
@@ -100,7 +101,7 @@ test("the guard: a rebuild without --unattended waits on its answer pipe; the an
   assert.equal(existsSync(`${log}.in`), false, "the pipe is removed at the end");
 });
 
-test("the guard: with --unattended, no pipe (the after-the-fact list stays for work no one watches)", () => {
+test("the guard: with --unattended, no pipe (the after-the-fact list stays for work no one watches)", { skip: process.platform === "win32" ? "Windows host: the guard and the fake builder are shell scripts run by their path" : false }, () => {
   const root = mkdtempSync(path.join(tmpdir(), "sklubot-craftrelay-"));
   const env = { ...process.env, CRAFT_BIN_DIR: path.join(root, "bin"), CRAFT_LIB_DIR: path.join(root, "lib"), CRAFT_LOG_DIR: path.join(root, "runs") };
   fakeOfficial(path.join(root, "lib", "craft-anything-cli"));

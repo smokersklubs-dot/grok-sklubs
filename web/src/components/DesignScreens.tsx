@@ -1,0 +1,212 @@
+import { useMemo, useState } from "react";
+import { useT } from "../i18n";
+import { FONTS, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
+import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
+import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
+import type { DesignInfo } from "../lib/creative-graphics/useDesignSync";
+
+// The other screens of the Design Studio: library, new design (formats and templates), brand kit, download.
+// They only show and ask; the editor (DesignStudio.tsx) owns the document and does the work.
+
+const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350]];
+const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+/** A small drawing of a design (templates, version previews): shapes and the first words of each text. */
+export function MiniPage({ doc, label }: { doc: Pick<GraphicDoc, "width" | "height" | "background" | "layers">; label: string }) {
+  const clip = (l: Layer) => `mp-${l.id}`;
+  return (
+    <svg className="ds-mini" viewBox={`0 0 ${doc.width} ${doc.height}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+      <rect width={doc.width} height={doc.height} style={{ fill: doc.background }} />
+      {doc.layers.filter((l) => l.visible).map((l) => {
+        const o = { opacity: l.opacity };
+        if (l.type === "rect") return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: l.fill, ...o }} />;
+        if (l.type === "ellipse") return <ellipse key={l.id} cx={l.x + l.width / 2} cy={l.y + l.height / 2} rx={l.width / 2} ry={l.height / 2} style={{ fill: l.fill, ...o }} />;
+        if (l.type === "text") return <g key={l.id}><clipPath id={clip(l)}><rect x={l.x} y={l.y} width={l.width} height={l.height} /></clipPath><text x={l.x} y={l.y + (l.fontSize ?? 40)} fontSize={l.fontSize} clipPath={`url(#${clip(l)})`} style={{ fill: l.fill, fontFamily: l.fontFamily ?? "Inter, system-ui, sans-serif", fontWeight: 700, ...o }}>{(l.text ?? "").split("\n")[0].slice(0, 28)}</text></g>;
+        return <rect key={l.id} x={l.x} y={l.y} width={l.width} height={l.height} style={{ fill: "var(--surface-3)", ...o }} />;
+      })}
+    </svg>
+  );
+}
+
+export function DesignLibrary({ list, currentId, botName, onOpen, onCopy, onTemplate, onDelete, onNew }: {
+  list: DesignInfo[]; currentId: string; botName: (id: string) => string;
+  onOpen: (id: string) => void; onCopy: (id: string) => void; onTemplate: (id: string) => void; onDelete: (id: string) => void; onNew: () => void;
+}) {
+  const t = useT();
+  const [q, setQ] = useState(""), [armed, setArmed] = useState("");
+  const shown = useMemo(() => { const n = q.trim().toLowerCase(); return n ? list.filter((d) => d.title.toLowerCase().includes(n)) : list; }, [list, q]);
+  return (
+    <section className="ds-screen" data-testid="design-library" aria-label={t("cvx.library")}>
+      <div className="ds-screen-head">
+        <h2>{t("cvx.library")}</h2>
+        <input className="ds-search" type="search" aria-label={t("cvx.searchDesigns")} placeholder={t("cvx.searchDesigns")} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn btn-accent" onClick={onNew}>{t("cvx.new")}</button>
+      </div>
+      {!list.length ? <p className="ds-hint">{t("cvx.libraryEmpty")}</p> : !shown.length ? <p className="ds-hint">{t("cvx.libraryNoMatch")}</p> : (
+        <ul className="ds-cards">
+          {shown.map((d) => (
+            <li key={d.id} className={`ds-card ${d.id === currentId ? "on" : ""}`}>
+              <button className="ds-card-pic" onClick={() => onOpen(d.id)} aria-label={`${t("cvx.openDesign")} · ${d.title}`}>
+                {d.thumb ? <img src={thumbUrl(d)} alt="" loading="lazy" width={160} height={160} /> : <span className="ds-card-blank">{d.width}×{d.height}</span>}
+              </button>
+              <strong className="ds-card-title" title={d.title}>{d.title}</strong>
+              <span className="ds-card-meta">{d.width}×{d.height} · {t("cvx.pagesCount", { n: d.pages ?? 1 })} · {when(d.updatedAt)}</span>
+              {d.updatedBy?.startsWith("bot:") && <span className="ds-badge">{t("cvx.lastEditBy", { name: botName(d.updatedBy.slice(4)) })}</span>}
+              <span className="ds-row ds-card-actions">
+                <button className="btn compact" onClick={() => onCopy(d.id)}>{t("cvx.duplicate")}</button>
+                <button className="btn compact" onClick={() => onTemplate(d.id)}>{t("cvx.keepAsTemplate")}</button>
+                <button className={`btn compact ${armed === d.id ? "is-armed" : "btn-ghost-danger"}`} onClick={() => { if (armed !== d.id) { setArmed(d.id); setTimeout(() => setArmed(""), 4000); } else { setArmed(""); onDelete(d.id); } }}>{armed === d.id ? t("cvx.confirmDelete") : t("cvx.delete")}</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function DesignNew({ templates, onBlank, onBuiltin, onUser, onRemoveTemplate }: {
+  templates: DesignInfo[]; onBlank: (w: number, h: number) => void; onBuiltin: (doc: GraphicDoc, name: string) => void; onUser: (id: string) => void; onRemoveTemplate: (id: string) => void;
+}) {
+  const t = useT();
+  const [w, setW] = useState(1080), [h, setH] = useState(1080);
+  const text = (k: string) => t(k as never);
+  const ok = Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= 8000 && h <= 8000 && w * h <= 16_000_000;
+  const built = useMemo(() => TEMPLATES.map((tp: Template) => ({ tp, doc: templateDoc(tp, (k) => t(k as never)) })), [t]);
+  return (
+    <section className="ds-screen" data-testid="design-new" aria-label={t("cvx.newDesign")}>
+      <div className="ds-screen-head"><h2>{t("cvx.newDesign")}</h2></div>
+      <h3>{t("cvx.chooseFormat")}</h3>
+      <div className="ds-formats">
+        {FORMATS.map(([k, fw, fh]) => <button key={k} className="ds-format-card" onClick={() => onBlank(fw, fh)}><span className="ds-fmt-box" style={{ aspectRatio: `${fw} / ${fh}` }} /><strong>{text(k)}</strong><span>{fw}×{fh}</span></button>)}
+        <form className="ds-custom" onSubmit={(e) => { e.preventDefault(); if (ok) onBlank(w, h); }}>
+          <strong>{t("cvx.customSize")}</strong>
+          <span className="ds-row"><input type="number" aria-label={t("cvx.w")} value={w} min={1} max={8000} onChange={(e) => setW(Number(e.target.value))} />×<input type="number" aria-label={t("cvx.h")} value={h} min={1} max={8000} onChange={(e) => setH(Number(e.target.value))} /></span>
+          <button className="btn compact" type="submit" disabled={!ok}>{t("cvx.create")}</button>
+        </form>
+      </div>
+      <h3>{t("cvx.templates")}</h3>
+      <ul className="ds-cards ds-tpls" data-testid="design-templates">
+        {built.map(({ tp, doc }) => (
+          <li key={tp.id} className="ds-card">
+            <button className="ds-card-pic" onClick={() => onBuiltin(doc, text(`cvx.tpl.${tp.id}`))} aria-label={`${t("cvx.useTemplate")} · ${text(`cvx.tpl.${tp.id}`)}`}><MiniPage doc={doc} label={text(`cvx.tpl.${tp.id}`)} /></button>
+            <strong className="ds-card-title">{text(`cvx.tpl.${tp.id}`)}</strong>
+            <span className="ds-card-meta">{tp.width}×{tp.height}</span>
+          </li>
+        ))}
+      </ul>
+      <h3>{t("cvx.myTemplates")}</h3>
+      {!templates.length ? <p className="ds-hint">{t("cvx.myTemplatesEmpty")}</p> : (
+        <ul className="ds-cards ds-tpls" data-testid="design-my-templates">
+          {templates.map((d) => (
+            <li key={d.id} className="ds-card">
+              <button className="ds-card-pic" onClick={() => onUser(d.id)} aria-label={`${t("cvx.useTemplate")} · ${d.title}`}>{d.thumb ? <img src={thumbUrl(d)} alt="" loading="lazy" width={160} height={160} /> : <span className="ds-card-blank">{d.width}×{d.height}</span>}</button>
+              <strong className="ds-card-title" title={d.title}>{d.title}</strong>
+              <span className="ds-card-meta">{d.width}×{d.height} · {t("cvx.pagesCount", { n: d.pages ?? 1 })}</span>
+              <button className="btn compact btn-ghost-danger" onClick={() => onRemoveTemplate(d.id)}>{t("cvx.delete")}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+export function DesignBrand({ brand, onSave, onError }: { brand: BrandKit; onSave: (b: BrandKit) => Promise<void>; onError: (m: string) => void }) {
+  const t = useT();
+  const [b, setB] = useState<BrandKit>(brand), [busy, setBusy] = useState(false), [saved, setSaved] = useState(false);
+  const [cName, setCName] = useState(""), [cVal, setCVal] = useState("#7a3cff");
+  const set = (p: Partial<BrandKit>) => { setB((x) => ({ ...x, ...p })); setSaved(false); };
+  const logo = (f: File) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 1_000_000) { onError(t("cvx.logoRules")); return; }
+    const r = new FileReader(); r.onload = () => set({ logo: String(r.result) }); r.readAsDataURL(f);
+  };
+  const toggleFont = (f: string) => set({ fonts: b.fonts.includes(f) ? b.fonts.filter((x) => x !== f) : b.fonts.length < 4 ? [...b.fonts, f] : b.fonts });
+  return (
+    <section className="ds-screen" data-testid="design-brand" aria-label={t("cvx.brand")}>
+      <div className="ds-screen-head"><h2>{t("cvx.brand")}</h2><button className="btn btn-accent" disabled={busy} onClick={async () => { setBusy(true); try { await onSave(b); setSaved(true); } catch (e) { onError((e as Error).message); } finally { setBusy(false); } }}>{busy ? t("cvx.saving") : saved ? t("cvx.brandSaved") : t("cvx.saveBrand")}</button></div>
+      <p className="ds-hint">{t("cvx.brandHint")}</p>
+      <div className="ds-brand-grid">
+        <div className="ds-panel">
+          <label><span className="ds-lbl">{t("cvx.brandName")}</span><input value={b.name} maxLength={60} onChange={(e) => set({ name: e.target.value })} /></label>
+          <div><span className="ds-lbl">{t("cvx.logo")}</span>
+            <div className="ds-logo">{b.logo ? <img src={b.logo} alt={t("cvx.logo")} /> : <span className="ds-hint">{t("cvx.noLogo")}</span>}</div>
+            <span className="ds-row"><label className="btn compact">{t("cvx.chooseLogo")}<input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) logo(f); e.target.value = ""; }} /></label>{b.logo && <button className="btn compact btn-ghost-danger" onClick={() => set({ logo: null })}>{t("cvx.removeLogo")}</button>}</span>
+          </div>
+        </div>
+        <div className="ds-panel">
+          <span className="ds-lbl">{t("cvx.brandColors")} · {b.colors.length}/12</span>
+          <ul className="ds-brand-colors">
+            {b.colors.map((c, i) => <li key={c.value + i}><span className="ds-chipcolor" style={{ background: c.value }} /><span>{c.name || c.value}</span><code>{c.value}</code><button className="ds-ico" aria-label={`${t("cvx.delete")} · ${c.name || c.value}`} onClick={() => set({ colors: b.colors.filter((_, k) => k !== i) })}>×</button></li>)}
+            {!b.colors.length && <li className="ds-hint">{t("cvx.noBrandColors")}</li>}
+          </ul>
+          {b.colors.length < 12 && <span className="ds-row"><input type="color" aria-label={t("cvx.colour")} value={cVal} onChange={(e) => setCVal(e.target.value)} /><input aria-label={t("cvx.colorName")} placeholder={t("cvx.colorName")} maxLength={30} value={cName} onChange={(e) => setCName(e.target.value)} /><button className="btn compact" disabled={!HEX.test(cVal)} onClick={() => { set({ colors: [...b.colors, { name: cName.trim(), value: cVal.toLowerCase() }] }); setCName(""); }}>{t("cvx.addColor")}</button></span>}
+        </div>
+        <div className="ds-panel">
+          <span className="ds-lbl">{t("cvx.brandFonts")} · {b.fonts.length}/4</span>
+          <ul className="ds-fonts">{FONTS.map((f) => <li key={f}><label className="ds-grant"><input type="checkbox" checked={b.fonts.includes(f)} onChange={() => toggleFont(f)} /><span style={{ fontFamily: f }}>{f} — Aa 123</span></label></li>)}</ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export type ExportKind = "png" | "jpg" | "pdf" | "webm" | "json";
+export function DesignExport({ pages, current, hasAnim, busy, onExport }: { pages: number; current: number; hasAnim: boolean; busy: boolean; onExport: (kind: ExportKind, scope: "page" | "all") => void }) {
+  const t = useT();
+  const [kind, setKind] = useState<ExportKind>("png"), [scope, setScope] = useState<"page" | "all">("page");
+  const KINDS: [ExportKind, string, string][] = [["png", "PNG", "cvx.exportPngHint"], ["jpg", "JPG", "cvx.exportJpgHint"], ["pdf", "PDF", "cvx.exportPdfHint"], ["webm", "WebM", "cvx.exportWebmHint"], ["json", "JSON", "cvx.exportJsonHint"]];
+  const video = kind === "webm", json = kind === "json";
+  return (
+    <section className="ds-screen" data-testid="design-export" aria-label={t("cvx.download")}>
+      <div className="ds-screen-head"><h2>{t("cvx.download")}</h2></div>
+      <div className="ds-formats" role="radiogroup" aria-label={t("cvx.fileFormat")}>
+        {KINDS.map(([k, name, hint]) => <button key={k} role="radio" aria-checked={kind === k} className={`ds-format-card ${kind === k ? "on" : ""}`} onClick={() => setKind(k)}><strong>{name}</strong><span>{t(hint as never)}</span></button>)}
+      </div>
+      {pages > 1 && !video && !json && (
+        <div className="ds-row" role="radiogroup" aria-label={t("cvx.whichPages")}>
+          <label className="ds-grant"><input type="radio" name="scope" checked={scope === "page"} onChange={() => setScope("page")} /><span>{t("cvx.currentPage", { n: current + 1 })}</span></label>
+          <label className="ds-grant"><input type="radio" name="scope" checked={scope === "all"} onChange={() => setScope("all")} /><span>{t("cvx.allPages", { n: pages })}</span></label>
+        </div>
+      )}
+      {video && !hasAnim && <p className="ds-hint" role="status">{t("cvx.noAnimation")}</p>}
+      <button className="btn btn-accent" disabled={busy || (video && !hasAnim)} onClick={() => onExport(kind, video || json ? "page" : scope)}>{busy ? t("cvx.exporting") : t("cvx.downloadNow")}</button>
+    </section>
+  );
+}
+
+/** Generate a picture with the server's picture service (Nano Banana 3 when configured): prompt, companion the cost is booked under, price confirmation. */
+export function DesignGenerate({ status, bots, onGenerate, onBack }: {
+  status: AiStatus | null; bots: { id: string; name: string }[]; onBack: () => void;
+  onGenerate: (prompt: string, botId: string, acceptUsd: number) => Promise<void>;
+}) {
+  const t = useT();
+  const [prompt, setPrompt] = useState(""), [botId, setBotId] = useState(bots[0]?.id ?? ""), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const priced = !!status && status.cost.known && status.cost.usd > 0;
+  const ready = !!status?.configured && bots.length > 0 && prompt.trim().length > 0;
+  return (
+    <section className="ds-screen" data-testid="design-generate" aria-label={t("cvx.ai.title")}>
+      <div className="ds-screen-head"><h2>{t("cvx.ai.title")}</h2><button className="btn" onClick={onBack}>{t("cvx.ai.back")}</button></div>
+      {!status?.configured ? <p className="ds-hint" data-testid="ai-unavailable">{t("cvx.ai.unavailable")}</p> : <>
+        <p className="ds-hint">{t("cvx.ai.model", { model: aiModelLabel(status.model) })}</p>
+        <label className="ds-field">{t("cvx.ai.prompt")}
+          <textarea rows={4} maxLength={1500} value={prompt} disabled={busy} onChange={(e) => { setPrompt(e.target.value); setConfirm(false); }} placeholder={t("cvx.ai.promptHint")} />
+        </label>
+        {bots.length === 0 ? <p className="ds-hint">{t("cvx.ai.noBot")}</p> : (
+          <label className="ds-field">{t("cvx.ai.bot")}
+            <select value={botId} disabled={busy} onChange={(e) => setBotId(e.target.value)}>{bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+          </label>
+        )}
+        <p className="ds-hint">{priced ? t("cvx.ai.price", { usd: status.cost.usd }) : status.cost.free ? t("cvx.ai.free") : t("cvx.ai.priceUnknown")}</p>
+        <div className="ds-screen-actions">
+          <button className="btn btn-accent" disabled={!ready || busy} onClick={async () => {
+            if (priced && !confirm) { setConfirm(true); return; }
+            setBusy(true);
+            try { await onGenerate(prompt.trim(), botId, status.cost.usd); } finally { setBusy(false); setConfirm(false); }
+          }}>{busy ? t("cvx.ai.generating") : confirm ? t("cvx.ai.confirm", { usd: status.cost.usd }) : t("cvx.ai.generate")}</button>
+        </div>
+      </>}
+    </section>
+  );
+}

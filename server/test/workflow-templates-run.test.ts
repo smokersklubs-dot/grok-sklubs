@@ -72,3 +72,28 @@ test("modèles de données : les résultats sont exacts, pas seulement « ok »"
   assert.deepEqual(clean, [{ nom: "Léa Martin", email: "lea@example.test" }, { nom: "Hugo", email: "hugo@example.test" }]);
   assert.equal(JSON.parse(out["sales-text"]!), "3 commande(s) pour 60 € au total.");
 });
+
+test("catalogue : 20 modèles, identifiants uniques, un résultat exact pour chacun des 7 derniers", async () => {
+  assert.equal(WORKFLOW_TEMPLATES.length, 20);
+  assert.equal(new Set(WORKFLOW_TEMPLATES.map((m) => m.id)).size, 20);
+  const out: Record<string, string> = {};
+  for (const id of ["order-lines", "due-dates", "low-stock", "tag-contacts", "merge-lists", "product-labels", "price-range"]) {
+    const m = WORKFLOW_TEMPLATES.find((v) => v.id === id)!;
+    const run = await runWorkflow({ id: "tpl-" + id, ownerId: owner.id, version: 1, status: "draft", nodes: m.nodes as WorkflowDraft["nodes"], edges: m.edges }, owner.id, { source: "manual", revision: 1, fetcher });
+    assert.equal(run.status, "ok", `${id} : ${run.error}`);
+    out[id] = JSON.parse(run.result!) as string;
+  }
+  const lines = out["order-lines"]!.split("\n").filter((l) => l.startsWith("| A-"));
+  assert.equal(lines.length, 3, "2 + 1 articles = 3 lignes");
+  assert.match(lines[0]!, /A-1.*Léa.*SAC-1.*2/); assert.match(lines[2]!, /A-2.*Hugo.*SAC-1.*1/);
+  assert.match(out["due-dates"]!, /F-101.*09\/02\/2026/); assert.match(out["due-dates"]!, /F-102.*17\/03\/2026/);
+  const stock = out["low-stock"]!;
+  assert.ok(stock.indexOf("Grinder") < stock.indexOf("Sac Mylar") && stock.indexOf("Sac Mylar") < stock.indexOf("Plateau") && !stock.includes("Sticker"), "stock < 5, du plus bas au plus haut");
+  assert.equal((out["tag-contacts"]!.match(/salon/g) ?? []).length, 2); assert.match(out["tag-contacts"]!, /à rappeler/); assert.match(out["tag-contacts"]!, /lea@example\.test/);
+  const merged = out["merge-lists"]!;
+  assert.equal((merged.match(/example\.test/g) ?? []).length, 3, "4 contacts, 1 doublon retiré");
+  assert.ok(merged.includes("ines@example.test"));
+  assert.equal(out["product-labels"], "SAC-1 — Sac Mylar — 12.5 €\nSTK-9 — Sticker holo — 0.99 €");
+  const range = out["price-range"]!;
+  assert.match(range, /Sacs.*3.*9.*20/); assert.match(range, /Stickers.*3.*0\.99.*2/);
+});
