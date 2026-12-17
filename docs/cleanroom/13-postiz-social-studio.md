@@ -22,9 +22,9 @@ Date : 2026-12-16. Demande du propriétaire : Social Studio doit être **l'outil
 
 ## Ancrages natifs Sklubot existants
 
-`social-registry.ts`, `social-service.ts`, `social-publisher.ts`, `social-oauth.ts`, `social-store.ts`, et un module par famille de réseaux : `social-net-meta.ts`, `social-net-linkedin-x.ts`, `social-net-fediverse.ts`, `social-net-pins.ts`, `social-net-video.ts`, `social-net-chat.ts`, `social-net-nostr.ts`, `social-net-postiz.ts`. S'y ajoutent `social-local-policy.ts` (le verrou « mode local »), `social-agent-tools.ts` et, côté web, `SocialStudio.tsx` avec `components/social/*`.
+`social-registry.ts`, `social-service.ts`, `social-publisher.ts`, `social-oauth.ts`, `social-store.ts`, et un module par famille de réseaux : `social-net-meta.ts`, `social-net-linkedin-x.ts`, `social-net-fediverse.ts`, `social-net-pins.ts`, `social-net-video.ts`, `social-net-chat.ts`, `social-net-nostr.ts`, et le bac à sable `social-net-sandbox.ts`. S'y ajoutent `social-local-policy.ts` (le verrou « mode local »), `social-agent-tools.ts` et, côté web, `SocialStudio.tsx` avec `components/social/*`.
 
-**Le moteur existe déjà ; c'est la mise en service et le parcours qui manquent.** `social-net-postiz.ts` reste une option d'auto-hébergement : il n'est pas activé dans l'offre commerciale, et aucune fonction vendue n'en dépend.
+**Le moteur existe déjà ; c'est la mise en service et le parcours qui manquent.** L'ancien branchement facultatif vers une instance Postiz a été **retiré du produit** le 16/12/2026 sur décision du propriétaire : aucun module, texte ni réglage ne le mentionne plus, et un compte Postiz restant est déconnecté au démarrage.
 
 ## Écarts constatés en production le 16/12/2026
 
@@ -62,8 +62,8 @@ Observation faite dans le compte Postiz du propriétaire, en lecture seule : une
 
 | ID | Comportement à obtenir | Preuve d'acceptation |
 |---|---|---|
-| SO01 | Mise en service native : applications développeur au nom de l'éditeur de Sklubot sur chaque réseau (Meta, LinkedIn, X, TikTok, YouTube, Pinterest), réseaux autorisés par configuration, état « publiable » affiché | Un post test va de « À valider » à « Publié » par l'API officielle du réseau, sans service tiers ; en mode local, l'écran dit pourquoi et quoi faire |
-| SO02 | Premier écran sans compte : un seul appel à l'action « Connecte ton premier réseau », plus de bandeaux empilés | Un nouveau compte arrive sur cet écran ; une fois le réseau connecté, l'écran disparaît |
+| SO01 | Mise en service native : applications développeur au nom de l'éditeur de Sklubot sur chaque réseau (Meta, LinkedIn, X, TikTok, YouTube, Pinterest), réseaux autorisés par configuration, état « publiable » affiché | Un post test va de « À valider » à « Publié » par l'API officielle du réseau, sans service tiers ; en mode local, l'écran dit pourquoi et quoi faire **Code livré le 16/12/2026** (application partagée `SOCIAL_APP_*`, bouton en un clic) ; reste la création des applications et leur validation par les plateformes. |
+| SO02 | Premier écran sans compte : un seul appel à l'action « Connecte ton premier réseau », plus de bandeaux empilés | Un nouveau compte arrive sur cet écran ; une fois le réseau connecté, l'écran disparaît **En partie livré le 16/12/2026** : connexion en un clic, détails techniques repliés. |
 | SO03 | Aperçu fidèle par réseau : longueur, coupure du texte, recadrage des médias, limites de chaque plateforme | Un même post montre 3 aperçus différents ; un dépassement de limite bloque la validation avec la raison |
 | SO04 | Variantes par réseau : un post maître, une variante de texte et de médias par réseau, éditables séparément | Modifier la variante LinkedIn ne change pas la variante X ; l'historique garde les deux |
 | SO05 | Agent planificateur : à partir d'un objectif et d'une période, l'agent propose un lot de posts en brouillon, jamais publiés sans validation | 5 brouillons créés, 0 publication avant validation explicite du propriétaire |
@@ -81,7 +81,7 @@ Observation faite dans le compte Postiz du propriétaire, en lecture seule : une
 | SO12 | Contrôles avant publication par réseau : limite de caractères du plus strict, média obligatoire, format et durée vidéo ; pastille et raison sur le compte concerné | Un post Instagram sans média ne peut pas être programmé, et la raison est affichée sur l'onglet Instagram |
 | SO13 | Options propres à chaque réseau (type de publication, collaborateurs, audio, essai) et mention « fait avec l'IA » cochée d'office quand un média vient d'une génération IA | Un média généré par Sklubot coche la mention ; l'utilisateur peut la voir avant validation |
 | SO14 | Notifications de résultat : succès, échec avec la raison, rappel de régularité ; par l'appli et par e-mail | Un échec de publication envoie une notification avec la raison et un bouton « réessayer » |
-| SO15 | Publication automatique depuis un flux RSS et signatures réutilisables, toujours en brouillon à valider | Un nouvel article RSS crée un brouillon, jamais une publication directe |
+| SO15 | Publication automatique depuis un flux RSS et signatures réutilisables, toujours en brouillon à valider | Un nouvel article RSS crée un brouillon, jamais une publication directe  **Codé et testé hors ligne le 16/12/2026** (`social-feeds.ts`, onglet « Flux et signatures », `social-feeds.test.ts`) ; pas encore validé sur un vrai flux en production. |
 
 ## Règles
 

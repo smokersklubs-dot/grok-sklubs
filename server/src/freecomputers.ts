@@ -32,6 +32,7 @@ export const isFreeKey = (key: string) => key.startsWith(PREFIX);
 const env = (k: string) => (process.env[k] ?? "").trim();
 const numEnv = (k: string, dflt: number, min: number, max: number) => { const n = Number(env(k)); return env(k) && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt; };
 export const freeMax = () => Math.floor(numEnv("FREE_COMPUTERS_MAX", 1, 0, 100));
+export const freeComputerMode = () => env("FREE_PLAN_COMPUTER").toLowerCase() === "personal" ? "personal" : freeMax() > 0 ? "pool" : "none";
 const idleMs = () => numEnv("FREE_COMPUTER_IDLE_MIN", 5, 0.01, 24 * 60) * 60_000;
 const graceMs = () => numEnv("FREE_COMPUTER_GRACE_SEC", 30, 0, 3600) * 1000;
 /** Options for tests: how long to wait for a slot, and how often to look again. */

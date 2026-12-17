@@ -108,6 +108,20 @@ test("opens at the bottom and follows new rows", { skip }, async () => {
   await ctx.close();
 });
 
+test("a shrinking phone viewport follows the last row only while pinned", { skip }, async () => {
+  const { page, ctx } = await openChat();
+  try {
+    await page.setViewportSize({ width: 390, height: 630 });
+    await frame(page);
+    assert.ok((await gap(page)) <= 2, "stays at the bottom when the viewport shrinks");
+    await page.evaluate(() => { document.querySelector(".transcript").scrollTop = 100; });
+    await frame(page);
+    await page.setViewportSize({ width: 390, height: 540 });
+    await frame(page);
+    assert.equal(await page.locator(".transcript").evaluate((el) => el.scrollTop), 100, "keeps the reader's place");
+  } finally { await ctx.close(); }
+});
+
 test("scrolled up: new rows never move the view; the jump button brings it back", { skip }, async () => {
   const { page, ctx } = await openChat("&long=1");
   await page.evaluate(() => { const el = document.querySelector(".transcript"); el.scrollTop = 0; el.dispatchEvent(new Event("scroll")); });

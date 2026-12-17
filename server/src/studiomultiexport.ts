@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 import { storeBytes } from "./computer.js";
-import { q } from "./db.js";
 import { bots, type BotRecord } from "./store.js";
 import { framingFor, platformSpecs, studioPlatforms, type StudioPlatform } from "./studioplatforms.js";
 import { drainStudioExports, exportableStory } from "./studiomp4.js";
-import { cancelExport, enqueueExport, exportStatus, ownedExportRow, setExportCover, versionExports } from "./studioqueue.js";
+import { cancelExport, enqueueExportBatch, StudioQueueFull, exportStatus, ownedExportRow, setExportCover, versionExports } from "./studioqueue.js";
 import type { StudioStory } from "./videostudio.js";
 
 /**
@@ -51,16 +50,16 @@ export function registerStudioMultiExport(api: Hono<any>, threadParent: (bot: Bo
     const language: string = ["en", "fr"].includes(body.language) ? body.language : user.locale;
     try {
       const { id, story } = exportableStory(bot, user, body.name, body.version);
-      const waiting = q.get<{ n: number }>("SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')", bot.id)!.n;
-      if (waiting + platforms.length > 8)
-        return c.json({ error: "Huit rendus au plus peuvent attendre sur ce bureau. Attends la fin des rendus en cours, ou choisis moins de plateformes.", code: "busy" }, 409);
       const batch = randomUUID();
-      const jobs = (platforms as StudioPlatform[]).map((platform, index) =>
-        enqueueExport(bot, body.name, id, thread, body.narration === true, language, user.locale, platformVariant(story, platform),
-          { variant: platform, batch, queued: index }));
+      const jobs = enqueueExportBatch((platforms as StudioPlatform[]).map(platform => [
+        bot, body.name, id, thread, body.narration === true, language, user.locale,
+        platformVariant(story, platform), { variant: platform, batch },
+      ]));
       drainStudioExports();
       return c.json({ batch, jobs, framing: Object.fromEntries((platforms as StudioPlatform[]).map(p => [p, framingFor(story.aspect, p)])) }, 202);
     } catch (e) {
+      if (e instanceof StudioQueueFull)
+        return c.json({ error: "Huit rendus au plus peuvent attendre sur ce bureau. Attends la fin des rendus en cours, ou choisis moins de plateformes.", code: "busy" }, 409);
       return c.json({ error: e instanceof Error ? e.message : "Projet invalide." }, 400);
     }
   });

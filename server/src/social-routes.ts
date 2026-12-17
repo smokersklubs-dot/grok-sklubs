@@ -9,9 +9,9 @@ import { localSocialAllowed, remoteSocialAllowed, socialAgentToolsEnabled, socia
 import { NETWORKS, available, describe } from "./social-registry.js";
 import { authorizeUrl, connectWithFields, finishOAuth, redirectUri } from "./social-oauth.js";
 import { socialHttp } from "./social-http.js";
-import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, social, telegramBots } from "./social-service.js";
+import { addLibraryMedia, addUrlMedia, importSm01Drafts, libraryMedia, mediaFile, privateSocialMedia, publisher, social, socialFeeds, telegramBots } from "./social-service.js";
 import { SocialError } from "./social-store.js";
-import { sandboxEnabled } from "./social-net-postiz.js";
+import { sandboxEnabled } from "./social-net-sandbox.js";
 import { isNetworkId, NETWORK_IDS, ProviderError, type NetworkId } from "./social-types.js";
 import type { UserRecord } from "./store.js";
 
@@ -53,9 +53,19 @@ export function registerSocialRoutes(api: Hono<E>) {
     if(!f)return c.text("Not found",404);
     return c.body(new Uint8Array(f.bytes),200,{"content-type":f.type,"cache-control":"private, no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'","content-disposition":"inline"});
   }));
+  // SO15: reusable signatures and RSS / Atom feeds that only ever make drafts (social-feeds.ts). Local mode included.
+  api.get("/social/signatures", wrap((c) => c.json({ signatures: socialFeeds.signatures.list(uid(c)) })));
+  api.post("/social/signatures", wrap(async (c) => c.json({ signature: socialFeeds.signatures.save(uid(c), await body(c)) })));
+  api.put("/social/signatures/:id", wrap(async (c) => c.json({ signature: socialFeeds.signatures.save(uid(c), await body(c), c.req.param("id")!) })));
+  api.delete("/social/signatures/:id", wrap((c) => { socialFeeds.signatures.remove(uid(c), c.req.param("id")!); return c.json({ ok: true }); }));
+  api.get("/social/feeds", wrap((c) => c.json({ feeds: socialFeeds.feeds.list(uid(c)) })));
+  api.post("/social/feeds", wrap(async (c) => c.json(await socialFeeds.feeds.add(uid(c), await body(c)))));
+  api.put("/social/feeds/:id", wrap(async (c) => c.json({ feed: socialFeeds.feeds.update(uid(c), c.req.param("id")!, await body(c)) })));
+  api.delete("/social/feeds/:id", wrap((c) => { socialFeeds.feeds.remove(uid(c), c.req.param("id")!); return c.json({ ok: true }); }));
+  api.post("/social/feeds/:id/check", wrap(async (c) => c.json(await socialFeeds.feeds.checkNow(uid(c), c.req.param("id")!))));
   api.get("/social/overview", wrap((c) => {
     const owner = uid(c);
-    const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appKeys: social.apps.view(owner, id) }));
+    const networks = NETWORK_IDS.filter((id) => available(id) && (!socialRemoteEnabled() || socialRemoteNetworkAllowed(id))).map((id) => ({ ...describe(id), appConfigured: social.apps.configured(owner, id), appShared: social.apps.shared(id), appKeys: social.apps.view(owner, id) }));
     return c.json({ stats: social.stats(owner, weekStart()), networks, accounts: social.accounts.list(owner), telegramBots: telegramBots(owner), sandbox: sandboxEnabled(), redirectUri: redirectUri(), remoteEnabled:socialRemoteEnabled(), agentToolsEnabled:socialAgentToolsEnabled() });
   }));
 

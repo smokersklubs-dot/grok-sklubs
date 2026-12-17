@@ -1071,6 +1071,8 @@ export const ja: Record<string, string> = {
   "Each filter needs the value its field must equal (300 characters at most).": "各フィルターには、そのフィールドが一致すべき値が必要です（最大300文字）。",
   "Cancel or reconcile the online subscription before changing its billing manually.": "請求を手動で変更する前に、オンラインのサブスクリプションを解約または照合してください。",
   "Lift the operator suspension before changing billing manually.": "請求を手動で変更する前に、オペレーターによる停止を解除してください。",
+  "No computer (web tools)": "コンピューターなし（ウェブツール）",
+  "A computer lent for each task": "タスクごとに貸し出すコンピューター",
   "Bots shared with your team": "チームで共有するボット",
   "Your bots join your video meetings": "ボットがビデオ会議に参加",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "ご利用のプランにはチームとのボット共有が含まれていません。プランを変更する（プラン：/pricing）か、このサーバーのオーナーにオンにしてもらってください。",

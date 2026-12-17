@@ -60,10 +60,10 @@ const MARQUEE: { icon: IconName; key: Key }[] = [
 ];
 
 /** The band of what the bots can do, scrolling slowly sideways (still and wrapped under reduced motion). */
-export function Marquee() {
+export function Marquee({ personal }: { personal: boolean }) {
   const t = useT();
   const items = (hidden: boolean) => MARQUEE.map((m) => (
-    <li key={`${m.key}-${hidden}`} aria-hidden={hidden || undefined} className={hidden ? "is-copy" : undefined}><Icon name={m.icon} size={17} />{t(m.key)}</li>
+    <li key={`${m.key}-${hidden}`} aria-hidden={hidden || undefined} className={hidden ? "is-copy" : undefined}><Icon name={m.icon} size={17} />{t(!personal && m.key === "ln.cap.pcT" ? "agents.computer" : m.key)}</li>
   ));
   return (
     <div className="ln-mq">
@@ -77,12 +77,12 @@ export function Marquee() {
 
 const FACTS: [Key, Key][] = [["ln.facts.free.v", "ln.facts.free"], ["ln.facts.langs.v", "ln.facts.langs"], ["ln.facts.devices.v", "ln.facts.devices"], ["ln.facts.open.v", "ln.facts.open"]];
 
-/** Four true facts, no invented numbers. */
-export function Facts() {
+/** True facts, no invented numbers. */
+export function Facts({ canStartFree }: { canStartFree: boolean }) {
   const t = useT();
   return (
     <ul className="ln-facts ln-reveal" aria-label={t("ln.facts.label")}>
-      {FACTS.map(([v, text]) => <li key={v}><b>{t(v)}</b><span>{t(text)}</span></li>)}
+      {FACTS.filter(([v]) => v !== "ln.facts.free.v" || canStartFree).map(([v, text]) => <li key={v}><b>{t(v)}</b><span>{t(text)}</span></li>)}
     </ul>
   );
 }

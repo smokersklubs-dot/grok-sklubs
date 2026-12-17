@@ -339,7 +339,7 @@ export function ConnectFlow({ engine, info, model, targetBotId, onApplied, onClo
         ) : stage === "screen" ? (
           <>
             <div className="ai-flow-hint" role="status"><Icon name="info" size={16} /><span><b>{a("instr")}</b> <span className="muted">{stopped ? a("stopped") : a("waiting")}</span></span></div>
-            <div className="ai-flow-screen"><LiveScreen botId={screenId} control label={a("screen", { bot: screenName ?? bot?.name ?? "" })} /></div>
+            <div className="ai-flow-screen"><LiveScreen botId={screenId} control onClose={() => setStopped(true)} label={a("screen", { bot: screenName ?? bot?.name ?? "" })} /></div>
             <div className="ai-actions">
               <button type="button" className="btn btn-small" onClick={() => void check()}><Icon name="refresh" size={14} /> {a("check")}</button>
               {stopped && <button type="button" className="btn btn-small" onClick={() => void start()}>{a("reopen")}</button>}

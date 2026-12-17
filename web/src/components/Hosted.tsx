@@ -334,7 +334,7 @@ function PlanCards({ plans, current, selected, onSelect, trialDays, name }: { pl
 export interface HostedSignup { plan?: string; planInvite?: string; acceptTerms: boolean }
 
 /**
- * The hosted part of the sign-up step (hosted mode only): everyone starts on the free plan (the server's default), so no
+ * The hosted part of the sign-up step (hosted mode only): the server picks its default unless a link selects a plan. No
  * plan picker — only what a link fixed (a plan invitation, or ?plan= from the pricing page) and one compact line to
  * accept the terms, which the server requires (hosted.ts signupChoice).
  */
@@ -345,15 +345,15 @@ export function HostedSignupFields({ value, onChange, missing }: { value: Hosted
   const [named, setNamed] = useState<HostedPlan | null>(null);
   const [invitePlan, setInvitePlan] = useState<HostedPlan | null>(null);
   useEffect(() => {
-    if (!hosted || value.planInvite) return;
-    const wanted = new URLSearchParams(location.search).get("plan");
-    if (!wanted) return;
-    api<{ plans: HostedPlan[]; defaultPlan: string }>("GET", `/plans?locale=${loc}`).then((r) => {
-      const pick = r.plans.find((p) => p.id === wanted);
-      if (pick) { onChange({ ...value, plan: pick.id }); if (pick.id !== r.defaultPlan) setNamed(pick); }
+    setNamed(null);
+    if (!hosted || value.planInvite || !value.plan) return;
+    // The selection and terms live in SignIn. A late response may only change the label.
+    let live = true;
+    api<{ plans: HostedPlan[] }>("GET", `/plans?locale=${loc}`).then((r) => {
+      if (live) setNamed(r.plans.find((p) => p.id === value.plan) ?? null);
     }, () => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hosted]);
+    return () => { live = false; };
+  }, [hosted, value.plan, value.planInvite, loc]);
   useEffect(() => {
     if (!value.planInvite) return;
     api<{ invite: { plan: HostedPlan } }>("GET", `/plan-invites/${enc(value.planInvite)}`).then((r) => setInvitePlan(r.invite.plan), () => setInvitePlan(null));

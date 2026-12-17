@@ -29,7 +29,7 @@ import {
   applyLessons, attempts, chantiers, checkPlan, decisions, downstreamOf, upstreamOf, lessons, nudges, tasks, usageBetween, isStrategicChantier, strategicPlanAllowed, type ChantierRecord,
 } from "./chantiers.js";
 import { failureReport, inputDir, outputDir, reviewTask, runCodeChecks } from "./chantierchecks.js";
-import type { ChantierPlan, CheckResult, DecisionAnswer, FailureReport, PlanTask } from "./chantiertypes.js";
+import type { ChantierPlan, ChantierTask, CheckResult, DecisionAnswer, FailureReport, PlanTask } from "./chantiertypes.js";
 import type { Locale } from "./shared.js";
 
 type Ask = (bot: BotRecord, system: string, prompt: string, selected: boolean) => Promise<string>;
@@ -275,6 +275,22 @@ onGoalStatus((g, before) => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// A thread number can be reused after a conversation reset. Re-read the bot
+// rather than trusting its snapshot across a restart, lane wait or review.
+const STALE_GOAL = "Mission goal is missing or no longer belongs to this agent session. Inspect before retrying.";
+function sameSession(c: ChantierRecord, t: PlanTask, st: ChantierTask, g: GoalRecord | null): g is GoalRecord {
+  const b = ownBot(c, t.botId);
+  return !!g && !!b && st.botId === t.botId && g.id === st.goalId && g.botId === t.botId &&
+    g.userId === c.userId && g.thread === st.thread && g.origin === "chantier" && g.generation === b.generation;
+}
+
+function checkSession(c: ChantierRecord, t: PlanTask, st: ChantierTask, g: GoalRecord | null): g is GoalRecord {
+  if (sameSession(c, t, st, g)) return true;
+  // Leave live lanes to the existing reconciliation pass.
+  if (!runningThreads(st.botId).includes(st.thread)) blockInterrupted(c, t, STALE_GOAL);
+  return false;
+}
+
 /** A task's goal changed: check the attempt, ask the owner, or wait. Idempotent (also called after a restart). */
 export async function onGoalEnd(goalId: string) {
   const link = tasks.byGoal(goalId);
@@ -286,7 +302,7 @@ export async function onGoalEnd(goalId: string) {
   if (!ACTIVE.has(st.state)) return;
   const plan = planOf(c);
   const t = plan.tasks.find((x) => x.key === st.key);
-  if (!t || g.botId !== t.botId || g.userId !== c.userId || g.thread !== st.thread || g.origin !== "chantier") return;
+  if (!t || !checkSession(c, t, st, g)) return;
   const loc = locOf(c);
   const bot = ownBot(c, t.botId);
   if (g.status === "complete" || g.status === "limit") {
@@ -303,7 +319,7 @@ export async function onGoalEnd(goalId: string) {
         return;
       }
       const latestGoal = goals.byId(goalId);
-      if (!latestGoal || !["complete", "limit"].includes(latestGoal.status)) return;
+      if (!checkSession(fresh, t, current, latestGoal) || !["complete", "limit"].includes(latestGoal.status)) return;
       await evaluate(fresh, t, latestGoal);
     } catch {
       const fresh = chantiers.byId(c.id);
@@ -359,8 +375,16 @@ async function evaluate(c: ChantierRecord, t: PlanTask, g: GoalRecord) {
   const code = runCodeChecks(c, plan, t, loc);
   const review = code.every((x) => x.pass) ? await reviewTask(c, t, loc, ask) : [];
   const fresh = chantiers.byId(c.id);
-  if (!fresh || !currentAttempt(fresh, tasks.get(c.id, t.key), attempts.last(c.id, t.key),
+  const current = tasks.get(c.id, t.key);
+  if (!fresh || !current || !currentAttempt(fresh, current, attempts.last(c.id, t.key),
     { goalId: g.id, n: last.n, attemptId: last.id })) return; // stopped, replaced or settled meanwhile
+  const latest = goals.byId(g.id);
+  if (!checkSession(fresh, t, current, latest)) return;
+  if (!["complete", "limit"].includes(latest.status)) {
+    // The owner may have resumed a capped goal while its reviewer was busy.
+    tasks.set(c.id, t.key, { state: current.attempts > 1 ? "repairing" : "running" });
+    return;
+  }
   if (!strategicPlanAllowed(fresh,plan)) { blockInterrupted(fresh,t,"Strategic plan agent eligibility changed during review."); return; }
   const checks = [...code, ...review];
   const u = usageBetween(last.botId, last.startedAt, now());
@@ -525,6 +549,11 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
     throw new ChantierError(409, "The previous agent turn is still running. Wait for it to stop before retrying.");
   }
   if (answer !== "stop_branch" && !strategicPlanAllowed(c,plan)) throw new ChantierError(409,"Strategic plan agent eligibility changed.");
+  // A stale resume must not consume the owner's card or dispatch a new attempt.
+  const resumeGoal = answer === "resume" && st.goalId ? goals.byId(st.goalId) : null;
+  const resumeBot = answer === "resume" ? ownBot(c, t.botId) : null;
+  if (answer === "resume" && (!resumeBot || !sameSession(c, t, st, resumeGoal) || resumeGoal.status !== "blocked"))
+    throw new ChantierError(409, STALE_GOAL);
   decisions.answer(id, decisionId, answer, note);
   nudges.add(id, "intervention", `${t.key}: ${answer}${note ? ` — ${note}` : ""}`);
   const last = attempts.last(id, t.key);
@@ -562,13 +591,9 @@ export function answerDecision(userId: string, id: string, decisionId: string, a
       }
       break;
     case "resume": {
-      const g = st.goalId ? goals.byId(st.goalId) : null;
-      const bot = ownBot(c, t.botId);
-      if (g && bot && g.status === "blocked") {
-        tasks.set(id, t.key, { state: st.attempts > 1 ? "repairing" : "running", note: "" });
-        selfResume = true;
-        try { goalAction(bot, g.id, "resume"); } finally { selfResume = false; }
-      } else dispatch(c, t, null, note);
+      tasks.set(id, t.key, { state: st.attempts > 1 ? "repairing" : "running", note: "" });
+      selfResume = true;
+      try { goalAction(resumeBot!, resumeGoal!.id, "resume"); } finally { selfResume = false; }
       break;
     }
   }
@@ -654,11 +679,9 @@ export async function reconcileChantierGoals(): Promise<number> {
       const t = planOf(fresh).tasks.find((p) => p.key === snapshot.key);
       if (!st || !t || t.integration || !ACTIVE.has(st.state)) continue;
       const g = st.goalId ? goals.byId(st.goalId) : null;
-      const bot = ownBot(fresh, t.botId);
-      if (!g || !bot || g.botId !== t.botId || g.userId !== fresh.userId ||
-          g.thread !== st.thread || g.origin !== "chantier" || g.generation !== bot.generation) {
+      if (!sameSession(fresh, t, st, g)) {
         if (runningThreads(st.botId).includes(st.thread)) continue;
-        blockInterrupted(fresh, t, "Mission goal is missing or no longer belongs to this agent session. Inspect before retrying.");
+        blockInterrupted(fresh, t, STALE_GOAL);
         reconciled++;
         continue;
       }

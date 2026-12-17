@@ -1,7 +1,7 @@
 /**
  * Social Studio — the HTTP every network module goes through.
  *
- * By default guardedFetch (net.ts): public addresses only, so a Mastodon instance, a WordPress site or a Postiz server
+ * By default guardedFetch (net.ts): public addresses only, so a Mastodon instance, or a WordPress site
  * typed by the owner can never make the server call its own network. Each call has a timeout; what happened is told
  * precisely, because publishing depends on it:
  *  - no answer at all, or the connection cut after the request left → AmbiguousError: the post may exist; the publisher
