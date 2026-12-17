@@ -439,3 +439,69 @@ test("a new cancellation event from an old subscription cannot undo an operator'
   assert.equal(q.get<{ n: number }>("SELECT count(*) n FROM admin_audit WHERE target_id=? AND action='subscription'", c.user.id)?.n, audits);
   assert.ok(q.get("SELECT 1 FROM billing_events WHERE event_id=?", late.event_id));
 });
+
+test("a late transaction response cannot reopen a checkout already closed by signed webhooks", async () => {
+  const u = client(), txn = ident("txn", counter++);
+  let createdResult, canceledResult;
+  paddle._setPaddleFetch(async (_url, init) => {
+    const c = { user: u, txn, body: JSON.parse(String(init.body)) };
+    createdResult = (await hook(eventFor(c))).json.result;
+    const canceled = eventFor(c, { status: "canceled", current_billing_period: null });
+    canceled.event_type = "subscription.canceled";
+    canceledResult = (await hook(canceled)).json.result;
+    return Response.json({ data: { id: txn, checkout: { url: `https://bots.example.test/paiement?_ptxn=${txn}` } } }, { status: 201 });
+  });
+  const result = await request(u.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(createdResult, "subscription_updated");
+  assert.equal(canceledResult, "subscription_updated");
+  assert.equal(result.status, 409);
+  assert.equal((result.json as any).code, "reconciliation_required");
+  assert.equal((result.json as any).url, undefined);
+  assert.equal(checkoutRow(txn)?.state, "closed");
+  assert.equal(subscriptions.get(u.id)?.status, "suspended");
+  assert.notEqual((await checkout(u)).txn, txn);
+});
+
+test("reopening a stored checkout checks the site, product and transaction without creating another charge", async () => {
+  const c = await checkout(), other = await checkout(), before = providerCalls;
+  const row = checkoutRow(c.txn), original = row.checkout_url;
+  const save = (link: string, product = row.product_id) => q.run(
+    "UPDATE paddle_subscription_checkouts SET checkout_url=?, product_id=? WHERE id=?", link, product, row.id);
+  for (const [link, product] of [
+    [original.replace("bots.example.test", "old.example.test"), row.product_id],
+    [original.replace(c.txn, other.txn), row.product_id],
+    [original + "&_ptxn=" + c.txn, row.product_id],
+    [original, ident("pro", 999)],
+  ]) {
+    save(link, product);
+    const result = await request(c.user.id, "POST", "/billing/subscription/checkout", form);
+    assert.equal(result.status, 409);
+    assert.equal((result.json as any).code, "reconciliation_required");
+    assert.equal((result.json as any).url, undefined);
+    const view = (await request(c.user.id, "GET", "/billing/subscription")).json as any;
+    assert.equal(view.reconciliationRequired, true);
+    assert.equal(view.canCancelCheckout, true);
+    assert.equal(checkoutRow(c.txn)?.state, "open");
+  }
+  save(original + "&unexpected=discard");
+  const valid = await request(c.user.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(valid.status, 200);
+  assert.equal((valid.json as any).url, original);
+  assert.equal(providerCalls, before);
+  assert.equal(checkoutRow(other.txn)?.state, "open");
+  assert.equal(subscriptions.get(c.user.id)?.planId, "free");
+});
+
+test("an operator hold during checkout creation blocks the link while preserving unpaid cancellation", async () => {
+  const user = client(), txn = ident("txn", counter++);
+  paddle._setPaddleFetch(async () => {
+    adminActions.setStatus({ id: owner.id, label: owner.email }, user.id, "suspended");
+    return Response.json({ data: { id: txn, checkout: { url: `https://bots.example.test/paiement?_ptxn=${txn}` } } }, { status: 201 });
+  });
+  const result = await request(user.id, "POST", "/billing/subscription/checkout", form);
+  assert.equal(result.status, 403);
+  assert.equal((result.json as any).code, "operator_hold");
+  assert.equal((result.json as any).url, undefined);
+  assert.equal(checkoutRow(txn)?.state, "open");
+  assert.equal(((await request(user.id, "GET", "/billing/subscription")).json as any).canCancelCheckout, true);
+});

@@ -1,6 +1,7 @@
 /** Until remote publishing is qualified, only these existing native local routes are admitted. */
 export function localSocialAllowed(method:string,path:string):boolean{
  const p=path.replace(/^\/api(?=\/)/,"");
+ if(/^\/social\/(signatures|feeds)(\/[A-Za-z0-9_-]+(\/check)?)?$/.test(p))return method==="GET"||method==="POST"||method==="PUT"||method==="DELETE"; // SO15: drafts only, never a network write
  if(method==="GET")return ["/social/overview","/social/posts","/social/campaigns","/social/library","/social/media","/social/audit"].includes(p)||/^\/social\/posts\/[A-Za-z0-9_-]+$/.test(p)||/^\/social\/media\/[A-Za-z0-9_-]+\/preview$/.test(p);
  if(method==="POST")return ["/social/posts","/social/campaigns","/social/media"].includes(p);
  if(method==="PUT"||method==="DELETE")return /^\/social\/(posts|campaigns)\/[A-Za-z0-9_-]+$/.test(p);

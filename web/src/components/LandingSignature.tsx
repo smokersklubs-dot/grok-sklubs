@@ -34,7 +34,7 @@ function teamOf(templates: LandingTemplate[], ids: string[]): Member[] {
   return out;
 }
 
-export function LandingSignature({ templates, onStart }: { templates: LandingTemplate[]; onStart: () => void }) {
+export function LandingSignature({ templates, onStart, canStartFree }: { canStartFree: boolean; templates: LandingTemplate[]; onStart: () => void }) {
   const t = useT();
   const missions = useMemo(() => MISSIONS.map((m) => ({ ...m, team: teamOf(templates, m.templates) })).filter((m) => m.team.length >= 2), [templates]);
   const sample: Member[] = useMemo(() => FALLBACK.map((b) => ({ name: b.name, job: t(b.job), look: b.look, what: t(b.job) })), [t]);
@@ -76,7 +76,7 @@ export function LandingSignature({ templates, onStart }: { templates: LandingTem
           </ul>
           <div className="lsg-cta">
             <button type="button" className="pub-btn is-primary is-lg" onClick={onStart}><span>{t("ln.sig.cta")}</span><span className="pub-btn-arrow" aria-hidden="true">→</span></button>
-            <p className="lsg-note">{t(mission ? "ln.sig.note" : "ln.sig.noteSample")}</p>
+            {(!mission || canStartFree) && <p className="lsg-note">{t(mission ? "ln.sig.note" : "ln.sig.noteSample")}</p>}
           </div>
         </div>
       </div>

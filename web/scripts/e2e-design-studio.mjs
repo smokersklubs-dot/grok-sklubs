@@ -15,7 +15,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 const results = []; const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra }); console.log(ok ? "PASS" : "FAIL", name, extra); };
 let THEME = "light";
 const url = (lang = "fr") => `${base}?dev=gallery&section=design&lang=${lang}&theme=${THEME}`;
-const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubs.design.draft.v1") || "null"));
+const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubot.offline.v1.canvix.gallery") || "null"));
 try {
   for (const [name, w, h, mobile] of [["desktop", 1440, 900, false], ["mobile", 390, 844, true], ["tablet", 820, 1180, true]]) {
     for (const theme of ["light", "dark"]) {

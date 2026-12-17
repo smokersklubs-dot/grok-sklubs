@@ -43,6 +43,8 @@ export const hostedMode = () => process.env.HOSTED_MODE === "1" || process.env.H
 const FR: Record<string, string> = {
   "Cancel or reconcile the online subscription before changing its billing manually.": "Résilie ou rapproche l'abonnement en ligne avant de modifier sa facturation manuellement.",
   "Lift the operator suspension before changing billing manually.": "Lève la suspension opérateur avant de modifier la facturation manuellement.",
+  "No computer (web tools)": "Sans ordinateur (outils web)",
+  "A computer lent for each task": "Ordinateur prêté pour chaque tâche",
   "Bots shared with your team": "Bots partagés avec ton équipe",
   "Your bots join your video meetings": "Tes bots rejoignent tes réunions en visio",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":

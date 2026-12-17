@@ -140,10 +140,12 @@ export function activeLimit(userId: string, engine: Engine): LimitRow | null {
 }
 
 /** The bot runs on a subscription engine that is at its limit now: until when. */
-export function subLimitFor(bot: Pick<BotRecord, "userId" | "model"> & { id?: string }): { until: number; engine: Engine } | null {
+export function subLimitFor(bot: Pick<BotRecord, "userId" | "model"> & { id?: string }, probeJob?: number): { until: number; engine: Engine } | null {
   const engine = engineOfRef(bot.model);
   const lim = engine ? activeLimit(bot.userId, engine) : null;
-  if (lim && engine && "id" in bot && typeof bot.id === "string" && probing(bot.userId, engine, bot.id)) return null; // L60: the probe job runs on the subscription (quotaprobe.ts)
+  // Only the two admission checks pass a job id. Queue sweeps and rejections must still see the active limit.
+  if (lim?.source === "default" && engine && bot.id && probeJob !== undefined &&
+      probing(bot.userId, engine, bot.id, probeJob, lim.until)) return null;
   return lim && engine ? { until: lim.until, engine } : null;
 }
 
@@ -207,7 +209,7 @@ const threadOf = (t: Trigger) => (t.kind === "user" || t.kind === "system" ? t.t
  */
 export function holdForLimit(id: number | null, bot: BotRecord | null, trigger: Trigger): boolean {
   if (id === null || !bot || bot.kind !== "agent" || trigger.kind === "resume") return false;
-  const limit = subLimitFor(bot);
+  const limit = subLimitFor(bot, id);
   if (!limit || limitBackup(bot)) return false;
   botQueue.limit(id);
   noteWaiting(bot, limit.engine, limit.until, threadOf(trigger));

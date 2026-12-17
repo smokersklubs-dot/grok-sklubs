@@ -119,24 +119,57 @@ export function localId(random: () => number = Math.random): string {
   return ID.test(s) ? s : "offline" + Date.now();
 }
 
-/**
- * Sends the outbox in order. A 409 (someone changed the entry, or the id exists) is a conflict: that change is
- * dropped and reported, never forced. Another refusal (403, 404, 413…) drops it as refused. Unreachable: stops,
- * keeps the rest for later.
- */
-export async function flush(store: KeyStore, account: string, token: string, send: (op: Op) => Promise<unknown>): Promise<FlushResult> {
+/** Allocate the record id before the first POST. Its response can be lost after the server commits. */
+export function createBody(recordId: string | undefined, value: unknown) {
+  return { id: recordId ?? localId(), value };
+}
+
+type Send = (op: Op) => Promise<unknown>;
+
+/** Preview and installed windows can open the same outbox. Serialize drains across tabs where supported. */
+export async function flush(store: KeyStore, account: string, token: string, send: Send): Promise<FlushResult> {
+  const drain = () => sendPending(store, account, token, send);
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(outboxKey(account, token), drain) : drain();
+}
+
+/** The account and app are already scoped by the queue key. A single value has no collection or record id. */
+function sameTarget(a: Op, b: Op): boolean {
+  return a.scope === b.scope && a.collection === b.collection && a.recordId === b.recordId;
+}
+
+async function sendPending(store: KeyStore, account: string, token: string, send: Send): Promise<FlushResult> {
   const out: FlushResult = { sent: [], conflicts: [], refused: [], offline: false };
+  const key = outboxKey(account, token);
   for (;;) {
     const [op] = pending(store, account, token);
     if (!op) break;
+    let failed: Op[] | undefined;
     try { await send(op); out.sent.push(op); }
     catch (e) {
       const status = (e as { status?: number })?.status;
-      if (status === 0 || status === undefined) { out.offline = true; break; }
-      (status === 409 ? out.conflicts : out.refused).push(op);
+      // Preserve FIFO on connection loss, throttling or a temporary server failure.
+      if (!status || status === 408 || status === 425 || status === 429 || status >= 500) {
+        out.offline = true;
+        break;
+      }
+      failed = status === 409 ? out.conflicts : out.refused;
+      failed.push(op);
     }
-    const rest = pending(store, account, token).filter((o) => o.id !== op.id);
-    if (rest.length) write(store, outboxKey(account, token), rest); else store.removeItem(outboxKey(account, token));
+    const current = pending(store, account, token);
+    if (current[0]?.id !== op.id) break; // signed out, or the queue changed while waiting
+    // A later optimistic revision might accidentally match someone else's new server revision.
+    // Remove the rejected chain in one storage update, even if a different entry later goes offline.
+    const rest = current.slice(1).filter((next) => {
+      if (!failed || !sameTarget(op, next)) return true;
+      failed.push(next);
+      return false;
+    });
+    try {
+      if (rest.length) {
+        if (!write(store, key, rest)) break; // never spin on a failed acknowledgement
+      } else store.removeItem(key);
+    } catch { break; }
   }
   return out;
 }

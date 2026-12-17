@@ -157,5 +157,5 @@ export const DESTINATION_KEYWORDS: Record<Destination, string> = {
   agents: "agents équipe equipe team bots personnages companions compagnons rôles roles modèles d'équipe templates catalogue",
   apps: "applications apps intégrations integrations connecteurs connectors outils tools mcp appareils devices ordinateur computer téléphonie telephony notifications voix voice",
   workflows: "automatisations automations workflows workflow scénarios scenarios déclencheurs triggers studio brouillons drafts simulation",
-  social: "social studio réseaux sociaux reseaux social media posts publications calendrier calendar postiz instagram linkedin tiktok brouillons drafts",
+  social: "social studio réseaux sociaux reseaux social media posts publications calendrier calendar instagram linkedin tiktok brouillons drafts",
 };

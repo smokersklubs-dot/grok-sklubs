@@ -42,6 +42,22 @@ export const boundSubscription = (userId: string) => {
   return sub?.provider === "paddle" ? q.get<PaddleSubscriptionRecord>("SELECT * FROM paddle_subscriptions WHERE id = ? AND user_id = ?", sub.externalRef, userId) : undefined;
 };
 
+// A saved link can outlive a domain or product change. Validate both the initial
+// provider response and every reopen, returning only the approved transaction URL.
+function checkoutUrl(raw: string | null, txn: string | null): string | null {
+  if (!txn || !/^txn_[a-z\d]{26}$/.test(txn) || !raw || !URL.canParse(raw)) return null;
+  const url = new URL(raw), expected = new URL(`${config.publicUrl}/paiement`);
+  if (url.origin !== expected.origin || url.pathname !== expected.pathname || url.username || url.password ||
+      url.hash || url.searchParams.getAll("_ptxn").length !== 1 || url.searchParams.get("_ptxn") !== txn) return null;
+  expected.searchParams.set("_ptxn", txn);
+  return expected.href;
+}
+
+function openCheckoutUrl(row: SubscriptionCheckout): string | null {
+  if (row.state !== "open" || row.environment !== paddleKeys()?.env || row.product_id !== subscriptionProductId()) return null;
+  return checkoutUrl(row.checkout_url, row.transaction_id);
+}
+
 export function subscriptionPaymentsView(userId: string): SubscriptionPaymentsView {
   const keys = paddleKeys(), record = boundSubscription(userId), checkout = pending(userId);
   return {
@@ -49,23 +65,30 @@ export function subscriptionPaymentsView(userId: string): SubscriptionPaymentsVi
     managed: !!record && record.status !== "canceled", cancelAt: record?.cancel_at ?? null,
     pendingPlanId: checkout && checkout.state !== "bound" ? checkout.plan_id : null,
     canCancelCheckout: checkout?.state === "open" && !!checkout.transaction_id && checkout.environment === keys?.env,
-    reconciliationRequired: checkout?.state === "creating" || checkout?.state === "uncertain",
+    reconciliationRequired: checkout?.state === "creating" || checkout?.state === "uncertain" ||
+      (checkout?.state === "open" && !openCheckoutUrl(checkout)),
   };
 }
 
 function existingCheckout(row: SubscriptionCheckout, planId: string, amount: number): { url: string } {
   if (row.state === "bound") throw new SubscriptionError(409, "Manage your existing subscription before starting another.", "subscription_exists");
-  if (row.state !== "open" || !row.checkout_url) throw new SubscriptionError(409, "This payment request needs reconciliation. Contact support before trying again.", "reconciliation_required");
-  if (row.plan_id !== planId || row.amount_minor !== amount || row.environment !== paddleKeys()?.env)
+  const url = openCheckoutUrl(row);
+  if (!url) throw new SubscriptionError(409, "This payment request needs reconciliation. Contact support before trying again.", "reconciliation_required");
+  if (row.plan_id !== planId || row.amount_minor !== amount)
     throw new SubscriptionError(409, "A subscription checkout is already pending. Reopen that plan or contact support.", "checkout_pending");
-  return { url: row.checkout_url };
+  return { url };
 }
 
-export async function startSubscriptionCheckout(user: UserRecord, input: Record<string, unknown>): Promise<{ url: string }> {
+function requireCheckoutAccess(user: UserRecord) {
   if (isOperator(user.id)) throw new SubscriptionError(409, "Your operator account has no subscription to buy.", "operator");
   if (subscriptionOperatorHeld(user.id)) throw new SubscriptionError(403, "Contact support to lift this account suspension before subscribing.", "operator_hold");
   const keys = paddleKeys();
   if (!subscriptionsOn() || !keys) throw new SubscriptionError(503, "Online subscriptions are not available on this server.", "payments_off");
+  return keys;
+}
+
+export async function startSubscriptionCheckout(user: UserRecord, input: Record<string, unknown>): Promise<{ url: string }> {
+  const keys = requireCheckoutAccess(user);
   const plan = plans.offered().find(p => p.id === input.planId && p.kind !== "free" && p.priceEur > 0);
   if (!plan) throw new SubscriptionError(400, "Choose an available paid plan.", "plan_unavailable");
   const amount = Math.round(plan.priceEur * 100);
@@ -100,17 +123,17 @@ export async function startSubscriptionCheckout(user: UserRecord, input: Record<
       custom_data: { sklubot_kind: "subscription", sklubot_checkout: id, sklubot_user: user.id, sklubot_plan: plan.id },
       checkout: { url: `${config.publicUrl}/paiement` },
     });
-    const url = URL.canParse(txn.checkout!.url!) ? new URL(txn.checkout!.url!) : null;
-    const expected = new URL(`${config.publicUrl}/paiement`);
-    if (!url || url.origin !== expected.origin || url.pathname !== expected.pathname || url.username || url.password ||
-        url.hash || url.searchParams.getAll("_ptxn").length !== 1 || url.searchParams.get("_ptxn") !== txn.id)
-      throw new PaddleError(502, "Invalid subscription checkout URL.");
+    const url = checkoutUrl(txn.checkout?.url ?? null, txn.id);
+    if (!url) throw new PaddleError(502, "Invalid subscription checkout URL.");
     q.run("UPDATE paddle_subscription_checkouts SET transaction_id=?, checkout_url=?, state='open', updated_at=? WHERE id=? AND state='creating'",
-      txn.id, url.href, now(), id);
-    // A verified webhook may have reconciled the request while the API was returning.
+      txn.id, url, now(), id);
+    // A verified webhook may have bound or closed this request, and the customer
+    // may even have opened a replacement while the provider response was in flight.
     const after = pending(user.id);
-    if (after?.state === "bound") throw new SubscriptionError(409, "Manage your existing subscription before starting another.", "subscription_exists");
-    return { url: url.href };
+    if (!after || after.id !== id || after.transaction_id !== txn.id)
+      throw new SubscriptionError(409, "This payment request needs reconciliation. Contact support before trying again.", "reconciliation_required");
+    requireCheckoutAccess(user);
+    return existingCheckout(after, plan.id, amount);
   } catch (error) {
     q.run("UPDATE paddle_subscription_checkouts SET state='uncertain', updated_at=? WHERE id=? AND state='creating'", now(), id);
     if (error instanceof SubscriptionError) throw error;

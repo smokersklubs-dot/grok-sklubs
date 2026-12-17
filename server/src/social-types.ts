@@ -12,7 +12,7 @@
 export const NETWORK_IDS = [
   "facebook", "instagram", "instagram_login", "threads", "linkedin", "linkedin_page", "x", "tiktok", "youtube",
   "pinterest", "reddit", "bluesky", "mastodon", "telegram", "discord", "google_business", "wordpress", "medium",
-  "devto", "nostr", "postiz", "sandbox",
+  "devto", "nostr", "sandbox",
 ] as const;
 export type NetworkId = (typeof NETWORK_IDS)[number];
 export const isNetworkId = (v: unknown): v is NetworkId => typeof v === "string" && (NETWORK_IDS as readonly string[]).includes(v);

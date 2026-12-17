@@ -33,24 +33,28 @@ window.sklubot.onChange(function(n){
 });
 </script></body></html>`;
 
-test("ART-13: a shared change reaches the open app as a notice; the reload still waits for approval", {
-  skip: mustRun("browser", !available && "Chromium not installed"),
-}, async () => {
-  const bundle = await build({ bundle: true, write: false, tsconfigRaw: {}, jsx: "automatic", format: "iife",
+function frameBundle(guest: boolean) {
+  return build({ bundle: true, write: false, tsconfigRaw: {}, jsx: "automatic", format: "iife",
     stdin: { resolveDir: dir, loader: "tsx", contents: `
       import {createRoot} from "react-dom/client";
       import {ArtifactFrame} from "./components/ArtifactFrame";
       import {handleArtifactDataEvent} from "./lib/artifactLive";
       window.serverEvent=handleArtifactDataEvent;
       createRoot(document.getElementById("root")).render(
-        <ArtifactFrame token="test" botId="b" guest title="Preview" src="/p/test/v/3/exp.mac/" style={{width:"100%",height:300}}/>);` },
+        <ArtifactFrame token="test" botId="b" guest={${guest}} title="Preview" src="/p/test/v/3/exp.mac/" style={{width:"100%",height:300}}/>);` },
     plugins: [{ name: "account-fixture", setup(ctx) {
       ctx.onResolve({ filter: /^(\.\.\/store|\.\.?\/i18n)$/ }, a => ({ path: a.path, namespace: "fixture" }));
       ctx.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.path.includes("i18n")
         ? 'export const t=k=>k; export const useLocale=()=>"en"; export const intlLocale=()=>"en"'
-        : `const state={user:{id:"guest"},locale:"en",threads:{b:{rows:[]}},addRows(){}};
+        : `const state={user:{id:"${guest ? "guest" : "owner"}"},locale:"en",threads:{b:{rows:[]}},addRows(){}};
            export const useStore=Object.assign(fn=>fn(state),{getState:()=>state});` }));
     } }] });
+}
+
+test("ART-13: a shared change reaches the open app as a notice; the reload still waits for approval", {
+  skip: mustRun("browser", !available && "Chromium not installed"),
+}, async () => {
+  const bundle = await frameBundle(true);
   const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-gpu"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -89,5 +93,66 @@ test("ART-13: a shared change reaches the open app as a notice; the reload still
     await frame.getByText('data {"rdv":"fictif"}').waitFor();
     assert.deepEqual(calls, ["GET /api/pages/test/data/shared?version=3"]);
     assert.deepEqual(failures, []);
+  } finally { await browser.close(); }
+});
+
+test("ART-13: a lost create acknowledgement never produces a second record or overwrites the original", {
+  skip: mustRun("browser", !available && "Chromium not installed"),
+}, async () => {
+  const bundle = await frameBundle(false);
+  const app = `<!doctype html><body><button id="save">Create</button><p id="status"></p><script>
+    document.querySelector("#save").onclick = async function(){
+      const entries = window.sklubot.records("quotes");
+      const first = await entries.create({ total: 14 });
+      const second = await entries.update(first.id, { total: 99 }, first.revision);
+      document.querySelector("#status").textContent = [first.id, first.queued, second.queued].join(" ");
+    };
+  </script></body>`;
+  const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-gpu"] });
+  try {
+    for (const width of [390, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 844 } });
+      page.setDefaultTimeout(7000);
+      const failures: string[] = [];
+      const requests: { method: string; path: string; id?: string; account: string }[] = [];
+      let reconnect = false;
+      page.on("pageerror", (e: Error) => failures.push(e.message));
+      await page.route("**/*", async (route: any) => {
+        const req = route.request(), url = new URL(req.url());
+        if (url.origin !== "http://localhost:3001") return route.abort();
+        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: '<div id="root"></div><script src="/app.js"></script>' });
+        if (url.pathname === "/app.js") return route.fulfill({ contentType: "application/javascript", body: bundle.outputFiles[0].text });
+        if (url.pathname === "/p/test/v/3/exp.mac/") return route.fulfill({ contentType: "text/html",
+          headers: { "Content-Security-Policy": "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'" },
+          body: withArtifactSDK(app, url.searchParams.get("atelier") ?? undefined) });
+        requests.push({ method: req.method(), path: url.pathname + url.search, id: req.postDataJSON()?.id, account: req.headers()["x-sklubot-account"] });
+        if (!reconnect) return route.abort("connectionreset");
+        // The first POST was committed, but its response never arrived. A repeat with the same id conflicts.
+        return route.fulfill({ status: req.postDataJSON()?.id === requests[0].id ? 409 : 200, json: {} });
+      });
+      await page.goto("http://localhost:3001/");
+      const frame = page.frameLocator("iframe");
+      await frame.locator("#save").click();
+      const approve = page.getByRole("button", { name: "Save these data", exact: true });
+      await approve.waitFor();
+      assert.equal(requests.length, 0);
+      await approve.click();
+      await page.getByText(/^Offline: changes waiting.*\(1\)$/).waitFor();
+      assert.equal(requests.length, 1);
+      const id = requests[0].id!;
+      assert.match(id, /^[A-Za-z0-9_-]{20}$/);
+      await approve.click();
+      await frame.getByText(id + " true true", { exact: true }).waitFor();
+      await page.getByText(/^Offline: changes waiting.*\(2\)$/).waitFor();
+      reconnect = true;
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.getByText(/^Changes not sent:.*\(2\)$/).waitFor();
+      const path = "/api/pages/test/records/personal/quotes";
+      const post = { method: "POST", path: path + "?version=3", id, account: "owner" };
+      assert.deepEqual(requests, [post, { method: "PUT", path: path + "/" + id + "?version=3", id: undefined, account: "owner" }, post]);
+      assert.equal(await page.getByText(/^Offline: changes waiting/).count(), 0);
+      assert.deepEqual(failures, []);
+      await page.close();
+    }
   } finally { await browser.close(); }
 });

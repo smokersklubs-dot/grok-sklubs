@@ -24,6 +24,7 @@ const { users, bots } = await import("../src/store.js");
 const hosted = await import("../src/hosted.js");
 const { machineOf, machineMembers, computerRunArgs } = await import("../src/linux.js");
 const fc = await import("../src/freecomputers.js");
+const { pricingPage } = await import("../src/hostedpages.js");
 fc.freeTiming.waitMs = 300;
 fc.freeTiming.stepMs = 20;
 
@@ -93,4 +94,29 @@ test("FREE_COMPUTERS_MAX=0: no computer at all on the free plan; FREE_PLAN_COMPU
   // A customer moved to a paid plan gets their own computer back at once.
   hosted.subscriptions.update(freeUser.id, { planId: "included" });
   assert.equal(machineOf(fBot.id), fBot.id);
+});
+
+test("public pricing and the landing API agree on whether a free plan has a computer", async () => {
+  const free = hosted.plans.get("free")!;
+  const settings = hosted.hostedSettings.get();
+  try {
+    for (const [mode, fr, en] of [
+      ["none", "Sans ordinateur", "No computer"],
+      ["pool", "Ordinateur prêté", "A computer lent"],
+      ["personal", "1 ordinateur allumé", "1 computer awake"],
+    ] as const) {
+      process.env.FREE_COMPUTERS_MAX = mode === "pool" ? "2" : "0";
+      process.env.FREE_PLAN_COMPUTER = mode === "personal" ? "personal" : "";
+      assert.equal((await (await api.request("/public/landing")).json()).hosted.freeComputers, mode);
+      for (const loc of ["fr", "en"] as const) {
+        const page = pricingPage(loc, [free], settings);
+        assert.ok(page.includes(loc === "fr" ? fr : en));
+        assert.ok(page.includes('href="/?plan=free"'));
+        if (mode !== "personal") assert.doesNotMatch(page, /1 ordinateur allumé|1 computer awake/);
+      }
+    }
+  } finally {
+    delete process.env.FREE_COMPUTERS_MAX;
+    delete process.env.FREE_PLAN_COMPUTER;
+  }
 });

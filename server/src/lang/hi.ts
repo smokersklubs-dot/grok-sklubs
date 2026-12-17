@@ -1071,6 +1071,8 @@ export const hi: Record<string, string> = {
   "Each filter needs the value its field must equal (300 characters at most).": "हर फ़िल्टर को वह वैल्यू चाहिए जिसके बराबर उसका फ़ील्ड होना चाहिए (ज़्यादा से ज़्यादा 300 कैरेक्टर)।",
   "Cancel or reconcile the online subscription before changing its billing manually.": "बिलिंग हाथ से बदलने से पहले ऑनलाइन सब्सक्रिप्शन रद्द करें या उसका मिलान करें।",
   "Lift the operator suspension before changing billing manually.": "बिलिंग हाथ से बदलने से पहले ऑपरेटर का निलंबन हटाएँ।",
+  "No computer (web tools)": "कोई कंप्यूटर नहीं (वेब टूल)",
+  "A computer lent for each task": "हर टास्क के लिए दिया गया एक कंप्यूटर",
   "Bots shared with your team": "आपकी टीम के साथ साझा बॉट",
   "Your bots join your video meetings": "आपके बॉट आपकी वीडियो मीटिंग में शामिल होते हैं",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "आपके प्लान में टीम के साथ बॉट साझा करना शामिल नहीं है। प्लान बदलें (प्लान: /pricing), या इस सर्वर के मालिक से इसे चालू करने को कहें।",
