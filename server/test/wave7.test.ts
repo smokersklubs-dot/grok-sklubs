@@ -589,7 +589,7 @@ test("project import: preview shows names and guessed hosts, never values; the u
 });
 
 // ── A8: temporary public links ──────────────────────────────────────────────
-test("temporary public link: signed, expiring, one media file, HEAD for checks, revocable, audited, asks after outside content", async () => {
+test("temporary public link: signed, expiring, one media file, HEAD for checks, revocable, audited, asks after outside content", { skip: process.platform === "win32" ? "Windows host: symbolic links need Developer Mode" : false }, async () => {
   const b = await fresh("Vidéaste");
   const att = storeBytes(b.id, "images", "ref.png", Buffer.from("\x89PNG fake image bytes"));
   await say(b, `call file_public_link {"path":"${att.path}","minutes":30}`);

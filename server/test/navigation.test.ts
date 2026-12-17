@@ -49,7 +49,7 @@ test("CPU uses separate web_fetch calls only for explicit owner requests",()=>{
  for(const attrs of [{channel:"telegram"},{api:{}},{member:{}},{attachments:[{}]},{goal:"goal"},{continuation:"restart"},{continuation:"quota"},{voice:true},{skill:{}}])
    assert.deepEqual(cpuPageBatch({...ask,...attrs} as any),[]);
 });
-test("delivery checks use only the bot's own files folder and distinguish missing files from valid ones",async()=>{
+test("delivery checks use only the bot's own files folder and distinguish missing files from valid ones",{ skip: process.platform === "win32" ? "Windows host: symbolic links need Developer Mode" : false }, async()=>{
  const { missingDeliveries, deliveryProofs }=await import("../src/agent/receipt.js");
  const { saveFile, workspaceOf }=await import("../src/computer.js");
  const user=users.create("files@example.invalid","Files","disabled","fr");
