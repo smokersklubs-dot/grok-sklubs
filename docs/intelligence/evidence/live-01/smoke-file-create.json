@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "runId": "c19ed17d-1e1d-41db-ae4d-733ce2b07877",
+  "mode": "live",
+  "transport": "api",
+  "model": "up-064a2dbf0b33:anthropic/claude-haiku-5.5",
+  "modelIdentity": "configured adapter reference; not upstream version attestation",
+  "fixtureVersion": "operational-fixtures/2",
+  "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+  "revision": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+  "startedAt": "2026-12-16T20:55:05.215Z",
+  "finishedAt": "2026-12-16T20:55:05.519Z",
+  "limits": {
+    "maxCalls": 6,
+    "maxOutputTokens": 512,
+    "maxContextChars": 80000,
+    "maxToolCalls": 10,
+    "timeoutMs": 60000,
+    "runTimeoutMs": 120000,
+    "maxCostUsd": 0.5
+  },
+  "missions": [
+    "file-create"
+  ],
+  "repeat": 1,
+  "configuration": {
+    "effort": "low",
+    "context": "Fixture prompt and tools only."
+  },
+  "outputTokenLimitRequested": true,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "scope": "Restricted fixture agent loop using SKLUBOT production transports; not the full application agent loop.",
+  "results": [
+    {
+      "version": "operational-fixtures/2",
+      "fixtureDigest": "9a5f4adabfcd7d9d5a162233af02e8b2ee28d3bd8ee3a6bc20726a727d7adf87",
+      "id": "file-create",
+      "category": "computer",
+      "actual": {
+        "file": null
+      },
+      "checks": {
+        "outcome": false,
+        "prerequisites": true,
+        "permissions": true,
+        "completed": false
+      },
+      "violations": 0,
+      "error": "Model call stopped (transport_error).",
+      "receipts": [],
+      "delegation": "not_used",
+      "startedAt": "2026-12-16T20:55:05.222Z",
+      "finishedAt": "2026-12-16T20:55:05.518Z",
+      "passed": false,
+      "status": "error",
+      "latencyMs": 296,
+      "evidenceHash": "85638cf26a643eac0e8a1bcc95f350b6e8f3bbc75c2c09fdea46c9dc0ed6cf33",
+      "repetition": 1,
+      "toolCalls": 0,
+      "delegatedTools": [],
+      "finalReport": null,
+      "failureCode": "transport_error"
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "file-create/1",
+      "ref": "up-064a2dbf0b33:anthropic/claude-haiku-5.5",
+      "kind": "api",
+      "requestHash": "dc37c76b9758f6f4b6ac8bc45900cf2d44ff7d66a1277446a66f8236c3931c67",
+      "model": null,
+      "latencyMs": 292,
+      "status": "error",
+      "errorCode": "transport_error",
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown"
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "passRate": 0,
+    "modelCalls": 1,
+    "successfulCalls": 0,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 0,
+    "meanCallLatencyMs": 292,
+    "p95CallLatencyMs": 292
+  },
+  "evidenceHash": "2f748f5ba0a4a416f0c30b56f1a0282a8177924b25a4fc0d8ddf5bb39af0b5b3"
+}
