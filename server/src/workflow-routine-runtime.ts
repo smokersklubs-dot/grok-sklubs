@@ -43,7 +43,7 @@ export async function runDataRoutine(r:RoutineRecord,bot:BotRecord,target:string
  }
  const run=await runWorkflow(p.item.draft,bot.userId,{source:o.source??(r.trigger==="webhook"?"webhook":"schedule"),input:o.payload,revision:p.item.revision,routineRunId:o.runId});
  if(run.status==="error")throw Error("Workflow run "+run.id+" failed: "+run.error);
- if(run.status==="awaiting_approval")return "Workflow run "+run.id+" is waiting for your approval of an external write; nothing was written yet; revision "+target;
+ if(run.status==="awaiting_approval")return "Workflow run "+run.id+" is waiting for your answer (an external write to approve or a human validation step); nothing after it ran yet; revision "+target;
  return "Workflow run "+run.id+" completed: "+run.steps.filter(s=>s.status==="ok").length+" blocks; revision "+target;
 }
 
