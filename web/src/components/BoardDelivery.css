@@ -2,7 +2,7 @@
 .wb-pr { display: flex; flex-direction: column; gap: 6px; padding: 7px 8px; border: 1px solid var(--border); border-radius: var(--r-sm, 6px); background: var(--surface-2, transparent); min-width: 0; }
 .wb-pr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .wb-pr-repo { font-size: 12.5px; overflow-wrap: anywhere; }
-.wb-pr-chip { margin-left: 6px; }
+.wb-pr-chip { margin-inline-start: 6px; }
 .wb-pr-ask { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-sm, 6px); background: var(--warn-soft); color: var(--text); }
 /* Kanban columns can be narrow (about 190 px at 1440): each fact on its own lines, never a squeezed second column. */
 .wb-pr-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; font-size: 12.5px; }

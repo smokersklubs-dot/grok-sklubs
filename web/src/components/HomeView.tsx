@@ -1,143 +1,215 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errText } from "../api";
-import { intlLocale, tn, useT, type Key } from "../i18n";
+import { tn, useT } from "../i18n";
 import { useStore } from "../store";
-import { useAnnouncements } from "../lib/announcements";
-import { buildHome, HOME_WORK_SHOWN, homeWork, openMissionCount, type HomeIncident } from "../lib/home";
+import { buildHome, HOME_WORK_SHOWN, homeWork } from "../lib/home";
 import { useCreationList, useMissionList } from "../lib/useWorkData";
+import { MissionCard } from "./MissionsView";
+import { useCapabilities } from "../lib/capabilities";
+import { money, relTime } from "../lib/format";
 import { openCreation, openMission, openSource } from "../lib/workRoute";
-import { relTime } from "../lib/format";
+import { NewMissionModal } from "./MissionFromMessage";
 import { kpiTrend, useKpiHistory } from "../lib/kpiHistory";
+import { useAnnouncements } from "../lib/announcements";
+import type { NativeView } from "../lib/nativeDestinations";
 import type { TodayLink } from "../types";
 import { useCommand } from "./CommandView";
-import { NeedRow, openLink } from "./TodayView";
-import { NewMissionModal } from "./MissionFromMessage";
-import { BotAvatar } from "./Avatar";
+import { openLink } from "./TodayView";
+import { CapabilityRow, StatusChip } from "./Capability";
 import { Icon, type IconName } from "./Icon";
-import { ErrorNote, IconButton, useTick } from "./ui";
-import type { NativeView } from "../lib/nativeDestinations";
-import "./HomeView.css";
+import { Empty, ErrorNote, IconButton, Loading, useTick } from "./ui";
+import { openDestination } from "./DestinationNav";
+import { XCard, XDate, XHeader, XPage, XPill } from "./XField";
+import "./HomeView.css"; // the Accueil tab row (HomeTabs), also above Décisions
+import { ActivityList, capacityPct, CapacityBlock, DecisionRow, HomeStats, IncidentLine, QuickActions, TeamRow, type QuickAction } from "./HomeXField";
 
-/** FIN03 owner overview, using Claude's original home projection. The older day and command screens remain reachable.
- * Reads the day report, the command view, the open missions and the latest créations (useWorkData); on opening, the
- * only write is the indicator history (useKpiHistory → POST /kpi-history). No sample values are used here.
- * Quick actions go where they say: a real mission (the same NewMissionModal as Missions), Connaissances, Design Studio.
+/**
+ * Accueil, « Synthèse » (docs/experience/MISE-EN-OEUVRE.md, drawn after the owner's mockup: docs/experience/XFIELD-PAGES.md):
+ * the four counts first (missions, decisions, incidents, agents in operation), then what waits for the person — the
+ * decisions, each opening its exact message, and the incidents — and what the agents finished lately; beside them the
+ * team's live mascots, its capacity and the quick actions; then the missions in progress and the recent créations.
+ * Costs and computers are a detail at the bottom. Data: GET /api/today and GET /api/command (lib/home.ts), the open
+ * missions and the latest créations; on opening, the only write is the indicator history
+ * (useKpiHistory → POST /kpi-history). Nothing is shown that the server did not say.
  */
+const MISSION_ICON: Record<string, IconName> = { goal: "target", bgTask: "bolt", task: "tasks", job: "terminal" };
+const TEAM_SHOWN = 8;
+const DECISIONS_SHOWN = 4;
+
 export function HomeView() {
   const t = useT();
-  const report = useStore(s => s.today);
-  const online = useStore(s => s.online);
-  const bots = useStore(s => s.bots);
-  const name = useStore(s => s.user?.name ?? "");
-  const sentinel = useStore(s => s.sentinel);
-  const { loadToday, setView, openModal, setMobileNav } = useStore.getState();
+  const report = useStore((s) => s.today);
+  const online = useStore((s) => s.online);
+  const sentinel = useStore((s) => s.sentinel);
+  const { loadToday, setView } = useStore.getState();
   const { view, error: commandError, load: loadCommand } = useCommand();
-  const [todayError, setTodayError] = useState<string|null>(null);
-  const [creatingMission, setCreatingMission] = useState(false);
+  const [todayError, setTodayError] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const caps = useCapabilities();
   const now = useTick(30_000);
-  const loadDay = () => loadToday().then(() => setTodayError(null), (e: unknown) => setTodayError(errText(e)));
+  const [creatingMission, setCreatingMission] = useState(false);
+
+  const loadDay = () => loadToday().then(() => { setTodayError(null); setLoadedAt(Date.now()); }, (e: unknown) => setTodayError(errText(e)));
   useEffect(() => {
     void loadDay();
-    const refresh = () => { if (document.visibilityState === "visible") void loadDay(); };
-    const timer = window.setInterval(refresh, 60_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [loadToday]);
+    const again = () => { if (document.visibilityState === "visible") void loadDay(); };
+    const timer = window.setInterval(again, 60_000);
+    document.addEventListener("visibilitychange", again);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", again); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const model = useMemo(() => buildHome(report, view?.cards ?? null), [report, view]);
   const openMissions = useMissionList({ open: true });
   const recent = useCreationList({ limit: HOME_WORK_SHOWN });
   const work = useMemo(() => homeWork(openMissions.data, recent.data), [openMissions.data, recent.data]);
+  // The models are the one thing without which nothing works: « à configurer » is an incident of the page.
+  const models = caps.byId("models");
+  const setup = models && models.state !== "available" && caps.ready ? [models] : [];
+  const loading = !report && !view && !todayError && !commandError;
+  const waiting = model.decisions.length;
+  const troubles = model.incidents.length + setup.length;
+  const calm = !loading && !waiting && !troubles && !todayError;
+  const retry = () => { void loadDay(); void loadCommand(); openMissions.reload(); recent.reload(); };
+  const computersOn = (view?.cards ?? []).filter((c) => c.computer?.power === "on").length;
+
+  const userName = useStore((s) => s.user?.name ?? "");
+  const hello = t("xf.hello", { name: "\u0000" }).split("\u0000");
+  const lead = loading ? t("home.lead.loading") : userName ? <>{hello[0]}<strong>{userName}</strong>{hello[1]}</> : t("xf.helloAnon");
+  const status = calm ? t("home.lead.calm") : [waiting ? tn("home.lead.decisions", waiting) : "", troubles ? tn("home.lead.incidents", troubles) : ""].filter(Boolean).join(" · ");
+  // What is known: the day (GET /api/today), the team (GET /api/command), the missions list. Unknown counts show « — ».
   const knownDay = online && !!report && !todayError;
   const knownTeam = online && !!view && !commandError;
-  const total = model.team.length;
-  const working = model.team.filter(c => c.state === "working").length;
-  const paused = model.team.filter(c => c.state === "paused").length;
-  const idle = model.team.filter(c => c.state === "idle").length;
-  const other = total - working - paused - idle;
-  // « Missions actives » counts the same missions as the Missions screen; the team's board tasks only while that list is unknown.
-  const listed = openMissionCount(openMissions.data);
-  const missionCount = listed ?? model.team.reduce((n, c) => n + c.missions, 0);
-  const capacity = knownTeam && total > 0 ? Math.round(100 * working / total) : null;
-  const dateTitle = report ? new Intl.DateTimeFormat(intlLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: report.timezone }).format(new Date(report.start + 3600000)) : "—";
-  // The day's numbers go to the indicator history (lib/kpiHistory.ts); « +1 » beside « Missions actives » as in the mockup.
-  const history = useKpiHistory("home", { active: listed!==null||knownTeam ? missionCount : null, decisions: knownDay ? model.decisions.length : null, incidents: knownDay&&knownTeam ? model.incidents.length : null, working: knownTeam ? working : null });
-  const activeTrend = kpiTrend(history.active) || null;
-  const retry = () => { void loadDay(); void loadCommand(); };
-  const display = (known: boolean, n: number|string) => known ? String(n) : "—";
-  const empty = (known: boolean) => <p className="final-home-empty">{t(known ? "finalHome.noItems" : "finalHome.unknown")}</p>;
-  const quick: { icon:IconName; label:string; run:()=>void }[] = [
+  const openCount = work.missions ? work.missions.length : knownTeam ? model.missions.length : null;
+  // The day's numbers go to the indicator history (lib/kpiHistory.ts): the « +n » and the sparkline beside « Missions actives ».
+  const history = useKpiHistory("home", { active: openCount, decisions: knownDay ? waiting : null, incidents: knownDay && knownTeam ? troubles : null, working: knownTeam ? model.team.filter((c) => c.state === "working").length : null });
+  const trend = kpiTrend(history.active) || null;
+  const spark = (history.active ?? []).filter((v): v is number => v !== null);
+
+  // Quick actions go where they say: a real mission (the same NewMissionModal as Missions), Connaissances, Design Studio.
+  const quick: QuickAction[] = [
     {icon:"plus",label:t("finalHome.newMission"),run:()=>setCreatingMission(true)},
-    {icon:"users",label:t("finalHome.createAgent"),run:()=>openModal({kind:"createBot"})},
+    {icon:"users",label:t("finalHome.createAgent"),run:()=>useStore.getState().openModal({kind:"createBot"})},
     {icon:"layers",label:t("finalHome.addKnowledge"),run:()=>openSource(null)},
     {icon:"edit",label:t("finalHome.openDesignStudio"),run:()=>setView("design")},
   ];
-  return <section className="main final-home" aria-labelledby="final-home-title">
-    <div className="final-home-scroll">
-      <header className="final-home-header">
-        <HomeTabs current="home" />
-        <div className="final-home-heading">
-          <div><h1 id="final-home-title">{t("finalHome.title")} <span>{t("finalHome.summary")}</span></h1><p>{name && t("finalHome.greeting",{name})} {t("finalHome.lead")}</p></div>
-          <div className="final-home-date"><button className="btn btn-small" type="button" onClick={()=>setView("today")} aria-label={t("finalHome.day")}><Icon name="calendar" size={15}/>{dateTitle}<Icon name="chevronDown" size={14}/></button><IconButton icon="refresh" label={t("finalHome.refresh")} onClick={retry}/></div>
-        </div>
-      </header>
-      {(todayError || commandError) && <ErrorNote>{todayError ?? commandError}</ErrorNote>}
-      {!online && <p role="status" className="final-home-empty">{t("finalHome.unknown")}</p>}
-      <div className="final-home-kpis">
-        <Kpi icon="bolt" tone="violet" label={t("finalHome.active")} value={display(listed!==null||knownTeam,missionCount)} pill={activeTrend?{tone:activeTrend>0?"ok":"neutral",icon:activeTrend>0?"arrowUp":"arrowDown",text:(activeTrend>0?"+":"−")+Math.abs(activeTrend)}:undefined} run={()=>setView("tasks")}/>
-        <Kpi icon="layers" tone="warn" label={t("finalHome.needed")} value={display(knownDay,model.decisions.length)} pill={knownDay&&model.decisions.length?{tone:"warn",icon:"hand",text:t("finalHome.kpiRequired")}:undefined} run={()=>setView("inbox")}/>
-        <Kpi icon="alert" tone="ok" label={t("finalHome.incidents")} value={display(knownDay&&knownTeam,model.incidents.length)} pill={knownDay&&knownTeam&&model.incidents.length?{tone:"danger",icon:"alert",text:t("finalHome.kpiToHandle")}:undefined} run={()=>sentinel?setView("surveillance"):setView("today")}/>
-        <Kpi icon="users" tone="violet" label={t("finalHome.operating")} value={display(knownTeam,working+" / "+total)} pill={knownTeam&&total&&!model.team.some(c=>c.state==="error")?{tone:"ok",icon:"check",text:t("finalHome.kpiOperational")}:undefined} run={()=>setView("command")}/>
+
+  return (
+    <XPage className="home-view" labelledBy="home-title">
+      <div className="xf-home-tabs"><HomeTabs current="home" menu={false} /></div>
+      <XHeader titleId="home-title" title={t("home.title")} badge={t("dest.tab.home")} lead={lead}
+        aside={<XDate />} actions={<IconButton icon="refresh" label={t("home.refresh")} onClick={retry} />} />
+      <div className="dest-body">
+        <p className="sr-only" role="status">{loading ? "" : status}</p>
+        {!online && (
+          <p className="home-offline" role="status"><Icon name="alert" size={16} /><span>{loadedAt ? t("home.offlineSince", { time: relTime(loadedAt, now) }) : t("home.offline")}</span></p>
+        )}
+        {(todayError || commandError) && (
+          <div className="home-error">
+            <ErrorNote>{todayError ?? commandError}</ErrorNote>
+            <button type="button" className="btn btn-small" onClick={retry}>{t("cap.action.retry")}</button>
+          </div>
+        )}
+        {loading && <Loading label={t("home.loading")} />}
+
+        {!loading && <HomeStats missions={openCount} trend={trend} spark={spark.length > 1 ? spark : undefined} decisions={knownDay ? waiting : null} incidents={knownDay && knownTeam ? troubles : null} team={knownTeam ? view?.cards ?? null : null}
+          onMissions={() => openDestination("missions")} onDecisions={() => setView("inbox")} onIncidents={() => setView(sentinel ? "surveillance" : "today")} onTeam={() => setView("command")} />}
+
+        {!loading && (
+          <div className="xf-grid-2 home-grid">
+            <div className="xf-col">
+              {/* 1. Decisions: each opens its exact message (seq, thread) — never only the bot. */}
+              <XCard id="decisions" icon="hand" title={t("home.decisions")} count={waiting} index={4} className={waiting ? "is-glow-violet" : "is-quiet"}
+                more={waiting > model.decisions.slice(0, DECISIONS_SHOWN).length ? { label: t("home.allDecisions"), run: () => setView("inbox") } : undefined}>
+                {waiting ? (
+                  <ul className="xf-rows">{model.decisions.slice(0, DECISIONS_SHOWN).map((n, i) => <DecisionRow key={`${n.kind}:${n.botId}:${n.at}:${i}`} need={n} now={now} />)}</ul>
+                ) : <p className="home-calm"><StatusChip tone="ok" icon="check">{t("home.noDecision")}</StatusChip></p>}
+              </XCard>
+              {/* 2. Incidents: what broke or stops the work, and what must be set up first. */}
+              {troubles > 0 && (
+                <XCard id="incidents" icon="alert" tone="rose" title={t("home.incidents")} count={troubles} index={5} className="is-glow-rose is-danger">
+                  {setup.length > 0 && <ul className="cap-list">{setup.map((c) => <CapabilityRow key={c.id} cap={c} reload={caps.reload} />)}</ul>}
+                  <ul className="xf-rows">{model.incidents.map((i, n) => <IncidentLine key={n} incident={i} now={now} />)}</ul>
+                </XCard>
+              )}
+              {/* 3. « Activité récente »: the créations changed last, else the day's results; « Tout voir » goes where the rows come from. */}
+              {(!!work.results?.length || (knownDay && model.results.length > 0)) && (
+                <RecentCard title={t("finalHome.recent")} more={!work.results?.length && knownDay && model.results.length ? ()=>setView("today") : ()=>openCreation(null)}>
+                  <ActivityList now={now} items={work.results?.length
+                    ? work.results.map((c) => ({ key: c.id, title: c.title, at: c.updatedAt, run: () => openCreation(c.id) }))
+                    : model.results.map((r, i) => ({ key: `${r.botId}:${r.at}:${i}`, title: r.title, who: r.botName, at: r.at, run: r.link ? () => openLink(r.link) : null }))} />
+                </RecentCard>
+              )}
+            </div>
+            <div className="xf-col">
+              {/* 4. The team at a glance: the live mascots. */}
+              <XCard id="team" icon="users" title={t("xf.home.team")} index={7}
+                extra={model.team.length ? <XPill tone="neutral">{tn("xf.agents", model.team.length)}</XPill> : undefined}>
+                {model.team.length ? <TeamRow team={model.team.slice(0, TEAM_SHOWN)} now={now} /> : <Empty icon="users" title={t("home.noTeam")}>{t("home.noTeamHint")}</Empty>}
+              </XCard>
+              {model.team.length > 0 && (
+                <XCard id="capacity" icon="layers" title={t("xf.home.capacity")} index={8} extra={<XPill tone="mint">{capacityPct(model.team)} %</XPill>}>
+                  <CapacityBlock team={model.team} />
+                </XCard>
+              )}
+              <QuickActions items={quick} index={9} />
+            </div>
+          </div>
+        )}
+
+        {/* 5. Missions in progress: the real missions (lot B), else lot A's lines from each bot's state. */}
+        {!loading && work.missions && work.missions.length > 0 && (
+          <XCard id="missions" icon="target" title={t("home.missions")} count={work.missions.length} index={10} className="is-quiet"
+            more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
+            <ul className="work-list is-compact">{work.missions.map((m) => <li key={m.id}><MissionCard m={m} now={now} compact /></li>)}</ul>
+          </XCard>
+        )}
+        {!loading && !work.missions && model.missions.length > 0 && (
+          <XCard id="missions" icon="target" title={t("home.missions")} count={model.missions.length} index={10} className="is-quiet"
+            more={{ label: t("home.allMissions"), run: () => openDestination("missions") }}>
+            <ul className="home-rows">
+              {model.missions.map((m) => (
+                <li key={`${m.botId}:${m.since}`}>
+                  <LinkRow link={m.link} icon={MISSION_ICON[m.kind] ?? "bolt"} title={m.title} meta={`${m.botName} · ${t("home.since", { time: relTime(m.since, now) })}${m.count > 1 ? ` · ${tn("home.moreMissions", m.count - 1)}` : ""}`} />
+                </li>
+              ))}
+            </ul>
+          </XCard>
+        )}
+
+        {/* Details, reachable but not on every card: the day's cost and the computers. */}
+        {!loading && (model.cost || view) && (
+          <details className="home-details">
+            <summary><Icon name="chart" size={15} />{t("home.details")}</summary>
+            <dl>
+              {model.cost && <div><dt>{t("home.costToday")}</dt><dd>{money(model.cost.usd + model.cost.estimatedUsd)}{model.cost.estimatedUsd > 0 ? ` (${t("home.estimated")})` : ""} · {tn("home.turns", model.cost.turns)}</dd></div>}
+              {view && <div><dt>{t("home.computers")}</dt><dd>{tn("home.computersOn", computersOn)}</dd></div>}
+            </dl>
+            <div className="row-gap">
+              <button type="button" className="btn btn-small" onClick={() => setView("today")}>{t("home.openDay")}</button>
+              <button type="button" className="btn btn-small btn-ghost" onClick={() => useStore.getState().openAppSettings("usage")}>{t("home.openUsage")}</button>
+            </div>
+          </details>
+        )}
       </div>
-      <div className="final-home-grid">
-        <div className="final-home-column">
-          <Panel icon="hand" title={t("finalHome.needed")} count={knownDay?model.decisions.length:undefined} className="is-decisions">
-            {knownDay && model.decisions.length ? <ul className="today-list">{model.decisions.map((n,i)=><NeedRow key={n.kind+":"+n.at+":"+i} need={n} now={now} hasBot={!n.botId||!!bots[n.botId]}/>)}</ul>:empty(knownDay)}
-          </Panel>
-          <Panel icon="alert" title={t("finalHome.incidents")} count={knownDay&&knownTeam?model.incidents.length:undefined} className="is-incidents">
-            {knownDay && knownTeam && model.incidents.length ? <ul className="today-list">{model.incidents.map((i,n)=><Incident key={n} incident={i} now={now}/>)}</ul>:empty(knownDay&&knownTeam)}
-          </Panel>
-          {/* The open missions are the Missions screen (« Missions actives » opens it): the reference shows no list here. */}
-          {/* « Tout voir » goes where the rows come from: Créations, or the day's report when only its results are shown. */}
-          <Panel icon="chart" title={t("finalHome.recent")} more={!work.results?.length && knownDay && model.results.length ? ()=>setView("today") : ()=>openCreation(null)}>
-            {work.results?.length ? <ul className="final-home-results">{work.results.map((c)=><li key={c.id}><button className="final-home-linkrow" type="button" onClick={()=>openCreation(c.id)}><Icon name="check" size={15}/><span>{c.title}</span><small>{relTime(c.updatedAt,now)}</small><Icon name="chevronRight" size={14}/></button></li>)}</ul>
-            : knownDay && model.results.length ? <ul className="final-home-results">{model.results.map((r,i)=><li key={r.botId+":"+r.at+":"+i}><LinkRow link={r.link} title={r.title} meta={relTime(r.at,now)}/></li>)}</ul>:empty(knownDay)}
-          </Panel>
-        </div>
-        <div className="final-home-column">
-          <Panel icon="users" title={t("finalHome.team")} aside={knownTeam?<span className="final-home-pill">{tn("finalHome.agents",total)}</span>:undefined}>
-            {knownTeam && total ? <div className="final-home-team">{model.team.slice(0,8).map(c=><button key={c.botId} type="button" disabled={!bots[c.botId]||!c.can.chat} onClick={()=>useStore.getState().selectBot(c.botId)} title={t(("command.state."+c.state) as Key)}><BotAvatar bot={{id:c.botId,shape:c.shape,color:c.color,name:c.name,primary:c.primary,character:c.character}} size={44} missionState={c.state} named/><span>{c.name}</span></button>)}</div>:empty(knownTeam)}
-            {knownTeam&&total>8&&<button className="btn btn-small" type="button" onClick={()=>setView("command")}>{t("finalHome.viewAgents")}</button>}
-          </Panel>
-          <Panel icon="layers" title={t("finalHome.capacity")} aside={capacity===null?undefined:<span className="final-home-pill tone-violet final-home-capacity-value">{capacity} %</span>}>
-            {capacity===null?empty(knownTeam):<div title={t("finalHome.capacityHelp")}>
-              <div className="final-home-capacity" aria-label={t("finalHome.capacityHelp")}>
-                {[working,idle,paused,other].map((n,i)=><span key={i} className={"capacity-"+i} style={{width:100*n/total+"%"}}/>)}
-              </div>
-              <div className="final-home-legend">{(["working","idle","paused","waiting","error"] as const).map((state,i)=><span key={state}>{t(("command.state."+state) as Key)} ({i===0?working:i===1?idle:i===2?paused:model.team.filter(c=>c.state===state).length})</span>)}</div>
-            </div>}
-          </Panel>
-          <Panel icon="bolt" title={t("finalHome.quick")}><div className="final-home-actions">{quick.map(q=><button key={q.label} className="btn" type="button" onClick={q.run}><Icon name={q.icon} size={18}/><span>{q.label}</span><Icon name="chevronRight" size={14}/></button>)}</div></Panel>
-        </div>
-      </div>
-    </div>
-    {creatingMission && <NewMissionModal onClose={()=>setCreatingMission(false)} onCreated={(m)=>{ setCreatingMission(false); openMission(m.id); }} />}
-  </section>;
+      {creatingMission && <NewMissionModal onClose={()=>setCreatingMission(false)} onCreated={(m)=>{ setCreatingMission(false); openMission(m.id); }} />}
+    </XPage>
+  );
 }
-function Kpi({icon,tone,label,value,pill,run}:{icon:IconName;tone:string;label:string;value:string;pill?:{tone:string;icon:IconName;text:string};run:()=>void}) {
-  return <button type="button" className={"final-home-kpi tone-"+tone} onClick={run}><span className="final-home-kpi-icon"><Icon name={icon} size={24}/></span><span><span className="final-home-kpi-label">{label}</span><span className="final-home-kpi-value"><strong>{value}</strong>{pill&&<span className={"final-home-pill tone-"+pill.tone}><Icon name={pill.icon} size={12}/>{pill.text}</span>}</span></span></button>;
+
+/** « Activité récente », an X-Field card whose « Tout voir » opens where its rows come from. */
+function RecentCard({ title, more, children }: { title: string; more: () => void; children: ReactNode }) {
+  const t = useT();
+  return <XCard id="activity" icon="chart" title={title} index={6} more={{ label: t("xf.seeAll"), run: more }}>{children}</XCard>;
 }
-function Panel({icon,title,count,aside,more,children,className=""}:{icon:IconName;title:string;count?:number;aside?:ReactNode;more?:()=>void;children:ReactNode;className?:string}) {
-  const t=useT();
-  return <section className={"final-home-panel "+className}><header><Icon name={icon} size={20}/><h2>{title}</h2>{count!==undefined&&<span className="count-badge">{count}</span>}{aside}{more&&<button className="link" type="button" onClick={more}>{t("finalHome.all")}<Icon name="chevronRight" size={14}/></button>}</header>{children}</section>;
-}
-function LinkRow({link,title,meta}:{link:TodayLink|null;title:string;meta:string}) {
-  return <button className="final-home-linkrow" type="button" onClick={()=>openLink(link)} disabled={!link}><Icon name="check" size={15}/><span>{title}</span><small>{meta}</small>{link&&<Icon name="chevronRight" size={14}/>}</button>;
-}
-function Incident({incident:i,now}:{incident:HomeIncident;now:number}) {
-  const t=useT();const bots=useStore(s=>s.bots);
-  if(i.kind==="need")return <NeedRow need={i.need} now={now} hasBot={!i.need.botId||!!bots[i.need.botId]}/>;
-  if(i.kind==="limit")return <li><LinkRow link={null} title={t("finalHome.limit")+" · "+i.engine} meta={new Date(i.until).toLocaleTimeString(intlLocale(),{hour:"2-digit",minute:"2-digit"})}/></li>;
-  return <li><LinkRow link={bots[i.botId]?{kind:"bot",botId:i.botId}:null} title={i.botName} meta={t("command.state.error")}/></li>;
+
+function LinkRow({ link, icon, title, meta }: { link: TodayLink | null; icon: IconName; title: string; meta: string }) {
+  return (
+    <button type="button" className="home-row" onClick={() => openLink(link)} disabled={!link}>
+      <span className="home-row-icon" aria-hidden="true"><Icon name={icon} size={16} /></span>
+      <span className="home-row-text"><span className="home-row-title">{title}</span><span className="home-row-meta">{meta}</span></span>
+      {link && <Icon name="chevronRight" size={16} className="home-row-go" />}
+    </button>
+  );
 }
 
 /** The Accueil tab row (Synthèse, Décisions, Pilotage, Journée…). Also shown above the Décisions page, which is one of

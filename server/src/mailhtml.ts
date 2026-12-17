@@ -10,20 +10,22 @@
  */
 import { byLocale } from "./lang/index.js";
 import type { Locale } from "./shared.js";
+import { textDir } from "./clientshared/locales.js";
 
 export type MailAction = "verify" | "signIn" | "signUp" | "reset" | "confirm";
 
 const BUTTON: Record<MailAction, Record<Locale, string>> = {
-  verify: { fr: "Confirmer mon adresse", en: "Confirm my address", es: "Confirmar mi dirección", de: "Adresse bestätigen", it: "Conferma il mio indirizzo", pt: "Confirmar meu endereço", zh: "确认我的地址" },
-  signIn: { fr: "Me connecter", en: "Sign me in", es: "Iniciar sesión", de: "Anmelden", it: "Accedi", pt: "Entrar", zh: "登录" },
-  signUp: { fr: "Créer mon compte", en: "Create my account", es: "Crear mi cuenta", de: "Konto erstellen", it: "Crea il mio account", pt: "Criar minha conta", zh: "创建我的账号" },
-  reset: { fr: "Choisir un mot de passe", en: "Choose a password", es: "Elegir una contraseña", de: "Passwort wählen", it: "Scegli una password", pt: "Escolher uma senha", zh: "设置密码" },
-  confirm: { fr: "Confirmer l'adresse", en: "Confirm the address", es: "Confirmar la dirección", de: "Adresse bestätigen", it: "Conferma l'indirizzo", pt: "Confirmar o endereço", zh: "确认地址" },
+  verify: { fr: "Confirmer mon adresse", en: "Confirm my address", es: "Confirmar mi dirección", de: "Adresse bestätigen", it: "Conferma il mio indirizzo", pt: "Confirmar meu endereço", zh: "确认我的地址", ja: "アドレスを確認", ar: "تأكيد عنواني", hi: "मेरा पता कन्फ़र्म करें" },
+  signIn: { fr: "Me connecter", en: "Sign me in", es: "Iniciar sesión", de: "Anmelden", it: "Accedi", pt: "Entrar", zh: "登录", ja: "ログイン", ar: "تسجيل الدخول", hi: "लॉग इन करें" },
+  signUp: { fr: "Créer mon compte", en: "Create my account", es: "Crear mi cuenta", de: "Konto erstellen", it: "Crea il mio account", pt: "Criar minha conta", zh: "创建我的账号", ja: "アカウントを作成", ar: "إنشاء حسابي", hi: "मेरा अकाउंट बनाएँ" },
+  reset: { fr: "Choisir un mot de passe", en: "Choose a password", es: "Elegir una contraseña", de: "Passwort wählen", it: "Scegli una password", pt: "Escolher uma senha", zh: "设置密码", ja: "パスワードを設定", ar: "اختيار كلمة مرور", hi: "पासवर्ड चुनें" },
+  confirm: { fr: "Confirmer l'adresse", en: "Confirm the address", es: "Confirmar la dirección", de: "Adresse bestätigen", it: "Conferma l'indirizzo", pt: "Confirmar o endereço", zh: "确认地址", ja: "アドレスを確認", ar: "تأكيد العنوان", hi: "पता कन्फ़र्म करें" },
 };
 const IF_BUTTON: Record<Locale, string> = {
   fr: "Le bouton ne marche pas ? Copie ce lien dans ton navigateur :", en: "Button not working? Paste this link into your browser:",
   es: "¿No funciona el botón? Copia este enlace en tu navegador:", de: "Der Knopf geht nicht? Kopiere diesen Link in deinen Browser:",
   it: "Il pulsante non funziona? Copia questo link nel browser:", pt: "O botão não funciona? Copie este link no navegador:", zh: "按钮无法使用？请把这个链接复制到浏览器：",
+  ja: "ボタンが動かないときは、このリンクをブラウザーに貼り付けてください：", ar: "الزر لا يعمل؟ الصق هذا الرابط في متصفحك:", hi: "बटन काम नहीं कर रहा? यह लिंक अपने ब्राउज़र में पेस्ट करें:",
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -44,7 +46,7 @@ export function mailHtml(text: string, link: string, action: MailAction, locale:
     return `<p style="margin:0 0 14px;font:${sign ? "13px/19px" : "15px/23px"} ${FONT};color:${sign ? "#5b6069" : "#0a0b0d"}">${lines.map(esc).join("<br>")}</p>`;
   }).join("\n");
   return `<!doctype html>
-<html lang="${esc(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Sklubot</title></head>
+<html lang="${esc(locale)}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Sklubot</title></head>
 <body style="margin:0;padding:0;background:#f5f6f7;color-scheme:light dark">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6f7"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:20px;border:1px solid #e0e3e7">

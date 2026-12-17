@@ -103,9 +103,9 @@ test("the sections are separate, the big companion is on the profile only, BotSe
   assert.match(profile, /BotAvatar bot=\{bot\} size=\{96\}/, "the large image on the profile header");
   assert.match(profile, /openBotSettings\(bot\.id\)/, "« Réglages avancés »");
   const card = read("../src/components/TeamCards.tsx");
-  assert.match(card, /<details className="team-card-details"><summary>\{t\("agents\.details"\)\}<\/summary>/, "« Détails » folds today's use and the capabilities, as on the reference (docs/product/pixel-close-references/05-agents.png)");
+  assert.match(card, /<details className="team-card-details">/, "« Détails » folds the consumption and the capabilities, as on the owner's mockup (X-Field)");
   assert.match(card, /openAgent\(c\.botId\)/);
-  assert.match(card, /size=\{compact \? 44 : 64\}/, "a small mark on the cards");
+  assert.match(card, /BotAvatar bot=\{avatar\} size=\{66\} interactive/, "the companion big and alive on the card (X-Field mockup), the profile keeps the largest");
   const sections = read("../src/components/AgentProfileSections.tsx");
   for (const reuse of ["CompanionPicker", "BotVoicePicker", "BrainPicker", "BotFallbacks", "SubscriptionBadge", "BotCapsField", "BotSpendField"]) assert.match(sections, new RegExp(`<${reuse}\\b`), reuse);
   assert.match(sections, /s\.save\(\{ model \}\)/, "Cerveau saves the model alone");
@@ -114,7 +114,7 @@ test("the sections are separate, the big companion is on the profile only, BotSe
 test("every new text exists in the seven dictionaries", () => {
   const keys = [...new Set([...read("../src/components/AgentProfileSections.tsx").matchAll(/"(agentp\.[a-zA-Z.]+)"/g)].map((m) => m[1]))];
   for (const s of PROFILE_SECTIONS) keys.push(`agentp.section.${s}`);
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const k of keys) assert.match(dict, new RegExp(`"${k.replace(/\./g, "\\.")}": "`), `${lang} ${k}`);
   }

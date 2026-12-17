@@ -24,10 +24,30 @@ test("French and English are complete on every surface", () => {
 });
 
 test("every language of the list is checked, and Chinese needs only the _other forms", () => {
-  assert.deepEqual(locales(), ["fr", "en", "es", "de", "it", "pt", "zh"]);
+  assert.deepEqual(locales(), ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]);
   const source = new Map([["a_one", "1 thing"], ["a_other", "{n} things"], ["b", "B"]]);
   assert.deepEqual(requiredKeys(source, "zh"), ["a_other", "b"]);
+  assert.deepEqual(requiredKeys(source, "ja"), ["a_other", "b"]);
   assert.deepEqual(requiredKeys(source, "es"), ["a_one", "a_other", "b"]);
+  assert.deepEqual(requiredKeys(source, "ar"), ["a_one", "a_other", "b"]);
+  assert.deepEqual(requiredKeys(source, "hi"), ["a_one", "a_other", "b"]);
+});
+
+test("Japanese, Arabic and Hindi are complete (no text left to the English fallback)", () => {
+  for (const lang of ["ja", "ar", "hi"]) for (const name of Object.keys(SURFACES)) {
+    const r = checkSurface(name, lang);
+    assert.equal(r.missing.length, 0, `${lang} ${name}: missing ${r.missing.slice(0, 5).join(", ")}`);
+  }
+});
+
+test("Arabic's extra plural forms (_two, _few, _many, _zero) are checked like _other; other languages may not add them", () => {
+  const source = new Map([["n_one", "{n} bot"], ["n_other", "{n} bots for {who}"]]);
+  const ar = compare(source, new Map([["n_one", "{n} بوت"], ["n_other", "{n} بوت لـ {who}"], ["n_two", "بوتان لـ {who}"], ["n_few", "{n} بوتات لـ {who}"], ["n_many", "{n} بوتًا لـ {who}"]]), "ar");
+  assert.deepEqual(ar.problems, [], "the dual may leave out {n}");
+  assert.equal(ar.done, 2, "extra forms are not counted as keys");
+  assert.ok(compare(source, new Map([["n_few", "{n} بوتات"]]), "ar").problems.some((p) => p.includes("n_few: placeholders")), "a lost {who} is caught");
+  assert.ok(compare(source, new Map([["n_two", "two"]]), "es").problems.some((p) => p.includes('es has no "two" plural form')));
+  assert.ok(compare(source, new Map([["n_few", "x"]]), "ja").problems.some((p) => p.includes('ja has no "few" plural form')));
 });
 
 test("the rules catch broken translations (placeholders, links, code, plurals, unknown keys, empty texts)", () => {

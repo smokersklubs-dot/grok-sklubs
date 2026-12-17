@@ -16,7 +16,7 @@ test("legacy links stay valid and unknown routes are rejected",()=>{
   assert.equal(nativeViewFromAddress("social"),"social");
 });
 test("all seven supported languages have distinct labels",()=>{
- for(const locale of ["fr","en","es","de","it","pt","zh"]){const labels=CORE_DESTINATIONS.map(d=>destinationLabel(locale,d.id));assert.equal(new Set(labels).size,7);assert.ok(labels.every(Boolean));}
+ for(const locale of ["fr","en","es","de","it","pt","zh","ja","ar","hi"]){const labels=CORE_DESTINATIONS.map(d=>destinationLabel(locale,d.id));assert.equal(new Set(labels).size,7);assert.ok(labels.every(Boolean));}
  assert.equal(destinationLabel("unknown","home"),"Home");
 });
 

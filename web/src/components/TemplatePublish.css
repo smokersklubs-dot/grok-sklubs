@@ -10,7 +10,7 @@
 .tpl-featured-title .icon { color: var(--accent); }
 .tpl-featured-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 .tpl-feature-card {
-  position: relative; width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 7px; padding: 14px 15px 13px;
+  position: relative; width: 100%; height: 100%; text-align: start; display: flex; flex-direction: column; gap: 7px; padding: 14px 15px 13px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); border-radius: var(--r-lg); color: var(--text); font: inherit; cursor: pointer;
   background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--surface)) 0%, var(--surface) 62%);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
@@ -36,7 +36,7 @@
 .tpl-setup { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
 .tpl-setup-head { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
 .tpl-setup-head .icon { color: var(--info); }
-.tpl-setup-head .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tpl-setup-head .muted { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .tpl-setup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .tpl-setup-list > li { display: flex; align-items: flex-start; gap: 9px; font-size: 13.2px; line-height: 1.45; }
 .tpl-step-num {
@@ -69,7 +69,7 @@
 .tpl-publish > p { margin: 0; }
 .tpl-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tpl-scope-opt {
-  display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 11px 12px; border-radius: var(--r-md);
+  display: flex; align-items: flex-start; gap: 10px; text-align: start; padding: 11px 12px; border-radius: var(--r-md);
   border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
