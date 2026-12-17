@@ -12,7 +12,7 @@ Verdict : [RAPPORT-FINAL.md](RAPPORT-FINAL.md).
 | Branche de travail | `claude/trusting-knuth-awqogb`, commit `a78dd62` (30/11/2026 11:11 UTC), 7 commits devant `main` | `git log origin/main..HEAD` |
 | CI de la branche | **verte** sur `f06658c` (jobs `server`, `web-browser`, `mobile`, `android / emulator`) ; en cours sur `a78dd62` à la rédaction | runs 46403398970, 46403407132 |
 | Production `https://sklubot.sklubs.fr` | répond `{"ok":true,"status":"ok","code":"ok"}` **sans version ni commit** (lu le 30/11/2026) : le code en ligne est **antérieur à `7739621`** (qui ajoute la version et n'existe que sur la branche). Commit exact : **inconnu** | `GET /api/health` |
-| Version du logiciel | `0.1.0` (`package.json`) ; appli mobile `1.1.0` (`mobile/app.config.ts`) ; APK servi `1.3.0` (appli `android/`, 16/11) ; bureau `1.0.1` (18/11) | fichiers cités |
+| Version du logiciel | `0.1.0` (`package.json`) ; appli mobile `1.1.0` (`mobile/app.config.ts`) ; APK servi `1.3.0` (appli `android/`, 16/11 ; appli et APK retirés le 17/12/2026) ; bureau `1.0.1` (18/11) | fichiers cités |
 | Schéma de la base | 29 migrations sur la branche et sur `main` ; 28 au 27/11 (`df8c5e0`) | `server/src/migrations/` |
 
 Ce que la branche apporte par rapport à `main` : version traçable et `release:check` (`7739621`), commandes « / »
@@ -58,7 +58,8 @@ jour automatiques (n° 14, construites mais éteintes). Et trois nouvelles, née
    vrai abonnement Paddle (prélèvement récurrent) avant d'en vendre ? Le code n'a **aucun** abonnement automatique
    (`server/src/billing/provider.ts`).
 2. **Quelle appli Android distribuer** : l'APK servi aujourd'hui (`android/`, 16/11, sans voix) ou l'appli `mobile/`
-   testée en CI (il faut alors la clé de signature) ?
+   testée en CI (il faut alors la clé de signature) ? — Tranché le 17/12/2026 : l'ancienne appli `android/` est retirée,
+   seule l'appli `mobile/` reste ([PLAN-100.md](PLAN-100.md), décision 1.5).
 3. **xAI comme simple fournisseur de modèles et d'images** (`server/src/llm/index.ts`, `images.ts`) : on le garde ?
 
 ## Blocages qui demandent le propriétaire

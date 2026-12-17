@@ -53,7 +53,7 @@ Pourquoi ce code : sans lui, quelqu'un qui tomberait sur ton serveur juste aprè
 pourrait créer le premier compte et en prendre possession. Le code ne sert qu'une fois ; une fois ton compte
 créé, il ne sert plus à rien. Tu l'as perdu ? Il est dans `/opt/sklubot/.env`, à la ligne `SKLUBOT_SETUP_CODE`.
 
-Téléphone : voir [DEPLOIEMENT.md](DEPLOIEMENT.md) (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : `/download/sklubot.apk`).
+Téléphone : voir [DEPLOIEMENT.md](DEPLOIEMENT.md) (iPhone : Safari → Partager → Sur l'écran d'accueil ; Android : `/telecharger`).
 
 ## Ensuite
 

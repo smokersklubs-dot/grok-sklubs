@@ -28,8 +28,6 @@ import "../styles/relaylink.css";
 
 const OS_NAME: Record<"windows" | "mac" | "linux", string> = { windows: "Windows", mac: "macOS", linux: "Linux" };
 const isComputerOs = (os: Os | null): os is "windows" | "mac" | "linux" => os === "windows" || os === "mac" || os === "linux";
-/** Sklubot Android app (its WebView adds this to the user agent): it can open its own phone-relay screen. */
-const inAndroidApp = () => typeof navigator !== "undefined" && /SklubotAndroid\//.test(navigator.userAgent);
 
 /** "1.10.2" vs "1.9.0": negative when a is older. Anything unreadable counts as equal (no false alarm). */
 export function compareVersions(a: string, b: string): number {
@@ -266,7 +264,7 @@ export function RelayConnect({ devices, status, downloads, os }: { devices: Rela
           <li>{t("relayLink.phone2")}</li>
           <li>{t("relayLink.phone3")}</li>
         </ol>
-        {inAndroidApp() ? <a className="btn btn-small" href="sklubot://relay">{t("relay.phoneOpen")}</a> : <CodeForm />}
+        <CodeForm />
         <p className="field-hint">{t("relayLink.phoneNote")}</p>
       </details>
     </section>
