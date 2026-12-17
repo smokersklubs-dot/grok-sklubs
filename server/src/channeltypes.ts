@@ -5,7 +5,7 @@
 import type { ChannelGroup } from "./channelgrouptypes.js";
 
 /** The chat channels where someone other than the owner can ask for access with a short code. */
-export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage"] as const;
+export const CONTACT_CHANNELS = ["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage", "sms", "whatsapp_cloud"] as const; // sms, whatsapp_cloud: telephony/ (docs/TELEPHONIE.md)
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** `pending`: asked, waits for the owner (1 h at most); `allowed`: on the allow-list; `blocked`: refused by the owner. */
@@ -113,6 +113,40 @@ export interface ImessageChannelStatus {
   error: string | null;
 }
 
+/** Telephony (telephony/twiliochannel.ts): the bot's own Twilio number, for SMS and/or phone calls. Never a secret. */
+export interface TwilioChannelStatus {
+  connected: boolean;
+  /** The bot's number (E.164) and the Twilio account it belongs to (Account SID, not secret). */
+  number: string | null;
+  accountSid: string | null;
+  sms: boolean;
+  voice: boolean;
+  /** The owner's own mobile, linked by texting the link code to the bot's number. */
+  linked: boolean;
+  linkCode: string | null;
+  /** Whether Twilio's webhooks of this number point at this server (set by Sklubot, or to set by hand: `webhooks`). */
+  webhooksSet: boolean;
+  webhooks: { voice: string; sms: string; status: string };
+  error: string | null;
+}
+
+/** Telephony (telephony/whatsappcloud.ts): WhatsApp Business through Meta's official Cloud API. Never a secret. */
+export interface WhatsappCloudChannelStatus {
+  connected: boolean;
+  phoneNumberId: string | null;
+  displayNumber: string | null;
+  linked: boolean;
+  linkCode: string | null;
+  /** What the owner pastes in Meta's app → WhatsApp → Configuration → Webhook. */
+  callbackUrl: string | null;
+  verifyToken: string | null;
+  /** Whether Meta's subscription check succeeded once. */
+  verified: boolean;
+  templateName: string;
+  templateLang: string;
+  error: string | null;
+}
+
 export interface BotChannels {
   slack: SlackChannelStatus;
   discord: DiscordChannelStatus;
@@ -120,6 +154,8 @@ export interface BotChannels {
   signal: SignalChannelStatus;
   whatsapp: WhatsappChannelStatus;
   imessage: ImessageChannelStatus;
+  twilio: TwilioChannelStatus;
+  whatsappCloud: WhatsappCloudChannelStatus;
   imap: ImapChannelStatus;
   contacts: ChannelContact[];
   /** DS-Bot item 4: the group chats (Slack channels, Discord server channels, Telegram groups, Matrix rooms, Signal groups) where the bot was called. */
