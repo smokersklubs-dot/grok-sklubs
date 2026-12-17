@@ -1115,6 +1115,7 @@ export const ar: Record<string, string> = {
   "past_due": "متأخر السداد",
   "suspended": "موقوف",
   "Artifact not found.": "لم يُعثر على النتيجة.",
+  "Design not found": "لم يتم العثور على التصميم",
   "Mission “{title}”: entrusted to me, starting…": "المهمة «{title}»: أُسندت إليّ، أبدأ الآن…",
   "Mission “{title}”": "المهمة «{title}»",
   "This version has changed. Reload before saving.": "تغيّرت هذه النسخة. أعد التحميل قبل الحفظ.",
