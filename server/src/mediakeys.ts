@@ -1,8 +1,10 @@
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { operatorKeysAllowed } from "./hosted.js";
-import { imageEditService, imageService, imageServices, type ImageService } from "./images.js";
+import { higgsfieldAppListed, imageEditService, imageService, imageServices, type ImageService } from "./images.js";
+import { HIGGSFIELD_APP_MODEL, higgsfieldAppFor } from "./higgsfield-app.js";
 import { audit, now } from "./store.js";
+import { connectors } from "./connectors.js";
 import { videoService, videoServices, type VideoService } from "./video.js";
 
 /**
@@ -119,10 +121,17 @@ export function videoServicesFor(userId: string): VideoService[] {
 export const anyVideoApi = (userId: string) => videoServicesFor(userId).length > 0 || (operatorKeysAllowed(userId) && !!videoService());
 
 /** The picture service for this account: its own key first, else the server's when this account may use it. */
+/** The user's own Higgsfield app as a picture service (credits of THEIR account), only when the operator lists "higgsfield-app" and the app is signed in. */
+function appService(userId: string): ImageService | null {
+  if (!higgsfieldAppListed()) return null;
+  const id = higgsfieldAppFor(connectors.list(userId));
+  return id ? { kind: "higgsfield-app", label: "Higgsfield (your app)", baseUrl: "", apiKey: "", model: HIGGSFIELD_APP_MODEL(), connectorId: id, ownKey: true } : null;
+}
 export function imageServiceFor(userId: string | undefined): ImageService | null {
   if (userId) {
     const own = mediaKeys.secret(userId, "image");
     if (own) return { baseUrl: own.baseUrl || "https://api.openai.com/v1", apiKey: own.key, model: own.model || "gpt-image-1", ownKey: true };
+    const app = appService(userId); if (app) return app;
     if (!operatorKeysAllowed(userId)) return null;
   }
   return imageService();
@@ -132,7 +141,8 @@ export function imageServiceFor(userId: string | undefined): ImageService | null
 export function imageServicesFor(userId: string): ImageService[] {
   const own = mediaKeys.secret(userId, "image");
   const mine: ImageService[] = own ? [{ baseUrl: own.baseUrl || "https://api.openai.com/v1", apiKey: own.key, model: own.model || "gpt-image-1", ownKey: true, kind: "api", label: "own key" }] : [];
-  return [...mine, ...(operatorKeysAllowed(userId) ? imageServices() : [])];
+  const app = appService(userId);
+  return [...mine, ...(app ? [app] : []), ...(operatorKeysAllowed(userId) ? imageServices() : [])];
 }
 
 /** The service that can EDIT a picture for this account: its own key first, else the server's OpenAI-compatible one. */
