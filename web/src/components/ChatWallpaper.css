@@ -7,7 +7,12 @@
 .wallpaper-settings { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); overflow: auto; }
 .wallpaper-preview { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-lg); }
 .wallpaper-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }
-@media (max-width: 720px) { .chat-wallpaper-layer > :is(img, video) { object-fit: contain; object-position: center bottom; } }
+/* Phone: the transcript fills the width, so the backdrop shows through a light veil instead of only at the sides.
+   The whole picture sits at the bottom (its characters stand at its left and right edges, which a crop would cut). */
+@media (max-width: 720px) {
+  .chat-wallpaper-layer > :is(img, video) { object-fit: contain; object-position: center bottom; }
+  .chat-body-row.has-wallpaper .transcript-inner { background: color-mix(in srgb, var(--surface) 52%, transparent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+}
 @media (forced-colors: active) { .chat-wallpaper-layer { display: none; } .chat-body-row.has-wallpaper .transcript-inner { background: var(--surface); } }
 
 .wallpaper-gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--sp-2); }
