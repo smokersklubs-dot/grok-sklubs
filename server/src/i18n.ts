@@ -6,6 +6,7 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  */
 const FR: Record<string, string> = {
   "Artifact not found.": "Création introuvable.",
+  "Design not found": "Design introuvable.",
   "Mission “{title}”: entrusted to me, starting…": "Mission « {title} » : elle m’est confiée, je commence…",
   "Mission “{title}”": "Mission « {title} »",
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",

@@ -3,6 +3,7 @@
  * separators. Pure, unit-tested. Simpler than the web transcript (web/src/components/Transcript.tsx), same meaning.
  */
 import type { MessageBody, Row } from "../api/types";
+import { isBlockedRow } from "../lib/report";
 
 export type Item =
   | { t: "day"; key: string; at: number }
@@ -29,9 +30,10 @@ function visible(row: Row): boolean {
   return true;
 }
 
-export function buildItems(rows: Row[], running: boolean, viewer?: string): Item[] {
+/** `hidden`: people this account blocked (server moderation.ts): their messages in a shared chat are left out. */
+export function buildItems(rows: Row[], running: boolean, viewer?: string, hidden?: ReadonlySet<string>): Item[] {
   const items: Item[] = [];
-  const shown = rows.filter(visible);
+  const shown = rows.filter((r) => visible(r) && !isBlockedRow(r, hidden));
   let lastAt = 0;
   let prevSender = "";
   for (let i = 0; i < shown.length; i++) {

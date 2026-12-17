@@ -15,7 +15,10 @@ if [[ ! -d "$root/source/.git" ]]; then
 fi
 cd "$root/source"
 [[ "$(git remote get-url origin)" == https://github.com/mir-ashiq/canvix.git ]] || { echo "Unexpected upstream" >&2; exit 1; }
-[[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Refusing to overwrite source edits" >&2; exit 1; }
+# A fresh --no-checkout clone has an empty index; only check for edits once files were checked out.
+if [[ -n "$(git ls-files | head -n 1)" ]]; then
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Refusing to overwrite source edits" >&2; exit 1; }
+fi
 git fetch origin "$revision"
 git checkout --detach "$revision"
 [[ "$(git rev-parse HEAD)" == "$revision" ]]
