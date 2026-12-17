@@ -3398,4 +3398,9 @@ export const hi: Record<string, string> = {
   "This one-time routine has already run.": "यह एक बार वाला रूटीन पहले ही चल चुका है।",
   "Workflow result unavailable.": "वर्कफ़्लो का नतीजा उपलब्ध नहीं।",
   "The original workflow version or receipt is unavailable.": "वर्कफ़्लो का मूल वर्शन या उसकी रसीद उपलब्ध नहीं है।",
+  "Type your account's e-mail address to confirm.": "पुष्टि करने के लिए अपने खाते का ईमेल पता लिखें।",
+  "Choose who to block.": "चुनें कि किसे ब्लॉक करना है।",
+  "You cannot block yourself.": "आप खुद को ब्लॉक नहीं कर सकते।",
+  "You blocked too many people.": "आपने बहुत सारे लोगों को ब्लॉक किया है।",
+  "That person is not blocked.": "यह व्यक्ति ब्लॉक नहीं है।",
 };

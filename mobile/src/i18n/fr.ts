@@ -1,5 +1,18 @@
 /** Textes français (tutoiement), repris de l'appli web quand le même sens existe (web/src/i18n/fr.ts). */
 export const fr = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "Ton adresse e-mail, pour confirmer",
+  "block.section": "Personnes",
+  "block.list": "Personnes bloquées",
+  "block.listHint": "Leurs messages dans les salons partagés ne s’affichent plus pour toi. Elles n’en sont pas prévenues.",
+  "block.none": "Tu n’as bloqué personne.",
+  "block.action": "Bloquer",
+  "block.actionFor": "Bloquer {name}",
+  "block.confirmTitle": "Bloquer {name} ?",
+  "block.confirmBody": "Tu ne verras plus ses messages dans les salons partagés. Tu peux la débloquer dans Réglages → Personnes bloquées.",
+  "block.unblock": "Débloquer",
+  "block.unblockFor": "Débloquer {name}",
+  "block.someone": "Une personne",
   "artifact.personal": "Mes données",
   "artifact.shared": "Données partagées",
   "artifact.json": "Données JSON · 64 Kio · sans secrets",

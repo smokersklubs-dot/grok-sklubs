@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: Partial<Record<Key, string>> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "पुष्टि करने के लिए आपका ईमेल पता",
+  "block.section": "लोग",
+  "block.list": "ब्लॉक किए गए लोग",
+  "block.listHint": "साझा चैट में उनके संदेश अब आपको नहीं दिखेंगे। उन्हें इसकी सूचना नहीं दी जाती।",
+  "block.none": "आपने किसी को ब्लॉक नहीं किया है।",
+  "block.action": "ब्लॉक करें",
+  "block.actionFor": "{name} को ब्लॉक करें",
+  "block.confirmTitle": "{name} को ब्लॉक करें?",
+  "block.confirmBody": "साझा चैट में आपको उनके संदेश अब नहीं दिखेंगे। आप सेटिंग्स → ब्लॉक किए गए लोग में उन्हें अनब्लॉक कर सकते हैं।",
+  "block.unblock": "अनब्लॉक करें",
+  "block.unblockFor": "{name} को अनब्लॉक करें",
+  "block.someone": "कोई व्यक्ति",
   "artifact.personal": "मेरा डेटा",
   "artifact.shared": "साझा डेटा",
   "artifact.json": "JSON डेटा · 64 KiB · कोई गुप्त जानकारी नहीं",

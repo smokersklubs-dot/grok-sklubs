@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Partial<Record<Key, string>> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "输入你的电子邮件地址以确认",
+  "block.section": "联系人",
+  "block.list": "已屏蔽的人",
+  "block.listHint": "你将不再看到他们在共享聊天中的消息。对方不会收到通知。",
+  "block.none": "你还没有屏蔽任何人。",
+  "block.action": "屏蔽",
+  "block.actionFor": "屏蔽 {name}",
+  "block.confirmTitle": "要屏蔽 {name} 吗？",
+  "block.confirmBody": "你将不再看到此人在共享聊天中的消息。可在 设置 → 已屏蔽的人 中解除屏蔽。",
+  "block.unblock": "解除屏蔽",
+  "block.unblockFor": "解除屏蔽 {name}",
+  "block.someone": "某人",
   "artifact.personal": "我的数据",
   "artifact.shared": "共享数据",
   "artifact.json": "JSON 数据 · 64 KiB · 请勿填写机密信息",

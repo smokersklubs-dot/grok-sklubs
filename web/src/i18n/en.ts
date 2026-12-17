@@ -1,5 +1,8 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "Your e-mail address, to confirm",
+  "reports.author": "Message from a person in the shared chat: {name}",
   // X-Field, pages (Premium Light, docs/experience/XFIELD-PAGES.md)
   "xf.mcard.menu": "Actions for “{title}”",
   "xf.mcard.open": "Open the mission",

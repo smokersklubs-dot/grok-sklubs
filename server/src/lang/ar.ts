@@ -3398,4 +3398,9 @@ export const ar: Record<string, string> = {
   "This one-time routine has already run.": "سبق تشغيل هذا الروتين لمرة واحدة.",
   "Workflow result unavailable.": "نتيجة سير العمل غير متاحة.",
   "The original workflow version or receipt is unavailable.": "النسخة الأصلية لسير العمل أو إيصالها غير متاح.",
+  "Type your account's e-mail address to confirm.": "اكتب عنوان البريد الإلكتروني لحسابك للتأكيد.",
+  "Choose who to block.": "اختر الشخص الذي تريد حظره.",
+  "You cannot block yourself.": "لا يمكنك حظر نفسك.",
+  "You blocked too many people.": "لقد حظرت عددًا كبيرًا جدًا من الأشخاص.",
+  "That person is not blocked.": "هذا الشخص غير محظور.",
 };
