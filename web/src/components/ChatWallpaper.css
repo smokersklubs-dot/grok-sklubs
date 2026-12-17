@@ -1,27 +1,76 @@
-/* Decorative media: only the discussion body, never the composer, navigation or approvals. */
-.chat-body-row.has-wallpaper { position: relative; isolation: isolate; }
-.chat-wallpaper-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: var(--wallpaper-opacity, .7); }
-.chat-wallpaper-layer > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(var(--wallpaper-blur, 0px)); }
-.chat-body-row.has-wallpaper .transcript-inner { background: color-mix(in srgb, var(--surface) 96%, transparent); }
-.chat-body-row.has-wallpaper .transcript-inner .is-theirs .bubble { background: var(--surface); }
-.wallpaper-settings { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-6); overflow: auto; }
-.wallpaper-preview { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-lg); }
-.wallpaper-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }
-/* Phone: the transcript fills the width, so the backdrop shows through a light veil instead of only at the sides.
-   The whole picture sits at the bottom (its characters stand at its left and right edges, which a crop would cut). */
-@media (max-width: 720px) {
-  .chat-wallpaper-layer > :is(img, video) { object-fit: contain; object-position: center bottom; }
-  .chat-body-row.has-wallpaper .transcript-inner { background: color-mix(in srgb, var(--surface) 52%, transparent); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+/* Decorative media behind the whole conversation (header, messages, composer), never navigation or dialogs.
+   With a backdrop on, the conversation turns « immersive »: no opaque column, the header and the composer float on
+   frosted glass, every message sits on its own glass plate, and a gradient darkens only the top and the bottom. */
+.main.chat.has-wallpaper {
+  --wp-glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --wp-glass-strong: color-mix(in srgb, var(--surface) 86%, transparent);
+  --wp-line: color-mix(in srgb, var(--text) 12%, transparent);
+  --wp-blur: blur(18px) saturate(140%);
+  position: relative; isolation: isolate;
 }
-@media (forced-colors: active) { .chat-wallpaper-layer { display: none; } .chat-body-row.has-wallpaper .transcript-inner { background: var(--surface); } }
+.chat-wallpaper-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.chat-wallpaper-layer > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--wallpaper-opacity, .7); filter: blur(var(--wallpaper-blur, 0px)); }
+.chat-wallpaper-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 120px, transparent calc(100% - 200px), color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
 
-.wallpaper-gallery { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--sp-2); }
-.wallpaper-tile { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--fs-meta); text-align: center; }
-.wallpaper-tile img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--r-sm); }
-.wallpaper-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.wallpaper-tile:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (max-width: 360px) { .wallpaper-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.main.chat.has-wallpaper .chat-head { margin: 10px 12px 0; border: 1px solid var(--wp-line); border-radius: 16px; background: var(--wp-glass); -webkit-backdrop-filter: var(--wp-blur); backdrop-filter: var(--wp-blur); }
+.main.chat.has-wallpaper .chat-body-row,
+.main.chat.has-wallpaper .chat-body-row .transcript,
+.main.chat.has-wallpaper .chat-body-row .transcript-inner { background: transparent; }
+.main.chat.has-wallpaper .is-theirs .bubble { background: var(--wp-glass-strong); border: 1px solid var(--wp-line); }
+.main.chat.has-wallpaper .is-mine .bubble { box-shadow: 0 6px 18px color-mix(in srgb, #000 18%, transparent); }
+/* The loose lines between messages (sender, day, steps, times, notices) keep a glass chip so they stay readable. */
+.main.chat.has-wallpaper .transcript-inner > :not(.group),
+.main.chat.has-wallpaper .group > :not(.msg),
+.main.chat.has-wallpaper .msg > :is(.msg-time, .msg-edited, .msg-actions) { border-radius: 10px; background: var(--wp-glass-strong); }
+.main.chat.has-wallpaper .transcript-inner > :not(.group) { width: fit-content; max-width: 100%; padding-inline: 10px; }
+.main.chat.has-wallpaper .msg > .msg-time { padding-inline: 6px; }
+.main.chat.has-wallpaper .composer-wrap { background: transparent; }
+.main.chat.has-wallpaper .composer { background: var(--wp-glass-strong); border-color: var(--wp-line); -webkit-backdrop-filter: var(--wp-blur); backdrop-filter: var(--wp-blur); box-shadow: 0 16px 40px color-mix(in srgb, #000 24%, transparent); }
+.main.chat.has-wallpaper .composer-meta { padding-block: 2px; border-radius: 14px; background: var(--wp-glass-strong); }
+/* The strip under the header stays in the top gradient, which keeps it readable: no band of its own. */
+.main.chat.has-wallpaper .work-context { background: transparent; border-bottom-color: transparent; }
 
-.wallpaper-intro { display: flex; align-items: center; gap: var(--sp-3); }
-.wallpaper-intro img { object-fit: contain; flex: none; }
+/* Phone: the « Compagnons » picture has its characters at its left and right edges, which a crop would cut: it is
+   shown whole at the bottom; the abstract X-Field pictures fill the screen. */
+@media (max-width: 720px) {
+  .main.chat.has-wallpaper .chat-head { margin: 8px 8px 0; }
+  .chat-wallpaper-layer[data-asset="companions"] > :is(img, video) { object-fit: contain; object-position: center bottom; }
+}
+@media (forced-colors: active) { .chat-wallpaper-layer { display: none; } }
+@media (prefers-reduced-transparency: reduce) {
+  .main.chat.has-wallpaper { --wp-glass: var(--surface); --wp-glass-strong: var(--surface); }
+}
+
+.wallpaper-settings { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) var(--sp-6); overflow: auto; }
+.wallpaper-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.wallpaper-tile { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12.5px; text-align: center; }
+.wallpaper-tile-pic { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: center bottom; border-radius: 14px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--border); }
+.wallpaper-tile.is-none .wallpaper-tile-pic { background: repeating-linear-gradient(135deg, var(--surface-2) 0 8px, var(--surface) 8px 16px); }
+.wallpaper-tile[aria-checked="true"] { color: var(--text); font-weight: 600; }
+.wallpaper-tile[aria-checked="true"] .wallpaper-tile-pic { box-shadow: 0 0 0 2px var(--accent); }
+.wallpaper-tile:focus-visible { outline: none; }
+.wallpaper-tile:focus-visible .wallpaper-tile-pic { outline: 2px solid var(--focus); outline-offset: 3px; }
+.wallpaper-segment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); }
+.wallpaper-segment > button { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 40px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font-weight: 550; }
+.wallpaper-segment > button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.wallpaper-range { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.wallpaper-range > span { display: flex; justify-content: space-between; }
+.wallpaper-range output { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wallpaper-range input { width: 100%; min-height: 28px; accent-color: var(--accent); }
+.wallpaper-scope { display: flex; flex-wrap: wrap; gap: 8px; }
+.wallpaper-scope > button { min-height: 36px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: none; color: var(--text); font-size: 13px; }
+.wallpaper-scope > button[aria-checked="true"] { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+.wallpaper-scope > .wallpaper-inherit { border-style: dashed; color: var(--text-2); }
+.wallpaper-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); flex-wrap: wrap; }
 :root .xfield-wallpaper-modal > .modal-head { background: var(--surface); }
+/* The chat behind shows the draft live, so the dialog's backdrop stays light. */
+.backdrop:has(> .xfield-wallpaper-modal) { background: color-mix(in srgb, var(--scrim) 35%, transparent); }
+@media (max-width: 720px) {
+  .backdrop:has(> .xfield-wallpaper-modal) { align-items: flex-end; padding: 0; }
+  .modal.xfield-wallpaper-modal { max-width: none; width: 100%; border-radius: 24px 24px 0 0; animation: sheet-up var(--dur-enter) var(--ease-out); }
+  .xfield-wallpaper-modal .wallpaper-settings { padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom)); }
+}
+@media (pointer: coarse) {
+  .wallpaper-scope > button, .wallpaper-segment > button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .modal.xfield-wallpaper-modal { animation: none; } }
