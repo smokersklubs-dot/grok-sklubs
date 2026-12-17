@@ -30,6 +30,7 @@ export const zh: Record<string, string> = {
   "Commenting is disabled.": "评论已停用。",
   "Write 1 to 2000 characters.": "请输入 1 至 2000 个字符。",
   "Too many copies. Wait a minute.": "复制过于频繁，请稍等一分钟。",
+  "(copy)": "（副本）",
   "Invalid React project.": "React 项目无效。",
   "Only invited editors can propose changes.": "只有受邀的编辑者可以提出修改。",
   "Provide changed source up to 512 KiB.": "请提供修改后的源代码，最大 512 KiB。",

@@ -35,6 +35,7 @@ const FR: Record<string, string> = {
   "Commenting is disabled.": "Les commentaires sont désactivés.",
   "Write 1 to 2000 characters.": "Écris entre 1 et 2 000 caractères.",
   "Too many copies. Wait a minute.": "Trop de copies. Attends une minute.",
+  "(copy)": "(copie)",
   "Invalid React project.": "Projet React non valide.",
   "Only invited editors can propose changes.": "Seuls les éditeurs invités peuvent proposer des modifications.",
   "Provide changed source up to 512 KiB.": "Fournis un code source modifié de 512 Kio maximum.",

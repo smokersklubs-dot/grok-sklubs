@@ -1144,6 +1144,7 @@ export const ja: Record<string, string> = {
   "Commenting is disabled.": "コメントは無効になっています。",
   "Write 1 to 2000 characters.": "1〜2000 文字で書いてください。",
   "Too many copies. Wait a minute.": "コピーが多すぎます。1 分待ってください。",
+  "(copy)": "（コピー）",
   "Invalid React project.": "React プロジェクトが無効です。",
   "Only invited editors can propose changes.": "変更を提案できるのは招待された編集者だけです。",
   "Provide changed source up to 512 KiB.": "512 KiB までの変更後のソースを送ってください。",
