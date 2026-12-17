@@ -52,8 +52,9 @@ tu écris toujours « 1000 » pour 1 000 €.
 ## Pour les développeurs
 
 - Serveur : `server/src/stripetrigger.ts` (table `hook_stripe`, routes `GET/PUT /routines/:id/hook/stripe`,
-  `POST /bots/:id/routines/stripe`, outil `routine_create` genre `stripe`), branché dans `POST /hooks/:token`
+  `POST /bots/:id/routines/stripe`, outil `routine_create` genre `stripe` dans `server/src/agent/tools-routines.ts`), branché dans `POST /hooks/:token`
   (`server/src/hookroutes.ts`) après la signature (`server/src/hooktrust.ts`).
 - Interface : `web/src/components/StripeTrigger.tsx` (création, et réglages dans la protection du webhook,
   `HookSecurity.tsx`).
-- Tests : `server/test/stripe-trigger.test.ts`.
+- Tests : `server/test/stripe-trigger.test.ts` ; `server/test/isolation.test.ts` (le vrai jeton d'une routine Stripe sans
+  signature est refusé, 401).
