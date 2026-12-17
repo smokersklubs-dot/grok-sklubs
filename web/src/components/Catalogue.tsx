@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { api, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -8,6 +8,7 @@ import { filterItems, presentCategories } from "../lib/catalogue";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { LibraryCard } from "./SkillsLibrary";
+import { CatalogueCommunity } from "./CatalogueCommunity";
 import { ErrorNote, Modal } from "./ui";
 import "./GrokImport.css";
 import "./TeamTemplates.css";
@@ -18,7 +19,7 @@ import "./Catalogue.css";
    small businesses and creators, filtered by category and searched; one click installs a bot (careful, its own skills
    as drafts, its routines paused) or adds a skill, then says what to connect. Everything is included. */
 
-type Tab = "bots" | "skills";
+type Tab = "bots" | "skills" | "community";
 const SKILL_CATEGORIES: LibraryCategory[] = ["method", "writing", "design", "animation", "seo", "business", "tools"];
 
 function BotCard({ bot, busy, onInstall }: { bot: CatalogueBot; busy: boolean; onInstall: () => void }) {
@@ -104,10 +105,13 @@ export function CatalogueModal({ onClose, tab: initialTab = "bots" }: { onClose:
   const [report, setReport] = useState<CatalogueInstallReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [communityCount, setCommunityCount] = useState(0);
+  const onCommunityCount = useCallback((n: number) => setCommunityCount(n), []);
 
   useEffect(() => {
     let alive = true;
     api<{ bots: CatalogueBot[] }>("GET", "/catalogue").then((r) => { if (alive) setBots(r.bots); }).catch((e) => { if (alive) { setBots([]); setError(errText(e)); } });
+    api<{ items: { status: string }[] }>("GET", "/community").then((r) => { if (alive) setCommunityCount(r.items.filter((i) => i.status === "listed").length); }).catch(() => undefined);
     api<{ skills: LibrarySkill[] }>("GET", "/skills-library").then((r) => { if (alive) setSkills(r.skills.filter((s) => s.starter)); }).catch((e) => { if (alive) { setSkills([]); setError(errText(e)); } });
     return () => { alive = false; };
   }, [tick]);
@@ -134,16 +138,16 @@ export function CatalogueModal({ onClose, tab: initialTab = "bots" }: { onClose:
           <>
             <p className="muted small">{t("cat.intro")}</p>
             <div className="seg-tabs tpl-tabs" role="tablist" aria-label={t("cat.tabs")}>
-              {(["bots", "skills"] as Tab[]).map((k) => (
+              {(["bots", "skills", "community"] as Tab[]).map((k) => (
                 <button key={k} id={`${uid}${k}`} type="button" role="tab" aria-selected={tab === k} aria-controls={`${uid}panel`} className={`seg-tab ${tab === k ? "is-active" : ""}`} onClick={() => setTab(k)}>
-                  <Icon name={k === "bots" ? "users" : "book"} size={14} /> {t(k === "bots" ? "cat.tab.bots" : "cat.tab.skills", { n: (k === "bots" ? bots : skills)?.length ?? 0 })}
+                  <Icon name={k === "bots" ? "users" : k === "skills" ? "book" : "globe"} size={14} /> {k === "community" ? t("cat.tab.community", { n: communityCount }) : t(k === "bots" ? "cat.tab.bots" : "cat.tab.skills", { n: (k === "bots" ? bots : skills)?.length ?? 0 })}
                 </button>
               ))}
             </div>
             <section className="grok-section" id={`${uid}panel`} role="tabpanel" aria-labelledby={`${uid}${tab}`}>
               <div className="tpl-search">
                 <Icon name="search" size={15} />
-                <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(tab === "bots" ? "cat.searchBots" : "cat.searchSkills")} aria-label={t(tab === "bots" ? "cat.searchBots" : "cat.searchSkills")} />
+                <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(tab === "bots" ? "cat.searchBots" : tab === "skills" ? "cat.searchSkills" : "comm.search")} aria-label={t(tab === "bots" ? "cat.searchBots" : tab === "skills" ? "cat.searchSkills" : "comm.search")} />
               </div>
               {tab === "bots" && botCats.length > 1 && (
                 <div className="tpl-cats" role="group" aria-label={t("tpl.filterLabel")}>
@@ -164,6 +168,7 @@ export function CatalogueModal({ onClose, tab: initialTab = "bots" }: { onClose:
               {tab === "bots" && (bots === null ? <p className="muted small">{t("cat.loading")}</p> : shownBots.length === 0 ? <p className="muted small">{t("cat.none")}</p> : (
                 <ul className="cat-grid">{shownBots.map((b) => <BotCard key={b.id} bot={b} busy={busy === b.id} onInstall={() => void install(b.id)} />)}</ul>
               ))}
+              {tab === "community" && <CatalogueCommunity query={query} onCount={onCommunityCount} />}
               {tab === "skills" && (skills === null ? <p className="muted small">{t("cat.loading")}</p> : shownSkills.length === 0 ? <p className="muted small">{t("cat.none")}</p> : (
                 <ul className="skl-grid cat-skills">{shownSkills.map((s) => <LibraryCard key={s.id} skill={s} onAdded={() => setTick((n) => n + 1)} />)}</ul>
               ))}

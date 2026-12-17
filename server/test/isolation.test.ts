@@ -243,6 +243,9 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   // invitation of its own; B and V are customers. Off, the administration routes do not exist (404) and nothing is made.
   // V1-073: a template A published with a link (templatepublish.ts).
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
+  // « Communauté » (community.ts): an item A shared, hidden by moderation: nobody else may read, install, report or remove it.
+  ids.community = "cmi-alpha-hidden";
+  ins("INSERT INTO community_items (id, user_id, kind, title, summary, author_label, payload, source_ref, status, hidden_reason, created_at, updated_at) VALUES (?, ?, 'skill', 'Alpha ALPHASECRET', '', '', ?, 'skill:alpha', 'hidden', 'operator', ?, ?)", ids.community, userA, JSON.stringify({ name: "Alpha ALPHASECRET", description: "", body: "ALPHASECRET", extras: {} }), t, t);
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
   // Telephony (telephony/whatsappcloud.ts): A's bot1 has a WhatsApp Business channel, so its real webhook id is tried
@@ -374,6 +377,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "server:id": "srv-alpha",
     // V1-073 (templatepublish.ts): a template A published with a link (unpublishing is the author's alone; 404 for anyone else).
     "published:id": ids.pub,
+    "community:id": ids.community,
     // Spec 09 V1-032/V1-034 (teambriefroutes.ts) reuse "versions:id" (version 1 of A's team brief) and "tasks:taskId" above.
     // V1-040/045 (memberprefs.ts): a preference line (only its person may change it), a person whose lines the owner deletes.
     "prefs:prefId": "mp_alpha", "member-prefs:uid": userA,
