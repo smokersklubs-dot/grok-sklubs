@@ -6,7 +6,7 @@ import { threadLane } from "./agent/lanes.js";
 import { enqueue, inQueue, interrupt, runningThreads, submitUserMessage } from "./agent/loop.js";
 import { answerSide, sideCommand } from "./agent/sidequestion.js";
 import { detachNote, editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js"; import { branchAt } from "./agent/editmessage.js";
-import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js";
+import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js"; import { askMatrix } from "./agent/askmatrix.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
 import { dropWake, plannedWakes } from "./agent/waitlater.js";
 import { tr } from "./i18n.js";
@@ -60,6 +60,7 @@ export function registerTurnControl<E extends { Variables: { user: UserRecord } 
   api.post("/bots/:id/stop-all", async (c) => c.json({ ok: true, report: await stopAndReport(ownAgent(c), { dropQueue: true }) }));
   /** L96 « qui peut demander à qui »: "open" (default) or "hierarchy"; a section's lead (askrules.ts). */
   api.get("/team/ask-policy", (c) => c.json({ mode: askMode(c.get("user").id) }));
+  api.get("/team/ask-matrix", (c) => c.json(askMatrix(c.get("user").id), 200, { "cache-control": "no-store" })); // « qui peut demander quoi à qui » (askmatrix.ts)
   api.put("/team/ask-policy", async (c) => {
     const mode = (await c.req.json().catch(() => ({})))?.mode;
     if (mode !== "open" && mode !== "hierarchy") return c.json({ error: tr(c.get("user").locale, "Unknown choice.") }, 400);
