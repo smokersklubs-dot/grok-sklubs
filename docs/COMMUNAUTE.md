@@ -61,7 +61,6 @@ Le contrôle de sécurité est refait à l'installation. On ne peut installer qu
 - **Greffons** : pas dans la Communauté pour l'instant. Installer un greffon lance un programme venu d'ailleurs ; s'il
   arrive plus tard, ce sera par le chemin actuel (`plugins.propose`), toujours « À relire » avant de tourner.
 - **Mises à jour** : une copie installée ne suit pas les nouvelles versions publiées.
-- **Messages d'erreur du serveur** : en français et en anglais ; les autres langues affichent l'anglais.
 - **Entre serveurs** : la Communauté est propre à chaque serveur ; il n'y a pas de place de marché commune à tous
   les serveurs Sklubot.
 
