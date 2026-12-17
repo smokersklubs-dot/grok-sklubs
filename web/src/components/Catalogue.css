@@ -35,3 +35,8 @@
 /* The skills tab keeps the interface's palette: blue marks and badges instead of the library's own colours. */
 .cat-modal .skl-mark { background: var(--accent-soft); color: var(--cat-blue); }
 .cat-modal .skl-badge { background: transparent; color: var(--text); }
+/* « Communauté » (CatalogueCommunity.tsx): three tabs fit a phone; the share row wraps. */
+.cat-modal .tpl-tabs { flex-wrap: wrap; }
+@media (max-width: 520px) { .cat-modal .tpl-tabs .seg-tab { flex: 1 1 auto; justify-content: center; } }
+.comm-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.comm-share-row .muted { margin-left: auto; }

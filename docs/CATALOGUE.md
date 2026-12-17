@@ -33,6 +33,11 @@ Exemple : **Victor** (« Suivi des ventes ») tient la carte « Ventes du jour �
 (`docs/TABLEAU-DE-BORD.md`) grâce à sa routine du soir, et montre l'évolution avec un graphique dans le chat
 (`docs/GRAPHIQUES.md`).
 
+## Communauté
+
+Le troisième onglet, **Communauté**, montre ce que les comptes de ce serveur ont choisi de partager (compétences et
+applications), à installer en copie privée. Voir [COMMUNAUTE.md](COMMUNAUTE.md).
+
 ## Ajouter un bot au catalogue
 
 1. Écrire un fichier `server/catalogue/bots/<id>.md` au format des modèles d'équipe (`format: sklubot-equipe`), avec
