@@ -1,7 +1,12 @@
 // SO15: signatures and RSS / Atom feeds that only ever make drafts. Fake fetch, in-memory database, no network.
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-social-feeds-"));
 
 const { createSocialFeeds, parseFeed, fillTemplate, plain, MAX_DRAFTS_PER_READ, FEED_EVERY_MS } = await import("../src/social-feeds.js");
 
