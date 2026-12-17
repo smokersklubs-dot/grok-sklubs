@@ -26,7 +26,7 @@ export const pocketEnvUrl = () => {
   return url === LOCAL_POCKET_URL && (process.env.VOICE_LOCAL === "0" || process.env.VOICE_POCKET === "0") ? "" : url;
 };
 
-export const POCKET_LANGS = ["fr", "en", "de", "es", "it", "pt"] as const;
+export const POCKET_LANGS = ["fr", "en", "de", "es", "it", "pt", "nl"] as const;
 /** One Pocket voice as the picker shows it: a catalog voice ("<lang>:<name>") or an account clone ("clone:<id>"). */
 export interface PocketVoice { id: string; name: string; language: string; gender: "female" | "male" | ""; kind: "catalog" | "clone" }
 
@@ -37,6 +37,7 @@ export const POCKET_CATALOG: { id: string; name: string; language: string; gende
   { id: "lola", name: "Lola", language: "es", gender: "female" },
   { id: "juergen", name: "Juergen", language: "de", gender: "male" },
   { id: "rafael", name: "Rafael", language: "pt", gender: "male" },
+  { id: "daan", name: "Daan", language: "nl", gender: "male" },
   { id: "alba", name: "Alba", language: "en", gender: "female" },
   { id: "anna", name: "Anna", language: "en", gender: "female" },
   { id: "azelma", name: "Azelma", language: "en", gender: "female" },
@@ -70,7 +71,7 @@ export const validPocketVoice = (v: string) => {
 /** The catalog voice the internal engine falls back to, by language (Estelle in French, Alba in English…). */
 export const pocketDefaultVoice = (lang: string) => {
   const l = (lang || "").slice(0, 2).toLowerCase();
-  const byLang: Record<string, string> = { fr: "fr:estelle", de: "de:juergen", es: "es:lola", it: "it:giovanni", pt: "pt:rafael", en: "en:alba" };
+  const byLang: Record<string, string> = { fr: "fr:estelle", de: "de:juergen", es: "es:lola", it: "it:giovanni", pt: "pt:rafael", nl: "nl:daan", en: "en:alba" };
   return byLang[l] ?? "en:alba";
 };
 
