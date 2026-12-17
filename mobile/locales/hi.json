@@ -1,0 +1,5 @@
+{
+  "NSCameraUsageDescription": "Sklubot कैमरे का उपयोग केवल तब करता है जब आप किसी बॉट के लिए फ़ोटो लेते हैं।",
+  "NSPhotoLibraryUsageDescription": "Sklubot आपकी फ़ोटो तक केवल तब पहुँचता है जब आप किसी संदेश में फ़ोटो जोड़ते हैं।",
+  "NSMicrophoneUsageDescription": "Sklubot माइक्रोफ़ोन का उपयोग केवल तब करता है जब आप खुद किसी बॉट के साथ कोई आवाज़ सुविधा शुरू करते हैं।"
+}

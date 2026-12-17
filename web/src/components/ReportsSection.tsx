@@ -12,6 +12,8 @@ import "./ReportMessage.css";
  */
 export interface ReportView {
   id: string; botName: string; account: string; reason: string; note: string; text: string;
+  /** A person's message in a shared chat: who wrote it (empty for a bot's reply; server reports.ts). */
+  author?: string;
   context: { who: "user" | "bot"; name: string; text: string }[]; status: "open" | "done"; createdAt: number; handledAt: number | null;
 }
 interface ReportList { reports: ReportView[]; open: number }
@@ -52,6 +54,7 @@ export function ReportsSection({ initial }: { initial?: ReportList }) {
                     {r.status === "done" && <span className="chip">{t("reports.handled")}</span>}
                   </div>
                   <p className="surv-card-meta">{t("reports.meta", { bot: r.botName, account: r.account, when: dateTime(r.createdAt) })}</p>
+                  {r.author && <p className="surv-card-meta">{t("reports.author", { name: r.author })}</p>}
                   {r.note && <p className="surv-card-text">{t("reports.note", { note: r.note })}</p>}
                   <blockquote className="report-quote">{r.text}</blockquote>
                   {r.context.length > 0 && (

@@ -2,6 +2,9 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "पुष्टि करने के लिए आपका ईमेल पता",
+  "reports.author": "साझा चैट में किसी व्यक्ति का संदेश: {name}",
   "xf.mcard.menu": "“{title}” के लिए कार्रवाइयाँ",
   "xf.mcard.open": "मिशन खोलें",
   "xf.mcard.talk": "{name} से बात करें",

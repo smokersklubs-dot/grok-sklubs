@@ -2,6 +2,9 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "عنوان بريدك الإلكتروني، للتأكيد",
+  "reports.author": "رسالة من شخص في المحادثة المشتركة: {name}",
   "xf.mcard.menu": "إجراءات «{title}»",
   "xf.mcard.open": "افتح المهمة",
   "xf.mcard.talk": "تحدّث مع {name}",

@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: Partial<Record<Key, string>> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "確認のためのメールアドレス",
+  "block.section": "ユーザー",
+  "block.list": "ブロックした人",
+  "block.listHint": "共有チャットでのメッセージが表示されなくなります。相手には通知されません。",
+  "block.none": "ブロックしている人はいません。",
+  "block.action": "ブロック",
+  "block.actionFor": "{name} をブロック",
+  "block.confirmTitle": "{name} をブロックしますか？",
+  "block.confirmBody": "共有チャットでこの人のメッセージが表示されなくなります。設定 → ブロックした人 で解除できます。",
+  "block.unblock": "ブロック解除",
+  "block.unblockFor": "{name} のブロックを解除",
+  "block.someone": "ある人",
   "artifact.personal": "自分のデータ",
   "artifact.shared": "共有データ",
   "artifact.json": "JSON データ · 64 KiB · 秘密情報なし",

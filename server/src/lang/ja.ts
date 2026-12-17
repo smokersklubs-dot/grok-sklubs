@@ -3397,4 +3397,9 @@ export const ja: Record<string, string> = {
   "This one-time routine has already run.": "この 1 回限りのルーティンはすでに実行されました。",
   "Workflow result unavailable.": "ワークフローの結果を利用できません。",
   "The original workflow version or receipt is unavailable.": "元のワークフローのバージョンまたは受領記録を利用できません。",
+  "Type your account's e-mail address to confirm.": "確認のため、アカウントのメールアドレスを入力してください。",
+  "Choose who to block.": "ブロックする人を選んでください。",
+  "You cannot block yourself.": "自分自身はブロックできません。",
+  "You blocked too many people.": "ブロックした人が多すぎます。",
+  "That person is not blocked.": "この人はブロックされていません。",
 };

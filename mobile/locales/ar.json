@@ -1,0 +1,5 @@
+{
+  "NSCameraUsageDescription": "يستخدم Sklubot الكاميرا فقط عندما تلتقط صورة لبوت.",
+  "NSPhotoLibraryUsageDescription": "يصل Sklubot إلى صورك فقط عندما ترفق صورة برسالة.",
+  "NSMicrophoneUsageDescription": "يستخدم Sklubot الميكروفون فقط عندما تبدأ بنفسك ميزة صوتية مع بوت."
+}

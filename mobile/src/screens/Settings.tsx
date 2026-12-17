@@ -1,9 +1,8 @@
 import * as Application from "expo-application";
-import * as WebBrowser from "expo-web-browser";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Linking, Modal, ScrollView, Switch, Text, View } from "react-native";
+import { Alert, Linking, ScrollView, Switch, Text, View } from "react-native";
 import { useWindowDimensions } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +10,7 @@ import { checkHealth, serverBuildLabel } from "../api/client";
 import { Logo } from "../components/Character";
 import { LanguageChoice } from "../components/LanguageChoice";
 import { Icon } from "../components/Icon";
-import { Button, Card, ErrorNote, Field, Row, Segmented, SectionTitle, tap, text } from "../components/ui";
+import { Card, ErrorNote, Row, Segmented, SectionTitle, tap, text } from "../components/ui";
 import { errText, useT } from "../i18n";
 import { ensurePermission, setBackgroundCheck } from "../notify";
 import { NativePushSettings } from "../notify/NativePushSettings";
@@ -24,37 +23,10 @@ import { loadToken } from "../state/session";
 import { usePrefs, type ThemePref } from "../state/prefs";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
+import { openWeb } from "../lib/web";
+import { BlockedPeopleSheet, DeleteAccountSheet } from "../components/AccountSafety";
 import { loadBotTheme, useBotTheme } from "../theme/botTheme";
 import type { RootStack } from "./types";
-
-function DeleteAccount({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { c } = useTheme();
-  const t = useT();
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setError(null);
-    try { await useStore.getState().deleteAccount(password); onClose(); } catch (e) { setError(errText(e)); } finally { setBusy(false); }
-  };
-  return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: c.scrim, justifyContent: "center", padding: 20 }}>
-        <View style={{ backgroundColor: c.surface, borderRadius: 20, padding: 18, gap: 14 }}>
-          <Text accessibilityRole="header" style={{ color: c.text, fontSize: 19, fontWeight: "700" }}>{t("account.delete")}</Text>
-          <Text style={{ color: c.text2, fontSize: 15, lineHeight: 21 }}>{t("account.deleteHint")}</Text>
-          <Field label={t("account.deletePassword")} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" />
-          <ErrorNote>{error}</ErrorNote>
-          <View style={{ flexDirection: "row", gap: 10, justifyContent: "flex-end" }}>
-            <Button variant="ghost" label={t("common.cancel")} onPress={onClose} disabled={busy} />
-            <Button variant="danger" label={t("account.deleteConfirm")} busy={busy} disabled={!password} onPress={go} />
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
 
 export function SettingsScreen() {
   const { c } = useTheme();
@@ -67,6 +39,7 @@ export function SettingsScreen() {
   const [denied, setDenied] = useState(false);
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const botTheme = useBotTheme((s) => s.applied);
   useFocusEffect(useCallback(() => { void loadBotTheme(useStore.getState().call); }, [])); // L184: a theme applied on the web shows here
@@ -165,7 +138,12 @@ export function SettingsScreen() {
 
       <SectionTitle>{t("settings.web")}</SectionTitle>
       <Card style={{ padding: 0 }}>
-        <Row icon="external" title={t("settings.openWeb")} subtitle={t("settings.webHint")} onPress={() => origin && void WebBrowser.openBrowserAsync(origin)} />
+        <Row icon="external" title={t("settings.openWeb")} subtitle={t("settings.webHint")} onPress={() => origin && void openWeb(origin)} />
+      </Card>
+
+      <SectionTitle>{t("block.section")}</SectionTitle>
+      <Card style={{ padding: 0 }}>
+        <Row icon="user" title={t("block.list")} subtitle={t("block.listHint")} onPress={() => setBlockedOpen(true)} right={<Icon name="chevron" size={18} color={c.text3} />} />
       </Card>
 
       <SectionTitle>{t("settings.about")}</SectionTitle>
@@ -178,7 +156,7 @@ export function SettingsScreen() {
             {serverBuild && <Text style={{ color: c.text3, fontSize: 13 }}>{t("settings.serverVersion", { v: serverBuild })}</Text>}
           </View>
         </View>
-        <Row icon="info" title={t("settings.privacy")} onPress={() => origin && void WebBrowser.openBrowserAsync(`${origin}/confidentialite`)} />
+        <Row icon="info" title={t("settings.privacy")} onPress={() => origin && void openWeb(origin, "/confidentialite")} />
       </Card>
 
       <View style={{ height: 18 }} />
@@ -189,7 +167,8 @@ export function SettingsScreen() {
         ])} />
         <Row icon="close" danger title={t("account.delete")} subtitle={t("account.deleteHint")} onPress={() => setDeleting(true)} />
       </Card>
-      <DeleteAccount open={deleting} onClose={() => setDeleting(false)} />
+      <DeleteAccountSheet open={deleting} onClose={() => setDeleting(false)} />
+      <BlockedPeopleSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} />
     </ScrollView>
     </View>
   );

@@ -357,6 +357,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "send-hold:holdId": "hold_alpha",
     // A thread of A's bot (threadmeta.ts): the message it hangs on.
     "threads:seq": "1",
+    // « Bloquer » (moderation.ts): unblocking acts on the caller's own list only.
+    "blocks:userId": "a_user",
     // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
     "procedures:slug": "a-procedure", ":slug:version": "1",
     // Team templates the owner shares with every account (servertemplateroutes.ts): removing one is the owner's alone.

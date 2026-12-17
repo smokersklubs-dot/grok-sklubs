@@ -2,6 +2,9 @@ import type { Dict } from "./en";
 
 /** Textes français (tutoiement). Le type `Dict` impose exactement les mêmes clés que en.ts. */
 export const fr: Dict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "Ton adresse e-mail, pour confirmer",
+  "reports.author": "Message d’une personne du salon partagé : {name}",
   // X-Field, pages (Premium Light, docs/experience/XFIELD-PAGES.md)
   "xf.mcard.menu": "Actions pour « {title} »",
   "xf.mcard.open": "Ouvrir la mission",

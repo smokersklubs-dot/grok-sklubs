@@ -3259,4 +3259,9 @@ export const de: Record<string, string> = {
   "Meeting actions put on the work board: {n}; the bots' ones are launched.": "Aufgaben aus dem Meeting auf die Arbeitstafel gesetzt: {n}; die der Bots sind gestartet.",
   "Meeting actions put on the work board: {n}.": "Aufgaben aus dem Meeting auf die Arbeitstafel gesetzt: {n}.",
   "Meeting actions to approve: {n}": "Aufgaben aus dem Meeting zu bestätigen: {n}",
+  "Type your account's e-mail address to confirm.": "Gib zur Bestätigung die E-Mail-Adresse deines Kontos ein.",
+  "Choose who to block.": "Wähle aus, wen du blockieren willst.",
+  "You cannot block yourself.": "Du kannst dich nicht selbst blockieren.",
+  "You blocked too many people.": "Du hast zu viele Personen blockiert.",
+  "That person is not blocked.": "Diese Person ist nicht blockiert.",
 };

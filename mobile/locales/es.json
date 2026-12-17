@@ -1,0 +1,5 @@
+{
+  "NSCameraUsageDescription": "Sklubot usa la cámara solo cuando tomas una foto para un bot.",
+  "NSPhotoLibraryUsageDescription": "Sklubot accede a tus fotos solo cuando adjuntas una a un mensaje.",
+  "NSMicrophoneUsageDescription": "Sklubot usa el micrófono solo cuando tú mismo inicias una función de voz con un bot."
+}

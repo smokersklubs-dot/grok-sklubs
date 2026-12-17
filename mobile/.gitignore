@@ -52,3 +52,7 @@ credentials.json
 
 # LIVE01: native derivatives of official portraits; never commit generated assets.
 /.live-companions-generated/
+
+# Firebase / Apple push files hold project keys: given at build time (SKLUBOT_GOOGLE_SERVICES_FILE), never committed.
+google-services.json
+GoogleService-Info.plist

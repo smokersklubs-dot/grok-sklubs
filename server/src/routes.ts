@@ -139,7 +139,7 @@ import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, is
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
 import { TodayError, todayReport, todaySettings } from "./today.js";
 import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js";
-import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js";
+import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js"; import { hideBlocked, registerModerationRoutes } from "./moderation.js"; import { checkDeletionProof, registerAccountDeletionPages, registerAccountDeletionRoutes } from "./accountdeletion.js";
 import { registerAnnouncementRoutes } from "./announceroutes.js"; import { registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
 import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
@@ -814,7 +814,7 @@ api.get("/bots/:id/rows", (c) => {
   const before = Number(c.req.query("before")) || undefined;
   // ?thread=<seq>: the replies of the thread on that message instead of the main chat.
   const thread = Math.max(0, Number(c.req.query("thread")) || 0);
-  return c.json({ generation: bot.generation, thread, rows: rows.list(bot.id, bot.generation, Number(c.req.query("limit")) || 200, before, thread) });
+  return c.json({ generation: bot.generation, thread, rows: hideBlocked(c.get("user").id, rows.list(bot.id, bot.generation, Number(c.req.query("limit")) || 200, before, thread)) }); // « Bloquer » (moderation.ts)
 });
 
 /**
@@ -1360,7 +1360,7 @@ registerSentinelRoutes(api);
 registerAnnouncementRoutes(api); registerModelHealthRoutes(api); registerEngineWarmupRoutes(api); // model health: nod 3/4, L59, L60 (modelhealth.ts); L145 engine warm-up (enginewarmup.ts)
 registerNoticeRoutes(api); registerRoomRoutingRoutes(api); // « Qui répond » in group chats (agent/roomrouting.ts)
 registerFailureRoutes(api); registerConversationGrantRoutes(api); registerComputerShareRoutes(api); registerAndroidUsbRoutes(api); // « Coordinateur d'échecs » (agent/failures.ts) ; « Autoriser pour cette conversation »
-registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
+registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); registerModerationRoutes(api); registerAccountDeletionRoutes(api); registerAccountDeletionPages(site, { throttle, clientIp }); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
 registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
 registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerSecretMaskRoutes(api); startPriceRefresh(); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
@@ -1385,7 +1385,7 @@ setAccountRemover(removeAccountData);
 api.delete("/account", async (c) => {
   const user = c.get("user");
   throttle(`pw:${user.id}`);
-  if (!(await verifyPasswordAsync(String((await body(c)).password ?? ""), user.passHash))) fail(401, "The password is wrong.");
+  await checkDeletionProof(user, await body(c)); // the password, or the e-mail address of an account without one (accountdeletion.ts)
   await removeAccountData(user.id);
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
   return c.json({ ok: true });
