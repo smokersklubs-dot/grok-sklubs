@@ -104,7 +104,7 @@ export function RoutineWeek({ onOpen, initial, now: fixedNow }: { onOpen: (botId
         <Avatar shape={b?.shape ?? "circle"} color={b?.color ?? "slate"} character={b?.character} name={name} size={18} />
         <span className="week-chip-text">
           <span className="week-chip-name">{s.name}</span>
-          <span className="week-chip-meta">{withTime ? `${time(s.at)} · ` : ""}{name}{s.night && <> · <Icon name="moon" size={11} /> <span className="sr-only">{t("week.night")}</span></>}</span>
+          <span className="week-chip-meta">{s.night && <><Icon name="moon" size={11} /><span className="sr-only">{t("week.night")}</span> </>}{withTime ? `${time(s.at)} · ` : ""}{name}</span>
         </span>
       </button>
     );
