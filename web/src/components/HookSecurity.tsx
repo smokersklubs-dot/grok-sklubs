@@ -5,7 +5,7 @@ import { useT, type Key } from "../i18n";
 import { dateTime, relTime } from "../lib/format";
 import { Icon } from "./Icon";
 import { copyText, ErrorNote } from "./ui";
-import { HookFilters, type HookFilter } from "./HookFilters";
+import { HookFilters, type HookFilter } from "./HookFilters"; import { StripeSetup, type StripePreset } from "./StripeTrigger";
 import "./HookSecurity.css";
 
 /**
@@ -14,7 +14,7 @@ import "./HookSecurity.css";
  * one is shown once), grouping of calls close together, « Envoyer un exemple » (a dry run), and the refused calls.
  */
 type Reason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate" | "filtered";
-export interface HookView { eventType?: string; filters?: HookFilter[]; signed: boolean; secretSetAt: number | null; previousUntil: number | null; groupSec: number; refusals: { at: number; reason: Reason; detail: string; ip: string }[]; pending: number; secret?: string }
+export interface HookView { /** « Paiement Stripe » (StripeTrigger.tsx) */ stripe?: StripePreset | null; eventType?: string; filters?: HookFilter[]; signed: boolean; secretSetAt: number | null; previousUntil: number | null; groupSec: number; refusals: { at: number; reason: Reason; detail: string; ip: string }[]; pending: number; secret?: string }
 interface Check { id: "address" | "active" | "signature" | "bot"; ok: boolean; unsigned?: boolean; unreadable?: boolean }
 interface TestResult { wouldRun: boolean; grouped: number; checks: Check[] }
 
@@ -63,9 +63,10 @@ export function HookSecurity({ routineId, initial }: { routineId: string; initia
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
       {data.signed ? (
         <p className="callout is-ok"><Icon name="shield" size={15} /> <span>{t("hook.signed", { date: data.secretSetAt ? dateTime(data.secretSetAt) : "—" })}{data.previousUntil ? ` ${t("hook.prevValid", { date: dateTime(data.previousUntil) })}` : ""}</span></p>
-      ) : (
+      ) : !data.stripe && ( // a Stripe routine says it in its own words (StripeSetup)
         <p className="callout is-warn"><Icon name="alert" size={15} /> <span><b>{t("hook.unsignedTitle")}</b> {t("hook.unsigned")}</span></p>
       )}
+      {data.stripe && <StripeSetup routineId={routineId} preset={data.stripe} signed={data.signed} onPaste={() => setPaste(true)} onSaved={(p) => setData((d) => (d ? { ...d, stripe: p } : d))} />}
       {secret && (
         <div className="hook-secret" role="status">
           <p className="field-hint">{t("hook.secretOnce")}</p>
@@ -78,7 +79,7 @@ export function HookSecurity({ routineId, initial }: { routineId: string; initia
         </div>
       )}
       <div className="hook-trust-actions">
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => void create()}><Icon name="key" size={13} /> {t(data.signed ? "hook.renew" : "hook.create")}</button>
+        {!data.stripe && <button type="button" className="btn btn-small" disabled={busy} onClick={() => void create()}><Icon name="key" size={13} /> {t(data.signed ? "hook.renew" : "hook.create")}</button>}
         <button type="button" className="btn btn-small" disabled={busy} aria-expanded={paste} onClick={() => setPaste((v) => !v)}><Icon name="clip" size={13} /> {t("hook.paste")}</button>
         {data.signed && <button type="button" className="btn btn-small" disabled={busy} onClick={remove}><Icon name="trash" size={13} /> {t("hook.remove")}</button>}
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => void sendSample()}><Icon name="send" size={13} /> {t("hook.test")}</button>
