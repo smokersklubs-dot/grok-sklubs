@@ -10,4 +10,4 @@ Référence normative : PR #94, docs/release/COMMERCIAL-V1-GATES.md et recette e
 - G06 : tests sur même SHA, parcours client, accessibilité, distribution, documentation et rollback.
 - G07 : pilote limité puis décision explicite du propriétaire; pas de production sur seule foi de la CI.
 
-Tous les nouveaux gates sont NON EXÉCUTÉS. Registre : SHA, commande, date, environnement, résultat observé, preuve.
+Registre : SHA, commande, date, environnement, résultat observé, preuve. État tenu dans [REGISTRE-PREUVES.md](../release/REGISTRE-PREUVES.md).
