@@ -176,3 +176,7 @@
 .ds-panel input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
 @media (max-width: 720px) { .ds-pages { gap: 6px; } .ds-pagename { width: 100px; } .ds-pages .btn.compact { font-size: var(--fs-meta); } .ds-top .btn { font-size: 0; } }
 @media (prefers-reduced-motion: reduce) { .ds-nav button { transition: none; } }
+
+.ds-field { display: grid; gap: 6px; font-size: var(--fs-ui); color: var(--text-2); max-width: 560px; }
+.ds-field textarea, .ds-field select { padding: 10px 14px; border-radius: var(--r-md, 12px); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; min-width: 0; }
+.ds-screen-actions { display: flex; gap: 10px; }
