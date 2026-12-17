@@ -99,6 +99,9 @@ test("owner reviews data, chat requests and replies, guest cannot spend bot reso
     },action);
     const reply=()=>frame.locator("body").evaluate(()=>(window as any).reply);
     await ask("ask");await button("Decline").click();
+    // MessagePort delivers the denial asynchronously. The SDK rejects a concurrent request as busy.
+    await page.frames()[1].waitForFunction(()=>(window as any).reply==="denied");
+    assert.equal(calls.length,2,"declining does not send anything to the chat");
     await ask("connect");await button("Send to chat").click();
     const answer=page.getByRole("textbox");
     await answer.fill("Reviewed text");

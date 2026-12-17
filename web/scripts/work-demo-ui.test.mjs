@@ -49,7 +49,12 @@ async function open({ reduced = false, width = 1440, height = 900, theme = "dark
 
 /** Scrolls to a fraction of the section's run and reads what the window shows. */
 async function at(page, f) {
-  await page.evaluate((f) => { const s = document.querySelector(".ln-work"); const top = s.getBoundingClientRect().top + scrollY; window.scrollTo(0, top + (s.offsetHeight - innerHeight) * f); }, f);
+  // The second file appears at exactly 70%. Use the same geometry as WorkDemo
+  // and the first whole scroll pixel at or beyond the mark, never the one before it.
+  await page.evaluate((f) => {
+    const rect = document.querySelector(".ln-work").getBoundingClientRect();
+    window.scrollTo(0, Math.ceil(rect.top + scrollY + (rect.height - innerHeight) * f));
+  }, f);
   await page.waitForSelector(".wd-win", { timeout: 60_000 });
   await page.waitForTimeout(250);
   return page.evaluate(() => {
