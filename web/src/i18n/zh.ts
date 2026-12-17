@@ -2626,7 +2626,6 @@ export const zh: PartialDict = {
   "relay.since": "绑定于 {when}",
   "relay.remove": "移除",
   "relay.removeConfirm": "要移除吗？",
-  "relay.phoneOpen": "绑定这部手机",
   "relay.phoneChip": "手机 · {platform}",
   "relay.phoneOfflineTitle": "这部手机未连接",
   "relay.phoneOfflineText": "在手机上的 Sklubot 应用里开启中继（手机控制）。",

@@ -2649,7 +2649,6 @@ export const de: PartialDict = {
   "relay.since": "verknüpft {when}",
   "relay.remove": "Entfernen",
   "relay.removeConfirm": "Entfernen?",
-  "relay.phoneOpen": "Dieses Handy verknüpfen",
   "relay.phoneChip": "Handy · {platform}",
   "relay.phoneOfflineTitle": "Dieses Handy ist nicht verbunden",
   "relay.phoneOfflineText": "Schalte das Relais in der Sklubot-App auf dem Handy ein (Handy-Steuerung).",

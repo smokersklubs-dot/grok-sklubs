@@ -3755,7 +3755,6 @@ export const en = {
   "relay.since": "linked {when}",
   "relay.remove": "Remove",
   "relay.removeConfirm": "Remove it?",
-  "relay.phoneOpen": "Link this phone",
   "relay.phoneChip": "Phone · {platform}",
   "relay.phoneOfflineTitle": "This phone is not connected",
   "relay.phoneOfflineText": "Turn the relay on in the Sklubot app on the phone (Phone control).",

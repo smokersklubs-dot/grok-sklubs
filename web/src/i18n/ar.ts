@@ -3848,7 +3848,6 @@ export const ar: PartialDict = {
   "relay.since": "رُبط {when}",
   "relay.remove": "إزالة",
   "relay.removeConfirm": "إزالته؟",
-  "relay.phoneOpen": "ربط هذا الهاتف",
   "relay.phoneChip": "هاتف · {platform}",
   "relay.phoneOfflineTitle": "هذا الهاتف غير متصل",
   "relay.phoneOfflineText": "فعّل المرحّل في تطبيق Sklubot على الهاتف (التحكم بالهاتف).",

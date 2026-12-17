@@ -3652,7 +3652,6 @@ export const ja: PartialDict = {
   "relay.since": "{when}にリンク",
   "relay.remove": "削除",
   "relay.removeConfirm": "削除しますか？",
-  "relay.phoneOpen": "このスマホをリンク",
   "relay.phoneChip": "スマホ・{platform}",
   "relay.phoneOfflineTitle": "このスマホは接続されていません",
   "relay.phoneOfflineText": "スマホの Sklubot アプリでリレーをオンにしてね（スマホ操作）。",

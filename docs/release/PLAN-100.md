@@ -37,7 +37,7 @@ Ce qui est hors de nos mains (délais de validation des boutiques, certificats) 
 | 1.2 | Nom commercial et domaine | TLS, boutiques, emails |
 | 1.3 | Comptes : Google Play (25 $), Apple Developer (99 $/an), Expo, Paddle sandbox puis live, jeton Cloudflare R2 dédié, certificats de signature Windows et Apple Developer ID | Phases 4 et 6 |
 | 1.4 | Bloc Agent du Workflow Studio : oui ou non, et plafond de coût par exécution | 3.4 |
-| 1.5 | Ancienne appli `android/` WebView et extension navigateur : garder ou retirer | Phase 6 |
+| 1.5 | Ancienne appli `android/` WebView et extension navigateur : garder ou retirer — **Décidé le 17/12 : retrait de l'ancienne appli Android WebView et de l'extension.** | Phase 6 |
 | 1.6 | Clé de données dédiée (DATA_KEYS) en production : oui ou non | 2.1 |
 | 1.7 | Budget de la campagne avec un vrai modèle et de la comparaison avec Grok Bot | Phase 5 |
 | 1.8 | Qwen sur Contabo et matériel CM07 : dans la V1 ou reportés | 7.1 |

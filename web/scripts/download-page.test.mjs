@@ -31,12 +31,12 @@ test("each system's installer comes first, then its other files", () => {
   assert.equal(allFiles(DATA).length, 8);
 });
 
-test("nothing is made up: no iPhone file, no legacy WebView, no file while loading or on failure", () => {
+test("nothing is made up: no iPhone file, no file while loading or on failure", () => {
   assert.deepEqual(filesFor(DATA, "ios"), []);
   assert.deepEqual(filesFor(DATA, null), []);
   assert.deepEqual(filesFor(undefined, "windows"), []);
   assert.deepEqual(filesFor(null, "mac"), []);
-  assert.deepEqual(filesFor({ ...DATA, android: { url: "/download/sklubot.apk", size: 9, legacy: true } }, "android"), []);
+  assert.deepEqual(filesFor({ ...DATA, android: null }, "android"), []);
   assert.deepEqual(filesFor({ ...DATA, desktop: DATA.desktop.filter((f) => f.os !== "mac") }, "mac"), []);
 });
 

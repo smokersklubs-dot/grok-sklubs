@@ -454,10 +454,10 @@ Ton serveur a une page publique **Télécharger Sklubot** : `https://ton-adresse
 connexion et dans **Réglages › Général › Applications Sklubot**). Elle repère le système du visiteur pour mettre le bon
 bouton en avant et liste :
 
-- l'**application Android** : l'appli native (`mobile/`, `sklubot-complet-<version>.apk`) dès qu'une version GitHub
-  la contient ; sinon l'ancienne « appli web Android » (`android/`, fichier `web/public/download/sklubot.apk`), avec
-  une phrase qui dit ses limites (pas de dictée ni d'appel vocal). L'ancien lien `/download/sklubot.apk` renvoie
-  (redirection 302) vers l'appli native quand elle existe, sinon il sert l'ancien fichier (`server/src/apkdownload.ts`) ;
+- l'**application Android** : l'appli native (`mobile/`, variante standard `sklubot-android-<version>.apk`) dès qu'une
+  version GitHub la contient ; sinon l'appli web à installer sur l'écran d'accueil. L'ancien lien `/download/sklubot.apk`
+  renvoie (redirection 302) vers l'appli native quand elle existe, sinon vers `/telecharger` (`server/src/apkdownload.ts`).
+  L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 ;
 - l'**application pour ordinateur** Windows, macOS, Linux (avec le Relais intégré) : les fichiers déposés dans
   `web/public/download/` sous le nom `Sklubot-<version>-<os>.<ext>` (par exemple `Sklubot-1.0.0-linux.AppImage`,
   `Sklubot-1.0.0-win.exe`, `Sklubot-1.0.0-mac.dmg`), la version la plus récente de chaque type ; à défaut, un lien vers la
@@ -527,29 +527,24 @@ l'utilisateur installe lui-même la nouvelle version. (Pas d'electron-updater, `
 Le test automatique sur téléphone virtuel (`.github/workflows/android.yml`) tourne en mode démo, sans son et avec la
 clé de débogage : micro, voix, notifications et l'APK signé se vérifient à la main ([RECETTE.md](RECETTE.md#limites-du-test-android-githubworkflowsandroidyml)).
 
-Deux applis Android existent. **L'appli native** (`mobile/`, celle que la CI teste : dictée, appel vocal, contrôle du
-téléphone) est proposée dès qu'une version GitHub contient `sklubot-complet-<version>.apk` (aujourd'hui la 1.1.0 du
-16/11/2026). Sinon, c'est **l'ancienne « appli web Android »** (`android/`, version 1.3.0 du 16/11/2026), décrite
-ci-dessous. Elles ont deux noms de paquet différents (`fr.sklubot.app.complet` et `fr.sklubot.android`) : la nouvelle
-s'installe **à côté** de l'ancienne, qu'on peut ensuite désinstaller.
+L'appli Android est **l'appli native** (`mobile/`, celle que la CI teste : dictée, appel vocal ; contrôle du téléphone
+dans la variante « complet », voir `mobile/README.md`). Elle est proposée dès qu'une version GitHub contient sa
+variante standard (`sklubot-android-<version>.apk`) ; sinon `/telecharger` propose l'appli web à installer sur l'écran
+d'accueil. L'ancienne « appli web Android » (`android/`, une fenêtre sur Sklubot, paquet `fr.sklubot.android`) a été
+retirée le 17/12/2026 ; ceux qui l'ont encore peuvent la désinstaller et installer l'appli native.
 
 1. Sur le téléphone, ouvre Sklubot dans le navigateur → **Réglages → Général → Sur ton téléphone →
    Télécharger l'APK** : la page `https://ton-adresse/telecharger` s'ouvre et propose le bon fichier (l'ancien lien
-   `https://ton-adresse/download/sklubot.apk` marche toujours).
+   `https://ton-adresse/download/sklubot.apk` y renvoie).
 2. Ouvre le fichier et autorise l'installation depuis cette source.
-3. Au premier lancement, saisis l'adresse de ton Sklubot. Pour en changer plus tard : appui long sur
-   l'icône de l'application → **Changer de serveur**.
-
-L'ancienne appli web Android affiche ton Sklubot en plein écran et gère l'envoi de fichiers, les téléchargements
-et le bouton retour. La dictée et l'appel vocal n'y fonctionnent pas (la reconnaissance vocale du
-navigateur n'existe pas dans ce type d'application) : utilise Chrome pour cela.
+3. Au premier lancement, saisis l'adresse de ton Sklubot.
 
 ### Laisser tes bots utiliser ton téléphone (facultatif)
 
-L'application Android peut aussi relier **ton téléphone** à Sklubot, comme un ordinateur avec Sklubot Relais : tes bots
+L'application Android, dans sa variante « complet » (`fr.sklubot.app.complet`, `mobile/README.md`), peut aussi relier **ton téléphone** à Sklubot, comme un ordinateur avec Sklubot Relais : tes bots
 peuvent alors le regarder et s'en servir pour toi, avec ton accord sur le téléphone.
 
-1. Mets à jour l'application (même lien que ci-dessus), puis ouvre-la une fois pour choisir ton serveur. **Le relais exige
+1. Installe la variante « complet », puis ouvre-la une fois pour choisir ton serveur. **Le relais exige
    une adresse en `https`.**
 2. Appui long sur l'icône → **Contrôle du téléphone** (ou dans Sklubot : Réglages → Ordinateurs → **Relier ce téléphone**).
 3. **Active le service d'accessibilité** : bouton « Ouvrir les réglages d'accessibilité », choisis « Sklubot — contrôle du
@@ -583,28 +578,8 @@ applications.
 
 ### Recompiler l'APK
 
-Il faut le kit de développement Android (plateforme 35) et Java 17 ou plus récent. Le relais téléphone est écrit en
-Kotlin (greffon Gradle `org.jetbrains.kotlin.android`) et utilise OkHttp ; Gradle les télécharge.
-
-```bash
-cd android
-echo "sdk.dir=/chemin/vers/android-sdk" > local.properties
-gradle testDebugUnitTest      # tests JVM du relais (règles d'accord, protocole) et rendu des écrans (Robolectric)
-gradle assembleRelease
-cp app/build/outputs/apk/release/app-release.apk ../web/public/download/sklubot.apk
-```
-
-Pour signer, crée `android/keystore.properties` (jamais commité) :
-
-```properties
-storeFile=/chemin/vers/sklubot-release.jks
-storePassword=…
-keyAlias=sklubot
-keyPassword=…
-```
-
-**Garde précieusement le fichier de clé et son mot de passe** : une mise à jour de l'application ne
-s'installe par-dessus l'ancienne que si elle est signée avec la même clé.
+L'APK se construit depuis `mobile/` (Expo) : étapes et signature dans `mobile/README.md`, ou par le workflow
+`.github/workflows/android.yml` ci-dessous.
 
 ### Publier l'appli Android depuis GitHub (action du propriétaire)
 

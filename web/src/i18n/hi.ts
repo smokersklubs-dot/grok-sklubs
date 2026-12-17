@@ -3701,7 +3701,6 @@ export const hi: PartialDict = {
   "relay.since": "{when} जुड़ा",
   "relay.remove": "हटाएँ",
   "relay.removeConfirm": "इसे हटाएँ?",
-  "relay.phoneOpen": "यह फ़ोन जोड़ें",
   "relay.phoneChip": "फ़ोन · {platform}",
   "relay.phoneOfflineTitle": "यह फ़ोन कनेक्टेड नहीं है",
   "relay.phoneOfflineText": "फ़ोन पर Sklubot ऐप में रिले चालू करें (Phone control)।",

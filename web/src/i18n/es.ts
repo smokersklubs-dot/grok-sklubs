@@ -2649,7 +2649,6 @@ export const es: PartialDict = {
   "relay.since": "vinculado {when}",
   "relay.remove": "Quitar",
   "relay.removeConfirm": "¿Quitarlo?",
-  "relay.phoneOpen": "Vincular este teléfono",
   "relay.phoneChip": "Teléfono · {platform}",
   "relay.phoneOfflineTitle": "Este teléfono no está conectado",
   "relay.phoneOfflineText": "Activa el relevo en la aplicación Sklubot del teléfono (Control del teléfono).",

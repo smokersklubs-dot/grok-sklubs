@@ -3757,7 +3757,6 @@ export const fr: Dict = {
   "relay.since": "relié {when}",
   "relay.remove": "Retirer",
   "relay.removeConfirm": "Le retirer ?",
-  "relay.phoneOpen": "Relier ce téléphone",
   "relay.phoneChip": "Téléphone · {platform}",
   "relay.phoneOfflineTitle": "Ce téléphone n’est pas connecté",
   "relay.phoneOfflineText": "Allume le relais dans l’appli Sklubot du téléphone (Contrôle du téléphone).",
