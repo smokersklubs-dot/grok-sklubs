@@ -4,7 +4,7 @@
 .group-relays-chains, .group-relays-hops { list-style: none; margin: 0; padding: 0; }
 .group-relays-chain { padding: 8px 10px; margin: 0 0 6px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
 .group-relays-ask { margin: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
-.group-relays-hop { padding: 4px 0 4px 10px; border-left: 2px solid var(--border); margin-left: 2px; }
+.group-relays-hop { padding: 4px 0 4px 10px; border-inline-start: 2px solid var(--border); margin-inline-start: 2px; }
 .group-relays-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .group-relays-who { font-weight: 600; }
 .group-relays-note { margin: 2px 0 0; overflow-wrap: anywhere; }

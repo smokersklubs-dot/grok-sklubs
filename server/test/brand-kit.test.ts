@@ -38,7 +38,7 @@ test("bad values are refused, in the owner's language", () => {
   refuse({ ...good, fonts: { heading: "x;}body{display:none", body: "" } }, /font name/);
   refuse({ ...good, logo: "../../etc/passwd" }, /library/);
   assert.match(tr("fr", "Give each colour as #rrggbb."), /Donne chaque couleur/);
-  for (const l of ["de", "es", "it", "pt", "zh"]) assert.notEqual(tr(l, "The logo must be a file of the library, such as brand/logo.svg."), "The logo must be a file of the library, such as brand/logo.svg.", l);
+  for (const l of ["de", "es", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(l, "The logo must be a file of the library, such as brand/logo.svg."), "The logo must be a file of the library, such as brand/logo.svg.", l);
   assert.equal(brandKit(alice.id)?.colors.accent, "#d9822b", "a refused save changes nothing");
 });
 

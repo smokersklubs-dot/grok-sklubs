@@ -68,6 +68,74 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     edges: chain(["start", "filter", "map", "report"]),
   },
   {
+    id: "dedupe-contacts", name: "Dédoublonner des contacts", category: "Données", needs: [],
+    description: "Retire les contacts en double (même e-mail) et affiche un tableau propre (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Contacts reçus", position: at(40, 120), config: { source: "webhook", input: [{ nom: "Léa", email: "lea@example.test" }, { nom: "Hugo", email: "hugo@example.test" }, { nom: "Léa D.", email: "lea@example.test" }] } },
+      { id: "uniq", kind: "action", label: "Un seul par e-mail", position: at(260, 120), config: { operation: { kind: "unique", path: "/email" } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(480, 120), config: { operation: { kind: "format", mode: "table", columns: { Nom: "/nom", Email: "/email" } } } },
+      { id: "report", kind: "report", label: "Contacts uniques", position: at(700, 120) },
+    ],
+    edges: chain(["start", "uniq", "table", "report"]),
+  },
+  {
+    id: "sales-by-country", name: "Ventes par pays", category: "Données", needs: [],
+    description: "Regroupe des commandes par pays : nombre de commandes, total et panier moyen (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Commandes reçues", position: at(40, 120), config: { source: "webhook", input: [{ id: 1, pays: "FR", total: 30 }, { id: 2, pays: "BE", total: 10 }, { id: 3, pays: "FR", total: 20 }] } },
+      { id: "sum", kind: "action", label: "Regrouper par pays", position: at(260, 120), config: { operation: { kind: "summarize", groupBy: "/pays", aggregates: [{ name: "commandes", fn: "count" }, { name: "total", fn: "sum", path: "/total" }, { name: "panier_moyen", fn: "avg", path: "/total" }] } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(480, 120), config: { operation: { kind: "format", mode: "table" } } },
+      { id: "report", kind: "report", label: "Ventes par pays", position: at(700, 120) },
+    ],
+    edges: chain(["start", "sum", "table", "report"]),
+  },
+  {
+    id: "price-ttc", name: "Prix TTC arrondis", category: "Données", needs: [],
+    description: "Ajoute à chaque produit son prix TTC (TVA 20 %) arrondi à 2 décimales (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Produits reçus", position: at(40, 120), config: { source: "webhook", input: [{ produit: "Sac Mylar", prix_ht: 12.5 }, { produit: "Sticker", prix_ht: 0.99 }] } },
+      { id: "calc", kind: "action", label: "Calculer le TTC", position: at(260, 120), config: { operation: { kind: "transform", fields: { ttc_brut: { fn: "mul", path: "/prix_ht", by: 1.2 } } } } },
+      { id: "round", kind: "action", label: "Arrondir", position: at(480, 120), config: { operation: { kind: "transform", fields: { prix_ttc: { fn: "round", path: "/ttc_brut", digits: 2 } } } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(700, 120), config: { operation: { kind: "format", mode: "table", columns: { Produit: "/produit", "Prix HT": "/prix_ht", "Prix TTC": "/prix_ttc" } } } },
+      { id: "report", kind: "report", label: "Prix TTC", position: at(920, 120) },
+    ],
+    edges: chain(["start", "calc", "round", "table", "report"]),
+  },
+  {
+    id: "top-clients", name: "Meilleurs clients", category: "Données", needs: [],
+    description: "Classe des clients par montant dépensé et garde les 3 premiers (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Clients reçus", position: at(40, 120), config: { source: "webhook", input: [{ client: "Léa", depense: 120 }, { client: "Hugo", depense: 45 }, { client: "Inès", depense: 310 }, { client: "Tom", depense: 80 }] } },
+      { id: "sort", kind: "action", label: "Du plus au moins dépensé", position: at(260, 120), config: { operation: { kind: "sort", path: "/depense", order: "desc" } } },
+      { id: "top", kind: "action", label: "Garder les 3 premiers", position: at(480, 120), config: { operation: { kind: "limit", count: 3 } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(700, 120), config: { operation: { kind: "format", mode: "table", columns: { Client: "/client", Dépense: "/depense" } } } },
+      { id: "report", kind: "report", label: "Top 3 clients", position: at(920, 120) },
+    ],
+    edges: chain(["start", "sort", "top", "table", "report"]),
+  },
+  {
+    id: "clean-names", name: "Nettoyer noms et e-mails", category: "Données", needs: [],
+    description: "Retire les espaces en trop et met les e-mails en minuscules (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Contacts reçus", position: at(40, 120), config: { source: "webhook", input: [{ nom: "  Léa Martin ", email: " LEA@Example.TEST " }, { nom: "Hugo  ", email: "Hugo@example.test" }] } },
+      { id: "name", kind: "action", label: "Retirer les espaces", position: at(260, 120), config: { operation: { kind: "transform", keep: true, fields: { nom_propre: { fn: "trim", path: "/nom" }, email_propre: { fn: "trim", path: "/email" } } } } },
+      { id: "mail", kind: "action", label: "E-mail en minuscules", position: at(480, 120), config: { operation: { kind: "transform", keep: false, fields: { nom: { fn: "toText", path: "/nom_propre" }, email: { fn: "lower", path: "/email_propre" } } } } },
+      { id: "report", kind: "report", label: "Contacts nettoyés", position: at(700, 120) },
+    ],
+    edges: chain(["start", "name", "mail", "report"]),
+  },
+  {
+    id: "sales-text", name: "Résumé de ventes en une phrase", category: "Données", needs: [],
+    description: "Calcule le nombre de commandes et le total, puis écrit un résumé lisible (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Commandes reçues", position: at(40, 120), config: { source: "webhook", input: [{ id: 1, total: 30 }, { id: 2, total: 10 }, { id: 3, total: 20 }] } },
+      { id: "sum", kind: "action", label: "Compter et additionner", position: at(260, 120), config: { operation: { kind: "summarize", aggregates: [{ name: "commandes", fn: "count" }, { name: "total", fn: "sum", path: "/total" }] } } },
+      { id: "text", kind: "action", label: "Écrire la phrase", position: at(480, 120), config: { operation: { kind: "format", mode: "text", template: "{{/commandes}} commande(s) pour {{/total}} € au total." } } },
+      { id: "report", kind: "report", label: "Résumé", position: at(700, 120) },
+    ],
+    edges: chain(["start", "sum", "text", "report"]),
+  },
+  {
     id: "api-key", name: "API privée avec clé", category: "API", needs: ["Une clé enregistrée pour le site de l'API"],
     description: "Appelle une API qui demande une clé (exemple : GitHub). La clé est rangée côté serveur et n'apparaît jamais dans le journal.",
     nodes: [

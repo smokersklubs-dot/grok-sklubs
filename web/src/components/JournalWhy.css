@@ -10,6 +10,6 @@
 .journal-ask-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .journal-ask-row .input { flex: 1 1 220px; min-width: 0; }
 .journal-ask-answer { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.journal-ask-answer ol { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.journal-ask-answer ol { margin: 0; padding-inline-start: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .journal-ask-answer li { font-size: 13px; }
-.journal-cite { font-variant-numeric: tabular-nums; font-weight: 600; margin-right: 4px; }
+.journal-cite { font-variant-numeric: tabular-nums; font-weight: 600; margin-inline-end: 4px; }

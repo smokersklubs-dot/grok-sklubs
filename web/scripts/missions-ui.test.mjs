@@ -34,7 +34,7 @@ test("the list's order: a decision waiting first, then what is stuck, what moves
 test("every operational state has an icon and a tone, and its word in every dictionary — never the companion's mood", () => {
   const states = ["draft", "waiting", "running", "decision", "paused", "blocked", "stopped", "done", "failed", "uncertain", "cancelled"];
   assert.deepEqual(Object.keys(MISSION_STATE).sort(), [...states].sort());
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const s of states) assert.match(dict, new RegExp(`"mission\\.status\\.${s}": "`), `${lang} mission.status.${s}`);
     for (const s of ["draft", "review", "approved", "published"]) assert.match(dict, new RegExp(`"creation\\.status\\.${s}": "`), `${lang} creation.status.${s}`);
@@ -161,7 +161,7 @@ test("Accueil: missions in progress and recent results from the real objects; de
   const home = read("../src/components/HomeView.tsx");
   assert.match(home, /useMissionList\(\{ open: true \}\)/);
   assert.match(home, /useCreationList\(/);
-  assert.match(home, /<NeedRow /, "decisions still open their exact message (TodayView openLink)");
+  assert.match(home, /<DecisionRow /, "decisions still open their exact message (HomeXField.tsx, TodayView openLink)");
 });
 
 test("« Créer une mission depuis ce message »: in the message's actions, the exact message as origin", () => {
@@ -190,7 +190,7 @@ test("conversation: the mission chip, and on a phone Discussion / Travail / Rés
 });
 
 test("phone: the bottom bar's short label for Conversations exists in every language and is short", () => {
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const m = read(`../src/i18n/${lang}.ts`).match(/"dest\.phone\.conversations": "([^"]+)"/);
     assert.ok(m, lang);
     assert.ok([...m[1]].length <= 11, `${lang}: « ${m[1]} » fits 390 px`);

@@ -18,8 +18,8 @@
   font-size: 15.5px; line-height: 1.5; color: var(--text); background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--pub-line);
   animation: lsg-pop 0.5s var(--pub-ease) both; animation-delay: 0.55s; }
 .lsg-say::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
-  background: inherit; border-right: 1px solid var(--pub-line); border-bottom: 1px solid var(--pub-line); }
-.lsg-say b { color: var(--brand); margin-right: 4px; }
+  background: inherit; border-inline-end: 1px solid var(--pub-line); border-bottom: 1px solid var(--pub-line); }
+.lsg-say b { color: var(--brand); margin-inline-end: 4px; }
 
 .lsg-team { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px 4px; margin: 18px 0 0; padding: 0; list-style: none; }
 .lsg-bot { flex: 0 1 200px; min-width: 150px; animation: lsg-rise 0.7s var(--pub-ease) both; animation-delay: calc(var(--i) * 160ms + 80ms); }

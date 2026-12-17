@@ -39,7 +39,7 @@ export async function describeScreen(frame: LivePicture, regions: number, locale
       return new Response(bounded, { headers: res.headers });
     },
   });
-  const language = ["fr","en","es","it","pt","de","zh"].includes(locale) ? locale : "en";
+  const language = ["fr","en","es","it","pt","de","zh","ja","ar","hi"].includes(locale) ? locale : "en";
   const answer = await provider.runTurn({
     model: cfg.model, effort: "low", maxTokens: 72, singleAttempt: true, signal: deadline, tools: [],
     system: "Describe the visible interface in one short factual sentence in language " + language +

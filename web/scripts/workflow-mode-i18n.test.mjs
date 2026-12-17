@@ -46,11 +46,11 @@ async function dict(lang) {
 }
 const workflowFiles = async () => (await readdir(components)).filter((f) => /^(Workflow\w*\.tsx|workflowLabels\.ts)$/.test(f));
 
-test("every workflow.* text the studio shows exists in the 7 languages", async () => {
+test("every workflow.* text the studio shows exists in the 10 languages", async () => {
   const used = new Set();
   for (const f of await workflowFiles()) for (const m of (await readFile(join(components, f), "utf8")).matchAll(/"(workflow\.[\w.]+)"/g)) used.add(m[1]);
   assert.ok(used.size > 400, `only ${used.size} workflow.* keys found`);
-  for (const lang of ["fr", "en", "de", "es", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "de", "es", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const d = await dict(lang);
     const missing = [...used].filter((k) => !d.has(k));
     assert.deepEqual(missing, [], `${lang}: ${missing.length} missing`);

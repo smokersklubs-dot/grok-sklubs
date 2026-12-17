@@ -169,7 +169,7 @@ test("the rest follows the provider's Retry-After within the ceiling; causes are
   assert.equal(rest.restCauseOf(new ProviderError("insufficient_quota", { status: 429, transient: false })), "credit");
   assert.equal(rest.restCauseOf(new ProviderError("bad request", { status: 400, transient: false })), null);
   assert.equal(rest.switchLine("en", "limit", "Lumi", "Kilo", "Anthropic"), "Lumi is carrying on with Kilo: the Anthropic limit has been reached. Automatic return as soon as possible.");
-  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh"] as const) for (const c of ["limit", "credit", "down"] as const) assert.ok(!/[{}]/.test(rest.switchLine(loc, c, "A", "B", "C")), `${loc} ${c}`);
+  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) for (const c of ["limit", "credit", "down"] as const) assert.ok(!/[{}]/.test(rest.switchLine(loc, c, "A", "B", "C")), `${loc} ${c}`);
 });
 
 test("nothing chosen anywhere: the chain ends with the server's free models only when there are some and the free relay is on", async () => {

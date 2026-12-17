@@ -33,6 +33,9 @@ const TEXT: Record<Locale, [string,string]> = {
   it: ["Un’attività ti aspetta in SKLUBOT.", "Test delle notifiche SKLUBOT."],
   pt: ["Uma atividade espera por ti no SKLUBOT.", "Teste de notificações SKLUBOT."],
   zh: ["SKLUBOT 中有一项活动等待你查看。", "SKLUBOT 通知测试。"],
+  ja: ["SKLUBOT であなたを待っているアクティビティがあります。", "SKLUBOT 通知のテスト。"],
+  ar: ["هناك نشاط بانتظارك في SKLUBOT.", "اختبار إشعارات SKLUBOT."],
+  hi: ["SKLUBOT में एक गतिविधि आपका इंतज़ार कर रही है।", "SKLUBOT सूचना टेस्ट।"],
 };
 export function nativeAlert(locale: Locale, test = false) {
   return { title: "SKLUBOT", body: (TEXT[locale] ?? TEXT.en)[test ? 1 : 0] };

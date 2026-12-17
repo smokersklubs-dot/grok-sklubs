@@ -22,6 +22,10 @@ const WORDS: Record<string, { code: string; link: string; more: string }> = {
   de: { code: "Codeblock", link: "Link zu {host}", more: "Der Rest steht auf dem Bildschirm." },
   it: { code: "blocco di codice", link: "link a {host}", more: "Il resto è sullo schermo." },
   pt: { code: "bloco de código", link: "link para {host}", more: "O resto está na tela." },
+  zh: { code: "代码块", link: "指向 {host} 的链接", more: "其余内容在屏幕上。" },
+  ja: { code: "コードブロック", link: "{host} へのリンク", more: "続きは画面に表示しています。" },
+  ar: { code: "كتلة شيفرة", link: "رابط إلى {host}", more: "البقية على الشاشة." },
+  hi: { code: "कोड ब्लॉक", link: "{host} का लिंक", more: "बाकी स्क्रीन पर है।" },
 };
 const words = (lang: string) => WORDS[(lang || "").slice(0, 2).toLowerCase()] ?? WORDS.en;
 
