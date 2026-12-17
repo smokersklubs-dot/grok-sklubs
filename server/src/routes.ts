@@ -315,7 +315,7 @@ function throttle(key: string, limit = 8) {
  */
 function clientIp(c: Context): string {
   const env = c.env as { incoming?: IncomingMessage } | undefined;
-  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"));
+  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"), c.req.header("cf-connecting-ip"));
 }
 
 // Checked against when the email is unknown, so a wrong address takes as long as a wrong password.
