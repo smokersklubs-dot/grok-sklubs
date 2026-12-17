@@ -23,7 +23,7 @@ export type ModalState =
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
   | { kind: "duplicate"; botId: string }
-  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" }
+  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" | "community" }
   | { kind: "exportTemplate"; sectionId?: string; botIds?: string[] }
   | { kind: "teamMdImport" } | { kind: "teamMdShare"; sectionId?: string; botIds?: string[] }
   | { kind: "connectors"; catalogId?: string; prefill?: { name: string; botId: string; seq: number } };
