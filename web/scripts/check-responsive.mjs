@@ -46,6 +46,7 @@ const PAGES = [
   "section=canaux&long=1",
   "section=canaux&theme=dark&lang=en",
   "section=canaux&empty=1",
+  "section=fonctions", "section=fonctions&long=1&theme=dark&lang=en", "section=fonctions&empty=1", "section=fonctions&view=stripe", "section=fonctions&view=ask", "section=fonctions&view=night", "section=fonctions&view=providers", "section=fonctions&ui=ar", "section=fonctions&view=ask&ui=ar", // « fonctions » (GalleryFeatures.tsx): week, Stripe, ask matrix, night shift, providers
   "section=telephonie", "section=telephonie&view=connected&long=1", "section=telephonie&view=settings", "section=telephonie&ui=ar", "section=telephonie&view=settings&ui=ar", "section=telephonie&view=connected&theme=dark&lang=en", // telephony channels and Settings → Telephony (GalleryTelephony.tsx)
   "section=chat&long=1&running=1",
   "section=chat&long=1&running=tasks",

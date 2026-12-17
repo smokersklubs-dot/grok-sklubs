@@ -34,7 +34,7 @@ type Tab = "activity" | "tasks" | "library";
 
 export function routineWhen(r: Routine): string {
   if (!r.enabled) return t("routine.paused");
-  if (r.trigger === "webhook") return t("routine.webhookWhen");
+  if (r.trigger === "webhook") return r.describe || t("routine.webhookWhen"); // a ready-made one (« Paiement Stripe ») says what it waits for
   if (r.native) return r.describe;
   if (r.trigger === "watch") return r.watch ? t(r.watch.kind === "url" ? "routine.watchUrl" : r.watch.kind === "folder" ? "routine.watchFolder" : "routine.watchFile", { target: r.watch.kind === "url" ? hostName(r.watch.target) : r.watch.target }) : t("routine.watchWhen");
   if (r.trigger === "once") return r.runAt ? t("routine.once", { date: dateTime(r.runAt, r.timezone || undefined) }) : t("routine.onceNoDate");

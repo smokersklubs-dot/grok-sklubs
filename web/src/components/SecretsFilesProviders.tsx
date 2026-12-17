@@ -348,7 +348,7 @@ export function ApiProvidersSection({ onChanged }: { onChanged: () => void }) {
           </button>
         </div>
       )}
-      {!editing && <PresetTiles presets={state.presets} taken={new Set(listed.map((p) => p.preset ?? ""))} onPick={(p) => setEditing({ id: null, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: false, models: p.models.length ? p.models : [blankModel()], images: p.images, preset: p.preset })} />}
+      {!editing && <PresetTiles presets={state.presets} taken={new Set(listed.map((p) => p.preset ?? ""))} onPick={(p) => setEditing({ id: null, name: p.name, baseUrl: p.baseUrl, key: "", hasKey: false, models: p.models.length ? p.models : p.modelIds?.length ? [{ ...blankModel(), id: p.modelIds[0] }] : [blankModel()], images: p.images, preset: p.preset })} />}
     </>
   );
 }
