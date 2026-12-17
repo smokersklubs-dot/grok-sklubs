@@ -1115,6 +1115,7 @@ export const hi: Record<string, string> = {
   "past_due": "पेमेंट बाकी",
   "suspended": "सस्पेंड",
   "Artifact not found.": "आर्टिफ़ैक्ट नहीं मिला।",
+  "Design not found": "डिज़ाइन नहीं मिला।",
   "Mission “{title}”: entrusted to me, starting…": "मिशन “{title}”: मुझे सौंपा गया, शुरू कर रहा हूँ…",
   "Mission “{title}”": "मिशन “{title}”",
   "This version has changed. Reload before saving.": "यह वर्शन बदल गया है। सेव करने से पहले फिर से लोड करें।",
