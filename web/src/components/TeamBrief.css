@@ -21,7 +21,7 @@
 .brief-h { margin: 8px 0 2px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
 .brief-text > .brief-h:first-child { margin-top: 0; }
 .brief-p { margin: 0; font-size: 13.8px; line-height: 1.5; }
-.brief-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13.8px; line-height: 1.45; }
+.brief-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13.8px; line-height: 1.45; }
 .brief-list { list-style: disc; }
 .brief-list li::marker { color: var(--accent); }
 .brief-inline-ok { display: flex; align-items: center; gap: 6px; }
@@ -70,7 +70,7 @@
   .brief-card { padding: 12px; }
   .brief-head { flex-wrap: wrap; }
   .brief-head:has(> .btn) .brief-head-text { flex-basis: calc(100% - 48px); }
-  .brief-head > .btn { margin-left: 48px; }
+  .brief-head > .btn { margin-inline-start: 48px; }
   .brief-tasks .list-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
   .brief-card .brief-assignee { grid-column: 1 / -1; max-width: none; width: 100%; }
   .brief-delay { flex-direction: column; align-items: stretch; gap: 4px; }

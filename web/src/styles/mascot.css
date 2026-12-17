@@ -1,0 +1,35 @@
+/* The live mascots of the X-Field pages (components/LiveMascot.tsx): the companion, a state dot, a posture by state,
+   and a speech bubble with what it does now on hover, focus or tap. Tokens only; still under reduced motion. */
+.xf-mascot { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; min-inline-size: 44px; min-block-size: 44px; padding: 4px 2px; border-radius: 14px; color: var(--text); }
+.xf-mascot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.xf-mascot-body { position: relative; display: inline-grid; place-items: center; inline-size: var(--m); block-size: var(--m); transition: transform var(--dur-slow) var(--ease-out); }
+.xf-mascot-name { font-size: 15px; line-height: 20px; font-weight: 650; white-space: nowrap; }
+.xf-mascot-dot { position: absolute; inset-block-end: 2px; inset-inline-end: 6px; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--text-3); box-shadow: 0 0 0 2px var(--surface); }
+.xf-mascot-dot.is-working { background: var(--ok); }
+.xf-mascot-dot.is-waiting { background: var(--bot-jaune-soleil); }
+.xf-mascot-dot.is-error { background: var(--danger); border-radius: 2px; transform: rotate(45deg); }
+.xf-mascot-dot.is-paused { background: var(--text-3); }
+.xf-mascot-dot.is-idle { background: var(--bot-bleu-ciel); }
+
+/* Postures: a gentle bob while it works, a lean while it waits for the person, a small shiver on error. */
+.xf-mascot.is-working .xf-mascot-body { animation: xf-bob 2.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -310ms); }
+.xf-mascot.is-waiting .xf-mascot-body { animation: xf-lean 3.2s ease-in-out infinite; }
+.xf-mascot.is-error .xf-mascot-body { animation: xf-shiver 3.6s ease-in-out infinite; }
+.xf-mascot.is-paused .xf-mascot-body { filter: saturate(0.7); }
+@keyframes xf-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes xf-lean { 0%, 100% { rotate: 0deg; } 50% { rotate: -5deg; } }
+@keyframes xf-shiver { 0%, 86%, 100% { translate: 0 0; } 88% { translate: -1.5px 0; } 90% { translate: 1.5px 0; } 92% { translate: -1px 0; } 94% { translate: 1px 0; } }
+@media (hover: hover) { .xf-mascot:hover .xf-mascot-body { transform: translateY(-4px) scale(1.06); } }
+.xf-mascot:active .xf-mascot-body { transform: scale(0.94); }
+
+/* The bubble: above the mascot, a small tail, readable on both themes. */
+.xf-mascot-bubble { position: absolute; z-index: 5; inset-block-end: calc(100% - 2px); inset-inline-start: 50%; translate: -50% 4px; inline-size: max-content; max-inline-size: 220px; padding: 7px 11px; border-radius: 12px; background: var(--ink); color: var(--ink-fg); font-size: 13px; line-height: 17px; font-weight: 550; text-align: center; white-space: normal; box-shadow: var(--shadow-md); opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out); }
+[dir="rtl"] .xf-mascot-bubble { translate: 50% 4px; }
+.xf-mascot-bubble::after { content: ""; position: absolute; inset-block-start: 100%; inset-inline-start: 50%; margin-inline-start: -6px; border: 6px solid transparent; border-block-start-color: var(--ink); }
+.xf-mascot:hover .xf-mascot-bubble, .xf-mascot:focus-visible .xf-mascot-bubble, .xf-mascot.is-bubbled .xf-mascot-bubble { opacity: 1; translate: -50% -4px; }
+[dir="rtl"] .xf-mascot:hover .xf-mascot-bubble, [dir="rtl"] .xf-mascot:focus-visible .xf-mascot-bubble, [dir="rtl"] .xf-mascot.is-bubbled .xf-mascot-bubble { translate: 50% -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xf-mascot-body, .xf-mascot-bubble { animation: none !important; transition: none !important; }
+  .xf-mascot:hover .xf-mascot-body, .xf-mascot:active .xf-mascot-body { transform: none; }
+}

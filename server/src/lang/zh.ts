@@ -1,5 +1,7 @@
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: Record<string, string> = {
+  "Mission “{title}”: entrusted to me, starting…": "任务“{title}”：已交给我，开始执行…",
+  "Mission “{title}”": "任务“{title}”",
   "Artifact not found.": "找不到作品。",
   "This version has changed. Reload before saving.": "版本已更改。请重新加载后再保存。",
   "Too many changes. Wait a minute.": "修改过于频繁，请稍等一分钟。",

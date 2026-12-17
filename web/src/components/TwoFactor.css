@@ -1,7 +1,7 @@
 /* Two-factor sign-in: settings panel, QR code, recovery codes, and the sign-in second step (TwoFactor.tsx). */
 .tfa-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); margin: 4px 0 12px; }
 .tfa-panel > p { margin: 0; line-height: 1.45; }
-.tfa-steps { margin: 0; padding-left: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--text); }
+.tfa-steps { margin: 0; padding-inline-start: 18px; list-style: decimal; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--text); }
 .tfa-setup { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 /* The code stays black on white in dark mode too: authenticator apps read it best that way. */
 .tfa-qr { width: 168px; height: 168px; flex: none; border-radius: var(--r-sm); border: 1px solid var(--border); background: #fff; }

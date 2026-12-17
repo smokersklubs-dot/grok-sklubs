@@ -295,6 +295,23 @@
 .studio-collection > div { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .studio-collection select { flex: 1 1 9rem; min-width: 0; }
 
+/* On a phone the editor needs every pixel: the page's own title sits in the tab above and in the editor's top bar,
+   so the third copy (the panel header) is dropped there. */
+@media (max-width: 650px) {
+  .artifact-content.is-studio > .dock-head { display: none; }
+}
+
+/* The file pickers of the creation window wear the app's button, not the browser's raw one. */
+.xfield-video-modal .studio-form input[type="file"]::file-selector-button {
+  height: 36px; margin-inline-end: 10px; padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 550; font-size: 13.5px;
+}
+.xfield-video-modal .studio-form input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
+@media (pointer: coarse) {
+  .xfield-video-modal .studio-form input[type="file"]::file-selector-button { height: 44px; }
+}
+
 /* Studio home (StudioHome.tsx): « Commencer » and « Mes montages », in the Studio's dark palette like the editor. */
 .modal.xfield-video-modal.is-home { --surface: #121115; --border: #2e2c33; max-width: min(1280px, 100%); height: min(900px, 100%); color-scheme: dark; background: #121115; color: #f5f1ec; border-color: #2e2c33; }
 :root .xfield-video-modal.is-home > .modal-head { background-image: none; border-color: #2e2c33; }
@@ -346,4 +363,13 @@
   .studio-home-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-home-start { min-height: 7.5rem; }
   .studio-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
+}
+
+
+/* Phone: the panel's own chrome (versions, download, sharing) is slimmed down so the preview gets the room. */
+@media (max-width: 650px) {
+  .artifact-content.is-studio > .artifact-tools { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px 8px; }
+  .artifact-content.is-studio > .artifact-tools label { flex: 1 1 auto; min-width: 0; font-size: 0; }
+  .artifact-content.is-studio > .artifact-tools select { width: 100%; min-width: 0; min-height: 36px; padding: 2px 6px; font-size: 12.5px; }
+  .artifact-content.is-studio > .artifact-tools .btn { padding-inline: 6px; font-size: 12.5px; white-space: nowrap; flex: none; }
 }

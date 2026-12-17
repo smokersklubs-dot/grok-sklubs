@@ -36,6 +36,15 @@ await devis.remove('q1', 2);
 - **Contrôles hérités des valeurs** : aucun champ nommé `password`, `token`, `apiKey`… ; aucun texte qui ressemble à un secret ; limite de débit des écritures ; version de l'aperçu vérifiée.
 - **Retour arrière** : sans effet sur les données existantes. Une ancienne version du serveur ignore simplement la nouvelle table.
 
+## Sauvegarder et restaurer depuis l'interface
+
+Dans le panneau **Partage et données** d'une création (propriétaire seulement), deux boutons :
+
+- **Sauvegarder les données** télécharge un fichier JSON (`sklubot-app-backup-1`). Il contient la valeur simple et les enregistrements des deux espaces, « Mes données » et « Données partagées ». Le fichier est créé à partir des routes existantes (`/data/…` et `/records/…/_export`).
+- **Restaurer des données** demande un fichier, vérifie qu'il s'agit bien d'une sauvegarde Sklubot de 4 Mo au plus, puis affiche une confirmation dans le panneau. La restauration **ne remplace rien** : un enregistrement déjà présent est gardé tel quel (route `_import`), et une valeur n'est remise que si l'application n'en a plus. Un message indique le nombre d'entrées ajoutées et gardées.
+
+Code : `web/src/lib/appBackup.ts`, `web/src/components/AppDataBackup.tsx`.
+
 ## Tests exécutés
 
 | Test | Résultat |
@@ -50,6 +59,8 @@ await devis.remove('q1', 2);
 | Tests serveur Artifacts, créations et pages (151) et tests web Atelier et Artifacts (33) | ✅ |
 | `web/scripts/artifact-bridge.test.mjs` : demandes bornées, adresses construites sans injection | ✅ |
 | Chromium sur un vrai serveur, données fictives : l'application crée 2 devis après approbation, les liste et les retrouve après redémarrage du serveur (prix 318,50 €) | ✅ |
+| `server/test/artifact-data-backup.test.ts` : sauvegarde des deux espaces, perte puis restauration, rien d'écrasé, deuxième restauration sans effet, fichier invalide refusé, autre compte refusé (404). Vérifié en forçant l'écrasement : le test échoue | ✅ |
+| Chromium sur un vrai serveur (1280 et 390 px), données fictives : clic sur « Sauvegarder les données », fichier téléchargé, un devis supprimé et un autre modifié, « Restaurer des données » : le devis supprimé revient, le devis modifié garde sa nouvelle valeur ; un fichier qui n'est pas une sauvegarde est refusé | ✅ |
 
 ## Limites
 

@@ -991,7 +991,9 @@ export type ServerEvent =
   /** Wave 7: a bot's reading logins (Agent Reach) changed. */
   | { type: "reach"; botId: string }
   /** « Annonces » (announcements.ts): one was published, changed, started or taken down: reload GET /announcements. */
-  | { type: "announcements" };
+  | { type: "announcements" }
+  /** ART-13: an app's data changed (artifacts/live-sync.ts). Never the data itself: the app reloads it through approval. */
+  | { type: "artifactData"; token: string; scope: "personal" | "shared"; collection?: string; revision?: number };
 
 // ── Wave 7 ──────────────────────────────────────────────────────────────────
 /**

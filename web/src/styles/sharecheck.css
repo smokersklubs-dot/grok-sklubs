@@ -12,12 +12,12 @@
 .share-label { font-size: 12px; font-weight: 600; color: var(--text-2); }
 
 /* The held group message sits under its notice, as wide as the chat column. */
-.notice .audience-hold { flex: 1 1 100%; align-self: stretch; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; max-width: 620px; margin: 2px auto 0; padding: 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); text-align: left; }
+.notice .audience-hold { flex: 1 1 100%; align-self: stretch; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; max-width: 620px; margin: 2px auto 0; padding: 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--border); text-align: start; }
 .audience-texts { display: flex; flex-direction: column; gap: 6px; }
 .audience-text pre { margin: 4px 0 0; max-height: 200px; padding: 9px 11px; border-radius: var(--r-md); background: var(--surface-2); font-family: inherit; font-size: 13px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; color: var(--text); }
 .audience-text summary { cursor: pointer; }
 .audience-edit { display: flex; flex-direction: column; gap: 4px; }
 .audience-edit textarea { width: 100%; resize: vertical; }
 /* The notice's pill style (chat.css `.notice span`) is not for the spans inside the panel. */
-.notice.has-action .audience-hold span { padding: 0; background: none; border-radius: 0; color: inherit; font-size: inherit; text-align: left; max-width: none; }
+.notice.has-action .audience-hold span { padding: 0; background: none; border-radius: 0; color: inherit; font-size: inherit; text-align: start; max-width: none; }
 .notice.has-action .audience-hold .share-on { color: var(--ok); }

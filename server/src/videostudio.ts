@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { studioCollection } from "./studiocollection.js";
+import { ownerId } from "./googlelogin.js";
 import { composeSchema, scoreStory, videoScore } from "./studioscore.js";
 import { editSheet } from "./studioeditsheet.js";
 import { randomUUID } from "node:crypto";
@@ -285,7 +286,7 @@ export function storedStory(botId: string, path: string): StudioStory | null {
 }
 
 export function registerVideoStudio(api: Hono<any>) {
-  api.route("/studio-collection", studioCollection(join(config.dataDir, "studio-collection")));
+  api.route("/studio-collection", studioCollection(join(config.dataDir, "studio-collection"), (userId) => !!userId && userId === ownerId()));
   // Generate a preview only. Applying it is an ordinary undoable edit with versioned autosave.
   api.post("/bots/:id/video-studio/score", async c => {
     const user = c.get("user");

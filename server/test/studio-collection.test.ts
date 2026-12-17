@@ -14,7 +14,7 @@ Object.assign(process.env, {
 const { api } = await import("../src/routes.js");
 const { isInlineVideo, mimeOf } = await import("../src/computer.js");
 
-test("only signed-in users can stream the curated collection, with byte ranges", async () => {
+test("only the server owner can stream the curated collection, with byte ranges", async () => {
   const root = join(dir, "studio-collection");
   mkdirSync(root);
   writeFileSync(join(root, "film.mp4"), "abcdef");
@@ -35,4 +35,13 @@ test("only signed-in users can stream the curated collection, with byte ranges",
   assert.equal(clip.headers.get("cache-control"), "private, no-store");
   assert.equal(await clip.text(), "bcd");
   assert.ok(isInlineVideo(mimeOf("rush.mov")));
+  // The collection is the server owner's (the first account): another account of the same server sees none of it.
+  const other = await api.request("/auth/signup", { method: "POST",
+    headers: { "content-type": "application/json", origin: process.env.PUBLIC_URL!, host: "bots.example.test" },
+    body: JSON.stringify({ email: "client@example.com", name: "Client", password: "password123", locale: "fr", acceptTerms: true }) });
+  const otherCookie = other.headers.get("set-cookie")!.split(";")[0];
+  const list = await api.request(base, { headers: { cookie: otherCookie } });
+  assert.equal(list.status, 200);
+  assert.equal(await list.json(), null);
+  assert.equal((await api.request(base + "/film.mp4", { headers: { cookie: otherCookie } })).status, 404);
 });

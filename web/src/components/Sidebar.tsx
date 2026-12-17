@@ -315,7 +315,7 @@ export function Sidebar() {
                 <IconButton icon="search" label={t("palette.open")} title={`${t("palette.open")} (${modKey}K)`} onClick={() => openModal({ kind: "search" })} />
                 <span className="menu-wrap">
                   <IconButton icon="plus" label={t("sidebar.newBot")} onClick={() => setAddOpen((v) => !v)} active={addOpen} />
-                  <Menu open={addOpen} onClose={() => setAddOpen(false)} align="right" label={t("sidebar.newBot")}>
+                  <Menu open={addOpen} onClose={() => setAddOpen(false)} align="left" label={t("sidebar.newBot")}>{/* « right » pushed it past the window's left edge (« ouveau bot », audit 16/12) */}
                     <MenuItem icon="plus" onClick={() => { setAddOpen(false); openModal({ kind: "createBot" }); }}>{t("sidebar.newBot")}</MenuItem>
                     <MenuItem icon="folder" onClick={() => { setAddOpen(false); void addSection(); }}>{t("sections.newProject")}</MenuItem>
                     <MenuItem icon="star" onClick={() => { setAddOpen(false); openModal({ kind: "templates" }); }}>{t("tpl.open")}…</MenuItem>

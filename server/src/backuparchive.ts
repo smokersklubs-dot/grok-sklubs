@@ -172,12 +172,13 @@ const STATUS_FILE = "backup-status.json";
 /** Chromium cache folders inside browser profiles (rebuilt by the browser; often the largest part of a profile). */
 const PROFILE_CACHES = new Set(["Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "CacheStorage", "ScriptCache", "Crashpad", "component_crx_cache", "optimization_guide_model_store"]);
 /** Top-level entries of the data folder left out (see autobackup.ts). */
-const TOP_EXCLUDED = new Set([TMP_DIR_NAME, `${TMP_DIR_NAME}-manual`, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, "restore-drill-status.json"]);
+const TOP_EXCLUDED = new Set([TMP_DIR_NAME, ".backup-tmp", "db-snapshots", "botlink", "desk-test", STATUS_FILE, "restore-drill-status.json"]);
 export const EXCLUDED_DESCRIPTION = ["live database files (replaced by db.sqlite)", "pre-migration database copies", "db-snapshots/", "botlink/ (sockets)", "desk-test/", "browser caches in profiles/", `${TMP_DIR_NAME}/`, "backup-status.json", "the bots' computers (Docker volumes sklubot-home-*)"];
 
 function excluded(rel: string, abs: string, isDir: boolean, dbPath: string): boolean {
   const parts = rel.split("/");
-  if (parts.length === 1 && TOP_EXCLUDED.has(parts[0])) return true;
+  // Manual runs (`backupcheck.js backup`) each have their own folder, .backup-app-tmp-manual-<pid>: never in an archive.
+  if (parts.length === 1 && (TOP_EXCLUDED.has(parts[0]) || parts[0].startsWith(`${TMP_DIR_NAME}-manual`))) return true;
   const db = path.resolve(dbPath);
   if (!isDir && (abs === db || abs === `${db}-wal` || abs === `${db}-shm` || abs === `${db}-journal`)) return true;
   if (!isDir && path.dirname(abs) === path.dirname(db) && parts[parts.length - 1].startsWith(`${path.basename(db)}.pre-v`) && abs.endsWith(".bak")) return true;

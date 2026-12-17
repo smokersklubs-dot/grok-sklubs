@@ -262,8 +262,13 @@ const entries = (map, indent = "  ") => [...map].map(([k, v]) => `${indent}${q(k
  */
 export function writeLanguageFile(group, lang, maps) {
   const order = (surface, m) => {
-    const src = [...SURFACES[surface].source().keys()];
-    return new Map(src.filter((k) => m.has(k)).map((k) => [k, m.get(k)]));
+    const out = [];
+    for (const k of SURFACES[surface].source().keys()) {
+      if (m.has(k)) out.push([k, m.get(k)]);
+      // Extra plural forms (Arabic `_two`, `_few`…) stay right after their `_other`.
+      if (k.endsWith("_other")) for (const f of EXTRA_FORMS) if (m.has(`${k.slice(0, -6)}_${f}`)) out.push([`${k.slice(0, -6)}_${f}`, m.get(`${k.slice(0, -6)}_${f}`)]);
+    }
+    return new Map(out);
   };
   let text;
   if (group === "web") {
@@ -296,7 +301,14 @@ const HEADERS = {
   it: "Testi in italiano (dare del tu, come in francese).",
   pt: "Textos em português do Brasil (você informal, como o tu do francês).",
   zh: "简体中文文本（语气亲切，与法语的 tu 对应）。",
+  ja: "日本語のテキスト（親しみやすく短い、です・ます調）。",
+  ar: "نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط).",
+  hi: "हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)।",
 };
+
+const EXTRA_FORMS = ["zero", "two", "few", "many"];
+/** The plural forms a language has beyond `one` / `other` (Arabic: zero, two, few, many), by `Intl.PluralRules`. */
+export const extraPluralForms = (lang) => new Intl.PluralRules(lang).resolvedOptions().pluralCategories.filter((c) => EXTRA_FORMS.includes(c));
 
 /** Languages without plural forms (server/src/clientshared/locales.ts NO_PLURAL). */
 export const NO_PLURAL_LOCALES = (() => {

@@ -55,4 +55,4 @@ Règles de sécurité :
 - **Non essayés** : Windows (raccourci `.lnk`, identité de barre des tâches) et macOS. Le code Windows suit l'API Electron `shell.writeShortcutLink`, mais doit être essayé sur une vraie machine Windows.
 - **Pas de paquet installable** : l'appli de bureau n'a pas été empaquetée ici (`dist:*`).
 - **Hors connexion** : l'application installée a besoin du serveur, comme Sklubot. Le mode hors connexion fait partie d'ART-13.
-- **Personnes invitées** : seul le propriétaire peut installer ses créations. L'installation d'une application partagée par quelqu'un d'autre fait partie d'ART-14.
+- **Personnes invitées** : depuis [ART-12](ART-12-GESTIONNAIRE-APPLICATIONS.md), une personne invitée peut aussi ouvrir et installer une création partagée avec elle. Le gestionnaire « Créations en application » est décrit au même endroit.

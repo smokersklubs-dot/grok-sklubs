@@ -1261,7 +1261,8 @@ export function AppSettings({ section }: { section: AppSection }) {
     const panel = root.current;
     const side = document.querySelector<HTMLElement>(".shell > .sidebar");
     if (!panel || !side) return;
-    const place = () => panel.style.setProperty("--settings-left", Math.round(side.getBoundingClientRect().right) + "px");
+    // The sidebar's inner edge, from the start of the line (right to left in Arabic: the sidebar is on the right).
+    const place = () => { const r = side.getBoundingClientRect(); panel.style.setProperty("--settings-left", Math.round(document.documentElement.dir === "rtl" ? document.documentElement.clientWidth - r.left : r.right) + "px"); };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(side);

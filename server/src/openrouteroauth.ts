@@ -12,6 +12,7 @@ import { fetchProblem, guardedFetch } from "./net.js";
 import { modelsFromCatalog, OPENROUTER_HEADERS, OPENROUTER_PRESET, openRouterBase, openRouterCatalog } from "./openrouter.js";
 import type { ApiProviderModel, Locale } from "./shared.js";
 import { audit, now, sha256, users, type UserRecord } from "./store.js";
+import { textDir } from "./clientshared/locales.js";
 
 /**
  * « Se connecter avec OpenRouter »: OpenRouter's OAuth PKCE flow (https://openrouter.ai/docs/guides/overview/auth/oauth,
@@ -129,6 +130,39 @@ const TEXT: LocaleTexts<Record<Msg | "back", string>> = {
     busy: "尝试次数太多。请稍等后再试。",
     back: "返回 Sklubot",
   },
+  ja: {
+    ok: "完了：OpenRouter アカウントがつながりました。このウィンドウは閉じてかまいません。",
+    state: "このログインはもう有効ではありません（リンクが使用済み、古すぎる、または別のブラウザーで開かれた）。Sklubot からやり直してください。",
+    denied: "OpenRouter でログインがキャンセルされました。何も変わっていません。",
+    code: "OpenRouter がこのコードを拒否しました：期限切れ（10分）か、すでに使われています。Sklubot からやり直してください。",
+    network: "OpenRouter が応答しません。少ししてからもう一度試してください。",
+    save: "キーを保存できませんでした。もう一度試してください。",
+    https: "OpenRouter でのログインには、このサーバーの https アドレス（PUBLIC_URL）が必要です。",
+    busy: "試行回数が多すぎます。少し待ってからもう一度試してください。",
+    back: "Sklubot に戻る",
+  },
+  ar: {
+    ok: "تم: حسابك على OpenRouter متصل الآن. يمكنك إغلاق هذه النافذة.",
+    state: "تسجيل الدخول هذا لم يعد صالحًا (رابط مستخدم من قبل، أو قديم جدًا، أو فُتح في متصفح آخر). ابدأ من جديد من Sklubot.",
+    denied: "تم إلغاء تسجيل الدخول على OpenRouter. لم يتغير شيء.",
+    code: "رفض OpenRouter هذا الرمز: انتهت صلاحيته (10 دقائق) أو استُخدم من قبل. ابدأ من جديد من Sklubot.",
+    network: "OpenRouter لا يستجيب. حاول مرة أخرى بعد قليل.",
+    save: "تعذّر حفظ المفتاح. حاول مرة أخرى.",
+    https: "يحتاج تسجيل الدخول عبر OpenRouter إلى عنوان https لهذا الخادم (PUBLIC_URL).",
+    busy: "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
+    back: "العودة إلى Sklubot",
+  },
+  hi: {
+    ok: "हो गया: आपका OpenRouter अकाउंट जुड़ गया है। आप यह विंडो बंद कर सकते हैं।",
+    state: "यह लॉग इन अब मान्य नहीं है (लिंक पहले ही इस्तेमाल हो चुका है, बहुत पुराना है, या किसी दूसरे ब्राउज़र में खोला गया)। Sklubot से फिर से शुरू करें।",
+    denied: "OpenRouter पर लॉग इन रद्द कर दिया गया। कुछ नहीं बदला।",
+    code: "OpenRouter ने यह कोड नहीं माना: इसकी समय सीमा (10 मिनट) खत्म हो गई या यह पहले ही इस्तेमाल हो चुका है। Sklubot से फिर से शुरू करें।",
+    network: "OpenRouter जवाब नहीं दे रहा। थोड़ी देर में फिर कोशिश करें।",
+    save: "key सेव नहीं हो सकी। फिर कोशिश करें।",
+    https: "OpenRouter से लॉग इन करने के लिए इस सर्वर का https पता (PUBLIC_URL) चाहिए।",
+    busy: "बहुत ज़्यादा कोशिशें। थोड़ा रुककर फिर कोशिश करें।",
+    back: "Sklubot पर वापस जाएँ",
+  },
 };
 const say = (loc: Locale | undefined, k: Msg | "back") => byLocale(loc, TEXT)[k];
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
@@ -136,7 +170,7 @@ const escHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<
 /** The page the browser lands on: says how it went, tells the app's tabs (BroadcastChannel), closes itself when it worked. */
 function resultPage(c: Context, locale: Locale, ok: boolean, msg: Msg) {
   const script = `try{new BroadcastChannel("sklubot-openrouter").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-openrouter",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
-  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:420px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08);text-align:center}p{line-height:1.5}.ok{color:#137a3f}.ko{color:#b3261e}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><p class="${ok ? "ok" : "ko"}">${escHtml(say(locale, msg))}</p><p><a href="/">${escHtml(say(locale, "back"))}</a></p></main><script>${script}</script></body></html>`;
   const csp = `default-src 'none'; script-src 'sha256-${createHash("sha256").update(script, "utf8").digest("base64")}'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`;

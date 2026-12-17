@@ -66,9 +66,14 @@ export function registerWorkflowRunRoutes(api: Hono<E>) {
         throw new WorkflowStorageError(409, "Le workflow a changé depuis ton dernier enregistrement : recharge-le avant de l'exécuter.");
       try { checkRunnableFor(item.draft, ownerId); } catch (e) { return c.json({ error: (e as Error).message }, 400); }
       if (running.has(ownerId)) return c.json({ error: "Une exécution est déjà en cours : attends qu'elle se termine." }, 409);
+      let until: string | undefined;
+      if (body.until !== undefined) {
+        if (typeof body.until !== "string" || !item.draft.nodes.some((n) => n.id === body.until)) return c.json({ error: "Bloc introuvable dans ce workflow." }, 400);
+        until = body.until;
+      }
       running.add(ownerId);
       try {
-        const run = await runWorkflow(item.draft, ownerId, { source: "manual", revision: item.revision, ...(body.input !== undefined ? { input: body.input } : {}) });
+        const run = await runWorkflow(item.draft, ownerId, { source: "manual", revision: item.revision, ...(until ? { until } : {}), ...(body.input !== undefined ? { input: body.input } : {}) });
         return c.json({ run });
       } finally { running.delete(ownerId); }
     } catch (e) { return failure(c, e); }

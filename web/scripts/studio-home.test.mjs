@@ -34,6 +34,9 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   await page.locator(".studio-home-card").first().waitFor();
   assert.deepEqual(await names(), ["Escapade d’été", "Balade sur la falaise", "La ville la nuit", "Lancement de l’appli", "Essai sans titre"]);
   assert.equal(await page.locator(".studio-home-start").count(), 5);
+  // Styled with a mouse too, not only on a touch screen: the dark modal and the start cards laid out in a grid.
+  assert.equal(await page.locator(".xfield-video-modal.is-home").evaluate(e => getComputedStyle(e).backgroundColor), "rgb(18, 17, 21)");
+  assert.notEqual(await page.locator(".studio-home-start").first().evaluate(e => getComputedStyle(e).display), "inline");
   assert.equal(await page.locator(".studio-home-card img").count(), 4, "a thumbnail for each film that has a picture");
   assert.match(await page.locator(".studio-home-card").nth(1).innerText(), /9:16[\s\S]*0:48[\s\S]*Exporté/);
 
@@ -51,6 +54,7 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   const format = page.locator(".studio-form select").nth(1);
   await format.waitFor();
   assert.equal(await format.inputValue(), "square", "the chosen format is preselected");
+  assert.doesNotMatch(await page.locator(".studio-form").innerText(), /Indisponible|4:5/, "no notice for a format the studio does not make");
   await page.getByRole("button", { name: "Tous les montages" }).click();
   await page.locator(".studio-home").waitFor();
   assert.deepEqual(errors, []);
