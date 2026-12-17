@@ -30,6 +30,7 @@ const { createSession, SESSION_COOKIE } = await import("../src/auth.js");
 const { pageTools } = await import("../src/agent/pagetools.js");
 const { artifactUpdateTool } = await import("../src/artifacts/update.js");
 const { artifactGuidance } = await import("../src/artifacts/sdk.js");
+const { reactArtifactTools } = await import("../src/agent/reactartifact-tools.js");
 const { workspaces } = await import("../src/workspaces.js");
 const { q } = await import("../src/db.js");
 const { initComputer } = await import("../src/computer.js");
@@ -128,4 +129,54 @@ test("ART-11: the model is told that saved data outlives the code and must stay 
   assert.match(artifactGuidance, /Saved data outlives the code/);
   assert.match(artifactGuidance, /keep existing collection and field names/);
   assert.match(artifactGuidance, /Never drop or rename saved data silently/);
+});
+
+test("ART-11: an update that stops naming a collection with saved entries is flagged to the model, nothing deleted", async () => {
+  const owner = account("Carol");
+  const ctx = { bot: owner.bot, user: owner.user, thread: 0 } as any;
+  const create = pageTools.find((t) => t.spec.name === "artifact_create")!;
+  const html = "<!doctype html><html><body><h1>Devis</h1><script>const q=window.sklubot&&window.sklubot.records('quotes');</script></body></html>";
+  const made = await create.run({ title: "Devis (fictif)", html }, ctx);
+  const name = /artifact-[A-Za-z0-9_-]+/.exec(JSON.stringify(made.content))![0];
+  const page = pages.forPath(owner.bot.id, `artifacts/${name}.html`, origin)!;
+  const P = `/pages/${page.token}`;
+  ok(await call(owner.cookie, `${P}/records/personal/quotes`, "POST", { id: "q1", value: { total: 318.5 } }), 201);
+  ok(await call(owner.cookie, `${P}/records/shared/quotes`, "POST", { id: "q2", value: { total: 120 } }), 201);
+  const text = (r: any) => JSON.stringify(r.content);
+
+  // Same collection name: no note.
+  const kept = await artifactUpdateTool.run({ name, changes: [{ path: "index.html", edits: [{ find: "<h1>Devis</h1>", replace: "<h1>Devis v2</h1>" }] }] }, ctx);
+  assert.ok(!kept.isError);
+  assert.doesNotMatch(text(kept), /Saved data check/);
+
+  // Renamed in the code: the model is told at once, with the count; the entries stay.
+  const renamed = await artifactUpdateTool.run({ name, changes: [{ path: "index.html", edits: [{ find: "records('quotes')", replace: "records('devis')" }] }] }, ctx);
+  assert.ok(!renamed.isError);
+  assert.match(text(renamed), /Saved data check: \\"quotes\\" \(2 saved entries\) still holds data, but the new code no longer names it\. Nothing was deleted/);
+  assert.equal(ok(await call(owner.cookie, `${P}/records/personal/quotes`)).json.total, 1, "nothing was deleted");
+
+  // Named again (reading the old collection too): no note.
+  const fixed = await artifactUpdateTool.run({ name, changes: [{ path: "index.html", edits: [{ find: "records('devis')", replace: "records('devis'),old=window.sklubot&&window.sklubot.records(\"quotes\")" }] }] }, ctx);
+  assert.ok(!fixed.isError);
+  assert.doesNotMatch(text(fixed), /Saved data check/);
+});
+
+test("ART-11: the same check after a React app update", async () => {
+  const owner = account("Dan");
+  const ctx = { bot: owner.bot, user: owner.user, thread: 0, depth: 0, signal: AbortSignal.timeout(60000) } as any;
+  const app = (col: string) => [{ path: "App.tsx", content: `export default function App(){const q=(window as any).sklubot?.records("${col}");return <h1>Devis</h1>}` }];
+  const created = await reactArtifactTools.find((t) => t.spec.name === "artifact_react_create")!.run({ title: "Devis React (fictif)", files: app("quotes") }, ctx);
+  assert.equal(created.isError, undefined, String(created.content));
+  const page = pages.list(owner.user.id, origin).find((p) => p.path.startsWith("artifacts/artifact-react-"))!;
+  const name = path.basename(page.path, ".html");
+  ok(await call(owner.cookie, `/pages/${page.token}/records/personal/quotes`, "POST", { id: "q1", value: { total: 1 } }), 201);
+  const update = reactArtifactTools.find((t) => t.spec.name === "artifact_react_update")!;
+  const v1 = (await call(owner.cookie, `/pages/${page.token}/versions`)).json.versions[0].id;
+  const renamed = await update.run({ name, expectedVersionId: v1, files: app("devis") }, ctx);
+  assert.equal(renamed.isError, undefined, String(renamed.content));
+  assert.match(String(renamed.content), /Saved data check: "quotes" \(1 saved entry\) still holds data/);
+  const v2 = (await call(owner.cookie, `/pages/${page.token}/versions`)).json.versions[0].id;
+  const back = await update.run({ name, expectedVersionId: v2, files: app("quotes") }, ctx);
+  assert.equal(back.isError, undefined, String(back.content));
+  assert.doesNotMatch(String(back.content), /Saved data check/);
 });

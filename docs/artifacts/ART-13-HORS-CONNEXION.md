@@ -43,7 +43,7 @@ Un tout premier essai de fermeture et réouverture, fait avant d'ajouter les mes
 
 ## Limites
 
-- **Ouvrir une application sans réseau** : seul le cadre de Sklubot s'ouvre hors connexion (`sw.js`), pas le contenu de l'application (`/p/…`). Le mode hors connexion couvre donc une coupure pendant l'utilisation, pas une ouverture à froid sans réseau. Pour cela, il y a l'export autonome (ART-14).
+- **Ouvrir une application sans réseau** : seul le cadre de Sklubot s'ouvre hors connexion (`sw.js`), pas le contenu de l'application (`/p/…`). Un prototype du 17 décembre l'a confirmé dans Chromium. Le cadre isolé de l'application (attribut `sandbox`, sans `allow-same-origin`) n'est pas pris en charge par le service worker, qui ne garde donc rien. Le contourner demanderait de retirer cet attribut hors connexion : le propriétaire a décidé de **garder la protection**. Pour un usage entièrement hors ligne, il reste l'export autonome (ART-14).
 - **Demandes au bot** (`ask`, `connect`) et **capacités de l'appareil** : non disponibles hors connexion.
 - **Appareils réels** : non qualifié sur un vrai téléphone ou ordinateur qui perd le réseau. La coupure est simulée par Chromium.
 - **Appli mobile native** : non couverte (elle a son propre code).
