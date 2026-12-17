@@ -15,7 +15,7 @@
 .media-keys .note-line.is-warn { color: var(--warn, inherit); }
 .media-keys .media-runs .list-row { gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .media-keys .media-key .action-row { display: flex; justify-content: flex-start; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.media-keys .media-key .action-row .btn-ghost-danger { margin-left: auto; }
+.media-keys .media-key .action-row .btn-ghost-danger { margin-inline-start: auto; }
 @media (max-width: 520px) {
   .media-keys .list-row.media-key > .logo-tile { display: none; }
   .media-keys .media-fields { grid-template-columns: minmax(0, 1fr); }

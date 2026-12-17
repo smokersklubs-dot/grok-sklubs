@@ -20,8 +20,8 @@ test("the button opens the setting that changes the state", () => {
   assert.deepEqual(memorySetting("reduced"), { kind: "app", section: "memory" });
 });
 
-test("every state has its words in the 7 languages", () => {
-  for (const lang of ["en", "fr", "de", "es", "it", "pt", "zh"]) {
+test("every state has its words in the 10 languages", () => {
+  for (const lang of ["en", "fr", "de", "es", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const dict = readFileSync(new URL(`../src/i18n/${lang}.ts`, import.meta.url), "utf8");
     for (const k of ["on", "onText", "reduced", "reducedText", "off", "offText", "history", "open", "openAccount"]) assert.ok(dict.includes(`"memind.${k}":`), `${lang}: memind.${k}`);
   }

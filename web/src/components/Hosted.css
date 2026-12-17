@@ -45,7 +45,7 @@
 
 /* Administration. */
 .app-settings-content.is-wide { max-width: 1060px; }
-.hosted-table .pill { margin-left: 0; }
+.hosted-table .pill { margin-inline-start: 0; }
 .hosted-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .hosted-tabs { flex-wrap: wrap; max-width: 100%; }
 .hosted-table td, .hosted-table th { vertical-align: middle; }
@@ -71,7 +71,7 @@
 .hosted-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .hosted-link code { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; padding: 6px 9px; border-radius: var(--r-sm, 6px); background: var(--hover); font-size: 12.5px; }
 .hosted-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.hosted-list .pill { margin-left: 8px; }
+.hosted-list .pill { margin-inline-start: 8px; }
 .hosted-engines { margin-top: 12px; }
 .hosted-settings { display: flex; flex-direction: column; gap: 12px; }
 .hosted-settings .field-hint { margin: -4px 0 0; }

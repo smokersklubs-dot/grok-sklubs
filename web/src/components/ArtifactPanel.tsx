@@ -123,7 +123,7 @@ function ArtifactPanelContent({
   };
   const isStudio = !!project && !!version && /^artifact-video-[a-f0-9-]{36}$/.test(project.name) && project.files.includes("studio.json");
   // The share button sits in the tools row of a video project: one slim line of chrome instead of two.
-  const collaboration = project?.artifact && !readOnly && botId === project.botId ? <ArtifactCollaboration key={token} token={token} /> : null;
+  const collaboration = project?.artifact && !readOnly && botId === project.botId ? <ArtifactCollaboration key={token} token={token} title={project.title} /> : null;
   return (
     <aside className={"artifact-content" + (isStudio ? " is-studio" : "")} aria-label={project?.title || title}>
       <header className="dock-head">

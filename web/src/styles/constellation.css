@@ -6,8 +6,8 @@
 .cst-empty { padding: 24px; }
 .cst-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); flex: none; }
 .cst-search { position: relative; display: flex; align-items: center; flex: 0 0 210px; }
-.cst-search .icon { position: absolute; left: 10px; color: var(--text-3); pointer-events: none; }
-.cst-search .input { width: 100%; max-width: none; padding-left: 31px; }
+.cst-search .icon { position: absolute; inset-inline-start: 10px; color: var(--text-3); pointer-events: none; }
+.cst-search .input { width: 100%; max-width: none; padding-inline-start: 31px; }
 .cst-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .cst-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: var(--fs-ui); font-weight: 550; transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast); }
 .cst-chip:hover { border-color: var(--border-strong); color: var(--text); }
@@ -17,7 +17,7 @@
 .cst-chip-dot, .cst-state-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
 .cst-chip.is-working .cst-chip-dot, .cst-state.is-working .cst-state-dot { background: var(--signature); }
 .cst-chip.is-waiting .cst-chip-dot, .cst-state.is-waiting .cst-state-dot { background: var(--accent); }
-.cst-list-btn { margin-left: auto; }
+.cst-list-btn { margin-inline-start: auto; }
 
 /* The stage: the canvas fills it; the zoom buttons, the legend and the tooltip float over it. */
 .cst-stage { position: relative; flex: 1; min-height: 320px; overflow: hidden; background:
@@ -26,11 +26,11 @@
 .cst-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 .cst-canvas.is-interactive { cursor: grab; }
 .cst-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
-.cst-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: var(--r-md); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--e-2); }
+.cst-zoom { position: absolute; inset-inline-end: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: var(--r-md); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--e-2); }
 .cst-nomatch { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); max-width: calc(100% - 32px); margin: 0; padding: 8px 14px; border-radius: var(--r-pill); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--e-2); color: var(--text-2); font-size: var(--fs-ui); text-align: center; }
 .cst-nomatch.is-list { position: static; transform: none; margin: 24px auto; box-shadow: none; background: none; }
 
-.cst-legend { position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 90px); border-radius: var(--r-md); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--e-2); }
+.cst-legend { position: absolute; inset-inline-start: 14px; bottom: 14px; max-width: calc(100% - 90px); border-radius: var(--r-md); background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--e-2); }
 .cst-legend-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font-size: var(--fs-meta); font-weight: 550; color: var(--text-2); }
 .cst-legend-btn:hover { color: var(--text); }
 .cst-legend-list { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 6px; font-size: var(--fs-meta); color: var(--text-2); }
@@ -38,15 +38,15 @@
 .cst-mark { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; flex: none; background: var(--surface-3); }
 .cst-mark.is-working { box-shadow: 0 0 0 2px var(--signature); }
 .cst-mark.is-waiting { box-shadow: 0 0 0 2px var(--accent); }
-.cst-mark.is-waiting::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--surface); }
+.cst-mark.is-waiting::after { content: ""; position: absolute; top: -3px; inset-inline-end: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--surface); }
 .cst-mark.is-idle { opacity: 0.5; }
 .cst-mark.is-typing { width: 22px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); font-size: 12px; line-height: 1; color: var(--text-2); }
 .cst-mark.is-link { width: 22px; height: 1.5px; border-radius: 1px; background: var(--text-3); opacity: 0.7; }
 .cst-mark.is-dot { width: 22px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
-.cst-mark.is-dot::after { content: ""; position: absolute; right: -2px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.cst-mark.is-dot::after { content: ""; position: absolute; inset-inline-end: -2px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 .cst-mark.is-flow { width: 22px; height: 6px; border-radius: 3px; background: radial-gradient(circle at 20% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 55% 50%, var(--accent) 0 2px, transparent 3px), radial-gradient(circle at 90% 50%, var(--accent) 0 2px, transparent 3px); opacity: 0.75; }
 .cst-mark.is-say { width: 26px; height: 15px; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); font-size: 11px; line-height: 1; color: var(--text-2); }
-.cst-mark.is-doc { width: 12px; height: 15px; border-radius: 2px 5px 2px 2px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
+.cst-mark.is-doc { width: 12px; height: 15px; border-radius: 2px; border-start-end-radius: 5px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
 .cst-mark.is-action { background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--e-1); color: var(--text); }
 .cst-mark.is-model { width: 15px; height: 15px; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong); color: var(--text-2); }
 
@@ -77,7 +77,7 @@
 .cst-list-group { max-width: 860px; margin: 0 auto 18px; }
 .cst-list-head { display: flex; align-items: center; gap: 8px; margin: 4px 4px 8px; font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; font-weight: 650; color: var(--text-2); }
 .cst-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.cst-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border-radius: var(--r-md); text-align: left; transition: background var(--dur-fast); }
+.cst-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border-radius: var(--r-md); text-align: start; transition: background var(--dur-fast); }
 .cst-row:hover { background: var(--hover); }
 .cst-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cst-row-name { font-size: var(--fs-ui); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
@@ -88,17 +88,17 @@
 .ln-cst .cst-canvas { pointer-events: none; }
 
 /* Off-screen box where each character look is drawn once, still, then copied (constellation/sprites.tsx). */
-.cst-sprite-host { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; z-index: -1; pointer-events: none; contain: layout paint style; }
-.cst-sprite-host .cst-sprite-cell { position: absolute; left: 100px; top: 100px; display: block; }
+.cst-sprite-host { position: fixed; inset-inline-start: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; z-index: -1; pointer-events: none; contain: layout paint style; }
+.cst-sprite-host .cst-sprite-cell { position: absolute; inset-inline-start: 100px; top: 100px; display: block; }
 .cst-sprite-host *, .cst-sprite-host *::before, .cst-sprite-host *::after { animation: none !important; transition: none !important; }
 
 @media (max-width: 720px) {
   .cst-bar { padding: 8px 12px; }
   .cst-search { flex: 1 1 0; min-width: 0; order: 1; }
-  .cst-list-btn { margin-left: 0; order: 2; }
+  .cst-list-btn { margin-inline-start: 0; order: 2; }
   .cst-chips { order: 3; flex: 1 1 100%; }
-  .cst-legend { left: 10px; bottom: 10px; }
-  .cst-zoom { right: 10px; bottom: 10px; }
+  .cst-legend { inset-inline-start: 10px; bottom: 10px; }
+  .cst-zoom { inset-inline-end: 10px; bottom: 10px; }
   .cst-row { gap: 10px; padding: 8px; }
 }
 @media (pointer: coarse) {

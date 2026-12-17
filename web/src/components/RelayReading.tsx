@@ -62,6 +62,30 @@ const copy = {
     waiting: "正在识别屏幕文字…", busy: "识别服务繁忙，请稍后再试。",
     unavailable: "文字识别不可用。", expired: "识别已结束。", none: "无匹配结果",
   },
+  ja: {
+    describe: "ローカル AI で画面を説明", stopVision: "説明を停止", noVision: "ローカルでの説明は利用できません。",
+    changed: "画面が変わりました", stable: "画面は安定しています",
+    start: "サーバーで文字を探す · 90 秒", stop: "読み取りを停止", search: "探す言葉",
+    hint: "言葉を入力するか通話中に話すと、強調表示します。",
+    waiting: "画面を読み取り中…", busy: "読み取り中です。少ししてからもう一度お試しください。",
+    unavailable: "画面の読み取りは利用できません。", expired: "読み取りを終了しました。", none: "一致なし",
+  },
+  ar: {
+    describe: "وصف الشاشة بالذكاء الاصطناعي المحلي", stopVision: "إيقاف الوصف", noVision: "الوصف المحلي غير متاح.",
+    changed: "تغيّرت الشاشة", stable: "الشاشة مستقرة",
+    start: "البحث عن النص على الخادم · 90 ث", stop: "إيقاف القراءة", search: "ابحث عن كلمة",
+    hint: "اكتب كلمة أو قلها أثناء المكالمة لإبرازها.",
+    waiting: "جارٍ قراءة الشاشة…", busy: "القارئ مشغول. حاول مجددًا بعد قليل.",
+    unavailable: "قراءة الشاشة غير متاحة.", expired: "انتهت القراءة.", none: "لا تطابقات",
+  },
+  hi: {
+    describe: "लोकल AI से स्क्रीन का वर्णन करें", stopVision: "वर्णन रोकें", noVision: "लोकल वर्णन उपलब्ध नहीं।",
+    changed: "स्क्रीन बदली", stable: "स्क्रीन स्थिर",
+    start: "सर्वर पर टेक्स्ट खोजें · 90 से.", stop: "पढ़ना रोकें", search: "कोई शब्द खोजें",
+    hint: "किसी शब्द को हाइलाइट करने के लिए उसे टाइप करें या कॉल में बोलें।",
+    waiting: "स्क्रीन पढ़ी जा रही है…", busy: "रीडर व्यस्त है। थोड़ी देर में फिर कोशिश करें।",
+    unavailable: "स्क्रीन पढ़ना उपलब्ध नहीं।", expired: "पढ़ना ख़त्म हुआ।", none: "कोई मेल नहीं",
+  },
 };
 
 export function ReadingControls({ reading, toggle, toggleVision, query, edit }: { reading: Reading; toggle: () => void; toggleVision: () => void; query: string; edit: (s: string) => void }) {

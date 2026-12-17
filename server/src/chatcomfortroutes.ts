@@ -11,6 +11,7 @@ import { ConvError, foldersOf, listConversations, reopenConversation, RETENTION_
 import { bell, clearBell, markBellRead } from "./notifyrules.js";
 import { OFFICE_EXT, OFFICE_LIMITS, OfficeError, officePreview } from "./officepreview.js";
 import { a4Html, capturePage, CaptureError, lineDiff, standaloneHtml } from "./pageextras.js";
+import { forExport } from "./artifacts/standalone-runtime.js";
 import { pageFiles, pageVersions, type PageFile } from "./pagefiles.js"; import { currentHtml } from "./pagestore.js"; import { A4_CSP } from "./pagea4.js";
 import { body as json, fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
@@ -156,7 +157,8 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
   api.get("/pages/:token/standalone", (c) => {
     const page = mine(c);
     const s = snapshot(c, page, c.req.query("version"));
-    return c.body(standaloneHtml(s.html, s.files), 200, { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${fileName(page.title)}.html"`, "cache-control": "private, no-store", "x-content-type-options": "nosniff" });
+    // ART-14: a creation keeps working offline once downloaded (its data in that browser only).
+    return c.body(forExport(standaloneHtml(s.html, s.files), page), 200, { "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${fileName(page.title)}.html"`, "cache-control": "private, no-store", "x-content-type-options": "nosniff" });
   });
   api.get("/pages/:token/a4", (c) => {
     const page = mine(c);

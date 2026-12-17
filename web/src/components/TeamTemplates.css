@@ -4,8 +4,8 @@
 .tpl-modal .grok-item-row .input:not(.grok-cron) { flex: 1 1 220px; width: auto; max-width: none; }
 
 .tpl-search { position: relative; display: flex; align-items: center; }
-.tpl-search .icon { position: absolute; left: 11px; color: var(--text-3); pointer-events: none; }
-.tpl-search .input { padding-left: 34px; width: 100%; }
+.tpl-search .icon { position: absolute; inset-inline-start: 11px; color: var(--text-3); pointer-events: none; }
+.tpl-search .input { padding-inline-start: 34px; width: 100%; }
 .tpl-cats { display: flex; flex-wrap: wrap; gap: 6px; }
 .tpl-cat {
   border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px;
@@ -16,7 +16,7 @@
 
 .tpl-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .tpl-card {
-  width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 13px 14px;
+  width: 100%; height: 100%; text-align: start; display: flex; flex-direction: column; gap: 8px; padding: 13px 14px;
   border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
@@ -29,7 +29,7 @@
 .tpl-card-desc { color: var(--text-2); font-size: 12.8px; line-height: 1.45; flex: 1; }
 .tpl-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .tpl-faces { display: inline-flex; }
-.tpl-faces > * + * { margin-left: -6px; }
+.tpl-faces > * + * { margin-inline-start: -6px; }
 
 .tpl-file-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 

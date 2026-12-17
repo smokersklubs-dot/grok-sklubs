@@ -10,7 +10,7 @@
 .view-table-wrap { max-width: 100%; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
 .view-table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .view-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-.view-table th, .view-table td { padding: 6px 9px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; min-width: 60px; }
+.view-table th, .view-table td { padding: 6px 9px; text-align: start; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; min-width: 60px; }
 .view-table th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-2); font-weight: 600; }
 .view-table tr:last-child td { border-bottom: 0; }
 .view-chart { margin: 0; }
@@ -18,7 +18,7 @@
 .view-axis { stroke: var(--border-strong); stroke-width: 1; }
 .view-tick { fill: var(--text-2); font-size: 11.5px; font-family: var(--font); }
 .view-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12.5px; color: var(--text-2); margin-top: 4px; }
-.view-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.view-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-inline-end: 5px; vertical-align: -1px; }
 .view-source { margin: 4px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .view-source-memory { color: var(--text-2); font-style: italic; }
 .view-progress-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
