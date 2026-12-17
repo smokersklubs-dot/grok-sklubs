@@ -39,4 +39,4 @@
 .cat-modal .tpl-tabs { flex-wrap: wrap; }
 @media (max-width: 520px) { .cat-modal .tpl-tabs .seg-tab { flex: 1 1 auto; justify-content: center; } }
 .comm-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.comm-share-row .muted { margin-left: auto; }
+.comm-share-row .muted { margin-inline-start: auto; }
