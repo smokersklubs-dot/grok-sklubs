@@ -3,6 +3,7 @@ export const de: Record<string, string> = {
   "Mission “{title}”: entrusted to me, starting…": "Mission „{title}“: mir anvertraut, ich beginne…",
   "Mission “{title}”": "Mission „{title}“",
   "Artifact not found.": "Werk nicht gefunden.",
+  "Design not found": "Design nicht gefunden.",
   "This version has changed. Reload before saving.": "Die Version wurde geändert. Lade sie vor dem Speichern neu.",
   "Too many changes. Wait a minute.": "Zu viele Änderungen. Warte eine Minute.",
   "Request too large.": "Die Anfrage ist zu groß.",

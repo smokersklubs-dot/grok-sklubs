@@ -3,6 +3,7 @@ export const zh: Record<string, string> = {
   "Mission “{title}”: entrusted to me, starting…": "任务“{title}”：已交给我，开始执行…",
   "Mission “{title}”": "任务“{title}”",
   "Artifact not found.": "找不到作品。",
+  "Design not found": "找不到设计。",
   "This version has changed. Reload before saving.": "版本已更改。请重新加载后再保存。",
   "Too many changes. Wait a minute.": "修改过于频繁，请稍等一分钟。",
   "Request too large.": "请求内容过大。",

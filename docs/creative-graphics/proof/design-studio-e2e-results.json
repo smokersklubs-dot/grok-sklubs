@@ -1,0 +1,305 @@
+{
+ "date": "2026-12-16T20:56:36.872Z",
+ "results": [
+  {
+   "name": "desktop/light theme really applied",
+   "ok": true,
+   "extra": "light"
+  },
+  {
+   "name": "desktop/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "desktop/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "undo removes last layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "redo restores it",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "layer visibility is independent",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mouse drag moves the layer by the dragged distance",
+   "ok": true,
+   "extra": "ellipse: 270,270 -> 414,366 (expected ~+144,+96)"
+  },
+  {
+   "name": "reload restores identical document",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "PNG export is a real PNG",
+   "ok": true,
+   "extra": "52237 bytes"
+  },
+  {
+   "name": "JSON export is valid versioned document",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "hostile JSON import refused with a readable message",
+   "ok": true,
+   "extra": "Image refusée : seules les images PNG, JPEG ou WebP intégrées sont permises."
+  },
+  {
+   "name": "exported JSON reopens faithfully",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark theme really applied",
+   "ok": true,
+   "extra": "dark"
+  },
+  {
+   "name": "desktop/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "desktop/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "desktop/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light theme really applied",
+   "ok": true,
+   "extra": "light"
+  },
+  {
+   "name": "mobile/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "mobile/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark theme really applied",
+   "ok": true,
+   "extra": "dark"
+  },
+  {
+   "name": "mobile/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "mobile/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "mobile/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light theme really applied",
+   "ok": true,
+   "extra": "light"
+  },
+  {
+   "name": "tablet/light title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "tablet/light no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/light no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark theme really applied",
+   "ok": true,
+   "extra": "dark"
+  },
+  {
+   "name": "tablet/dark title is SKLUBS",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark no 'canvix' visible",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark 3 layers saved",
+   "ok": true,
+   "extra": "[\"rect\",\"text\",\"ellipse\"]"
+  },
+  {
+   "name": "tablet/dark no horizontal overflow",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "tablet/dark no page errors",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty state shows one clear action",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty-state action adds a text layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "empty state disappears once a layer exists",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "numeric X field moves the layer exactly",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "invalid width refused, document unchanged, message shown",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "image layer shows the Magic Layers panel",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "split produced 3 zone layers replacing the image",
+   "ok": true,
+   "extra": "3"
+  },
+  {
+   "name": "largest zone is at the back, same placement as the source",
+   "ok": true,
+   "extra": "[40,40,200,150]"
+  },
+  {
+   "name": "one undo restores the original image layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Licences page names SKLUBS as owner and lists Canvix, Konva, react-konva",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "Licences page carries the upstream copyright holders",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "full MIT text is readable",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "editor canvas is replaced by the page, not stacked",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "back returns to the editor with the document intact",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "format change to story 1080x1920",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}
