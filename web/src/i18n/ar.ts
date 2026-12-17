@@ -2,7 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
-  // Boutiques : push mobile et conformité (docs/STORES.md)
   "account.deleteEmail": "عنوان بريدك الإلكتروني، للتأكيد",
   "reports.author": "رسالة من شخص في المحادثة المشتركة: {name}",
   "xf.mcard.menu": "إجراءات «{title}»",
@@ -11673,6 +11672,23 @@ export const ar: PartialDict = {
   "cvx.pageRight": "نقل الصفحة لليمين",
   "cvx.pages": "الصفحات",
   "cvx.pagesCount": "{n} {n|صفحة|صفحات}",
+  "cvx.ai.tool": "صورة بالذكاء الاصطناعي",
+  "cvx.ai.title": "إنشاء صورة بالذكاء الاصطناعي",
+  "cvx.ai.back": "العودة إلى المحرّر",
+  "cvx.ai.model": "النموذج: {model}. تصل الصورة كطبقة جديدة مع إشارة إلى أنها مولَّدة بالذكاء الاصطناعي.",
+  "cvx.ai.prompt": "صف الصورة",
+  "cvx.ai.promptHint": "مثال: وحيد قرن بلون النعناع الأخضر على خلفية كريمية، بأسلوب غرافيكي",
+  "cvx.ai.bot": "الرفيق الذي يتحمّل التكلفة",
+  "cvx.ai.noBot": "نحتاج إلى رفيق يتحمّل التكلفة: أنشئ واحدًا أولًا.",
+  "cvx.ai.price": "التكلفة: ${usd} للصورة الواحدة، ويجب تأكيدها قبل الإرسال.",
+  "cvx.ai.free": "هذا الإنشاء مجاني.",
+  "cvx.ai.priceUnknown": "تكلفة هذه الخدمة غير معروفة.",
+  "cvx.ai.generate": "إنشاء",
+  "cvx.ai.confirm": "تأكيد (${usd})",
+  "cvx.ai.generating": "جارٍ الإنشاء…",
+  "cvx.ai.unavailable": "لم تُضبط أي خدمة صور على هذا الخادم. لاستخدام Nano Banana 3، يضبط المشغّل مفتاح Higgsfield والنموذج nano_banana_3/text-to-image.",
+  "cvx.ai.failed": "فشل الإنشاء أو رُفض (الميزانية أو الحد أو الخدمة). لم تتم إضافة أي شيء.",
+  "cvx.ai.layerName": "صورة بالذكاء الاصطناعي",
   "cvx.playAnimation": "تشغيل الحركة",
   "cvx.playing": "جارٍ التشغيل…",
   "cvx.removeLogo": "إزالة الشعار",

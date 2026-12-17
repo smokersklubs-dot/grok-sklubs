@@ -128,11 +128,12 @@ async function start() {
 }
 async function kill(signal: NodeJS.Signals) {
   const c = child!;
-  if (c.exitCode !== null) return;
+  // Already gone: an exit code, or a signal (on Windows a SIGTERM ends the process at once, exitCode stays null).
+  if (c.exitCode !== null || c.signalCode !== null) return;
   await new Promise<void>((r) => { c.once("exit", () => r()); c.kill(signal); });
 }
 after(async () => {
-  if (child && child.exitCode === null) await kill("SIGKILL");
+  if (child) await kill("SIGKILL");
   for (const r of held) r.destroy();
   fake.closeAllConnections(); fake.close();
   rmSync(dataDir, { recursive: true, force: true });

@@ -2,7 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: PartialDict = {
-  // Boutiques : push mobile et conformité (docs/STORES.md)
   "account.deleteEmail": "確認のためのメールアドレス",
   "reports.author": "共有チャットの参加者からのメッセージ：{name}",
   "xf.mcard.menu": "「{title}」の操作",
@@ -11305,6 +11304,23 @@ export const ja: PartialDict = {
   "cvx.pageRight": "ページを右へ移動",
   "cvx.pages": "ページ",
   "cvx.pagesCount": "{n} {n|ページ|ページ}",
+  "cvx.ai.tool": "AI画像",
+  "cvx.ai.title": "AIで画像を生成",
+  "cvx.ai.back": "エディターに戻る",
+  "cvx.ai.model": "モデル：{model}。画像は新しいレイヤーとして追加され、AI生成であることが示されます。",
+  "cvx.ai.prompt": "画像の説明",
+  "cvx.ai.promptHint": "例：クリーム色の背景にミントグリーンのサイ、グラフィックスタイル",
+  "cvx.ai.bot": "費用を負担するコンパニオン",
+  "cvx.ai.noBot": "費用を負担するコンパニオンが必要です。先に作成してください。",
+  "cvx.ai.price": "費用：1枚あたり ${usd}。送信前に確認が必要です。",
+  "cvx.ai.free": "この生成は無料です。",
+  "cvx.ai.priceUnknown": "このサービスの費用は不明です。",
+  "cvx.ai.generate": "生成する",
+  "cvx.ai.confirm": "確認する（${usd}）",
+  "cvx.ai.generating": "生成中…",
+  "cvx.ai.unavailable": "このサーバーには画像サービスが設定されていません。Nano Banana 3 を使うには、運用者が Higgsfield のキーとモデル nano_banana_3/text-to-image を設定します。",
+  "cvx.ai.failed": "生成に失敗したか、拒否されました（予算、上限、またはサービス）。何も追加されていません。",
+  "cvx.ai.layerName": "AI画像",
   "cvx.playAnimation": "アニメーションを再生",
   "cvx.playing": "再生中…",
   "cvx.removeLogo": "ロゴを削除",

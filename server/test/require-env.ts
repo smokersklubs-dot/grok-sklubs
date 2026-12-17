@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+
 // CI guard (.github/workflows/ci.yml): a test that would skip because something is missing FAILS instead when the CI
 // says it provides that thing. Locally, without the flags, the skip stays a skip with its reason.
 //   SKLUBOT_REQUIRE_BROWSER=1  Playwright and its Chromium are installed (the "browser" computer kind, page checks)
@@ -15,4 +18,12 @@ export function mustRun(kind: keyof typeof FLAGS, why: string | false | null | u
   if (!why) return false;
   if (process.env[FLAGS[kind]] === "1") throw new Error(`${FLAGS[kind]}=1: this test must run here, but ${why}`);
   return why;
+}
+
+/** Why Chromium cannot run here, or false. Playwright may be installed without its browser (no `npx playwright install`). */
+export function chromiumMissing(): string | false {
+  try {
+    const { chromium } = createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } };
+    return existsSync(chromium.executablePath()) ? false : "Playwright's Chromium is not installed (npx playwright install chromium)";
+  } catch { return "Playwright is not installed"; }
 }

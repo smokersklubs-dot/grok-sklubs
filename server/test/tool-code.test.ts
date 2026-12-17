@@ -98,7 +98,7 @@ test("L174: tokens are per run, per bot, and dead once the run is over", () => {
   assert.match(SKLUBOT_PY, /ProxyHandler\(\{\}\)/, "the client never goes through a proxy");
 });
 
-test("L174: a script lists and calls Sklubot tools through the gated endpoint; forbidden and unknown tools are refused", async () => {
+test("L174: a script lists and calls Sklubot tools through the gated endpoint; forbidden and unknown tools are refused", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
   await call("POST", `/bots/${botId}/messages`, { text: "CODEJOB find what I drink" });
   const out = await until(() => results.find((r) => /LISTED/.test(r)), "the run_code result");
   assert.match(out, /LISTED True False False/, "run_code and ask_user are not offered to scripts");
@@ -114,7 +114,7 @@ test("L174: a script lists and calls Sklubot tools through the gated endpoint; f
   if (journal?.entries) assert.ok(journal.entries.some((e: any) => e.tool === "memory_search"));
 });
 
-test("L174: a token kept by the script after the run is refused by the endpoint", async () => {
+test("L174: a token kept by the script after the run is refused by the endpoint", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
   script = "import json, os, sklubot\nprint('CFG', json.load(open(os.environ['SKLUBOT_CODE_CFG']))['token'])";
   results.length = 0;
   await call("POST", `/bots/${botId}/messages`, { text: "CODEJOB keep the token" });

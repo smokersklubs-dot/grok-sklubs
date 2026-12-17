@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { mustRun } from "./require-env.js";
+import { chromiumMissing, mustRun } from "./require-env.js";
 
 // S5 (P0-5) — proof in a real Chromium, not only by headers: an artifact's code (and a classic page's) cannot read the
 // session cookie, the app's localStorage, window.parent, call /api with the session, load a CDN script or an outside
@@ -75,7 +75,7 @@ document.getElementById("go").onclick = () => { out.popup = window.open("/api/pa
 Promise.all(loads).then(done);
 </script></body></html>`;
 
-test("S5: in Chromium, an artifact's code reaches nothing of the app or of the account (same origin and with PAGES_ORIGIN)", { skip: mustRun("browser", !chromium && "Playwright is not installed") }, async () => {
+test("S5: in Chromium, an artifact's code reaches nothing of the app or of the account (same origin and with PAGES_ORIGIN)", { skip: mustRun("browser", !chromium ? "Playwright is not installed" : chromiumMissing()) }, async () => {
   const signup = await api.request("/auth/signup", { method: "POST", headers: { "content-type": "application/json", origin: APP, host: `127.0.0.1:${port}` }, body: JSON.stringify({ email: "owner@example.com", name: "Owner", password: "password123", acceptTerms: true }) });
   assert.equal(signup.status, 200, await signup.clone().text());
   const session = signup.headers.get("set-cookie")!.split(";")[0].split("=")[1];
@@ -157,7 +157,8 @@ test("S5: in Chromium, an artifact's code reaches nothing of the app or of the a
   } finally { await browser.close(); delete process.env.PAGES_ORIGIN; }
 });
 
-test("S5: navigation leak (documented limit): an artifact may change its own address, so nothing of the account is ever in it", async () => {
+// Uses the account and the « Probe » artifact made by the Chromium test above: skipped with it.
+test("S5: navigation leak (documented limit): an artifact may change its own address, so nothing of the account is ever in it", { skip: mustRun("browser", !chromium ? "Playwright is not installed" : chromiumMissing()) }, async () => {
   const user = users.byEmail("owner@example.com")!;
   const art = pages.list(user.id, APP).find((p) => p.title === "Probe")!;
   const owner = await site.request(`/p/${art.token}`, { headers: { host: `127.0.0.1:${port}`, cookie: "" } });

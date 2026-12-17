@@ -57,6 +57,11 @@ const python = process.env.STUDIO_E2E_PYTHON || "python3";
 const chrome = studioBrowser(process.env.STUDIO_E2E_BROWSER);
 const missing = !found("ffmpeg") ? "ffmpeg is not installed" : !found("ffprobe") ? "ffprobe is not installed"
   : !found(python, ["-c", "import json"]) ? python + " is not installed" : "";
+// The templates (rush.py, clean.py, render.py…) are written for the bot's Linux desktop, where production runs them:
+// they open the upload with os.O_DIRECTORY / O_NOFOLLOW and dir_fd, then hand it to ffmpeg as /proc/self/fd/N with
+// pass_fds. Windows Python has none of these (AttributeError: module 'os' has no attribute 'O_DIRECTORY'), and the
+// server never runs them on its own host (studioDesktopReady() needs a Linux computer), so these tests are Linux-only.
+const linuxOnly = process.platform === "win32" ? "Windows host: the studio's Python templates need Linux (os.O_DIRECTORY, /proc/self/fd, pass_fds)" : false;
 const renderMissing = missing || (!chrome ? "Chrome or Chromium is not installed"
   : !found(python, ["-I", "-c", "import websocket"]) ? "the python websocket module is missing (set STUDIO_E2E_PYTHON)" : "");
 
@@ -82,7 +87,7 @@ if (chrome) {
   writeFileSync(join(shim, "chromium"), chromeShim(chrome, chromeLog)); chmodSync(join(shim, "chromium"), 0o755);
   console.log("[e2e] browser executable:", chrome, spawnSync(chrome, ["--version"], { encoding: "utf8", timeout: 20_000 }).stdout?.trim());
 }
-test("the browser shim reaches the original executable with quoted paths and intact arguments", () => {
+test("the browser shim reaches the original executable with quoted paths and intact arguments", { skip: process.platform === "win32" ? "Windows host: the browser shims are shell scripts run by their path" : false }, () => {
   const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-shim-"));
   try {
     const binaries = join(directory, "browser's bin"), shimDir = join(directory, "shim");
@@ -102,7 +107,7 @@ test("the browser shim reaches the original executable with quoted paths and int
     assert.deepEqual(result.stdout.trimEnd().split("\n"), [original, ...args]);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
-test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", () => {
+test("STUDIO_E2E_BROWSER selects only its explicit executable and refuses invalid overrides", { skip: process.platform === "win32" ? "Windows host: the browser shims are shell scripts run by their path" : false }, () => {
   const directory = mkdtempSync(join(tmpdir(), "sklubot-browser-choice-"));
   try {
     const binaries = join(directory, "browser's bin");
@@ -128,7 +133,7 @@ const runs: { template: string; seconds: number }[] = [];
 setStudioExecForTests((async (_bot: string, _user: string, _ws: string, argv: string[], timeoutSec: number, opts: Opts = {}) => {
   const code = argv.at(-1)!.replaceAll('Path("/root/libraries")', `Path(${JSON.stringify(config.workspaceDir)})`);
   const started = Date.now();
-  const child = spawn(python, ["-I", "-B", "-c", code], { env: { ...process.env, PATH: shim + ":" + process.env.PATH }, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(python, ["-I", "-B", "-c", code], { env: { ...process.env, PATH: shim + delimiter + process.env.PATH }, stdio: ["pipe", "pipe", "pipe"] });
   const kill = () => child.kill("SIGKILL");
   opts.signal?.addEventListener("abort", kill, { once: true });
   const timer = setTimeout(kill, timeoutSec * 1000);
@@ -268,7 +273,7 @@ const projectPath = "artifacts/" + name + ".html";
 const story = () => JSON.parse(pageFiles.get(bot.id, projectPath, "studio.json")!);
 let ready: { version: number; seconds: number } | null = null;
 
-test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: mustRun("tools", missing), timeout: 600_000 }, async () => {
+test("rush → word timings → proposed cuts → cuts applied, captions, music, ducking → voice cleaning (real ffmpeg, mocked Whisper)", { skip: linuxOnly || mustRun("tools", missing), timeout: 600_000 }, async () => {
   const { seconds, rush, music } = makeRush();
   storeBytes(bot.id, "uploads", "rush.mp4", rush);
   storeBytes(bot.id, "audio", "musique.wav", music);
@@ -329,7 +334,7 @@ test("rush → word timings → proposed cuts → cuts applied, captions, music,
   console.log(`[e2e] rush ${seconds} s → film ${length} s, ${review.cuts.length} cuts (${[...new Set(review.cuts.map((c: any) => c.reason))].join(", ")}); runs: ${runs.map(r => r.template + " " + r.seconds.toFixed(1) + " s").join(", ")}`);
 });
 
-test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+test("export to TikTok and YouTube with render.py: MP4 at the platform's size, 30 fps, −14 LUFS, cover kept next to it", { skip: linuxOnly || mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   assert.ok(ready, "the edit of the previous test is saved");
   const batch = await call("POST", `/bots/${bot.id}/studio-mp4-batch`, { name, version: ready.version, platforms: ["tiktok", "youtube"], narration: false });
   assert.equal(batch.status, 202, JSON.stringify(batch.json));
@@ -404,11 +409,11 @@ async function gradeAgainstExport(grade: Record<string, unknown>, label: string)
   assert.ok(error < moved / 3 && error < 8, `export differs from the prediction by ${error.toFixed(2)}/255`);
 }
 
-test("colour grade, basic sliders: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+test("colour grade, basic sliders: the real export (Chromium + FFmpeg) matches what the grade function predicts on the ungraded export", { skip: linuxOnly || mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   await gradeAgainstExport({ exposure: 0.35, contrast: 0.25, saturation: 0.3, temperature: 0.5, shadows: 0.4 }, "basic");
 });
 
-test("colour grade, curves + wheels + hue bands + LUT: same comparison with the real export", { skip: mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
+test("colour grade, curves + wheels + hue bands + LUT: same comparison with the real export", { skip: linuxOnly || mustRun("tools", renderMissing), timeout: 1_200_000 }, async () => {
   const { parseCube } = await import("../src/studiolut.js");
   const lines = ["TITLE \"Chaud\"", "LUT_3D_SIZE 2", ...[0, 1].flatMap(b => [0, 1].flatMap(g => [0, 1].map(r => [Math.min(1, r * 1.0 + 0.1), g, Math.max(0, b - 0.15)].join(" "))))];
   await gradeAgainstExport({ curves: { master: [[0, 0], [0.5, 0.62], [1, 1]], b: [[0, 0.05], [1, 0.9]] }, wheels: { lift: { r: 0.3 }, gain: { l: 0.15 } },

@@ -72,7 +72,9 @@ Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non rev
 
 **Choix du propriétaire consignés.** Pas de petits textes d'aide permanents dans le Studio : les boutons grisés expliquent seulement au toucher. Le déploiement Coolify est désormais piloté par une autre session ; cette session ne déploie plus.
 
-**Reste à faire (non traité).** Libellé « Sharing and data » ; aperçu encore modeste sur téléphone ; trois endroits pour « connecter un modèle » (lien d'en-tête, bandeau, carte « ce qui reste à configurer ») à fusionner ou non ; aucune preuve sur appareil physique ni sur l'app en ligne.
+**Vérifié par le propriétaire sur son téléphone, app en ligne (17 décembre 2026).** Le projet se rouvre après un rechargement ; la tête de lecture est alignée sur la règle et le plan avance avec la lecture ; le fondu apparaît sur le bord droit de la barre du bas ; « Découper » et « Open timeline » grisés expliquent au toucher. Constat rapporté de vive voix : pas de capture ni de mesure, modèle du téléphone et du navigateur non précisés.
+
+**Reste à faire (non traité).** Libellé « Sharing and data » ; aperçu encore modeste sur téléphone ; trois endroits pour « connecter un modèle » (lien d'en-tête, bandeau, carte « ce qui reste à configurer ») à fusionner ou non ; une seule vérification sur appareil physique (celle du propriétaire, sans capture) ; export MP4 réel, vrai modèle et autres langues non testés.
 
 ## 4. Non testé (à ne pas présenter comme validé)
 
