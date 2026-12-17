@@ -291,6 +291,10 @@ test("S4: no signed-in GET route can be reached by a navigation from another sit
   // only reads: it echoes hub.challenge when the channel's random verify token matches (constant-time), and changes
   // nothing but that channel's « verified » mark; a cross-site navigation carries no verify token, so it gets 403.
   // A new one must be read and added here.
+  // « Paiement Stripe » (stripetrigger.ts) adds no public route: Stripe calls the routine's own POST /hooks/:token (a POST,
+  // so not in this list), its token in the address and a Stripe-Signature required before anything runs (hookroutes.ts,
+  // hooktrust.ts, ±5 min); the setup routes (/routines/:id/hook/stripe, /bots/:id/routines/stripe) need the session and
+  // answer 404 to anyone else (isolation.test.ts: an unsigned call to a Stripe routine's real token is refused, 401).
   const REVIEWED = new Set(["/telephony/whatsapp-cloud/:hook", "/health", "/downloads", "/me", "/auth/link", "/auth/google/callback", "/auth/google/start", "/auth/google/status", "/auth/password/status", "/public/landing", "/plans", "/v1/openapi.json", "/connectors/oauth/callback", "/openrouter/oauth/callback", "/native/:vendor/callback", "/calendar/:file", "/research-feed/:token", "/metrics", "/conv-share/:token", "/bot-share/:token", "/invites/:token", "/plan-invites/:token", "/phone/where/:token", "/team-guest/:token"]);
   const unknown = publicGets.filter((p) => !REVIEWED.has(p));
   assert.deepEqual(unknown, [], `public GET routes not reviewed yet: ${unknown.join(", ")}`);
