@@ -67,13 +67,17 @@ Un résultat incertain (délai dépassé, connexion coupée, serveur arrêté pe
 
 Dans « Réglages du bloc » d'une étape de traitement, **Données épinglées** fixe sa sortie (JSON, 100 Ko au plus), ou reprend la dernière sortie d'un clic. En **« Exécuter maintenant »** uniquement, le bloc n'est pas exécuté : aucun appel, aucune écriture. Les exécutions automatiques **ignorent toujours** l'épinglage. Vide = pas d'épinglage.
 
+Dans le panneau d'exécution, **« Jusqu'où exécuter »** lance un test partiel : le bloc choisi et ceux qui le précèdent s'exécutent (les écritures qui le précèdent partent vraiment, comme dans une exécution manuelle), les suivants sont sautés. Épingle un bloc d'écriture pour ne pas l'envoyer pendant le test.
+
+Dans « Réglages du bloc », **Désactiver ce bloc** le met de côté sans le supprimer : il ne s'exécute jamais (ni à la main, ni en automatique), n'envoie rien, et les données reçues passent telles quelles au bloc suivant. Une **note** de 500 caractères au plus peut expliquer le rôle du bloc.
+
 ## 8. Démarrer automatiquement
 
 Dans le panneau « Routine » du Studio, choisis un agent et un départ : **à heure fixe** (toutes les 15 minutes, toutes les heures, chaque jour, ou une expression cron, avec fuseau), **adresse web** (webhook), ou **événement** (par exemple « une routine échoue »). La routine est créée **en pause** : tu l'actives toi-même. Un workflow qui doit réagir à un échec se déclenche sur l'événement « une routine échoue ».
 
 ## 9. Limites connues
 
-- Pas de sous-workflows, pas de bloc « attendre », pas d'OAuth2 (jeton, en-tête personnalisé et Basic sont possibles).
+- L'adresse web accepte un POST JSON ; sa signature et ses limites se règlent dans la page de l'agent (routine). Les sous-workflows sont limités : « Réutiliser un autre workflow ici » (dans un bloc de traitement) exécute un de tes workflows qui ne contient que du traitement de données, sans appel à un service, sans écriture et sans autre sous-workflow ; il apparaît aussi dans son propre historique. Pas d'autres sous-workflows, pas de bloc « attendre », pas d'OAuth2 (jeton, en-tête personnalisé, Basic et clé en paramètre d'adresse sont possibles).
 - « Pour chaque élément » ne s'applique qu'à l'appel de service.
 - Pas de port « erreur » dessiné sur un bloc : utilise « continuer malgré l'erreur » puis une condition.
 - Les blocs « agent » et « validation humaine » ne s'exécutent pas ici : ils passent par un chantier.

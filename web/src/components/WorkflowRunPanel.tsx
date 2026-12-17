@@ -7,7 +7,7 @@ export type RunStep = { nodeId: string; label: string; kind: string; status: "ok
 export type WorkflowRun = { id: string; draftId: string; revision: number; source: "manual" | "schedule" | "webhook" | "event"; status: "running" | "ok" | "error" | "awaiting_approval"; startedAt: number; endedAt: number | null; steps: RunStep[]; result: string | null; error: string; resultSha256: string | null };
 
 /** `chantierOnly`: labels of the agent / human-approval blocks (workflow-draft.ts workflowExecutionMode), or null when the saved graph runs directly. */
-type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; chantierOnly?: string[] | null; onPrepareChantier?: () => void; onRun: (run: WorkflowRun | null) => void };
+type Props = { accountId: string; draftId: string; revision: number; dirty: boolean; disabled: boolean; blocks?: { id: string; label: string }[]; chantierOnly?: string[] | null; onPrepareChantier?: () => void; onRun: (run: WorkflowRun | null) => void };
 export const SOURCE_KEYS = { manual: "workflow.source.manual", schedule: "workflow.source.schedule", webhook: "workflow.source.webhook", event: "workflow.source.event" } as const satisfies Record<WorkflowRun["source"], string>;
 const STEP = { ok: "workflow.status.ok", error: "workflow.status.error", skipped: "workflow.status.skipped", waiting: "workflow.status.waiting" } as const satisfies Record<RunStep["status"], string>;
 const RUN_LABEL = { ok: "workflow.status.ok", error: "workflow.status.error", running: "workflow.status.running", awaiting_approval: "workflow.status.awaitingApproval" } as const satisfies Record<WorkflowRun["status"], string>;
@@ -23,7 +23,8 @@ function StepLog({ run, t }: { run: WorkflowRun; t: typeof T }) {
 }
 
 /** « Exécuter maintenant » on the saved version, and the log of every run (manual, schedule, web address, event). */
-export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, chantierOnly = null, onPrepareChantier, onRun }: Props) {
+export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled, blocks = [], chantierOnly = null, onPrepareChantier, onRun }: Props) {
+  const [until, setUntil] = useState("");
   const t = useT();
   const blocked = !!chantierOnly;
   const [runs, setRuns] = useState<WorkflowRun[] | null>(null);
@@ -49,6 +50,7 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
     setBusy(true); setError("");
     try {
       let body: Record<string, unknown> = { expectedRevision: revision };
+      if (until && blocks.some((b) => b.id === until)) body = { ...body, until };
       if (input.trim()) {
         if (input.length > 64000) throw Error(t("workflow.run.inputTooBig"));
         try { body = { ...body, input: JSON.parse(input) }; } catch { throw Error(t("workflow.run.inputInvalid")); }
@@ -71,6 +73,13 @@ export function WorkflowRunPanel({ accountId, draftId, revision, dirty, disabled
       {onPrepareChantier && <button type="button" className="btn btn-primary btn-small" disabled={busy || disabled || dirty} onClick={onPrepareChantier}>{t("workflow.studio.prepare")}</button>}
     </div>}
     <p>{t("workflow.run.text")}</p>
+    {blocks.length > 1 && <label className="wf-run-until">{t("workflow.run.until")}
+      <select className="input" value={until} disabled={busy} onChange={(e) => setUntil(e.target.value)}>
+        <option value="">{t("workflow.run.untilAll")}</option>
+        {blocks.map((b) => <option key={b.id} value={b.id}>{t("workflow.run.untilBlock", { label: b.label })}</option>)}
+      </select>
+    </label>}
+    {until && <p role="status">{t("workflow.run.untilNote")}</p>}
     {dirty && <p role="status">{t("workflow.run.saveFirst")}</p>}
     <details className="wf-run-input"><summary>{t("workflow.run.testData")}</summary>
       <label>{t("workflow.run.testDataLabel")}<textarea className="input" rows={3} maxLength={64000} spellCheck={false} placeholder='{"ville": "Lyon"}' value={input} onChange={(e) => setInput(e.target.value)}/></label>

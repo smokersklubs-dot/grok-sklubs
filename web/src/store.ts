@@ -9,6 +9,7 @@ import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
+import { deviceStore, forgetAll } from "./lib/artifactOffline";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
@@ -449,6 +450,8 @@ export const useStore = create<Store>((set, get) => ({
   async logout() {
     if (!mayLeaveAllArtifacts(() => void get().logout())) return;
     set({artifact:null,artifactTabs:[]});
+    // ART-13 offline: the copies and queued changes of the creations stay on this device only while signed in.
+    { const store = deviceStore(); if (store) forgetAll(store); }
     try {
       await api("POST", "/auth/logout");
     } finally {

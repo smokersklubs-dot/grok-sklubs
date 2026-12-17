@@ -14,6 +14,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Docker Hub refuses the runners' token requests (401/429): pull docker.io images through Google's mirror first.
+      - name: Docker Hub through mirror.gcr.io
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/ci/docker-hub-mirror.sh
       - name: Offline contract tests
         working-directory: server/creative-worker
         run: python3 -m unittest -v test_worker test_runtime_guard test_remote_authority
