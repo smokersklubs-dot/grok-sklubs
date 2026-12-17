@@ -150,3 +150,41 @@ Avancement révisé :
 - Intelligence : environ 55 %. La preuve avec un vrai modèle couvre maintenant la stabilité sur 6 répétitions et le parcours de devis ; il manque toujours la comparaison avec Grok Bot.
 - Workflow Studio : WF04 avance d'une moitié.
 - Ensemble du projet : environ 50 %, une fois les PR fusionnées. Le reste dépend surtout des sections A (décisions) et B (opérateur).
+
+## Mise à jour du 17/12 au soir
+
+### Ce qui a changé depuis le matin
+| Élément | État |
+|---|---|
+| Recette V1 #322 (missions, quotas, noVNC, 5 exports, comptes Canvix isolés, offres et inscription Paddle) | Fusionnée dans `main` via #334 (3b3074b8) après intégration sur le `main` du jour. 4 conflits résolus. La génération d'images payante est liée au compte. CI entièrement verte, dont serveur (38 min) et navigateur. |
+| #296, #305, #304, #313, #323 | Fusionnées, CI verte. |
+| Préprod | Redéployée à 16:06 UTC sur `45596d3e`, le commit est visible dans `/api/health`. Elle n'inclut pas encore #334. |
+| Production | Toujours sur `b8594f3d` (12:32 UTC), saine. **La production ne suit plus `main` automatiquement** : aucune des fusions de l'après-midi n'est en ligne. Le déploiement attend une connexion à Coolify (coolify.sklubs.fr). |
+| Exercice de restauration | PASS en local (14 contrôles, RTO 578 s). Pas encore fait sur un serveur. |
+| Test « rush » sous Windows | Expliqué : les scripts du studio visent Linux. Test sauté sous Windows, toujours obligatoire en CI. |
+| iOS, ordinateur, Android | Ordinateur compilé sur `main`. iOS compilé sur la branche de la recette (avant fusion). Android et émulateur verts sur #334. |
+
+### PR encore ouvertes
+- #332 (Design Studio : test Image IA avec une vraie image) et #333 (fond d'écran de conversation) : ouvertes par d'autres sessions, à relire avant fusion.
+- #312 (disposition Canvix) : brouillon.
+- #309 (Social SO15) : son contenu est déjà dans `main` via #322/#334. Elle peut être fermée.
+
+### Avancement révisé
+| Domaine | Poids | Matin | Soir | Ce qui manque |
+|---|---|---|---|---|
+| Produit et studios | 25 % | ~55 % | ~62 % | Recettes réelles de Social, Design et Workflow en préprod. Bloc Agent du Workflow. Matériel CM07 et Qwen non prouvés. |
+| Commercial, sécurité, exploitation | 25 % | ~45 % | ~52 % | Paddle sandbox, restauration sur serveur, sauvegarde planifiée hors serveur, alertes, charge, audit indépendant. |
+| Distribution | 20 % | ~40 % | ~42 % | Signatures, comptes des boutiques, tests sur appareils physiques. |
+| Compagnons | 15 % | ~45 % | ~48 % | Le cache R2 est codé, mais rien n'est dans R2. Validation artistique. |
+| Intelligence | 15 % | ~55 % | ~58 % | Comparaison avec Grok Bot, campagne B01-B12/C01-C09 complète. |
+| **Ensemble** | | **~50 %** | **~53 %** | |
+
+- Le **code** couvre environ 90 % du périmètre. La section C est terminée, à part le bloc Agent du Workflow (décision de coût) et les tâches Social/Design limitées au périmètre décidé.
+- Les **preuves en conditions réelles** couvrent environ 20 %.
+- Les 47 % restants dépendent des sections A (décisions, comptes, frais) et B (opérateur, appareils). Ils ne peuvent pas être codés.
+
+### À faire ce soir dans l'ordre
+1. Se connecter à Coolify et déployer `main` (3b3074b8) en production, puis vérifier `/api/health`.
+2. Redéployer la préprod sur le même commit.
+3. Créer le compte de recette de la préprod (SKLUBOT_SETUP_CODE) pour les recettes Social, Design et Workflow.
+4. Décisions A3 à A9 : tarifs, nom et domaine, comptes Play, Apple et Paddle, jeton R2, validation artistique.
