@@ -1145,6 +1145,7 @@ export const hi: Record<string, string> = {
   "Commenting is disabled.": "टिप्पणी करना बंद है।",
   "Write 1 to 2000 characters.": "1 से 2000 अक्षर लिखें।",
   "Too many copies. Wait a minute.": "बहुत सारी कॉपी। एक मिनट रुकें।",
+  "(copy)": "(कॉपी)",
   "Invalid React project.": "अमान्य React प्रोजेक्ट।",
   "Only invited editors can propose changes.": "केवल आमंत्रित संपादक ही बदलाव सुझा सकते हैं।",
   "Provide changed source up to 512 KiB.": "512 KiB तक का बदला हुआ सोर्स दें।",
