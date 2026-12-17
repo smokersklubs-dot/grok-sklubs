@@ -162,7 +162,7 @@ test("setup: Léa, her bot Alice, one computer whose Relais offers Android by US
   await until(() => relay.msgs.find((m) => m.type === "welcome"), "welcome");
 });
 
-test("Settings → Computers: the phones, model and Android only once the phone allowed the computer; another account gets 404", async () => {
+test("Settings → Computers: the phones, model and Android only once the phone allowed the computer; another account gets 404", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   const v = await phonesView();
   assert.equal(v.supported, true);
   assert.deepEqual(v.adb, { found: true, version: "1.0.41" });
@@ -177,7 +177,7 @@ test("Settings → Computers: the phones, model and Android only once the phone 
   assert.equal((await call("POST", `/relay/devices/${deviceId()}/android/stop`, { serial: "bad serial;" })).status, 400);
 });
 
-test("first use: a card here (refused → nothing sent), then the computer's own question; the tap goes to adb as given", async () => {
+test("first use: a card here (refused → nothing sent), then the computer's own question; the tap goes to adb as given", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   await say(alice, `call phone_tap {"x":100,"y":200}`);
   let card = await pendingCard(alice);
   assert.equal(card.tool, "phoneusb: use: Alice");
@@ -199,7 +199,7 @@ test("first use: a card here (refused → nothing sent), then the computer's own
   assert.ok(lines.some((l) => /Alice utilise ton téléphone Pixel 8 \(branché sur portable-lea/.test(l)), lines.join(" | "));
 });
 
-test("tapping a control that sends (or installs) asks on a single-use card, from the phone's own words", async () => {
+test("tapping a control that sends (or installs) asks on a single-use card, from the phone's own words", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   assert.equal(committingTap("Installer"), "install");
   assert.equal(committingTap("Envoyer"), "send");
   assert.equal(committingTap("Photos"), null);
@@ -227,7 +227,7 @@ test("tapping a control that sends (or installs) asks on a single-use card, from
   assert.equal(inputs().length, before + 1);
 });
 
-test("a password: never typed as text; only from the vault, with a card showing •••• (N) — the secret is nowhere in the chat, steps, card or audit", async () => {
+test("a password: never typed as text; only from the vault, with a card showing •••• (N) — the secret is nowhere in the chat, steps, card or audit", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   const SECRET = "hunter22";
   assert.equal((await call("POST", "/vault", { name: "Banque mobile", site: "https://banque.example", username: "lea", password: SECRET })).status, 200);
   adbState({ ui: UI_PASS });
@@ -257,7 +257,7 @@ test("a password: never typed as text; only from the vault, with a card showing 
   adbState({ ui: UI_CHAT });
 });
 
-test("« Arrêter » in Settings: the Relais releases the phone and forgets its yes; the bot is held back", async () => {
+test("« Arrêter » in Settings: the Relais releases the phone and forgets its yes; the bot is held back", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   const asked = relay.asked.length;
   assert.equal((await call("POST", `/relay/devices/${deviceId()}/android/stop`, { serial: "R58M12ABC" })).status, 200);
   await until(async () => !(await phonesView()).devices[0].inUse, "released");
@@ -273,7 +273,7 @@ test("« Arrêter » in Settings: the Relais releases the phone and forgets its 
   assert.deepEqual(inputs().at(-1), ["input", "keyevent", "4"]);
 });
 
-test("Stop on the computer wins: everything locked; adb missing gives the install guide", async () => {
+test("Stop on the computer wins: everything locked; adb missing gives the install guide", { skip: process.platform === "win32" ? "Windows host: the fake adb is a Node script run by its name" : false }, async () => {
   relay.core.stop("tray");
   await say(alice, `call phone_screen {}`);
   const card = await pendingCard(alice).catch(() => null);

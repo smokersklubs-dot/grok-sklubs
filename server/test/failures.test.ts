@@ -15,6 +15,9 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 process.env.DEFAULT_MODEL = "script:script-1";
 delete process.env.MAX_BOTS;
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 delete process.env.FALLBACK_MODELS;
 
 const { registerProvider } = await import("../src/llm/index.js");

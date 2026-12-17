@@ -2,7 +2,6 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
-  // Boutiques : push mobile et conformité (docs/STORES.md)
   "account.deleteEmail": "पुष्टि करने के लिए आपका ईमेल पता",
   "reports.author": "साझा चैट में किसी व्यक्ति का संदेश: {name}",
   "xf.mcard.menu": "“{title}” के लिए कार्रवाइयाँ",
@@ -11397,6 +11396,23 @@ export const hi: PartialDict = {
   "cvx.pageRight": "पेज को दाईं ओर ले जाएँ",
   "cvx.pages": "पेज",
   "cvx.pagesCount": "{n} {n|पेज|पेज}",
+  "cvx.ai.tool": "AI छवि",
+  "cvx.ai.title": "AI से छवि बनाएँ",
+  "cvx.ai.back": "एडिटर पर वापस",
+  "cvx.ai.model": "मॉडल: {model}। छवि एक नई लेयर के रूप में आती है और उस पर AI से बनी होने का निशान रहता है।",
+  "cvx.ai.prompt": "छवि का वर्णन करें",
+  "cvx.ai.promptHint": "जैसे: क्रीम रंग की पृष्ठभूमि पर पुदीने जैसा हरा गैंडा, ग्राफ़िक शैली",
+  "cvx.ai.bot": "खर्च उठाने वाला साथी",
+  "cvx.ai.noBot": "खर्च उठाने के लिए एक साथी चाहिए: पहले एक बनाएँ।",
+  "cvx.ai.price": "लागत: ${usd} प्रति छवि, भेजने से पहले पुष्टि ज़रूरी है।",
+  "cvx.ai.free": "यह जनरेशन मुफ़्त है।",
+  "cvx.ai.priceUnknown": "इस सेवा की लागत ज्ञात नहीं है।",
+  "cvx.ai.generate": "बनाएँ",
+  "cvx.ai.confirm": "पुष्टि करें (${usd})",
+  "cvx.ai.generating": "बन रही है…",
+  "cvx.ai.unavailable": "इस सर्वर पर कोई छवि सेवा सेट नहीं है। Nano Banana 3 के लिए ऑपरेटर Higgsfield की कुंजी और मॉडल nano_banana_3/text-to-image सेट करता है।",
+  "cvx.ai.failed": "जनरेशन विफल रहा या अस्वीकार हुआ (बजट, सीमा या सेवा)। कुछ भी जोड़ा नहीं गया।",
+  "cvx.ai.layerName": "AI छवि",
   "cvx.playAnimation": "एनिमेशन चलाएँ",
   "cvx.playing": "चल रहा है…",
   "cvx.removeLogo": "लोगो हटाएँ",

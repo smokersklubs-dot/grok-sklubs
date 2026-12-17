@@ -65,7 +65,7 @@ test("load fix 2: the database runs WAL with synchronous = NORMAL", () => {
   assert.equal((db.prepare("PRAGMA synchronous").get() as { synchronous: number }).synchronous, 1, "1 = NORMAL (sqlite.org/pragma.html#pragma_synchronous)");
 });
 
-test("load fix 4: a bot without a computer costs no docker call per turn; a running one is asked at most every few seconds", async () => {
+test("load fix 4: a bot without a computer costs no docker call per turn; a running one is asked at most every few seconds", { skip: process.platform === "win32" ? "Windows host: the fake docker is a script run by its name" : false }, async () => {
   assert.match(await initComputer(new Map([[lone.id, user.id], [awake.id, user.id]])), /Linux desktop/);
   assert.equal(computerKind(), "linux");
   writeFileSync(log, "");
@@ -87,7 +87,7 @@ test("load fix 3: no new computer when the disk is nearly full — refused befor
   } finally { setDiskProbe(null); }
 });
 
-test("load fix 3: a page check never makes a computer for a bot that has none (its code is still checked)", async () => {
+test("load fix 3: a page check never makes a computer for a bot that has none (its code is still checked)", { skip: process.platform === "win32" ? "Windows host: the fake docker is a script run by its name" : false }, async () => {
   writeFileSync(log, "");
   const r = await pageCheckBlocks({ bot: bots.byId(lone.id)!, user }, "<!doctype html><html><head><title>T</title></head><body><img src=a.png></body></html>", []);
   assert.match(r.text, /its code only — this bot has no computer yet, and none is made just for a check/);
