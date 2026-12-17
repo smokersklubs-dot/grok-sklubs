@@ -85,7 +85,7 @@
 .pinned-strip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); min-width: 0; overflow: hidden; }
 .pinned-label { white-space: nowrap; }
 .pinned-items { display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.pinned-items .chip { max-width: 220px; flex: none; }
+.pinned-items .chip { max-width: 220px; flex: none; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Office and CSV viewers */
 .office-view { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -166,3 +166,11 @@
 .conv-share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .conv-share-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .convs-archived { width: auto; flex: none; gap: 6px; font-size: 13px; white-space: nowrap; }
+
+/* Phone: under the composer, the account notice (« Compte ou quota non confirmé » + its button) takes its own centred
+   row instead of squeezing between the model, memory and context controls. */
+@media (max-width: 720px) {
+  .main.chat .composer-wrap .composer-meta { flex-wrap: wrap; row-gap: 6px; }
+  .composer-meta > .subscription-meta { order: 9; flex: 1 0 100%; justify-content: center; text-align: center; }
+  .composer-meta > .subscription-meta .subscription-meta { justify-content: center; }
+}

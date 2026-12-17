@@ -2,6 +2,8 @@
    between them. Phone: a list; tablet: two columns; wide screen (≥ 1100 px): the canvas with its connectors. */
 .command-view { --cmd-gap-x: 18px; --cmd-gap-y: 18px; }
 .command-view .cmd-body > * { max-width: 1320px; }
+/* The « Chantiers » and « Tableau de travail » strips span the column like the KPIs and the canvas (they sat centred and narrower). */
+.command-view .cmd-body > .chantier-strip { width: 100%; box-sizing: border-box; margin: 0 auto; }
 .cmd-head { gap: 10px; }
 .cmd-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cmd-heading h1 { flex: none; }
