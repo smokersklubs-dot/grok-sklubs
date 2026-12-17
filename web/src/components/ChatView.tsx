@@ -162,6 +162,7 @@ export function ChatView() {
               {t(recording.status === "recording" ? "teach.rec" : recording.status === "processing" ? "teach.processingShort" : "teach.reviewShort")}
             </button>
           )}
+          {wallpaper.available && <IconButton icon="image" label={wallpaper.labels[0]} className="chat-wallpaper-btn" active={wallpaper.value.kind !== "none"} onClick={wallpaper.show} />}
           <IconButton icon="command" label={t("palette.open")} title={`${t("palette.open")} (${modKey}K)`} onClick={() => openModal({ kind: "search" })} />
           {!detailsOpen && <IconButton icon="panel" label={t("chat.showDetails")} onClick={() => toggleDetails(true)} />}
         </span>
