@@ -4,7 +4,7 @@
 // image layer marked « ai », refusals and unavailable service handled. The real model was run separately (see the docs).
 //   node web/scripts/e2e-design-ai.mjs     (starts its own Vite dev server; needs Playwright's Chromium)
 import { createServer } from "vite";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -16,8 +16,10 @@ const base = server.resolvedUrls?.local?.[0] ?? `http://localhost:${server.confi
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 const results = []; const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok, extra }); console.log(ok ? "PASS" : "FAIL", name, extra); };
 const doc = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("sklubs.design.draft.v1") || "null"));
-// a real 2x2 PNG
-const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHhgCAh6X4CYAAAAASUVORK5CYII=";
+// A REAL Nano Banana 3 picture (1024x1024 PNG, made once through the Higgsfield connector: proof/nano-banana-3-real-sample.png)
+// is what the replaced picture service answers, so the studio is exercised with the model's real output, not a toy image.
+const REAL = readFileSync(join(OUT, "nano-banana-3-real-sample.png"));
+const PNG = `data:image/png;base64,${REAL.toString("base64")}`;
 const sentCalls = (p) => p.evaluate(() => window.__aiCalls);
 async function open(ctx, status) {
   const calls = [];
@@ -70,6 +72,9 @@ try {
     await p.waitForTimeout(1200);
     const d = await doc(p); const l = d.layers.at(-1);
     check("the picture became an image layer marked as AI, with the prompt noted", l?.type === "image" && l.provenance?.source === "ai" && l.provenance.note === "Un rhinocéros vert menthe" && l.src === PNG, JSON.stringify({ t: l?.type, pr: l?.provenance, same: l?.src === PNG, n: d.layers.length }));
+    check("the real 1024x1024 picture keeps its square shape and fits the page (90 % of the smaller side)", l.width === l.height && l.width <= Math.min(d.width, d.height) * 0.9 + 1 && l.width > 100, `${l.width}x${l.height} in ${d.width}x${d.height}`);
+    const painted = await p.evaluate(() => { const c = document.querySelector(".ds-stage canvas"); const g = c.getContext("2d"); const w = c.width, h = c.height; const px = (x, y) => Array.from(g.getImageData(Math.floor(x * w), Math.floor(y * h), 1, 1).data).join(","); return new Set([px(0.5, 0.5), px(0.3, 0.3), px(0.7, 0.7), px(0.5, 0.2), px(0.5, 0.8)]).size; });
+    check("the stage really paints the picture (several different colours, not a blank page)", painted >= 2, `distinct samples: ${painted}`);
     check("back in the editor with the layer selected in the layers list", (await p.locator('[data-testid="design-generate"]').count()) === 0 && (await p.locator(".ds-layers li:not(.ds-empty)").count()) >= 1);
     // refusal: nothing added
     const before = (await doc(p)).layers.length;

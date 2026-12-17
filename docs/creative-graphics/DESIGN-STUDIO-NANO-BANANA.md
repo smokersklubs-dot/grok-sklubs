@@ -26,9 +26,9 @@ l'écran le dit et n'envoie rien.
 - **Validé avec un modèle réel (hors code SKLUBOT)** : une image `nano_banana_3` a été générée par le connecteur Higgsfield du
   propriétaire (1 image, 0,5 crédit, 1024×1024) : `proof/nano-banana-3-real-sample.png`. Cela prouve le modèle et la qualité du texte
   rendu, **pas** le fournisseur de SKLUBOT.
-- **Testé hors ligne, navigateur réel** (`web/scripts/e2e-design-ai.mjs`, 9 contrôles, `proof/design-studio-ai-e2e-results.json`) : service non
+- **Testé hors ligne, navigateur réel** (`web/scripts/e2e-design-ai.mjs`, 11 contrôles, `proof/design-studio-ai-e2e-results.json`) : service non
   configuré, nom du modèle, prix, confirmation avant envoi, corps de la requête (compagnon, prix accepté exact, nonce), calque image
-  `ai` avec description, refus (budget) sans ajout. Le **service d'image est simulé** dans ce test (pas de clé, pas de dépense).
+  `ai` avec description, refus (budget) sans ajout. Le **service d'image est simulé** dans ce test (pas de clé, pas de dépense), mais il répond avec la **vraie image Nano Banana 3** ci-dessus : le studio la reçoit, la garde carrée (972×972 dans 1080×1080), et la scène la peint réellement (plusieurs couleurs échantillonnées).
 - **Non validé** : un appel réel du fournisseur Higgsfield de SKLUBOT avec une clé `id:secret` sur le serveur ; la route
   `/api/design/image` n'est couverte que par les tests existants de l'Atelier. Les compagnons n'ont pas d'outil « générer une image
   dans le studio » (ils gardent leurs outils d'image habituels).

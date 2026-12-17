@@ -1,7 +1,7 @@
 {
- "date": "2026-12-17T09:52:50.176Z",
- "passed": 9,
- "total": 9,
+ "date": "2026-12-17T12:48:45.392Z",
+ "passed": 11,
+ "total": 11,
  "results": [
   {
    "name": "not configured: a clear message, no form",
@@ -31,12 +31,22 @@
   {
    "name": "the request names the companion, the prompt and accepts exactly the shown price",
    "ok": true,
-   "extra": "{\"prompt\":\"Un rhinocéros vert menthe\",\"botId\":\"bot_gallery\",\"confirm\":true,\"acceptUsd\":0.02,\"nonce\":\"770e1ad0-1114-4f15-8e4b-ba65c7f7a4b2\"}"
+   "extra": "{\"prompt\":\"Un rhinocéros vert menthe\",\"botId\":\"bot_gallery\",\"confirm\":true,\"acceptUsd\":0.02,\"nonce\":\"0700ff51-be4e-46cb-b111-ae7f1f52a489\"}"
   },
   {
    "name": "the picture became an image layer marked as AI, with the prompt noted",
    "ok": true,
    "extra": "{\"t\":\"image\",\"pr\":{\"source\":\"ai\",\"note\":\"Un rhinocéros vert menthe\"},\"same\":true,\"n\":1}"
+  },
+  {
+   "name": "the real 1024x1024 picture keeps its square shape and fits the page (90 % of the smaller side)",
+   "ok": true,
+   "extra": "972x972 in 1080x1080"
+  },
+  {
+   "name": "the stage really paints the picture (several different colours, not a blank page)",
+   "ok": true,
+   "extra": "distinct samples: 5"
   },
   {
    "name": "back in the editor with the layer selected in the layers list",
