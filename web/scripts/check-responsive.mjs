@@ -29,6 +29,9 @@ try {
 const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a normal computer screen (« doit marcher »: every screen scrolls)
 const PAGES = [
   "section=chat",
+  // Right to left and the new scripts (docs/LANGUES.md): Arabic mirrors the whole page, Japanese and Hindi use system fonts.
+  "section=app&mock=xfield&view=home&ui=ar", "section=app&mock=xfield&view=missions&ui=ar", "section=app&mock=xfield&view=creations&creation=demo_cre_site&ui=ar", "section=app&mock=xfield&settings=general&ui=ar", "section=studio&ui=ar", "section=chat&ui=ar", "section=landing&ui=ar&theme=dark&lang=en",
+  "section=app&mock=xfield&view=home&ui=ja", "section=app&mock=xfield&view=missions&ui=hi&theme=dark&lang=en",
   "section=app&mock=xfield&view=home", "section=app&mock=xfield&view=missions", "section=app&mock=xfield&view=agents", "section=app&mock=xfield&view=apps", "section=app&mock=xfield&view=knowledge", "section=app&mock=xfield&view=creations&creation=demo_cre_site", "section=app&mock=xfield&view=home&theme=dark&lang=en", // X-Field pages (docs/experience/XFIELD-PAGES.md, dev/GalleryApp.tsx)
   "section=confort6&long=1", "section=confort6&nav=1&long=1", "section=confort6&view=doctor&theme=dark&lang=en", "section=confort6&view=commands&long=1", "section=confort6&slash=1&long=1", // wave 6 comfort (GalleryComfort6.tsx)
   "section=confort7&long=1", "section=confort7&view=welcome&long=1", "section=confort7&view=convs&long=1", "section=confort7&view=trash&long=1&theme=dark&lang=en", "section=confort7&view=office&long=1", "section=confort7&view=pages&long=1", "section=confort7&view=pages&theme=dark&lang=en", "section=confort7&bell=1&long=1&nav=1", // wave 7 comfort (GalleryComfort7.tsx)

@@ -11,4 +11,4 @@
 .memory-counter { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
 .memory-bulk { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 6px; }
 .memory-bulk-all { width: auto; flex: none; gap: 6px; font-size: 13px; }
-.memory-pick { flex: none; margin: 4px 4px 0 0; align-self: flex-start; width: 18px; height: 18px; }
+.memory-pick { flex: none; margin-block: 4px 0; margin-inline: 0 4px; align-self: flex-start; width: 18px; height: 18px; }

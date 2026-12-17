@@ -52,7 +52,7 @@ test("ART-04: app permissions combine the bot and its active preset, including a
 });
 
 test("ART-04: a stopped preview asks for a fresh review in each locale, with no generic resume", () => {
-  const locales = ["en","fr","es","it","de","pt","zh"];
+  const locales = ["en","fr","es","it","de","pt","zh","ja","ar","hi"];
   const notices = locales.map(workshopStopped);
   assert.equal(new Set(notices.map(n => n.text)).size, locales.length);
   assert.ok(notices.every(n => n.kind === "notice" && !("action" in n)));

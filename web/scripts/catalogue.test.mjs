@@ -31,7 +31,7 @@ test("filterItems and presentCategories", () => {
 });
 
 test("the catalogue's texts never mention a price, a plan or a subscription", () => {
-  for (const l of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const l of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const src = readFileSync(new URL(`../src/i18n/${l}.ts`, import.meta.url), "utf8");
     const lines = src.split("\n").filter((x) => /^\s*"(cat\.|skl\.needs|skl\.openCatalogue)/.test(x));
     assert.ok(lines.length >= 25, `${l}: catalogue texts present`);

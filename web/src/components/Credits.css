@@ -12,6 +12,6 @@
 .credit-packs { display: flex; flex-wrap: wrap; gap: 6px; }
 .credit-pack { font-variant-numeric: tabular-nums; }
 .credit-soon { margin: 0; }
-.credit-amount { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ok); white-space: nowrap; }
+.credit-amount { margin-inline-start: auto; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ok); white-space: nowrap; }
 .credit-amount.is-spend { color: var(--text-2); }
 @media (min-width: 900px) { .credit-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
