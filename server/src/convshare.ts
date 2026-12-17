@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { ConvError } from "./convs.js";
 import { audit, bots, now, randomToken, users, type BotRecord } from "./store.js";
 import { tr } from "./i18n.js";
+import { textDir } from "./clientshared/locales.js";
 
 /**
  * Sweep reports (Hermes / Agent Zero / Timon T29 « gérer une conversation à la main »): one conversation of a bot can be
@@ -137,7 +138,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 /** The read-only page (plain text, nothing that runs; the server sends it with a CSP that allows no script). */
 export function sharedPage(c: SharedConversation | null, fallbackLocale = "en"): string {
   const loc = c?.locale ?? fallbackLocale;
-  const head = (title: string) => `<!doctype html><html lang="${esc(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>
+  const head = (title: string) => `<!doctype html><html lang="${esc(loc)}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>
 :root{color-scheme:light dark;--bg:#f5f6f7;--card:#fff;--me:#1e2024;--meFg:#fff;--text:#1e2024;--muted:#5a5f67;--border:#e0e3e7}
 @media (prefers-color-scheme:dark){:root{--bg:#131416;--card:#1a1c1f;--me:#eceef1;--meFg:#131416;--text:#eceef1;--muted:#a7adb5;--border:#2c2f33}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}

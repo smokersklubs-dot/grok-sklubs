@@ -11,7 +11,7 @@
 .grok-step-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .grok-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.grok-howto { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-2); }
+.grok-howto { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-2); }
 .grok-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .grok-prompt {
   margin: 0; max-height: 300px; overflow: auto; padding: 12px 14px; border-radius: var(--r-md);
@@ -19,11 +19,11 @@
   white-space: pre-wrap; word-break: break-word; color: var(--text);
 }
 .grok-paste { font-family: var(--mono); font-size: 12.5px; min-height: 220px; }
-.grok-size { text-align: right; margin-top: -4px; }
+.grok-size { text-align: end; margin-top: -4px; }
 
 .grok-stripped p { margin: 0 0 4px; }
 .grok-stripped details { font-weight: 450; }
-.grok-stripped ul { margin: 6px 0 0; padding-left: 18px; }
+.grok-stripped ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .grok-warnings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .grok-warnings li { display: flex; gap: 6px; align-items: flex-start; }
 .grok-warnings .icon { flex: none; margin-top: 2px; }
@@ -38,7 +38,7 @@
 .grok-pre { white-space: pre-wrap; }
 .grok-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .grok-group legend { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-transform: none; padding: 0; margin-bottom: 4px; }
-.grok-group legend .btn { margin-left: auto; }
+.grok-group legend .btn { margin-inline-start: auto; }
 .grok-item { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .grok-item > input[type="checkbox"] { margin-top: 7px; flex: none; }
 .grok-item-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
@@ -51,7 +51,7 @@
 .grok-apps { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .grok-app { width: auto; font-size: 13px; padding: 4px 6px; }
 .grok-summary { margin: 4px 0 0; font-weight: 650; }
-.grok-done-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.grok-done-list { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
 
 @media (max-width: 520px) {
   .grok-steps li { padding: 6px; justify-content: center; }

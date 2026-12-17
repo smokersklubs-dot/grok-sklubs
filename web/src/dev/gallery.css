@@ -2,7 +2,7 @@
 html:has(.gallery), html:has(.gallery) body, html:has(.gallery) #root { height: auto; min-height: 100%; }
 .gallery { min-height: 100vh; background: var(--bg); color: var(--text); }
 .gallery-bar { position: sticky; top: 0; z-index: 70; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.gallery-title { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; }
+.gallery-title { font-size: 15px; display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 4px; }
 .gallery-field select { width: auto; }
 .gallery-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
 .gallery-body { display: flex; flex-direction: column; gap: 32px; max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
@@ -54,5 +54,5 @@ html:has(.gallery-app), html:has(.gallery-app) body, html:has(.gallery-app) #roo
 .gallery-viewer-screen { position: relative; width: 100%; height: 200px; border-radius: 8px; background: linear-gradient(135deg, #2a3140, #1a1f29); }
 .gallery-realtime { display: grid; gap: 16px; margin-top: 16px; }
 /* L149: a fake desktop under the click marks. */
-.gallery-fake-desktop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding-left: 30%; color: #e8ecf4; font-weight: 650; }
+.gallery-fake-desktop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding-inline-start: 30%; color: #e8ecf4; font-weight: 650; }
 .gallery-fake-desktop span { padding: 8px 14px; border-radius: 8px; background: #34569f; }

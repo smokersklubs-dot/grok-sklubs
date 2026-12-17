@@ -8,8 +8,8 @@
 .routine-check.is-blocked > svg, .routine-check.is-missing > svg { color: var(--danger); }
 .routine-check-part { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 .routine-check-state { color: var(--text-2); font-weight: 600; }
-.routine-check-note { flex-basis: 100%; padding-left: 20px; overflow-wrap: anywhere; }
-.routine-live-open { text-align: left; overflow-wrap: anywhere; color: var(--accent); text-decoration: underline; }
+.routine-check-note { flex-basis: 100%; padding-inline-start: 20px; overflow-wrap: anywhere; }
+.routine-live-open { text-align: start; overflow-wrap: anywhere; color: var(--accent); text-decoration: underline; }
 .new-work { display: grid; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md, 10px); background: var(--surface); }
 .new-work h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
 .new-work p { margin: 0; }

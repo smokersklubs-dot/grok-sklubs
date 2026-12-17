@@ -20,4 +20,4 @@
 .relay-guard-keys li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; min-width: 0; }
 .relay-guard-keys code { font-family: var(--mono); font-size: 12.5px; padding: 1px 6px; border-radius: var(--r-sm, 6px); background: var(--surface-2); }
 .relay-guard-timeout { max-width: 140px; }
-.relay-guard-floor { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.relay-guard-floor { margin: 6px 0 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }

@@ -42,13 +42,13 @@ test("every preset and effect is accepted by the editor's checker", () => {
   assert.ok(validStory({ ...film, scenes: [shot({}), ...stylizedTransitions.map(transition => shot({ transition }))] }));
 });
 
-test("the Graphismes panel has a name for every template, input, family, place and effect in all seven languages", () => {
+test("the Graphismes panel has a name for every template, input, family, place and effect in all ten languages", () => {
   const keys = [
     ...catalogue.map(p => "studio.gfx.preset." + p.id), ...catalogue.flatMap(p => Object.keys(p.inputs).map(k => "studio.gfx.input." + k)),
     ...presetCategories.map(c => "studio.gfx.category." + c), ...gridPlaces.map(p => "studio.gfx.place." + p),
     ...studioEffectIds.map(id => "studio.gfx.effect." + id), ...stylizedTransitions.map(id => "studio.preset.transition." + id),
   ];
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const text = readFileSync(new URL(`../src/i18n/${lang}.ts`, import.meta.url), "utf8");
     for (const key of new Set(keys)) assert.ok(text.includes(`"${key}":`), lang + " " + key);
   }

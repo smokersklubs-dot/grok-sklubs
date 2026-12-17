@@ -109,7 +109,7 @@ test("every new text exists in the seven dictionaries", () => {
   const files = ["AppsView", "AppPage", "KnowledgeView", "KnowledgeSource"].map((f) => read(`../src/components/${f}.tsx`)).join("\n");
   const keys = [...new Set([...files.matchAll(/"((?:apps|knowledge)\.[a-zA-Z.]+)"/g)].map((m) => m[1]))].filter((k) => !k.endsWith("."));
   const plurals = ["apps.optionsLead", "knowledge.messages", "knowledge.count.memory", "knowledge.count.archives", "knowledge.count.files", "knowledge.count.docs", "knowledge.count.team"];
-  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) {
+  for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) {
     const dict = read(`../src/i18n/${lang}.ts`);
     for (const k of keys.filter((x) => !plurals.includes(x))) assert.match(dict, new RegExp(`"${k.replace(/\./g, "\\.")}": "`), `${lang} ${k}`);
     for (const p of plurals) assert.match(dict, new RegExp(`"${p.replace(/\./g, "\\.")}_other": "`), `${lang} ${p}`);

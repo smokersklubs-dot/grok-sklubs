@@ -6,6 +6,7 @@ import { SHARE_DAYS } from "./convshare.js";
 import { parseTeamMd, TeamMdError } from "./teammd.js";
 import { commitTeamMd, exportTeamMd, previewTeamMd } from "./teammdimport.js";
 import { tr } from "./i18n.js";
+import { textDir } from "./clientshared/locales.js";
 
 /**
  * Partager un bot par lien (« Share a bot or a department », OpenMausBot/Rakazo — idées seulement, notre code) :
@@ -101,7 +102,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 /** The public page: the bot's card and, for a signed-in visitor, the import button (a plain form, no script). */
 export function sharedBotPage(b: SharedBot | null, token: string, signedIn: boolean, fallbackLocale = "en"): string {
   const loc = b?.locale ?? fallbackLocale;
-  const head = (title: string) => `<!doctype html><html lang="${esc(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>
+  const head = (title: string) => `<!doctype html><html lang="${esc(loc)}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>
 :root{color-scheme:light dark;--bg:#f5f6f7;--card:#fff;--text:#1e2024;--muted:#5a5f67;--border:#e0e3e7;--accent:#6d28d9}
 @media (prefers-color-scheme:dark){:root{--bg:#131416;--card:#1a1c1f;--text:#eceef1;--muted:#a7adb5;--border:#2c2f33;--accent:#a78bfa}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}

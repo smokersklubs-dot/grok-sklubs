@@ -2,7 +2,7 @@
 .orc { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); }
 .orc > * { max-width: 100%; margin: 0; }
 .orc .btn { min-height: 40px; }
-.orc-signin { white-space: normal; text-align: left; }
+.orc-signin { white-space: normal; text-align: start; }
 .orc-ok { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ok); }
 .orc-facts { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .orc-bad { color: var(--danger); }

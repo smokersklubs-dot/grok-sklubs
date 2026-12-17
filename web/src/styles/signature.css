@@ -39,7 +39,7 @@
 /* Conversation: my messages in an ink bubble; the bots' replies without a bubble, read like a page, a thin rule on
    the left. */
 :root .is-mine .bubble { background: var(--ink); color: var(--ink-fg); }
-:root .is-theirs .bubble { padding: 2px 0 2px 14px; border-radius: 0; background: none; box-shadow: inset 2px 0 0 var(--border-strong); font-size: var(--fs-bot); line-height: var(--lh-bot); }
+:root .is-theirs .bubble { padding-block: 2px; padding-inline: 14px 0; border-radius: 0; background: none; box-shadow: inset 2px 0 0 var(--border-strong); font-size: var(--fs-bot); line-height: var(--lh-bot); }
 
 /* The composer: a floating card, outlined in ink, a blue ring when typing. */
 :root .composer { border-color: transparent; border-radius: var(--r-xl); box-shadow: var(--e-2), 0 0 0 1.5px var(--ink); transition: box-shadow var(--dur-base) var(--ease-out); }

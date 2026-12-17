@@ -8,13 +8,13 @@
 .react-artifact-actions .btn, .react-artifact-files .btn, .react-artifact-conflict .btn { min-height: 44px; }
 .react-artifact-status { flex: 1 1 180px; font-size: 13px; color: var(--text-2); }
 .react-artifact-files { display: flex; flex-wrap: wrap; gap: 6px; }
-.react-artifact-files .btn { font-family: var(--mono); overflow-wrap: anywhere; text-align: left; }
+.react-artifact-files .btn { font-family: var(--mono); overflow-wrap: anywhere; text-align: start; }
 .react-artifact-label { font-size: 13px; color: var(--text); }
 .react-artifact-source { flex: 1; min-height: 260px; width: 100%; resize: vertical; white-space: pre; overflow: auto; tab-size: 2; font: 13px/1.65 var(--mono); }
 .react-artifact-source[readonly] { opacity: 1; }
 .react-artifact-conflict { padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); }
 .react-artifact-conflict p { margin: 0 0 8px; font-size: 13px; }
-.react-artifact-diagnostics { margin: 0; padding-left: 22px; overflow-wrap: anywhere; font-size: 13px; }
+.react-artifact-diagnostics { margin: 0; padding-inline-start: 22px; overflow-wrap: anywhere; font-size: 13px; }
 .react-artifact-note { margin: 0; font-size: 13px; color: var(--text-2); }
 @media (max-width: 520px) {
   .react-artifact-editor { padding: 10px; }
@@ -28,8 +28,8 @@
 .react-artifact-files { padding:var(--sp-3); background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-md); }
 .react-artifact-files .btn { max-inline-size:100%; white-space:normal; text-align:start; }
 .react-artifact-tabs [aria-selected="true"], .react-artifact-files [aria-pressed="true"] { background:var(--accent-soft); color:var(--text); border-color:var(--focus); }
-.react-artifact-source { min-inline-size:0; border-radius:var(--r-md); background:var(--surface); direction:ltr; text-align:left; font-variant-ligatures:none; }
-.react-artifact-diagnostics { padding-inline-start:22px; padding-left:unset; }
+.react-artifact-source { min-inline-size:0; border-radius:var(--r-md); background:var(--surface); direction:ltr; text-align:start; font-variant-ligatures:none; }
+.react-artifact-diagnostics { padding-inline-start:22px; }
 .dev-project-tools { min-inline-size:0; border:1px solid var(--border); background:var(--surface); border-radius:var(--r-lg); padding:var(--sp-3); }
 .dev-project-tools summary { cursor:pointer; font-weight:650; min-height:44px; align-content:center; }
 .dev-project-tools fieldset { display:grid; gap:var(--sp-3); min-inline-size:0; border:1px solid var(--border); border-radius:var(--r-md); padding:var(--sp-3); margin-block:var(--sp-3); }
