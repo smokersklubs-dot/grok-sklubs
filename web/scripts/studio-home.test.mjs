@@ -62,9 +62,12 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
 
 test("home without any edit, on a phone: a clear empty state, nothing wider than the screen, 44 px targets", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t, "home=empty", playwright.devices["iPhone 13"]);
-  await page.locator(".studio-home-note").waitFor();
-  assert.match(await page.locator(".studio-home-note").innerText(), /Aucun montage pour l'instant/);
+  await page.locator(".studio-home-empty").waitFor();
+  assert.match(await page.locator(".studio-home-empty").innerText(), /Aucun montage pour l'instant/);
   await page.waitForTimeout(500);
+  // The pictures are there: the empty state's and one per « Commencer » card, each loaded (not a broken image).
+  const pictures = await page.locator(".studio-home-empty img, .studio-home-art").evaluateAll(imgs => imgs.map(i => i.complete && i.naturalWidth > 0));
+  assert.deepEqual(pictures, [true, true, true, true, true, true]);
   const report = await page.evaluate(() => ({
     over: document.documentElement.scrollWidth - innerWidth,
     small: [...document.querySelectorAll(".studio-home button, .studio-home-search")]
