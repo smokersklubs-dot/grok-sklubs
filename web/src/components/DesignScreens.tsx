@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { FONTS, type GraphicDoc, type Layer } from "../lib/creative-graphics/document";
 import { TEMPLATES, templateDoc, type Template } from "../lib/creative-graphics/templates";
-import { thumbUrl, type BrandKit } from "../lib/creative-graphics/designapi";
+import { aiModelLabel, thumbUrl, type AiStatus, type BrandKit } from "../lib/creative-graphics/designapi";
 import type { DesignInfo } from "../lib/creative-graphics/useDesignSync";
 
 // The other screens of the Design Studio: library, new design (formats and templates), brand kit, download.
@@ -172,6 +172,41 @@ export function DesignExport({ pages, current, hasAnim, busy, onExport }: { page
       )}
       {video && !hasAnim && <p className="ds-hint" role="status">{t("cvx.noAnimation")}</p>}
       <button className="btn btn-accent" disabled={busy || (video && !hasAnim)} onClick={() => onExport(kind, video || json ? "page" : scope)}>{busy ? t("cvx.exporting") : t("cvx.downloadNow")}</button>
+    </section>
+  );
+}
+
+/** Generate a picture with the server's picture service (Nano Banana 3 when configured): prompt, companion the cost is booked under, price confirmation. */
+export function DesignGenerate({ status, bots, onGenerate, onBack }: {
+  status: AiStatus | null; bots: { id: string; name: string }[]; onBack: () => void;
+  onGenerate: (prompt: string, botId: string, acceptUsd: number) => Promise<void>;
+}) {
+  const t = useT();
+  const [prompt, setPrompt] = useState(""), [botId, setBotId] = useState(bots[0]?.id ?? ""), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false);
+  const priced = !!status && status.cost.known && status.cost.usd > 0;
+  const ready = !!status?.configured && bots.length > 0 && prompt.trim().length > 0;
+  return (
+    <section className="ds-screen" data-testid="design-generate" aria-label={t("cvx.ai.title")}>
+      <div className="ds-screen-head"><h2>{t("cvx.ai.title")}</h2><button className="btn" onClick={onBack}>{t("cvx.ai.back")}</button></div>
+      {!status?.configured ? <p className="ds-hint" data-testid="ai-unavailable">{t("cvx.ai.unavailable")}</p> : <>
+        <p className="ds-hint">{t("cvx.ai.model", { model: aiModelLabel(status.model) })}</p>
+        <label className="ds-field">{t("cvx.ai.prompt")}
+          <textarea rows={4} maxLength={1500} value={prompt} disabled={busy} onChange={(e) => { setPrompt(e.target.value); setConfirm(false); }} placeholder={t("cvx.ai.promptHint")} />
+        </label>
+        {bots.length === 0 ? <p className="ds-hint">{t("cvx.ai.noBot")}</p> : (
+          <label className="ds-field">{t("cvx.ai.bot")}
+            <select value={botId} disabled={busy} onChange={(e) => setBotId(e.target.value)}>{bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+          </label>
+        )}
+        <p className="ds-hint">{priced ? t("cvx.ai.price", { usd: status.cost.usd }) : status.cost.free ? t("cvx.ai.free") : t("cvx.ai.priceUnknown")}</p>
+        <div className="ds-screen-actions">
+          <button className="btn btn-accent" disabled={!ready || busy} onClick={async () => {
+            if (priced && !confirm) { setConfirm(true); return; }
+            setBusy(true);
+            try { await onGenerate(prompt.trim(), botId, status.cost.usd); } finally { setBusy(false); setConfirm(false); }
+          }}>{busy ? t("cvx.ai.generating") : confirm ? t("cvx.ai.confirm", { usd: status.cost.usd }) : t("cvx.ai.generate")}</button>
+        </div>
+      </>}
     </section>
   );
 }
