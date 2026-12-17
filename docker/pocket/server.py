@@ -67,6 +67,7 @@ CATALOG = [
     {"id": "lola", "name": "Lola", "language": "es", "gender": "female"},
     {"id": "juergen", "name": "Juergen", "language": "de", "gender": "male"},
     {"id": "rafael", "name": "Rafael", "language": "pt", "gender": "male"},
+    {"id": "daan", "name": "Daan", "language": "nl", "gender": "male"},
     {"id": "alba", "name": "Alba", "language": "en", "gender": "female"},
     {"id": "anna", "name": "Anna", "language": "en", "gender": "female"},
     {"id": "azelma", "name": "Azelma", "language": "en", "gender": "female"},
@@ -90,7 +91,7 @@ CATALOG = [
     {"id": "vera", "name": "Vera", "language": "en", "gender": "female"},
 ]
 LANG_OF_VOICE = {v["id"]: v["language"] for v in CATALOG}
-LANG_NAMES = {"fr": "french", "en": "english", "de": "german", "es": "spanish", "it": "italian", "pt": "portuguese"}
+LANG_NAMES = {"fr": "french", "en": "english", "de": "german", "es": "spanish", "it": "italian", "pt": "portuguese", "nl": "dutch"}
 
 
 def _serve_for(language: str) -> int:
@@ -101,8 +102,9 @@ def _serve_for(language: str) -> int:
         cur = _procs.get(language)
         if cur and cur["proc"].poll() is None:
             return cur["port"]
-        # deterministic per-language port (no process-randomized hash)
-        port = BASE_PORT + (sum(language.encode()) % 200)
+        # Deterministic per-language port from the LANG_NAMES order (stable as long as that
+        # order is not reshuffled): the old sum(language) % 200 collided for fr and es (both 216).
+        port = BASE_PORT + list(LANG_NAMES).index(language)
         env = dict(os.environ)
         if HF_TOKEN:
             env["HF_TOKEN"] = HF_TOKEN
