@@ -14,6 +14,8 @@ import { setTelegramTokenSource } from "./social-net-chat.js";
 import { setLocalMediaLoader } from "./social-http.js";
 import { createPublisher, startSocialPublisher } from "./social-publisher.js";
 import { createSocialStore, SocialError, type PostInput } from "./social-store.js";
+import { createSocialFeeds } from "./social-feeds.js";
+import { guardedFetch } from "./net.js";
 import { bots } from "./store.js";
 
 export const social = createSocialStore(db);
@@ -115,7 +117,35 @@ export function importSm01Drafts(ownerId: string): number {
   return n;
 }
 
-export function startSocial() { if (socialRemoteEnabled()) startSocialPublisher(publisher); }
+/** SO15: RSS / Atom feeds read through the guarded fetch (public addresses only, no redirect to a private one), 1 MB at most. */
+async function readFeed(url: string): Promise<{ status: number; text: string }> {
+  const r = await guardedFetch(url, { headers: { accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8" }, signal: AbortSignal.timeout(15_000) });
+  const reader = r.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 1_000_000) { await reader.cancel(); return { status: r.status, text: "x".repeat(1_000_001) }; }
+    chunks.push(value);
+  }
+  return { status: r.status, text: Buffer.concat(chunks).toString("utf8") };
+}
+export const socialFeeds = createSocialFeeds(db, {
+  fetch: readFeed,
+  draft: (ownerId, input) => createSocialDraft(ownerId, input, "rss"),
+  accountIds: (ownerId) => social.accounts.list(ownerId).map((a) => a.id),
+});
+let feedTimer: ReturnType<typeof setInterval> | null = null;
+/** Feeds only make drafts, so they run in local mode too; checked every 5 minutes, each feed every 30. */
+function startSocialFeeds() {
+  if (feedTimer) return;
+  feedTimer = setInterval(() => { void socialFeeds.tick(); }, 5 * 60_000);
+  feedTimer.unref?.();
+}
+
+export function startSocial() { startSocialFeeds(); if (socialRemoteEnabled()) startSocialPublisher(publisher); }
 
 /** Owner-scoped local preview. Bound reads to the actual verified file size and never expose the public token. */
 export function privateSocialMedia(ownerId:string,id:string):{bytes:Buffer;type:string}|null {

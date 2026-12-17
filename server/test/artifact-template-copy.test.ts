@@ -57,6 +57,7 @@ test("ART-14: one's own app reused as a template is a private copy of the code, 
 
   const copy = ok(await call(owner.cookie, `${P}/duplicate`, "POST", { botId: second.id })).json;
   assert.equal(copy.botId, second.id, "into the agent chosen in the dialog");
+  assert.equal(copy.title, "Devis packaging (fictif) (copie)", "the copy is named in the owner's language (fr)");
   assert.notEqual(copy.token, src.token);
   const C = `/pages/${copy.token}`;
   assert.equal(ok(await call(owner.cookie, `${C}/export`)).text.replace(/<script data-sklubot-standalone>[\s\S]*?<\/script>/, ""), APP, "the code, unchanged");
@@ -70,6 +71,10 @@ test("ART-14: one's own app reused as a template is a private copy of the code, 
     assert.equal(q.get<{ n: number }>(`SELECT count(*) n FROM ${table} WHERE page=?`, copy.token)!.n, 0, table);
   // The source keeps everything.
   assert.equal(ok(await call(owner.cookie, `${P}/records/personal/quotes`)).json.total, 1);
+
+  // An English account keeps « (copy) ».
+  q.run("UPDATE users SET locale='en' WHERE id=?", owner.user.id);
+  assert.equal(ok(await call(owner.cookie, `${P}/duplicate`, "POST", { botId: second.id })).json.title, "Devis packaging (fictif) (copy)");
 
   // Not someone else's app, not into someone else's agent.
   assert.equal((await call(stranger.cookie, `${P}/duplicate`, "POST", { botId: stranger.bot.id })).status, 404);

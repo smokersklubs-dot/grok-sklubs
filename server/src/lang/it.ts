@@ -31,6 +31,7 @@ export const it: Record<string, string> = {
   "Commenting is disabled.": "I commenti sono disattivati.",
   "Write 1 to 2000 characters.": "Scrivi da 1 a 2000 caratteri.",
   "Too many copies. Wait a minute.": "Troppe copie. Attendi un minuto.",
+  "(copy)": "(copia)",
   "Invalid React project.": "Progetto React non valido.",
   "Only invited editors can propose changes.": "Solo gli editor invitati possono proporre modifiche.",
   "Provide changed source up to 512 KiB.": "Inserisci il codice sorgente modificato, fino a 512 KiB.",
@@ -3260,4 +3261,9 @@ export const it: Record<string, string> = {
   "Meeting actions put on the work board: {n}; the bots' ones are launched.": "Azioni della riunione messe sulla bacheca di lavoro: {n}; quelle dei bot sono avviate.",
   "Meeting actions put on the work board: {n}.": "Azioni della riunione messe sulla bacheca di lavoro: {n}.",
   "Meeting actions to approve: {n}": "Azioni della riunione da approvare: {n}",
+  "Type your account's e-mail address to confirm.": "Scrivi l'indirizzo e-mail del tuo account per confermare.",
+  "Choose who to block.": "Scegli chi bloccare.",
+  "You cannot block yourself.": "Non puoi bloccare te stesso.",
+  "You blocked too many people.": "Hai bloccato troppe persone.",
+  "That person is not blocked.": "Questa persona non è bloccata.",
 };

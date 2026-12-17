@@ -9,7 +9,7 @@ import { findSecrets } from "../../../server/src/shared-secrets";
 import { randomKey } from "../../../mobile/shared/sendKey";
 import { copyText, downloadText, pickTextFile, showNotification, type PickedFile } from "../lib/artifactSystem";
 import { fileSize } from "../lib/format";
-import { deviceStore, enqueue, flush, localId, pending as queued, queuedAnswer, recall, remember, type Op } from "../lib/artifactOffline";
+import { createBody, deviceStore, enqueue, flush, localId, pending as queued, queuedAnswer, recall, remember, type Op } from "../lib/artifactOffline";
 
 interface FrameProps {
   token:string; src:string; title:string; enabled?:boolean; guest?:boolean;
@@ -187,13 +187,12 @@ function FrameSession({src,token,title,guest,botId,thread,className="artifact-ca
         // ART-10: one structured entry or a page of them (server artifactdata.ts), after the person's approval.
         const url=recordsPath(token,target.version,call);
         const method=call.op==="list"||call.op==="get"?"GET":call.op==="create"?"POST":call.op==="update"?"PUT":"DELETE";
-        const body=call.op==="create"?{id:call.recordId,value:call.value}:call.op==="update"?{value:call.value,revision:call.revision}:undefined;
+        const body=call.op==="create"?createBody(call.recordId,call.value):call.op==="update"?{value:call.value,revision:call.revision}:undefined;
         let result:unknown;
         try { result=await api<unknown>(method,url,body,controller.signal,account); }
         catch(e){
           if(controller.signal.aborted)return;
-          const local=call.op==="create"&&!call.recordId?{...body as object,id:localId()}:body;
-          if(e instanceof ApiError&&e.status===0&&offline(p,url,method,local))return;
+          if(e instanceof ApiError&&e.status===0&&offline(p,url,method,body))return;
           throw e;
         }
         if(controller.signal.aborted)return;

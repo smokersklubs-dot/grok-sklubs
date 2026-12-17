@@ -16,6 +16,7 @@ import { useNative } from "./NativeApps";
 import { VaultSection } from "./VaultSection"; import { SecretMaskingSection } from "./SecretMasking";
 import { DevicesSection } from "./MyComputer";
 import { NotificationsSection } from "./NotificationsSection";
+import { DeleteAccount } from "./DeleteAccount"; // store rules: password or e-mail (docs/STORES.md)
 import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
@@ -1158,40 +1159,6 @@ function PasswordForm() {
         <button type="submit" className="btn btn-primary btn-small" disabled={!ready || busy}>{t(busy ? "common.saving" : "account.changePassword")}</button>
       </div>
     </form>
-  );
-}
-
-function DeleteAccount() {
-  const t = useT();
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const uid = useId();
-
-  const remove = async () => {
-    setError(null);
-    try {
-      await api("DELETE", "/account", { password });
-      window.location.reload();
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? t("account.wrongPassword") : errText(err));
-    }
-  };
-
-  return (
-    <div className="danger-box">
-      <div>
-        <p className="action-title">{t("account.delete")}</p>
-        <p className="muted small">{t("account.deleteHint")}</p>
-      </div>
-      <div className="field">
-        <label className="field-label" htmlFor={`${uid}p`}>{t("account.deletePassword")}</label>
-        <div className="row-gap">
-          <input id={`${uid}p`} className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-          <ConfirmButton className="btn btn-small btn-danger" label={t("account.delete")} confirmLabel={t("account.deleteConfirm")} busyLabel={t("common.deleting")} disabled={!password} onConfirm={remove} />
-        </div>
-      </div>
-      <ErrorNote>{error}</ErrorNote>
-    </div>
   );
 }
 

@@ -17,15 +17,16 @@ import { SocialCalendar } from "./social/SocialCalendar";
 import { SocialCampaigns } from "./social/SocialCampaigns";
 import { SocialComposer } from "./social/SocialComposer";
 import { SocialDashboard } from "./social/SocialDashboard";
+import { SocialFeeds } from "./social/SocialFeeds";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
 import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
 import "./social/social.css";
 
-const TABS = ["dashboard", "calendar", "approvals", "queue", "campaigns", "accounts", "analytics"] as const;
+const TABS = ["dashboard", "calendar", "approvals", "queue", "campaigns", "feeds", "accounts", "analytics"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_ICON = { dashboard: "home", calendar: "calendar", approvals: "hand", queue: "send", campaigns: "target", accounts: "plug", analytics: "chart" } as const;
+const TAB_ICON = { dashboard: "home", calendar: "calendar", approvals: "hand", queue: "send", campaigns: "target", feeds: "refresh", accounts: "plug", analytics: "chart" } as const;
 
 export function SocialStudio() {
   const owner=useStore(s=>s.user?.id);
@@ -107,6 +108,7 @@ function AccountSocialStudio() {
             {tab === "approvals" && <SocialApprovals posts={posts} overview={overview} onChanged={changed} onOpen={openPost} />}
             {tab === "queue" && <SocialQueue posts={posts} onChanged={changed} onOpen={openPost} remoteEnabled={overview.remoteEnabled} />}
             {tab === "campaigns" && <SocialCampaigns campaigns={campaigns} posts={posts} onChanged={changed} onOpen={openPost} />}
+            {tab === "feeds" && <SocialFeeds overview={overview} onChanged={changed} />}
             {tab === "accounts" && <SocialAccounts overview={overview} onChanged={changed} />}
             {tab === "analytics" && <SocialAnalytics posts={posts} overview={overview} />}
           </>

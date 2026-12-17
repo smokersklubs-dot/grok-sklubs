@@ -80,7 +80,7 @@ const TILES: { id: string; icon: IconName; title: Key; text: Key; span?: string 
   { id: "routine", icon: "clock", title: "ln.pw.routine.t", text: "ln.pw.routine" },
 ];
 
-export function LandingPowers({ team }: { team: DeskBot[] }) {
+export function LandingPowers({ team, personal }: { team: DeskBot[]; personal: boolean }) {
   const t = useT();
   const at = (i: number) => team[i % team.length];
   const scene = (id: string) => {
@@ -102,7 +102,7 @@ export function LandingPowers({ team }: { team: DeskBot[] }) {
             <article key={x.id} className={`lpw-tile ln-reveal is-${x.id} ${x.span ?? ""}`} style={{ "--d": i % 3 } as React.CSSProperties}>
               <div className="lpw-art ui-light">{scene(x.id)}</div>
               <div className="lpw-copy">
-                <h3><span className="lpw-icon" aria-hidden="true"><Icon name={x.icon} size={15} /></span>{t(x.title)}</h3>
+                <h3><span className="lpw-icon" aria-hidden="true"><Icon name={x.icon} size={15} /></span>{t(x.id === "pc" && !personal ? "agents.computer" : x.title)}</h3>
                 <p>{t(x.text)}</p>
               </div>
             </article>

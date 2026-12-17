@@ -4,6 +4,7 @@ import { config } from "./config.js";
 import { audit, bots, pages, randomToken, type PageRecord, type UserRecord } from "./store.js";
 import { jsonTooDeep, RateWindow, readBodyWithinLimit } from "./hardening.js";
 import { fail } from "./routeinput.js";
+import { tr } from "./i18n.js";
 import { countExportSecretMatches } from "./shared-secrets.js";
 import { pageVersions } from "./pagefiles.js";
 import { publishPage, pathOf } from "./agent/pagetools.js";
@@ -207,7 +208,7 @@ async function duplicate(c: Context) {
   const path = pathOf(bot.id, name, true);
   if (pages.forPath(bot.id, path, config.publicUrl)) return stale();
   // Only the already-served source and local assets. No state, comments, roles, links or history.
-  const result = publishPage({ name, title: page.title + " (copy)", html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
+  const result = publishPage({ name, title: `${page.title} ${tr(user.locale, "(copy)")}`, html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
   if (result.isError) return fail(413, result.content);
   const copy = pages.forPath(bot.id, path, config.publicUrl) ?? missing();
   return c.json({ token: copy.token, botId: copy.botId, title: copy.title });

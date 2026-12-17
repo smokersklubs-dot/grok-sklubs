@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** Textos em português do Brasil (você informal, como o tu do francês). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const pt: Partial<Record<Key, string>> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "Seu endereço de e-mail, para confirmar",
+  "block.section": "Pessoas",
+  "block.list": "Pessoas bloqueadas",
+  "block.listHint": "As mensagens delas nos chats compartilhados não aparecem mais para você. Elas não são avisadas.",
+  "block.none": "Você não bloqueou ninguém.",
+  "block.action": "Bloquear",
+  "block.actionFor": "Bloquear {name}",
+  "block.confirmTitle": "Bloquear {name}?",
+  "block.confirmBody": "Você não verá mais as mensagens dessa pessoa nos chats compartilhados. Dá para desbloquear em Ajustes → Pessoas bloqueadas.",
+  "block.unblock": "Desbloquear",
+  "block.unblockFor": "Desbloquear {name}",
+  "block.someone": "Uma pessoa",
   "artifact.personal": "Meus dados",
   "artifact.shared": "Dados compartilhados",
   "artifact.json": "Dados JSON · 64 KiB · sem segredos",

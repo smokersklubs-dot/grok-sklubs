@@ -14,6 +14,7 @@
  * fallback under prefers-reduced-motion; nothing heavy (no library, the video loads on click).
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { isFreeOffer, planComputer, type FreeComputerMode } from "../../../server/src/clientshared/publicPlans";
 import { api } from "../api";
 import { euros, tn, useLocale, useT, type Key } from "../i18n";
 import { forceDarkTheme, useStore } from "../store";
@@ -39,7 +40,7 @@ export { BrandMark } from "./PublicChrome";
 export interface LandingTemplate { id: string; title: string; description: string; icon: string; category: string; bots: { name: string; role: string; look: TeamFileLook }[] }
 export interface LandingData {
   templates: LandingTemplate[];
-  hosted: { plans: HostedPlan[]; credits?: { packs: { id: string; amountEur: number }[]; payments: boolean; forSale?: boolean }; trialDays: number; freeComputers: "pool" | "personal" | "none"; links: { pricing: string; terms: string; legal: string; privacy: string } } | null;
+  hosted: { plans: HostedPlan[]; credits?: { packs: { id: string; amountEur: number }[]; payments: boolean; forSale?: boolean }; trialDays: number; freeComputers: FreeComputerMode; links: { pricing: string; terms: string; legal: string; privacy: string } } | null;
   verification: boolean;
   turnstile: boolean;
 }
@@ -100,14 +101,15 @@ function RiseWords({ text, from = 0 }: { text: string; from?: number }) {
   return <>{text.split(/(\s+)/).map((w, i) => (/^\s+$/.test(w) ? w : <span key={i} className="ln-word" style={{ "--w": from + i / 2 } as React.CSSProperties}>{w}</span>))}</>;
 }
 
-function PlanCard({ p, loc, onPick, index }: { p: HostedPlan; loc: string; onPick: () => void; index: number }) {
+function PlanCard({ p, freeComputers, loc, onPick, index }: { p: HostedPlan; freeComputers: FreeComputerMode; loc: string; onPick: () => void; index: number }) {
   const t = useT();
   const fr = loc === "fr";
-  const free = p.priceEur === 0;
+  const free = isFreeOffer(p);
+  const pc = planComputer(p, freeComputers);
   const lines: string[] = [
     p.kind === "byok" ? t("lp.price.ownKeys") : p.aiBudgetEur > 0 ? t("lp.price.budget", { n: p.aiBudgetEur }) : t("ln.plan.freeModel"),
     p.maxBots === null ? t("ln.plan.botsAny") : tn("lp.price.bots", p.maxBots),
-    tn("ln.plan.pcAt", p.maxAwakeComputers ?? 1),
+    pc === "none" ? t("lp.price.pcNone") : pc === "pool" ? t("lp.price.pcPool") : tn("ln.plan.pcAt", pc),
     ...(p.maxRoutines !== null ? [t("lp.price.routines", { n: p.maxRoutines })] : []),
     ...(p.storageGb !== null ? [t("lp.price.storage", { n: p.storageGb })] : []),
     ...(p.sharedAgents ? [t("lp.price.shared")] : []),
@@ -162,6 +164,10 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   useSpotlight();
 
   const plans = [...(data?.hosted?.plans ?? [])].sort((a, b) => a.priceEur - b.priceEur || a.position - b.position);
+  const freeComputers = data?.hosted?.freeComputers ?? "none";
+  const freePlan = plans.find(isFreeOffer);
+  const canStartFree = !!freePlan || data?.hosted === null;
+  const personal = data?.hosted === null || (plans.length > 0 && plans.every((p) => planComputer(p, freeComputers) === 1));
   // The characters: the first bot of each real template (the server's gallery), else the built-in four.
   const team: DeskBot[] = useMemo(() => {
     const real = (data?.templates ?? []).filter((tp) => tp.bots[0]).map((tp) => ({ name: tp.bots[0].name, job: tp.title, look: tp.bots[0].look }));
@@ -178,11 +184,13 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const links = data?.hosted?.links ?? ({ privacy: loc === "fr" ? "/confidentialite" : "/privacy" } as Partial<NonNullable<LandingData["hosted"]>["links"]>);
   const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
   const nav: [string, Key][] = [["what", "ln.nav.what"], ["free", "ln.nav.free"], ["safety", "ln.nav.safety"], ["download", "ln.nav.download"], ...(plans.length ? [["plans", "ln.nav.plans"] as [string, Key]] : []), ["faq", "ln.nav.faq"]];
-  const navLinks = nav.map(([id, key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>);
+  const navLinks = nav.filter(([id]) => id !== "free" || canStartFree).map(([id, key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>);
   const online = () => onAuth("login");
   const heroFile = desktopApp() ? null : pickFile(downloads ?? null, os);
   const heroLabel = os ? DL_LABEL[os] : undefined;
-  const signup = () => onAuth("signup");
+  // A "free" CTA must not silently forward to a different, operator-selected default.
+  const signup = () => onAuth("signup", { plan: freePlan?.id });
+  const signupLabel = t(canStartFree ? "lp.signUpFree" : "lp.signUp");
   const arrowCta = (label: string) => <button type="button" className="pub-btn is-primary is-lg" onClick={signup}><span>{label}</span><span className="pub-btn-arrow" aria-hidden="true">→</span></button>;
 
   return (
@@ -195,7 +203,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
         cta={<button type="button" className="pub-btn is-primary is-sm" onClick={signup}>{t("ln.cta.start")}</button>}
         drawerActions={<>
           <button type="button" className="pub-btn is-ghost is-block" onClick={() => onAuth("login")}>{t("lp.signIn")}</button>
-          <button type="button" className="pub-btn is-primary is-block" onClick={signup}>{t("lp.signUpFree")}</button>
+          <button type="button" className="pub-btn is-primary is-block" onClick={signup}>{signupLabel}</button>
         </>}
       />
 
@@ -209,17 +217,17 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           <div className="ln-hero-copy">
             <p className="pub-badge ln-up"><span className="pub-badge-new">{t("ln.badge.new")}</span>{t("ln.badge")}</p>
             <h1 id="ln-h1" className="ln-h1"><RiseWords text={t("ln.h1")} /> <em><RiseWords text={t("ln.h1em")} from={4} /></em></h1>
-            <p className="ln-sub ln-up" style={{ "--d": 5 } as React.CSSProperties}>{t("ln.lead")}</p>
+            <p className="ln-sub ln-up" style={{ "--d": 5 } as React.CSSProperties}>{t(personal ? "ln.lead" : "lp.faq.a1")}</p>
             <div className="ln-cta ln-up" style={{ "--d": 6 } as React.CSSProperties}>
-              {arrowCta(t("lp.signUpFree"))}
+              {arrowCta(signupLabel)}
               {heroFile && heroLabel
                 // The visitor's own system, straight from this server's list (« Télécharger pour Windows »); else the section.
                 ? <a className="pub-btn is-ghost is-lg" href={heroFile.url} download={heroFile.name} title={t("lp.dl.meta", { v: heroFile.version, mb: mbOf(heroFile.size) })}><Icon name="download" size={17} />{t(heroLabel)}</a>
                 : <a className="pub-btn is-ghost is-lg" href="#download" onClick={(e) => { e.preventDefault(); go("download"); }}><Icon name="download" size={17} />{t("ln.cta.download")}</a>}
             </div>
-            <ul className="ln-trust ln-up" style={{ "--d": 7 } as React.CSSProperties}>
+            {canStartFree && <ul className="ln-trust ln-up" style={{ "--d": 7 } as React.CSSProperties}>
               {(["ln.trust.free", "ln.trust.card", "ln.trust.model"] as Key[]).map((k) => <li key={k}><Icon name="check" size={14} />{t(k)}</li>)}
-            </ul>
+            </ul>}
             <p className="ln-hero-note ln-up" style={{ "--d": 8 } as React.CSSProperties}>{t("lp.hero.haveAccount")} <button type="button" className="pub-link-btn is-inline" onClick={() => onAuth("login")}>{t("lp.signIn")}</button></p>
           </div>
           </div>
@@ -234,20 +242,20 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           </div>
         </div>
 
-        <LandingPowers team={team} />
-        <LandingSignature templates={data?.templates ?? []} onStart={signup} />
+        <LandingPowers team={team} personal={personal} />
+        <LandingSignature canStartFree={canStartFree} templates={data?.templates ?? []} onStart={signup} />
 
-        <Marquee />
+        <Marquee personal={personal} />
 
         <LandingLive />
 
         <section className="ln-section is-facts" aria-label={t("ln.facts.label")}>
-          <div className="pub-in"><Facts /></div>
+          <div className="pub-in"><Facts canStartFree={canStartFree} /></div>
         </section>
 
         <section id="what" className="ln-section" aria-labelledby="what-title">
           <div className="pub-in">
-            <SectionHead id="what-title" kicker={t("ln.what.kicker")} title={t("ln.what.title")} sub={t("ln.what.sub")} />
+            <SectionHead id="what-title" kicker={t("ln.what.kicker")} title={t("ln.what.title")} sub={t(personal ? "ln.what.sub" : "lp.what.sub")} />
             <div className="ln-bento">
               {SHOTS.map((s, i) => (
                 <article key={s.id} className={`ln-tile pub-glow ln-reveal ${s.span}`} style={{ "--d": i % 3 } as React.CSSProperties}>
@@ -266,14 +274,14 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
               {CAPS.map((c, i) => (
                 <li key={c.title} className="ln-cap ln-reveal" style={{ "--d": i % 3 } as React.CSSProperties}>
                   <span className="pub-icon" aria-hidden="true"><Icon name={c.icon} size={18} /></span>
-                  <div><h4>{t(c.title)}</h4><p>{t(c.text)}</p></div>
+                  <div><h4>{t(!personal && c.title === "ln.cap.pcT" ? "agents.computer" : c.title)}</h4><p>{t(c.text)}</p></div>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section id="free" className="ln-section is-free" aria-labelledby="free-title">
+        {canStartFree && <section id="free" className="ln-section is-free" aria-labelledby="free-title">
           <div className="pub-in">
             <SectionHead id="free-title" kicker={t("ln.free.kicker")} title={t("ln.free.title")} sub={t("ln.free.sub")} />
             <ol className="ln-free">
@@ -289,9 +297,9 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
               <Icon name="info" size={18} />
               <div><h3 id="ln-honest-title">{t("ln.free.limitsT")}</h3><p>{t("ln.free.limits")}</p></div>
             </aside>
-            <div className="ln-center ln-reveal">{arrowCta(t("lp.signUpFree"))}</div>
+            <div className="ln-center ln-reveal">{arrowCta(signupLabel)}</div>
           </div>
-        </section>
+        </section>}
 
         <section id="pepite" className="ln-section is-pepite" aria-labelledby="pep-title">
           <div className="pub-in ln-pep">
@@ -362,8 +370,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
         {plans.length > 0 && (
           <section id="plans" className="ln-section" aria-labelledby="plans-title">
             <div className="pub-in">
-              <SectionHead id="plans-title" kicker={t("ln.plans.kicker")} title={t("ln.plans.title")} sub={plans.every((p) => (p.maxAwakeComputers ?? 1) <= 1) ? t("ln.plans.sub") : undefined} />
-              <div className="ln-plans">{plans.map((p, i) => <PlanCard key={p.id} p={p} loc={loc} index={i} onPick={() => onAuth("signup", { plan: p.id })} />)}</div>
+              <SectionHead id="plans-title" kicker={t("ln.plans.kicker")} title={t("ln.plans.title")} sub={t(personal ? "ln.plans.sub" : "lp.price.sub")} />
+              <div className="ln-plans">{plans.map((p, i) => <PlanCard key={p.id} p={p} freeComputers={freeComputers} loc={loc} index={i} onPick={() => onAuth("signup", { plan: p.id })} />)}</div>
               {links.pricing && <p className="pub-small is-center"><a href={links.pricing}>{t("lp.price.all")}</a></p>}
             </div>
           </section>
@@ -373,10 +381,10 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           <div className="pub-in ln-faq-wrap">
             <SectionHead id="faq-title" kicker={t("ln.faq.kicker")} title={t("ln.faq.title")} center={false} />
             <div className="ln-faq ln-reveal">
-              {FAQ.map(([q, a]) => (
+              {FAQ.filter(([q]) => q !== "ln.faq.q2" || canStartFree).map(([q, a]) => (
                 <details key={q} className="ln-faq-item">
                   <summary><span>{t(q)}</span><span className="ln-faq-plus" aria-hidden="true"><Icon name="plus" size={16} /></span></summary>
-                  <p>{t(a)}</p>
+                  <p>{t(!personal && a === "ln.faq.a1" ? "lp.faq.a1" : !personal && a === "ln.faq.a4" ? "lp.f.pc" : a)}</p>
                 </details>
               ))}
             </div>
@@ -388,9 +396,9 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             <div className="ln-final-glow" aria-hidden="true" />
             <div className="ln-final-cast" aria-hidden="true">{team.slice(0, 5).map((b, i) => <Bot key={b.name} b={b} size={i === 2 ? 84 : 62} state="happy" />)}</div>
             <h2 id="ln-final-title" className="ln-final-h">{t("ln.final.title")}</h2>
-            <p className="ln-final-sub">{t("ln.final.sub")}</p>
+            {canStartFree && <p className="ln-final-sub">{t("ln.final.sub")}</p>}
             <div className="ln-cta is-center">
-              {arrowCta(t("lp.signUpFree"))}
+              {arrowCta(signupLabel)}
               <button type="button" className="pub-btn is-glass is-lg" onClick={online}><Icon name="globe" size={17} />{t("lp.dl.online")}</button>
             </div>
           </div>

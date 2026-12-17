@@ -397,27 +397,6 @@ test("Nostr: signed kind-1 note sent to relays; same time → same event id (ide
   assert.equal((seen[0][1] as { kind: number }).kind, 1);
 });
 
-test("Postiz adapter: API key header, upload-from-url, post type now with the channel's provider type", async () => {
-  const f = fake([
-    ["GET", /api\.postiz\.com\/public\/v1\/integrations$/, 200, [{ id: "int1", name: "SKLUBS", identifier: "linkedin", profile: "sklubs", disabled: false }, { id: "int2", identifier: "x", name: "off", disabled: true }]],
-    ["POST", /\/public\/v1\/upload-from-url$/, 200, { id: "up1", path: "https://uploads.postiz.com/a.jpg" }],
-    ["POST", /\/public\/v1\/posts$/, 200, [{ postId: "pz1", integration: "int1" }]],
-    ["DELETE", /\/public\/v1\/posts\/pz1$/, 200, {}],
-  ]);
-  const ids = await NETWORKS.postiz.identify(f.http, { apiKey: "KEY" }, {});
-  assert.equal(ids.length, 1, "disabled channels are left out");
-  assert.equal(f.sent[0].headers!.authorization, "KEY");
-  const a = acct("postiz", { apiKey: "KEY", baseUrl: "https://api.postiz.com/public/v1" }, { externalId: "int1", meta: { identifier: "linkedin" } });
-  const r = await NETWORKS.postiz.publish(f.http, a, post({ media: [img] }), "k");
-  assert.equal(r.externalId, "pz1");
-  const b = f.find("POST", /\/posts$/)!.json as any;
-  assert.equal(b.type, "now");
-  assert.equal(b.posts[0].integration.id, "int1");
-  assert.equal(b.posts[0].settings.__type, "linkedin");
-  assert.deepEqual(b.posts[0].value[0].image[0], { id: "up1", path: "https://uploads.postiz.com/a.jpg", alt: "Un chat" });
-  await NETWORKS.postiz.remove!(f.http, a, "pz1");
-});
-
 test("a 5xx on a write is ambiguous, a 4xx is a refusal, a 429 is retryable", async () => {
   const { AmbiguousError, ProviderError } = await import("../src/social-types.js");
   const a = acct("x", { accessToken: "t" });

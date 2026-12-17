@@ -76,6 +76,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
+import { confirmProbe } from "./quotaprobe.js";
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
@@ -685,7 +686,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // "Switch AI" under the first-reply notice: the first backup model, when there is one and money left for it.
         watchNextModel(botId, () => (overBudget(user.id) ? undefined : modelChain(bot).slice(1)[0]));
         // The subscription is at its usage limit (sublimit.ts): the turn goes straight to the backup model.
-        const limitedNow = subLimitFor(bot);
+        const limitedNow = subLimitFor(bot, runningJob.get(botId));
         try {
           outcome = limitedNow ? { failure: "", steps: [], limited: limitedNow } : await runEngineTurn(turn, prompt, trigger.kind === "user" ? trigger.attachments ?? [] : []);
         } catch (err) {
@@ -693,6 +694,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
           if (controller.signal.aborted || (err as Error)?.name === "ComputersBusyError") throw err;
           thrown = err;
         } finally { if (timer) clearTimeout(timer); }
+        if (outcome && !outcome.failure && !outcome.limited && !outcome.switched && !controller.signal.aborted)
+          confirmProbe(bot.userId, engineOf(bot.model), botId, runningJob.get(botId));
         turn.toolsRun = Math.max(turn.toolsRun ?? 0, outcome?.steps.length ?? 0);
         const failure = thrown ? clip(String((thrown as Error)?.message ?? thrown), 300) : outcome?.failure ?? "";
         // The user moved this message to the next model before the tool said anything (watch.ts "Switch AI").

@@ -7,7 +7,7 @@ import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
-import { emptyBrand, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
+import { createDesignApi, emptyBrand, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
 import { DesignBrand, DesignExport, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
 import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
@@ -15,7 +15,6 @@ import { snapGraphic } from "../lib/creative-graphics/snap";
 import { useDesignSync, type SyncStatus } from "../lib/creative-graphics/useDesignSync";
 import "./DesignStudio.css";
 
-const STORE_KEY = "sklubs.design.draft.v1";
 const PALETTE = ["--bot-bleu-nuit", "--bot-violet", "--bot-rose", "--bot-orange", "--bot-jaune-soleil", "--bot-emeraude", "--bot-turquoise", "--bot-blanc-perle", "--bot-charbon"];
 const NAMES: Record<string, string> = { "--bot-bleu-nuit": "cvx.color.bleu_nuit", "--bot-violet": "cvx.color.violet", "--bot-rose": "cvx.color.rose", "--bot-orange": "cvx.color.orange", "--bot-jaune-soleil": "cvx.color.jaune_soleil", "--bot-emeraude": "cvx.color.emeraude", "--bot-turquoise": "cvx.color.turquoise", "--bot-blanc-perle": "cvx.color.blanc_perle", "--bot-charbon": "cvx.color.charbon" };
 const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350]];
@@ -34,9 +33,19 @@ function PlacedImage({ layer, common }: { layer: Layer; common: Record<string, u
 }
 
 export function DesignStudio({ onClose }: { onClose: () => void }) {
+  const account = useStore((s) => s.user?.id);
+  if (!account && !import.meta.env.DEV) return null;
+  // Reset the canvas, undo history and pending timers together when the account changes.
+  return <AccountDesignStudio key={account} account={account} onClose={onClose} />;
+}
+
+function AccountDesignStudio({ account, onClose }: { account: string | undefined; onClose: () => void }) {
+  // Logout clears the offline namespace. Never assign the old, ownerless draft to a signed-in user.
+  const draftKey = account ? `sklubot.offline.v1.canvix.user.${account}` : "sklubot.offline.v1.canvix.gallery";
+  const { api, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand } = useMemo(() => createDesignApi(account), [account]);
   const t = useT();
   const [h, setH] = useState<History>(() => {
-    try { const raw = localStorage.getItem(STORE_KEY); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
+    try { const raw = localStorage.getItem(draftKey); if (raw) return history(parseDoc(raw)); } catch { /* corrupt draft: start clean */ }
     return history(createDoc(1080, 1080, "var(--bot-blanc-perle)"));
   });
   const hr = useRef(h); hr.current = h;
@@ -57,7 +66,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     if (!st || st.width() < 8) return undefined;
     try { tr?.hide(); const url = st.toDataURL({ pixelRatio: Math.min(4, 320 / st.width()), mimeType: "image/jpeg", quality: 0.72 }); return url.length < 110_000 ? url : undefined; } catch { return undefined; } finally { tr?.show(); }
   }, []);
-  const sync = useDesignSync(doc, load, getThumb);
+  const sync = useDesignSync(doc, load, api, getThumb);
   const botMap = useStore((s) => s.bots);
   const myBots = useMemo(() => Object.values(botMap).filter((b) => b && typeof b.id === "string"), [botMap]);
   const info = sync.list.find((d) => d.id === sync.currentId);
@@ -87,8 +96,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   }, []);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(""), 5000); return () => clearTimeout(t); }, [note]);
   useEffect(() => { if (!error) return; const t = setTimeout(() => setError(""), 7000); return () => clearTimeout(t); }, [error]);
-  // Autosave to a private local draft (server-side storage is a later tranche).
-  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(STORE_KEY, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc]);
+  useEffect(() => { const t = setTimeout(() => { try { localStorage.setItem(draftKey, serializeDoc(doc)); } catch { /* quota */ } }, 600); return () => clearTimeout(t); }, [doc, draftKey]);
   useEffect(() => { const n = stageRef.current?.findOne("#" + sel); trRef.current?.nodes(n && !P.layers.find((l) => l.id === sel)?.locked ? [n] : []); trRef.current?.getLayer()?.batchDraw(); }, [sel, doc]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -234,13 +242,13 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     i.onload = () => { const k = Math.min(1, (P.width * 0.3) / i.width, (P.height * 0.3) / i.height); add({ ...base, id: rid(), type: "image", name: brand.name || t("cvx.logo"), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src: brand.logo!, provenance: { source: "manual", note: "brand-logo" } }); };
     i.src = brand.logo;
   };
-  useEffect(() => { void loadBrand().then(setBrand).catch(() => { /* no brand kit yet: the editor works without */ }); }, []);
+  useEffect(() => { void loadBrand().then(setBrand).catch(() => { /* no brand kit yet: the editor works without */ }); }, [loadBrand]);
   // History: the server keeps every saved version of the open design.
   useEffect(() => {
     if (tab !== "history" || !sync.currentId) { setVersions([]); setPeek(null); return; }
     let off = false; void loadVersions(sync.currentId).then((v) => { if (!off) setVersions(v); }).catch(() => { if (!off) setVersions([]); });
     return () => { off = true; };
-  }, [tab, sync.currentId, sync.version]);
+  }, [loadVersions, tab, sync.currentId, sync.version]);
   const byLabel = (by: string) => (by === "owner" ? t("cvx.byYou") : by === "owner:restore" ? t("cvx.byRestore") : by.startsWith("bot:") ? botName(by.slice(4)) : by);
   const idx = cur ? P.layers.findIndex((l) => l.id === cur.id) : -1;
   const tool = (key: keyof typeof ICON, label: string, onClick: () => void) => <button className="ds-tool" onClick={onClick} aria-label={label}><Ic d={ICON[key]} /><span>{label}</span></button>;

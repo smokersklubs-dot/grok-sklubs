@@ -122,7 +122,19 @@ export function findExport(
     variant,
   );
 }
-export function enqueueExport(
+export class StudioQueueFull extends Error {}
+
+export function enqueueExport(...args: Parameters<typeof queueOne>) {
+  return q.tx(() => queueOne(...args));
+}
+
+/** The request is all-or-nothing. Each INSERT is visible to the next count in this transaction;
+ * already running or finished exports are reused before checking the eight-job limit. */
+export function enqueueExportBatch(requests: Parameters<typeof queueOne>[]) {
+  return q.tx(() => requests.map(request => queueOne(...request)));
+}
+
+function queueOne(
   bot: BotRecord,
   project: string,
   version: number,
@@ -131,54 +143,52 @@ export function enqueueExport(
   language: string,
   locale: string,
   story: StudioStory,
-  more: { variant?: string; batch?: string; queued?: number } = {},
+  more: { variant?: string; batch?: string } = {},
 ) {
   const variant = more.variant ?? "";
-  return q.tx(() => {
-    const old = findExport(bot, project, version, thread, voice, language, variant);
-    if (
-      old &&
-      (old.state === "queued" ||
-        old.state === "working" ||
-        (old.state === "ready" && old.file && exportStillPresent(bot.id, JSON.parse(old.file))))
-    )
-      return exportStatus(old);
-    const count = q.get<{ n: number }>(
-      "SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')",
+  const old = findExport(bot, project, version, thread, voice, language, variant);
+  if (
+    old &&
+    (old.state === "queued" ||
+      old.state === "working" ||
+      (old.state === "ready" && old.file && exportStillPresent(bot.id, JSON.parse(old.file))))
+  )
+    return exportStatus(old);
+  const count = q.get<{ n: number }>(
+    "SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')",
+    bot.id,
+  )!.n;
+  if (count >= 8)
+    throw new StudioQueueFull(
+      tr(locale, "Eight renders are already waiting on this desktop."),
+    );
+  const id = old?.id ?? randomUUID();
+  if (old)
+    q.run(
+      "UPDATE studio_exports SET state='queued', lease=NULL, expires=0, attempts=0, file=NULL, error=NULL, cover=NULL, started=0, story=?, batch=?, updated=? WHERE id=?",
+      JSON.stringify(story),
+      more.batch ?? null,
+      Date.now(),
+      id,
+    );
+  else
+    q.run(
+      `INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,variant,batch) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id,
       bot.id,
-    )!.n;
-    if (count + (more.queued ?? 0) >= 8)
-      throw Error(
-        tr(locale, "Eight renders are already waiting on this desktop."),
-      );
-    const id = old?.id ?? randomUUID();
-    if (old)
-      q.run(
-        "UPDATE studio_exports SET state='queued', lease=NULL, expires=0, attempts=0, file=NULL, error=NULL, cover=NULL, started=0, story=?, batch=?, updated=? WHERE id=?",
-        JSON.stringify(story),
-        more.batch ?? null,
-        Date.now(),
-        id,
-      );
-    else
-      q.run(
-        `INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,variant,batch) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        id,
-        bot.id,
-        bot.generation,
-        project,
-        version,
-        thread,
-        Number(voice),
-        language,
-        locale,
-        JSON.stringify(story),
-        Date.now(),
-        variant,
-        more.batch ?? null,
-      );
-    return exportStatus(get(id)!);
-  });
+      bot.generation,
+      project,
+      version,
+      thread,
+      Number(voice),
+      language,
+      locale,
+      JSON.stringify(story),
+      Date.now(),
+      variant,
+      more.batch ?? null,
+    );
+  return exportStatus(get(id)!);
 }
 export function ownedExport(bot: BotRecord, id: string) {
   const job = ownedExportRow(bot, id);
