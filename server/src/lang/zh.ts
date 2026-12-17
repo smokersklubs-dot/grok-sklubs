@@ -3260,4 +3260,9 @@ export const zh: Record<string, string> = {
   "Meeting actions put on the work board: {n}; the bots' ones are launched.": "会议行动项已放到工作看板：{n} 个；机器人的已启动。",
   "Meeting actions put on the work board: {n}.": "会议行动项已放到工作看板：{n} 个。",
   "Meeting actions to approve: {n}": "待确认的会议行动项：{n}",
+  "Type your account's e-mail address to confirm.": "请输入你账户的电子邮件地址以确认。",
+  "Choose who to block.": "请选择要屏蔽的人。",
+  "You cannot block yourself.": "你不能屏蔽自己。",
+  "You blocked too many people.": "你屏蔽的人太多了。",
+  "That person is not blocked.": "此人未被屏蔽。",
 };

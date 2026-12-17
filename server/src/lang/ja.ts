@@ -1115,7 +1115,7 @@ export const ja: Record<string, string> = {
   "past_due": "支払い遅延",
   "suspended": "停止中",
   "Artifact not found.": "成果物が見つかりません。",
-  "Design not found": "デザインが見つかりません。",
+  "Design not found": "デザインが見つかりません",
   "Mission “{title}”: entrusted to me, starting…": "ミッション「{title}」：私に任されました。始めます…",
   "Mission “{title}”": "ミッション「{title}」",
   "This version has changed. Reload before saving.": "このバージョンは変更されています。保存する前に再読み込みしてください。",
@@ -3398,4 +3398,9 @@ export const ja: Record<string, string> = {
   "This one-time routine has already run.": "この 1 回限りのルーティンはすでに実行されました。",
   "Workflow result unavailable.": "ワークフローの結果を利用できません。",
   "The original workflow version or receipt is unavailable.": "元のワークフローのバージョンまたは受領記録を利用できません。",
+  "Type your account's e-mail address to confirm.": "確認のため、アカウントのメールアドレスを入力してください。",
+  "Choose who to block.": "ブロックする人を選んでください。",
+  "You cannot block yourself.": "自分自身はブロックできません。",
+  "You blocked too many people.": "ブロックした人が多すぎます。",
+  "That person is not blocked.": "この人はブロックされていません。",
 };
