@@ -34,6 +34,10 @@ interface State {
   botsError: string | null;
   /** The chat on screen (no notification for it while the app is in front). */
   openBotId: string | null;
+  /** « Bloquer » (server moderation.ts): people whose messages in shared chats are hidden from this account. */
+  blocked: string[];
+  setBlocked(ids: string[]): void;
+  loadBlocked(): Promise<void>;
 
   init(): Promise<void>;
   setServer(origin: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" }>;
@@ -47,7 +51,8 @@ interface State {
   qrSignIn(server: string, code: string): Promise<{ ok: true } | { ok: false; reason: "unreachable" | "notSklubot" | "expired" }>;
   signUp(fields: { email: string; password: string; name?: string; setupCode?: string; botName?: string; botLabel?: string }): Promise<void>;
   signOut(): Promise<void>;
-  deleteAccount(password: string): Promise<void>;
+  /** Apple 5.1.1(v): `password` for an account that has one, else `confirm`, its e-mail typed again (server accountdeletion.ts). */
+  deleteAccount(proof: { password?: string; confirm?: string }): Promise<void>;
   loadBots(): Promise<void>;
   loadRows(botId: string, force?: boolean): Promise<void>;
   loadEarlier(botId: string): Promise<void>;
@@ -95,7 +100,7 @@ async function sessionLost() {
   liveDisable();
   s.client?.setToken(null);
   if (s.origin) await saveToken(s.origin, null);
-  useStore.setState({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null });
+  useStore.setState({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, blocked: [] });
   void s.refreshMe();
 }
 
@@ -166,6 +171,11 @@ export const useStore = create<State>((set, get) => ({
   tasks: null,
   botsError: null,
   openBotId: null,
+  blocked: [],
+  setBlocked(ids) { set({ blocked: ids }); },
+  async loadBlocked() {
+    try { const r = await needClient().get<{ blocks: { userId: string }[] }>("/blocks"); set({ blocked: r.blocks.map((b) => b.userId) }); } catch { /* an older server: nobody blocked */ }
+  },
 
   async init() {
     await usePrefs.getState().load();
@@ -258,20 +268,20 @@ export const useStore = create<State>((set, get) => ({
     try { await client?.post("/auth/logout"); } catch { /* signed out locally anyway */ }
     if (origin) await saveToken(origin, null);
     client?.setToken(null);
-    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null });
+    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null, blocked: [] });
     void get().refreshMe();
   },
 
-  async deleteAccount(password) {
+  async deleteAccount(proof) {
     const { client, origin } = get();
-    await needClient().request("DELETE", "/account", { password });
+    await needClient().request("DELETE", "/account", proof);
     usePrefs.getState().set({ nativeNotify: false, voiceAnnouncements: false });
     void clearNativeAlerts();
     stopStream();
     liveDisable();
     if (origin) await saveToken(origin, null);
     client?.setToken(null);
-    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null });
+    set({ boot: "signedOut", user: null, bots: {}, live: {}, threads: {}, bundles: {}, tasks: null, openBotId: null, blocked: [] });
     void get().refreshMe();
   },
 

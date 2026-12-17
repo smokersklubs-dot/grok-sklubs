@@ -2,6 +2,9 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: PartialDict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "確認のためのメールアドレス",
+  "reports.author": "共有チャットの参加者からのメッセージ：{name}",
   "xf.mcard.menu": "「{title}」の操作",
   "xf.mcard.open": "ミッションを開く",
   "xf.mcard.talk": "{name} と話す",
