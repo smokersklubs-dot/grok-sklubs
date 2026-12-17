@@ -17,7 +17,7 @@ import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtu
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
 import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, routinePrecheckFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
-import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
+import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { telephonyLog, telephonyView } from "./GalleryTelephony"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
 export interface FakeApiState extends FixtureOptions { empty: boolean; fail: boolean }
 
@@ -133,6 +133,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/bots\/[^/]+\/telegram\/voice-text$/.test(path)) return json(200, { enabled: !s.empty, provider: "whisper-cpp", cost: "local", maxSeconds: 120 });
     if (/^\/bots\/[^/]+\/mute$/.test(path)) return json(200, { muted: false, until: null });
     if (/^\/bots\/[^/]+\/channels$/.test(path)) return json(200, channelsFixture(s, s.empty));
+    if (path === "/telephony/log") return json(200, s.empty ? { log: [] } : telephonyLog(s)); if (path === "/telephony") return json(200, telephonyView(s)); // GalleryTelephony.tsx
     if (/^\/bots\/[^/]+\/screen$/.test(path)) return new Response(fakeScreen(path.split("/")[2].replace(/^cmd_/, "")), { headers: { "content-type": "image/svg+xml" } });
     if (path === "/surveillance") return json(200, sentinelOverview(s, s.empty));
     if (path === "/reports") return json(200, reportsFixture(s, s.empty));

@@ -1,21 +1,21 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MailPresetPicker } from "./MailPresetPicker"; import { presetById, presetFor, type MailPreset } from "../../../server/src/clientshared/mailpresets";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { relTime } from "../lib/format";
 import type { Bot, BotChannels, ChannelContact, ContactChannel } from "../types";
 import { Icon } from "./Icon";
-import { ChannelGroups } from "./ChannelGroups"; import { SlackTest } from "./SlackTest";
-import { ConfirmButton, CopyButton, ErrorNote, IconButton, Loading, Toggle } from "./ui";
+import { ChannelGroups } from "./ChannelGroups"; import { SlackTest } from "./SlackTest"; import { LinkCode, Secret, State } from "./ChannelBits"; import { TwilioCard, WhatsappCloudCard } from "./TelephonyChannels";
+import { ConfirmButton, ErrorNote, Loading, Toggle } from "./ui";
 import "./BotChannels.css";
 
 /**
  * Bot settings → "Canaux" (server channelroutes.ts, L162): who besides the owner may talk to the bot (access requests
  * with their code, the allow-list, blocked people), and the bot's Slack, Discord, Matrix, Signal and IMAP connections. Owner only.
  */
-const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", whatsapp: "WhatsApp", imessage: "iMessage", imap: "IMAP" };
+const LABEL: Record<ContactChannel | "imap", string> = { telegram: "Telegram", slack: "Slack", discord: "Discord", matrix: "Matrix", signal: "Signal", whatsapp: "WhatsApp", imessage: "iMessage", imap: "IMAP", sms: "SMS", whatsapp_cloud: "WhatsApp Business" };
 
-type Act = (method: "PUT" | "POST" | "DELETE" | "PATCH", path: string, body?: unknown) => Promise<boolean>;
+export type Act = (method: "PUT" | "POST" | "DELETE" | "PATCH", path: string, body?: unknown) => Promise<boolean>;
 
 export function BotChannelsTab({ bot }: { bot: Bot }) {
   const t = useT();
@@ -27,7 +27,7 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
   const load = () => api<BotChannels>("GET", `/bots/${enc(bot.id)}/channels`).then((v) => alive.current && (setView(v), setLoadError(null)), (e: unknown) => alive.current && setLoadError(errText(e)));
   useEffect(() => { void load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bot.id]);
   // While a link code or a request waits: refreshed every 5 s (the owner is often switching to Slack or Discord).
-  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || (!!view.matrix?.connected && !view.matrix.linked) || (!!view.signal?.connected && !view.signal.linked) || (!!view.whatsapp?.connected && !view.whatsapp.linked) || (!!view.imessage?.connected && !view.imessage.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
+  const waiting = !!view && ((view.slack.connected && !view.slack.linked) || (view.discord.connected && !view.discord.linked) || (!!view.matrix?.connected && !view.matrix.linked) || (!!view.signal?.connected && !view.signal.linked) || (!!view.whatsapp?.connected && !view.whatsapp.linked) || (!!view.imessage?.connected && !view.imessage.linked) || (!!view.twilio?.connected && view.twilio.sms && !view.twilio.linked) || (!!view.whatsappCloud?.connected && !view.whatsappCloud.linked) || view.contacts.some((c) => c.status === "pending") || (view.groups ?? []).some((g) => g.status === "pending"));
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => void load(), 5000);
@@ -63,6 +63,8 @@ export function BotChannelsTab({ bot }: { bot: Bot }) {
           <SignalCard view={view} act={act} />
           <WhatsappCard view={view} act={act} />
           <ImessageCard view={view} act={act} />
+          <TwilioCard view={view} act={act} />
+          <WhatsappCloudCard view={view} act={act} />
           <ImapCard view={view} act={act} />
         </>
       )}
@@ -158,12 +160,12 @@ function Contacts({ contacts, act }: { contacts: ChannelContact[]; act: Act }) {
             <div className="field">
               <label className="field-label" htmlFor={`${uid}s`}>{t("channels.access.service")}</label>
               <select id={`${uid}s`} className="input" value={channel} onChange={(e) => setChannel(e.target.value as ContactChannel)}>
-                {(["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
+                {(["telegram", "slack", "discord", "matrix", "signal", "whatsapp", "imessage", "sms", "whatsapp_cloud"] as const).map((x) => <option key={x} value={x}>{LABEL[x]}</option>)}
               </select>
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}i`}>{t("channels.access.id")}</label>
-              <input id={`${uid}i`} className="input" value={externalId} maxLength={channel === "matrix" ? 255 : channel === "signal" ? 40 : channel === "imessage" ? 70 : 30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
+              <input id={`${uid}i`} className="input" value={externalId} maxLength={channel === "matrix" ? 255 : channel === "signal" ? 40 : channel === "imessage" ? 70 : channel === "sms" || channel === "whatsapp_cloud" ? 20 : 30} onChange={(e) => setExternalId(e.target.value)} placeholder={t(`channels.access.idPlaceholder.${channel}` as Key)} spellCheck={false} />
             </div>
             <div className="field">
               <label className="field-label" htmlFor={`${uid}n`}>{t("channels.access.name")}</label>
@@ -175,46 +177,6 @@ function Contacts({ contacts, act }: { contacts: ChannelContact[]; act: Act }) {
         </form>
       </details>
     </section>
-  );
-}
-
-/* ---------- A secret input (token, password), never shown back ---------- */
-
-function Secret({ id, label, value, onChange, placeholder, hint }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder?: string; hint?: ReactNode }) {
-  const t = useT();
-  const [reveal, setReveal] = useState(false);
-  return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>{label}</label>
-      <div className="input-affix">
-        <input id={id} className="input" type={reveal ? "text" : "password"} value={value} maxLength={300} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" autoCapitalize="off" spellCheck={false} data-1p-ignore="" data-lpignore="true" />
-        <IconButton icon={reveal ? "eyeOff" : "eye"} size={16} label={t(reveal ? "telegram.hideToken" : "telegram.showToken")} active={reveal} onClick={() => setReveal((v) => !v)} />
-      </div>
-      {hint && <p className="field-hint">{hint}</p>}
-    </div>
-  );
-}
-
-function State({ ok, children }: { ok: boolean; children: ReactNode }) {
-  return (
-    <div className="status-row">
-      <span className={`dot-inline ${ok ? "dot-ok" : "dot-pulse"}`} />
-      <span role="status">{children}</span>
-    </div>
-  );
-}
-
-function LinkCode({ code, hint }: { code: string; hint: string }) {
-  const t = useT();
-  return (
-    <div className="field">
-      <span className="field-label">{t("channels.link.label")}</span>
-      <div className="hook">
-        <code className="truncate">{code}</code>
-        <CopyButton text={code} label={t("telegram.copyCode")} />
-      </div>
-      <p className="field-hint">{hint}</p>
-    </div>
   );
 }
 
