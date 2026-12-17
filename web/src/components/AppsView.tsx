@@ -2,6 +2,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { tn, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { useCapabilities } from "../lib/capabilities";
+import { badgeColor, badgeLetters } from "../lib/appBadge";
+import { categoriesOf, filterCatalog } from "../lib/appsFilter";
 import { agentsUsing, APP_EVENTS, appIcon, appName, parseAppsView } from "../lib/appsKnowledge";
 import { useServerData } from "../lib/useServerData";
 import { openApp, useWorkRoute } from "../lib/workRoute";
@@ -10,6 +12,7 @@ import { OPTION_ROWS } from "../../../server/src/clientshared/optionscatalog";
 import type { AppCatalogEntry, AppEntry } from "../../../server/src/apptypes";
 import { capabilityReason, CapabilityRow, CapabilityStateChip, runCapabilityAction, actionLabel } from "./Capability";
 import { AppPage } from "./AppPage";
+import { AppsTemplates } from "./AppsTemplates";
 import { BotAvatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
 import { Empty, ErrorNote, IconButton, Loading } from "./ui";
@@ -86,6 +89,7 @@ function AppsCatalogue() {
 
         <div className="xf-grid-2">
           {apps.data && apps.data.catalog.length > 0 ? <CatalogSection entries={apps.data.catalog} reload={reload} /> : <span />}
+          <AppsTemplates />
           {caps.ready && <OptionsSection options={caps.options} failed={caps.failed} reload={caps.reload} />}
         </div>
       </div>
@@ -130,15 +134,28 @@ const CATALOG_SHOWN = 3;
 function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reload: () => void }) {
   const t = useT();
   const [all, setAll] = useState(false);
-  const shown = all ? entries : entries.slice(0, CATALOG_SHOWN);
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const active = !!q.trim() || !!cat;
+  const matches = filterCatalog(entries, q, cat);
+  const shown = all || active ? matches : matches.slice(0, CATALOG_SHOWN);
+  const label = (k: string) => (k === "channels" ? t("apps.group.channels") : k === "native" ? t("apps.group.native") : k);
   return (
     <XCard id="apps-catalog" icon="plug" title={t("xf.apps.toConnect")} sub={t("apps.catalogLead")} index={7}>
+      <div className="app-search">
+        <input className="input" type="search" value={q} maxLength={80} aria-label={t("apps.search")} placeholder={t("apps.search")} onChange={(e) => setQ(e.target.value)} />
+        <ul className="app-chips" aria-label={t("apps.filterBy")}>
+          <li><button type="button" className={"owner-filter " + (cat === "" ? "is-active" : "")} aria-pressed={cat === ""} onClick={() => setCat("")}>{t("ownerUI.all")}</button></li>
+          {categoriesOf(entries).map((g) => <li key={g.key}><button type="button" className={"owner-filter " + (cat === g.key ? "is-active" : "")} aria-pressed={cat === g.key} onClick={() => setCat(cat === g.key ? "" : g.key)}>{label(g.key)} <strong>{g.n}</strong></button></li>)}
+        </ul>
+        {active && <p className="app-search-count" role="status">{matches.length ? t("apps.shown", { n: matches.length }) : t("apps.noMatch", { q: q.trim() || label(cat) })}</p>}
+      </div>
       <ul className="cap-list xf-cap-list">
         {shown.map((c) => {
           const name = c.kind === "telephony" ? t("cap.name.telephony") : c.id === "channel-email" ? t("cap.name.email") : c.name;
           return (
             <li key={c.id} className={`cap-row is-${c.capability.state}`}>
-              <span className="cap-row-icon" aria-hidden="true"><Icon name={(c.kind === "channel" ? "chat" : c.kind === "telephony" ? "phone" : c.kind === "native" ? "mail" : "plug") as IconName} size={18} /></span>
+              <span className="cap-row-icon app-badge" aria-hidden="true" style={{ background: badgeColor(c.id) }}>{badgeLetters(name)}</span>
               <span className="cap-row-text">
                 <span className="cap-row-title"><span className="cap-row-name">{name}</span><CapabilityStateChip state={c.capability.state} /></span>
                 <span className="cap-row-reason">{c.description || capabilityReason({ ...c.capability, params: { ...c.capability.params, name } }, t)}</span>
@@ -148,7 +165,7 @@ function CatalogSection({ entries, reload }: { entries: AppCatalogEntry[]; reloa
           );
         })}
       </ul>
-      {entries.length > CATALOG_SHOWN && (
+      {!active && entries.length > CATALOG_SHOWN && (
         <button type="button" className="xf-link" aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? t("xf.apps.fewer") : t("xf.apps.allToConnect", { n: entries.length })}<Icon name={all ? "chevronDown" : "chevronRight"} size={15} />
         </button>
