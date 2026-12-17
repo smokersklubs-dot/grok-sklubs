@@ -3340,6 +3340,7 @@ export const ja: PartialDict = {
   "presets.localKey": "自分のコンピューター上のプログラム：キーは何でも入力してね（例：« ollama »）。",
   "presets.typeModel": "このプロバイダーはモデル一覧を出していません。下にモデル名を1つ入力してね。",
   "presets.modelsPage": "モデル名",
+  "presets.modelIds": "ドキュメントに記載された名前：{names}。最初の名前は入力済みです。",
   "presets.readList": "キーを貼り付けてから « モデル一覧を取得 » を押すと、モデルが入ります。",
   "presets.source": "{date}に確認したアドレス：",
   "prices.live": "公式価格、自動更新",

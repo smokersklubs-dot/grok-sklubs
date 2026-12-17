@@ -3532,6 +3532,7 @@ export const ar: PartialDict = {
   "presets.localKey": "برنامج على حاسوبك الخاص: اكتب أي مفتاح (مثلًا « ollama »).",
   "presets.typeModel": "هذا المزوّد لا يعرض نماذجه: اكتب اسم نموذج واحد أدناه.",
   "presets.modelsPage": "أسماء النماذج",
+  "presets.modelIds": "الأسماء الواردة في وثائقه: {names}. الاسم الأول مكتوب مسبقًا.",
   "presets.readList": "الصق المفتاح، ثم « جلب قائمة النماذج » يملأ النماذج.",
   "presets.source": "تم التحقق من العنوان في {date}:",
   "prices.live": "السعر الرسمي، يُحدَّث تلقائيًا",

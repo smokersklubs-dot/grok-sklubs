@@ -3388,6 +3388,7 @@ export const hi: PartialDict = {
   "presets.localKey": "आपके अपने कंप्यूटर पर एक प्रोग्राम: कोई भी की टाइप करें (जैसे « ollama »)।",
   "presets.typeModel": "यह प्रोवाइडर अपने मॉडल की लिस्ट नहीं देता: नीचे एक मॉडल का नाम टाइप करें।",
   "presets.modelsPage": "मॉडल के नाम",
+  "presets.modelIds": "इसके दस्तावेज़ में दिए गए नाम: {names}। पहला नाम पहले से भरा है।",
   "presets.readList": "की पेस्ट करें, फिर « मॉडल लिस्ट लाएँ » मॉडल भर देता है।",
   "presets.source": "{date} को जाँचा गया पता:",
   "prices.live": "ऑफ़िशियल कीमत, अपने आप अपडेट",
