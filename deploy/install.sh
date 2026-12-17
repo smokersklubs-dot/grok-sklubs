@@ -216,7 +216,7 @@ $(printf '\033[1;32m')Sklubot est en ligne : $PUBLIC_URL$(printf '\033[0m')
     (SKLUBOT_SETUP_CODE) ; il ne sert plus à rien une fois ton compte créé.
   • Avec un nom de domaine (ou sslip.io), le certificat HTTPS peut mettre une minute à arriver au premier accès.
     Si l'adresse commence par http:// , la connexion n'est pas chiffrée : ajoute un domaine dès que possible.
-  • Téléphone : iPhone → Safari → Partager → Sur l'écran d'accueil.  Android → $PUBLIC_URL/download/sklubot.apk
+  • Téléphone : iPhone → Safari → Partager → Sur l'écran d'accueil.  Android → $PUBLIC_URL/telecharger
 
   Commandes utiles (dans $DIR) :
     Mettre à jour      bash deploy/update.sh

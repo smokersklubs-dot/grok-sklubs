@@ -26,8 +26,7 @@ export function filesFor(data: AppDownloads | null | undefined, os: Os | null): 
   if (!data || !os || os === "ios") return [];
   if (os === "android") {
     const a = data.android;
-    // The archived WebView (legacy) is not the Android app.
-    if (!a || a.legacy) return [];
+    if (!a) return [];
     return [{ os, kind: "apk", name: a.name ?? "sklubot.apk", url: a.url, size: a.size, version: a.version ?? "", sha256Url: a.sha256Url, notesUrl: a.notesUrl }];
   }
   return (data.desktop ?? [])

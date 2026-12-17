@@ -67,7 +67,7 @@ bon fichier pour l'appareil du visiteur :
 | Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
 | macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
 | Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
-| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub la contient (`sklubot-complet-<version>.apk` ; aujourd'hui la 1.1.0 du 16/11/2026, version `desktop-v1.0.0`) ; sinon l'**ancienne « appli web Android »** (`android/`, une fenêtre sur Sklubot, sans dictée ni appel vocal), signalée comme telle sur `/telecharger` | `/telecharger` (l'ancien lien `/download/sklubot.apk` mène au même fichier) |
+| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
 
 Applications non signées pour l'instant : premier lancement sous Windows (SmartScreen) et macOS (Gatekeeper) expliqué
@@ -278,7 +278,6 @@ server/src/llm/        fournisseurs de modèles (Claude, compatible OpenAI/xAI)
 server/src/agent/      boucle d'agent, outils, mémoire, équipe, prompt
 server/src/            base, routes HTTP, ordinateur, connecteurs, planificateur, usage
 docker/desktop/        image de l'ordinateur Linux des bots
-android/               ancienne « appli web Android » (WebView, servie en /download/sklubot.apk)
 mobile/                appli native Expo pour Android et iPhone (celle que la CI teste)
 companion/             application Sklubot pour ordinateur (Electron) avec le Relais intégré
 Dockerfile.production, docker-compose.coolify.yml   mise en ligne

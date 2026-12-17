@@ -104,20 +104,16 @@ function GeneralSection() {
         </li>
       </ul>
 
-      {!/SklubotAndroid/.test(navigator.userAgent) && (
-        <>
-          <h3 className="pane-heading">{t("general.phone")}</h3>
-          <ul className="list">
-            <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
-            <li className="list-row is-card">
-              <div className="list-row-text">
-                <span className="list-row-title">{t("general.phone.iphone")}</span>
-                <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
-              </div>
-            </li>
-          </ul>
-        </>
-      )}
+      <h3 className="pane-heading">{t("general.phone")}</h3>
+      <ul className="list">
+        <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
+        <li className="list-row is-card">
+          <div className="list-row-text">
+            <span className="list-row-title">{t("general.phone.iphone")}</span>
+            <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
+          </div>
+        </li>
+      </ul>
     </>
   );
 }

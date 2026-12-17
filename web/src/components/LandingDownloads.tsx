@@ -3,7 +3,7 @@
  *  - Web: opens the app (sign-in), nothing to install;
  *  - Android: first the web app's install (AndroidInstall.tsx: the browser's own dialog, else the steps for the browser
  *    in use), because the APK is blocked by Samsung's Auto Blocker and Google Play Protect on many phones; the APK
- *    (this server's file, or the newest one of a GitHub release; the older WebView build said to be one) folded under
+ *    (this server's file, or the newest one of a GitHub release) folded under
  *    « Fichier APK (avancé) »;
  *  - Ordinateur (with the Relais built in): the visitor's system first, else every desktop build there is; none → « Bientôt »
  *    and the releases page; Mac without a build → « bientôt »;

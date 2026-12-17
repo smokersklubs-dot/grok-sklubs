@@ -85,7 +85,7 @@ registerCompanionAnimRoute(app);
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {
   const index = builtIndex;
-  // The older « appli web Android » link leads to the native app as soon as a release carries it (apkdownload.ts).
+  // The old APK link (the retired « appli web Android ») leads to the native app when a release carries it, else to /telecharger (apkdownload.ts).
   app.get("/download/sklubot.apk", apkRedirect());
   // Phones only offer to install the Android app when the file is announced as one.
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
