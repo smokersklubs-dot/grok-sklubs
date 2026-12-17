@@ -43,9 +43,9 @@ Classés par effet sur un acheteur qui découvre le produit.
 | 6 | La barre d'outils du clip défile sans indice : « Delete » est coupé en « Delet » à 390 px. | Paraît cassé, et le bouton le plus dangereux est celui qu'on voit mal. | Ombre de bord, ou réduire l'espacement. |
 | 7 | Sur iPhone 13 dans le panneau, l'aperçu fait environ 130 px de haut (15 % de l'écran). | Pour un éditeur vidéo, l'aperçu est trop petit. | Passer le panneau en plein écran pour un projet vidéo. Change la mise en page : à valider avec toi. |
 
-### Suivi — constats 1 à 7 retraités (branche `claude/audit-constats-restants-*`)
+### Suivi — constats 1 à 7 retraités (PR #298 et PR #303, fusionnées dans `main`)
 
-Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non revérifié sur appareil physique.
+Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non revérifié sur appareil physique ni sur l'app en ligne.
 
 | # | État | Ce qui a changé |
 | --- | --- | --- |
@@ -58,6 +58,23 @@ Vérifié dans l'app réelle locale (iPhone 13, compte de test fictif) ; non rev
 | 7 | Amélioré | En-tête du panneau réduit à une ligne : l'aperçu gagne environ 44 px (zone de 241 à 259 px de haut). Il reste modeste : l'en-tête de l'éditeur et la zone de saisie du chat occupent encore la place. |
 
 **Défaut trouvé pendant ce suivi et corrigé :** sur téléphone, la tête de lecture centrale était dessinée environ 2 s en avance sur l'horloge (la grille comptait une colonne de libellés masquée, le plan démarrait à x = 0). Mesure après correction : début du plan à 195 px pour une tête à 194 px, et le défilement suit l'horloge.
+
+### État au 16 décembre 2026 (fin de journée)
+
+| Élément | État | Preuve |
+| --- | --- | --- |
+| PR #284 (rechargement, sélecteurs, titre) | Fusionnée, en ligne | CI 15/15 vert avant fusion |
+| PR #298 (premier écran sans modèle + accolade CSS manquante) | Fusionnée sans attendre le CI complet, sur accord du propriétaire | `css-balance.test.mjs` ; CSS servi vérifié |
+| PR #303 (frise téléphone, barre d'outils, panneau compact, explications au toucher) | Fusionnée (`e725fc7a`), déployée | CI de `main` vert sur ce commit (fusion faite avant tout résultat de CI) |
+| Version en ligne | `e725fc7a` | `/api/health` : 200 |
+
+**Incident à retenir.** Ma résolution de conflit dans la PR #284 avait supprimé l'accolade fermante d'un bloc `@media (pointer: coarse)` de `VideoStudio.css`. Le bundler referme ce bloc sans erreur, donc la build et le CI sont restés verts, mais tout ce qui suivait ne s'appliquait plus qu'aux écrans tactiles : le bureau s'affichait en HTML brut. Cela a été en ligne à partir de 16 h 25 UTC et corrigé dans la PR #298. `web/scripts/css-balance.test.mjs` échoue désormais sur ce défaut.
+
+**Choix du propriétaire consignés.** Pas de petits textes d'aide permanents dans le Studio : les boutons grisés expliquent seulement au toucher. Le déploiement Coolify est désormais piloté par une autre session ; cette session ne déploie plus.
+
+**Vérifié par le propriétaire sur son téléphone, app en ligne (17 décembre 2026).** Le projet se rouvre après un rechargement ; la tête de lecture est alignée sur la règle et le plan avance avec la lecture ; le fondu apparaît sur le bord droit de la barre du bas ; « Découper » et « Open timeline » grisés expliquent au toucher. Constat rapporté de vive voix : pas de capture ni de mesure, modèle du téléphone et du navigateur non précisés.
+
+**Reste à faire (non traité).** Libellé « Sharing and data » ; aperçu encore modeste sur téléphone ; trois endroits pour « connecter un modèle » (lien d'en-tête, bandeau, carte « ce qui reste à configurer ») à fusionner ou non ; une seule vérification sur appareil physique (celle du propriétaire, sans capture) ; export MP4 réel, vrai modèle et autres langues non testés.
 
 ## 4. Non testé (à ne pas présenter comme validé)
 

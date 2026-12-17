@@ -20,6 +20,9 @@ process.env.ALLOW_PRIVATE_FETCH = "1";
 process.env.STALL_NOTICE_MIN = "0.005"; // 0.3 s
 process.env.FIRST_REPLY_RESCUE_SEC = "0";
 for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "DATA_KEYS", "DATA_KEY"]) delete process.env[k];
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 
 // ── A fake Telegram and a fake Slack ─────────────────────────────────────────────────────────────────────────────
 const sent: { method: string; body: any }[] = [];

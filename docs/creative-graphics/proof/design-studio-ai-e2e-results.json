@@ -1,0 +1,52 @@
+{
+ "date": "2026-12-17T09:52:50.176Z",
+ "passed": 9,
+ "total": 9,
+ "results": [
+  {
+   "name": "not configured: a clear message, no form",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the model is shown by its name",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the price is shown",
+   "ok": true,
+   "extra": "0"
+  },
+  {
+   "name": "a companion is offered to carry the cost (or the page says one is needed)",
+   "ok": true,
+   "extra": "bots=0"
+  },
+  {
+   "name": "first click only asks to confirm the price: nothing sent",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the request names the companion, the prompt and accepts exactly the shown price",
+   "ok": true,
+   "extra": "{\"prompt\":\"Un rhinocéros vert menthe\",\"botId\":\"bot_gallery\",\"confirm\":true,\"acceptUsd\":0.02,\"nonce\":\"770e1ad0-1114-4f15-8e4b-ba65c7f7a4b2\"}"
+  },
+  {
+   "name": "the picture became an image layer marked as AI, with the prompt noted",
+   "ok": true,
+   "extra": "{\"t\":\"image\",\"pr\":{\"source\":\"ai\",\"note\":\"Un rhinocéros vert menthe\"},\"same\":true,\"n\":1}"
+  },
+  {
+   "name": "back in the editor with the layer selected in the layers list",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a refused generation (budget) says so and adds nothing",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}

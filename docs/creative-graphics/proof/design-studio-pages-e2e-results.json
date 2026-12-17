@@ -1,0 +1,132 @@
+{
+ "date": "2026-12-17T09:54:39.596Z",
+ "passed": 25,
+ "total": 25,
+ "results": [
+  {
+   "name": "starts with one page",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a second page holds its own layer",
+   "ok": true,
+   "extra": "[2,1]"
+  },
+  {
+   "name": "two page buttons, the new one current",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the page can be renamed",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "page 1 shows its own 2 layers",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "page 2 shows its own single layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "moving a page reorders the design (page 1 is now the ellipse page)",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "undo covers page moves",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a page can be duplicated (the current one, appended), with its layers and its own id",
+   "ok": true,
+   "extra": "[[\"\",2],[\"Story (copie)\",1]]"
+  },
+  {
+   "name": "a page can be deleted",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a drop shadow is stored on the layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "an entrance animation is stored on the layer",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "canvas is drawn",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "format change adapts the layout (same scale, centred): size kept, layer moved down",
+   "ok": true,
+   "extra": "y 270 -> 690"
+  },
+  {
+   "name": "'change the page only' leaves the layers where they were",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "no page error in the console",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the download screen is shown, the editor hidden",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "PNG of all pages: one file per page",
+   "ok": true,
+   "extra": "sklubs-design-1.png,sklubs-design-2.png"
+  },
+  {
+   "name": "page PNG is a real PNG at the real page size (1920×1080)",
+   "ok": true,
+   "extra": "1920x1080 48402 bytes"
+  },
+  {
+   "name": "PDF of all pages is a real 2-page PDF",
+   "ok": true,
+   "extra": "41773 bytes"
+  },
+  {
+   "name": "PDF page sizes follow the design pages",
+   "ok": true,
+   "extra": "1440x810,810x810"
+  },
+  {
+   "name": "WebM export is a real, non-empty video (EBML header)",
+   "ok": true,
+   "extra": "5315 bytes"
+  },
+  {
+   "name": "JSON export keeps pages and effects",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "back in the editor the page and the layers are intact",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the preview plays then comes back to rest",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}

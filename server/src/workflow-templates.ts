@@ -136,6 +136,87 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     edges: chain(["start", "sum", "text", "report"]),
   },
   {
+    id: "order-lines", name: "Une ligne par article", category: "Données", needs: [],
+    description: "Éclate des commandes en une ligne par article, en gardant le numéro et le client (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Commandes reçues", position: at(40, 120), config: { source: "webhook", input: [{ id: "A-1", client: "Léa", articles: [{ ref: "SAC-1", qte: 2 }, { ref: "STK-9", qte: 10 }] }, { id: "A-2", client: "Hugo", articles: [{ ref: "SAC-1", qte: 1 }] }] } },
+      { id: "split", kind: "action", label: "Une ligne par article", position: at(260, 120), config: { operation: { kind: "split", path: "/articles", keep: { commande: "/id", client: "/client" } } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(480, 120), config: { operation: { kind: "format", mode: "table", columns: { Commande: "/commande", Client: "/client", Référence: "/ref", Quantité: "/qte" } } } },
+      { id: "report", kind: "report", label: "Lignes de commande", position: at(700, 120) },
+    ],
+    edges: chain(["start", "split", "table", "report"]),
+  },
+  {
+    id: "due-dates", name: "Échéances à 30 jours", category: "Données", needs: [],
+    description: "Ajoute 30 jours à la date de chaque facture et écrit l'échéance au format jj/mm/aaaa (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Factures reçues", position: at(40, 120), config: { source: "webhook", input: [{ facture: "F-101", date: "2026-01-10", montant: 120 }, { facture: "F-102", date: "2026-02-15", montant: 80 }] } },
+      { id: "add", kind: "action", label: "Ajouter 30 jours", position: at(260, 120), config: { operation: { kind: "transform", fields: { echeance_iso: { fn: "addDays", path: "/date", by: 30 } } } } },
+      { id: "fr", kind: "action", label: "Date en français", position: at(480, 120), config: { operation: { kind: "transform", fields: { echeance: { fn: "date", path: "/echeance_iso", format: "fr" } } } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(700, 120), config: { operation: { kind: "format", mode: "table", columns: { Facture: "/facture", Montant: "/montant", Échéance: "/echeance" } } } },
+      { id: "report", kind: "report", label: "Échéances", position: at(920, 120) },
+    ],
+    edges: chain(["start", "add", "fr", "table", "report"]),
+  },
+  {
+    id: "low-stock", name: "Alerte stock bas", category: "Données", needs: [],
+    description: "Garde les produits dont le stock est inférieur à 5 et les classe du plus bas au plus haut (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Stocks reçus", position: at(40, 120), config: { source: "webhook", input: [{ produit: "Sac Mylar", stock: 3 }, { produit: "Sticker", stock: 120 }, { produit: "Grinder", stock: 0 }, { produit: "Plateau", stock: 4 }] } },
+      { id: "low", kind: "action", label: "Moins de 5 en stock", position: at(260, 120), config: { operation: { kind: "filter", test: { path: "/stock", op: "lt", value: 5 } } } },
+      { id: "sort", kind: "action", label: "Du plus bas au plus haut", position: at(480, 120), config: { operation: { kind: "sort", path: "/stock", order: "asc" } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(700, 120), config: { operation: { kind: "format", mode: "table", columns: { Produit: "/produit", Stock: "/stock" } } } },
+      { id: "report", kind: "report", label: "Stocks à réapprovisionner", position: at(920, 120) },
+    ],
+    edges: chain(["start", "low", "sort", "table", "report"]),
+  },
+  {
+    id: "tag-contacts", name: "Étiqueter des contacts", category: "Données", needs: [],
+    description: "Ajoute une source et une étiquette à chaque contact, et renomme le champ e-mail (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Contacts reçus", position: at(40, 120), config: { source: "webhook", input: [{ nom: "Léa", email: "lea@example.test" }, { nom: "Hugo", email: "hugo@example.test" }] } },
+      { id: "tag", kind: "action", label: "Ajouter source et étiquette", position: at(260, 120), config: { operation: { kind: "set", fields: { contact: "/email" }, constants: { source: "salon", etiquette: "à rappeler" } } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(480, 120), config: { operation: { kind: "format", mode: "table", columns: { Nom: "/nom", Contact: "/contact", Source: "/source", Étiquette: "/etiquette" } } } },
+      { id: "report", kind: "report", label: "Contacts étiquetés", position: at(700, 120) },
+    ],
+    edges: chain(["start", "tag", "table", "report"]),
+  },
+  {
+    id: "merge-lists", name: "Fusionner deux listes de contacts", category: "Données", needs: [],
+    description: "Réunit deux listes de contacts en une seule et retire les doublons d'e-mail (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Deux listes reçues", position: at(40, 120), config: { source: "webhook", input: [[{ nom: "Léa", email: "lea@example.test" }, { nom: "Hugo", email: "hugo@example.test" }], [{ nom: "Hugo", email: "hugo@example.test" }, { nom: "Inès", email: "ines@example.test" }]] } },
+      { id: "merge", kind: "action", label: "Réunir les listes", position: at(260, 120), config: { operation: { kind: "merge" } } },
+      { id: "uniq", kind: "action", label: "Un seul par e-mail", position: at(480, 120), config: { operation: { kind: "unique", path: "/email" } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(700, 120), config: { operation: { kind: "format", mode: "table", columns: { Nom: "/nom", "E-mail": "/email" } } } },
+      { id: "report", kind: "report", label: "Liste fusionnée", position: at(920, 120) },
+    ],
+    edges: chain(["start", "merge", "uniq", "table", "report"]),
+  },
+  {
+    id: "product-labels", name: "Étiquettes de produits", category: "Données", needs: [],
+    description: "Met la référence en majuscules et compose une ligne « RÉFÉRENCE — nom — prix » par produit (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Produits reçus", position: at(40, 120), config: { source: "webhook", input: [{ ref: "sac-1", nom: "Sac Mylar", prix: 12.5 }, { ref: "stk-9", nom: "Sticker holo", prix: 0.99 }] } },
+      { id: "code", kind: "action", label: "Référence en majuscules", position: at(260, 120), config: { operation: { kind: "transform", fields: { code: { fn: "upper", path: "/ref" } } } } },
+      { id: "label", kind: "action", label: "Composer la ligne", position: at(480, 120), config: { operation: { kind: "transform", keep: false, fields: { etiquette: { fn: "concat", parts: [{ path: "/code" }, " — ", { path: "/nom" }, " — ", { path: "/prix" }, " €"] } } } } },
+      { id: "text", kind: "action", label: "Une ligne par produit", position: at(700, 120), config: { operation: { kind: "format", mode: "text", template: "{{/etiquette}}" } } },
+      { id: "report", kind: "report", label: "Étiquettes", position: at(920, 120) },
+    ],
+    edges: chain(["start", "code", "label", "text", "report"]),
+  },
+  {
+    id: "price-range", name: "Fourchette de prix par catégorie", category: "Données", needs: [],
+    description: "Pour chaque catégorie : nombre de produits, prix le plus bas et prix le plus haut (traitement local, sans appel).",
+    nodes: [
+      { id: "start", kind: "trigger", label: "Produits reçus", position: at(40, 120), config: { source: "webhook", input: [{ categorie: "Sacs", prix: 12.5 }, { categorie: "Sacs", prix: 9 }, { categorie: "Stickers", prix: 0.99 }, { categorie: "Stickers", prix: 1.5 }, { categorie: "Sacs", prix: 20 }, { categorie: "Stickers", prix: 2 }] } },
+      { id: "sum", kind: "action", label: "Regrouper par catégorie", position: at(260, 120), config: { operation: { kind: "summarize", groupBy: "/categorie", aggregates: [{ name: "produits", fn: "count" }, { name: "prix_min", fn: "min", path: "/prix" }, { name: "prix_max", fn: "max", path: "/prix" }] } } },
+      { id: "table", kind: "action", label: "Tableau lisible", position: at(480, 120), config: { operation: { kind: "format", mode: "table" } } },
+      { id: "report", kind: "report", label: "Fourchettes de prix", position: at(700, 120) },
+    ],
+    edges: chain(["start", "sum", "table", "report"]),
+  },
+  {
     id: "api-key", name: "API privée avec clé", category: "API", needs: ["Une clé enregistrée pour le site de l'API"],
     description: "Appelle une API qui demande une clé (exemple : GitHub). La clé est rangée côté serveur et n'apparaît jamais dans le journal.",
     nodes: [

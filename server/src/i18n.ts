@@ -6,6 +6,7 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  */
 const FR: Record<string, string> = {
   "Artifact not found.": "Création introuvable.",
+  "Design not found": "Design introuvable.",
   "Mission “{title}”: entrusted to me, starting…": "Mission « {title} » : elle m’est confiée, je commence…",
   "Mission “{title}”": "Mission « {title} »",
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
@@ -35,6 +36,7 @@ const FR: Record<string, string> = {
   "Commenting is disabled.": "Les commentaires sont désactivés.",
   "Write 1 to 2000 characters.": "Écris entre 1 et 2 000 caractères.",
   "Too many copies. Wait a minute.": "Trop de copies. Attends une minute.",
+  "(copy)": "(copie)",
   "Invalid React project.": "Projet React non valide.",
   "Only invited editors can propose changes.": "Seuls les éditeurs invités peuvent proposer des modifications.",
   "Provide changed source up to 512 KiB.": "Fournis un code source modifié de 512 Kio maximum.",
