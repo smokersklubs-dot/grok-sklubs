@@ -8,7 +8,7 @@ import { WebSocket } from "ws";
 
 /**
  * Phones as relay devices (docs/RELAIS-PROTOCOLE.md §13, revision 1.2): a fake phone relay — the server-side view of
- * the Android app in android/app/src/main/java/app/sklubot/android/relay — pairs with kind "phone" against the real
+ * the Android app in mobile/modules/sklubot-relay (variant « complet ») — pairs with kind "phone" against the real
  * server, and the bot's "my computer" tools are mapped to the phone's operations. A scripted model plays the bot.
  */
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-phone-"));

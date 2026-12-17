@@ -320,7 +320,7 @@ Côté serveur Sklubot : outils `my_files`, `my_file_read`, `my_file_write`, `my
 
 ## 13. Téléphones (révision 1.2)
 
-L'appli Sklubot pour Android (`android/app/src/main/java/app/sklubot/android/relay/`) parle ce protocole tel quel (§1 à §9 : `hello`, appairage par code affiché sur le téléphone, jeton, rotation, révocation, reconnexion, codes de fermeture). Elle annonce :
+L'appli Sklubot pour Android, variante « complet » (`mobile/modules/sklubot-relay/android/src/main/java/app/sklubot/android/relay/`, relais repris de l'ancienne appli `android/` retirée le 17/12/2026) parle ce protocole tel quel (§1 à §9 : `hello`, appairage par code affiché sur le téléphone, jeton, rotation, révocation, reconnexion, codes de fermeture). Elle annonce :
 
 ```json
 { "type": "hello", "v": 1, "protocol": "1.2", "auth": null,

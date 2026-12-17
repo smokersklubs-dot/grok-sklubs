@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-// Browser-extension support (botapi.ts, 2026-12-13): a program (the extension) uploads a file into the
+// Bot API attachments (botapi.ts, 2026-12-13): a program uploads a file into the
 // bot's library (POST /v1/bot/attachments, multipart, write scope), then sends a message carrying it
 // (attachments: [{ path }]). Paths resolve inside the bot's own library only; scopes and sizes enforced.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-extattach-"));
@@ -115,20 +115,4 @@ test("an oversized upload is refused (10 MB at most)", async () => {
   resetLimits();
   const big = await upload(writeSecret, "big.bin", Buffer.alloc(10 * 1024 * 1024 + 1, 65));
   assert.equal(big.status, 413, big.text.slice(0, 200));
-});
-
-test("the extension package is present and Declares the Bot API calls it makes", async () => {
-  const manifestPath = path.resolve(import.meta.dirname, "../../extension/manifest.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  assert.equal(manifest.manifest_version, 3);
-  assert.ok(manifest.permissions.includes("storage"));
-  assert.ok(manifest.permissions.includes("scripting"), "the selected-text grab needs scripting");
-  assert.ok(manifest.commands["ask-about-screen"], "the ask-about-the-screen shortcut is declared");
-  assert.equal(manifest.background.service_worker, "background.js");
-  const panel = readFileSync(path.resolve(import.meta.dirname, "../../extension/panel.js"), "utf8");
-  assert.match(panel, /\/bot\/attachments/, "the panel uploads captures");
-  assert.match(panel, /\/bot\/messages/, "the panel sends through the Bot API");
-  assert.match(panel, /captureVisibleTab/, "the panel can capture the tab");
-  assert.match(panel, /executeScript/, "the panel can grab the selected text");
-  assert.match(panel, /texte-selectionne\.txt/, "the selected text goes as a text attachment");
 });

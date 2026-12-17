@@ -43,7 +43,7 @@ test("desktop builds: newest of each kind, odd names ignored, Android when prese
   put("sklubot.apk", 50);
   mkdirSync(path.join(dir, "Sklubot-9.9.9-win.exe"));
   const d = appDownloads(dir);
-  assert.equal(d.android, null, "the archived WebView is not a public download");
+  assert.equal(d.android, null, "a bare sklubot.apk (the retired WebView app) is not a public download");
   assert.deepEqual(d.desktop.map((f) => [f.name, f.os, f.kind, f.version, f.size]), [
     ["Sklubot-1.10.0-linux.deb", "linux", "deb", "1.10.0", 90],
     ["Sklubot-1.2.0-linux.AppImage", "linux", "AppImage", "1.2.0", 120],
