@@ -128,7 +128,8 @@ test("a fresh install only accepts its first account with the setup code", async
 });
 
 // ── 1. Links in a bot's library never reach outside it ───────────────────────
-test("a link or a pipe in a bot's library is never served, read or written through", async () => {
+// Symbolic links (refused without Developer Mode) and named pipes (no mkfifo): a POSIX host.
+test("a link or a pipe in a bot's library is never served, read or written through", { skip: process.platform === "win32" ? "Windows host: links and named pipes need a POSIX host" : false }, async () => {
   const ws = workspaceOf(bot.id);
   const secret = path.join(process.env.DATA_DIR!, "outside-secret.txt");
   writeFileSync(secret, "TOP-SECRET-DATABASE");

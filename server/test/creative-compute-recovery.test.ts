@@ -66,7 +66,7 @@ test("pending release requires recorded acknowledgement; denied claims can recon
  assert.equal(q.usage().cpu,0);
 });
 
-test("runtime retries only release-pending on private central socket, refusal stays quarantined",async t=>{
+test("runtime retries only release-pending on private central socket, refusal stays quarantined",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const {createServer}=await import("node:net");
  const dir=mkdtempSync(join(tmpdir(),"cm07-retry-"));
  const previous=process.env.DATA_DIR;
@@ -96,7 +96,7 @@ test("runtime retries only release-pending on private central socket, refusal st
  assert.ok(seen.every(x=>x.leaseId==="lease"&&x.jobId===a.id));
 });
 
-test("runtime cannot claim work without a fresh qualified matching Contabo session",async t=>{
+test("runtime cannot claim work without a fresh qualified matching Contabo session",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const dir=mkdtempSync(join(tmpdir(),"cm07-mandatory-registry-"));
  const previous=process.env.DATA_DIR;process.env.DATA_DIR=dir;
  t.after(()=>{if(previous===undefined)delete process.env.DATA_DIR;else process.env.DATA_DIR=previous;rmSync(dir,{recursive:true,force:true});});
@@ -127,7 +127,7 @@ test("runtime cannot claim work without a fresh qualified matching Contabo sessi
  assert.equal(q.usage().cpu,0);
 });
 
-test("remote release recovery uses original durable generation after restart, never current session",async t=>{
+test("remote release recovery uses original durable generation after restart, never current session",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const {createServer}=await import("node:net");
  const dir=mkdtempSync(join(tmpdir(),"cm07-old-session-"));
  t.after(()=>rmSync(dir,{recursive:true,force:true}));

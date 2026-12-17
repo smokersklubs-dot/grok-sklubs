@@ -19,6 +19,9 @@ process.env.DEFAULT_MODEL = "script:script-1";
 process.env.MAX_STEPS = "6";
 process.env.COMPACT_CHARS = "6000";
 for (const k of ["MAX_BOTS", "ANTHROPIC_API_KEY", "XAI_API_KEY", "OPENAI_API_KEY", "DEMO_MODE", "HOSTED_MODE", "ANTHROPIC_BASE_URL"]) delete process.env[k];
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 
 const { registerProvider, ProviderError } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");

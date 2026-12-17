@@ -34,7 +34,7 @@ async function socketFixture(t:TestContext,path:string,handle:(req:Req)=>unknown
  await new Promise<void>((resolve,reject)=>{s.once("error",reject);s.listen(path,resolve);});
  t.after(async()=>{await new Promise<void>(resolve=>s.close(()=>resolve()));});
 }
-test("approved conversation -> runtime -> private sockets -> verified private delivery and scoped replay",async t=>{
+test("approved conversation -> runtime -> private sockets -> verified private delivery and scoped replay",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  // Actual app DB, file library, queue, registry and dispatcher. Synthetic worker
  // and central responses only; not a Docker, hardware or production test.
  const db=new DatabaseSync(join(root,"queue.sqlite"));t.after(()=>db.close());
