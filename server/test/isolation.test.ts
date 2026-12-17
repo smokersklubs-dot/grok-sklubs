@@ -253,6 +253,11 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const { channelStore } = await import("../src/channelstore.js");
   ids.waHook = "a1b2c3d4e5f6a7b8c9d0e1f2";
   channelStore.set(ids.bot1, "whatsapp_cloud", { token: "EAA-ALPHASECRET", appSecret: "0123456789abcdef0123456789abcdef" }, { phoneNumberId: "123456789", wabaId: "", displayNumber: "+33 1 00 00 00 09", hookId: ids.waHook, verifyToken: "ALPHASECRET-verify", verified: false, ownerWa: null, linkCode: null, templateName: "", templateLang: "", error: null });
+  // « Paiement Stripe » (stripetrigger.ts): A's bot2 routine is a Stripe webhook with no signing secret yet. Its real
+  // hook token is tried below without a Stripe-Signature: refused (401), never run — a Stripe routine never accepts an
+  // unsigned call, unlike a plain webhook (bot1's, 200). Written straight to the preset table: nothing reaches Stripe.
+  const { stripePresets } = await import("../src/stripetrigger.js");
+  stripePresets.set(ids.routine_bot2, { event: "payment", minAmount: 1000, currency: "eur" });
 });
 
 /** A's value for a route parameter, from the static segment before it. Unknown → the suite fails (add it here). */
@@ -548,7 +553,7 @@ test("B, a stranger, gets 403/404 on every parameterised route with A's ids, and
         if (r.key === "GET /p/:token" || r.key === "GET /p/:token/") { if (res.status !== (bot === "bot1" ? 200 : 404) || (bot === "bot2" && leakIn(res.text))) problems.push(`${r.key} (${bot}, ${bot === "bot1" ? "link" : "private"}) → ${res.status}`); continue; }
         if (leakIn(res.text)) problems.push(`${r.key} (${bot}) → ${res.status} LEAKS: ${res.text.slice(0, 160)}`);
         // The payment webhook of a provider that is planned but not written: 501 in hosted mode (nothing changes), else 404.
-        const want = r.key === "POST /hooks/:token" ? [200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : r.key === "GET /telephony/whatsapp-cloud/:hook" ? [403] : r.key === "POST /telephony/whatsapp-cloud/:hook" ? [401] : [404, 410];
+        const want = r.key === "POST /hooks/:token" ? [bot === "bot2" ? 401 : 200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : r.key === "GET /telephony/whatsapp-cloud/:hook" ? [403] : r.key === "POST /telephony/whatsapp-cloud/:hook" ? [401] : [404, 410];
         if (!want.includes(res.status)) problems.push(`${r.key} (${bot}) public route → ${res.status}`);
         continue;
       }

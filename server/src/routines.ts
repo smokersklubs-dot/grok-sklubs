@@ -31,8 +31,12 @@ function hasActiveRun(id: string): boolean {
 export const isNativeTrigger = (t: string): t is NativeTrigger => (NATIVE_TRIGGERS as readonly string[]).includes(t);
 const APP_NAMES: Record<string, string> = { gmail: "Gmail", gcalendar: "Google Calendar", gdrive: "Google Drive", outlook: "Outlook", slack: "Slack", searchconsole: "Search Console" };
 
-export function describeRoutine(r: { trigger: string; schedule: string; runAt: number | null; timezone: string; native?: Routine["native"] }, locale?: Locale): string {
-  if (r.trigger === "webhook") return tr(locale, "When its web address is called");
+/** A ready-made webhook (stripetrigger.ts « Paiement Stripe ») says what it waits for; null: a plain webhook. */
+let webhookDescriber: (routineId: string, locale?: Locale) => string | null = () => null;
+export const setWebhookDescriber = (fn: typeof webhookDescriber) => { webhookDescriber = fn; };
+
+export function describeRoutine(r: { id?: string; trigger: string; schedule: string; runAt: number | null; timezone: string; native?: Routine["native"] }, locale?: Locale): string {
+  if (r.trigger === "webhook") return (r.id ? webhookDescriber(r.id, locale) : null) ?? tr(locale, "When its web address is called");
   if (r.trigger === "botmail") return tr(locale, "When an email arrives at its own address");
   if (r.native && r.trigger === "email") return r.native.query ? tr(locale, "When a new email matches “{query}” in {account}", { query: r.native.query, account: r.native.account }) : tr(locale, "When a new email arrives in {account}", { account: r.native.account });
   if (r.native && r.trigger === "slack") {
@@ -125,7 +129,7 @@ function toRoutine(r: any): RoutineRecord {
     runAt: r.run_at, hookToken: r.hook_token, watchHash: r.watch_hash ?? null,
     watch: r.trigger === "watch" ? { kind: r.watch_kind, target: r.watch_target, everyMin: r.watch_every_min, lastCheckedAt: r.watch_checked_at ?? null } : null, hookUrl: r.hook_token ? `${config.publicUrl}/api/hooks/${r.hook_token}` : null,
     native, nativeState, rawInputs, inputsHash: r.inputs_hash ?? null,
-    enabled, lastRunAt: r.last_run_at, nextRunAt: next, describe: describeRoutine({ trigger: r.trigger, schedule: r.schedule, runAt: r.run_at, timezone: r.timezone, native }),
+    enabled, lastRunAt: r.last_run_at, nextRunAt: next, describe: describeRoutine({ id: r.id, trigger: r.trigger, schedule: r.schedule, runAt: r.run_at, timezone: r.timezone, native }),
     createdAt: r.created_at,
     skipUnchanged: !!r.skip_unchanged, inputs: rawInputs.map(inputLabel), failures: r.failures ?? 0, pausedReason: r.paused_reason ?? null,
     running: hasActiveRun(r.id),
