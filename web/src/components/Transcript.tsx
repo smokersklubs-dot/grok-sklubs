@@ -872,6 +872,7 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const pinnedTop = useRef(0);
   const restore = useRef<ScrollAnchor | null>(null); // the message being read when older ones load (lib/scrollanchor.ts)
   const [showJump, setShowJump] = useState(false);
   const t = useT();
@@ -894,7 +895,9 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
 
   const toBottom = () => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    pinnedTop.current = el.scrollTop;
   };
 
   useLayoutEffect(() => {
@@ -923,6 +926,8 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
       } else if (pinned.current) toBottom();
     });
     ro.observe(el);
+    // The keyboard or composer can shrink the visible area without resizing the messages.
+    if (scroller.current) ro.observe(scroller.current);
     return () => ro.disconnect();
   }, []);
 
@@ -930,7 +935,14 @@ export function Transcript({ bot, thread, live }: { bot: Bot; thread: Thread | u
     const el = scroller.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
+    // When fonts or cards resize, browser scroll anchoring can emit a scroll before
+    // ResizeObserver runs. A growing gap without upward motion isn't the reader scrolling away.
+    if (pinned.current && dist > 40 && el.scrollTop >= pinnedTop.current) {
+      toBottom();
+      return;
+    }
     pinned.current = dist <= 40;
+    if (pinned.current) pinnedTop.current = el.scrollTop;
     setShowJump(dist > 200);
   };
 
