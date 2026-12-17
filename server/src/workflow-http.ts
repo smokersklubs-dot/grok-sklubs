@@ -180,12 +180,19 @@ export async function sendRequest(ownerId: string, resolved: ResolvedRequest, si
   const { op, url, bodyText: body } = resolved;
   const headers = new Headers({ ...op.headers, "user-agent": "Sklubot-Workflow/1" });
   const secrets: string[] = [];
+  let sendUrl = url;
   if (op.credentialId) {
     const cred = workflowCredentials.secret(ownerId, op.credentialId);
     if (!cred) bad("la clé enregistrée a disparu ou ne peut pas être ouverte.");
     if (new URL(url).hostname.toLowerCase() !== cred!.host) bad(`la clé enregistrée sert pour ${cred!.host}, pas pour cette adresse.`);
-    headers.set(cred!.header, cred!.value);
-    secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "", ...(cred!.also ?? []));
+    if (cred!.location === "query") {
+      // Clé dans l'adresse : ajoutée ici seulement, jamais écrite dans le brouillon ; masquée sous ses deux formes (brute et encodée).
+      const u = new URL(url); u.searchParams.set(cred!.header, cred!.value); sendUrl = u.toString();
+      secrets.push(cred!.value, encodeURIComponent(cred!.value), sendUrl);
+    } else {
+      headers.set(cred!.header, cred!.value);
+      secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "", ...(cred!.also ?? []));
+    }
   }
   if (body !== undefined) headers.set("content-type", "application/json");
 
@@ -200,7 +207,7 @@ export async function sendRequest(ownerId: string, resolved: ResolvedRequest, si
     const both = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let wait = op.retryDelayMs * 2 ** n;
     try {
-      const res = await fetcher(url, { method: op.method, headers, body, redirect: "manual", signal: both });
+      const res = await fetcher(sendUrl, { method: op.method, headers, body, redirect: "manual", signal: both });
       const textBody = await readCapped(res);
       last = { status: res.status, contentType: res.headers.get("content-type") ?? "", text: textBody };
       lastError = null;
