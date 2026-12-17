@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
 import { config } from "./config.js";
-import { audit, bots, pages, randomToken, type PageRecord, type UserRecord } from "./store.js";
+import { audit, bots, pages, randomToken, type BotRecord, type PageRecord, type UserRecord } from "./store.js";
 import { jsonTooDeep, RateWindow, readBodyWithinLimit } from "./hardening.js";
 import { fail } from "./routeinput.js";
 import { tr } from "./i18n.js";
@@ -203,15 +203,25 @@ async function duplicate(c: Context) {
   const bot = typeof botId === "string" && bots.owned(user.id, botId);
   if (!bot || bot.kind !== "agent" || bot.hidden) return missing();
   if (copies.over(user.id)) return fail(429, "Too many copies. Wait a minute.");
-  const { saved } = snapshot(page);
+  const copy = copyIntoBot(bot, user, `${page.title} ${tr(user.locale, "(copy)")}`, snapshot(page).saved);
+  return c.json({ token: copy.token, botId: copy.botId, title: copy.title });
+}
+
+/** The latest saved source of one of the account's apps (code and local assets only), for the public marketplace. */
+export function pageSource(page: PageRecord) {
+  if (!/^artifacts\/artifact-[\w-]+\.html$/.test(page.path)) return missing();
+  return snapshot(page).saved;
+}
+
+/** One copy engine for « Copie privée » and the public marketplace: a new private app in `bot`, from source only. */
+export function copyIntoBot(bot: BotRecord, user: UserRecord, title: string, saved: { html: string; files: { file: string; content: string }[] }) {
   const name = (saved.files.some(f => f.file === REACT_PROJECT_FILE) ? "artifact-react-" : "artifact-") + randomToken(12);
   const path = pathOf(bot.id, name, true);
   if (pages.forPath(bot.id, path, config.publicUrl)) return stale();
   // Only the already-served source and local assets. No state, comments, roles, links or history.
-  const result = publishPage({ name, title: `${page.title} ${tr(user.locale, "(copy)")}`, html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
+  const result = publishPage({ name, title, html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
   if (result.isError) return fail(413, result.content);
-  const copy = pages.forPath(bot.id, path, config.publicUrl) ?? missing();
-  return c.json({ token: copy.token, botId: copy.botId, title: copy.title });
+  return pages.forPath(bot.id, path, config.publicUrl) ?? missing();
 }
 
 function reactInput(text: string) {
