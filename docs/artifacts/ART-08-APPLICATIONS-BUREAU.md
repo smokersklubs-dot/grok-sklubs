@@ -2,7 +2,7 @@
 
 ## Ce que voit l'utilisateur
 
-- Dans l'Atelier, au-dessus de l'aperçu d'une création dont il est propriétaire :
+- Dans le panneau d'une création ouvert depuis le chat (sous « Télécharger cette version »), dans l'Atelier au-dessus de l'aperçu, et dans **Créations › Créations en application** (appli bureau), pour une création dont il est propriétaire :
   - **dans l'appli bureau Sklubot** : « Installer comme application ». L'appli pose sa propre question (Installer / Annuler). Une fois installée, la création s'ouvre dans sa fenêtre. Les boutons deviennent alors « Ouvrir l'application » et « Désinstaller » ;
   - **dans un navigateur** : « Ouvrir comme application », qui ouvre la création seule dans un nouvel onglet (`/?app=<jeton>`).
 - **Windows** : une icône est créée sur le bureau. Sa fenêtre a sa propre identité dans la barre des tâches.

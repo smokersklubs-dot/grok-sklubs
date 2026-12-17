@@ -163,7 +163,7 @@ test("refuses before any effect: agent blocks, unknown operations, forbidden hea
 
 test("the studio's « direct or chantier » rule (workflowExecutionMode) is exactly what the runner refuses", async () => {
   const { WORKFLOW_NODE_KINDS, CHANTIER_ONLY_KINDS, workflowExecutionMode } = await import("../src/workflow-draft.js");
-  assert.deepEqual([...CHANTIER_ONLY_KINDS].sort(), ["agent", "approval"]);
+  assert.deepEqual([...CHANTIER_ONLY_KINDS].sort(), ["agent"]);
   const one = (node: WorkflowDraft["nodes"][number]) => draft([{ id: "start", kind: "trigger", label: "Démarrage" }, node], [{ id: "e1", source: "start", target: node.id }]);
   for (const kind of WORKFLOW_NODE_KINDS.filter((k) => k !== "trigger")) {
     // A valid block of each kind: the only refusal left is the chantier one, or none.
