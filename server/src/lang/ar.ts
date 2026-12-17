@@ -1115,6 +1115,7 @@ export const ar: Record<string, string> = {
   "past_due": "متأخر السداد",
   "suspended": "موقوف",
   "Artifact not found.": "لم يُعثر على النتيجة.",
+  "Design not found": "لم يتم العثور على التصميم",
   "Mission “{title}”: entrusted to me, starting…": "المهمة «{title}»: أُسندت إليّ، أبدأ الآن…",
   "Mission “{title}”": "المهمة «{title}»",
   "This version has changed. Reload before saving.": "تغيّرت هذه النسخة. أعد التحميل قبل الحفظ.",
@@ -3397,4 +3398,9 @@ export const ar: Record<string, string> = {
   "This one-time routine has already run.": "سبق تشغيل هذا الروتين لمرة واحدة.",
   "Workflow result unavailable.": "نتيجة سير العمل غير متاحة.",
   "The original workflow version or receipt is unavailable.": "النسخة الأصلية لسير العمل أو إيصالها غير متاح.",
+  "Type your account's e-mail address to confirm.": "اكتب عنوان البريد الإلكتروني لحسابك للتأكيد.",
+  "Choose who to block.": "اختر الشخص الذي تريد حظره.",
+  "You cannot block yourself.": "لا يمكنك حظر نفسك.",
+  "You blocked too many people.": "لقد حظرت عددًا كبيرًا جدًا من الأشخاص.",
+  "That person is not blocked.": "هذا الشخص غير محظور.",
 };

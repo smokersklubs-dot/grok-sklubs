@@ -139,6 +139,8 @@ export default function App() {
   useEffect(() => { if (boot !== "ready") endCall(); }, [boot]);
   // L184: the owner's applied bot theme (a theme belongs to an account: cleared when signed out).
   useEffect(() => { if (boot === "ready") void loadBotTheme(useStore.getState().call); else clearBotTheme(); }, [boot]);
+  // « Bloquer » (server moderation.ts): the people whose messages in shared chats this account no longer sees.
+  useEffect(() => { if (boot === "ready") void useStore.getState().loadBlocked(); else useStore.getState().setBlocked([]); }, [boot]);
   useEffect(() => {
     if (boot !== "ready") return;
     // With the background connection on (complet build), the service notifies at once: no periodic check on top.

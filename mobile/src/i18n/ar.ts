@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: Partial<Record<Key, string>> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "عنوان بريدك الإلكتروني، للتأكيد",
+  "block.section": "الأشخاص",
+  "block.list": "الأشخاص المحظورون",
+  "block.listHint": "لن تظهر لك رسائلهم في المحادثات المشتركة. ولا يُبلَّغون بذلك.",
+  "block.none": "لم تحظر أحدًا.",
+  "block.action": "حظر",
+  "block.actionFor": "حظر {name}",
+  "block.confirmTitle": "حظر {name}؟",
+  "block.confirmBody": "لن ترى رسائله في المحادثات المشتركة بعد الآن. يمكنك إلغاء الحظر من الإعدادات ← الأشخاص المحظورون.",
+  "block.unblock": "إلغاء الحظر",
+  "block.unblockFor": "إلغاء حظر {name}",
+  "block.someone": "شخص ما",
   "artifact.personal": "بياناتي",
   "artifact.shared": "البيانات المشتركة",
   "artifact.json": "بيانات JSON · 64 KiB · بلا أسرار",

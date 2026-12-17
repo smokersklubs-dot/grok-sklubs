@@ -2,6 +2,9 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** Textos en español (tuteo, como el francés). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const es: PartialDict = {
+  // Boutiques : push mobile et conformité (docs/STORES.md)
+  "account.deleteEmail": "Tu dirección de correo, para confirmar",
+  "reports.author": "Mensaje de una persona del chat compartido: {name}",
   // X-Field, pages (Premium Light, docs/experience/XFIELD-PAGES.md)
   "xf.mcard.menu": "Acciones para «{title}»",
   "xf.mcard.open": "Abrir la misión",

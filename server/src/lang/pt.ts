@@ -3,6 +3,7 @@ export const pt: Record<string, string> = {
   "Mission “{title}”: entrusted to me, starting…": "Missão “{title}”: confiada a mim, começando…",
   "Mission “{title}”": "Missão “{title}”",
   "Artifact not found.": "Criação não encontrada.",
+  "Design not found": "Design não encontrado.",
   "This version has changed. Reload before saving.": "A versão mudou. Recarrega antes de guardar.",
   "Too many changes. Wait a minute.": "Demasiadas alterações. Aguarda um minuto.",
   "Request too large.": "O pedido é demasiado grande.",
@@ -3259,4 +3260,9 @@ export const pt: Record<string, string> = {
   "Meeting actions put on the work board: {n}; the bots' ones are launched.": "Ações da reunião colocadas no quadro de trabalho: {n}; as dos bots foram lançadas.",
   "Meeting actions put on the work board: {n}.": "Ações da reunião colocadas no quadro de trabalho: {n}.",
   "Meeting actions to approve: {n}": "Ações da reunião para aprovar: {n}",
+  "Type your account's e-mail address to confirm.": "Digite o endereço de e-mail da sua conta para confirmar.",
+  "Choose who to block.": "Escolha quem bloquear.",
+  "You cannot block yourself.": "Você não pode bloquear a si mesmo.",
+  "You blocked too many people.": "Você bloqueou pessoas demais.",
+  "That person is not blocked.": "Essa pessoa não está bloqueada.",
 };
