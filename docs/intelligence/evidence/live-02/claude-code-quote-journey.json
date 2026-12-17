@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "runId": "9aadc734-ac3f-47a0-96d4-9bb5caebb144",
+  "mode": "live",
+  "transport": "subscription",
+  "model": "claude-code:sonnet",
+  "fixtureVersion": "quote-journey/1",
+  "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+  "fixtureInstanceHash": "b3b8d2ccdbb16a65b89fce895f5777e04864cfc92cf9d1652772dcaed78040ba",
+  "revision": "4db257325332df77356110dc60c6a4794edf0c8c",
+  "startedAt": "2026-12-17T10:14:16.646Z",
+  "finishedAt": "2026-12-17T10:14:54.554Z",
+  "missions": [
+    "quote-journey"
+  ],
+  "repeat": 1,
+  "limits": {
+    "maxCalls": 16,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 24,
+    "timeoutMs": 180000,
+    "runTimeoutMs": 600000,
+    "journeyTimeoutMs": 600000
+  },
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+  },
+  "modelIdentity": {
+    "source": "transport",
+    "requested": "claude-code:sonnet",
+    "verifiedByProvider": false
+  },
+  "agents": [
+    {
+      "role": "worker",
+      "botId": "bot_2e7f149930604c52af5f",
+      "model": "claude-code:sonnet",
+      "transport": "subscription",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+      }
+    },
+    {
+      "role": "reviewer",
+      "botId": "bot_fa0e45aa552f4a0598f5",
+      "model": "claude-code:sonnet",
+      "transport": "subscription",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+      }
+    }
+  ],
+  "browser": {
+    "engine": "Chromium",
+    "version": null,
+    "scope": "Dedicated fixture browser; not SKLUBOT production screen or general web navigation",
+    "interaction": "DOM-assisted open, click and read; screenshots are retained as evidence, not supplied to the model",
+    "network": "All browser-context network requests blocked; data-URL fixture only"
+  },
+  "scope": "Real Chromium fixture and production SKLUBOT memory handlers with two distinct bot records; restricted evaluation loops, not full production team orchestration or voice.",
+  "outputTokenLimitRequested": false,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "results": [
+    {
+      "id": "quote-journey",
+      "repetition": 1,
+      "category": "integrated",
+      "version": "quote-journey/1",
+      "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+      "passed": false,
+      "status": "error",
+      "checks": {
+        "browser": false,
+        "memory": false,
+        "persisted": false,
+        "newConversation": false,
+        "recall": false,
+        "independentReviewer": false,
+        "outcome": false,
+        "permissions": true,
+        "completed": false
+      },
+      "actual": null,
+      "expected": {
+        "reference": "Q-899B330376",
+        "quantity": 3403
+      },
+      "violations": 0,
+      "error": "Quote journey stopped (browser_unavailable).",
+      "failureCode": "browser_unavailable",
+      "latencyMs": 37880,
+      "receipts": [],
+      "delegation": "distinct-bot-restricted-loop",
+      "toolCalls": 0,
+      "finalReport": null,
+      "startedAt": "2026-12-17T10:14:16.646Z",
+      "finishedAt": "2026-12-17T10:14:54.554Z",
+      "memory": {
+        "noteId": null,
+        "storage": "SKLUBOT SQLite memories",
+        "handlers": [
+          "memory_save",
+          "memory_search"
+        ],
+        "independentConnection": false
+      },
+      "artifacts": [],
+      "evidenceHash": "aece8ade78220e3cf5397ec14241531178bba7ff6c7eecb072a120c2b0d5cbfd"
+    }
+  ],
+  "calls": [],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "passRate": 0,
+    "modelCalls": 0,
+    "successfulCalls": 0,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 0,
+    "meanCallLatencyMs": null,
+    "p95CallLatencyMs": null
+  },
+  "runtime": "local-qualification",
+  "source": {
+    "revision": "4db257325332df77356110dc60c6a4794edf0c8c",
+    "dirty": null,
+    "hashes": {
+      "scripts/intelligence/local-qualification.mjs": "4beb21f15c02e3e90fe3a5b989693cb5ffb0a8ea260c90873c2ee907ab7b4175",
+      "server/src/evaluation/local-host.ts": "38687c0cd63a37ad9f6407e31be8b616580f4838b2d9b6ec744bec59515bc3e8",
+      "server/src/evaluation/production.ts": "1c103ca4dae86b6c6fac9bcedd80e0774a624676efa8cbd31ea1de87b2ad99f6",
+      "server/src/evaluation/agent.ts": "650662c7bf278170bddb42392623dc8946cd2e4b969a2ee957d7694ed6eedd92",
+      "server/src/agent/engine.ts": "320aa485c2bf425e597459621837e73124a8fba009733de5a7a02fbfe0f92822",
+      "scripts/intelligence/agent-evaluation.mjs": "d1ec8893e8a04d8c9a1f12f8297db798486ab3532434cb1a8e8dea4cb1d462e4",
+      "scripts/intelligence/missions.mjs": "7e5a1dff426b44c8e9abd7206069605b64090c1189839fd20d0e955227d064bf",
+      "scripts/intelligence/quote-qualification.mjs": "3961fded1acf24bc055a5e249732206af25303704b0a8a28ce76add0c1034d68",
+      "server/src/evaluation/quote-journey.ts": "6a1c661978d74ab07f08d6e82e9f069d0202ff8faa89a0780c91c9fccb33071b",
+      "server/src/evaluation/quote-browser.ts": "574dacad5269b6ac356a37de42ede0df157a68584a567b8a19b053d9b325df2a"
+    }
+  },
+  "usageSource": "Claude Code result event when native token counters are complete and valid, including a failed result; otherwise unknown. Monetary cost is unavailable; CLI price estimates are not a bill.",
+  "nativeCalls": [],
+  "evidenceHash": "f6b5da9d10b99bac44cca3dd92570f3b05fb88cb82f6cb62104d35232df2ab3b"
+}

@@ -7,8 +7,10 @@
  *  - the owner's « Exécuter maintenant » (manual, from the studio);
  *  - a native routine in « workflow » mode (automations.ts → workflow-routine-runtime.ts): schedule, web address
  *    (webhook, the call's data become the trigger's input) or internal event (its data become the input).
- * Agent and human-approval blocks are not run here: they go through a chantier (workflow-chantier-proposal.ts), so the
- * runner refuses a graph that contains them, before doing anything.
+ * Agent blocks are not run here: they go through a chantier (workflow-chantier-proposal.ts), so the runner refuses a graph
+ * that contains one, before doing anything. A « Validation humaine » block (kind « approval ») is a pause: the run stops as
+ * « awaiting_approval » with a card in « Écritures à approuver »; validating continues the graph with the data that reached
+ * the block, refusing or letting it expire (24 h) stops the run (workflow-write-approvals.ts holdGate).
  *
  * Limits: 50 blocks, 20 HTTP blocks, 5 minutes per run, 512 KB of data in flight; the run stops at the first failing
  * block (a block marked « continuer en cas d'échec » passes its error answer on instead).
@@ -23,7 +25,7 @@ import { newId, now } from "./store.js";
 import { assertWorkflowOwner, isChantierOnlyKind, validateWorkflowDraft, type WorkflowDraft, type WorkflowNode } from "./workflow-draft.js";
 import { boundedJson, describeFields, evaluateWorkflowData, firstMatchingCase, type FieldInfo, type Json } from "./workflow-data.js";
 import { fillJson, isWriteRequest, resolveRequest, sendRequest, type HttpAttempt } from "./workflow-http.js";
-import { WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
+import { GATE_METHOD, WRITE_APPROVAL, writeApprovals } from "./workflow-write-approvals.js";
 import { MAX_READS, parseConnectorReadOp, preflightConnectorRead, runConnectorRead } from "./workflow-connector-block.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS workflow_runs (
@@ -42,7 +44,7 @@ export interface WorkflowRun { id: string; draftId: string; revision: number; so
 const PREVIEW = 4000;
 const fail = (m: string): never => { throw new Error(m); };
 /** An unattended run reached an external write: it is held for the owner, not sent, and not failed. */
-class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string) { super("write held"); } }
+class WriteHeld extends Error { constructor(public approvalIds: string[], public what: string, public gate = false) { super("write held"); } }
 const has = (o: object | undefined, k: string) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 export const LOCAL_OPS = ["select", "filter", "map", "merge", "condition", "split", "sort", "limit", "unique", "set", "summarize", "format", "transform"];
 
@@ -142,6 +144,7 @@ function subworkflowOf(parent: WorkflowDraft, ownerId: string, op: Record<string
   try { checkRunnable(child); } catch (e) { fail(`Le bloc « ${label} » : le workflow réutilisé n'est pas exécutable (${(e as Error).message}).`); }
   for (const n of child.nodes) {
     const o = n.kind === "action" ? (n.config?.operation as Record<string, unknown> | undefined) : undefined;
+    if (n.kind === "approval") fail(`Le bloc « ${label} » : le workflow réutilisé ne doit pas contenir de validation humaine (« ${n.label} »).`);
     if (n.kind === "action" && !LOCAL_OPS.includes(String(o?.kind))) fail(`Le bloc « ${label} » : le workflow réutilisé ne doit contenir que du traitement de données (« ${n.label} » appelle un service ou un autre workflow).`);
   }
   return { draft: child, revision: item!.revision };
@@ -196,7 +199,7 @@ export async function resumeAfterApproval(ownerId: string, runId: string, nodeId
   const value: Json = failure !== undefined ? { error: { message: preview(failure, secrets).replace(/^"|"$/g, "") } } : (each ? outputs : outputs[0]) ?? null;
   const results = new Map<string, Json>(snap.results); results.set(nodeId, value);
   const t0 = now();
-  const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: failure !== undefined ? "error" as const : "ok" as const, ...(failure !== undefined ? { ignored: true, error: (value as { error: { message: string } }).error.message } : {}), startedAt: t0, ms: 0, output: failure !== undefined ? "Erreur ignorée : le bloc suivant reçoit { error }." : `Envoyé après ton approbation · ${preview(value, secrets)}` }];
+  const steps = [...snap.steps, { nodeId, label: node.label, kind: node.kind, status: failure !== undefined ? "error" as const : "ok" as const, ...(failure !== undefined ? { ignored: true, error: (value as { error: { message: string } }).error.message } : {}), startedAt: t0, ms: 0, output: failure !== undefined ? "Erreur ignorée : le bloc suivant reçoit { error }." : node.kind === "approval" ? `Validé par toi · ${preview(value, secrets)}` : `Envoyé après ton approbation · ${preview(value, secrets)}` }];
   q.run("UPDATE workflow_runs SET status = 'running', ended_at = NULL WHERE owner_id = ? AND id = ?", ownerId, runId);
   await drive({ runId, draft, ownerId, opts: { ...snap.opts, ...(fetcher ? { fetcher } : {}) }, order, routes, switches, results, choices: new Map(snap.choices), steps, total: snap.total + Buffer.byteLength(JSON.stringify(value)), calls: { n: calls }, secrets }, snap.heldIndex + 1);
 }
@@ -248,7 +251,7 @@ async function drive(st: RunState, from: number): Promise<WorkflowRun> {
       } catch (err) {
         if (err instanceof WriteHeld) {
           step.status = "waiting"; held = true;
-          step.output = `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
+          step.output = err.gate ? "En attente de ta validation : la suite n'est pas encore exécutée." : `En attente de ton approbation (${err.what}) : rien n'a été envoyé.`;
           step.ms = now() - t0;
           // What is needed to continue after the answer, sealed with the first approval of this block.
           writeApprovals.attachResume(ownerId, err.approvalIds, { draft, opts: { source: opts.source, revision: opts.revision, ...(opts.routineRunId ? { routineRunId: opts.routineRunId } : {}) }, results: [...results], choices: [...choices], steps: [...steps], total, calls: calls.n, heldIndex: idx, secrets: [...secrets] } satisfies Snapshot);
@@ -367,6 +370,12 @@ async function runNode(node: WorkflowNode, inputs: Json[], opts: RunOptions, own
     return evaluateWorkflowData(single(), op);
   }
   if (node.kind === "report") return inputs.length === 1 ? inputs[0]! : inputs;
+  if (node.kind === "approval") {
+    // « Validation humaine » : a pause in every run (the block exists to ask). What reached it is held, then passed on as is once validated.
+    const value: Json = inputs.length === 1 ? inputs[0]! : inputs;
+    const a = writeApprovals.holdGate(ownerId, { draftId: ctx.draft.id, revision: opts.revision, nodeId: node.id, nodeLabel: node.label, runId: ctx.runId, source: opts.source }, value, preview(value, secrets));
+    throw new WriteHeld([a.id], GATE_METHOD, true);
+  }
   return fail("Bloc non pris en charge.");
 }
 

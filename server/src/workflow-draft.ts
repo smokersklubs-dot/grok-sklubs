@@ -131,8 +131,11 @@ export function eligibleDraftAgents(draft: WorkflowDraft, eligible: (id:string)=
  * The one rule shared by the server and the studio: blocks of these kinds are never run by the direct runner
  * (« Exécuter maintenant », routines: workflow-runner.ts checkRunnable); they only run through « Préparer un chantier »
  * (workflow-chantier-proposal.ts). The studio reads it to say so before a launch, instead of after a refusal.
+ * A human-approval block (« approval ») is run directly as a pause: the run waits for the owner's « valider » / « refuser »
+ * (workflow-write-approvals.ts holdGate), then continues with what reached the block. In a graph that also has an agent
+ * block, the whole graph still goes through a chantier, where the same block becomes an owner gate.
  */
-export const CHANTIER_ONLY_KINDS: readonly WorkflowNodeKind[] = ["agent", "approval"];
+export const CHANTIER_ONLY_KINDS: readonly WorkflowNodeKind[] = ["agent"];
 export const isChantierOnlyKind = (kind: WorkflowNodeKind): boolean => CHANTIER_ONLY_KINDS.includes(kind);
 /** How a saved graph runs: "direct" (data and HTTP blocks: run now, routines) or "chantier" (with its blocking nodes). */
 export function workflowExecutionMode(draft: Pick<WorkflowDraft, "nodes">): { mode: "direct" | "chantier"; chantierOnly: WorkflowNode[] } {

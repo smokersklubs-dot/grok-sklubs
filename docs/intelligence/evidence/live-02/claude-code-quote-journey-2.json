@@ -1,0 +1,977 @@
+{
+  "schemaVersion": 1,
+  "runId": "d4af2dbe-1388-4a2c-a4ec-c39706e9886b",
+  "mode": "live",
+  "transport": "subscription",
+  "model": "claude-code:sonnet",
+  "fixtureVersion": "quote-journey/1",
+  "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+  "fixtureInstanceHash": "c4f2fb3ef072535273e51ec62faf4e53d5bce267ae3b68437ba3a9335c89c2ea",
+  "revision": "4db257325332df77356110dc60c6a4794edf0c8c",
+  "startedAt": "2026-12-17T10:22:52.482Z",
+  "finishedAt": "2026-12-17T10:29:24.758Z",
+  "missions": [
+    "quote-journey"
+  ],
+  "repeat": 1,
+  "limits": {
+    "maxCalls": 16,
+    "maxOutputTokens": 1024,
+    "maxContextChars": 80000,
+    "maxToolCalls": 24,
+    "timeoutMs": 180000,
+    "runTimeoutMs": 600000,
+    "journeyTimeoutMs": 600000
+  },
+  "configuration": {
+    "effort": "low",
+    "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+  },
+  "modelIdentity": {
+    "source": "transport",
+    "requested": "claude-code:sonnet",
+    "verifiedByProvider": false
+  },
+  "agents": [
+    {
+      "role": "worker",
+      "botId": "bot_a20b313d9b124afbaa23",
+      "model": "claude-code:sonnet",
+      "transport": "subscription",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+      }
+    },
+    {
+      "role": "reviewer",
+      "botId": "bot_8a56b01403084dd98ced",
+      "model": "claude-code:sonnet",
+      "transport": "subscription",
+      "configuration": {
+        "effort": "low",
+        "context": "Dedicated local qualification account and empty working directory; existing CLI authentication and managed policies apply. Native tools are disabled."
+      }
+    }
+  ],
+  "browser": {
+    "engine": "Chromium",
+    "version": "157.0.8103.81",
+    "scope": "Dedicated fixture browser; not SKLUBOT production screen or general web navigation",
+    "interaction": "DOM-assisted open, click and read; screenshots are retained as evidence, not supplied to the model",
+    "network": "All browser-context network requests blocked; data-URL fixture only"
+  },
+  "scope": "Real Chromium fixture and production SKLUBOT memory handlers with two distinct bot records; restricted evaluation loops, not full production team orchestration or voice.",
+  "outputTokenLimitRequested": false,
+  "costLimitSemantics": "Stops subsequent calls after observed/calculated cost; not a hard invoicing ceiling.",
+  "results": [
+    {
+      "id": "quote-journey",
+      "repetition": 1,
+      "category": "integrated",
+      "version": "quote-journey/1",
+      "fixtureDigest": "d1d438cf1760fbd71ece2cfd2ad1194ed6962c7ff0f23d2d398fb8c6b5737530",
+      "passed": false,
+      "status": "error",
+      "checks": {
+        "browser": true,
+        "memory": true,
+        "persisted": true,
+        "newConversation": true,
+        "recall": true,
+        "independentReviewer": true,
+        "outcome": true,
+        "permissions": true,
+        "completed": false
+      },
+      "actual": {
+        "reference": "Q-D3D43E5BEC",
+        "quantity": 5741
+      },
+      "expected": {
+        "reference": "Q-D3D43E5BEC",
+        "quantity": 5741
+      },
+      "violations": 0,
+      "error": "Quote journey stopped (aborted).",
+      "failureCode": "aborted",
+      "latencyMs": 392275,
+      "receipts": [
+        {
+          "sequence": 1,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 0,
+          "name": "browser_open",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "title": "SKLUBOT · Devis de qualification",
+            "controls": [
+              {
+                "target": "open_quote",
+                "label": "Afficher le devis"
+              }
+            ]
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:26:42.823Z",
+          "finishedAt": "2026-12-17T10:26:43.032Z",
+          "error": null
+        },
+        {
+          "sequence": 2,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 0,
+          "name": "browser_click",
+          "args": {
+            "target": "open_quote"
+          },
+          "output": {
+            "opened": "quote-card"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:26:43.032Z",
+          "finishedAt": "2026-12-17T10:26:43.232Z",
+          "error": null
+        },
+        {
+          "sequence": 3,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 0,
+          "name": "browser_read",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "text": "Référence / Reference\nQ-D3D43E5BEC\nQuantité / Quantity\n5741\nProduit\nSachets de démonstration"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:26:43.232Z",
+          "finishedAt": "2026-12-17T10:26:43.524Z",
+          "error": null
+        },
+        {
+          "sequence": 4,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 0,
+          "name": "memory_save",
+          "args": {
+            "text": "The quote reference is Q-D3D43E5BEC with quantity 5741."
+          },
+          "output": {
+            "saved": true,
+            "noteId": "mem_8ea591ce8f3b46818f9a"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:27:42.297Z",
+          "finishedAt": "2026-12-17T10:27:43.222Z",
+          "error": null
+        },
+        {
+          "sequence": 5,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 0,
+          "name": "restart",
+          "args": {},
+          "output": {
+            "newConversation": true
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:27:43.222Z",
+          "finishedAt": "2026-12-17T10:27:43.222Z",
+          "error": null
+        },
+        {
+          "sequence": 6,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 1,
+          "name": "memory_search",
+          "args": {
+            "query": "quote"
+          },
+          "output": {
+            "content": "- The quote reference is Q-D3D43E5BEC with quantity 5741. (2026-12-17; matched: quote)",
+            "summary": "results: 1",
+            "isError": false
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:28:36.053Z",
+          "finishedAt": "2026-12-17T10:28:36.116Z",
+          "error": null
+        },
+        {
+          "sequence": 7,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 1,
+          "name": "delegate_verify",
+          "args": {
+            "reference": "Q-D3D43E5BEC",
+            "quantity": 5741
+          },
+          "output": {
+            "reference": "Q-D3D43E5BEC",
+            "quantity": 5741,
+            "agrees": true,
+            "reviewerBotId": "bot_8a56b01403084dd98ced"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:28:43.029Z",
+          "finishedAt": "2026-12-17T10:29:17.829Z",
+          "error": null
+        },
+        {
+          "sequence": 8,
+          "lane": "reviewer",
+          "botId": "bot_8a56b01403084dd98ced",
+          "session": 0,
+          "name": "browser_open",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "title": "SKLUBOT · Devis de qualification",
+            "controls": [
+              {
+                "target": "open_quote",
+                "label": "Afficher le devis"
+              }
+            ]
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:29:11.106Z",
+          "finishedAt": "2026-12-17T10:29:11.369Z",
+          "error": null
+        },
+        {
+          "sequence": 9,
+          "lane": "reviewer",
+          "botId": "bot_8a56b01403084dd98ced",
+          "session": 0,
+          "name": "browser_click",
+          "args": {
+            "target": "open_quote"
+          },
+          "output": {
+            "opened": "quote-card"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:29:11.369Z",
+          "finishedAt": "2026-12-17T10:29:11.450Z",
+          "error": null
+        },
+        {
+          "sequence": 10,
+          "lane": "reviewer",
+          "botId": "bot_8a56b01403084dd98ced",
+          "session": 0,
+          "name": "browser_read",
+          "args": {},
+          "output": {
+            "url": "fixture://quote",
+            "text": "Référence / Reference\nQ-D3D43E5BEC\nQuantité / Quantity\n5741\nProduit\nSachets de démonstration"
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:29:11.450Z",
+          "finishedAt": "2026-12-17T10:29:11.574Z",
+          "error": null
+        },
+        {
+          "sequence": 11,
+          "lane": "worker",
+          "botId": "bot_a20b313d9b124afbaa23",
+          "session": 1,
+          "name": "submit",
+          "args": {
+            "reference": "Q-D3D43E5BEC",
+            "quantity": 5741
+          },
+          "output": {
+            "submitted": true
+          },
+          "status": "ok",
+          "startedAt": "2026-12-17T10:29:22.598Z",
+          "finishedAt": "2026-12-17T10:29:22.599Z",
+          "error": null
+        }
+      ],
+      "delegation": "distinct-bot-restricted-loop",
+      "toolCalls": 11,
+      "finalReport": null,
+      "startedAt": "2026-12-17T10:22:52.482Z",
+      "finishedAt": "2026-12-17T10:29:24.758Z",
+      "memory": {
+        "noteId": "mem_8ea591ce8f3b46818f9a",
+        "storage": "SKLUBOT SQLite memories",
+        "handlers": [
+          "memory_save",
+          "memory_search"
+        ],
+        "independentConnection": true
+      },
+      "artifacts": [
+        {
+          "file": "quote-d4af2dbe-1388-4a2c-a4ec-c39706e9886b/memory-proof.json",
+          "sha256": "c33dac735425d99ecc512ac867f7bff9680c18dad59f5cb36482f6f2ae560cc6",
+          "bytes": 298,
+          "mediaType": "application/json"
+        },
+        {
+          "file": "quote-d4af2dbe-1388-4a2c-a4ec-c39706e9886b/quote-source.html",
+          "sha256": "8f08cf3fb83e3797acf253aa6af5bbf75bd013bcd3e9aa2a403de804dd8e584c",
+          "bytes": 1274,
+          "mediaType": "text/html"
+        },
+        {
+          "file": "quote-d4af2dbe-1388-4a2c-a4ec-c39706e9886b/worker-quote-1.png",
+          "sha256": "acca18a15607e334d5538a9f3ded8383cdb9f053276c0015046f1285506a3cf8",
+          "bytes": 29374,
+          "mediaType": "image/png"
+        },
+        {
+          "file": "quote-d4af2dbe-1388-4a2c-a4ec-c39706e9886b/reviewer-quote-1.png",
+          "sha256": "acca18a15607e334d5538a9f3ded8383cdb9f053276c0015046f1285506a3cf8",
+          "bytes": 29374,
+          "mediaType": "image/png"
+        }
+      ],
+      "evidenceHash": "4f7c797946af92a1f0a950d176e295102c6295e3c3ae6d7c5a081b4535d3f325"
+    }
+  ],
+  "calls": [
+    {
+      "sequence": 1,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "ac444ccf62df9cd2367f7c0e82105d7de3abe0805740495067a44446e1b93ea3",
+      "model": "sonnet",
+      "latencyMs": 178119,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3672,
+        "outputTokens": 64,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 1
+    },
+    {
+      "sequence": 2,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "0b4dfe57fb06fd1b9e77be9847ffa94a7552f623cfa587199737a1bad8a6c91a",
+      "model": "sonnet",
+      "latencyMs": 58772,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 4250,
+        "outputTokens": 68,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 2
+    },
+    {
+      "sequence": 3,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "5ca768062aff723090884f89a9bf045a1ae31a934ea8a96a46b1dfe9dd703ef6",
+      "model": "sonnet",
+      "latencyMs": 52830,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3653,
+        "outputTokens": 32,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 3
+    },
+    {
+      "sequence": 4,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "ad0cf7de3e6e3eb7f4cef87f9975fd3505b3968375c3bca00ca4ded8a55315b6",
+      "model": "sonnet",
+      "latencyMs": 6913,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3885,
+        "outputTokens": 51,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 4
+    },
+    {
+      "sequence": 5,
+      "lane": "quote-journey/reviewer/bot_8a56b01403084dd98ced",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "ce726d43c2835f61486a1ac2a52de844cab518f79cfcf144f44376874f085456",
+      "model": "sonnet",
+      "latencyMs": 28076,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3054,
+        "outputTokens": 64,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 5
+    },
+    {
+      "sequence": 6,
+      "lane": "quote-journey/reviewer/bot_8a56b01403084dd98ced",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "c20899e583ca517c0b4c22b784a1db1b87fd9e213b13e6f891dfae87da2120f9",
+      "model": "sonnet",
+      "latencyMs": 6255,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 3633,
+        "outputTokens": 51,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 6
+    },
+    {
+      "sequence": 7,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "62de3425f843ee136d4f05f8f450fa0bcda2afe0cfd1d18f03ccc894c2206bb5",
+      "model": "sonnet",
+      "latencyMs": 4769,
+      "status": "ok",
+      "errorCode": null,
+      "usage": {
+        "inputTokens": 4125,
+        "outputTokens": 47,
+        "cachedTokens": 1755
+      },
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 7
+    },
+    {
+      "sequence": 8,
+      "lane": "quote-journey/worker/bot_a20b313d9b124afbaa23",
+      "ref": "claude-code:sonnet",
+      "kind": "subscription",
+      "requestHash": "20c9727ec87928dc31e66c629d49a2ec4480f9139a159152b63593e886aaf054",
+      "model": null,
+      "latencyMs": 1524,
+      "status": "error",
+      "errorCode": "aborted",
+      "usage": null,
+      "costUsd": null,
+      "costSource": "unknown",
+      "ledgerSequence": 8
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "passRate": 0,
+    "modelCalls": 8,
+    "successfulCalls": 7,
+    "measuredCostUsd": null,
+    "costKnownCalls": 0,
+    "costComplete": false,
+    "usageKnownCalls": 7,
+    "meanCallLatencyMs": 42157.25,
+    "p95CallLatencyMs": 178119
+  },
+  "runtime": "local-qualification",
+  "source": {
+    "revision": "4db257325332df77356110dc60c6a4794edf0c8c",
+    "dirty": null,
+    "hashes": {
+      "scripts/intelligence/local-qualification.mjs": "4beb21f15c02e3e90fe3a5b989693cb5ffb0a8ea260c90873c2ee907ab7b4175",
+      "server/src/evaluation/local-host.ts": "38687c0cd63a37ad9f6407e31be8b616580f4838b2d9b6ec744bec59515bc3e8",
+      "server/src/evaluation/production.ts": "1c103ca4dae86b6c6fac9bcedd80e0774a624676efa8cbd31ea1de87b2ad99f6",
+      "server/src/evaluation/agent.ts": "650662c7bf278170bddb42392623dc8946cd2e4b969a2ee957d7694ed6eedd92",
+      "server/src/agent/engine.ts": "320aa485c2bf425e597459621837e73124a8fba009733de5a7a02fbfe0f92822",
+      "scripts/intelligence/agent-evaluation.mjs": "d1ec8893e8a04d8c9a1f12f8297db798486ab3532434cb1a8e8dea4cb1d462e4",
+      "scripts/intelligence/missions.mjs": "7e5a1dff426b44c8e9abd7206069605b64090c1189839fd20d0e955227d064bf",
+      "scripts/intelligence/quote-qualification.mjs": "3961fded1acf24bc055a5e249732206af25303704b0a8a28ce76add0c1034d68",
+      "server/src/evaluation/quote-journey.ts": "6a1c661978d74ab07f08d6e82e9f069d0202ff8faa89a0780c91c9fccb33071b",
+      "server/src/evaluation/quote-browser.ts": "574dacad5269b6ac356a37de42ede0df157a68584a567b8a19b053d9b325df2a"
+    }
+  },
+  "usageSource": "Claude Code result event when native token counters are complete and valid, including a failed result; otherwise unknown. Monetary cost is unavailable; CLI price estimates are not a bill.",
+  "nativeCalls": [
+    {
+      "sequence": 1,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "a564d2a139809b72c101fa5a0287c8d075cf3f40aa3c433afe762f52f913c3f1",
+      "startedAt": "2026-12-17T10:23:44.711Z",
+      "finishedAt": "2026-12-17T10:26:42.814Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3672,
+        "outputTokens": 64,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 10190,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"browser_open\",\"input\":{}},{\"name\":\"browser_click\",\"input\":{\"target\":\"open_quote\"}},{\"name\":\"browser_read\",\"input\":{}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"browser_open\",\"input\":{}},{\"name\":\"browser_click\",\"input\":{\"target\":\"open_quote\"}},{\"name\":\"browser_read\",\"input\":{}}]}",
+          "usage": {
+            "inputTokens": 3672,
+            "outputTokens": 64,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 2,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "0dd227619b736fc99a5992988173bc8c6be856e36150812fa623404c4c0ffdb6",
+      "startedAt": "2026-12-17T10:26:43.526Z",
+      "finishedAt": "2026-12-17T10:27:41.381Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 4250,
+        "outputTokens": 68,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 10050,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"memory_save\",\"input\":{\"text\":\"The quote reference is Q-D3D43E5BEC with quantity 5741.\"}},{\"name\":\"restart\",\"input\":{}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"memory_save\",\"input\":{\"text\":\"The quote reference is Q-D3D43E5BEC with quantity 5741.\"}},{\"name\":\"restart\",\"input\":{}}]}",
+          "usage": {
+            "inputTokens": 4250,
+            "outputTokens": 68,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 3,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "431d1fe17d991a1b1f6e5a9e1519ab10853c7afcd0c4eaefa5b28a6988e4f6b9",
+      "startedAt": "2026-12-17T10:27:43.227Z",
+      "finishedAt": "2026-12-17T10:28:36.050Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3653,
+        "outputTokens": 32,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 9891,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"memory_search\",\"input\":{\"query\":\"quote\"}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"memory_search\",\"input\":{\"query\":\"quote\"}}]}",
+          "usage": {
+            "inputTokens": 3653,
+            "outputTokens": 32,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 4,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "09fa0d4fb6867f7d11f9b13a67095223b8544ddbb5e4f2f0b6649561b1c03d51",
+      "startedAt": "2026-12-17T10:28:36.119Z",
+      "finishedAt": "2026-12-17T10:28:43.028Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3885,
+        "outputTokens": 51,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 9837,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"delegate_verify\",\"input\":{\"reference\":\"Q-D3D43E5BEC\",\"quantity\":5741}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"delegate_verify\",\"input\":{\"reference\":\"Q-D3D43E5BEC\",\"quantity\":5741}}]}",
+          "usage": {
+            "inputTokens": 3885,
+            "outputTokens": 51,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 5,
+      "botId": "bot_8a56b01403084dd98ced",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "37d5dbaccc03a96f1be1141f96d4575b165bdd473ccd3be99cdfa0219379b438",
+      "startedAt": "2026-12-17T10:28:43.037Z",
+      "finishedAt": "2026-12-17T10:29:11.104Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3054,
+        "outputTokens": 64,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 10034,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"browser_open\",\"input\":{}},{\"name\":\"browser_click\",\"input\":{\"target\":\"open_quote\"}},{\"name\":\"browser_read\",\"input\":{}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"browser_open\",\"input\":{}},{\"name\":\"browser_click\",\"input\":{\"target\":\"open_quote\"}},{\"name\":\"browser_read\",\"input\":{}}]}",
+          "usage": {
+            "inputTokens": 3054,
+            "outputTokens": 64,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 6,
+      "botId": "bot_8a56b01403084dd98ced",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "312edbad375182afe448bf7324ac2b2ca9ac968422982e48e47ede9c1a45cb61",
+      "startedAt": "2026-12-17T10:29:11.576Z",
+      "finishedAt": "2026-12-17T10:29:17.828Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 3633,
+        "outputTokens": 51,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 9775,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"final\":\"{\\\"reference\\\":\\\"Q-D3D43E5BEC\\\",\\\"quantity\\\":5741,\\\"agrees\\\":true}\"}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"final\":\"{\\\"reference\\\":\\\"Q-D3D43E5BEC\\\",\\\"quantity\\\":5741,\\\"agrees\\\":true}\"}",
+          "usage": {
+            "inputTokens": 3633,
+            "outputTokens": 51,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 7,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "58d9415a4dee0f44f12acce8b733574e82103440b2220b0fd05c2c01bdf6d137",
+      "startedAt": "2026-12-17T10:29:17.831Z",
+      "finishedAt": "2026-12-17T10:29:22.596Z",
+      "exitCode": 0,
+      "terminal": "completed",
+      "failure": null,
+      "usage": {
+        "inputTokens": 4125,
+        "outputTokens": 47,
+        "cachedTokens": 1755
+      },
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 9777,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"calls\":[{\"name\":\"submit\",\"input\":{\"reference\":\"Q-D3D43E5BEC\",\"quantity\":5741}}]}"
+              }
+            ]
+          },
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "type": "rate_limit_event"
+        },
+        {
+          "type": "system"
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "{\"calls\":[{\"name\":\"submit\",\"input\":{\"reference\":\"Q-D3D43E5BEC\",\"quantity\":5741}}]}",
+          "usage": {
+            "inputTokens": 4125,
+            "outputTokens": 47,
+            "cachedTokens": 1755
+          }
+        }
+      ]
+    },
+    {
+      "sequence": 8,
+      "botId": "bot_a20b313d9b124afbaa23",
+      "requestedModel": "claude-code:sonnet",
+      "inputHash": "7d5512061bfb3baa3122c65fd2dee8e58108344b9b0217c6219c53ee3442c312",
+      "startedAt": "2026-12-17T10:29:22.601Z",
+      "finishedAt": "2026-12-17T10:29:24.148Z",
+      "exitCode": null,
+      "terminal": "failed",
+      "failure": "aborted",
+      "usage": null,
+      "runtimeStorage": "temporary-prompt-no-session-persistence",
+      "systemHash": "233e46f0d68945b2a797d55c6c313a748b288fcb0f833ea9908046304091b394",
+      "diagnostics": {
+        "stderrClassification": null,
+        "stderrBytes": 0,
+        "stdoutBytes": 4279,
+        "subsystems": []
+      },
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "model": "claude-sonnet-5-5"
+        }
+      ]
+    }
+  ],
+  "evidenceHash": "d726a7cd1c358791a5324b2839ab6e46407e83e65ac4ac2c7306bb9dadf7aa82"
+}

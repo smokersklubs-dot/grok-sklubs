@@ -17,8 +17,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const components = join(root, "src/components");
 const node = (id, kind, label = id, extra = {}) => ({ id, kind, label, ...extra });
 
-test("direct or chantier: only agent and human-approval blocks send a workflow to « Préparer un chantier »", () => {
-  assert.deepEqual([...CHANTIER_ONLY_KINDS].sort(), ["agent", "approval"]);
+test("direct or chantier: only agent blocks send a workflow to « Préparer un chantier »", () => {
+  assert.deepEqual([...CHANTIER_ONLY_KINDS].sort(), ["agent"], "a human approval block runs directly, as a pause");
   const data = { nodes: [node("start", "trigger"), node("a", "action", "Filtrer", { config: { operation: { kind: "filter" } } }), node("c", "condition"), node("r", "report")] };
   assert.deepEqual(workflowExecutionMode(data), { mode: "direct", chantierOnly: [] });
   for (const kind of WORKFLOW_NODE_KINDS) {
@@ -27,7 +27,8 @@ test("direct or chantier: only agent and human-approval blocks send a workflow t
   }
   const mixed = workflowExecutionMode({ nodes: [node("start", "trigger"), node("ag", "agent", "Rédiger"), node("ok", "approval", "Valider"), node("h", "action", "Appel")] });
   assert.equal(mixed.mode, "chantier");
-  assert.deepEqual(mixed.chantierOnly.map((n) => n.label), ["Rédiger", "Valider"]);
+  assert.deepEqual(mixed.chantierOnly.map((n) => n.label), ["Rédiger"]);
+  assert.equal(workflowExecutionMode({ nodes: [node("start", "trigger"), node("ok", "approval", "Valider"), node("h", "action", "Appel")] }).mode, "direct");
 });
 
 test("the server runner and the routines use the same rule (no second copy of it)", async () => {
@@ -59,7 +60,7 @@ test("every workflow.* text the studio shows exists in the 10 languages", async 
   assert.equal(fr.get("workflow.run.now"), "Exécuter maintenant");
   assert.equal(en.get("workflow.run.now"), "Run now");
   assert.equal(de.get("workflow.run.now"), "Jetzt ausführen");
-  assert.match(fr.get("workflow.mode.explain"), /^Ce workflow contient un bloc Agent IA ou Validation humaine : il s’exécute via « Préparer un chantier »/);
+  assert.match(fr.get("workflow.mode.explain"), /^Ce workflow contient un bloc Agent IA : il s’exécute via « Préparer un chantier »/);
 });
 
 test("no visible French text left hard-coded in the Workflow components", async () => {
@@ -148,8 +149,9 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   await runNow.waitFor();
   assert.equal(await runNow.isDisabled(), true, "run now is disabled for an agent workflow");
   const note = fr.page.locator("#wf-run-blocked");
-  assert.match(await note.innerText(), /Ce workflow contient un bloc Agent IA ou Validation humaine : il s’exécute via « Préparer un chantier »/);
-  assert.match(await note.innerText(), /Rédiger la synthèse, Relire/);
+  assert.match(await note.innerText(), /Ce workflow contient un bloc Agent IA : il s’exécute via « Préparer un chantier »/);
+  assert.match(await note.innerText(), /Rédiger la synthèse/);
+  assert.doesNotMatch(await note.innerText(), /Relire/, "the human approval block is not a reason for a chantier");
   assert.equal(await runNow.getAttribute("aria-describedby"), "wf-run-blocked");
   assert.equal(await fr.page.getByText("Mode : chantier (agents IA et validations humaines)", { exact: true }).count(), 1);
   assert.ok(await fr.page.getByRole("button", { name: "Préparer un chantier", exact: true }).first().evaluate((b) => b.classList.contains("btn-primary")), "« Préparer un chantier » is put forward");
@@ -171,7 +173,7 @@ test("browser: a workflow with an agent block cannot be run now or scheduled, an
   const runEn = en.page.getByRole("button", { name: "Run now", exact: true });
   await runEn.waitFor();
   assert.equal(await runEn.isDisabled(), true);
-  assert.match(await en.page.locator("#wf-run-blocked").innerText(), /This workflow contains an AI agent or Human approval block: it runs through “Prepare a project”/);
+  assert.match(await en.page.locator("#wf-run-blocked").innerText(), /This workflow contains an AI agent block: it runs through “Prepare a project”/);
   assert.equal(await en.page.getByText("Exécuter maintenant").count(), 0);
   assert.equal(await en.page.getByRole("heading", { name: "Scenario editor" }).count(), 1);
   assert.deepEqual(en.errors, []);

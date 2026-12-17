@@ -1,16 +1,62 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-12",
+  "asOf": "2026-12-16",
   "scope": "SKLUBOT V1.0 FINAL RELEASE; original catalogue only",
   "handoff": "docs/release/CODEX-FINAL-RELEASE-HANDOFF.md",
   "master": "docs/release/FINAL-RELEASE-V1-MASTER.md",
   "repository": "smokersklubs-dot/grok-sklubs",
   "candidate": {
-    "pullRequest": 166,
-    "branch": "fix/fin03-official-177-offline-release",
-    "qualifiedHistoricalCommit": "13690e60bc9ccbbe3df4581d327642384eaa553a",
-    "mainObserved": "b6afc4ea4b202b6360cdf8bc0eec2e502b868e87",
-    "nativeR2PullRequest": 167,
+    "asOf": "2026-12-16",
+    "mainObserved": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+    "mergedPullRequests": [
+      {
+        "number": 166,
+        "mergeCommit": "6f5241d3953719e89ff936e26861bda460dd3c5f",
+        "mergedAt": "2026-12-14T09:30:40Z",
+        "url": "https://github.com/smokersklubs-dot/grok-sklubs/pull/166",
+        "proof": "gh pr view 166 --json state,mergeCommit -> MERGED"
+      },
+      {
+        "number": 167,
+        "mergeCommit": "b6afc4ea4b202b6360cdf8bc0eec2e502b868e87",
+        "mergedAt": "2026-12-12T19:32:42Z",
+        "url": "https://github.com/smokersklubs-dot/grok-sklubs/pull/167",
+        "proof": "gh pr view 167 --json state,mergeCommit -> MERGED"
+      },
+      {
+        "number": 169,
+        "mergeCommit": "0626c716b1eb6f006bd1c991d4b8f743aa10f2d1",
+        "mergedAt": "2026-12-14T10:09:39Z",
+        "url": "https://github.com/smokersklubs-dot/grok-sklubs/pull/169",
+        "proof": "gh pr view 169 --json state,mergeCommit -> MERGED"
+      }
+    ],
+    "productionObserved": {
+      "url": "https://sklubot.sklubs.fr/api/health",
+      "observedAt": "2026-12-16T19:08Z",
+      "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+      "builtAt": "2026-12-16T18:10:22.273Z",
+      "status": "ok",
+      "note": "La production suit main automatiquement : toute fusion dans main part en production (docs/release/AUDIT-SORTIE-2026-12-16.md:32)."
+    },
+    "stagingObserved": {
+      "url": "https://sklubot-preprod.sklubs.fr/api/health",
+      "observedAt": "2026-12-16T19:08Z",
+      "commit": "unknown",
+      "builtAt": "2026-12-16T17:03:45.817Z",
+      "branchAccordingToAudit": "claude/peaceful-hypatia-i41yml",
+      "commitsBehindMain": 129,
+      "proof": "git rev-list --count origin/main ^origin/claude/peaceful-hypatia-i41yml -> 129 ; /api/health -> commit unknown",
+      "note": "La preprod ne qualifie pas le candidat (docs/release/AUDIT-SORTIE-2026-12-16.md:34)."
+    },
+    "ciOnMain": {
+      "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+      "workflow": "ci",
+      "conclusion": "success",
+      "url": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666",
+      "serverTests": "3741 tests, 3737 reussis, 0 echec, 4 ignores (job server, journal du run)",
+      "intelligenceOffline": "npm run test:intelligence : 112/112 (journal du run)"
+    },
     "productionApproved": false
   },
   "expected": {
@@ -45,7 +91,8 @@
       "status": "PASS",
       "commit": "13690e60bc9ccbbe3df4581d327642384eaa553a",
       "url": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49016532023",
-      "limits": "Isolated CI, no R2 writes, no artistic or physical device approval; revalidate after reconciliation."
+      "limits": "Isolated CI, no R2 writes, no artistic or physical device approval; revalidate after reconciliation.",
+      "note2026-12-16": "Resultat historique de 13690e60 ; ne valide pas main e725fc7a. Sur e725fc7a, la CI web verifie le catalogue des compagnons (tests 'companion catalogue: exact identity...', 'every declared companion has its own correctly named local WebP...', 'local enriched companion catalogue has matching WebP loops...') : https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666"
     },
     "archiveBackups": {
       "status": "LOCATED",
@@ -61,7 +108,8 @@
       "declaredVariants": 177,
       "mappedArchiveKeys": 39,
       "bonusArchive": "fin03-original-coeur-menthe-bonus",
-      "limits": "Runtime access not verified; do not infer availability from map."
+      "limits": "Runtime access not verified; do not infer availability from map.",
+      "runtime2026-12-16": "Selon l'audit, la route R2 renvoie 404 sans cles : 173 compagnons restent en portrait fixe (docs/release/AUDIT-SORTIE-2026-12-16.md:51). Non reverifie ici."
     },
     "r2Observed": {
       "status": "BLOCKED_RECONCILIATION",
@@ -71,7 +119,15 @@
       "originalPayloadArchivesListed": 0,
       "otherManifestObjects": 2,
       "pilotDistributionWebpsVerified": 2,
-      "limits": "PR #167 claims 40 uploaded; direct connected-account listing contradicts it. Verify operator account/bucket and server config."
+      "limits": "PR #167 claims 40 uploaded; direct connected-account listing contradicts it. Verify operator account/bucket and server config.",
+      "observedOn": "2026-12-12",
+      "recheck2026-12-16": "Non reobserve par cette mise a jour. L'audit du 16/12 indique toujours aucun recu 40/40 et la necessite d'un jeton R2 dedie (docs/release/AUDIT-SORTIE-2026-12-16.md:49)."
+    },
+    "securityTooling": {
+      "status": "REMAINING",
+      "observedAt": "2026-12-16",
+      "dependabotAlerts": "desactive (GET repos/smokersklubs-dot/grok-sklubs/vulnerability-alerts -> 404)",
+      "codeScanning": "desactive selon docs/release/AUDIT-SORTIE-2026-12-16.md:42 ; non reverifie ici"
     }
   },
   "gates": [
@@ -86,24 +142,82 @@
         "Confirm actual staging/server/bucket identity, capacity, credentials and no additional cost",
         "Restore backup of service config/data in isolated staging"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P0",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "GitHub",
+          "date": "2026-12-16",
+          "command": "gh pr view 166|167|169 --json state,mergeCommit",
+          "result": "#166, #167 et #169 fusionnees dans main ; la reconciliation de code des PR est faite",
+          "proofUrl": "https://github.com/smokersklubs-dot/grok-sklubs/pull/166",
+          "limitations": "Ne qualifie ni la preprod, ni le bucket, ni la restauration."
+        },
+        {
+          "gateId": "P0",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "preprod",
+          "date": "2026-12-16",
+          "command": "curl /api/health ; git rev-list --count",
+          "result": "Preprod non alignee : commit unknown, branche a 129 commits de retard sur main",
+          "proofUrl": "https://sklubot-preprod.sklubs.fr/api/health",
+          "limitations": "Bloque toute qualification PASS_STAGING du candidat."
+        },
+        {
+          "gateId": "P0",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "production",
+          "date": "2026-12-16",
+          "command": "",
+          "result": "Sauvegarde de production du 16/12 declaree verifiee ; restauration isolee et RPO/RTO absentes",
+          "proofUrl": "docs/release/AUDIT-SORTIE-2026-12-16.md:48",
+          "limitations": "Preuve de la sauvegarde non versionnee dans le depot ; aucune restauration consignee."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P1",
       "title": "Secure and restore private originals",
-      "status": "REMAINING",
+      "status": "BLOCKED",
       "requires": [
         "40/40 verified ZIPs in actual private R2 bucket",
         "4510587224 exact bytes; SHA256 readback per archive",
         "Restore from R2 into empty private directories",
         "No public originals or overwrite"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P1",
+          "commit": "",
+          "environment": "Cloudflare R2",
+          "date": "2026-12-16",
+          "command": "",
+          "result": "Aucun recu 40/40 ; 0 archive listee au 12/12 ; jeton R2 dedie requis",
+          "proofUrl": "docs/release/AUDIT-SORTIE-2026-12-16.md:49",
+          "limitations": "Bloque par une decision/acces proprietaire (docs/release/AUDIT-SORTIE-2026-12-16.md:70)."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P2",
       "title": "Activate original companions using native routes",
-      "status": "REMAINING",
+      "status": "CODED_NOT_TESTED",
       "requires": [
         "Use existing 177-ID shared manifest and R2 route",
         "Configure server-only token; no client leakage",
@@ -111,7 +225,26 @@
         "Verify cache, failure recovery, bounds and workload isolation",
         "177/177 actual availability"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P2",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "production (selon audit)",
+          "date": "2026-12-16",
+          "command": "",
+          "result": "Route R2 native fusionnee (#167, b6afc4ea) ; selon l'audit elle renvoie 404 sans cles et 173/177 compagnons restent en portrait fixe",
+          "proofUrl": "https://github.com/smokersklubs-dot/grok-sklubs/pull/167",
+          "limitations": "Pas d'ETag ni de cache immuable (docs/release/AUDIT-SORTIE-2026-12-16.md:51) ; 177/177 non prouve."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P3",
@@ -123,7 +256,26 @@
         "No silent substitutions; preserve bot preferences and pixel-close identity",
         "Resolve documented reserves from existing originals only"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P3",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "CI GitHub",
+          "date": "2026-12-16",
+          "command": "npm run test -w web (job server, CI)",
+          "result": "Catalogue et boucles locales verifies hors ligne en CI (PASS_LOCAL), validation artistique non faite",
+          "proofUrl": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666",
+          "limitations": "Le cas eclair-jaune/ninja_poof n'est pas tranche (docs/release/AUDIT-SORTIE-2026-12-16.md:50)."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P4",
@@ -135,7 +287,26 @@
         "Windows/macOS/Linux native clients",
         "Actual tests and release artifacts on exact candidate; report all skips"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P4",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "CI GitHub",
+          "date": "2026-12-16",
+          "command": "workflow ci",
+          "result": "CI mobile et web-browser reussies sur e725fc7a (PASS_LOCAL) ; aucune signature, aucun test physique, aucune boutique",
+          "proofUrl": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666",
+          "limitations": "iOS et application ordinateur non compiles sur main (docs/release/AUDIT-SORTIE-2026-12-16.md:52,54)."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P5",
@@ -146,7 +317,36 @@
         "Validate security, migrations, backup/rollback, Qwen and compute isolation, native studios and commercial compliance",
         "No feature expansion"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P5",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "CI GitHub + production",
+          "date": "2026-12-16",
+          "command": "workflow ci ; curl https://sklubot.sklubs.fr/api/health",
+          "result": "CI verte sur e725fc7a ; production repond ok sur e725fc7a",
+          "proofUrl": "https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666",
+          "limitations": "Une CI verte n'est pas une reception commerciale. Materiel, Qwen, SFTP/PTY, export MP4, Paddle sandbox, TLS/WAF non qualifies (docs/release/AUDIT-SORTIE-2026-12-16.md:52-53)."
+        },
+        {
+          "gateId": "P5",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "CI GitHub",
+          "date": "2026-12-16",
+          "command": "server/test/paddle-subscriptions.test.ts (21 tests, job server)",
+          "result": "Abonnements Paddle recurrents codes, desactives par defaut (PADDLE_SUBSCRIPTIONS), tests hors ligne reussis en CI, jamais testes en sandbox",
+          "proofUrl": "server/src/billing/subscriptions.ts:33",
+          "limitations": "Aucun essai Paddle sandbox consigne ; configuration de production non verifiee."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     },
     {
       "id": "P6",
@@ -157,7 +357,26 @@
         "No open blocking issues",
         "Owner authorization separately required for main merge, production and stores"
       ],
-      "proof": []
+      "proof": [
+        {
+          "gateId": "P6",
+          "commit": "e725fc7a281460e32a9c04e74f69393aeaded65b",
+          "environment": "",
+          "date": "2026-12-16",
+          "command": "",
+          "result": "Verdict de l'audit de sortie : NON PRET",
+          "proofUrl": "docs/release/AUDIT-SORTIE-2026-12-16.md:9",
+          "limitations": "Autorisation proprietaire separee requise pour fusion, production et boutiques."
+        }
+      ],
+      "history": [
+        {
+          "asOf": "2026-12-12",
+          "status": "REMAINING",
+          "proof": []
+        }
+      ],
+      "statusAsOf": "2026-12-16"
     }
   ],
   "verdict": "NOT_READY",
@@ -184,5 +403,21 @@
       "limitations"
     ],
     "rule": "Historical PASS never validates a newer commit automatically. No fabricated completion or secrets in logs."
-  }
+  },
+  "previousAsOf": "2026-12-12",
+  "exitAudit": "docs/release/AUDIT-SORTIE-2026-12-16.md",
+  "candidateHistory": [
+    {
+      "pullRequest": 166,
+      "branch": "fix/fin03-official-177-offline-release",
+      "qualifiedHistoricalCommit": "13690e60bc9ccbbe3df4581d327642384eaa553a",
+      "mainObserved": "b6afc4ea4b202b6360cdf8bc0eec2e502b868e87",
+      "nativeR2PullRequest": 167,
+      "productionApproved": false,
+      "asOf": "2026-12-12",
+      "note": "Etat du 12/12 conserve tel quel ; remplace par 'candidate' au 16/12."
+    }
+  ],
+  "verdictAsOf": "2026-12-16",
+  "verdictSource": "docs/release/AUDIT-SORTIE-2026-12-16.md:9"
 }

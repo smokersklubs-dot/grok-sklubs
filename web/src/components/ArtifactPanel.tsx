@@ -12,6 +12,7 @@ import { useStore } from "../store";
 import type { Row } from "../types";
 import { ConfirmButton, ErrorNote, Loading } from "./ui";
 import { PageSafety } from "./PageSafety";
+import { InstallAppButton } from "./InstallAppButton";
 
 interface Version {
   id: number;
@@ -167,6 +168,8 @@ function ArtifactPanelContent({
             >
               {t("artifact.export")}
             </a>
+            {/* ART-08: install (desktop app) or open alone (browser), here too: this panel is where the app is built. */}
+            {project.artifact && !readOnly && !isStudio && botId === project.botId && <InstallAppButton token={token} title={project.title} />}
             {isStudio && collaboration}
             {!readOnly && botId && botId === project.botId && version && version.id !== current?.id && <ConfirmButton className="btn btn-small" label={t("pages.restore")} confirmLabel={t("pages.restoreConfirm")} busyLabel="…" onConfirm={restore} />}
           </div>
