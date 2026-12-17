@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 // L23: Craft Anything stays in clean-room mode. docker/desktop/install-craft.sh pins and checks the release and puts a
 // guard in front of it; shell_run refuses the same things; check rounds only for the owner's own site; what the builder
@@ -14,7 +15,7 @@ process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 
 const { craftCommandRefusal, craftRounds, craftRunNotice, parseCraftRun, CRAFT_REAL_DIR } = await import("../src/agent/craft-run.js");
-const SCRIPT = new URL("../../docker/desktop/install-craft.sh", import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL("../../docker/desktop/install-craft.sh", import.meta.url));
 const source = readFileSync(SCRIPT, "utf8");
 
 /** What craft-anything-cli 0.6.1 prints in an unattended rebuild (rebuild_cmd.rs auto_answer, Checked, Finished). */
@@ -27,6 +28,8 @@ const RUN_OUTPUT = [
   "Done. app/index.html is ready.",
 ].join("\n");
 
+// These runs start the installed guard and the fake official program (#!/bin/sh scripts) by their path: a POSIX host.
+const posixOnly = process.platform === "win32" ? "Windows host: the guard and the fake program are shell scripts run by their path" : false;
 function fakeOfficial(file: string) {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `#!/bin/sh\nif [ "$1" = --version ]; then echo "craft-anything-cli 0.6.1"; exit 0; fi\necho "ARGS: $*"\nif [ "$2" = rebuild ]; then cat <<'OUT'\n${RUN_OUTPUT}\nOUT\nexit 3; fi\nexit 0\n`);
@@ -50,7 +53,7 @@ test("install-craft.sh: release pinned, both architectures' SHA-256 present, htt
   assert.equal(spawnSync("sh", ["-n", SCRIPT]).status, 0, "valid sh");
 });
 
-test("an installed release gets the guard: clean-room forced, --deep / deep_mode refused, --version passes through", () => {
+test("an installed release gets the guard: clean-room forced, --deep / deep_mode refused, --version passes through", { skip: posixOnly }, () => {
   const s = setup();
   fakeOfficial(s.real);
   const r = run("sh", [SCRIPT], s.env);
@@ -66,7 +69,7 @@ test("an installed release gets the guard: clean-room forced, --deep / deep_mode
   }
 });
 
-test("a rebuild's output is kept (with the exit status passed on) for the owner's report", () => {
+test("a rebuild's output is kept (with the exit status passed on) for the owner's report", { skip: posixOnly }, () => {
   const s = setup();
   fakeOfficial(s.real);
   assert.equal(run("sh", [SCRIPT], s.env).status, 0);

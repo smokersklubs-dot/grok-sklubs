@@ -59,7 +59,7 @@ test("text editor: read, save with the version it was opened at, a previous vers
   assert.equal((await call("PUT", `/bots/${bot}/files/text`, { path: "../evil.md", text: "x" })).status, 400);
 });
 
-test("new folder, rename, move; never over an existing name, never outside the library, never through a link", async () => {
+test("new folder, rename, move; never over an existing name, never outside the library, never through a link", { skip: process.platform === "win32" ? "Windows host: symbolic links need Developer Mode" : false }, async () => {
   assert.equal((await call("POST", `/bots/${bot}/files/folder`, { path: "docs" })).status, 200);
   assert.ok(existsSync(lib("docs")));
   assert.equal((await call("POST", `/bots/${bot}/files/folder`, { path: "docs" })).status, 409);
@@ -74,7 +74,8 @@ test("new folder, rename, move; never over an existing name, never outside the l
   assert.equal((await call("POST", `/bots/${bot}/files/move`, { from: "docs", to: "docs/inner" })).status, 400, "a folder into itself");
 });
 
-test("delete asks (confirm) and keeps a copy of a file", async () => {
+// Deletes a file made by the test above: skipped with it.
+test("delete asks (confirm) and keeps a copy of a file", { skip: process.platform === "win32" ? "Windows host: uses the files of the test above (symbolic links)" : false }, async () => {
   assert.equal((await call("POST", `/bots/${bot}/files/delete`, { path: "a.txt" })).status, 400, "no confirm");
   assert.equal((await call("POST", `/bots/${bot}/files/delete`, { path: "a.txt", confirm: true }, other)).status, 404);
   assert.equal((await call("POST", `/bots/${bot}/files/delete`, { path: "a.txt", confirm: true })).status, 200);

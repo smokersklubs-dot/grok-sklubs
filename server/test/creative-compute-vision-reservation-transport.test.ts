@@ -15,19 +15,19 @@ async function fixture(t:TestContext,reply:unknown){
  t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(dir,{recursive:true,force:true});});
  return {requests,port:createHeldVisionReservationPort({socketPath,token},()=>now)};
 }
-test("existing Unix transport sends only scoped request, returns non-executable receipt",async t=>{
+test("existing Unix transport sends only scoped request, returns non-executable receipt",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const expected={id:"lease1",jobId:"job1",workerId:"pc-a",expiresAt:now+30000};
  const {port,requests}=await fixture(t,{ok:true,value:expected});
  assert.deepEqual(await port(plan,new AbortController().signal),{status:"held",lease:expected,executionAuthorized:false});
  assert.deepEqual(requests,[{op:"reserve-vision-held",request:plan,token}]);
 });
-test("definitive denial distinguished from invalid or mismatched response",async t=>{
+test("definitive denial distinguished from invalid or mismatched response",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const a=await fixture(t,{ok:true,value:null});assert.deepEqual(await a.port(plan,new AbortController().signal),{status:"denied",executionAuthorized:false});
  const b=await fixture(t,{ok:true,value:{id:"lease1",jobId:"job1",workerId:"other",expiresAt:now+30000}});
  await assert.rejects(b.port(plan,new AbortController().signal));
  const c=await fixture(t,{ok:false,error:"reservation-refused"});await assert.rejects(c.port(plan,new AbortController().signal));
 });
-test("arbitrary resource values, extra fields, GPU, and cancelled request refused before transport",async t=>{
+test("arbitrary resource values, extra fields, GPU, and cancelled request refused before transport",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const {port,requests}=await fixture(t,{ok:true,value:null});
  for(const patch of [{cpu:99},{engine:"vision-gpu"},{generation:"bad"},{workerId:"contabo-linux"},{tenantId:"../other"}])
   await assert.rejects(port({...plan,...patch} as HeldVisionReservationRequest,new AbortController().signal));

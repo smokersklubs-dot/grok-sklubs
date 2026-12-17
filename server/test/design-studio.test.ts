@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 // Design Studio (DS01–DS05): checked designs, one drawing shared with the web, verified exports (PNG, SVG, PDF, HTML,
@@ -70,7 +71,7 @@ test("a design is checked: bounds, colours, fonts, data-only images, unknown fie
 });
 
 test("one drawing: the server and web copies are identical, and text is escaped", () => {
-  const here = path.dirname(new URL(import.meta.url).pathname);
+  const here = path.dirname(fileURLToPath(import.meta.url));
   const server = readFileSync(path.join(here, "../src/design-svg.ts"), "utf8");
   const web = readFileSync(path.join(here, "../../web/src/components/design/designSvg.ts"), "utf8");
   assert.equal(web, server, "web/src/components/design/designSvg.ts must be a byte-for-byte copy of server/src/design-svg.ts");

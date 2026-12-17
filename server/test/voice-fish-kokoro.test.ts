@@ -130,10 +130,13 @@ registerProvider({
 });
 
 const http = createServer((_req, res) => { res.statusCode = 404; res.end(); });
-http.on("upgrade", (req, socket, head) => { socket.on("error", () => {}); if (!voiceUpgrade(req, socket, head)) socket.destroy(); });
+// Upgraded sockets are not closed by closeAllConnections: kept here so that a failed call cannot keep the process alive.
+const upgraded = new Set<import("node:stream").Duplex>();
+const clients: WebSocket[] = [];
+http.on("upgrade", (req, socket, head) => { upgraded.add(socket); socket.on("close", () => upgraded.delete(socket)); socket.on("error", () => {}); if (!voiceUpgrade(req, socket, head)) socket.destroy(); });
 await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
 const PORT = (http.address() as { port: number }).port;
-after(() => { for (const s of [http, fish, kokoro]) { s.closeAllConnections(); s.close(); } });
+after(() => { for (const c of clients) c.terminate(); for (const s of upgraded) s.destroy(); for (const s of [http, fish, kokoro]) { s.closeAllConnections(); s.close(); } });
 
 const u = users.create("lea@example.com", "Léa", hashPassword("password123"), "fr");
 const cookie = `${SESSION_COOKIE}=${createSession(u.id).token}`;
@@ -285,6 +288,7 @@ test("a voice per bot: chosen, previewed in the bot's language, used in a call (
   // The call: the reply is read with the bot's voice.
   const ttsBefore = fishSeen.filter((s) => s.url === "/v1/tts").length;
   const ws = new WebSocket(`ws://127.0.0.1:${PORT}/api/voice/${bot.id}`, { headers: { cookie, origin: `http://127.0.0.1:${PORT}` } });
+  clients.push(ws);
   const msgs: any[] = [];
   const audio: Buffer[] = [];
   ws.on("message", (d, bin) => { if (bin) audio.push(d as Buffer); else msgs.push(JSON.parse(String(d))); });

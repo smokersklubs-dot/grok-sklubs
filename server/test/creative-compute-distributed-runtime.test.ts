@@ -24,7 +24,7 @@ async function fixture(t:TestContext,path:string,handle:(x:Request,c:Socket)=>un
  await new Promise<void>((resolve,reject)=>{server.once("error",reject);server.listen(path,resolve);});
  t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));});
 }
-test("existing dispatcher selects a second qualified broker for new work after uncertain first stop",async t=>{
+test("existing dispatcher selects a second qualified broker for new work after uncertain first stop",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const db=new DatabaseSync(join(dir,"queue.db"));t.after(()=>db.close());
  const queue=createCreativeQueue(db,{globalJobs:4,tenantJobs:2,tenantActive:1,maxRecords:20,capacity:{cpu:2,ramMiB:4096,gpu:0,vramMiB:0},tenantOutputBytes:slot,globalOutputBytes:2*slot},()=>true);
  const journal=createCentralLeaseJournal(db),registry=createCreativeWorkerRegistry(db,Date.now,30000);

@@ -1145,6 +1145,7 @@ export const ar: Record<string, string> = {
   "Commenting is disabled.": "التعليق معطّل.",
   "Write 1 to 2000 characters.": "اكتب من 1 إلى 2000 حرف.",
   "Too many copies. Wait a minute.": "نُسخ كثيرة جدًا. انتظر دقيقة.",
+  "(copy)": "(نسخة)",
   "Invalid React project.": "مشروع React غير صالح.",
   "Only invited editors can propose changes.": "وحدهم المحرّرون المدعوون يمكنهم اقتراح تغييرات.",
   "Provide changed source up to 512 KiB.": "قدّم الشيفرة المعدّلة حتى 512 KiB.",

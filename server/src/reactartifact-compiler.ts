@@ -114,7 +114,8 @@ export async function compileReactArtifact(value: unknown, title: string, signal
     timer = setTimeout(cancel, REACT_LIMITS.timeoutMs);
     const result = await build.rebuild();
     if (cancelled) throw new ReactArtifactError("Compilation was cancelled or exceeded its time limit.", 422);
-    const assets = (result.outputFiles ?? []).map((f) => ({ path: posix.basename(f.path), content: f.text }));
+    // Both separators: on Windows esbuild gives C:\…\artifact-app.js, where posix.basename would keep the whole path.
+    const assets = (result.outputFiles ?? []).map((f) => ({ path: f.path.split(/[\\/]/).pop() ?? "", content: f.text }));
     const script = assets.find((f) => f.path === "artifact-app.js")?.content;
     if (!script || /<\/script/i.test(script) || assets.some((f) => !["artifact-app.js", "artifact-app.css"].includes(f.path))) throw new ReactArtifactError("The compiler did not produce safe browser files.", 422);
     // The pinned React runtime alone exceeds the free plan's 200 kB asset limit. Embedding the compiled script

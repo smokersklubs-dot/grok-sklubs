@@ -123,7 +123,7 @@ test("restore.sh only replaces this install's volumes, after an explicit OUI, an
 
 // The same rules without Docker: a fake « docker » on PATH logs every call (and lists two volumes of another install).
 // Runs everywhere, and proves the script never names the default volume nor deletes a volume when the settings differ.
-test("restore.sh follows SKLUBOT_DATA_VOLUME and never deletes a volume (fake docker)", () => {
+test("restore.sh follows SKLUBOT_DATA_VOLUME and never deletes a volume (fake docker)", { skip: process.platform === "win32" ? "Windows host: restore.sh and its fake docker are POSIX scripts" : false }, () => {
   const bin = path.join(root, "fakebin");
   const log = path.join(root, "docker.log");
   mkdirSync(bin, { recursive: true });
