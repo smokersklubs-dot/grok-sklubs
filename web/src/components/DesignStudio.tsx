@@ -7,8 +7,8 @@ import { useStore } from "../store";
 import { DesignLicences } from "./DesignLicences";
 import { ANIM_KINDS, animFrame, animLength, apply, assertDoc, commit, createDoc, FONTS, getPage, history, pageCount, parseDoc, redo, serializeDoc, undo, type Cmd, type GraphicDoc, type History, type Layer, type ResizeMode } from "../lib/creative-graphics/document";
 import { buildPdf, dataUrlBytes, jpegSize } from "../lib/creative-graphics/pdf";
-import { emptyBrand, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
-import { DesignBrand, DesignExport, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
+import { aiGenerate, aiStatus, emptyBrand, loadBrand, loadVersionDoc, loadVersions, restoreVersion, saveBrand, type AiStatus, type BrandKit, type VersionInfo } from "../lib/creative-graphics/designapi";
+import { DesignBrand, DesignExport, DesignGenerate, DesignLibrary, DesignNew, MiniPage, type ExportKind } from "./DesignScreens";
 import { magicSplit } from "../lib/creative-graphics/magiclayers-dom";
 import { MAX_ZONES, MIN_ZONES, placeZone } from "../lib/creative-graphics/magiclayers";
 import { snapGraphic } from "../lib/creative-graphics/snap";
@@ -20,7 +20,7 @@ const PALETTE = ["--bot-bleu-nuit", "--bot-violet", "--bot-rose", "--bot-orange"
 const NAMES: Record<string, string> = { "--bot-bleu-nuit": "cvx.color.bleu_nuit", "--bot-violet": "cvx.color.violet", "--bot-rose": "cvx.color.rose", "--bot-orange": "cvx.color.orange", "--bot-jaune-soleil": "cvx.color.jaune_soleil", "--bot-emeraude": "cvx.color.emeraude", "--bot-turquoise": "cvx.color.turquoise", "--bot-blanc-perle": "cvx.color.blanc_perle", "--bot-charbon": "cvx.color.charbon" };
 const FORMATS: [string, number, number][] = [["cvx.format.square", 1080, 1080], ["cvx.format.story", 1080, 1920], ["cvx.format.landscape", 1920, 1080], ["cvx.format.portrait", 1080, 1350]];
 const Ic = ({ d, fill }: { d: string; fill?: boolean }) => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
-const ICON = { text: "M5 6V4h14v2M12 4v16M9 20h6", rect: "M4 6h16v12H4z", ellipse: "M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01", undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3", redo: "M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z", eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.7M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6c1.6 0 3-.4 4.3-1", lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3", unlock: "M6 11h12v9H6zM8 11V8a4 4 0 017.5-2", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", download: "M12 4v11M7 11l5 5 5-5M5 20h14", open: "M4 8V5h6l2 2h8v12H4z", code: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" };
+const ICON = { text: "M5 6V4h14v2M12 4v16M9 20h6", rect: "M4 6h16v12H4z", ellipse: "M12 5c4.4 0 8 3.1 8 7s-3.6 7-8 7-8-3.1-8-7 3.6-7 8-7z", spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z", image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01", undo: "M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3", redo: "M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z", eyeoff: "M3 3l18 18M10.6 6.1A9.7 9.7 0 0112 6c6 0 10 6 10 6a17 17 0 01-3.2 3.7M6.6 6.6C3.8 8.4 2 12 2 12s4 6 10 6c1.6 0 3-.4 4.3-1", lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3", unlock: "M6 11h12v9H6zM8 11V8a4 4 0 017.5-2", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", download: "M12 4v11M7 11l5 5 5-5M5 20h14", open: "M4 8V5h6l2 2h8v12H4z", code: "M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" };
 const ERR: [RegExp, string][] = [[/layer bounds/, "cvx.err.bounds"], [/layer transform/, "cvx.err.transform"], [/image source/, "cvx.err.image"], [/too many layers/i, "cvx.err.layers"], [/schema/, "cvx.err.schema"], [/too large/, "cvx.err.large"], [/page size/, "cvx.err.page"], [/JSON|Unexpected|token/i, "cvx.err.json"], [/conflict/, "cvx.err.conflict"]];
 const STATUS: Record<SyncStatus, string> = { loading: "cvx.status.loading", local: "cvx.status.local", saving: "cvx.status.saving", saved: "cvx.status.saved", conflict: "cvx.status.conflict", offline: "cvx.status.offline" };
 const rid = () => "l" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -44,7 +44,8 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
   const [pg, setPg] = useState(0), pgR = useRef(0);
   const pgI = Math.min(pg, pageCount(doc) - 1); pgR.current = pgI;
   const P = getPage(doc, pgI);
-  const [screen, setScreen] = useState<"editor" | "library" | "new" | "brand" | "export" | "licences">("editor");
+  const [screen, setScreen] = useState<"editor" | "library" | "new" | "brand" | "export" | "licences" | "generate">("editor");
+  const [ai, setAi] = useState<AiStatus | null>(null);
   const [brand, setBrand] = useState<BrandKit>(emptyBrand());
   const [busy, setBusy] = useState(false), [playing, setPlaying] = useState(false), [note, setNote] = useState("");
   const [resizeMode, setResizeMode] = useState<ResizeMode | "page">("fit");
@@ -234,6 +235,19 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
     i.onload = () => { const k = Math.min(1, (P.width * 0.3) / i.width, (P.height * 0.3) / i.height); add({ ...base, id: rid(), type: "image", name: brand.name || t("cvx.logo"), x: 40, y: 40, width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)), src: brand.logo!, provenance: { source: "manual", note: "brand-logo" } }); };
     i.src = brand.logo;
   };
+  /** A generated picture becomes an image layer on the current page, marked as made by an AI. */
+  const addAi = async (prompt: string, botId: string, acceptUsd: number) => {
+    setError("");
+    try {
+      const src = await aiGenerate({ prompt, botId, acceptUsd });
+      const i = new window.Image();
+      await new Promise<void>((ok, ko) => { i.onload = () => ok(); i.onerror = () => ko(new Error("image")); i.src = src; });
+      const k = Math.min(1, (P.width * 0.9) / i.width, (P.height * 0.9) / i.height);
+      const w = Math.max(1, Math.round(i.width * k)), h = Math.max(1, Math.round(i.height * k));
+      add({ ...base, id: rid(), type: "image", name: t("cvx.ai.layerName"), x: Math.round((P.width - w) / 2), y: Math.round((P.height - h) / 2), width: w, height: h, src, provenance: { source: "ai", note: prompt.slice(0, 200) } });
+      setScreen("editor"); setTab("layers");
+    } catch { setError(t("cvx.ai.failed")); }
+  };
   useEffect(() => { void loadBrand().then(setBrand).catch(() => { /* no brand kit yet: the editor works without */ }); }, []);
   // History: the server keeps every saved version of the open design.
   useEffect(() => {
@@ -293,6 +307,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
           onBlank={(w, hh) => { sync.fresh(createDoc(w, hh, "var(--bot-blanc-perle)")); setScreen("editor"); }}
           onBuiltin={(d, name) => { sync.fresh(d, name); setScreen("editor"); }}
           onUser={(id) => void sync.copy(id, "design").then(async (n) => { if (n) { await sync.open(n); setScreen("editor"); } })} onRemoveTemplate={(id) => void sync.removeById(id)} />}
+        {screen === "generate" && <DesignGenerate status={ai} bots={myBots.map((b) => ({ id: b.id, name: b.name }))} onBack={() => setScreen("editor")} onGenerate={addAi} />}
         {screen === "brand" && <DesignBrand brand={brand} onError={setError} onSave={async (b) => { setBrand(await saveBrand(b)); }} />}
         {screen === "export" && <DesignExport pages={pageCount(doc)} current={pgI} hasAnim={animLength(P.layers) > 0} busy={busy} onExport={(k, sc) => void doExport(k, sc)} />}
         <div className="ds-body" hidden={screen !== "editor"}>
@@ -301,6 +316,7 @@ export function DesignStudio({ onClose }: { onClose: () => void }) {
             {tool("rect", t("cvx.rectangle"), () => addShape("rect"))}
             {tool("ellipse", t("cvx.ellipse"), () => addShape("ellipse"))}
             {tool("image", t("cvx.image"), () => fileRef.current?.click())}
+            {tool("spark", t("cvx.ai.tool"), () => { setScreen("generate"); void aiStatus().then(setAi); })}
             {brand.logo && tool("image", t("cvx.logo"), addLogo)}
             <input ref={fileRef} type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => { const f = e.target.files?.[0]; if (f) addImage(f); e.target.value = ""; }} />
           </nav>
