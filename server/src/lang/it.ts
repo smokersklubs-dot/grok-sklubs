@@ -31,6 +31,7 @@ export const it: Record<string, string> = {
   "Commenting is disabled.": "I commenti sono disattivati.",
   "Write 1 to 2000 characters.": "Scrivi da 1 a 2000 caratteri.",
   "Too many copies. Wait a minute.": "Troppe copie. Attendi un minuto.",
+  "(copy)": "(copia)",
   "Invalid React project.": "Progetto React non valido.",
   "Only invited editors can propose changes.": "Solo gli editor invitati possono proporre modifiche.",
   "Provide changed source up to 512 KiB.": "Inserisci il codice sorgente modificato, fino a 512 KiB.",
