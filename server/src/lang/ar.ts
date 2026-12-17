@@ -1071,6 +1071,8 @@ export const ar: Record<string, string> = {
   "Each filter needs the value its field must equal (300 characters at most).": "يحتاج كل عامل تصفية إلى القيمة التي يجب أن يساويها حقله (300 حرف كحد أقصى).",
   "Cancel or reconcile the online subscription before changing its billing manually.": "ألغِ الاشتراك عبر الإنترنت أو طابقه قبل تغيير فوترته يدويًا.",
   "Lift the operator suspension before changing billing manually.": "ارفع تعليق المشغّل قبل تغيير الفوترة يدويًا.",
+  "No computer (web tools)": "بلا حاسوب (أدوات ويب)",
+  "A computer lent for each task": "حاسوب مُعار لكل مهمة",
   "Bots shared with your team": "بوتات مشتركة مع فريقك",
   "Your bots join your video meetings": "بوتاتك تنضم إلى اجتماعات الفيديو",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "خطتك لا تشمل مشاركة البوتات مع فريق. غيّر الخطة (الخطط: /pricing)، أو اطلب من مالك هذا الخادم تفعيلها.",

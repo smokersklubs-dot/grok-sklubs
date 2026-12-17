@@ -795,6 +795,8 @@ export const it: Record<string, string> = {
   "Your plan uses your own API keys only, and this bot's model runs on the service's keys. Add your key in Settings → Models (API providers), then choose one of its models for this bot.": "Il tuo piano usa solo le tue chiavi API, e il modello di questo bot gira sulle chiavi del servizio. Aggiungi la tua chiave in Impostazioni → Modelli (fornitori API), poi scegli uno dei suoi modelli per questo bot.",
   "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.": "Questo bot gira sull'abbonamento personale Claude o ChatGPT del suo proprietario, che solo il proprietario può usare. Chiedi al proprietario di dargli un modello API per condividerlo.",
   "Claude Code and Codex subscriptions are not available on this service. Choose an API model for this bot (its settings → Brain).": "Gli abbonamenti Claude Code e Codex non sono disponibili su questo servizio. Scegli un modello API per questo bot (sue impostazioni → Cervello).",
+  "No computer (web tools)": "Nessun computer (strumenti web)",
+  "A computer lent for each task": "Un computer prestato per ogni compito",
   "Bots shared with your team": "Bot condivisi con il tuo team",
   "Your bots join your video meetings": "I tuoi bot partecipano alle tue riunioni video",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "Il tuo piano non include la condivisione dei bot con un team. Cambia piano (i piani: /pricing) o chiedi a chi gestisce questo server di attivarla.",

@@ -57,8 +57,8 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): s
         ? (fr ? "Tes propres clés d'API : tu paies ton fournisseur d'IA directement" : "Your own API keys: you pay your AI provider directly")
         : (fr ? `Budget IA inclus : ${money(p.aiBudgetEur, loc)} € par mois (clés d'IA du service)` : `AI budget included: €${money(p.aiBudgetEur, loc)} per month (the service's AI keys)`),
       limitLine(p.maxBots, loc, ["bot", "bot"], ["bots", "bots"], ["Bots illimités", "Unlimited bots"]),
-      pc === "none" ? (fr ? "Sans ordinateur (outils web)" : "No computer (web tools)")
-        : pc === "pool" ? (fr ? "Ordinateur prêté pour chaque tâche" : "A computer lent for each task")
+      pc === "none" ? hm(loc, "No computer (web tools)")
+        : pc === "pool" ? hm(loc, "A computer lent for each task")
         : limitLine(pc, loc, ["ordinateur allumé à la fois", "computer awake at a time"], ["ordinateurs allumés à la fois", "computers awake at a time"], ["Ordinateurs sans limite du plan", "Computers: no plan limit"]),
       p.storageGb === null ? (fr ? "Stockage sans limite du plan" : "Storage: no plan limit") : (fr ? `${money(p.storageGb, loc)} Go de stockage` : `${money(p.storageGb, loc)} GB of storage`),
       limitLine(p.maxRoutines, loc, ["routine active", "active routine"], ["routines actives", "active routines"], ["Routines illimitées", "Unlimited routines"]),

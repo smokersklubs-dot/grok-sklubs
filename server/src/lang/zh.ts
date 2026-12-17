@@ -795,6 +795,8 @@ export const zh: Record<string, string> = {
   "Your plan uses your own API keys only, and this bot's model runs on the service's keys. Add your key in Settings → Models (API providers), then choose one of its models for this bot.": "你的套餐只使用你自己的 API 密钥，而这个机器人的模型使用的是服务的密钥。请在 设置 → 模型（API 服务商）里添加你的密钥，然后为这个机器人选择它的一个模型。",
   "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.": "这个机器人使用的是所有者个人的 Claude 或 ChatGPT 订阅，只有所有者能用。请让所有者给它一个 API 模型来共享它。",
   "Claude Code and Codex subscriptions are not available on this service. Choose an API model for this bot (its settings → Brain).": "这个服务不支持 Claude Code 和 Codex 订阅。请为这个机器人选择一个 API 模型（它的设置 → 大脑）。",
+  "No computer (web tools)": "没有电脑（网页工具）",
+  "A computer lent for each task": "每项任务借用一台电脑",
   "Bots shared with your team": "与你的团队共享的机器人",
   "Your bots join your video meetings": "你的机器人加入你的视频会议",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "你的套餐不包含与团队共享机器人。请更换套餐（套餐：/pricing），或请此服务器的管理者开启。",
