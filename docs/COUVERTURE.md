@@ -111,7 +111,7 @@ Une ligne = un manque ; elle peut regrouper plusieurs puces du cahier (référen
 | Manque | État | Taille | Où regarder |
 |---|---|---|---|
 | Images avec images de référence et format choisi [04 #163, RKZ-267] | Partiel | S | `server/src/images.ts` |
-| Visionneuse : zoom, galerie, vitesse, téléchargement [04 #165] | Partiel | S | `web/src/components/MediaVideo.tsx` |
+| Visionneuse : zoom, galerie, vitesse, téléchargement [04 #165] | Partiel | S | (lecteur des pages publiques retiré lors de la refonte de décembre 2026) |
 | Partager une page à des invités ou à l'équipe ; tableau des pages partagées [04 #168–169] : « lien » ou « moi seulement » | Partiel | S | `server/src/pageroutes.ts`, `routes.ts` (`/p/:token`) |
 | Bibliothèque : filtres par type, épingles, recherche plein texte [04 #170, RKZ-853, SK-P2-05] | Partiel | M | `server/src/routes.ts` (bibliothèque) |
 

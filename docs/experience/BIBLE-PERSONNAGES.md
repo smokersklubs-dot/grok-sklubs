@@ -51,7 +51,7 @@ La dynamique complète des GIF n’a pas été évaluée par lecture vidéo. Les
 | Pointeur et mouvement réduit | `web/src/lib/pointer.ts`, `web/src/styles/base.css` |
 | Premier bot | `server/src/routes.ts`, `server/src/publicsignup.ts` |
 | Mobile | `mobile/src/components/Character.tsx` |
-| Landing et exemples | `web/src/components/LandingVisuals.tsx`, `web/src/dev/commandFixtures.ts` |
+| Landing et exemples | `web/src/components/landing/kit.tsx` (`Companion`), `web/src/dev/commandFixtures.ts` |
 | Promotion | `marketing/promo/README.md`, `marketing/promo/src/build/extract-characters.tsx`, `marketing/promo/src/characters.js` |
 
 ## 3. Typologies réellement disponibles
