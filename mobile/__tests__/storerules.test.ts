@@ -26,7 +26,10 @@ describe("iPhone permission texts", () => {
   it("exist in every language, with a reason, and the config lists them all", () => {
     const config = readFileSync(join(__dirname, "..", "app.config.ts"), "utf8");
     for (const l of LOCALES) {
-      const texts = JSON.parse(readFileSync(join(__dirname, "..", "locales", `${l}.json`), "utf8")) as Record<string, string>;
+      // iOS-only: nested under « ios » so Expo does not write them into Android's strings.xml (lint ExtraTranslation).
+      const file = JSON.parse(readFileSync(join(__dirname, "..", "locales", `${l}.json`), "utf8")) as Record<string, unknown>;
+      expect(Object.keys(file)).toEqual(["ios"]);
+      const texts = file.ios as Record<string, string>;
       expect(Object.keys(texts).sort()).toEqual(["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription"]);
       for (const v of Object.values(texts)) expect(v.length).toBeGreaterThan(20);
       expect(config).toContain(`"${l}"`);
