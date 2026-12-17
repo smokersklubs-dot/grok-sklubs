@@ -214,8 +214,10 @@ export function sendLinkMail(kind: "signIn" | "signUp", to: string, locale: Loca
 function newResetToken(userId: string): string {
   const token = randomToken(32);
   q.tx(() => {
-    q.run("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", userId, now());
-    q.run("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", sha256(token), userId, now(), now() + TOKEN_MS);
+    // One clock reading: the link lives exactly TOKEN_MS (two readings could differ by a millisecond).
+    const t = now();
+    q.run("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", userId, t);
+    q.run("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)", sha256(token), userId, t, t + TOKEN_MS);
   });
   return token;
 }
@@ -408,8 +410,9 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
 
     const token = randomToken(32);
     q.tx(() => {
-      q.run("DELETE FROM email_changes WHERE user_id = ? OR expires_at < ?", user.id, now());
-      q.run("INSERT INTO email_changes (token_hash, user_id, new_email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", sha256(token), user.id, email, now(), now() + TOKEN_MS);
+      const t = now();
+      q.run("DELETE FROM email_changes WHERE user_id = ? OR expires_at < ?", user.id, t);
+      q.run("INSERT INTO email_changes (token_hash, user_id, new_email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", sha256(token), user.id, email, t, t + TOKEN_MS);
     });
     audit(user.id, "account", `E-mail address change to ${email} requested (confirmation link sent to the new address)`);
     const taken = !!users.byEmail(email);
