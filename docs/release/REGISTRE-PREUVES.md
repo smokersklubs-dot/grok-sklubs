@@ -20,4 +20,4 @@ Format imposé par [RELEASE-GATES.md](../commercial-master/RELEASE-GATES.md) : S
 | G06 Rollback | NON EXÉCUTÉ | — | Retour à la version précédente puis retour | — | Préprod | — | PLAN-100 2.4 |
 | G07 Pilote et décision | NON EXÉCUTÉ | — | — | — | — | — | PLAN-100 7.3, 7.4 |
 
-La production est saine mais sur `b8594f3d` : aucune porte ne peut être déclarée passée « en production » tant que le candidat n'y est pas déployé.
+La production est déployée sur `6df1ad86` (17/12, 19:15 UTC) ; la santé et les pages publiques répondent normalement.
