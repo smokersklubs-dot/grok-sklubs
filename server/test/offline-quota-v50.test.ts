@@ -33,6 +33,8 @@ test("detached quota V50 copy upgrades to canonical V51; original stays unchange
   try {
     assert.equal(db.prepare("SELECT payload FROM fixture_runtime").get()?.payload, "value");
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 51);
+    // Normal startup then adds the native steps after V51 (52: telephony), and nothing more.
+    assert.deepEqual(migrate(db, output).applied, ["52-telephony"]);
     assert.equal(migrate(db, output).applied.length, 0);
     assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
   } finally { db.close(); }

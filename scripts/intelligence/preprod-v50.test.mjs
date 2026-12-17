@@ -65,7 +65,11 @@ test("detached usage V50 fails native preflight, converts to a restartable V51 a
   assert.equal(result.targetVersion, 51);
   open(destination, db => {
     assert.equal(db.prepare("PRAGMA user_version").get().user_version, 51);
-    assert.deepEqual(migrate(db, destination), { from: 51, to: 51, applied: [], backup: null });
+    // The restartable V51 candidate is then upgraded by the ordinary startup path (V52 telephony).
+    const upgraded = migrate(db, destination);
+    assert.deepEqual({ from: upgraded.from, to: upgraded.to, applied: upgraded.applied }, { from: 51, to: 52, applied: ["52-telephony"] });
+    assert.match(upgraded.backup, /sample\.preprod-v51-candidate\.sqlite\.pre-v51-to-v52-\d{8}T\d{6}\.bak$/);
+    assert.deepEqual(migrate(db, destination), { from: 52, to: 52, applied: [], backup: null });
     const holds = db.prepare("SELECT user_id,plan_id,status,operator_hold FROM subscriptions ORDER BY user_id").all();
     assert.deepEqual(holds.map(row => Object.values(row)), [
       ["alice","plan1","suspended",1], ["bob","plan2","active",0],
@@ -75,7 +79,7 @@ test("detached usage V50 fails native preflight, converts to a restartable V51 a
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
   });
   assert.equal(sha(source), digest);
-  assert.deepEqual(readdirSync(dir).sort(), ["sample.preprod-v50-copy.sqlite", "sample.preprod-v51-candidate.sqlite"]);
+  assert.deepEqual(readdirSync(dir).filter(f => !f.endsWith(".bak")).sort(), ["sample.preprod-v50-copy.sqlite", "sample.preprod-v51-candidate.sqlite"]);
 });
 
 for (const [reason, opts] of [

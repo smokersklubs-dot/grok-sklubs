@@ -131,3 +131,11 @@ Chaque message envoyé sur Telegram est vérifié. Si Telegram demande d'attendr
 - **Signes d'état** sur ton message (Telegram, Slack, Discord) : 👀 dès qu'il est reçu, puis 👌 / ✅ fini, 💔 / ❌ raté, 😴 / ⏹ arrêté. Une question ou un accord en attente laisse 👀.
 - **« Renvoyer »** : si une réponse ne part pas (après les essais automatiques), un avis dans la discussion de l'appli garde les morceaux non livrés avec le bouton « Renvoyer » ; il renvoie exactement ceux-là, dans la même conversation. Un deuxième échec vers la même conversation s'ajoute au même avis.
 - **Slack « Tester la connexion »** (Réglages du bot → Canaux → Slack) : vérifie les deux jetons et dit en clair quelle autorisation manque (par exemple `reactions:write`, pour les signes d'état) et où l'ajouter.
+
+## Téléphone, SMS et WhatsApp Business (17/12/2026)
+
+Deux cartes de plus dans Réglages du bot → **Canaux** (détails, mise en route et droit : [TELEPHONIE.md](TELEPHONIE.md)), par ton propre compte Twilio (appels, SMS) et l'API officielle WhatsApp Business Cloud de Meta — jamais par les autorisations du téléphone. La carte « WhatsApp » (appareil relié par QR) ne change pas.
+
+- **SMS et appels (Twilio)** : le numéro du bot. Les SMS suivent les règles ci-dessus : une personne inconnue reçoit un code d'accès, tu l'acceptes ici (les listes affichent « SMS »), puis elle parle au bot dans un fil à son nom. STOP coupe tout de suite. Ton mobile se relie avec le code ; tes SMS ne comptent comme toi que si tu l'actives (Réglages → Téléphonie). Jamais d'accord par SMS.
+- **Appels** : le bot répond sur son numéro avec sa voix (un fil par appel, résumé dans la carte d'appel), appelle quelqu'un avec ton accord à chaque fois, et peut t'appeler pour un accord (« oui » / « non » ou 1 / 2).
+- **WhatsApp Business (API officielle)** : Callback URL et Verify token propres au bot ; ton WhatsApp se relie avec le code ; accords avec les boutons « ✅ Oui » / « ❌ Non » (jamais paiement, coffre, ordinateur) ; réponses du bot dans les 24 h du dernier message de la personne, et pour toi après, par ton modèle approuvé.

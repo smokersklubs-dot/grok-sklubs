@@ -93,6 +93,8 @@ function assertCommonLineage(db: DatabaseSync, version: number): void {
     for (const [type, name] of [["index", "paddle_subscription_checkout_pending"], ["trigger", "paddle_subscription_account_delete"]])
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type=? AND name=?").get(type, name)) missing.push(name);
   }
+  // V52 telephony (052-telephony.ts). A foreign « V52 » (the detached MRI01-E/F lineage, offline-v52.ts) has none of these.
+  if (version >= 52) for (const name of ["phone_rules", "phone_dnc", "phone_optouts", "phone_log", "approval_calls", "whatsapp_cloud_windows"]) table(name);
   if (missing.length) throw new Error(`Database schema lineage mismatch at version ${version}: missing ${missing.join(", ")}. Use a reviewed consolidation migration on a backup; no database changes were made.`);
   assertMissionSchema(db, version >= 45);
 }

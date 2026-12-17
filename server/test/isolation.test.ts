@@ -245,6 +245,11 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   ids.pub = (await A("POST", "/templates/published", { text: "---\ntitle: Alpha publié\n---\n\n## Bot: Alpha\n", scope: "public" })).json.item.id;
   ids.planInvite = (await A("POST", "/admin/invites", { planId: "free", email: "later@example.com" })).json?.invite?.id ?? "pinv_none";
   if (HOSTED) assert.notEqual(ids.planInvite, "pinv_none", "the operator made a plan invitation");
+  // Telephony (telephony/whatsappcloud.ts): A's bot1 has a WhatsApp Business channel, so its real webhook id is tried
+  // below without the verify token / signature (written straight to the channel row: nothing reaches Meta).
+  const { channelStore } = await import("../src/channelstore.js");
+  ids.waHook = "a1b2c3d4e5f6a7b8c9d0e1f2";
+  channelStore.set(ids.bot1, "whatsapp_cloud", { token: "EAA-ALPHASECRET", appSecret: "0123456789abcdef0123456789abcdef" }, { phoneNumberId: "123456789", wabaId: "", displayNumber: "+33 1 00 00 00 09", hookId: ids.waHook, verifyToken: "ALPHASECRET-verify", verified: false, ownerWa: null, linkCode: null, templateName: "", templateLang: "", error: null });
 });
 
 /** A's value for a route parameter, from the static segment before it. Unknown → the suite fails (add it here). */
@@ -359,6 +364,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "send-hold:holdId": "hold_alpha",
     // A thread of A's bot (threadmeta.ts): the message it hangs on.
     "threads:seq": "1",
+    // Telephony (telephony/routes.ts): A's real WhatsApp Business webhook id, a do-not-call entry, an approval to ring A about.
+    "whatsapp-cloud:hook": ids.waHook, "dnc:number": "+33600000999", "approvals:id": ids[`approval_${b}`],
     // « Bloquer » (moderation.ts): unblocking acts on the caller's own list only.
     "blocks:userId": "a_user",
     // Intelligence Center (intelcenter.ts): an L2 procedure of the central server (deciding is the owner's alone).
@@ -416,7 +423,9 @@ function fill(routePath: string, bot: "bot1" | "bot2"): string {
  * "GET /openrouter/oauth/callback": OpenRouter sends the browser back there (openrouteroauth.ts); it acts only on a
  * one-time `state` made by the same session in the last 10 minutes, and its answer is a page that names no one.
  */
-const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file", "GET /social-media/:token/:name"]);
+const PUBLIC = new Set(["GET /openrouter/oauth/callback", "POST /hooks/:token", "GET /invites/:token", "GET /native/:vendor/callback", "GET /p/:token", "GET /p/:token/", "GET /p/:token/*", "GET /p/:token/s/:sig/*", "GET /p/:token/v/:id/:sig/*", "GET /l/:token", "HEAD /l/:token", "GET /plan-invites/:token", "POST /billing/webhook/:provider", "GET /phone/where/:token", "POST /phone/where/:token", "GET /team-guest/:token", "POST /team-guest/:token", "GET /calendar/:file", "GET /research-feed/:token", "GET /metrics", "GET /conv-share/:token", "GET /bot-share/:token", "GET /runtime/:lib/:file", "GET /social-media/:token/:name", "GET /telephony/whatsapp-cloud/:hook", "POST /telephony/whatsapp-cloud/:hook"]);
+// Telephony: Meta's webhook (telephony/routes.ts). The hook id only names the channel; GET answers Meta's challenge only with
+// that channel's random verify token (403 otherwise), POST only with X-Hub-Signature-256 made with its app secret (401).
 /** Whether this run is the hosted-mode one (isolation-hosted.test.ts). */
 const HOSTED = process.env.HOSTED_MODE === "1";
 /**
@@ -535,7 +544,7 @@ test("B, a stranger, gets 403/404 on every parameterised route with A's ids, and
         if (r.key === "GET /p/:token" || r.key === "GET /p/:token/") { if (res.status !== (bot === "bot1" ? 200 : 404) || (bot === "bot2" && leakIn(res.text))) problems.push(`${r.key} (${bot}, ${bot === "bot1" ? "link" : "private"}) → ${res.status}`); continue; }
         if (leakIn(res.text)) problems.push(`${r.key} (${bot}) → ${res.status} LEAKS: ${res.text.slice(0, 160)}`);
         // The payment webhook of a provider that is planned but not written: 501 in hosted mode (nothing changes), else 404.
-        const want = r.key === "POST /hooks/:token" ? [200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : [404, 410];
+        const want = r.key === "POST /hooks/:token" ? [200] : r.key === "GET /native/:vendor/callback" ? [400] : r.key === "POST /billing/webhook/:provider" ? [HOSTED ? 501 : 404] : r.key === "GET /telephony/whatsapp-cloud/:hook" ? [403] : r.key === "POST /telephony/whatsapp-cloud/:hook" ? [401] : [404, 410];
         if (!want.includes(res.status)) problems.push(`${r.key} (${bot}) public route → ${res.status}`);
         continue;
       }
@@ -557,7 +566,10 @@ test("without a session, every non-public route says 401 (and nothing else)", as
     const res = await call(api, null, methodOf(r.method), fill(r.path, "bot1"), {});
     if (leakIn(res.text)) problems.push(`${r.key} LEAKS`);
     // A handful of public routes have no parameter (health, me, downloads, sign-in, forgot-password status…): they must not leak either.
-    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook)$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
+    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook|POST \/telephony\/twilio\/(voice|sms|status|approval))$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
+    // Twilio's webhooks (telephony/routes.ts) have no session by nature: unsigned (no X-Twilio-Signature made with the
+    // Auth Token of the account owning that number, call or one-time approval token), they must refuse with 403 and do nothing.
+    if (/^POST \/telephony\/twilio\//.test(r.key) && res.status !== 403) problems.push(`${r.key} unsigned → ${res.status}`);
   }
   assert.deepEqual(problems, []);
 });
