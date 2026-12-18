@@ -3,7 +3,10 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+
+const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."); // child processes import ./src/... from here, whatever the caller's cwd
 
 test("local-only Social Studio never replays an approved delivery after process restart", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-social-restart-"));
@@ -12,7 +15,7 @@ test("local-only Social Studio never replays an approved delivery after process 
     SHELL_ENABLED:"0", EMAIL_VERIFICATION:"0", SOCIAL_SANDBOX:"1"};
   const run = (source:string) => {
     const child = spawnSync(process.execPath, ["--import","tsx","--input-type=module","-e",source],
-      {cwd:process.cwd(),env,encoding:"utf8",timeout:45000});
+      {cwd:SERVER_DIR,env,encoding:"utf8",timeout:45000});
     assert.equal(child.status,0,child.error?.message ?? child.stderr ?? child.stdout);
     return child.stdout;
   };

@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { after, test } from "node:test";
 
@@ -21,6 +22,7 @@ process.env.PUBLIC_URL = "https://bots.example.test";
 process.env.DEFAULT_MODEL = "apiscript:api-1";
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "MAX_BOTS"]) delete process.env[k];
 
+const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."); // subprocesses run src/... relative to the server root, whatever the caller's cwd
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
@@ -196,7 +198,7 @@ test("CLI + bridge: real subprocesses against a real local server — scripts/sk
   const CLI = path.resolve(import.meta.dirname, "../../scripts/sklubot.mjs");
   const cli = (args: string[], secret: string) =>
     exec(process.execPath, [CLI, ...args], {
-      cwd: process.cwd(),
+      cwd: SERVER_DIR,
       env: { ...process.env, SKLUBOT_URL: base, SKLUBOT_KEY: secret },
       timeout: 120_000,
     });
@@ -233,7 +235,7 @@ test("CLI + bridge: real subprocesses against a real local server — scripts/sk
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ["--import", "tsx", "src/mcpbridge.ts"],
-      cwd: process.cwd(),
+      cwd: SERVER_DIR,
       env: { ...process.env, SKLUBOT_URL: base2, SKLUBOT_API_KEY: fullSecret },
     });
     await bridgeClient.connect(transport);
