@@ -1,4 +1,4 @@
-// The landing page's team network layout (web/src/components/landing/network.ts), pure: the same stage always gives
+// The landing page's team network layout (web/src/components/landing/networkLayout.ts), pure: the same stage always gives
 // the same picture; every node sits inside the stage and away from its neighbours; the team lead is in the middle and
 // biggest; the model hubs are spread out and are not the lead; every link joins two different nodes once; every node
 // can be reached from the lead (a mission cascades to the whole team); each companion has a hub as its « brain »; the
@@ -7,7 +7,7 @@
 //   npm test -w web
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countsFor, curvePoint, layoutNetwork, levels } from "../src/components/landing/network.ts";
+import { countsFor, curvePoint, layoutNetwork, levels } from "../src/components/landing/networkLayout.ts";
 
 const STAGES = [[340, 460], [600, 560], [720, 560], [760, 720], [1100, 720]];
 
