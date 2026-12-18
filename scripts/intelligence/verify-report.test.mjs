@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { reportSummary } from '../../web/src/lib/evaluationReport.ts';
 import { SOURCE_FILES, canonical, sha256, inspectSource, readSourceBlob } from './report-integrity.mjs';
 import { parseVerifyOptions, readReportBytes, verifyReportBytes } from './verify-report.mjs';
@@ -140,7 +140,7 @@ test('CLI checks actual local Git blobs, preserves original bytes and does not i
       env: { ...process.env, GIT_AUTHOR_NAME: 'Verifier fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid', GIT_COMMITTER_NAME: 'Verifier fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' } }).trim();
     const raw = fixture(); raw.mode = 'live'; raw.revision = commit; raw.source.revision = commit;
     const bytes = seal(raw), path = join(directory, 'input.json'); await writeFile(path, bytes);
-    const args = ['--import', join(root, 'node_modules/tsx/dist/loader.mjs'), join(root, 'scripts/intelligence/verify-report.mjs'),
+    const args = ['--import', pathToFileURL(join(root, 'node_modules/tsx/dist/loader.mjs')).href, join(root, 'scripts/intelligence/verify-report.mjs'),
       '--report', path, '--source', commit, '--repo', directory];
     const child = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 15_000,
       env: { ...process.env, DATA_DIR: join(directory, 'unexpected-data'), DB_PATH: join(directory, 'unexpected.db') } });
@@ -160,7 +160,7 @@ test('a named pipe is rejected promptly before opening any Git object', { skip: 
   const directory = await mkdtemp(join(tmpdir(), 'report-fifo-'));
   try {
     const path = join(directory, 'input.json'); execFileSync('mkfifo', [path]);
-    const child = spawnSync(process.execPath, ['--import', join(root, 'node_modules/tsx/dist/loader.mjs'),
+    const child = spawnSync(process.execPath, ['--import', pathToFileURL(join(root, 'node_modules/tsx/dist/loader.mjs')).href,
       join(root, 'scripts/intelligence/verify-report.mjs'), '--report', path, '--source', revision],
     { encoding: 'utf8', timeout: 5000 });
     assert.equal(child.status, 2, child.error?.message ?? child.stderr);
