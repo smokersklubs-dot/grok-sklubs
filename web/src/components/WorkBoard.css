@@ -33,6 +33,8 @@
 .wb-small { font-size: 12.5px; }
 .wb-card-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .wb-card-actions select { max-width: 100%; min-height: 32px; }
+/* A long action label (« Livrer par demande d'intégration ») wraps inside its narrow column instead of running into the next one. */
+.wb-card-actions .btn { max-width: 100%; height: auto; padding-block: 7px; white-space: normal; line-height: 1.25; text-align: start; }
 .wb-file { cursor: pointer; }
 .wb-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
 .wb-files a { color: var(--accent); overflow-wrap: anywhere; }
@@ -42,7 +44,7 @@
 .wb-urg-critical { background: var(--danger-soft); color: var(--danger); }
 .wb-urg-bug { background: var(--warn-soft); color: var(--warn); }
 .wb-idea-new { display: flex; flex-wrap: wrap; gap: 6px; }
-.wb-idea-new input { flex: 1 1 140px; min-width: 0; min-height: 36px; }
+.wb-idea-new input { flex: 1 1 100%; min-width: 0; min-height: 36px; }
 .wb-idea-new select { min-height: 36px; }
 
 /* forms */
