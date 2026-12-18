@@ -28,7 +28,16 @@ services:
       # Code demandé à la création du premier compte (à lire dans Coolify, jamais dans Git).
       SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
       EMAIL_VERIFICATION: "0"
-      HOSTED_MODE: "0"
+      # Mode hébergé et paiement Paddle : éteints par défaut, à activer seulement pour la recette sandbox
+      # (SKLUBOT_HOSTED_MODE=1, SKLUBOT_PADDLE_ENV=sandbox et les clés du compte Paddle de TEST, jamais celles du réel).
+      HOSTED_MODE: "${SKLUBOT_HOSTED_MODE:-0}"
+      PADDLE_ENV: "${SKLUBOT_PADDLE_ENV:-}"
+      PADDLE_API_KEY: "${SKLUBOT_PADDLE_API_KEY:-}"
+      PADDLE_WEBHOOK_SECRET: "${SKLUBOT_PADDLE_WEBHOOK_SECRET:-}"
+      PADDLE_CLIENT_TOKEN: "${SKLUBOT_PADDLE_CLIENT_TOKEN:-}"
+      PADDLE_PRODUCT_ID: "${SKLUBOT_PADDLE_PRODUCT_ID:-}"
+      PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
+      PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       MAX_DESKTOPS: "0"
       VOICE_LOCAL: "0"
       VOICE_KOKORO: "0"
