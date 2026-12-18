@@ -6,7 +6,7 @@
  * screen and the tab is shown or hidden. With `still` (reduced motion) nothing drifts and nothing happens by itself: a
  * tap or a mission still answers, at once, without travelling packets.
  */
-import { curvePoint, layoutNetwork, levels, type NetLayout } from "./network";
+import { curvePoint, layoutNetwork, levels, type NetLayout } from "./networkLayout";
 
 export interface NetTexts {
   talk: [string, string][];
