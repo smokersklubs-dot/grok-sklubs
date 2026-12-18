@@ -27,6 +27,7 @@ const MODIFIERS = {
   "app-settings-close": "icon-btn",
   "auth-btn": "btn",
   "onb-push-btn": "btn",
+  "sx-icon-btn": "btn", // Social Studio icon buttons (SocialCalendar.tsx, SocialComposer.tsx): always on .btn
 };
 
 function files(dir, ext) {
