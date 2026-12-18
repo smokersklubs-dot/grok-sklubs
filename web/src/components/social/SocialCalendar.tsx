@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { intlLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo, StatusPill } from "./SocialBits";
-import type { Campaign, Post } from "./socialApi";
+import { weekday, type BestSlots } from "./bestSlots";
+import type { Account, Campaign, NetworkInfo, Post } from "./socialApi";
 
 export const POST_DRAG = "text/x-social-post";
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -17,8 +18,9 @@ const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.g
 const at = (day: Date, hour: number, minute = 0) => { const d = new Date(day); d.setHours(hour, minute, 0, 0); return d; };
 type Mode = "day" | "week" | "month";
 
-export function SocialCalendar({ posts, campaigns, onOpen, onMove, onNew }: {
-  posts: Post[]; campaigns: Campaign[]; onOpen: (p: Post) => void; onMove: (p: Post, to: Date) => void; onNew: (when: Date) => void;
+export function SocialCalendar({ posts: allPosts, campaigns, accounts, networks, best, onOpen, onMove, onNew }: {
+  posts: Post[]; campaigns: Campaign[]; accounts: Account[]; networks: NetworkInfo[]; best: BestSlots;
+  onOpen: (p: Post) => void; onMove: (p: Post, to: Date) => void; onNew: (when: Date) => void;
 }) {
   const t = useT();
   const loc = intlLocale();
@@ -26,6 +28,11 @@ export function SocialCalendar({ posts, campaigns, onOpen, onMove, onNew }: {
   const [anchor, setAnchor] = useState(() => new Date());
   const [over, setOver] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  // Channel filter: the accounts shown; a post stays visible while one of its accounts is shown (or it has none yet).
+  const [hidden, setHidden] = useState<string[]>([]);
+  const channels = accounts.filter((a) => a.status !== "revoked");
+  const posts = hidden.length ? allPosts.filter((p) => !p.deliveries.length || p.deliveries.some((d) => !hidden.includes(d.accountId))) : allPosts;
+  const isBest = (d: Date, h: number) => best.slots.some((s) => s.day === weekday(d) && s.hour === h);
   const days = useMemo(() => {
     if (mode === "day") { const d = new Date(anchor); d.setHours(0, 0, 0, 0); return [d]; }
     if (mode === "week") { const s = startOfWeek(anchor); return Array.from({ length: 7 }, (_, i) => { const d = new Date(s); d.setDate(s.getDate() + i); return d; }); }
@@ -43,7 +50,7 @@ export function SocialCalendar({ posts, campaigns, onOpen, onMove, onNew }: {
   const colorOf = (p: Post) => campaigns.find((c) => c.id === p.campaignId)?.color;
   const dropOn = (e: DragEvent, to: (p: Post) => Date) => {
     e.preventDefault(); setOver(null);
-    const p = posts.find((x) => x.id === e.dataTransfer.getData(POST_DRAG));
+    const p = allPosts.find((x) => x.id === e.dataTransfer.getData(POST_DRAG));
     if (!p) return;
     const target = to(p);
     if (!p.scheduledAt || new Date(p.scheduledAt).getTime() !== target.getTime()) onMove(p, target);
@@ -75,13 +82,51 @@ export function SocialCalendar({ posts, campaigns, onOpen, onMove, onNew }: {
           <button type="button" className="btn btn-small btn-ghost sx-icon-btn" onClick={() => move(1)} aria-label={t("social.cal.next")}><Icon name="chevronRight" size={15} /></button>
           <h2 id="sx-cal-title" className="sx-cal-heading">{title}</h2>
         </div>
+        <div className="sx-cal-tools">
+        {channels.length > 0 && (
+          <div className="sx-cal-channels" role="group" aria-label={t("social.cal.channels")}>
+            {channels.map((a) => {
+              const on = !hidden.includes(a.id);
+              const label = `${networks.find((n) => n.id === a.network)?.label ?? a.network} · ${a.displayName || a.handle}`;
+              return (
+                <button key={a.id} type="button" className={`sx-cal-channel${on ? " is-on" : ""}`} aria-pressed={on} title={label} aria-label={label}
+                  onClick={() => setHidden((l) => on ? [...l, a.id] : l.filter((x) => x !== a.id))}>
+                  <NetworkLogo id={a.network} size={30} />
+                </button>
+              );
+            })}
+            {hidden.length > 0 && <button type="button" className="btn btn-small btn-ghost" onClick={() => setHidden([])}>{t("social.cal.allChannels")}</button>}
+          </div>
+        )}
         <div className="segmented" role="group" aria-label={t("social.cal.view")}>
           {(["day", "week", "month"] as const).map((m) => (
             <button key={m} type="button" className={mode === m ? "is-active" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`social.cal.${m}`)}</button>
           ))}
         </div>
+        </div>
       </div>
       <p className="dest-note sx-cal-hint"><Icon name="info" size={14} />{t("social.cal.slotHint")}</p>
+      <p className="dest-note sx-cal-best">
+        <span className="sx-best-swatch" aria-hidden="true" />
+        {best.enough ? (best.slots.length ? t("social.cal.bestOn", { n: best.measured }) : t("social.cal.bestFlat", { n: best.measured }))
+          : t("social.cal.bestNotYet", { n: best.measured, min: 5 })}
+      </p>
+      {mode === "day" && (
+        <div className="sx-cal-strip" role="group" aria-label={t("social.cal.week")}>
+          {Array.from({ length: 7 }, (_, i) => { const s = startOfWeek(anchor); const d = new Date(s); d.setDate(s.getDate() + i); return d; }).map((d) => {
+            const n = planned.filter((p) => sameDay(new Date(p.scheduledAt!), d)).length;
+            const cur = sameDay(d, anchor);
+            return (
+              <button key={d.toDateString()} type="button" className={`sx-cal-strip-day${cur ? " is-current" : ""}${sameDay(d, now) ? " is-today" : ""}`} aria-pressed={cur}
+                aria-label={`${dayLabel(d)}${n ? ` · ${t("social.cal.postsCount", { n })}` : ""}`} onClick={() => setAnchor(d)}>
+                <span className="sx-cal-wd">{d.toLocaleDateString(loc, { weekday: "narrow" })}</span>
+                <span className="sx-cal-strip-n">{d.getDate()}</span>
+                <span className={`sx-cal-strip-dot${n ? " is-on" : ""}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {mode === "month" ? (
         <div className="sx-cal-grid is-month">
@@ -124,8 +169,8 @@ export function SocialCalendar({ posts, campaigns, onOpen, onMove, onNew }: {
                   const past = slot.getTime() + 3600_000 <= now.getTime();
                   const isNow = sameDay(d, now) && now.getHours() === h;
                   return (
-                    <div key={key} role="group" aria-label={`${dayLabel(d)}, ${slot.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}`}
-                      className={`sx-cal-slot${past ? " is-past" : ""}${isNow ? " is-now" : ""}${over === key ? " is-over" : ""}`}
+                    <div key={key} role="group" aria-label={`${dayLabel(d)}, ${slot.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}${!past && isBest(d, h) ? ` · ${t("social.cal.bestSlot")}` : ""}`}
+                      className={`sx-cal-slot${past ? " is-past" : ""}${isNow ? " is-now" : ""}${!past && isBest(d, h) ? " is-best" : ""}${over === key ? " is-over" : ""}`}
                       onClick={() => { if (!past) onNew(slot); }}
                       {...dragProps(key, (p) => { const f = p.scheduledAt ? new Date(p.scheduledAt) : null; return at(d, h, f && f.getHours() === h ? f.getMinutes() : 0); })}>
                       {items.map((p) => chip(p, mode === "week"))}

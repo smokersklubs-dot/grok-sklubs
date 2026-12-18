@@ -4,7 +4,7 @@
  * analytics — every number from the server, every button a real action. Nothing is published without the owner's
  * approval of the exact content; a network not set up says « à configurer » with its guide.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { errText } from "../api";
 import { useStore } from "../store";
 import { useT, type Key } from "../i18n";
@@ -19,6 +19,7 @@ import { SocialDashboard } from "./social/SocialDashboard";
 import { SocialFeeds } from "./social/SocialFeeds";
 import { SocialHeader } from "./social/SocialHeader";
 import { SocialChannels, SocialDrafts } from "./social/SocialSidePanels";
+import { bestSlots } from "./social/bestSlots";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
 import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
@@ -44,6 +45,10 @@ function AccountSocialStudio() {
   const [writer, setWriter] = useState(false);
   const [notice, setNotice] = useState("");
   const [fail, setFail] = useState("");
+  // On a phone the planner shows one pane at a time, chosen in the bar at the bottom.
+  const [pane, setPane] = useState<"calendar" | "drafts" | "approvals" | "channels">("calendar");
+  // After « Améliorer avec Juno », the studio reloads for a while so the revised draft shows up by itself.
+  const [watchUntil, setWatchUntil] = useState(0);
 
   // Back from a network's sign-in page: say what happened, then clean the address.
   useEffect(() => {
@@ -67,6 +72,13 @@ function AccountSocialStudio() {
     catch (e) { setFail(errText(e)); }
   };
   const awaiting = overview?.stats.awaiting ?? 0;
+  const best = useMemo(() => bestSlots(posts ?? []), [posts]);
+  const draftCount = (posts ?? []).filter((p) => p.status === "draft" && !p.scheduledAt).length;
+  useEffect(() => {
+    if (!watchUntil) return;
+    const id = setInterval(() => { if (Date.now() > watchUntil) { setWatchUntil(0); return; } void reload(); }, 8000);
+    return () => clearInterval(id);
+  }, [watchUntil, reload]);
   const nova = agents[0];
 
   return (
@@ -87,7 +99,8 @@ function AccountSocialStudio() {
         )}
         {writer && overview?.agentToolsEnabled && <section className="home-section"><SocialAgentWriter accounts={overview.accounts} onClose={() => setWriter(false)} onDrafts={() => void reload()} /></section>}
         {editing && overview && (
-          <SocialComposer key={editing.post?.id ?? "new" + (editing.day?.getTime() ?? "")} overview={overview} campaigns={campaigns} post={editing.post} day={editing.day}
+          <SocialComposer key={editing.post?.id ?? "new" + (editing.day?.getTime() ?? "")} overview={overview} campaigns={campaigns} post={editing.post} day={editing.day} best={best} agent={overview.agentToolsEnabled ? nova ?? null : null}
+            onAgent={(n) => { setEditing(null); changed(n); setWatchUntil(Date.now() + 3 * 60_000); }}
             onSaved={(p, n) => { changed(n); if (!p) setEditing(null); }} onClose={() => setEditing(null)} />
         )}
         <nav className="sx-tabs" aria-label={t("social.tabs")}>
@@ -104,10 +117,17 @@ function AccountSocialStudio() {
         {!overview || !posts ? (!error?<p className="muted" role="status">{t("social.loading")}</p>:null) : (
           <>
             {tab === "dashboard" && <SocialDashboard overview={overview} posts={posts} agentName={nova?.name ?? null} onTab={setTab} onOpen={openPost} onNew={() => newPost()} onWriter={() => { setEditing(null); setWriter(true); }} />}
-            {tab === "calendar" && <div className="sx-cal-layout">
-              <SocialCalendar posts={posts} campaigns={campaigns} onOpen={openPost} onMove={(p, d) => void move(p, d)} onNew={(d) => newPost(d)} />
+            {tab === "calendar" && <div className="sx-cal-layout" data-pane={pane}>
+              <SocialCalendar posts={posts} campaigns={campaigns} accounts={overview.accounts} networks={overview.networks} best={best} onOpen={openPost} onMove={(p, d) => void move(p, d)} onNew={(d) => newPost(d)} />
               <SocialDrafts posts={posts} onOpen={openPost} onNew={() => newPost()} onReview={() => setTab("approvals")}
                 before={<SocialChannels overview={overview} onManage={() => setTab("accounts")} />} />
+              <nav className="sx-phone-bar" aria-label={t("social.phone.bar")}>
+                {([["calendar", "calendar", 0], ["drafts", "edit", draftCount], ["approvals", "hand", awaiting], ["channels", "plug", 0]] as const).map(([k, icon, n]) => (
+                  <button key={k} type="button" className={pane === k ? "is-active" : ""} aria-pressed={pane === k} onClick={() => setPane(k)}>
+                    <Icon name={icon} size={18} /><span>{t(`social.phone.${k}` as Key)}</span>{n > 0 && <span className="count-badge">{n}</span>}
+                  </button>
+                ))}
+              </nav>
             </div>}
             {tab === "approvals" && <SocialApprovals posts={posts} overview={overview} onChanged={changed} onOpen={openPost} />}
             {tab === "queue" && <SocialQueue posts={posts} onChanged={changed} onOpen={openPost} remoteEnabled={overview.remoteEnabled} />}

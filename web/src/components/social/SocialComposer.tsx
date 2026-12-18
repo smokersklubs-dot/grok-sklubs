@@ -7,19 +7,22 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
-import { useT, type Key } from "../../i18n";
+import { intlLocale, useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo, StatusPill } from "./SocialBits";
 import { SocialMediaPicker } from "./SocialMediaPicker";
 import { useSignatures } from "./SocialFeeds";
 import { SocialPreviews, checksFor, type Draft } from "./SocialPreviews";
+import { nextBestTime, type BestSlots } from "./bestSlots";
+import type { Bot } from "../../types";
 import { countChars, isoToLocal, localToIso, type Account, type Campaign, type NetworkId, type Overview, type Post, type PostInput, type Variant } from "./socialApi";
 
 const empty = (at?: Date): Draft => ({ title: "", text: "", link: "", firstComment: "", media: [], scheduledAt: at ? at.toISOString() : null, variants: {} });
 const fromPost = (p: Post): Draft => ({ title: p.title, text: p.text, link: p.link, firstComment: p.firstComment, media: p.media, scheduledAt: p.scheduledAt, variants: Object.fromEntries(p.deliveries.map((d) => [d.accountId, d.variant])) });
 
-export function SocialComposer({ overview, campaigns, post, day, onSaved, onClose }: {
-  overview: Overview; campaigns: Campaign[]; post: Post | null; day: Date | null; onSaved: (p: Post | null, notice: string) => void; onClose: () => void;
+export function SocialComposer({ overview, campaigns, post, day, best, agent, onAgent, onSaved, onClose }: {
+  overview: Overview; campaigns: Campaign[]; post: Post | null; day: Date | null; best: BestSlots; agent: Bot | null;
+  onAgent: (notice: string) => void; onSaved: (p: Post | null, notice: string) => void; onClose: () => void;
 }) {
   const t = useT();
   const api=useSocialApi();
@@ -35,6 +38,8 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
   const [previewNets, setPreviewNets] = useState<NetworkId[]>(() => overview.networks.slice(0, 2).map((n) => n.id));
   const first = useRef<HTMLTextAreaElement>(null);
   const [allNets, setAllNets] = useState(false);
+  const loc = intlLocale();
+  const suggested = useMemo(() => nextBestTime(best.slots), [best.slots]);
   const { signatures } = useSignatures();
   const usable = overview.accounts.filter((a) => a.status !== "revoked");
   const chosenAccounts = usable.filter((a) => chosen.includes(a.id));
@@ -63,6 +68,19 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
     if (!p || dirty) p = current ? (await api<{ post: Post }>("PUT", `/social/posts/${current.id}`, { ...input(), expectedRevision: current.revision })).post : (await api<{ post: Post }>("POST", "/social/posts", input())).post;
     return (await api<{ post: Post }>("POST", `/social/posts/${p.id}/request-approval`)).post;
   }, "social.notice.asked");
+  // « Améliorer avec Juno »: the draft is saved as it is, then the agent revises it with social_draft_revise (drafts only;
+  // any approval is revoked by the server as for every change). The studio reloads for a while to show the new text.
+  const improve = async () => {
+    if (!agent || busy) return;
+    setBusy(true); setError("");
+    try {
+      let p = current;
+      if (!p || dirty) p = current ? (await api<{ post: Post }>("PUT", `/social/posts/${current.id}`, { ...input(), expectedRevision: current.revision })).post : (await api<{ post: Post }>("POST", "/social/posts", input())).post;
+      await api("POST", `/bots/${encodeURIComponent(agent.id)}/messages`, { text: t("social.agent.improvePrompt", { id: p.id, revision: p.revision }) });
+      setDirty(false);
+      onAgent(t("social.notice.improving", { name: agent.name }));
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
+  };
   const remove = () => { if (current && window.confirm(t("social.confirm.delete"))) void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(ok=>{if(ok)onClose();}); };
   const cancel = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/cancel`)).post, "social.notice.cancelled");
   const reopen = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/reopen`)).post, "social.notice.reopened");
@@ -123,9 +141,37 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
           </fieldset>
           <label className="sx-field"><span>{t("social.composer.title")}</span>
             <input className="input" value={draft.title} maxLength={300} onChange={(e) => set({ title: e.target.value })} disabled={locked} /></label>
-          <label className="sx-field"><span>{t("social.composer.text")}</span>
-            <textarea ref={first} className="input sx-text" rows={8} value={draft.text} placeholder={t("social.composer.textPlaceholder")} onChange={(e) => set({ text: e.target.value })} disabled={locked} />
-            <small className="sx-text-count" aria-live="polite">{t("social.composer.chars", { n: textLength })}</small></label>
+          <div className="sx-editor">
+            {chosenAccounts.length > 0 && (
+              <div className="sx-editor-tabs" role="tablist" aria-label={t("social.composer.textFor")}>
+                <button type="button" role="tab" aria-selected={!variantAccount} className={!variantAccount ? "is-active" : ""} onClick={() => setVariantFor("")}>{t("social.composer.common")}</button>
+                {chosenAccounts.map((a) => {
+                  const own = !!draft.variants[a.id]?.text;
+                  return (
+                    <button key={a.id} type="button" role="tab" aria-selected={variantFor === a.id} className={variantFor === a.id ? "is-active" : ""} onClick={() => setVariantFor(a.id)}>
+                      <NetworkLogo id={a.network} size={18} />{chosenAccounts.filter((x) => x.network === a.network).length > 1 ? a.handle : overview.networks.find((n) => n.id === a.network)?.label ?? a.network}
+                      {own && <span className="sx-editor-own" title={t("social.composer.ownText")} aria-label={t("social.composer.ownText")} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <label className="sx-field"><span className={chosenAccounts.length ? "sr-only" : undefined}>{variantAccount && variantNet ? t("social.composer.variantText", { network: variantNet.label }) : t("social.composer.text")}</span>
+              {variantAccount ? (
+                <textarea className="input sx-text" rows={8} value={draft.variants[variantAccount.id]?.text ?? ""} placeholder={draft.text || t("social.composer.textPlaceholder")}
+                  onChange={(e) => setVariant(variantAccount.id, { text: e.target.value || undefined })} disabled={locked} />
+              ) : (
+                <textarea ref={first} className="input sx-text" rows={8} value={draft.text} placeholder={t("social.composer.textPlaceholder")} onChange={(e) => set({ text: e.target.value })} disabled={locked} />
+              )}
+            </label>
+            <div className="sx-editor-bar">
+              {agent && !locked && (
+                <button type="button" className="btn btn-small" onClick={() => void improve()} disabled={busy || !(draft.text.trim())}
+                  title={t("social.composer.improveHint")}><Icon name="sparkle" size={14} />{t("social.composer.improve", { name: agent.name })}</button>
+              )}
+              <small className="sx-text-count" aria-live="polite">{variantAccount ? t("social.composer.chars", { n: countChars(draft.variants[variantAccount.id]?.text || draft.text, "graphemes") }) : t("social.composer.chars", { n: textLength })}</small>
+            </div>
+          </div>
           {signatures.length > 0 && !locked && (
             <label className="sx-sig-insert"><Icon name="edit" size={14} /><span className="sr-only">{t("social.sig.insert")}</span>
               <select className="input" value="" aria-label={t("social.sig.insert")} onChange={(e) => {
@@ -143,6 +189,11 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             <label className="sx-field"><span>{t("social.composer.when")}</span>
               <input className="input" type="datetime-local" value={isoToLocal(draft.scheduledAt)} onChange={(e) => set({ scheduledAt: localToIso(e.target.value) })} disabled={locked} />
               <small className="muted">{Intl.DateTimeFormat().resolvedOptions().timeZone}</small></label>
+            {suggested && !locked && (
+              <button type="button" className="sx-best-chip" onClick={() => set({ scheduledAt: localToIso(isoToLocal(suggested.toISOString())) })}>
+                <span className="sx-best-swatch" aria-hidden="true" />{t("social.composer.bestTime", { when: suggested.toLocaleString(loc, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}
+              </button>
+            )}
           </div>
           <label className="sx-field"><span>{t("social.composer.firstComment")}</span>
             <input className="input" value={draft.firstComment} onChange={(e) => set({ firstComment: e.target.value })} disabled={locked} /></label>
@@ -164,17 +215,11 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             ))}
             {picker && <SocialMediaPicker remoteEnabled={overview.remoteEnabled} onClose={() => setPicker(false)} onPick={(m) => { set({ media: [...draft.media, { id: m.id, alt: "", name: m.name, kind: m.kind, mime: m.mime, url: m.url }] }); setPicker(false); }} />}
           </div>
-          {chosenAccounts.length > 0 && (
+          {variantAccount && (
             <div className="sx-variants" id="sx-c-variants">
-              <label className="sx-field"><span>{t("social.composer.adapt")}</span>
-                <select className="input" value={variantFor} onChange={(e) => setVariantFor(e.target.value)}>
-                  <option value="">{t("social.composer.adaptNone")}</option>
-                  {chosenAccounts.map((a) => <option key={a.id} value={a.id}>{a.handle} ({a.network})</option>)}
-                </select></label>
               {variantAccount && variantNet && (
                 <div className="sx-variant">
-                  <label className="sx-field"><span>{t("social.composer.variantText", { network: variantNet.label })}</span>
-                    <textarea className="input" rows={4} value={draft.variants[variantAccount.id]?.text ?? ""} placeholder={draft.text} onChange={(e) => setVariant(variantAccount.id, { text: e.target.value || undefined })} disabled={locked} /></label>
+                  <p className="dest-note"><Icon name="layers" size={14} />{t("social.composer.variantFor", { network: variantNet.label, handle: variantAccount.handle })}</p>
                   {variantNet.caps.title && <label className="sx-field"><span>{t("social.composer.variantTitle")}</span>
                     <input className="input" value={draft.variants[variantAccount.id]?.title ?? ""} placeholder={draft.title} onChange={(e) => setVariant(variantAccount.id, { title: e.target.value || undefined })} disabled={locked} /></label>}
                   {(variantNet.caps.options ?? []).map((o) => (
