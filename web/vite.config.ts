@@ -15,7 +15,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/p/": { target, changeOrigin: true },
-      "/api": { target, changeOrigin: true, ws: true },
+      // No changeOrigin for the API: the server's CSRF guard compares Origin with Host (auth.ts
+      // originAllowed), so rewriting Host to the API port made every browser POST (presence,
+      // kpi-history…) answer 403 in dev. Keeping the dev origin as Host matches the prod setup
+      // (web and API served from one origin).
+      "/api": { target, changeOrigin: false, ws: true },
     },
   },
   build: { outDir: "dist", sourcemap: false },
