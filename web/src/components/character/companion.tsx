@@ -68,9 +68,13 @@ export function CompanionImg({ id, size, className, mood }: { id: string; size: 
   const ref=useRef<HTMLImageElement>(null);
   const visible=usePageVisible(), reduced=useReducedMotion();
   const [inView,setInView]=useState(false);
-  const [failed,setFailed]=useState<string|null>(null);
   const desired=mood===undefined?null:companionLoop(id,mood);
   const key=id+":"+desired;
+  // Probe before swapping: the still picture stays on screen until a loop is known to load, so a missing
+  // loop (no R2 vault on this server) never paints a broken image — one probe per companion/mood, then the
+  // still picture simply stays (markMissing also stops the other loops, via warmCompanionLoops' guards).
+  const [play,setPlay]=useState<CompanionMood|null>(()=>desired&&confirmedLoops.has(id)&&!unavailableLoops.has(id)?desired:null);
+  useEffect(()=>{ setPlay(desired&&confirmedLoops.has(id)&&!unavailableLoops.has(id)?desired:null); },[key]);
   useEffect(()=>{
     const el=ref.current;
     if(!el||!desired)return;
@@ -78,12 +82,22 @@ export function CompanionImg({ id, size, className, mood }: { id: string; size: 
     const io=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));
     io.observe(el);return ()=>io.disconnect();
   },[id,!!desired]);
-  const loop=visible&&!reduced&&inView&&failed!==key&&!unavailableLoops.has(id)?desired:null;
+  useEffect(()=>{
+    if(!desired||!visible||reduced||!inView||play===desired||unavailableLoops.has(id))return;
+    let alive=true;
+    const px=size*(window.devicePixelRatio||1)>120?256:96;
+    const probe=new Image(); probe.decoding="async";
+    probe.onload=()=>{ if(!alive)return; confirmedLoops.add(id); warmCompanionLoops(id,size); setPlay(desired); };
+    probe.onerror=()=>{ if(alive)markMissing(id); };
+    probe.src=animSrc(id,desired,px);
+    return ()=>{ alive=false; probe.onload=null; probe.onerror=null; };
+  },[desired,visible,reduced,inView,id,size,play]);
+  const loop=visible&&!reduced&&inView?play:null;
   const src = (px: (typeof COMPANION_PX)[number]) => (loop ? animSrc(id, loop, px) : companionSrc(id, px));
   return (
     <img
       ref={ref}
-      onError={()=>{if(loop){unavailableLoops.add(id);setFailed(key);}}}
+      onError={()=>{if(loop){markMissing(id);setPlay(null);}}}
       onLoad={()=>{if(loop&&!confirmedLoops.has(id)){confirmedLoops.add(id);warmCompanionLoops(id,size);}}}
       className={className}
       src={src(96)}
