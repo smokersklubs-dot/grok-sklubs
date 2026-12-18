@@ -10,7 +10,7 @@
 .dev-agent select { width:100%; min-height:44px; }
 .dev-content { display:grid; gap:var(--sp-5); padding:var(--sp-6); min-inline-size:0; }
 .dev-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:var(--sp-3); min-inline-size:0; }
-.dev-grid .dev-entry { display:flex; align-items:center; gap:var(--sp-3); min-height:84px; padding:var(--sp-4); border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); text-align:start; white-space:normal; min-inline-size:0; }
+.dev-grid .dev-entry { display:flex; align-items:center; gap:var(--sp-3); block-size:auto; min-height:84px; padding:var(--sp-4); border:1px solid var(--border); border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--e-1); text-align:start; white-space:normal; min-inline-size:0; }
 .dev-entry[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--focus); }
 .dev-entry:disabled { opacity:.62; }
 .dev-icon { display:grid; place-items:center; inline-size:44px; block-size:44px; flex:none; color:var(--text); background:var(--surface-2); border-radius:var(--r-md); }
@@ -30,3 +30,11 @@
 @media (max-width:720px),(prefers-contrast:more),(forced-colors:active) { .dev-hero { background-image:none; } }
 @media (max-width:520px) { .dev-hero,.dev-content { padding:var(--sp-3); } .dev-agent { inline-size:100%; } .dev-agent > span { flex:1; } .dev-terminal-input .btn { flex:1 1 auto; } }
 @media (forced-colors:active) { .dev-entry[aria-pressed="true"] { outline:2px solid Highlight; } }
+/* Developer Studio panels (DeveloperStudioPanels.tsx): same surfaces and tiles, logical properties only. */
+.dev-starters,.dev-export,.dev-journal { display:grid; gap:var(--sp-3); min-inline-size:0; }
+.dev-starters .dev-grid .dev-entry { min-height:72px; }
+.dev-journal .job-cmd { white-space:pre-wrap; overflow-wrap:anywhere; }
+.dev-journal .is-error { color:var(--danger); font-weight:600; }
+.dev-limits ul { display:grid; gap:var(--sp-3); margin:0; padding:0; list-style:none; }
+.dev-limits li { display:flex; align-items:flex-start; gap:var(--sp-2); color:var(--text-2); overflow-wrap:anywhere; }
+.dev-limits li svg { flex:none; margin-block-start:3px; }

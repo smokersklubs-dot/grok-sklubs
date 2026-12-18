@@ -53,3 +53,28 @@ Ce studio est le chantier le plus lourd. **Recommandation : le masquer dans la v
 - **Indépendance commerciale :** pas de WebContainers ni d'autre technologie à licence commerciale séparée ; l'exécution se fait sur l'ordinateur Linux du bot, déjà propre à Sklubot.
 - Tout envoi externe (git, déploiement, publication) exige l'accord explicite de l'utilisateur.
 - Ne pas reprendre : invites système, bibliothèque d'invites, textes et mise en page de bolt.diy.
+
+## État au 18/12/2026 — décision du propriétaire : garder et finir le studio
+
+Décision explicite du propriétaire (18/12) : Developer Studio est conservé et doit être fini et mis en place. Cette décision lève le gel FIN03 « aucune nouvelle fonctionnalité » pour ce studio seulement. La recommandation « masquer en version officielle » ci-dessus est donc remplacée. Branche `claude/developer-studio-fin`.
+
+Principe retenu : le studio ne crée aucun nouveau moteur. Il réunit les moteurs déjà présents et ajoute seulement deux routes propriétaire (`server/src/developerstudio.ts`).
+
+| ID | Ce qui marche, et par quel moteur | Niveau |
+|---|---|---|
+| DV01 | « Fichiers » : bibliothèque de l’agent et éditeur de texte avec contrôle de version au moment de l’enregistrement (`botfileops.ts`). Les différences d’un tour de l’agent s’acceptent ou s’annulent depuis la carte « Fichiers modifiés » (`snapshots.ts`). Les différences d’un worktree s’affichent dans « Worktrees de code ». | codé, testé hors ligne (tests existants) |
+| DV02 | Aperçu dans l’Atelier pour les projets web. L’écran de l’ordinateur de l’agent sert aussi d’aperçu. **Pas d’adresse privée temporaire vers un serveur lancé sur l’ordinateur du bot** : il faut une origine séparée, que l’administrateur doit décider et héberger. Le studio l’affiche clairement (`livePreview.off = "origin"`). | partiel ; décision du propriétaire requise |
+| DV03 | « Journal des commandes » : les commandes `shell` et `ssh_exec` de l’agent, lues dans le journal d’actions existant (`journal.ts`) et affichées dans l’ordre avec leur résultat (terminée, échouée, issue inconnue, refusée). Les commandes en arrière-plan (`jobs.ts`) montrent leur durée et le bouton Stop. La durée d’une commande simple n’est pas enregistrée par le journal. | codé, testé hors ligne |
+| DV04 | Terminal natif existant (tmux), toujours en option (`SKLUBOT_NATIVE_TERMINAL=1`) et désactivé en mode hébergé. Sa tuile affiche la raison de l’arrêt. | inchangé ; non qualifié sur Docker réel |
+| DV05 | « Nouveau projet » : trois projets de départ dessinés par Sklubot (site vitrine, boutique, tableau de bord). Le projet est un fichier HTML unique et original, avec des données fictives. Il est écrit dans la bibliothèque sans jamais écraser un fichier, puis enregistré comme version 1 d’une création. L’Atelier s’ouvre ensuite dessus, avec l’aperçu, le code, les versions, le ZIP et la publication (`lib/devStarters.ts`). | codé, testé hors ligne |
+| DV06 | Worktrees (`worktree.ts`) et livraison git du tableau de travail (`workboardpr.ts`). Chaque envoi demande l’accord du propriétaire. | existant, raccordé |
+| DV07 | Publication par les pages Sklubot, depuis l’Atelier. **Pas de déploiement vers des hébergeurs externes** (indiqué dans le studio). | partiel |
+| DV08 | Versions et ZIP d’une création, dans l’Atelier. Nouveau : `GET /bots/:id/developer/export?path=` exporte un dossier de la bibliothèque en ZIP. Les fichiers et dossiers simples y entrent ; les liens sont exclus. `.git`, `node_modules` et les fichiers cachés comme `.env` sont exclus. La limite est de 2 000 fichiers et 50 Mo. Au-delà, l’export est refusé en entier (413) et n’est jamais partiel. L’export est journalisé. | codé, testé hors ligne |
+| DV09 | Le choix du modèle à chaque demande se fait dans la conversation (sélecteur existant). Le studio n’affiche pas de coût estimé. | existant ; coût estimé non fait |
+| DV10 | `GET /bots/:id/developer` donne l’état et la raison de chaque fonction : ordinateur, terminal, aperçu en direct, tâches en cours et ordinateurs SSH. Les tuiles désactivées affichent leur raison. Une section « Pas encore proposé » indique quoi utiliser à la place. | codé, testé hors ligne |
+
+Mise en place : une adresse `?view=developer` ouvre maintenant le studio au rechargement ou depuis un lien partagé. Avant ce correctif, elle ne l’ouvrait qu’avec les boutons Précédent et Suivant (`web/src/lib/useRoute.ts`). Le studio fait aussi partie du contrôle responsive, en sens normal et de droite à gauche. La passe à 360, 390, 768 et 1 440 px a été réussie, avec des captures vérifiées dans la galerie de développement. Ce ne sont pas des captures Pixel Close comparées à une maquette.
+
+Isolation : les deux routes sont réservées au propriétaire d’un agent individuel. Pour tout autre compte, la réponse est 404. Elles entrent dans `server/test/isolation.test.ts` par la règle générique `bots:id`. Le statut ne renvoie aucun secret, aucun hôte et aucun chemin. Tests : `server/test/developer-studio.test.ts` et `web/scripts/developer-studio.test.mjs`. Textes dans les 10 langues.
+
+**Non fait ici :** validation en préproduction et en navigateur réel, captures Pixel Close du studio, terminal et SSH sur Docker réel, aperçu en direct sur une origine isolée, déploiement externe, coût estimé par demande. Aucune fusion ni aucun déploiement.

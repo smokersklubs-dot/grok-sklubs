@@ -98,7 +98,8 @@ export function GoalCardView({ card, botId }: { card: GoalCard; botId: string })
 
 const minutes = (from: number, to: number | null) => Math.max(0, Math.round(((to ?? Date.now()) - from) / 60_000));
 
-export function JobsList({ botId }: { botId: string }) {
+/** `withTerminal`: false in Developer Studio, which shows the terminal in its own panel (never twice). */
+export function JobsList({ botId, withTerminal = true }: { botId: string; withTerminal?: boolean }) {
   const t = useT();
   const own = useStore(s => !!s.bots[botId] && !s.bots[botId]?.access);
   const [list, setList] = useState<BotJob[] | null>(null);
@@ -120,7 +121,7 @@ export function JobsList({ botId }: { botId: string }) {
   };
   // Running jobs, then the last few that ended in the past day.
   const shown = (list ?? []).filter((j) => j.status === "running" || (j.endedAt ?? 0) > Date.now() - 86_400_000).slice(0, 6);
-  const terminal = own ? <NativeTerminalPanel key={botId} botId={botId}/> : null;
+  const terminal = own && withTerminal ? <NativeTerminalPanel key={botId} botId={botId}/> : null;
   if (!shown.length) return terminal;
   return (<>
     <div className="jobs" aria-label={t("jobs.title")}>
