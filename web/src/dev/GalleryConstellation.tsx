@@ -12,7 +12,6 @@ import { dispatchServerEvent } from "../events";
 import { CommandView } from "../components/CommandView";
 import { Sidebar } from "../components/Sidebar";
 import LandingConstellation from "../components/LandingConstellation";
-import "../styles/landing.css";
 import { constellationFixture, constellationStoreState } from "./constellationFixtures";
 import type { FixtureOptions } from "./fixtures";
 

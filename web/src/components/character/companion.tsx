@@ -33,6 +33,17 @@ const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[numb
 const confirmedLoops = new Set<string>();
 const unavailableLoops = new Set<string>();
 
+/**
+ * The picture of a companion in a mood, for the public pages (components/landing/): its loop when this companion has
+ * one (a mood it lacks plays its idle loop) and its loops are not known to be missing on this server, else its still
+ * picture. A page that shows it reports a failed loop with markCompanionLoopMissing, so the still picture takes over.
+ */
+export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
+  const loop = unavailableLoops.has(id) ? null : companionLoop(id, mood) ?? companionLoop(id, "idle");
+  return loop ? animSrc(id, loop, px) : companionSrc(id, px);
+}
+export const markCompanionLoopMissing = (id: string) => { unavailableLoops.add(id); };
+
 /** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104) — once one of its loops is known to load. */
 const warmed = new Set<string>();
 const markMissing = (id: string) => { unavailableLoops.add(id); };

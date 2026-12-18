@@ -1,6 +1,6 @@
 /**
  * The landing page's « Ton équipe, en direct »: the constellation, quiet and running by itself, with a made-up team of
- * about 60 bots (lib/constellationDemo.ts) — no real data, no network. Loaded on demand (LandingLive.tsx) only when the
+ * about 60 bots (lib/constellationDemo.ts) — no real data, no network. Loaded on demand (the dev gallery, GalleryConstellation.tsx) when the
  * section comes near the screen. Under reduced motion it stays still (no travelling packet, nothing moves).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
