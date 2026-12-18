@@ -48,6 +48,8 @@ function installAppApi(o: FixtureOptions): void {
       if (/^\/bots\/[^/]+\/voice\/choice$/.test(path)) return json({ choice: null, account: { provider: "piper", voice: "" }, fish: { hasKey: false }, kokoro: { available: false }, piper: { available: true }, current: { auto: true, voiceName: "Siwis", gender: null }, status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" } });
       if (/^\/bots\/[^/]+\/channels$/.test(path)) return json({ slack: { connected: true, team: "Exemple", botUser: "juno" }, discord: { connected: false }, imap: { connected: false }, contacts: [], groups: [] });
       if (/^\/bots\/[^/]+\/engine$/.test(path)) return json({ engines: [] });
+      // Developer Studio (DeveloperStudio.tsx): the hosted-service case — terminal off with its reason, no live preview.
+      if (/^\/bots\/[^/]+\/developer$/.test(path)) return json({ computer: "linux", shell: true, terminal: { on: false, off: "hosted" }, livePreview: { on: false, off: "origin" }, runningJobs: 0, sshComputers: 0, export: { maxFiles: 2000, maxBytes: 52428800, maxDepth: 24 } });
       if (/^\/bots\/[^/]+\/no-memory$/.test(path)) return json({ seqs: [] }); // the messages kept out of memory (lib/messageMemory.ts): none
       if (path === "/usage/caps") return json({ timezone: "Europe/Paris", account: [], bots: Object.keys(useStore.getState().bots).map((botId) => ({ botId, caps: [] })) });
       if (path === "/night-shift") return json({ enabled: true, start: "22:00", end: "07:00", summaryAt: "07:00", heavy: true, botIds: [], who: "lead", push: true, timezone: "Europe/Paris", inNight: false, nextStart: null });

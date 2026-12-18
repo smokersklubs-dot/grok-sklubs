@@ -29,6 +29,8 @@ try {
 const WIDTHS = [[360, 740], [390, 844], [768, 1024], [1440, 900]]; // 1440: a normal computer screen (« doit marcher »: every screen scrolls)
 const PAGES = [
   "section=chat",
+  // Developer Studio (DeveloperStudio.tsx, docs/cleanroom/16-bolt-developer-studio.md): tiles, reasons and limits, also right to left.
+  "section=app&mock=xfield&view=developer", "section=app&mock=xfield&view=developer&ui=ar",
   // Right to left and the new scripts (docs/LANGUES.md): Arabic mirrors the whole page, Japanese and Hindi use system fonts.
   "section=app&mock=xfield&view=home&ui=ar", "section=app&mock=xfield&view=missions&ui=ar", "section=app&mock=xfield&view=creations&creation=demo_cre_site&ui=ar", "section=app&mock=xfield&settings=general&ui=ar", "section=studio&ui=ar", "section=chat&ui=ar", "section=landing&ui=ar&theme=dark&lang=en",
   "section=app&mock=xfield&view=home&ui=ja", "section=app&mock=xfield&view=missions&ui=hi&theme=dark&lang=en",

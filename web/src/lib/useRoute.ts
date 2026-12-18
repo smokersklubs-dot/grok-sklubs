@@ -19,7 +19,7 @@ const STUDIO_VIEWS = new Set(["design", "developer"]);
  * The address is read once when this module loads — before the store's start-up tidies `?bot=` and `?view=` away
  * (store.ts init) — so the screen asked for is not lost.
  */
-const INITIAL = typeof window === "undefined" ? null : { view: viewFromSearch(window.location.search), work: workFromSearch(window.location.search) };
+const INITIAL = typeof window === "undefined" ? null : { view: viewFromSearch(window.location.search), work: workFromSearch(window.location.search), studio: nativeViewFromAddress(new URLSearchParams(window.location.search).get("view")) };
 
 /** The screens with something open inside them (a mission, a création, an agent, an app, a source). */
 const WORK_VIEWS = new Set<View>(["missions", "creations", "agents", "apps", "knowledge"]);
@@ -38,6 +38,8 @@ export function useRouteSync(): void {
     if (wanted && WORK_VIEWS.has(wanted)) useWorkRoute.setState(INITIAL!.work);
     if (wanted && nativeForHistorical(wanted) !== s.view && allowed(wanted) && wanted !== "chat") s.setView(nativeForHistorical(wanted));
     if (wanted === "chat" && s.view !== "chat" && s.selectedId) s.selectBot(s.selectedId);
+    // A studio address (`?view=design|developer`) opens its studio on a reload or a shared link too, not only on Back.
+    if (!wanted && INITIAL?.studio && STUDIO_VIEWS.has(INITIAL.studio) && INITIAL.studio !== s.view) s.setView(INITIAL.studio);
     if (INITIAL_WORK_PATH) openWorkPath(INITIAL_WORK_PATH);
     const write = (push: boolean) => {
       const st = useStore.getState();
