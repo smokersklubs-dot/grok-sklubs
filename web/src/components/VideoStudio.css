@@ -266,7 +266,7 @@
 .studio-free-fields .input { width: 100%; min-width: 0; }
 .studio-layer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-block: .5rem; }
 .studio-layer-actions select { flex: 1 1 9rem; }
-.studio-layer-actions label.btn { position: relative; overflow: hidden; }
+.studio-layer-actions label.btn { position: relative; overflow: hidden; max-width: 100%; height: auto; min-height: 36px; padding-block: 6px; white-space: normal; line-height: 1.25; text-align: center; }
 .studio-layer-actions label.btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .studio-layer-actions label.btn:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
 .studio-subtitle-cue { display: grid; gap: .55rem; margin-block: .7rem; }
