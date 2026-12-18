@@ -1,9 +1,10 @@
 import type { Context, Hono } from "hono";
 import { db, q } from "./db.js";
 import { config } from "./config.js";
-import { audit, bots, pages, randomToken, type PageRecord, type UserRecord } from "./store.js";
+import { audit, bots, pages, randomToken, type BotRecord, type PageRecord, type UserRecord } from "./store.js";
 import { jsonTooDeep, RateWindow, readBodyWithinLimit } from "./hardening.js";
 import { fail } from "./routeinput.js";
+import { tr } from "./i18n.js";
 import { countExportSecretMatches } from "./shared-secrets.js";
 import { pageVersions } from "./pagefiles.js";
 import { publishPage, pathOf } from "./agent/pagetools.js";
@@ -12,8 +13,9 @@ import { saveReactArtifact } from "./reactartifacts.js";
 import { artifactPreview } from "./artifacts/invited-view.js";
 import {
   installArtifactData, grant, guestRole, canContribute, readValue, writeValue, SOURCE_BYTES,
-  type ArtifactRole, type GuestRole, type Scope,
+  type ArtifactRole, type GuestRole, type Scope, collections, deleteRecord, exportRecords, getRecord, listRecords, NAME, putRecord, RECORD_ID,
 } from "./artifacts/data-store.js";
+import { notifyArtifactData, type ArtifactDataChange } from "./artifacts/live-sync.js";
 
 interface Access { page: PageRecord; user: UserRecord; role: ArtifactRole; nonce?: string }
 const writes = new RateWindow(120, 60_000);
@@ -125,6 +127,26 @@ function principal(a: Access, scope: Scope) {
   return scope === "personal" ? a.user.id : a.page.userId;
 }
 
+/** ART-13: runs a write transaction, then (only once it is committed) tells those who see the app that it changed. */
+function committed(change: (done: (c: ArtifactDataChange) => void) => Response): Response {
+  const changes: ArtifactDataChange[] = [];
+  const res = q.tx(() => change(c => changes.push(c)));
+  for (const c of changes) notifyArtifactData(c);
+  return res;
+}
+
+/** JSON for storage: no protected field name, no unsafe number, no secret-looking text (same rules as values). */
+function serialize(value: unknown): string {
+  checkContent(value);
+  try {
+    return JSON.stringify(value, (key, v) => {
+      if (protectedFields.has(key.replace(/[_ -]/g, "").toLowerCase()) ||
+        (typeof v === "number" && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))) throw new Error();
+      return v;
+    });
+  } catch { return fail(400, "Invalid data or sensitive field."); }
+}
+
 async function changeValue(c: Context, scope: Scope) {
   const { value, revision } = await input(c, 96 * 1024);
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 || value === undefined)
@@ -138,12 +160,13 @@ async function changeValue(c: Context, scope: Scope) {
       return v;
     });
   } catch { return fail(400, "Invalid data or sensitive field."); }
-  return q.tx(() => {
+  return committed(done => {
     const a = dataAccess(c);
     if (scope === "shared" && !canContribute(a.role)) return fail(403, "Shared data is read-only.");
     const result = writeValue(db, a.page.token, principal(a, scope), scope, revision, payload);
     if (result === "quota") return fail(413, "Artifact data quota exceeded (64 KiB per value, 8 MiB per account).");
     if (result === "conflict") return stale();
+    done({ token: a.page.token, principal: principal(a, scope), scope, revision: revision + 1 });
     return c.json({ value, revision: revision + 1 });
   });
 }
@@ -180,15 +203,25 @@ async function duplicate(c: Context) {
   const bot = typeof botId === "string" && bots.owned(user.id, botId);
   if (!bot || bot.kind !== "agent" || bot.hidden) return missing();
   if (copies.over(user.id)) return fail(429, "Too many copies. Wait a minute.");
-  const { saved } = snapshot(page);
+  const copy = copyIntoBot(bot, user, `${page.title} ${tr(user.locale, "(copy)")}`, snapshot(page).saved);
+  return c.json({ token: copy.token, botId: copy.botId, title: copy.title });
+}
+
+/** The latest saved source of one of the account's apps (code and local assets only), for the public marketplace. */
+export function pageSource(page: PageRecord) {
+  if (!/^artifacts\/artifact-[\w-]+\.html$/.test(page.path)) return missing();
+  return snapshot(page).saved;
+}
+
+/** One copy engine for « Copie privée » and the public marketplace: a new private app in `bot`, from source only. */
+export function copyIntoBot(bot: BotRecord, user: UserRecord, title: string, saved: { html: string; files: { file: string; content: string }[] }) {
   const name = (saved.files.some(f => f.file === REACT_PROJECT_FILE) ? "artifact-react-" : "artifact-") + randomToken(12);
   const path = pathOf(bot.id, name, true);
   if (pages.forPath(bot.id, path, config.publicUrl)) return stale();
   // Only the already-served source and local assets. No state, comments, roles, links or history.
-  const result = publishPage({ name, title: page.title + " (copy)", html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
+  const result = publishPage({ name, title, html: saved.html, files: saved.files, visibility: "private" }, { bot, user }, true);
   if (result.isError) return fail(413, result.content);
-  const copy = pages.forPath(bot.id, path, config.publicUrl) ?? missing();
-  return c.json({ token: copy.token, botId: copy.botId, title: copy.title });
+  return pages.forPath(bot.id, path, config.publicUrl) ?? missing();
 }
 
 function reactInput(text: string) {
@@ -252,6 +285,101 @@ async function review(c: Context) {
   return c.json({ ok: true });
 }
 
+// ───────────── ART-10: structured records (artifacts/data-store.ts) ─────────────
+const recordStatus = (status: "conflict" | "quota" | "missing"): never =>
+  status === "quota" ? fail(413, "Artifact data quota exceeded (64 KiB per entry, 64 MiB per account, 50,000 entries per app).")
+    : status === "missing" ? fail(404, "Entry not found.") : stale();
+
+function recordKey(c: Context, scope: Scope, write: boolean, named?: string) {
+  const a = dataAccess(c);
+  if (write && scope === "shared" && !canContribute(a.role)) return fail(403, "Shared data is read-only.");
+  const collection = named ?? c.req.param("collection") ?? "";
+  if (!NAME.test(collection)) return fail(400, "Invalid collection name.");
+  return { page: a.page.token, principal: principal(a, scope), scope, collection };
+}
+const recordId = (v: unknown) => (typeof v === "string" && RECORD_ID.test(v) ? v : fail(400, "Invalid entry id."));
+const revisionOf = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : fail(400, "A revision is required."));
+const newRecordId = () => randomToken().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 16) || String(Date.now());
+
+function listRecordsRoute(c: Context, scope: Scope) {
+  const k = recordKey(c, scope, false);
+  const query = c.req.query();
+  const where: Record<string, string | number | boolean> = {};
+  for (const [key, v] of Object.entries(query)) if (key.startsWith("where.")) where[key.slice(6)] = v === "true" ? true : v === "false" ? false : /^-?\d{1,15}(\.\d+)?$/.test(v) ? Number(v) : v;
+  c.header("Cache-Control", "private, no-store");
+  return c.json(listRecords(db, k, { q: query.q, where, order: query.order === "created" ? "created" : "updated", desc: query.dir !== "asc", limit: Number(query.limit) || 100, offset: Number(query.offset) || 0 }));
+}
+
+async function writeRecordRoute(c: Context, scope: Scope, mode: "create" | "update") {
+  const b = await input(c, 96 * 1024);
+  const payload = serialize(b.value === undefined ? fail(400, "A value is required.") : b.value);
+  return committed(done => {
+    const k = recordKey(c, scope, true);
+    const id = mode === "create" ? (b.id === undefined ? newRecordId() : recordId(b.id)) : recordId(c.req.param("id"));
+    const r = putRecord(db, k, id, mode === "create" ? 0 : revisionOf(b.revision), payload);
+    if (r.status !== "ok") return recordStatus(r.status);
+    done({ token: k.page, principal: k.principal, scope, collections: [k.collection], revision: r.revision });
+    return c.json({ id, revision: r.revision, value: b.value }, mode === "create" ? 201 : 200);
+  });
+}
+
+/** Several changes at once: all of them or none (one SQLite transaction). */
+async function batchRoute(c: Context, scope: Scope) {
+  const b = await input(c, 1024 * 1024);
+  const ops = Array.isArray(b.ops) ? b.ops : fail(400, "Expected ops.");
+  if (!ops.length || ops.length > 50) return fail(400, "Send 1 to 50 changes.");
+  const prepared = ops.map((o: any) => {
+    if (!o || typeof o !== "object") return fail(400, "Invalid change.");
+    if (!["create", "update", "delete"].includes(o.op)) return fail(400, "Invalid change.");
+    return { op: o.op as "create" | "update" | "delete", collection: String(o.collection ?? ""), id: o.id, revision: o.revision, payload: o.op === "delete" ? "" : serialize(o.value) };
+  });
+  return committed(done => {
+    const results: { id: string; revision: number | null }[] = [];
+    let key: ReturnType<typeof recordKey> | undefined;
+    for (const o of prepared) {
+      const k = key = recordKey(c, scope, true, o.collection);
+      if (o.op === "delete") {
+        const r = deleteRecord(db, k, recordId(o.id), revisionOf(o.revision));
+        if (r !== "ok") return recordStatus(r);
+        results.push({ id: o.id, revision: null });
+        continue;
+      }
+      const id = o.op === "create" ? (o.id === undefined ? newRecordId() : recordId(o.id)) : recordId(o.id);
+      const r = putRecord(db, k, id, o.op === "create" ? 0 : revisionOf(o.revision), o.payload);
+      if (r.status !== "ok") return recordStatus(r.status);
+      results.push({ id, revision: r.revision });
+    }
+    if (key) done({ token: key.page, principal: key.principal, scope, collections: prepared.map(o => o.collection) });
+    return c.json({ results });
+  });
+}
+
+/** Restores a JSON backup (GET …/_export): adds the entries that do not exist yet, all or nothing. */
+async function importRoute(c: Context, scope: Scope) {
+  const b = await input(c, 4 * 1024 * 1024);
+  const data = b.collections && typeof b.collections === "object" && !Array.isArray(b.collections) ? b.collections as Record<string, unknown> : fail(400, "Expected collections.");
+  const entries: { collection: string; id: string; payload: string }[] = [];
+  for (const [name, list] of Object.entries(data)) {
+    if (!NAME.test(name) || !Array.isArray(list)) return fail(400, "Invalid collection name.");
+    for (const e of list) entries.push({ collection: name, id: recordId((e as any)?.id), payload: serialize((e as any)?.value) });
+  }
+  if (entries.length > 5000) return fail(413, "Import at most 5,000 entries at once.");
+  return committed(done => {
+    let added = 0, skipped = 0;
+    const touched = new Set<string>();
+    let key: ReturnType<typeof recordKey> | undefined;
+    for (const e of entries) {
+      const k = recordKey(c, scope, true, e.collection);
+      if (getRecord(db, k, e.id)) { skipped++; continue; }
+      const r = putRecord(db, k, e.id, 0, e.payload);
+      if (r.status !== "ok") return recordStatus(r.status);
+      added++; key = k; touched.add(e.collection);
+    }
+    if (key) done({ token: key.page, principal: key.principal, scope, collections: touched });
+    return c.json({ added, skipped });
+  });
+}
+
 export function registerArtifactData(api: Hono<any>) {
   q.tx(() => installArtifactData(db));
   api.get("/artifact-invitations", invited);
@@ -267,5 +395,31 @@ export function registerArtifactData(api: Hono<any>) {
       return c.json(readValue(db, a.page.token, principal(a, scope), scope));
     });
     api.put(`/pages/:token/data/${scope}`, c => changeValue(c, scope));
+    // ART-10: structured records. `_` paths cannot clash with a collection (names start with a letter).
+    const root = `/pages/:token/records/${scope}`;
+    api.get(root, c => { const a = dataAccess(c); c.header("Cache-Control", "private, no-store"); return c.json({ collections: collections(db, a.page.token, principal(a, scope), scope) }); });
+    api.get(`${root}/_export`, c => {
+      const a = dataAccess(c);
+      c.header("Cache-Control", "private, no-store");
+      return c.json({ format: "sklubot-records-1", scope, exportedAt: new Date().toISOString(), collections: exportRecords(db, a.page.token, principal(a, scope), scope) });
+    });
+    api.post(`${root}/_import`, c => importRoute(c, scope));
+    api.post(`${root}/_batch`, c => batchRoute(c, scope));
+    api.get(`${root}/:collection`, c => listRecordsRoute(c, scope));
+    api.get(`${root}/:collection/:id`, c => {
+      const k = recordKey(c, scope, false);
+      const r = getRecord(db, k, recordId(c.req.param("id")));
+      c.header("Cache-Control", "private, no-store");
+      return r ? c.json(r) : fail(404, "Entry not found.");
+    });
+    api.post(`${root}/:collection`, c => writeRecordRoute(c, scope, "create"));
+    api.put(`${root}/:collection/:id`, c => writeRecordRoute(c, scope, "update"));
+    api.delete(`${root}/:collection/:id`, c => committed(done => {
+      const k = recordKey(c, scope, true);
+      const r = deleteRecord(db, k, recordId(c.req.param("id")), revisionOf(Number(c.req.query("revision"))));
+      if (r !== "ok") return recordStatus(r);
+      done({ token: k.page, principal: k.principal, scope, collections: [k.collection] });
+      return c.json({ ok: true });
+    }));
   }
 }

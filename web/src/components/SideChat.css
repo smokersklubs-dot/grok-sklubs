@@ -1,8 +1,8 @@
 /* L146: a second chat beside the main one (SideChat.tsx), wide windows only. Tokens only (light / dark). */
 .shell.has-side { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
-.shell.has-side > .main:not(.side-chat) { margin-right: 4px; }
-.side-chat { margin-left: 4px; }
-.side-chat-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); }
+.shell.has-side > .main:not(.side-chat) { margin-inline-end: 4px; }
+.side-chat { margin-inline-start: 4px; }
+.side-chat-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding-block: 6px; padding-inline: 12px 8px; border-bottom: 1px solid var(--border); }
 .side-chat-select { width: auto; flex: 0 1 260px; min-width: 0; font-weight: 600; }
 .side-chat-head .btn { min-height: 36px; }
 .side-chat-body { flex: 1; min-height: 0; }
@@ -17,7 +17,7 @@
   .shell.has-grid > .sidebar { grid-row: 1 / -1; }
   .shell.has-grid.has-site-banner > .sidebar { grid-row: 2 / -1; }
   .shell.has-grid > .main { margin-top: 4px; margin-bottom: 4px; min-height: 0; }
-  .shell.has-grid > .main:not(.side-chat) { margin-right: 4px; }
+  .shell.has-grid > .main:not(.side-chat) { margin-inline-end: 4px; }
   .shell.has-grid-2 > .side-chat:last-of-type { grid-column: 2 / -1; }
   .shell.has-grid .side-chat-head { min-height: 44px; }
 }

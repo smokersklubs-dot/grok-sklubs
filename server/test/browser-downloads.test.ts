@@ -19,7 +19,7 @@ const { bindCall, probe } = await import("../src/agent/bind.js");
 const { browserDownloadTools } = await import("../src/agent/tools-browser.js");
 const { linuxScreen } = await import("../src/linux.js");
 
-test("the watcher's held downloads: events, 200 MB cap, clean unique names, release into files/downloads, discard, 1 hour", () => {
+test("the watcher's held downloads: events, 200 MB cap, clean unique names, release into files/downloads, discard, 1 hour", { skip: process.platform === "win32" ? "Windows host: the download watcher is a Python script for the bot's Linux computer" : false }, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-dl-py-"));
   const script = `import os, time, json
 sent = []

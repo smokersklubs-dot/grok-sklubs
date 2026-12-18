@@ -44,6 +44,16 @@ if (LIVE_ACTIVITY) {
   try { require.resolve("@bacons/apple-targets/app.plugin"); }
   catch { throw new Error("SKLUBOT_LIVE_ACTIVITY=1 demande le module @bacons/apple-targets : lance « npx expo install @bacons/apple-targets@5.0.0 » dans mobile/ (docs/BOUTIQUES.md)."); }
 }
+/**
+ * Prices and buy buttons (Apple 3.1.1, Google Play Payments; src/lib/storeRules.ts, docs/STORES.md « Achats »): never in
+ * the store builds nor on iOS; the « complet » APK may show them. SKLUBOT_PURCHASE_UI=0 or 1 forces it (iOS stays off).
+ */
+const PURCHASE_UI = process.env.SKLUBOT_PURCHASE_UI === "1" ? true : process.env.SKLUBOT_PURCHASE_UI === "0" ? false : !store;
+/**
+ * iPhone permission texts in the phone's language (locales/<language>.json, one per language of the app; the French of
+ * the plugins below is the base). Simplified Chinese is the « zh-Hans » localization on iOS.
+ */
+const LOCALE_FILES = Object.fromEntries(["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"].map((l) => [l === "zh" ? "zh-Hans" : l, `./locales/${l}.json`]));
 const VERSION = "1.3.0";
 const VERSION_CODE = 4;
 /** Launcher badge permissions that expo-notifications' badge library declares; the app sets no badge count. */
@@ -78,6 +88,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     config: { usesNonExemptEncryption: false },
     ...(process.env.SKLUBOT_APPLE_TEAM_ID?.trim() ? { appleTeamId: process.env.SKLUBOT_APPLE_TEAM_ID.trim() } : {}),
     infoPlist: {
+      CFBundleAllowMixedLocalizations: true,
       ...(LIVE_ACTIVITY ? { NSSupportsLiveActivities: true } : {}),
       // Explicit false also clears an earlier preview flag during incremental prebuild (Info.plist is merged).
       SKLUBOTVoicePreview: IOS_VOICE_PREVIEW,
@@ -113,7 +124,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "expo-secure-store",
     "expo-sharing",
-    "expo-localization",
+    // Arabic: let the app mirror its layout (src/i18n/index.ts applyDirection, from the next start of the app).
+    ["expo-localization", { supportsRTL: true }],
     "expo-web-browser",
     ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 120, backgroundColor: "#f7f4f0", dark: { image: "./assets/splash-icon.png", backgroundColor: "#121115" } }],
     "expo-image",
@@ -129,5 +141,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["./plugins/withRelayVariant", { variant }],
     ...(LIVE_ACTIVITY ? ["@bacons/apple-targets"] : []),
   ],
-  extra: { variant, liveActivity: LIVE_ACTIVITY, nativePushIos: NATIVE_APNS, nativePushAndroid: NATIVE_FCM, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
+  locales: LOCALE_FILES,
+  extra: { variant, liveActivity: LIVE_ACTIVITY, purchaseUi: PURCHASE_UI, nativePushIos: NATIVE_APNS, nativePushAndroid: NATIVE_FCM, ...(EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {}) },
 });

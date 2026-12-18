@@ -259,14 +259,14 @@
 .studio-free-clips .studio-track > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-layer-lane { position: relative; background: var(--surface-2, #8881); min-width: 0; min-height: 2rem; border-radius: .4rem; }
 .studio-layer-lane button { position: absolute; top: 0; bottom: 0; min-width: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid currentColor; border-radius: .35rem; color: var(--text); background: var(--surface, Canvas); }
-.studio-layer-lane button[aria-pressed=true] { outline: 2px solid var(--accent, #6c8fd6); outline-offset: -2px; }
+.studio-layer-lane button[aria-pressed=true] { outline: 2px solid var(--accent, #cb9be4); outline-offset: -2px; }
 .studio-free-fields { min-width: 0; margin: .5rem 0; padding: 0; border: 0; }
 .studio-layer-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .4rem .75rem; margin-block: .5rem; }
 .studio-layer-fields label, .studio-free-fields label { display: grid; gap: .25rem; min-width: 0; }
 .studio-free-fields .input { width: 100%; min-width: 0; }
 .studio-layer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-block: .5rem; }
 .studio-layer-actions select { flex: 1 1 9rem; }
-.studio-layer-actions label.btn { position: relative; overflow: hidden; }
+.studio-layer-actions label.btn { position: relative; overflow: hidden; max-width: 100%; height: auto; min-height: 36px; padding-block: 6px; white-space: normal; line-height: 1.25; text-align: center; }
 .studio-layer-actions label.btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .studio-layer-actions label.btn:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
 .studio-subtitle-cue { display: grid; gap: .55rem; margin-block: .7rem; }
@@ -294,3 +294,81 @@
 .studio-collection video { width: 100%; max-height: 45vh; aspect-ratio: 9/16; object-fit: contain; background: var(--bg); }
 .studio-collection > div { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
 .studio-collection select { flex: 1 1 9rem; min-width: 0; }
+
+/* On a phone the editor needs every pixel: the page's own title sits in the tab above and in the editor's top bar,
+   so the third copy (the panel header) is dropped there. */
+@media (max-width: 650px) {
+  .artifact-content.is-studio > .dock-head { display: none; }
+}
+
+/* The file pickers of the creation window wear the app's button, not the browser's raw one. */
+.xfield-video-modal .studio-form input[type="file"]::file-selector-button {
+  height: 36px; margin-inline-end: 10px; padding: 0 14px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: var(--r-md);
+  background: var(--surface); color: var(--text); font: inherit; font-weight: 550; font-size: 13.5px;
+}
+.xfield-video-modal .studio-form input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
+@media (pointer: coarse) {
+  .xfield-video-modal .studio-form input[type="file"]::file-selector-button { height: 44px; }
+}
+
+/* Studio home (StudioHome.tsx): « Commencer » and « Mes montages », in the Studio's dark palette like the editor. */
+.modal.xfield-video-modal.is-home { --surface: #121115; --border: #2e2c33; max-width: min(1280px, 100%); height: min(900px, 100%); color-scheme: dark; background: #121115; color: #f5f1ec; border-color: #2e2c33; }
+:root .xfield-video-modal.is-home > .modal-head { background-image: none; border-color: #2e2c33; }
+.studio-home { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2rem; padding: 1.25rem 1.5rem 1.75rem; min-width: 0; }
+.studio-home-bar { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; }
+.studio-home-search { display: flex; align-items: center; gap: .5rem; flex: 0 1 18rem; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 0 .75rem; border: 1px solid #2e2c33; border-radius: .6rem; background: #1a191d; color: #9e98a4; }
+.studio-home-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: #f5f1ec; font: inherit; outline: none; }
+.studio-home-search:focus-within { outline: 2px solid #9cc4f0; outline-offset: 1px; }
+.studio-home .btn-primary { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; background: #f2eeea; color: #1e1c22; border-color: #f2eeea; }
+.studio-home-section { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.studio-home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.studio-home-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; }
+.studio-home-head > span { color: #9e98a4; }
+.studio-home-starts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .9rem; }
+.studio-home-start { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: .75rem; min-height: 9.4rem; padding: .6rem .6rem .9rem; border: 1px solid #2e2c33; border-radius: .65rem; background: #1a191d; color: #f5f1ec; font: inherit; text-align: start; cursor: pointer; }
+.studio-home-start:hover { background: #232127; }
+.studio-home-start:focus-visible, .studio-home-card:focus-visible, .studio-home-tabs button:focus-visible { outline: 2px solid #9cc4f0; outline-offset: 2px; }
+.studio-home-start > span { padding: 0 .35rem; }
+.studio-home-start strong { display: block; font-size: .85rem; font-weight: 600; }
+.studio-home-start small { display: block; margin-top: .2rem; color: #9e98a4; font-size: .75rem; }
+.studio-home-start .studio-home-art { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .45rem; background: #121115; }
+.studio-home-empty { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: 0 1rem 1.5rem; border: 1px solid #2e2c33; border-radius: .65rem; background: #121115; color: #bab4bf; text-align: center; }
+.studio-home-empty img { display: block; width: min(24rem, 100%); height: auto; aspect-ratio: 3 / 2; -webkit-mask-image: radial-gradient(ellipse at center, #000 52%, transparent 72%); mask-image: radial-gradient(ellipse at center, #000 52%, transparent 72%); }
+.studio-home-empty p { margin: 0; }
+.studio-home-tabs { display: flex; gap: 1rem; border-bottom: 1px solid #2e2c33; }
+.studio-home-tabs button { min-height: 44px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #9e98a4; font: inherit; font-size: .8rem; cursor: pointer; }
+.studio-home-tabs button[aria-selected="true"] { color: #f5f1ec; font-weight: 500; border-bottom-color: #f5f1ec; }
+.studio-home-note { margin: 0; padding: 1.5rem; border: 1.5px dashed #46434c; border-radius: .65rem; color: #bab4bf; text-align: center; }
+.studio-home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.studio-home-card { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: #f5f1ec; font: inherit; text-align: start; cursor: pointer; }
+.studio-home-thumb { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid #2e2c33; border-radius: .5rem; background: #232127; }
+.studio-home-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-home-card:hover .studio-home-thumb { border-color: #9e98a4; }
+.studio-home-none { position: absolute; inset: 0; display: grid; place-items: center; color: #9e98a4; font-size: .75rem; }
+.studio-home-ratio, .studio-home-length { position: absolute; padding: .1rem .4rem; border-radius: 4px; background: rgba(18, 17, 21, .82); font-size: .68rem; }
+.studio-home-ratio { left: .5rem; top: .5rem; color: #bab4bf; }
+.studio-home-length { right: .5rem; bottom: .5rem; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.studio-home-name { display: flex; align-items: center; gap: .4rem; margin-top: .55rem; font-weight: 500; }
+.studio-home-name > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-home-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #9cc4f0; }
+.studio-home-card small { display: block; margin-top: .2rem; color: #9e98a4; font-size: .75rem; }
+.studio-home-back { display: inline-flex; align-items: center; gap: .35rem; justify-self: start; align-self: flex-start; min-height: 44px; }
+@media (max-width: 1100px) { .studio-home-starts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .studio-home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .studio-home { padding: 1rem .75rem 1.25rem; gap: 1.5rem; }
+  .studio-home-search { flex: 1 1 100%; }
+  .studio-home-bar .btn-primary { flex: 1 1 100%; justify-content: center; }
+  .studio-home-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-home-start { min-height: 7.5rem; }
+  .studio-home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
+}
+
+
+/* Phone: the panel's own chrome (versions, download, sharing) is slimmed down so the preview gets the room. */
+@media (max-width: 650px) {
+  .artifact-content.is-studio > .artifact-tools { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; padding: 4px 8px; }
+  .artifact-content.is-studio > .artifact-tools label { flex: 1 1 auto; min-width: 0; font-size: 0; }
+  .artifact-content.is-studio > .artifact-tools select { width: 100%; min-width: 0; min-height: 36px; padding: 2px 6px; font-size: 12.5px; }
+  .artifact-content.is-studio > .artifact-tools .btn { padding-inline: 6px; font-size: 12.5px; white-space: nowrap; flex: none; }
+}

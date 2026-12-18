@@ -2,6 +2,8 @@ import { patchReactProject } from "../reactartifact-patch.js";
 import { config } from "../config.js";
 import { pages } from "../store.js";
 import { pathOf } from "./pagetools.js";
+import { db } from "../db.js";
+import { savedDataNote } from "../artifacts/data-store.js";
 import { checkReactArtifactDraft, readReactProject, saveReactArtifact } from "../reactartifacts.js";
 import { REACT_PROJECT_FORMAT, ReactArtifactError } from "../reactartifact-compiler.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
@@ -12,7 +14,10 @@ const project = (a: Record<string, unknown>) => ({ format: REACT_PROJECT_FORMAT,
 const runSave = async (a: Record<string, unknown>, ctx: ToolContext, update: boolean) => {
   try {
     const saved = await saveReactArtifact({ project: project(a), ...(typeof a.title === "string" ? { title: a.title } : {}), ...(update ? { name: String(a.name ?? ""), expectedVersionId: a.expectedVersionId as number } : {}) }, ctx);
-    return { content: `React artifact ${saved.name}, version ${saved.versionId}. ${saved.content} Read and revise with artifact_react_source / artifact_react_update. Compilation succeeded; browser behavior still needs to be checked.`, summary: String(a.title ?? saved.name) };
+    const token = update ? pages.forPath(ctx.bot.id, pathOf(ctx.bot.id, saved.name, true), config.publicUrl)?.token : undefined;
+    const files = Array.isArray(a.files) ? (a.files as { content?: unknown }[]).map((f) => String(f?.content ?? "")) : [];
+    const dataNote = token ? savedDataNote(db, token, files) : "";
+    return { content: `React artifact ${saved.name}, version ${saved.versionId}. ${saved.content} Read and revise with artifact_react_source / artifact_react_update. Compilation succeeded; browser behavior still needs to be checked.${dataNote}`, summary: String(a.title ?? saved.name) };
   } catch (error) {
     if (error instanceof ReactArtifactError) return { isError: true, content: JSON.stringify({ error: error.message, diagnostics: error.diagnostics }) };
     throw error;

@@ -48,12 +48,13 @@ export function NewMissionModal({ onClose, onCreated, prefill }: { onClose: () =
   const [title, setTitle] = useState(prefill?.title ?? "");
   const [goal, setGoal] = useState(prefill?.goal ?? "");
   const [botId, setBotId] = useState(prefill?.botId ?? agents[0]?.id ?? "");
+  const [startNow, setStartNow] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
     if (!title.trim()) { setError(t("mission.edit.needTitle")); return; }
     setBusy(true); setError(null);
-    try { onCreated(await createMission({ title: title.trim(), goal, botId, ...(prefill?.origin && prefill.origin.botId === botId ? { origin: prefill.origin } : {}) })); }
+    try { onCreated(await createMission({ title: title.trim(), goal, botId, status: startNow ? "running" : "draft", ...(prefill?.origin && prefill.origin.botId === botId ? { origin: prefill.origin } : {}) })); }
     catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
   return (
@@ -71,6 +72,8 @@ export function NewMissionModal({ onClose, onCreated, prefill }: { onClose: () =
             {agents.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </Field>
+        <label className="check-row"><input type="checkbox" checked={startNow} onChange={(e) => setStartNow(e.target.checked)} /><span>{t("mission.startNow")}</span></label>
+        {!agents.length && <p className="dest-note"><Icon name="info" size={14} />{t("mission.launch.noAgent")}</p>}
         <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
         <div className="modal-foot">
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t("common.cancel")}</button>

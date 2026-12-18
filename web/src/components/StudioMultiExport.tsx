@@ -86,7 +86,7 @@ export function StudioMultiExport({ bot, name, version, thread, dirty, story, pl
   const picked = studioPlatforms.filter(p => chosen.has(p));
   return <section className="studio-panel-group studio-multi" aria-labelledby="studio-multi-title">
     <h3 id="studio-multi-title" className="studio-picker-label">{tr("studio.multi.title")}</h3>
-    <p className="studio-picker-hint">{tr("studio.multi.intro")}</p>
+    
     <ul className="studio-multi-list">
       {studioPlatforms.map(platform => {
         const framing = framingFor(story.aspect, platform), spec = platformSpecs[platform];

@@ -207,7 +207,36 @@ test("an export can be cancelled while it waits or renders, and the queue limit 
     VALUES(?,?,?,?,1,0,0,'fr','fr','{}',?,?)`, "filler-" + i, aBot.id, aBot.generation, "x" + i, Date.now() + 1e9, "");
   const full = await call(alice, "POST", `/bots/${aBot.id}/studio-mp4-batch`, { name, version, platforms: ["tiktok", "shorts"] });
   assert.equal(full.status, 409);
+  assert.equal(full.json.code, "busy");
+  const rows = () => q.all("SELECT variant FROM studio_exports WHERE bot=? AND project=? ORDER BY variant", aBot.id, name);
+  assert.deepEqual(rows().map(r => r.variant), ["reels", "square"], "the first free slot must not be used by a refused batch");
   q.run("DELETE FROM studio_exports WHERE id LIKE 'filler-%' OR id IN (?,?)", square.id, reels.id);
+});
+
+test("all five platforms fit in the last five slots and a retry at capacity is idempotent", async () => {
+  const key = "00000000-0000-4000-8000-00000000000c", name = "artifact-video-" + key;
+  storeBytes(aBot.id, "uploads", "rush.mp4", mp4);
+  saveProject(name, story("vertical") as never, { bot: aBot, user: alice });
+  const version = (await call(alice, "POST", `/bots/${aBot.id}/video-studio`, { key })).json.version;
+  const platforms = ["tiktok", "reels", "shorts", "youtube", "square"];
+  const post = () => call(alice, "POST", `/bots/${aBot.id}/studio-mp4-batch`, { name, version, platforms });
+  const count = () => q.get<{ n: number }>("SELECT count(*) n FROM studio_exports WHERE bot=? AND state IN ('working','queued')", aBot.id)!.n;
+  // A non-expired lease keeps these requests queued without starting the fake renderer.
+  for (let i = 0; i < 3; i++) q.run(`INSERT INTO studio_exports(id,bot,generation,project,version,thread,narration,language,locale,story,updated,state,expires)
+    VALUES(?,?,?,?,1,0,0,'fr','fr','{}',?,?,?)`, "reserved-" + i, aBot.id, aBot.generation, "r" + i, Date.now(), i ? "queued" : "working", Date.now() + 60_000);
+  try {
+    const first = await post();
+    assert.equal(first.status, 202, JSON.stringify(first.json));
+    assert.deepEqual(first.json.jobs.map((j: any) => j.variant), platforms);
+    assert.equal(count(), 8);
+    const retry = await post();
+    assert.equal(retry.status, 202, JSON.stringify(retry.json));
+    assert.deepEqual(retry.json.jobs.map((j: any) => j.id), first.json.jobs.map((j: any) => j.id));
+    assert.equal(count(), 8);
+    assert.equal((await call(bob, "POST", `/bots/${aBot.id}/studio-mp4-batch`, { name, version, platforms })).status, 404);
+  } finally {
+    q.run("DELETE FROM studio_exports WHERE bot=? AND (id LIKE 'reserved-%' OR project=?)", aBot.id, name);
+  }
 });
 
 test("migration 31 keeps every existing export and adds the platform to its key", () => {

@@ -246,3 +246,14 @@
 @media (forced-colors: active) {
   :root .creation-thumb img.xfield-thumb-art { background: Canvas; }
 }
+
+/* ART-08 — a creation opened alone as an application (components/AppMode.tsx) and its install buttons. */
+.app-mode { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); }
+.app-mode-center { align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+.app-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.app-mode-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-mode-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
+.app-install-bar { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.app-install-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.artifact-offline { margin: 4px 16px; font-size: 13px; color: var(--text-muted, inherit); }
+.artifact-offline[role="alert"] { color: var(--danger, inherit); }

@@ -54,7 +54,7 @@ export function FlowPreview({ draft, labels }: { draft: Pick<WorkflowDraft, "nod
 type Stored = { draft: WorkflowDraft; revision: number };
 type Row = WorkflowRun & { name: string };
 const MAX_DRAFTS = 12, PARALLEL = 4;
-const STATUS = { ok: "wfo.ok", error: "wfo.error", running: "wfo.running" } as const satisfies Record<WorkflowRun["status"], string>;
+const STATUS = { ok: "wfo.ok", error: "wfo.error", running: "wfo.running", awaiting_approval: "wfo.awaiting" } as const satisfies Record<WorkflowRun["status"], string>;
 
 /** Runs `jobs` at most `limit` at a time (the overview reads up to MAX_DRAFTS run logs; not all at once). */
 async function pooled<T>(jobs: (() => Promise<T>)[], limit: number): Promise<T[]> {

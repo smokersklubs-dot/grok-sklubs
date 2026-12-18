@@ -11,6 +11,7 @@ import { useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo, StatusPill } from "./SocialBits";
 import { SocialMediaPicker } from "./SocialMediaPicker";
+import { useSignatures } from "./SocialFeeds";
 import { SocialPreviews, checksFor, type Draft } from "./SocialPreviews";
 import { isoToLocal, localToIso, type Campaign, type Overview, type Post, type PostInput, type Variant } from "./socialApi";
 
@@ -31,6 +32,7 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dirty, setDirty] = useState(false);
+  const { signatures } = useSignatures();
   const usable = overview.accounts.filter((a) => a.status !== "revoked");
   const chosenAccounts = usable.filter((a) => chosen.includes(a.id));
   const locked = current?.deliveries.some((d) => d.status === "publishing" || d.status === "published");
@@ -99,6 +101,17 @@ export function SocialComposer({ overview, campaigns, post, day, onSaved, onClos
             <input className="input" value={draft.title} maxLength={300} onChange={(e) => set({ title: e.target.value })} disabled={locked} /></label>
           <label className="sx-field"><span>{t("social.composer.text")}</span>
             <textarea className="input sx-text" rows={7} value={draft.text} onChange={(e) => set({ text: e.target.value })} disabled={locked} /></label>
+          {signatures.length > 0 && !locked && (
+            <label className="sx-sig-insert"><Icon name="edit" size={14} /><span className="sr-only">{t("social.sig.insert")}</span>
+              <select className="input" value="" aria-label={t("social.sig.insert")} onChange={(e) => {
+                const s = signatures.find((x) => x.id === e.target.value);
+                if (s) set({ text: draft.text.trimEnd() ? `${draft.text.trimEnd()}\n\n${s.text}` : s.text });
+              }}>
+                <option value="">{t("social.sig.insert")}</option>
+                {signatures.map((s) => <option key={s.id} value={s.id}>{s.name}{s.isDefault ? ` · ${t("social.sig.isDefault")}` : ""}</option>)}
+              </select>
+            </label>
+          )}
           <div className="sx-fields-2" id="sx-c-plan">
             <label className="sx-field"><span>{t("social.composer.link")}</span>
               <input className="input" type="url" placeholder="https://…" value={draft.link} onChange={(e) => set({ link: e.target.value })} disabled={locked} /></label>

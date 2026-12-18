@@ -1,4 +1,7 @@
 import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
+import { freeComputerMode } from "./freecomputers.js";
+import { isFreeOffer, planComputer } from "./clientshared/publicPlans.js";
+import { textDir } from "./clientshared/locales.js";
 
 /**
  * Hosted mode's public pages (no session, no script, strict CSP like /confidentialite): the prices, generated from the
@@ -34,7 +37,7 @@ function footer(loc: Loc): string {
   return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
-  return `<!doctype html><html lang="${loc}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
+  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
 }
 const draftBanner = (loc: Loc) => loc === "fr"
   ? `<p class="draft">Brouillon — à faire valider par un professionnel. Ce modèle n'est pas un conseil juridique ; les passages ${TODO} doivent être remplis avant toute mise en ligne commerciale.</p>`
@@ -46,13 +49,17 @@ const limitLine = (n: number | null, loc: Loc, one: [string, string], many: [str
 
 export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): string {
   const fr = loc === "fr";
+  const mode = freeComputerMode();
   const cards = plans.map((p) => {
+    const pc = planComputer(p, mode);
     const lines = [
       p.kind === "byok"
         ? (fr ? "Tes propres clés d'API : tu paies ton fournisseur d'IA directement" : "Your own API keys: you pay your AI provider directly")
         : (fr ? `Budget IA inclus : ${money(p.aiBudgetEur, loc)} € par mois (clés d'IA du service)` : `AI budget included: €${money(p.aiBudgetEur, loc)} per month (the service's AI keys)`),
       limitLine(p.maxBots, loc, ["bot", "bot"], ["bots", "bots"], ["Bots illimités", "Unlimited bots"]),
-      limitLine(p.maxAwakeComputers, loc, ["ordinateur allumé à la fois", "computer awake at a time"], ["ordinateurs allumés à la fois", "computers awake at a time"], ["Ordinateurs sans limite du plan", "Computers: no plan limit"]),
+      pc === "none" ? hm(loc, "No computer (web tools)")
+        : pc === "pool" ? hm(loc, "A computer lent for each task")
+        : limitLine(pc, loc, ["ordinateur allumé à la fois", "computer awake at a time"], ["ordinateurs allumés à la fois", "computers awake at a time"], ["Ordinateurs sans limite du plan", "Computers: no plan limit"]),
       p.storageGb === null ? (fr ? "Stockage sans limite du plan" : "Storage: no plan limit") : (fr ? `${money(p.storageGb, loc)} Go de stockage` : `${money(p.storageGb, loc)} GB of storage`),
       limitLine(p.maxRoutines, loc, ["routine active", "active routine"], ["routines actives", "active routines"], ["Routines illimitées", "Unlimited routines"]),
       ...(p.sharedAgents ? [hm(loc, "Bots shared with your team")] : []),
@@ -64,7 +71,7 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): s
 <a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a></section>`;
   }).join("");
   // No Sklubot credits for sale (the default): every account brings its own AI account.
-  const own = s.creditsForSale ? "" : `<p class="lead">${fr ? "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement." : "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly."}</p>\n`;
+  const own = s.creditsForSale || !plans.some(isFreeOffer) ? "" : `<p class="lead">${fr ? "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement." : "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly."}</p>\n`;
   const body = `<h1>${fr ? "Tarifs" : "Pricing"}</h1>
 ${own}<p class="muted">${fr ? "Prix par mois. Le budget IA est compté en euros pour chaque mois civil ; une fois épuisé, les bots s'arrêtent sur les clés du service (tu peux recharger, utiliser ta propre clé ou attendre le mois suivant). Rien n'est facturé au-delà de ton offre sans ton accord." : "Prices per month. The AI budget is counted in euros for each calendar month; once it is used up, bots stop on the service's keys (you can top up, use your own key, or wait for the next month). Nothing beyond your plan is billed without your agreement."}</p>
 <div class="plans">${cards || `<p>${fr ? "Aucune offre n'est proposée pour l'instant." : "No plan is offered right now."}</p>`}</div>

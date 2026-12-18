@@ -8,6 +8,7 @@ import { AskDialogHost } from "./components/AskDialog";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useWorkRoute } from "./lib/workRoute";
+import { forgetArtifact, recalledArtifact, rememberArtifact } from "./lib/artifactRestore";
 import { useT } from "./i18n";
 import { api, errText } from "./api";
 import { applyTheme, useStore, type Toast } from "./store";
@@ -48,6 +49,7 @@ import { Onboarding } from "./components/Onboarding";
 import { EmailLinkPage, GoogleSignupPage, takeEmailLink, takeGoogleSignup } from "./components/AuthLinks";
 
 // The public landing page (OPEN_SIGNUP): its own chunk, loaded only for signed-out visitors of an open server.
+const CanvixStudio = lazy(() => import("./components/DesignStudio"));
 const Landing = lazy(() => import("./components/Landing"));
 // The public download page (/telecharger): its own chunk too, it shares the landing page's styles and videos.
 const DownloadPage = lazy(() => import("./components/DownloadPage"));
@@ -146,7 +148,7 @@ const PixelMissionsView = lazy(() => import("./components/MissionsView").then(m 
 const CreationPage = lazy(() => import("./components/CreationPage").then(m => ({ default: m.CreationPage })));
 const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => ({ default: m.AgentsView })));
 
-function Shell() {
+export function Shell() { // also the gallery's « app » page (dev/GalleryApp.tsx)
   const view = useStore((s) => s.view);
   // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
   const openCreationId = useWorkRoute((w) => w.creation);
@@ -187,9 +189,10 @@ function Shell() {
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <DesignStudio /> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
+      {modal?.kind === "designStudio" && <Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense>}
       {showSide && sideBots.map((id) => <ErrorBoundary key={id} area="side"><SideChat botId={id} /></ErrorBoundary>)}<ChatLayoutsHost />
       {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
@@ -276,6 +279,12 @@ function MainApp() {
     if (boot !== "ready" || unverified) return;
     const url = new URL(location.href);
     const s = useStore.getState();
+    if (url.searchParams.get("studio") === "design") {
+      s.openModal({kind:"designStudio"});
+      url.searchParams.delete("studio");
+      history.replaceState(history.state, "", url);
+      return;
+    }
     if (url.searchParams.get("studio") === "video") {
       s.openModal({kind:"videoStudio"});
       url.searchParams.delete("studio");
@@ -283,7 +292,18 @@ function MainApp() {
       return;
     }
     const token = url.searchParams.get("artifact");
-    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return;
+    if (!token || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) {
+      // A reload (or a phone restoring the tab) brings back the page that was open, if we are still in its conversation.
+      const back = s.artifact ? null : recalledArtifact();
+      if (!back) return;
+      let live = true;
+      api<{botId:string;title:string;token?:string}>("GET", "/pages/"+back.token+"/versions").then(project=>{
+        const now = useStore.getState();
+        if (!live || now.artifact || now.view !== "chat" || now.selectedId !== project.botId) return;
+        now.showArtifact({token:project.token ?? back.token,title:project.title,botId:project.botId});
+      }, ()=>{if(live)forgetArtifact();});
+      return ()=>{live=false;};
+    }
     let active = true;
     api<{botId:string;title:string;token?:string}>("GET", "/pages/"+token+"/versions").then(project=>{
       if (!active) return;
@@ -294,6 +314,7 @@ function MainApp() {
     }, e=>{if(active)s.showToast(errText(e));});
     return ()=>{active=false;};
   }, [boot, unverified]);
+  useEffect(() => useStore.subscribe((st, prev) => { if (st.artifact !== prev.artifact) rememberArtifact(st.artifact); }), []);
   // Back from the Paddle checkout (/?credits=success|cancel, server credits.ts): Settings → Credits says how it went.
   useEffect(() => {
     const params = new URLSearchParams(location.search);

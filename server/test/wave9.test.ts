@@ -316,7 +316,7 @@ function runLocal(botId: string, args: string[]) {
   });
 }
 
-test("the snapshot script lists what changed and leaves the excluded folders out", async () => {
+test("the snapshot script lists what changed and leaves the excluded folders out", { skip: process.platform === "win32" ? "Windows host: the snapshot script is made for the bot's Linux computer (POSIX paths)" : false }, async () => {
   const id = "unit";
   const h = homeOf(id);
   mkdirSync(path.join(h, "proj/.git"), { recursive: true }); mkdirSync(path.join(h, "node_modules/x"), { recursive: true }); mkdirSync(path.join(h, ".codex"), { recursive: true });
@@ -345,7 +345,7 @@ test("the snapshot script lists what changed and leaves the excluded folders out
   assert.ok(!existsSync(path.join(outside, "x.txt")));
 });
 
-test("a turn that changes files gets a card; the owner can see a diff and undo it", async () => {
+test("a turn that changes files gets a card; the owner can see a diff and undo it", { skip: process.platform === "win32" ? "Windows host: the snapshot script is made for the bot's Linux computer (POSIX paths)" : false }, async () => {
   snapRunner.forceEnabled = true;
   snapRunner.running = async () => true;
   snapRunner.exec = (botId, args) => runLocal(botId, args);

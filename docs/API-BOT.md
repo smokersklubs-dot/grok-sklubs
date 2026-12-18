@@ -296,15 +296,13 @@ jeton d'équipe multi-bots). Exemple pour Claude Code ou Codex (commande + envir
 
 Sur un serveur construit, le pont est `node server/dist/mcpbridge.js` (`npm run mcp:bridge -w server` en développement).
 
-## Extension navigateur (« Demander au bot »)
+## Joindre un fichier à un message
 
-Le dossier `extension/` contient une extension Chrome/Edge (Manifest V3) qui parle à **un** bot par profil
-(adresse du serveur + clé API du bot, permissions `read` et `write`) : tu écris un message dans le panneau
-latéral, tu peux joindre la capture de l'onglet visible (bouton, ou raccourci `Ctrl+Shift+S` / `⌘⇧S` qui capture
-et ouvre le panneau), et la réponse du bot s'affiche dans le panneau. La capture est téléversée par
-`POST /v1/bot/attachments` puis jointe au message par son chemin de bibliothèque — les chemins sont résolus
-dans la bibliothèque du bot seul, jamais ailleurs. Installation et limites : `extension/README.md`.
+Un programme qui a une clé avec la permission `write` téléverse un fichier (une capture, un document) par
+`POST /v1/bot/attachments`, puis le joint à un message (`POST /v1/bot/messages`, paramètre `attachments`) par son
+chemin de bibliothèque — les chemins sont résolus dans la bibliothèque du bot seul, jamais ailleurs.
 Les outils MCP `send_message` acceptent le même paramètre `attachments` (chemins déjà téléversés).
+(L'ancienne extension navigateur « Demander au bot » a été retirée le 17/12/2026.)
 
 ## Sécurité, en bref
 

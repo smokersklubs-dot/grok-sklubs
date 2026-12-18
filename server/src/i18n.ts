@@ -1,4 +1,4 @@
-import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js"; import { FACTS_FR } from "./factsi18n.js"; import { BRIEF_FR } from "./teambriefi18n.js"; import { SHARECHECK_FR } from "./sharechecki18n.js"; import { CHANNELHANDOFF_FR } from "./channelhandoffi18n.js"; import { WATCH_FR } from "./teamwatchi18n.js";
+import type { Locale } from "./shared.js"; import { localize, localizeVars, pickLocale } from "./lang/index.js"; import { SECURITY_FR } from "./securityi18n.js"; import { COMFORT_FR } from "./comforti18n.js"; import { BEHAVIOUR_FR } from "./behaviouri18n.js"; import { TURN_FR } from "./turni18n.js"; import { COMFORT7_FR } from "./comfort7i18n.js"; import { WAVE7_FR } from "./wave7i18n.js"; import { LOOPPLUS_FR } from "./loopplusi18n.js"; import { MEDIA_FR } from "./mediai18n.js"; import { BOTCARE_FR } from "./botcarei18n.js"; import { FINISH_FR } from "./finishi18n.js"; import { MODELVOICE_FR } from "./modelvoicei18n.js"; import { COMPUTERSHARE_FR } from "./computersharei18n.js"; import { ANDROIDUSB_FR } from "./androidusbi18n.js"; import { PACE_FR } from "./pacei18n.js"; import { MEETINGBOT_FR } from "./meetingbot/i18n.js"; import { INLINE_FR } from "./inlinei18n.js"; import { CHANNELS_FR } from "./channelsi18n.js"; import { CHATUI_FR } from "./chatuii18n.js"; import { MEMRESEARCH_FR } from "./memresearchi18n.js"; import { DESKTOP_FR } from "./desktopi18n.js"; import { PAGESAFETY_FR } from "./pagesi18n.js"; import { LOADFIX_FR } from "./loadfixi18n.js"; import { ERRORS_FR } from "./errorsi18n.js"; import { PRECHECK_FR } from "./routineprechecki18n.js"; import { TABLEAU_FR } from "./tableaui18n.js"; import { FACTS_FR } from "./factsi18n.js"; import { BRIEF_FR } from "./teambriefi18n.js"; import { SHARECHECK_FR } from "./sharechecki18n.js"; import { CHANNELHANDOFF_FR } from "./channelhandoffi18n.js"; import { WATCH_FR } from "./teamwatchi18n.js"; import { TELEPHONY_FR } from "./telephony/i18n.js";
 
 /**
  * Texts the server itself writes into a chat (notices, event lines, step labels, approval titles).
@@ -6,6 +6,9 @@ import type { Locale } from "./shared.js"; import { localize, localizeVars, pick
  */
 const FR: Record<string, string> = {
   "Artifact not found.": "Création introuvable.",
+  "Design not found": "Design introuvable.",
+  "Mission “{title}”: entrusted to me, starting…": "Mission « {title} » : elle m’est confiée, je commence…",
+  "Mission “{title}”": "Mission « {title} »",
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
   "Too many changes. Wait a minute.": "Trop de modifications. Attends une minute.",
   "Request too large.": "La demande est trop volumineuse.",
@@ -16,12 +19,24 @@ const FR: Record<string, string> = {
   "A value and revision are required.": "La valeur et le numéro de révision sont obligatoires.",
   "Invalid data or sensitive field.": "Données non valides ou champ sensible.",
   "Shared data is read-only.": "Tu peux uniquement consulter les données partagées.",
+  "Artifact data quota exceeded (64 KiB per entry, 64 MiB per account, 50,000 entries per app).": "Quota de données dépassé (64 Kio par entrée, 64 Mio par compte, 50 000 entrées par application).",
+  "Entry not found.": "Entrée introuvable.",
+  "Invalid collection name.": "Nom de collection invalide.",
+  "Invalid entry id.": "Identifiant d’entrée invalide.",
+  "A revision is required.": "Une révision est nécessaire.",
+  "A value is required.": "Une valeur est nécessaire.",
+  "Expected ops.": "Liste de changements attendue.",
+  "Send 1 to 50 changes.": "Envoie de 1 à 50 changements.",
+  "Invalid change.": "Changement invalide.",
+  "Expected collections.": "Collections attendues.",
+  "Import at most 5,000 entries at once.": "Importe au plus 5 000 entrées à la fois.",
   "Artifact data quota exceeded (64 KiB per value, 8 MiB per account).": "Limite de stockage dépassée (64 Kio par valeur, 8 Mio par compte).",
   "Invalid member or role.": "Membre ou rôle non valide.",
   "Check workspace membership, role or the 50-person limit.": "Vérifie l’appartenance à l’espace, le rôle et la limite de 50 personnes.",
   "Commenting is disabled.": "Les commentaires sont désactivés.",
   "Write 1 to 2000 characters.": "Écris entre 1 et 2 000 caractères.",
   "Too many copies. Wait a minute.": "Trop de copies. Attends une minute.",
+  "(copy)": "(copie)",
   "Invalid React project.": "Projet React non valide.",
   "Only invited editors can propose changes.": "Seuls les éditeurs invités peuvent proposer des modifications.",
   "Provide changed source up to 512 KiB.": "Fournis un code source modifié de 512 Kio maximum.",
@@ -883,7 +898,7 @@ const FR: Record<string, string> = {
 };
 
 
-Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
+Object.assign(FR, { ...INLINE_FR, ...FR }, BEHAVIOUR_FR, SECURITY_FR, COMFORT_FR, TURN_FR, COMFORT7_FR, WAVE7_FR, LOOPPLUS_FR, MEDIA_FR, FINISH_FR, BOTCARE_FR, MODELVOICE_FR, COMPUTERSHARE_FR, PACE_FR, MEETINGBOT_FR, ANDROIDUSB_FR, CHANNELS_FR, CHATUI_FR, DESKTOP_FR, MEMRESEARCH_FR, PAGESAFETY_FR, LOADFIX_FR, ERRORS_FR, PRECHECK_FR, TABLEAU_FR, FACTS_FR, BRIEF_FR, SHARECHECK_FR, CHANNELHANDOFF_FR, WATCH_FR, TELEPHONY_FR); // Lot 1 security texts (securityi18n.ts); comfort batch (comforti18n.ts); turn control (turni18n.ts)
 export function tr(locale: Locale | string | undefined | null, english: string, vars: Record<string, string | number> = {}): string {
   return localizeVars(locale, english, FR, vars); // other languages: lang/<code>.ts (docs/LANGUES.md)
 }

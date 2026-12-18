@@ -48,7 +48,7 @@ export function StudioFollow({ bot, story, scene, local, onPatch }: {
   };
   if (!track) return <div className="studio-picker studio-follow">
     <span className="studio-picker-label">{tr("studio.follow.title")}</span>
-    <p className="studio-picker-hint">{tr("studio.follow.hint")}</p>
+    
     <div className="studio-actions">
       <button type="button" className="btn btn-small" disabled={busy} onClick={() => void analyse("auto", false)}>{tr(busy ? "studio.follow.busy" : "studio.follow.start")}</button>
       <button type="button" className="btn btn-small" disabled={busy} onClick={() => void analyse("auto", true)}>{tr("studio.follow.splitStart")}</button>
@@ -98,7 +98,7 @@ export function StudioFollow({ bot, story, scene, local, onPatch }: {
       {track.split && box(true)}
       {[...(track.manual ?? []), ...(track.split?.manual ?? [])].filter(m => Math.abs(m.t - at) <= 0.25).map(m => <i key={m.t + "/" + m.x} className="studio-follow-mark" style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%` }} />)}
     </div>
-    <p className="studio-picker-hint">{tr("studio.follow.dragHint")}</p>
+    
     <div className="studio-follow-modes" role="radiogroup" aria-label={tr("studio.follow.modes")}>
       {studioTrackModes.map(m => <button key={m} type="button" role="radio" className="studio-gfx-cat" aria-checked={track.mode === m}
         onClick={() => onPatch({ track: rebuild(track, track.manual, m) })}>{tr(modeKey[m])}</button>)}

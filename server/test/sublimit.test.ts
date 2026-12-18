@@ -347,3 +347,75 @@ test("never another login: every engine run used the same command, no sign-in or
     assert.equal(e.args.some((a) => /^(login|logout|auth)$/.test(a) || /CLAUDE_CONFIG_DIR|CODEX_HOME|api[-_]?key/i.test(a)), false);
   }
 });
+
+test("an early quota recheck cannot free siblings or lose work on a second refusal", async () => {
+  const { sweepProbes, resetProbes, PROBE_MS } = await import("../src/agent/quotaprobe.js");
+  const { runAgain } = await import("../src/agent/loop.js");
+  const { bots } = await import("../src/store.js");
+  await idle(solo.id);
+  const bot = bots.byId(solo.id)!;
+  let clock = Date.now();
+  sl.setLimitClock(() => clock);
+  resetProbes();
+  try {
+    claudeAtLimit = true;
+    claudeReset = null;
+    sl.noteEngineLimit(userA, "claude-code", { resetsAt: null });
+    const first = botQueue.add(bot.id, { kind: "user", text: "hit the limit during the quota probe" })!;
+    const second = botQueue.add(bot.id, { kind: "user", text: "waiting sibling" })!;
+    botQueue.limit(first);
+    botQueue.limit(second);
+    const before = execs.length;
+    clock += PROBE_MS;
+    const pending = sweepProbes(clock, (id, jobs) => {
+      assert.equal(id, bot.id);
+      assert.deepEqual(jobs.map(j => j.id), [first]);
+      sl.sweepLimits();
+      assert.equal(botQueue.status(second), "limited", "a pending recheck is not a reset");
+      return runAgain(id, jobs);
+    }, sl.liftLimit);
+    assert.deepEqual(pending, { started: 1, lifted: 0 });
+    await until(() => execs.length > before, "the probe reached the engine");
+    await idle(bot.id);
+    assert.deepEqual(botQueue.limitedFor(bot.id).map(j => j.id), [first, second]);
+    assert.equal(JSON.parse(botQueue.limitedFor(bot.id)[0].trigger).continuation, "quota");
+    assert.equal(execs.length, before + 1);
+    assert.deepEqual(sweepProbes(clock + 1, runAgain, sl.liftLimit), { started: 0, lifted: 0 });
+    claudeAtLimit = false;
+    clock += PROBE_MS;
+    assert.deepEqual(sweepProbes(clock, runAgain, sl.liftLimit), { started: 1, lifted: 0 });
+    await until(() => botQueue.status(first) === "done", "successful subscription probe");
+    assert.equal(botQueue.status(second), "limited");
+    assert.deepEqual(sweepProbes(clock + 1, runAgain, sl.liftLimit), { started: 0, lifted: 1 });
+    await until(() => botQueue.status(second) === "done", "only the remaining sibling resumed");
+    assert.equal(execs.length, before + 3);
+    assert.equal(sl.activeLimit(userA, "claude-code"), null);
+  } finally {
+    resetProbes();
+    sl.setLimitClock(null);
+    claudeAtLimit = false;
+  }
+});
+
+test("cancelled or held quota checks never count as a successful subscription turn", async () => {
+  const { sweepProbes, resetProbes, PROBE_MS } = await import("../src/agent/quotaprobe.js");
+  let clock = Date.now();
+  sl.setLimitClock(() => clock);
+  resetProbes();
+  try {
+    sl.noteEngineLimit(userA, "codex", { resetsAt: null });
+    for (const stop of [botQueue.hold, botQueue.done]) {
+      const job = botQueue.add(cdx.id, { kind: "user", text: "interrupted probe" })!;
+      botQueue.limit(job);
+      clock += PROBE_MS;
+      assert.equal(sweepProbes(clock, () => 1, sl.liftLimit).started, 1);
+      stop(job);
+      assert.equal(sweepProbes(clock + 1, () => 0, sl.liftLimit).lifted, 0);
+      assert.ok(sl.activeLimit(userA, "codex"));
+      botQueue.done(job);
+    }
+  } finally {
+    resetProbes();
+    sl.setLimitClock(null);
+  }
+});

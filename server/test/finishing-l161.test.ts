@@ -374,7 +374,7 @@ test("notes archive: a zip of Markdown files, one per note by state, with the in
   const dir = mkdtempSync(path.join(tmpdir(), "sklubot-notes-"));
   writeFileSync(path.join(dir, "n.zip"), res.buf);
   const py = spawnSync("python3", ["-I", "-c", "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip()); print(len(z.namelist()))", path.join(dir, "n.zip")], { encoding: "utf8" });
-  if (py.status === 0) assert.equal(py.stdout.trim(), "None\n6", "a standard zip reader finds no error");
+  if (py.status === 0) assert.equal(py.stdout.trim().replace(/\r\n/g, "\n"), "None\n6", "a standard zip reader finds no error");
 });
 
 // ── 3. Global recap ──

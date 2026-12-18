@@ -24,6 +24,7 @@ import { ForgotPassword } from "./AccountRecovery";
 import { SecondStep } from "./TwoFactor";
 import { PasskeySignInButton } from "./Passkeys";
 import { TurnstileWidget } from "./Turnstile";
+import { signupOffer } from "../lib/signupPlan";
 import { HostedLinks, HostedSignupFields, type HostedSignup } from "./Hosted";
 import { useA } from "./authText";
 import "../styles/auth.css";
@@ -74,8 +75,8 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
   useEffect(() => { api<{ mail: boolean }>("GET", "/auth/password/status").then((r) => setMail(r.mail), () => setMail(true)); }, []);
   // Hosted mode: an operator's plan invitation (/?plan_invite=…) or a plan from the pricing page (?plan=…), and the terms.
   const hostedOn = useStore((s) => !!s.hosted);
-  const [planInvite] = useState(() => new URLSearchParams(location.search).get("plan_invite") ?? "");
-  const [hostedForm, setHostedForm] = useState<HostedSignup>(() => ({ acceptTerms: false, planInvite: planInvite || undefined }));
+  const [hostedForm, setHostedForm] = useState<HostedSignup>(() => signupOffer(location.search));
+  const { planInvite } = hostedForm;
   // The very first account (the owner) needs no plan and no terms: the owner writes them.
   const hostedSignup = hostedOn && !setupCodeRequired;
   const canCreate = signupOpen || !!invite || !!planInvite;
@@ -197,7 +198,6 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
         {notices}
         <GoogleSignInButton primary divider="after" invite={invite ? inviteToken : undefined} onError={setError} onEnabled={setGoogle}
           hosted={hostedSignup ? { plan: hostedForm.plan, planInvite: hostedForm.planInvite, acceptTerms: false } : undefined} />
-        {hostedSignup && <div hidden><HostedSignupFields value={hostedForm} onChange={setHostedForm} /></div>}
         <div className="field">
           <label className="field-label" htmlFor={ids.email}>{a("email")}</label>
           <input id={ids.email} className="input auth-input" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus={!google} placeholder={t("signin.emailPlaceholder")} />

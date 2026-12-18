@@ -145,10 +145,23 @@
   /* Layout widths in use, named. */
   --sidebar-w: 304px; --sidebar-w-md: 264px; --rail-w: 72px; --details-w: 320px; --reading-w: 760px; --bottomnav-h: 60px;
 
+  /* X-Field, pages (docs/experience/XFIELD-PAGES.md): the mockups' pastels, tints of the companions' lilas, rose and bleu
+     ciel on the surface, with an ink readable on each (check:contrast). Mint and sun reuse --ok-soft and --sun-soft. */
+  --xf-violet-soft: #f3e5f6; --xf-violet-ink: #7c43a1;
+  --xf-rose-soft: #ffe7ea;
+  --xf-sky-soft: #e0ebf7; --xf-sky-ink: #2d4674;
+  /* The header's light « X » (PremiumXField.css): a pearl core in a rose and bleu ciel glow. */
+  --xf-beam-core: rgba(255, 253, 251, 0.95); --xf-beam-rose: rgba(241, 130, 159, 0.34); --xf-beam-sky: rgba(138, 185, 234, 0.4);
+
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
+  /* X-Field, pages: the same pastels on charbon. */
+  --xf-violet-soft: #3f3547; --xf-violet-ink: #cb9be4;
+  --xf-rose-soft: #3c2b32;
+  --xf-sky-soft: #353e4c; --xf-sky-ink: #8ab9ea;
+  --xf-beam-core: rgba(255, 250, 245, 0.55); --xf-beam-rose: rgba(241, 130, 159, 0.28); --xf-beam-sky: rgba(138, 185, 234, 0.3);
   /* Charbon surfaces, blanc perle text, bleu ciel action. */
   --bg: #121115;
   --surface: #1a191d;
@@ -220,3 +233,22 @@
 
 /* Phone: narrower side margin for the destination pages (see --gutter above). */
 @media (max-width: 720px) { :root { --gutter: 12px; } }
+/* Japanese, Arabic, Hindi: the system's fonts for the script after Inter's Latin (no download: the CSP allows no font
+   from elsewhere). Inter and Bricolage have no Japanese, Arabic or Devanagari glyphs. docs/LANGUES.md. */
+:root:lang(ja) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Segoe UI", Roboto, "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+}
+:root:lang(ar) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "SF Arabic", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, sans-serif;
+}
+:root:lang(hi) {
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", "Mangal", Roboto, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --display: "Bricolage Grotesque", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+}
+/* Arabic letters join and Devanagari hangs from a headline: spacing letters apart breaks both. */
+:root:lang(ar) *, :root:lang(hi) * { letter-spacing: 0 !important; }
+/* Taller marks above and below the line (Devanagari matras, Arabic vowels): a little more room between lines. */
+:root:lang(hi) body, :root:lang(ar) body { line-height: 1.6; }
+

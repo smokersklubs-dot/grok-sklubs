@@ -78,7 +78,7 @@ test("tabs leave out what this person may not see (Surveillance, Annonces)", () 
 
 test("⌘K: the old names and synonyms find their destination", () => {
   const find = (q) => DESTINATIONS.filter((d) => DESTINATION_KEYWORDS[d].includes(q));
-  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"], ["automatisations", "workflows"], ["postiz", "social"]]) {
+  for (const [q, d] of [["aujourd'hui", "home"], ["today", "home"], ["commandement", "home"], ["à valider", "home"], ["tâches", "missions"], ["tasks", "missions"], ["documents", "creations"], ["mémoire", "knowledge"], ["connecteurs", "apps"], ["mcp", "apps"], ["équipe", "agents"], ["discussions", "conversations"], ["automatisations", "workflows"]]) {
     assert.ok(find(q).includes(d), `${q} → ${d}`);
   }
   const palette = read("../src/components/CommandPalette.tsx");

@@ -14,6 +14,8 @@ const RFB: typeof RFBExport = (RFBExport as unknown as { default?: typeof RFBExp
  * that pause is quiet: it is not reported as a dropped stream.
  */
 const PAUSE_MS = 5000;
+// An open socket can stay silent before RFB ServerInit. The existing reconnect hook owns all retries.
+const HANDSHAKE_MS = 15_000;
 
 /** True once the page has been hidden for `ms` (false again as soon as it shows). */
 function useHiddenFor(ms: number): boolean {
@@ -59,29 +61,49 @@ export function LiveScreen({ botId, control, label, onConnect, onClose, onClient
       rfb = new RFB(box.current, makeChannel.current?.() ?? url, { wsProtocols: ["binary"], shared: true });
     } catch (err) {
       console.error("live screen", err);
-      handlers.current.onClose?.();
-      return;
+      // Parent effects reset the retry budget on mount. Report synchronous failures after that reset,
+      // and ignore a discarded StrictMode mount.
+      const failed = window.setTimeout(() => handlers.current.onClose?.(), 0);
+      return () => window.clearTimeout(failed);
     }
     rfb.scaleViewport = true;
     rfb.resizeSession = false;
     rfb.viewOnly = !control;
     rfb.focusOnClick = control;
     rfb.background = "transparent";
-    rfb.addEventListener("connect", () => { handlers.current.onClient?.(rfb); handlers.current.onConnect?.(); if (control) rfb.focus(); });
-    rfb.addEventListener("securityfailure", () => handlers.current.onAuthRefused?.());
-    rfb.addEventListener("credentialsrequired", () => { handlers.current.onAuthRefused?.(); try { rfb.disconnect(); } catch { /* closed */ } });
-    // A stream this effect closes itself (the view closed, watch ↔ control, the background pause) is not a drop: noVNC
-    // reports its "disconnect" later, when the parent already waits for the next stream, which would then count as one
-    // that never opened and fall back to screenshots (seen when taking control from watching, touch-screen.test.mjs).
-    let quiet = false, gone = false;
-    rfb.addEventListener("disconnect", () => { gone = true; if (quiet) return; handlers.current.onClient?.(null); handlers.current.onClose?.(); });
+    let gone = false;
+    const finish = (reason: "timeout" | "disconnect" | "refused" | "dispose") => {
+      // Mark this attempt terminal before disconnect(): its callback can be synchronous or
+      // arrive after a new mode, bot or stream has already replaced this one.
+      if (gone) return;
+      gone = true;
+      window.clearTimeout(deadline);
+      handlers.current.onClient?.(null);
+      if (reason !== "disconnect") {
+        try { rfb.disconnect(); } catch { /* already closed */ }
+      }
+      if (reason === "dispose") return;
+      if (reason === "refused" && handlers.current.onAuthRefused) handlers.current.onAuthRefused();
+      else handlers.current.onClose?.();
+    };
+    const deadline = window.setTimeout(() => finish("timeout"), HANDSHAKE_MS);
+    rfb.addEventListener("connect", () => {
+      if (gone) return;
+      window.clearTimeout(deadline);
+      handlers.current.onClient?.(rfb);
+      handlers.current.onConnect?.();
+      if (control) rfb.focus();
+    });
+    rfb.addEventListener("securityfailure", () => finish("refused"));
+    rfb.addEventListener("credentialsrequired", () => finish("refused"));
+    rfb.addEventListener("disconnect", () => finish("disconnect"));
     // noVNC skips a resize back to the size its box had when the picture last changed size (RFB._clientHasExpectedSize,
     // lib/rfb.js), so full screen → page → full screen again left the picture small. Setting scaleViewport again redraws it
     // at the box's size (the setter calls _updateScale), once per frame at most.
     let raf = 0;
     const rescale = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!gone) rfb.scaleViewport = true; }); });
     rescale.observe(box.current);
-    return () => { quiet = true; gone = true; rescale.disconnect(); cancelAnimationFrame(raf); handlers.current.onClient?.(null); try { rfb.disconnect(); } catch { /* already closed */ } };
+    return () => { rescale.disconnect(); cancelAnimationFrame(raf); finish("dispose"); };
   }, [botId, control, paused]);
 
   return <div className={`live-screen ${control ? "is-control" : ""}`} ref={box} role="img" aria-label={label} />;

@@ -44,7 +44,7 @@ import { q } from "./db.js";
 import { HostedError, hostedMode, hostedSettings, isPlanLimit, planLimitError, planRoom, plans } from "./hosted.js";
 import { pickLocale, tr } from "./i18n.js";
 import { ideasFromSubjects } from "./ideas.js";
-import { freeMax } from "./freecomputers.js";
+import { freeComputerMode } from "./freecomputers.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users, type BotRecord, type UserRecord } from "./store.js";
@@ -225,6 +225,9 @@ export const MAIL = {
   it: (link: string, h: number) => ({ subject: "Sklubot: conferma il tuo indirizzo email", text: `Ciao,\n\nbenvenuto su Sklubot! Per confermare il tuo indirizzo e iniziare a usare Sklubot, apri questo link (una sola volta):\n${link}\n\nSenza conferma entro ${h} ${h === 1 ? "ora" : "ore"}, l'account e i suoi dati vengono eliminati automaticamente.\nSe non hai creato un account, ignora questa email.\n\n— Sklubot (${config.publicUrl})` }),
   pt: (link: string, h: number) => ({ subject: "Sklubot: confirme seu endereço de e-mail", text: `Olá,\n\nBoas-vindas ao Sklubot! Para confirmar seu endereço e começar a usar o Sklubot, abra este link (uma vez só):\n${link}\n\nSem confirmação em ${h} ${h >= 2 ? "horas" : "hora"}, a conta e os dados dela são excluídos automaticamente.\nSe você não criou nenhuma conta, ignore este e-mail.\n\n— Sklubot (${config.publicUrl})` }),
   zh: (link: string, h: number) => ({ subject: "Sklubot：确认你的邮箱地址", text: `你好，\n\n欢迎使用 Sklubot！要确认你的地址并开始使用 Sklubot，请打开这个链接（只能用一次）：\n${link}\n\n如果 ${h} 小时内没有确认，账号及其数据会被自动删除。\n如果你没有创建账号，请忽略这封邮件。\n\n— Sklubot（${config.publicUrl}）` }),
+  ja: (link: string, h: number) => ({ subject: "Sklubot：メールアドレスの確認", text: `こんにちは。\n\nSklubot へようこそ！アドレスを確認して Sklubot を使い始めるには、このリンクを開いてください（1回だけ有効）：\n${link}\n\n${h}時間以内に確認されない場合、アカウントとそのデータは自動的に削除されます。\nアカウントを作成した覚えがなければ、このメールは無視してください。\n\n— Sklubot（${config.publicUrl}）` }),
+  ar: (link: string, h: number) => ({ subject: "Sklubot: أكّد عنوان بريدك الإلكتروني", text: `مرحبًا،\n\nأهلًا بك في Sklubot! لتأكيد عنوانك والبدء في استخدام Sklubot، افتح هذا الرابط (لمرة واحدة):\n${link}\n\nإذا لم يتم التأكيد خلال ${h === 1 ? "ساعة واحدة" : h === 2 ? "ساعتين" : h <= 10 ? `${h} ساعات` : `${h} ساعة`}، يُحذف الحساب وبياناته تلقائيًا.\nإذا لم تنشئ حسابًا، فتجاهل هذه الرسالة.\n\n— Sklubot (${config.publicUrl})` }),
+  hi: (link: string, h: number) => ({ subject: "Sklubot: अपना ईमेल पता कन्फ़र्म करें", text: `नमस्ते,\n\nSklubot में आपका स्वागत है! अपना पता कन्फ़र्म करने और Sklubot इस्तेमाल करना शुरू करने के लिए यह लिंक खोलें (सिर्फ़ एक बार):\n${link}\n\nअगर ${h} ${h === 1 ? "घंटे" : "घंटों"} के अंदर कन्फ़र्म नहीं किया गया, तो अकाउंट और उसका डेटा अपने-आप मिट जाएगा।\nअगर आपने अकाउंट नहीं बनाया, तो इस ईमेल को अनदेखा करें।\n\n— Sklubot (${config.publicUrl})` }),
 };
 function sendVerification(user: UserRecord) {
   const token = randomToken(32);
@@ -326,6 +329,8 @@ type AccountRemover = (userId: string) => Promise<void>;
 let removeAccount: AccountRemover = async (userId) => { q.run("DELETE FROM users WHERE id = ?", userId); };
 /** routes.ts gives the full removal (bots, computers, connectors, team folder), the same as DELETE /account. */
 export const setAccountRemover = (fn: AccountRemover) => { removeAccount = fn; };
+/** The full removal, for the public deletion page (accountdeletion.ts). */
+export const removeAccountById = (userId: string) => removeAccount(userId);
 
 /**
  * Deletes every account still unverified UNVERIFIED_ACCOUNT_TTL_HOURS after its creation (scheduler: every 10 minutes).
@@ -381,7 +386,7 @@ export function registerPublicSignupPublic(api: Hono<any>, d: PublicSignupDeps) 
     const loc = pickLocale(c.req.query("locale"), c.req.header("accept-language"));
     const templates = templateList().filter((t) => !t.fromServer).map((t) => ({ id: t.id, title: t.title, description: t.description, icon: t.icon, category: t.category, bots: t.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })) }));
     const hosted = hostedMode()
-      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, freeComputers: env("FREE_PLAN_COMPUTER").toLowerCase() === "personal" ? "personal" : freeMax() > 0 ? "pool" : "none", links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
+      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, freeComputers: freeComputerMode(), links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
       : null;
     return c.json({ templates, hosted, verification: verificationActive(), turnstile: !!turnstileKeys() }, 200, { "cache-control": "public, max-age=300" });
   });

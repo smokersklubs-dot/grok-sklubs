@@ -11,7 +11,7 @@ import type { CreationKind, CreationStatus, CreationSummary } from "../types";
 import { CREATION_KINDS, CREATION_STATUSES, CREATION_GROUPS, type CreationGroup } from "../../../server/src/missiontypes";
 import { ArtifactStart } from "./ArtifactStart";
 import { SharedArtifacts } from "./SharedArtifacts";
-import { mayLeaveAllArtifacts } from "../lib/reactArtifact";
+import { AppManager, openWorkshop } from "./AppManager";
 import { CreationPage } from "./CreationPage";
 import { DestinationHeader } from "./DestinationNav";
 import { LiveDocsView } from "./LiveDocs";
@@ -81,6 +81,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
       <DestinationHeader titleId="creations-title" title={t("dest.creations")} badge={t("creations.badge")} lead={t("creations.lead")} actions={<>
         <IconButton icon="refresh" label={t("creations.refresh")} onClick={list.reload} />
         <ArtifactStart onDocs={onDocs} />
+        <button type="button" className="btn" onClick={() => useStore.getState().openModal({ kind: "videoStudio" })} disabled={!Object.keys(bots).length}><Icon name="play" size={15} />{t("studio.create")}</button>
         <button type="button" className="btn" onClick={() => setCreating(true)} disabled={!Object.keys(bots).length} aria-expanded={creating}><Icon name="plus" size={15} />{t("creations.new")}</button>
       </>} />
       <div className="dest-body">
@@ -91,6 +92,7 @@ function CreationCatalogue({ onDocs }: { onDocs: () => void }) {
           { icon: "check", label: t("creation.status.published"), value: list.data ? stats?.published ?? all.filter((c) => c.status === "published" || c.status === "approved").length : null, tone: "ok", onClick: () => set({ status: "published" }) },
         ]} />
         <SharedArtifacts />
+        <AppManager />
         {creating && <NewCreation onClose={() => setCreating(false)} />}
         <div className="segmented creation-groups" role="group" aria-label={t("creations.groupLabel")}>
           {(Object.keys(CREATION_GROUPS) as CreationGroup[]).map((g) => <button key={g} type="button" aria-pressed={group === g} className={group === g ? "is-active" : ""} onClick={() => { setGroup(g); setOffset(0); }}>{t(`creations.group.${g}` as Key)} <span className="inbox-tab-n">{stats?.groups?.[g] ?? inGroup(all, g).length}</span></button>)}
@@ -190,14 +192,7 @@ function CreationThumb({ c }: { c: CreationSummary }) {
 export function CreationCard({ c, now, missionTitle }: { c: CreationSummary; now: number; missionTitle?: string }) {
   const t = useT();
   const account = useStore((s) => s.user?.id);
-  const open = () => {
-    if (!c.workshopToken) return openCreation(c.id);
-    const s = useStore.getState();
-    if (s.user?.id !== account || !s.bots[c.botId]) return;
-    if (s.selectedId !== c.botId && !mayLeaveAllArtifacts(open)) return;
-    s.selectBot(c.botId);
-    if (useStore.getState().selectedId === c.botId) s.showArtifact({ token: c.workshopToken, botId: c.botId, title: c.title });
-  };
+  const open = () => c.workshopToken ? openWorkshop({ token: c.workshopToken, botId: c.botId, title: c.title }, account) : openCreation(c.id);
   return (
     <button type="button" className="work-card creation-card" onClick={open} data-creation={c.id}>
       <CreationThumb c={c} />

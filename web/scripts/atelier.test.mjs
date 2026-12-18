@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   changedPaths, clearDrafts, diffStats, draftKey, editFile, fileTree, foldDiff, incoming, indent, isDirty, isEditable, lineDiff, readDraft, rebase,
-  SAVE_STATE, saveState, versionPaths, writeDraft,
+  SAVE_STATE, saveState, versionPaths, writeDraft, firstVersionFile, firstVersionName, firstVersionPath, firstVersionText,
 } from "../src/lib/atelier.ts";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
@@ -101,7 +101,7 @@ test("the save state in words: enregistré, non enregistré, enregistrement, con
   assert.equal(saveState({ ...base, canEdit: false, dirty: true }), "readonly");
   for (const s of Object.keys(SAVE_STATE)) {
     assert.ok(SAVE_STATE[s].icon && SAVE_STATE[s].tone, s);
-    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
+    for (const lang of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.match(read(`../src/i18n/${lang}.ts`), new RegExp(`"atelier\\.save\\.${s}": "`), `${lang} atelier.save.${s}`);
   }
 });
 
@@ -177,4 +177,31 @@ test("the screens wire the rules: one editing context, address of a version, 409
   assert.match(code, /ReactArtifactEditor/, "a React artifact reuses the app's source editor");
   assert.match(code, /showArtifact/, "any other page opens its workshop");
   assert.match(read("../src/components/AtelierVersions.tsx"), /aria-pressed=\{mode === m\}/, "A/B toggle, not side-by-side thumbnails");
+});
+
+test("the first version of an empty création: a text file of the library's root, pinned to the text written", () => {
+  assert.equal(firstVersionPath("Fiche d'essai fictive", "document"), "fiche-d-essai-fictive.md");
+  assert.equal(firstVersionPath("Page d’accueil — Été", "page"), "page-d-accueil-ete.html", "the kinds made of a page start as HTML");
+  assert.equal(firstVersionPath("!!!", "report"), "creation.md");
+  assert.ok(firstVersionPath("x".repeat(300), "code").length <= 65);
+  assert.equal(firstVersionText("A <b>", "a.html"), '<!doctype html>\n<meta charset="utf-8">\n<title>A &lt;b&gt;</title>\n<h1>A &lt;b&gt;</h1>\n');
+  assert.equal(firstVersionText("Notes", "notes.md"), "# Notes\n\n");
+  assert.equal(firstVersionName("  notes.md "), "notes.md");
+  for (const bad of ["", "dossier/note.md", "..\\x.md", ".cache.md", "photo.png", "archive.zip"]) assert.equal(firstVersionName(bad), null, bad);
+  const f = firstVersionFile("notes.md", { version: "sha-1", size: 12 });
+  assert.deepEqual(f, { kind: "library", path: "notes.md", name: "notes.md", bytes: 12, digest: "sha-1" });
+  assert.equal(isEditable(f), true, "the Atelier can open it once saved");
+});
+
+test("the empty Atelier is wired: first version on no base, « Améliorer » only for a page, « Paramètres » to the création", () => {
+  const atelier = read("../src/components/Atelier.tsx");
+  assert.match(atelier, /<AtelierFirstVersion cr=\{cr\} onChange=\{onChange\} \/>/);
+  assert.match(atelier, /\{page&&<button[^>]*onClick=\{openWorkshop\}/, "« Améliorer » only shows when the version has a page");
+  assert.doesNotMatch(atelier, /openAppSettings\("pages"\)/, "« Paramètres » no longer opens the app's settings of pages");
+  assert.match(atelier, /\.work-section\.is-about/);
+  const first = read("../src/components/AtelierFirstVersion.tsx");
+  assert.match(first, /writeLibraryText\(cr\.botId, valid, text, null\)/, "the file is written with no base: an existing file is refused");
+  assert.match(first, /saveCreationVersion\(cr\.id, \{ baseVersionId: null/, "version 1 is recorded on no base");
+  assert.match(first, /setDraft\(cr\.botId/, "« Demander à l'agent » only prepares the message, never sends it");
+  assert.doesNotMatch(first, /sendMessage|\.send\(/);
 });

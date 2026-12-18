@@ -1,0 +1,71 @@
+# Watches /api/health from outside the VPS. A failure opens (or updates) one issue labelled
+# "alerte-production", so GitHub notifies the owner; the issue is closed when the service answers again.
+# Proof of an alert: run it by hand with "url" set to an address that fails (see docs/release/PLAN-100.md, step 2.2).
+name: health-monitor
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Health address to check instead of production (to prove an alert)"
+        required: false
+        default: ""
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: health-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check health
+        id: health
+        env:
+          URL: ${{ inputs.url || 'https://sklubot.sklubs.fr/api/health' }}
+        run: |
+          ok=false; body=""
+          for i in 1 2 3; do
+            body=$(curl -fsS -m 20 "$URL" || true)
+            if echo "$body" | grep -q '"ok":true'; then ok=true; break; fi
+            sleep 20
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          { echo "body<<EOF"; echo "${body:-no answer}" | head -c 500; echo; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Open or update the alert
+        if: steps.health.outputs.ok != 'true'
+        uses: actions/github-script@v7
+        env:
+          URL: ${{ steps.health.outputs.url }}
+          BODY: ${{ steps.health.outputs.body }}
+        with:
+          script: |
+            const label = "alerte-production";
+            await github.rest.issues.getLabel({ ...context.repo, name: label }).catch(() =>
+              github.rest.issues.createLabel({ ...context.repo, name: label, color: "d73a4a" }));
+            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: label, state: "open" });
+            const text = `${new Date().toISOString()} — ${process.env.URL} ne répond pas « ok » après 3 essais.\n\nRéponse : \`${process.env.BODY.replace(/`/g, "'")}\`\n\n[Exécution](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`;
+            if (open.data.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open.data[0].number, body: text });
+            else await github.rest.issues.create({ ...context.repo, title: `Alerte : ${process.env.URL} en panne`, labels: [label], body: text });
+            core.setFailed("health check failed");
+      - name: Close the alert once healthy
+        if: steps.health.outputs.ok == 'true'
+        uses: actions/github-script@v7
+        env:
+          URL: ${{ steps.health.outputs.url }}
+        with:
+          script: |
+            const open = await github.rest.issues.listForRepo({ ...context.repo, labels: "alerte-production", state: "open" });
+            for (const i of open.data) {
+              if (!i.title.includes(process.env.URL)) continue;
+              await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: `${new Date().toISOString()} — de nouveau « ok ».` });
+              await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: "closed" });
+            }

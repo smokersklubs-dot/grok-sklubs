@@ -16,12 +16,13 @@ import { useNative } from "./NativeApps";
 import { VaultSection } from "./VaultSection"; import { SecretMaskingSection } from "./SecretMasking";
 import { DevicesSection } from "./MyComputer";
 import { NotificationsSection } from "./NotificationsSection";
+import { DeleteAccount } from "./DeleteAccount"; // store rules: password or e-mail (docs/STORES.md)
 import { ModelsSection } from "./Reliability";
 import { ProfileSection } from "./ProfileSection";
 import { MemorySettingsSection, RulesSection } from "./RulesAndNudges";
 import { JournalView, PageVisibility, SpendSettingsBlock } from "./SpendSkillsFiles";
 import { NightShiftSection } from "./NightShiftSettings"; // night shift editor (extracted: size ratchet)
-import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice";
+import { MailSection, VoiceSection, WorkspacesSection } from "./WorkspacesMailVoice"; import { TelephonySection } from "./TelephonySettings";
 import { KeysSection, PublicLinksBlock } from "./KeysHealthLinks";
 import { TodaySettingsSection } from "./TodayView";
 import { GrokImportButton } from "./GrokImport";
@@ -103,20 +104,16 @@ function GeneralSection() {
         </li>
       </ul>
 
-      {!/SklubotAndroid/.test(navigator.userAgent) && (
-        <>
-          <h3 className="pane-heading">{t("general.phone")}</h3>
-          <ul className="list">
-            <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
-            <li className="list-row is-card">
-              <div className="list-row-text">
-                <span className="list-row-title">{t("general.phone.iphone")}</span>
-                <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
-              </div>
-            </li>
-          </ul>
-        </>
-      )}
+      <h3 className="pane-heading">{t("general.phone")}</h3>
+      <ul className="list">
+        <PhoneInstallRow os={visitorOs()} href={DOWNLOAD_PATH} />
+        <li className="list-row is-card">
+          <div className="list-row-text">
+            <span className="list-row-title">{t("general.phone.iphone")}</span>
+            <span className="list-row-sub">{t("general.phone.iphoneHint")}</span>
+          </div>
+        </li>
+      </ul>
     </>
   );
 }
@@ -1161,40 +1158,6 @@ function PasswordForm() {
   );
 }
 
-function DeleteAccount() {
-  const t = useT();
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const uid = useId();
-
-  const remove = async () => {
-    setError(null);
-    try {
-      await api("DELETE", "/account", { password });
-      window.location.reload();
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? t("account.wrongPassword") : errText(err));
-    }
-  };
-
-  return (
-    <div className="danger-box">
-      <div>
-        <p className="action-title">{t("account.delete")}</p>
-        <p className="muted small">{t("account.deleteHint")}</p>
-      </div>
-      <div className="field">
-        <label className="field-label" htmlFor={`${uid}p`}>{t("account.deletePassword")}</label>
-        <div className="row-gap">
-          <input id={`${uid}p`} className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-          <ConfirmButton className="btn btn-small btn-danger" label={t("account.delete")} confirmLabel={t("account.deleteConfirm")} busyLabel={t("common.deleting")} disabled={!password} onConfirm={remove} />
-        </div>
-      </div>
-      <ErrorNote>{error}</ErrorNote>
-    </div>
-  );
-}
-
 function AccountSection() {
   const user = useStore((s) => s.user);
   const logout = useStore((s) => s.logout);
@@ -1261,7 +1224,8 @@ export function AppSettings({ section }: { section: AppSection }) {
     const panel = root.current;
     const side = document.querySelector<HTMLElement>(".shell > .sidebar");
     if (!panel || !side) return;
-    const place = () => panel.style.setProperty("--settings-left", Math.round(side.getBoundingClientRect().right) + "px");
+    // The sidebar's inner edge, from the start of the line (right to left in Arabic: the sidebar is on the right).
+    const place = () => { const r = side.getBoundingClientRect(); panel.style.setProperty("--settings-left", Math.round(document.documentElement.dir === "rtl" ? document.documentElement.clientWidth - r.left : r.right) + "px"); };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(side);
@@ -1304,7 +1268,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}
-          {section === "voice" && <VoiceSection />}
+          {section === "voice" && <VoiceSection />}{section === "telephony" && <TelephonySection />}{/* calls, SMS, WhatsApp Business rules and log (TelephonySettings.tsx) */}
           {section === "email" && <MailSection />}
           {section === "usage" && <UsageSection />}
           {section === "checkins" && <CheckinsSection />}

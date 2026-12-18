@@ -37,7 +37,7 @@ test("local-only Social Studio never replays an approved delivery after process 
       import assert from "node:assert/strict";
       const {config} = await import("./src/config.ts");
       const {social,publisher,startSocial} = await import("./src/social-service.ts");
-      const {sandboxState} = await import("./src/social-net-postiz.ts");
+      const {sandboxState} = await import("./src/social-net-sandbox.ts");
       const f = ${JSON.stringify(fixture)};
       assert.equal(config.schedulerOff,false);
       assert.equal(social.posts.view(f.owner,f.post).deliveries[0].status,"scheduled");

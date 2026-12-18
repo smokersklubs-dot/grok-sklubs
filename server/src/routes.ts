@@ -9,7 +9,7 @@ import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResp
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -35,7 +35,7 @@ import { CLOUDFLARE_FREE_MODEL, CLOUDFLARE_FREE_PRESET, CLOUDFLARE_WORKERS_URL }
 import { isNvidiaFreeConnection, NVIDIA_FREE_PRESET } from "./nvidia-build-config.js";
 import { PUBLIC_MODEL_RATES, PUBLIC_MODEL_RATES_DATE } from "./public-model-rates.js";
 import { ask, compactIfNeeded, consolidate, memoryStatus } from "./agent/memory.js";
-import { telegram } from "./telegram.js";
+import { telegram } from "./telegram.js"; import { registerTelephonyPublic } from "./telephony/routes.js";
 import { EngineRestartRefused, engineLogin, engineLogout, engineModelsFor, engineRuntime, engineStatus, restartEngine } from "./agent/engine.js";
 import { handleMcp } from "./agent/mcp.js";
 import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
@@ -139,7 +139,7 @@ import { accountCreated, HostedError, hostedMode, hostedSettings, isOperator, is
 import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspendedText } from "./hostedroutes.js";
 import { TodayError, todayReport, todaySettings } from "./today.js";
 import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js";
-import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js";
+import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js"; import { hideBlocked, registerModerationRoutes } from "./moderation.js"; import { checkDeletionProof, registerAccountDeletionPages, registerAccountDeletionRoutes } from "./accountdeletion.js";
 import { registerAnnouncementRoutes } from "./announceroutes.js"; import { registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
 import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
@@ -157,6 +157,7 @@ import { MAX_ATTACHMENTS } from "./uploadlimits.js"; import { limitJsonDepth } f
 import { registerUploadRoutes } from "./uploads.js"; import { noteBrowserTimezone } from "./agent/turnstamp.js"; import { registerTurnControl, typedControl } from "./turncontrolroutes.js"; import { registerMessageActions } from "./messageactionroutes.js"; import { registerInbox } from "./inboxroutes.js"; import { grantAuto } from "./agent/autocontinue.js"; import { applyDraftEdit } from "./agent/draftedit.js"; import { thumbsGo } from "./agent/thumbsgo.js";
 import { personalResponses } from "./personalresponses.js"; import { checkFloorApproval } from "./floorapproval.js"; import { registerSecurityRoutes } from "./securityroutes.js"; // Lot 1 security
 type Env = { Variables: { user: UserRecord } };
+import { textDir } from "./clientshared/locales.js";
 export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
 
 
@@ -314,7 +315,7 @@ function throttle(key: string, limit = 8) {
  */
 function clientIp(c: Context): string {
   const env = c.env as { incoming?: IncomingMessage } | undefined;
-  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"));
+  return clientAddress(config.trustProxy, env?.incoming?.socket?.remoteAddress, c.req.header("x-forwarded-for"), c.req.header("cf-connecting-ip"));
 }
 
 // Checked against when the email is unknown, so a wrong address takes as long as a wrong password.
@@ -405,7 +406,7 @@ api.get("/auth/link", (c) => {
   if (!row || row.expires_at < Date.now() || !users.byId(row.user_id)) {
     const loc = pickLocale(undefined, c.req.header("accept-language"));
     const text = tr(loc, "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).");
-    return c.html(`<!doctype html><html lang="${loc}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
   }
   if (startSession(c, row.user_id, "one-time link")) return c.redirect("/?second=1");
   audit(row.user_id, "account", "Signed in with a one-time link");
@@ -418,7 +419,7 @@ api.post("/auth/logout", (c) => {
   return c.json({ ok: true });
 });
 
-registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); registerBotSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
+registerHookRoutes(api, clientIp); registerRoutineIcalPublic(api); registerConvSharePublic(api); registerBotSharePublic(api); /* L143 routines calendar feed; a shared conversation, read-only (convshareroutes.ts) */ registerTeamGuestPublic(api, clientIp); registerPhonePublic(api); registerTelephonyPublic(api); /* Twilio and WhatsApp Business webhooks, each signed (telephony/routes.ts) */ /* L177 « Partager ma position » page (extroutes.ts) */ // L171 team memory guest links (workroutes.ts) ; Webhooks: POST /hooks/:token — signature, repeats, bursts, refusals (hookroutes.ts, L20)
 
 /**
  * "Accès API" (botapi.ts, docs/API-BOT.md): the Bot API and its MCP control server, under /api/v1, authenticated by a
@@ -457,7 +458,7 @@ function signInPage(c: Context, locale: Locale, ok: boolean, message: string) {
   const back = tr(locale, "Back to Sklubot");
   // Tell the app (any open tab, via BroadcastChannel; the opener when it still exists), then close or go back to the app.
   const script = `try{new BroadcastChannel("sklubot-oauth").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-oauth",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
-  const html = `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:420px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08);text-align:center}p{line-height:1.5}.ok{color:#137a3f}.ko{color:#b3261e}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><p class="${ok ? "ok" : "ko"}">${escHtml(message)}</p><p><a href="/">${escHtml(back)}</a></p></main><script>${script}</script></body></html>`;
   // Its own policy (M3): the app's CSP allows only the app's inline script; this page's one is allowed by its hash.
@@ -778,7 +779,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerGraphicDocRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
@@ -813,7 +814,7 @@ api.get("/bots/:id/rows", (c) => {
   const before = Number(c.req.query("before")) || undefined;
   // ?thread=<seq>: the replies of the thread on that message instead of the main chat.
   const thread = Math.max(0, Number(c.req.query("thread")) || 0);
-  return c.json({ generation: bot.generation, thread, rows: rows.list(bot.id, bot.generation, Number(c.req.query("limit")) || 200, before, thread) });
+  return c.json({ generation: bot.generation, thread, rows: hideBlocked(c.get("user").id, rows.list(bot.id, bot.generation, Number(c.req.query("limit")) || 200, before, thread)) }); // « Bloquer » (moderation.ts)
 });
 
 /**
@@ -1359,7 +1360,7 @@ registerSentinelRoutes(api);
 registerAnnouncementRoutes(api); registerModelHealthRoutes(api); registerEngineWarmupRoutes(api); // model health: nod 3/4, L59, L60 (modelhealth.ts); L145 engine warm-up (enginewarmup.ts)
 registerNoticeRoutes(api); registerRoomRoutingRoutes(api); // « Qui répond » in group chats (agent/roomrouting.ts)
 registerFailureRoutes(api); registerConversationGrantRoutes(api); registerComputerShareRoutes(api); registerAndroidUsbRoutes(api); // « Coordinateur d'échecs » (agent/failures.ts) ; « Autoriser pour cette conversation »
-registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
+registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); registerModerationRoutes(api); registerAccountDeletionRoutes(api); registerAccountDeletionPages(site, { throttle, clientIp }); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
 registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
 registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerSecretMaskRoutes(api); startPriceRefresh(); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
@@ -1384,7 +1385,7 @@ setAccountRemover(removeAccountData);
 api.delete("/account", async (c) => {
   const user = c.get("user");
   throttle(`pw:${user.id}`);
-  if (!(await verifyPasswordAsync(String((await body(c)).password ?? ""), user.passHash))) fail(401, "The password is wrong.");
+  await checkDeletionProof(user, await body(c)); // the password, or the e-mail address of an account without one (accountdeletion.ts)
   await removeAccountData(user.id);
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
   return c.json({ ok: true });

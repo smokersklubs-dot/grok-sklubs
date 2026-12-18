@@ -15,6 +15,9 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 delete process.env.TOOL_SEARCH;
 for (const k of ["ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "SMTP_HOST"]) delete process.env[k];
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 
 const { api } = await import("../src/routes.js");
 const { ComputerDiskFullError } = await import("../src/computerguard.js");
@@ -144,7 +147,8 @@ test("audit 3: a refusal is sent in the caller's language (account, else browser
   assert.equal(fr.status, 401);
   assert.equal(fr.json.error, "E-mail ou mot de passe incorrect.");
   assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "de-DE")).json.error, "E-Mail oder Passwort falsch.");
-  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ja-JP")).json.error, "Wrong email or password.");
+  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ko-KR")).json.error, "Wrong email or password.");
+  assert.equal((await call("POST", "/auth/login", { email: "nobody@example.com", password: "x" }, "ja-JP")).json.error, "メールアドレスかパスワードが違います。");
   const es = (await call("GET", "/bots", undefined, "es")).json.error;
   cookie = saved;
   assert.equal(es, "Inicia sesión.");

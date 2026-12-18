@@ -78,7 +78,7 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
     <header>
       <h3>{tr("studio.roughTitle")}</h3>
     </header>
-    <p className="studio-picker-hint">{tr("studio.rough.intro")}</p>
+    
     <StudioPresetPicker group="rough" label={tr("studio.rough.strength")} value={strength} options={roughStrengths} disabled={loading || busy}
       labelOf={id => tr(`studio.rough.strength.${id}`)} onChange={level => { if (level) setStrength(level); }} />
     <div className="studio-actions">
@@ -114,7 +114,7 @@ export function StudioRoughCut({ story, bot, project, version, busy, dirty, onSe
     </>}
     {!!words.length && review && <details className="studio-rough-transcript">
       <summary>{tr("studio.rough.transcript")}</summary>
-      <p className="studio-picker-hint">{tr("studio.rough.transcriptHint")}</p>
+      
       <p className="studio-rough-text">
         {words.map((w, i) => <button key={i} type="button" className={"studio-rough-word" + (struck(i) ? " is-cut" : "")}
           aria-pressed={struck(i)} onClick={() => setDeleted(toggle(deleted, i))}>{w.text}</button>)}

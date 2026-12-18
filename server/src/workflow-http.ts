@@ -27,7 +27,7 @@ export interface HttpOperation {
   credentialId: string | null; timeoutMs: number; retries: number; retryDelayMs: number; continueOnFail: boolean;
 }
 export interface HttpAttempt { attempt: number; status: number | null; ms: number; error: string | null }
-export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[] }
+export interface HttpResult { output: Json; attempts: HttpAttempt[]; failed: string | null; secrets: string[]; /** A write whose outcome is unknown: it may have been applied, and it is never repeated. */ uncertain: boolean }
 
 const MAX_READ = 1_000_000;
 const FORBIDDEN_HEADERS = new Set(["host", "content-length", "transfer-encoding", "connection", "cookie", "upgrade", "te", "trailer", "proxy-authorization", "authorization"]);
@@ -76,7 +76,15 @@ export function parseHttpOperation(raw: unknown): HttpOperation {
   };
 }
 
-function lookup(input: Json, pointer: string): Json | undefined {
+/** Values of the blocks already run in this run, by label: « {{@Étape/a/b}} » reads from one of them, not only from the block before. */
+export type Named = Record<string, Json>;
+function lookup(input: Json, pointer: string, named?: Named): Json | undefined {
+  if (pointer.startsWith("@")) {
+    const cut = pointer.indexOf("/");
+    const label = (cut < 0 ? pointer.slice(1) : pointer.slice(1, cut)).trim();
+    if (!named || !Object.prototype.hasOwnProperty.call(named, label)) return undefined;
+    return lookup(named[label]!, cut < 0 ? "" : pointer.slice(cut));
+  }
   if (pointer === "") return input;
   let v: Json = input;
   for (const raw of pointer.slice(1).split("/")) {
@@ -87,7 +95,7 @@ function lookup(input: Json, pointer: string): Json | undefined {
   }
   return v;
 }
-const REF = /\{\{\s*(\/[^{}\s]*|)\s*\}\}/g;
+const REF = /\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}/g;
 const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
 
 /**
@@ -95,9 +103,9 @@ const text = (v: Json | undefined) => v === undefined || v === null ? "" : typeo
  * address (« {{/site}} » or « {{/site}}/status ») supplies its start, scheme and site included, so it is inserted as is;
  * the result is then checked like any address (https only, no credentials in it).
  */
-export function fillUrl(template: string, input: Json): string {
+export function fillUrl(template: string, input: Json, named?: Named): string {
   const out = template.trim().replace(REF, (_m, p: string, offset: number) => {
-    const v = lookup(input, p);
+    const v = lookup(input, p, named);
     if (v === undefined) bad(`l'adresse utilise ${p || "l'entrée"}, absent des données reçues.`);
     return offset === 0 ? text(v).trim() : encodeURIComponent(text(v));
   });
@@ -108,14 +116,14 @@ export function fillUrl(template: string, input: Json): string {
   return url.toString();
 }
 /** JSON body: a string that is exactly « {{/p}} » takes the value with its type; other references are written as text. */
-export function fillJson(value: Json, input: Json): Json {
+export function fillJson(value: Json, input: Json, named?: Named): Json {
   if (typeof value === "string") {
-    const whole = /^\{\{\s*(\/[^{}\s]*|)\s*\}\}$/.exec(value);
-    if (whole) { const v = lookup(input, whole[1]!); return v === undefined ? null : v; }
-    return value.replace(REF, (_m, p: string) => text(lookup(input, p)));
+    const whole = /^\{\{\s*((?:@[^{}/]+)?(?:\/[^{}\s]*)?)\s*\}\}$/.exec(value);
+    if (whole) { const v = lookup(input, whole[1]!, named); return v === undefined ? null : v; }
+    return value.replace(REF, (_m, p: string) => text(lookup(input, p, named)));
   }
-  if (Array.isArray(value)) return value.map((v) => fillJson(v, input));
-  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input); return out; }
+  if (Array.isArray(value)) return value.map((v) => fillJson(v, input, named));
+  if (value && typeof value === "object") { const out: Record<string, Json> = {}; for (const [k, v] of Object.entries(value)) out[k] = fillJson(v, input, named); return out; }
   return value;
 }
 
@@ -138,28 +146,60 @@ async function readCapped(res: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 const retryable = (status: number) => status === 429 || status >= 500;
+/** Only a read may be repeated freely: a write that may have reached the service is never sent a second time. */
+const repeatable = (method: HttpMethod) => method === "GET";
+/** The request provably never left this server (refused connection, unknown host, blocked address): safe to try again. */
+function neverSent(err: unknown): boolean {
+  for (let e: any = err, i = 0; e && i < 5; e = e.cause, i++) {
+    if (["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH"].includes(String(e.code ?? ""))) return true;
+  }
+  return false;
+}
+export const UNCERTAIN_WRITE = "résultat incertain : l'écriture a peut-être été faite, elle n'est pas relancée. Vérifie dans le service avant de recommencer.";
+
+export interface ResolvedRequest { op: HttpOperation; url: string; bodyText: string | undefined }
+/** The exact request this block would send for this input: address filled, body written. No network, no key. */
+export function resolveRequest(rawOp: unknown, input: Json, named?: Named): ResolvedRequest {
+  const op = parseHttpOperation(rawOp);
+  const url = fillUrl(op.url, input, named);
+  let bodyText: string | undefined;
+  if (op.body.mode === "input") bodyText = JSON.stringify(input);
+  else if (op.body.mode === "json") bodyText = JSON.stringify(fillJson(op.body.value, input, named));
+  if (bodyText !== undefined && Buffer.byteLength(bodyText) > 256_000) bad("le corps dépasse 256 Ko.");
+  return { op, url, bodyText };
+}
+/** A write changes something in the service; only GET is a read. */
+export const isWriteRequest = (r: { op: HttpOperation }) => r.op.method !== "GET";
 
 /** One HTTP block: the call, its retries, and its output. `signal` is the run's deadline. */
 export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
-  const op = parseHttpOperation(rawOp);
-  const url = fillUrl(op.url, input);
+  return sendRequest(ownerId, resolveRequest(rawOp, input), signal, fetcher);
+}
+/** Sends an already resolved request (the key is added here, only for its own host). */
+export async function sendRequest(ownerId: string, resolved: ResolvedRequest, signal?: AbortSignal, fetcher: typeof guardedFetch = guardedFetch): Promise<HttpResult> {
+  const { op, url, bodyText: body } = resolved;
   const headers = new Headers({ ...op.headers, "user-agent": "Sklubot-Workflow/1" });
   const secrets: string[] = [];
+  let sendUrl = url;
   if (op.credentialId) {
     const cred = workflowCredentials.secret(ownerId, op.credentialId);
     if (!cred) bad("la clé enregistrée a disparu ou ne peut pas être ouverte.");
     if (new URL(url).hostname.toLowerCase() !== cred!.host) bad(`la clé enregistrée sert pour ${cred!.host}, pas pour cette adresse.`);
-    headers.set(cred!.header, cred!.value);
-    secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "");
+    if (cred!.location === "query") {
+      // Clé dans l'adresse : ajoutée ici seulement, jamais écrite dans le brouillon ; masquée sous ses deux formes (brute et encodée).
+      const u = new URL(url); u.searchParams.set(cred!.header, cred!.value); sendUrl = u.toString();
+      secrets.push(cred!.value, encodeURIComponent(cred!.value), sendUrl);
+    } else {
+      headers.set(cred!.header, cred!.value);
+      secrets.push(cred!.value, cred!.value.split(" ").pop() ?? "", ...(cred!.also ?? []));
+    }
   }
-  let body: string | undefined;
-  if (op.body.mode === "input") body = JSON.stringify(input);
-  else if (op.body.mode === "json") body = JSON.stringify(fillJson(op.body.value, input));
-  if (body !== undefined) { if (Buffer.byteLength(body) > 256_000) bad("le corps dépasse 256 Ko."); headers.set("content-type", "application/json"); }
+  if (body !== undefined) headers.set("content-type", "application/json");
 
   const attempts: HttpAttempt[] = [];
   let last: { status: number; contentType: string; text: string } | null = null;
   let lastError: string | null = null;
+  let uncertain = false;
   for (let n = 0; n <= op.retries; n++) {
     if (signal?.aborted) { lastError = "le temps maximal du workflow est atteint"; break; }
     const started = Date.now();
@@ -167,12 +207,14 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
     const both = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let wait = op.retryDelayMs * 2 ** n;
     try {
-      const res = await fetcher(url, { method: op.method, headers, body, redirect: "manual", signal: both });
+      const res = await fetcher(sendUrl, { method: op.method, headers, body, redirect: "manual", signal: both });
       const textBody = await readCapped(res);
       last = { status: res.status, contentType: res.headers.get("content-type") ?? "", text: textBody };
       lastError = null;
       attempts.push({ attempt: n + 1, status: res.status, ms: Date.now() - started, error: null });
       if (!retryable(res.status)) break;
+      // 429: the service refused before doing anything. Any other 5xx on a write: it may have been applied.
+      if (!repeatable(op.method) && res.status !== 429) { uncertain = true; lastError = `le service a répondu ${res.status}, ${UNCERTAIN_WRITE}`; break; }
       const after = Number(res.headers.get("retry-after"));
       if (Number.isFinite(after) && after >= 0 && after <= 30) wait = after * 1000;
       lastError = `le service a répondu ${res.status}`;
@@ -180,6 +222,8 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
       const msg = timeout.aborted ? `pas de réponse en ${Math.round(op.timeoutMs / 1000)} s` : signal?.aborted ? "le temps maximal du workflow est atteint" : fetchProblem(err) ?? ((err as Error).message || "l'appel a échoué");
       lastError = msg;
       attempts.push({ attempt: n + 1, status: null, ms: Date.now() - started, error: msg });
+      if (signal?.aborted && !neverSent(err)) { uncertain = !repeatable(op.method); if (uncertain) lastError = `${msg}, ${UNCERTAIN_WRITE}`; break; }
+      if (!repeatable(op.method) && !neverSent(err)) { uncertain = true; lastError = `${msg}, ${UNCERTAIN_WRITE}`; attempts[attempts.length - 1]!.error = lastError; break; }
       if (signal?.aborted) break;
     }
     if (n < op.retries) await sleep(Math.min(wait, 30_000), signal).catch(() => {});
@@ -192,5 +236,6 @@ export async function runHttpBlock(ownerId: string, rawOp: unknown, input: Json,
   const ok = !!last && last.status >= 200 && last.status < 300;
   const output: Json = last ? { status: last.status, ok, contentType: last.contentType.slice(0, 120), body: parsed } : { status: null, ok: false, contentType: "", body: null };
   const failed = ok ? null : (lastError ?? (last ? `le service a répondu ${last.status}` : "l'appel a échoué"));
-  return { output, attempts, failed: failed && op.continueOnFail ? null : failed, secrets: secrets.filter((s) => s.length >= 4) };
+  // « Continue on failure » never hides an uncertain write: the run stops and says so.
+  return { output, attempts, failed: failed && op.continueOnFail && !uncertain ? null : failed, secrets: secrets.filter((s) => s.length >= 4), uncertain };
 }

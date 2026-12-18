@@ -7,22 +7,24 @@ import {
 import "@xyflow/react/dist/style.css";
 import { BotAvatar } from "./Avatar";
 import type { Bot } from "../types";
+import { intlLocale, useT, type t as T } from "../i18n";
 import type { WorkflowRuntimeStatus, WorkflowNodeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowDraft, WorkflowNodeKind, WorkflowPosition } from "../../../server/src/workflow-draft.js";
 
 /** What the last real run (« Exécuter maintenant », schedule, web address, event) did with each block. */
-export type RunMark = "ok" | "error" | "skipped";
-type StepData = { label: string; kind: WorkflowNodeKind; caption: string; detail: string; bot?: Bot; runtime?: WorkflowNodeStatus["state"]; run?: RunMark; http: boolean };
+export type RunMark = "ok" | "error" | "skipped" | "waiting" | "uncertain";
+type StepData = { label: string; kind: WorkflowNodeKind; caption: string; detail: string; bot?: Bot; runtime?: WorkflowNodeStatus["state"]; run?: RunMark; http: boolean; runText?: string; runtimeText?: string };
 type StepNode = Node<StepData, "step">;
 
 const GAP_X = 220, GAP_Y = 120;
-const STATUS: Record<WorkflowNodeStatus["state"], string> = { waiting: "En attente", running: "En cours", checking: "Vérification", accepted: "Accepté", repairing: "Correction", blocked: "Bloqué", stopped: "Arrêté", planned: "À approuver", unknown: "Inconnu" };
-const RUN: Record<RunMark, string> = { ok: "Réussi", error: "Échec", skipped: "Ignoré" };
+const STATUS = { waiting: "workflow.status.waiting", running: "workflow.status.running", checking: "workflow.canvas.checking", accepted: "workflow.canvas.accepted", repairing: "workflow.canvas.repairing", blocked: "workflow.canvas.blocked", stopped: "workflow.canvas.stopped", planned: "workflow.canvas.planned", unknown: "workflow.canvas.unknown" } as const satisfies Record<WorkflowNodeStatus["state"], string>;
+const RUN = { ok: "workflow.status.ok", error: "workflow.status.error", skipped: "workflow.status.skipped", waiting: "workflow.status.waiting", uncertain: "workflow.status.uncertain" } as const satisfies Record<RunMark, string>;
 
 function StepCard({ data, selected }: NodeProps<StepNode>) {
+  const t = useT();
   return <div className="wf-rf-node" data-kind={data.kind} data-http={data.http || undefined} data-runtime={data.runtime} data-run={data.run} data-selected={selected || undefined}
-    aria-label={`${data.caption} : ${data.label}${data.run ? " · " + RUN[data.run] : ""}${data.runtime ? " · " + STATUS[data.runtime] : ""}`}>
-    {data.kind !== "trigger" && <Handle type="target" position={Position.Left} className="wf-rf-handle" aria-label="Entrée"/>}
+    aria-label={`${data.caption} : ${data.label}${data.runText ? " · " + data.runText : ""}${data.runtimeText ? " · " + data.runtimeText : ""}`}>
+    {data.kind !== "trigger" && <Handle type="target" position={Position.Left} className="wf-rf-handle" aria-label={t("workflow.canvas.input")}/>}
     <span className="wf-rf-node-body">
       {data.bot && <span className="wf-canvas-avatar"><BotAvatar bot={data.bot} size={30} named/></span>}
       <span className="wf-rf-node-text">
@@ -30,33 +32,33 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
         <strong>{data.label}</strong>
         {data.detail && <small className="wf-rf-detail">{data.detail}</small>}
       </span>
-      {(data.run || data.runtime) && <span className="wf-rf-badge" data-state={data.run ?? data.runtime}>{data.run ? RUN[data.run] : STATUS[data.runtime!]}</span>}
+      {(data.run || data.runtime) && <span className="wf-rf-badge" data-state={data.run ?? data.runtime}>{data.run ? data.runText : data.runtimeText}</span>}
     </span>
-    <Handle type="source" position={Position.Right} className="wf-rf-handle" aria-label="Sortie"/>
+    <Handle type="source" position={Position.Right} className="wf-rf-handle" aria-label={t("workflow.canvas.output")}/>
   </div>;
 }
 const nodeTypes = { step: StepCard };
 
-function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string>, op: Record<string, unknown> | null): string {
-  if (kind === "action" && op?.kind === "http") return "Appel à un service";
-  if (kind === "action" && typeof op?.kind === "string") return "Traitement des données";
+function caption(kind: WorkflowNodeKind, labels: Record<WorkflowNodeKind, string>, op: Record<string, unknown> | null, t: typeof T): string {
+  if (kind === "action" && op?.kind === "http") return t("workflow.block.http");
+  if (kind === "action" && typeof op?.kind === "string") return t("workflow.block.data");
   return labels[kind];
 }
-function detail(node: WorkflowDraft["nodes"][number], bot: Bot | undefined): string {
+function detail(node: WorkflowDraft["nodes"][number], bot: Bot | undefined, t: typeof T): string {
   const op = node.config?.operation as Record<string, unknown> | undefined;
   if (node.kind === "action" && op?.kind === "http") {
     let host = "";
     const url = String(op.url ?? "").trim();
-    if (url.startsWith("{{")) host = "adresse prise dans les données";
-    else try { host = new URL(url.replace(/\{\{[^}]*\}\}/g, "x")).host; } catch { host = "adresse à compléter"; }
-    return `${String(op.method ?? "GET")} · ${host}${Number(op.retries ?? 2) ? ` · ${Number(op.retries ?? 2)} reprise(s)` : ""}`;
+    if (url.startsWith("{{")) host = t("workflow.canvas.urlFromData");
+    else try { host = new URL(url.replace(/\{\{[^}]*\}\}/g, "x")).host; } catch { host = t("workflow.canvas.urlMissing"); }
+    return `${String(op.method ?? "GET")} · ${host}${Number(op.retries ?? 2) ? " · " + t("workflow.canvas.retries", { n: Number(op.retries ?? 2) }) : ""}`;
   }
   if (node.kind === "action" && op?.kind) return String(op.kind);
   if (node.kind === "trigger") {
     const source = node.config?.source;
-    return source === "schedule" ? "Programmé" : source === "webhook" ? "Adresse web" : source === "event" ? "Événement" : "Manuel ou programmé";
+    return t(source === "schedule" ? "workflow.source.schedule" : source === "webhook" ? "workflow.source.webhook" : source === "event" ? "workflow.source.event" : "workflow.canvas.manualOrScheduled");
   }
-  if (node.kind === "agent") return bot ? (bot.model || "Modèle par défaut") : node.agentId ? "Indisponible" : "Non attribué";
+  if (node.kind === "agent") return bot ? (bot.model || t("workflow.canvas.defaultModel")) : node.agentId ? t("workflow.canvas.unavailable") : t("workflow.common.unassigned");
   return "";
 }
 
@@ -73,6 +75,7 @@ type Props = {
  * The draft stays the single source of truth: every change goes back to the studio, which keeps the undo history.
  */
 export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, runtime, marks, onSelect, onMove, onConnect, onRemoveEdges, onRemoveNodes }: Props) {
+  const t = useT();
   const states = useMemo(() => new Map(runtime?.nodes.map((n) => [n.nodeId, n.state]) ?? []), [runtime]);
   const verified = useMemo(() => new Set(runtime?.transfers.map((t) => t.edgeId) ?? []), [runtime]);
   const built = useMemo<StepNode[]>(() => draft.nodes.map((n, i) => {
@@ -81,20 +84,25 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
     return {
       id: n.id, type: "step", selected: n.id === selected, deletable: n.kind !== "trigger" && !disabled, draggable: !disabled,
       position: n.position ?? { x: 24 + (i % 3) * GAP_X, y: 24 + Math.floor(i / 3) * GAP_Y },
-      data: { label: n.label, kind: n.kind, caption: caption(n.kind, labels, op), detail: detail(n, bot), bot, runtime: states.get(n.id), run: marks?.[n.id], http: op?.kind === "http" },
+      data: { label: n.label, kind: n.kind, caption: caption(n.kind, labels, op, t), detail: detail(n, bot, t), bot, runtime: states.get(n.id), run: marks?.[n.id], http: op?.kind === "http",
+        runText: marks?.[n.id] ? t(RUN[marks[n.id]!]) : undefined, runtimeText: states.get(n.id) ? t(STATUS[states.get(n.id)!]) : undefined },
     };
-  }), [draft, selected, disabled, labels, agents, states, marks]);
+  }), [draft, selected, disabled, labels, agents, states, marks, t]);
   const builtEdges = useMemo<Edge[]>(() => draft.edges.map((e) => {
     const from = draft.nodes.find((n) => n.id === e.source);
     const b = from?.kind === "condition" ? from.config?.branches as Record<string, unknown> | undefined : undefined;
-    const branch = b?.yes === e.target ? "VRAI" : b?.no === e.target ? "FAUX" : undefined;
+    const cases = from?.kind === "condition" && Array.isArray(from.config?.cases) ? from.config!.cases as Record<string, unknown>[] : null;
+    const caseIdx = cases ? cases.findIndex((c) => c.target === e.target) : -1;
+    // `branch` keeps a fixed id for the CSS class (is-vrai, is-faux, is-cas, is-sinon); `label` is what the map shows.
+    const branch = b?.yes === e.target ? "vrai" : b?.no === e.target ? "faux" : caseIdx >= 0 ? "cas" : cases && from?.config?.default === e.target ? "sinon" : undefined;
+    const label = branch === "vrai" ? t("workflow.canvas.true") : branch === "faux" ? t("workflow.canvas.false") : branch === "cas" ? t("workflow.canvas.case", { n: caseIdx + 1 }) : branch === "sinon" ? t("workflow.canvas.otherwise") : undefined;
     const ran = marks ? marks[e.source] === "ok" && (marks[e.target] === "ok" || marks[e.target] === "error") : false;
     return {
-      id: e.id, source: e.source, target: e.target, label: branch, deletable: !disabled,
-      className: [verified.has(e.id) ? "is-verified" : "", ran ? "is-ran" : "", branch ? "is-" + branch.toLowerCase() : ""].filter(Boolean).join(" ") || undefined,
+      id: e.id, source: e.source, target: e.target, label, deletable: !disabled,
+      className: [verified.has(e.id) ? "is-verified" : "", ran ? "is-ran" : "", branch ? "is-" + branch : ""].filter(Boolean).join(" ") || undefined,
       markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
     };
-  }), [draft, disabled, verified, marks]);
+  }), [draft, disabled, verified, marks, t]);
   // React Flow owns the transient state (dragging, selection); the draft is re-read whenever it changes.
   const [nodes, setNodes] = useState<StepNode[]>(built);
   const [edges, setEdges] = useState<Edge[]>(builtEdges);
@@ -113,11 +121,11 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
     const target = draft.nodes.find((n) => n.id === c.target);
     return !!target && target.kind !== "trigger" && !draft.edges.some((e) => e.source === c.source && e.target === c.target);
   };
-  return <section className="wf-canvas-section" aria-label="Carte du workflow">
-    <div className="wf-panel-head"><h3>Carte des étapes</h3><button type="button" className="btn btn-small" aria-pressed={wide} onClick={() => setWide((v) => !v)}>{wide ? "Réduire (Échap)" : "Plein écran"}</button></div>
-    <p>Relie la sortie d’un bloc (point de droite) à l’entrée d’un autre (point de gauche). Sélectionne un lien ou un bloc puis appuie sur Suppr pour le retirer. Ctrl+Z annule, Ctrl+Maj+Z rétablit. Molette ou boutons pour zoomer.</p>
+  return <section className="wf-canvas-section" aria-label={t("workflow.canvas.aria")}>
+    <div className="wf-panel-head"><h3>{t("workflow.canvas.title")}</h3><button type="button" className="btn btn-small" aria-pressed={wide} onClick={() => setWide((v) => !v)}>{wide ? t("workflow.canvas.shrink") : t("workflow.canvas.fullscreen")}</button></div>
+    <p>{t("workflow.canvas.help")}</p>
     <div className="wf-rf" data-disabled={disabled || undefined} data-wide={wide || undefined}>
-      {wide && <button type="button" className="btn btn-small wf-rf-close" onClick={() => setWide(false)}>Réduire (Échap)</button>}
+      {wide && <button type="button" className="btn btn-small wf-rf-close" onClick={() => setWide(false)}>{t("workflow.canvas.shrink")}</button>}
       <ReactFlow<StepNode, Edge> key={wide ? "wide" : "inline"}
         nodes={nodes} edges={edges} nodeTypes={nodeTypes}
         onNodesChange={(changes: NodeChange<StepNode>[]) => setNodes((prev) => applyNodeChanges(changes.filter((c) => c.type !== "remove"), prev))}
@@ -133,17 +141,17 @@ export function WorkflowFlowCanvas({ draft, selected, disabled, labels, agents, 
         translateExtent={[[-400, -400], [4600, 4600]]} nodeExtent={[[0, 0], [4000, 4000]]}
         minZoom={0.3} maxZoom={1.8} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
         proOptions={{ hideAttribution: true }}
-        ariaLabelConfig={{ "node.a11yDescription.default": "Appuie sur Entrée ou Espace pour sélectionner un bloc, puis sur les flèches pour le déplacer. Suppr le retire.", "edge.a11yDescription.default": "Appuie sur Entrée ou Espace pour sélectionner ce lien. Suppr le retire." }}
+        ariaLabelConfig={{ "node.a11yDescription.default": t("workflow.canvas.nodeA11y"), "edge.a11yDescription.default": t("workflow.canvas.edgeA11y") }}
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2}/>
-        <Controls showInteractive={false} aria-label="Zoom de la carte"/>
-        <MiniMap pannable zoomable ariaLabel="Vue d’ensemble" nodeStrokeWidth={2} className="wf-rf-minimap" style={{ width: 150, height: 100 }}/>
+        <Controls showInteractive={false} aria-label={t("workflow.canvas.zoom")}/>
+        <MiniMap pannable zoomable ariaLabel={t("workflow.canvas.overview")} nodeStrokeWidth={2} className="wf-rf-minimap" style={{ width: 150, height: 100 }}/>
       </ReactFlow>
     </div>
-    {!!runtime?.transfers.length && <ul className="wf-transfer-list" aria-label="Copies vérifiées">{runtime.transfers.map((t) => {
-      const edge = draft.edges.find((e) => e.id === t.edgeId);
-      const label = (id: string | undefined) => draft.nodes.find((n) => n.id === id)?.label ?? "Étape";
-      return <li key={t.receiptId}>{label(edge?.source)} → {label(edge?.target)} : {t.files} fichier(s), {t.bytes} octets · tentative {t.attempt} · {new Date(t.verifiedAt).toLocaleTimeString()}</li>;
+    {!!runtime?.transfers.length && <ul className="wf-transfer-list" aria-label={t("workflow.canvas.transfers")}>{runtime.transfers.map((tr) => {
+      const edge = draft.edges.find((e) => e.id === tr.edgeId);
+      const label = (id: string | undefined) => draft.nodes.find((n) => n.id === id)?.label ?? t("workflow.canvas.step");
+      return <li key={tr.receiptId}>{label(edge?.source)} → {label(edge?.target)} : {t("workflow.canvas.transfer", { files: tr.files, bytes: tr.bytes })} · {t("workflow.common.attempt", { n: tr.attempt })} · {new Date(tr.verifiedAt).toLocaleTimeString(intlLocale())}</li>;
     })}</ul>}
   </section>;
 }

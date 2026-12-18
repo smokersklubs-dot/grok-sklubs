@@ -88,7 +88,7 @@
 .thinking .thinking-pill { min-width: 0; max-width: 100%; }
 .thinking .thinking-caption { white-space: normal; overflow-wrap: anywhere; }
 .thinking .thinking-meta { overflow-wrap: anywhere; }
-.thinking .thinking-queued { margin-left: 0; }
+.thinking .thinking-queued { margin-inline-start: 0; }
 .transcript-inner { container: conversation / inline-size; }
 @container conversation (max-width: 540px) {
   .thinking .thinking-pill { display: none; }
@@ -195,7 +195,7 @@
   .sidebar:not(.is-collapsed) .sidebar-top-actions { gap: 0; }
   .sidebar:not(.is-collapsed) .sidebar-top-actions .icon-btn { width: 44px; height: 44px; }
   .sidebar:not(.is-collapsed) .sidebar-brand > span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .sidebar:not(.is-collapsed) .sidebar-brand img { width: 22px; height: 22px; margin-left: 4px; }
+  .sidebar:not(.is-collapsed) .sidebar-brand img { width: 22px; height: 22px; margin-inline-start: 4px; }
   .sidebar .sidebar-top .icon-btn::after { content: none; }
   .shell .sidebar:not(.is-collapsed) { min-width: min(268px, 88vw); }
   .chat .composer-meta .composer-model:not(.is-chosen) { background: transparent; }
@@ -213,7 +213,7 @@
   .app-settings .app-settings-nav { display: flex; }
 }
 @media (max-width: 560px) {
-  .chat .jump { left: auto; right: 12px; transform: none; }
+  .chat .jump { inset-inline-start: auto; inset-inline-end: 12px; transform: none; }
   .chat .page-preview-actions { padding: 6px; gap: 4px; }
 }
 /* Pixel Close V1 (mockups-claude-design/07-conversations.png): the agent's real state beside its name in the header. */

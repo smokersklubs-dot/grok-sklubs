@@ -3,25 +3,35 @@
  * never the image bytes) and PROPOSE changes. A proposal is never applied by the bot: the owner reviews the diff and
  * the preview in the Design Studio and accepts or rejects it (design-routes.ts). The owner's designs only — the bot's
  * owner is the account the tools run for (ctx.user).
+ * Offered to every bot by builtinTools() (agent/tools.ts), in the « pages » family the owner can switch off. Each call
+ * first checks that the bot still exists, belongs to ctx.user and is the same generation, so a bot never reaches the
+ * designs of another account.
  */
 import { checkOps, diffOps } from "./design-ops.js";
 import { designs, proposals } from "./design-store.js";
 import { describeDoc, DesignDocError } from "./design-doc.js";
+import { bots } from "./store.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./agent/tools.js";
+
+/** The bot of this call is still its owner's, unchanged: otherwise no design is reachable. */
+const owned = (c: ToolContext) => { const b = bots.byId(c.bot.id); return !c.signal?.aborted && c.bot.userId === c.user.id && !!b && b.userId === c.user.id && b.generation === c.bot.generation; };
+const UNAVAILABLE: ToolOutput = { content: "Design unavailable.", isError: true };
 
 export const designTools: BuiltinTool[] = [
   {
     spec: { name: "design_list", description: "List the owner's designs in the Design Studio (id, title, studio, version).", inputSchema: { type: "object", properties: {} } },
-    activity: "reading", label: "Reading the designs", parallel: true,
+    activity: "reading", label: "Reading the designs", group: "pages", parallel: true,
     async run(_a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
+      if (!owned(c)) return UNAVAILABLE;
       const list = designs.list(c.user.id).slice(0, 50);
       return { content: list.length ? list.map((d) => `${d.id} — “${d.title}” (${d.studio}, v${d.version})`).join("\n") : "The owner has no design yet." };
     },
   },
   {
     spec: { name: "design_read", description: "Read one of the owner's designs: its size, pages and every element (id, type, position, size, colours, text).", inputSchema: { type: "object", properties: { id: { type: "string", description: "The design id from design_list" } }, required: ["id"] } },
-    activity: "reading", label: "Reading a design", parallel: true,
+    activity: "reading", label: "Reading a design", group: "pages", parallel: true,
     async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
+      if (!owned(c)) return UNAVAILABLE;
       const d = designs.get(c.user.id, String(a.id ?? ""));
       if (!d) return { content: "No such design.", isError: true };
       return { content: `“${d.title}” (${d.studio}), version ${d.version}, ${d.doc.width}×${d.doc.height} px, design system ${d.systemId || "none"}.\n${describeDoc(d.doc)}` };
@@ -38,8 +48,9 @@ export const designTools: BuiltinTool[] = [
         ops: { type: "array", items: { type: "object" }, description: "The operations, in order (at most 80)" },
       }, required: ["id", "summary", "ops"] },
     },
-    activity: "saving", label: "Proposing a design change",
+    activity: "saving", label: "Proposing a design change", group: "pages",
     async run(a: Record<string, any>, c: ToolContext): Promise<ToolOutput> {
+      if (!owned(c)) return UNAVAILABLE;
       const d = designs.get(c.user.id, String(a.id ?? ""));
       if (!d) return { content: "No such design.", isError: true };
       const pageId = String(a.page_id ?? d.doc.pages[0].id);

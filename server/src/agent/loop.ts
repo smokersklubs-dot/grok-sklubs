@@ -59,6 +59,7 @@ import { q, db } from "../db.js";
 import { persistLinkedQueue } from "./mission-queue-link.js";
 import { missionTaskWakeAllowed } from "./mission-supervisor-tools.js";
 import { beginWorkflowReceipt,finishWorkflowReceipt } from "../workflow-result-runtime.js";
+import { nativeTextResult } from "../connector-structured-result.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
@@ -73,8 +74,9 @@ import { blockingCap, capCard, caps as usageCaps, clearTurn, cm, markTurn, noteA
 import type { CapStateView } from "../shared.js";
 import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
-import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; // usage caps: moved out of this file; recall by meaning (option)
+import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; import { TELEPHONY_TOOLS, telephonyOffered } from "../telephony/tools.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
+import { confirmProbe } from "./quotaprobe.js";
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
@@ -446,7 +448,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     // Phones only (protocol 1.2): no commands, shared files or windows to offer.
     .filter((t) => !PHONE_LESS.has(t.spec.name) || !onlyPhones(user.id))
     // Its own mailbox (wave 6): only for a bot with an email address that is on.
-    .filter((t) => !t.spec.name.startsWith("bot_email_") || botEmail.has(bot.id))
+    .filter((t) => !t.spec.name.startsWith("bot_email_") || botEmail.has(bot.id)).filter((t) => !TELEPHONY_TOOLS.has(t.spec.name) || telephonyOffered(bot.id, t.spec.name)) // telephony: a bot with that channel (telephony/tools.ts)
     // Proposing a local tool server: only where bots have a Linux computer to run it on.
     .filter((t) => t.spec.name !== "local_tool_server_add" || localTools.available())
     // « Bot recruteur »: only the main bot proposes a new teammate (agent/recruit.ts).
@@ -684,7 +686,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // "Switch AI" under the first-reply notice: the first backup model, when there is one and money left for it.
         watchNextModel(botId, () => (overBudget(user.id) ? undefined : modelChain(bot).slice(1)[0]));
         // The subscription is at its usage limit (sublimit.ts): the turn goes straight to the backup model.
-        const limitedNow = subLimitFor(bot);
+        const limitedNow = subLimitFor(bot, runningJob.get(botId));
         try {
           outcome = limitedNow ? { failure: "", steps: [], limited: limitedNow } : await runEngineTurn(turn, prompt, trigger.kind === "user" ? trigger.attachments ?? [] : []);
         } catch (err) {
@@ -692,6 +694,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
           if (controller.signal.aborted || (err as Error)?.name === "ComputersBusyError") throw err;
           thrown = err;
         } finally { if (timer) clearTimeout(timer); }
+        if (outcome && !outcome.failure && !outcome.limited && !outcome.switched && !controller.signal.aborted)
+          confirmProbe(bot.userId, engineOf(bot.model), botId, runningJob.get(botId));
         turn.toolsRun = Math.max(turn.toolsRun ?? 0, outcome?.steps.length ?? 0);
         const failure = thrown ? clip(String((thrown as Error)?.message ?? thrown), 300) : outcome?.failure ?? "";
         // The user moved this message to the next model before the tool said anything (watch.ts "Switch AI").
@@ -1393,7 +1397,9 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   if (remote?.native) {
     activity(turn, "connector", remote.connectorName);
     const r = await runNativeTool(remote.native.accountId, remote.remoteName, call.input, { botId: turn.bot.id, thread: turn.thread });
-    return { content: r.text, summary: r.summary };
+    // A read also carries its text as a bounded value, for typed consumers such as pinned workflow reads.
+    const structured = remote.native.risk === "read" ? nativeTextResult(r.text, r.summary) : undefined;
+    return { content: r.text, summary: r.summary, ...(structured ? { structured } : {}) };
   }
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName);

@@ -11,6 +11,7 @@ import { missionForCreate, missionTwinResult } from "../routine-mission-create.j
 import { setDelivery } from "../routinedelivery.js";
 import { belowFloor, floorRefusalForBot, ROUTINE_FLOOR_MIN } from "../routinefloor.js";
 import { describeRoutine, routines, type RoutineInput } from "../routines.js";
+import { stripeFromTool } from "../stripetrigger.js";
 import { schedule, unschedule, fireRoutine } from "../scheduler.js";
 import { bots, rows, settings } from "../store.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
@@ -36,13 +37,14 @@ function checkSchedule(scheduleExpr: string, tz: string, floor = true): string |
 
 export const routineTools: BuiltinTool[] = [
   tool("routine_create",
-    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event. For sustained work requested by the owner, use cron with mission_mode=continuous (until stopped) or monitor (ends_at is required). This is an actual persistent schedule, not an endless running model call.",
+    "Create a routine: an instruction you will carry out later without being asked. Kinds — 'cron' repeats on a schedule (use it for 'every N minutes' too), 'once' runs a single time, 'webhook' runs whenever an outside system calls its web address, 'stripe' runs on a Stripe event (stripe_event: payment succeeded, subscription_canceled, invoice_failed; min_amount and currency for 'only above X', e.g. 'if a customer pays more than 1,000 €' → payment, 1000, eur), 'watch' runs only when a web page, a file or a folder changes (checking costs nothing while nothing changes). With a built-in app account: 'email' runs once per new email matching `query`, 'slack' once per new Slack message in `channel` (or '@dm' for direct messages; mentions_only for mentions of the app), 'calendar' a few minutes (`lead_minutes`) before each event. For sustained work requested by the owner, use cron with mission_mode=continuous (until stopped) or monitor (ends_at is required). This is an actual persistent schedule, not an endless running model call.",
     obj({
       name: str("Short name"), prompt: str("What to do on each run, written as a complete instruction to yourself, in the user's language"),
       mission_mode: { type:"string", enum:["monitor","continuous"], description:"Optional owner-authorized durable mission using cron. Monitor reads and prepares only; continuous keeps working until stopped." },
       ends_at: str("For monitor: explicit end timestamp with offset, e.g. 2030-01-31T09:00:00+01:00; do not set for continuous"),
       run_now: {type:"boolean",description:"For a managed mission only: queue the first cycle immediately when the owner requested an immediate start; otherwise wait for the schedule."},
-      kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar"] },
+      kind: { type: "string", enum: ["cron", "once", "webhook", "watch", "email", "slack", "calendar", "stripe"] },
+      stripe_event: { type: "string", enum: ["payment", "subscription_canceled", "invoice_failed"] }, min_amount: { type: "number", description: "For stripe: smallest amount that wakes you, in currency units (1000 = 1,000 €)" }, currency: str("For stripe: three-letter currency of min_amount, default eur"),
       account: str("For email, slack and calendar: the account's exact name, e.g. \"Gmail — perso\""),
       query: str("For email: which emails (Gmail search syntax; for Outlook words, from: and subject:). Empty: every new email in the inbox"),
       channel: str("For slack: #channel or channel id, or @dm"),
@@ -62,10 +64,11 @@ export const routineTools: BuiltinTool[] = [
     run: async (a, c) => {
       // A routine cannot create routines (spec 07 A7): only work the user started can set one up.
       if (c.origin === "routine") return { content: "A routine cannot create other routines. Tell the user what you would set up, and let them ask for it.", isError: true };
-      const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar";
+      const kind = a.kind as "cron" | "once" | "webhook" | "watch" | "email" | "slack" | "calendar" | "stripe";
       const checked = missionForCreate(a, c, kind);
       if ("error" in checked) return { content: checked.error, isError: true };
       const mission = checked.mission;
+      if (kind === "stripe") return stripeFromTool(a, c.bot.id); // « Paiement Stripe » (stripetrigger.ts): a signed webhook with its preset (a mission is cron only, refused above)
       if (kind === "email" || kind === "slack" || kind === "calendar") {
         const all = nativeAccounts.list(c.user.id);
         const acc = all.find((x) => x.name.toLowerCase() === String(a.account ?? "").trim().toLowerCase());

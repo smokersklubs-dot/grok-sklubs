@@ -52,6 +52,25 @@ export function installArtifactData(db: DatabaseSync) {
       DELETE FROM artifact_values WHERE page=OLD.page AND principal=OLD.member AND scope='personal';
       DELETE FROM artifact_comments WHERE page=OLD.page AND author=OLD.member;
     END;
+    -- ART-10: structured records, one row per entry of a named collection (clients, quotes, invoices…), for apps
+    -- that outgrow one 64 KiB value. Same scopes and owners as artifact_values; same cascades.
+    CREATE TABLE IF NOT EXISTS artifact_records (
+      page TEXT NOT NULL REFERENCES pages(token) ON UPDATE CASCADE ON DELETE CASCADE,
+      principal TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scope TEXT NOT NULL CHECK(scope IN ('personal','shared')),
+      collection TEXT NOT NULL CHECK(length(collection) BETWEEN 1 AND 64),
+      id TEXT NOT NULL CHECK(length(id) BETWEEN 1 AND 64),
+      revision INTEGER NOT NULL CHECK(revision>0),
+      payload TEXT NOT NULL CHECK(length(CAST(payload AS BLOB)) <= 65536),
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      PRIMARY KEY(page,principal,scope,collection,id)
+    );
+    CREATE INDEX IF NOT EXISTS artifact_records_account ON artifact_records(principal);
+    CREATE INDEX IF NOT EXISTS artifact_records_recent ON artifact_records(page,principal,scope,collection,updated_at);
+    CREATE TRIGGER IF NOT EXISTS artifact_departed_records AFTER DELETE ON artifact_grants
+    BEGIN
+      DELETE FROM artifact_records WHERE page=OLD.page AND principal=OLD.member AND scope='personal';
+    END;
     CREATE TRIGGER IF NOT EXISTS artifact_role_changed AFTER UPDATE OF role ON artifact_grants
     BEGIN
       DELETE FROM artifact_proposals WHERE page=OLD.page AND author=OLD.member;
@@ -105,4 +124,116 @@ export function writeValue(db: DatabaseSync, page: string, principal: string, sc
     : db.prepare("UPDATE artifact_values SET payload=?,revision=revision+1 WHERE page=? AND principal=? AND scope=? AND revision=?")
       .run(payload, page, principal, scope, revision);
   return result.changes ? "ok" : "conflict";
+}
+
+// ───────────── ART-10: structured records ─────────────
+/** Per account, all apps together (records only; the single values keep their own 8 MiB). */
+export const RECORDS_BYTES = 64 * 1024 * 1024;
+/** Per app, scope and person: enough for a CRM or a quote book, bounded for one SQLite file. */
+export const RECORDS_PER_APP = 50_000;
+export const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+export const RECORD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,40}$/;
+
+export type RecordRow = { id: string; revision: number; value: unknown; createdAt: number; updatedAt: number };
+type Key = { page: string; principal: string; scope: Scope; collection: string };
+const row = (r: Record<string, unknown>): RecordRow => ({
+  id: String(r.id), revision: Number(r.revision), value: JSON.parse(String(r.payload)),
+  createdAt: Number(r.created_at), updatedAt: Number(r.updated_at),
+});
+
+/** Search (text anywhere in the entry), equality filters on top-level fields, sort, page. */
+export function listRecords(db: DatabaseSync, k: Key, o: { q?: string; where?: Record<string, string | number | boolean>; order?: "updated" | "created"; desc?: boolean; limit?: number; offset?: number } = {}) {
+  const parts = ["page=?", "principal=?", "scope=?", "collection=?"];
+  const args: (string | number)[] = [k.page, k.principal, k.scope, k.collection];
+  if (o.q && o.q.trim()) { parts.push("instr(lower(payload), lower(?)) > 0"); args.push(o.q.trim().slice(0, 200)); }
+  for (const [field, v] of Object.entries(o.where ?? {}).slice(0, 8)) {
+    if (!FIELD.test(field)) continue;
+    parts.push(`json_extract(payload, '$.${field}') = ?`);
+    args.push(typeof v === "boolean" ? (v ? 1 : 0) : v);
+  }
+  const where = parts.join(" AND ");
+  const limit = Math.max(1, Math.min(500, Math.trunc(o.limit ?? 100) || 100));
+  const offset = Math.max(0, Math.trunc(o.offset ?? 0) || 0);
+  const order = `${o.order === "created" ? "created_at" : "updated_at"} ${o.desc === false ? "ASC" : "DESC"}, id ASC`;
+  const total = Number(db.prepare(`SELECT count(*) AS n FROM artifact_records WHERE ${where}`).get(...args)?.n ?? 0);
+  const records = db.prepare(`SELECT id,revision,payload,created_at,updated_at FROM artifact_records WHERE ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
+    .all(...args, limit, offset).map(r => row(r as Record<string, unknown>));
+  return { records, total, hasMore: offset + records.length < total };
+}
+
+export function getRecord(db: DatabaseSync, k: Key, id: string): RecordRow | null {
+  const r = db.prepare("SELECT id,revision,payload,created_at,updated_at FROM artifact_records WHERE page=? AND principal=? AND scope=? AND collection=? AND id=?")
+    .get(k.page, k.principal, k.scope, k.collection, id);
+  return r ? row(r as Record<string, unknown>) : null;
+}
+
+/** The collections of an app and their sizes. */
+export function collections(db: DatabaseSync, page: string, principal: string, scope: Scope) {
+  return db.prepare("SELECT collection AS name, count(*) AS count FROM artifact_records WHERE page=? AND principal=? AND scope=? GROUP BY collection ORDER BY collection")
+    .all(page, principal, scope).map(r => ({ name: String(r.name), count: Number(r.count) }));
+}
+
+/** Creates (revision 0) or replaces one entry, only at the revision the caller read. Call inside a transaction. */
+export function putRecord(db: DatabaseSync, k: Key, id: string, revision: number, payload: string, now = Date.now()):
+  { status: "ok"; revision: number } | { status: "conflict" | "quota" | "missing" } {
+  const bytes = Buffer.byteLength(payload);
+  if (bytes > DATA_BYTES) return { status: "quota" };
+  const old = db.prepare("SELECT revision, length(CAST(payload AS BLOB)) AS b FROM artifact_records WHERE page=? AND principal=? AND scope=? AND collection=? AND id=?")
+    .get(k.page, k.principal, k.scope, k.collection, id);
+  if (revision === 0 ? !!old : !old) return { status: old ? "conflict" : "missing" };
+  if (old && Number(old.revision) !== revision) return { status: "conflict" };
+  const used = Number(db.prepare("SELECT COALESCE(SUM(length(CAST(payload AS BLOB))),0) AS n FROM artifact_records WHERE principal=?").get(k.principal)?.n ?? 0);
+  if (used - Number(old?.b ?? 0) + bytes > RECORDS_BYTES) return { status: "quota" };
+  if (!old) {
+    const count = Number(db.prepare("SELECT count(*) AS n FROM artifact_records WHERE page=? AND principal=? AND scope=?").get(k.page, k.principal, k.scope)?.n ?? 0);
+    if (count >= RECORDS_PER_APP) return { status: "quota" };
+    db.prepare("INSERT INTO artifact_records(page,principal,scope,collection,id,revision,payload,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?)")
+      .run(k.page, k.principal, k.scope, k.collection, id, payload, now, now);
+    return { status: "ok", revision: 1 };
+  }
+  db.prepare("UPDATE artifact_records SET payload=?,revision=revision+1,updated_at=? WHERE page=? AND principal=? AND scope=? AND collection=? AND id=? AND revision=?")
+    .run(payload, now, k.page, k.principal, k.scope, k.collection, id, revision);
+  return { status: "ok", revision: revision + 1 };
+}
+
+/** Deletes one entry, only at the revision the caller read. */
+export function deleteRecord(db: DatabaseSync, k: Key, id: string, revision: number): "ok" | "conflict" | "missing" {
+  const r = db.prepare("DELETE FROM artifact_records WHERE page=? AND principal=? AND scope=? AND collection=? AND id=? AND revision=?")
+    .run(k.page, k.principal, k.scope, k.collection, id, revision);
+  if (r.changes) return "ok";
+  return getRecord(db, k, id) ? "conflict" : "missing";
+}
+
+/** Every entry of an app's scope, for a JSON backup (export) — the person's own data only. */
+export function exportRecords(db: DatabaseSync, page: string, principal: string, scope: Scope) {
+  const out: Record<string, { id: string; revision: number; value: unknown; createdAt: number; updatedAt: number }[]> = {};
+  for (const r of db.prepare("SELECT collection,id,revision,payload,created_at,updated_at FROM artifact_records WHERE page=? AND principal=? AND scope=? ORDER BY collection,created_at,id").iterate(page, principal, scope)) {
+    const x = r as Record<string, unknown>;
+    (out[String(x.collection)] ??= []).push(row(x));
+  }
+  return out;
+}
+
+/**
+ * ART-11: after an update of an app's code, the collections that hold saved entries (anyone's, any scope) but that the
+ * new code no longer names as a string ('quotes', "quotes" or `quotes`). Saved data outlives the code, so such a
+ * collection is most likely renamed or dropped by mistake: the app would look empty although nothing is lost.
+ */
+export function orphanedCollections(db: DatabaseSync, page: string, texts: string[]): { name: string; count: number }[] {
+  let rows: { name: string; count: number }[];
+  try {
+    rows = db.prepare("SELECT collection AS name, count(*) AS count FROM artifact_records WHERE page=? GROUP BY collection ORDER BY collection")
+      .all(page).map(r => ({ name: String(r.name), count: Number(r.count) }));
+  } catch { return []; } // no records table yet: nothing saved, nothing to check
+  const named = (name: string) => texts.some(t => t.includes(`'${name}'`) || t.includes(`"${name}"`) || t.includes("`" + name + "`"));
+  return rows.filter(r => !named(r.name));
+}
+
+/** The sentence added to an update's result when orphanedCollections finds some (empty otherwise). */
+export function savedDataNote(db: DatabaseSync, page: string, texts: string[]): string {
+  const orphans = orphanedCollections(db, page, texts);
+  if (!orphans.length) return "";
+  const one = orphans.length === 1;
+  return ` Saved data check: ${orphans.map((o) => `"${o.name}" (${o.count} saved ${o.count === 1 ? "entry" : "entries"})`).join(", ")} still ${one ? "holds" : "hold"} data, but the new code no longer names ${one ? "it" : "them"}. Nothing was deleted; if you renamed a collection, read the old one too (or move its entries after a user action), otherwise the app will look empty.`;
 }

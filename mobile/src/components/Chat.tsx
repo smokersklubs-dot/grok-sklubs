@@ -16,7 +16,7 @@ import { listenAvailable, listenKey, listenReply, stopListening, useListen } fro
 import { ArtifactLauncher } from "./ArtifactSheet";
 import { validToken } from "../lib/artifacts";
 import { Markdown } from "./Markdown";
-import { canReport, ReportButton } from "./ReportSheet";
+import { BlockButton, canReport, ReportButton } from "./ReportSheet";
 import { LinkPreview, QuoteButton, quoteMessage } from "./ChatPlus";
 import { tap } from "./ui";
 
@@ -80,6 +80,7 @@ export const MessageBubble = memo(function MessageBubble({ bot, row, body, mine,
   const artifact = !mine && !bot.access && !body.deleted && !body.streaming && body.role === "assistant"
     && body.page?.open && validToken(body.page.token) ? body.page : null;
   const quotable = !mine && canQuote && body.role === "assistant";
+  const viewer = useStore((s) => s.user?.id);
   return (
     <View style={[styles.msgWrap, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }, first && { marginTop: 10 }]}>
       {sender ? <Text style={[styles.sender, { color: c.text3 }]}>{sender}</Text> : null}
@@ -103,11 +104,12 @@ export const MessageBubble = memo(function MessageBubble({ bot, row, body, mine,
           {body.attachments.map((a) => <AttachmentView key={a.path} botId={bot.id} file={a} mine={mine} />)}
         </View>
       ) : null}
-      {!mine && (quotable || canReport(bot, body) || (!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable)) ? (
+      {!mine && (quotable || canReport(bot, body, viewer) || (!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable)) ? (
         <View style={styles.replyActions}>
           {quotable ? <QuoteButton botId={bot.id} text={body.text} /> : null}
           {!body.streaming && body.role === "assistant" && body.text.trim() && listenAvailable ? <ListenButton bot={bot} row={row} body={body} /> : null}
-          {canReport(bot, body) ? <ReportButton row={row} /> : null}
+          {canReport(bot, body, viewer) ? <ReportButton row={row} /> : null}
+          <BlockButton body={body} />
         </View>
       ) : null}
       {body.sources?.length ? (

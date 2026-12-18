@@ -146,7 +146,6 @@ const groups: readonly Group[] = [
     ["resend","Resend","https://resend.com/"],
     ["mailgun","Mailgun","https://www.mailgun.com/"],
     ["aws-ses","Amazon SES","https://aws.amazon.com/ses/"],
-    ["postiz","Postiz","https://postiz.com/"],
     ["ayrshare","Ayrshare","https://www.ayrshare.com/"],
     ["metricool","Metricool","https://metricool.com/"],
     ["apollo","Apollo","https://www.apollo.io/"],
@@ -155,7 +154,6 @@ const groups: readonly Group[] = [
     ["klaviyo","Klaviyo","https://www.klaviyo.com/"],
     ["hubspot","HubSpot","https://www.hubspot.com/"],
     ["windsor","Windsor.ai","https://windsor.ai/"],
-    ["n8n","n8n","https://n8n.io/"],
     ["make","Make","https://www.make.com/"],
   ]},
   { category: "documents", route: "embedded-review", leads: [

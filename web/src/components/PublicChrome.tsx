@@ -5,6 +5,7 @@
  * IntersectionObserver) everything is shown at once and nothing follows the pointer.
  */
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { BRAND } from "../brand";
 import { LOCALES, useLocale, useT, type Locale } from "../i18n";
 import { Icon } from "./Icon";
 import "../styles/public.css";
@@ -90,7 +91,7 @@ export function PublicNav({ links, onLocale, signIn, cta, drawerActions }: NavPr
   return (
     <header className={`pub-nav ${scrolled ? "is-scrolled" : ""} ${menu ? "is-open" : ""}`}>
       <div className="pub-nav-in">
-        <a className="pub-brand" href="/" aria-label="Sklubot"><BrandMark size={28} /><span>Sklubot</span></a>
+        <a className="pub-brand" href="/" aria-label={BRAND}><BrandMark size={28} /><span>{BRAND}</span></a>
         {links && <nav className="pub-nav-links" aria-label={t("lp.menu")}>{links}</nav>}
         <div className="pub-nav-end">
           <label className="pub-lang">
@@ -131,13 +132,13 @@ export function PublicFoot({ links, note }: { links: ReactNode; note?: ReactNode
       <div className="pub-foot-in">
         <div className="pub-foot-top">
           <div className="pub-foot-brand">
-            <span className="pub-brand"><BrandMark size={26} /><span>Sklubot</span></span>
+            <span className="pub-brand"><BrandMark size={26} /><span>{BRAND}</span></span>
             <p>{t("lp.foot.tag")}</p>
             {note}
           </div>
           <nav className="pub-foot-links" aria-label={t("lp.links")}>{links}</nav>
         </div>
-        <p className="pub-foot-word" aria-hidden="true">Sklubot</p>
+        <p className="pub-foot-word" aria-hidden="true">{BRAND}</p>
       </div>
     </footer>
   );

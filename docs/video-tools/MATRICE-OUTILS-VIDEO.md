@@ -98,9 +98,9 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Musique de film générée (`f02.score`) | existant à raccorder | P1 | — | `studioscore.ts` | `StudioScore.tsx` | `studio-series.test.ts` | à faire : bot, modèle-réel. calcul : service ou GPU externe |
 | Extraire le son d'une vidéo en piste (`f02.audio-extract`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `studioTimelineEdit.ts`, `studioclips.ts` | `StudioEditor.tsx` | `studio-motion.test.ts` | Piste sonore sur le même passage et à la même vitesse (calque image conservé). Bouton « Extraire le son » dans la barre mobile ; le bot utilise add_clip avec le chemin de la vidéo. |
 | Enregistrement voix off au micro (`f02.voice-record`) | existant qualifié | P0 | `video_studio_edit:add_clip` | `StudioEditor.tsx` | `StudioEditor.tsx` | `studio-voice-srt.test.mjs` | Bouton « Voix off » de la barre mobile (MediaRecorder, dépôt, nouvelle piste au point de lecture). Test navigateur avec micro factice de Chromium (ton de test, pas une voix) ; refus du micro testé. Pas essayé sur un vrai micro de téléphone. |
-| Balance gauche/droite (`f02.pan`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
-| Égaliseur (`f02.eq`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
-| Compresseur / limiteur (`f02.compressor-limiter`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
+| Balance gauche/droite (`f02.pan`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
+| Égaliseur (`f02.eq`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
+| Compresseur / limiteur (`f02.compressor-limiter`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
 | Suppression des échos (`f02.echo-removal`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Isolation de la voix (séparation neuronale) (`f02.voice-isolation`) | matériel incompatible | P2 | — | — | — | — | calcul : GPU ou modèle externe. Hors adaptation actuelle (docs/STUDIO-VIDEO.md). |
 
@@ -208,8 +208,8 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Ralenti, accélération, vitesse personnalisée (×0,25 à ×4) (`f10.speed`) | existant qualifié | P0 | `video_studio_edit:update` | `studioclips.ts`, `studioSpeed.ts` | `StudioClipTools.tsx` | `studio-features.test.ts` | — |
 | Conservation de la tonalité (`f10.pitch-keep`) | existant qualifié | P1 | `video_studio_edit:update` | `studioSpeed.ts` | — | `studio-features.test.ts` | — |
-| Courbes de vitesse (`f10.speed-curve`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
-| Speed ramping (`f10.speed-ramp`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
+| Courbes de vitesse (`f10.speed-curve`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
+| Speed ramping (`f10.speed-ramp`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
 | Remappage temporel (`f10.time-remap`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 | Interpolation d'images (`f10.frame-interp`) | manquant | P2 | — | — | — | — | Aucune implémentation trouvée dans le studio. |
 
@@ -241,7 +241,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Outil | État | Priorité | Commande bot | Moteur | Interface | Tests | Lacunes / remarque |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Formats 9:16, 16:9, 1:1 et plateformes (TikTok, Reels, Shorts, YouTube, carré) (`f14.platforms`) | existant qualifié | P0 | `video_studio_edit:platform` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-reframe.test.ts`, `studio-features.test.ts`, `studio-motion.test.ts` | — |
-| 4:5, 21:9 et dimensions libres (`f14.custom-size`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
+| 4:5, 21:9 et dimensions libres (`f14.custom-size`) | manquant | P1 | — | — | — | — | Aucune implémentation trouvée dans le studio. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
 
 ## 15. Arrière-plan
 
@@ -363,7 +363,7 @@ Fichier généré par `node scripts/video-tools-master.mjs` à partir de [VIDEO-
 | Export MP4 H.264/AAC, file persistante (`f29.mp4-export`) | existant qualifié | P0 | `video_studio_render`, `video_studio_render_status` | `studiomp4.ts`, `studioqueue.ts` | `StudioMp4.tsx` | `studio-jobs.test.ts`, `studio-pipeline-e2e.test.ts` | Export réel rejoué le 13 déc. 2026 (FFmpeg et Chromium réels, TikTok et YouTube, 30 i/s). Pas de vérification sur appareil. |
 | Préréglages plateforme (taille, 30 i/s, −14 LUFS) (`f29.platform-presets`) | existant qualifié | P0 | `video_studio_catalog`, `video_studio_edit:platform` | `studioplatforms.ts` | `StudioExportPreset.tsx` | `studio-pipeline-e2e.test.ts`, `studio-motion.test.ts` | — |
 | Export multi-formats (`f29.multi-export`) | existant à raccorder | P0 | — | `studiomultiexport.ts` | `StudioMultiExport.tsx` | `studio-jobs.test.ts` | à faire : export-réel, bot |
-| Résolution, FPS, débit, codec libres (`f29.custom-encode`) | manquant | P1 | — | — | — | — | Réglages fixes par plateforme. Affiché « Indisponible » avec sa raison dans l'éditeur et listé par video_studio_catalog (studiounavailable.ts). |
+| Résolution, FPS, débit, codec libres (`f29.custom-encode`) | manquant | P1 | — | — | — | — | Réglages fixes par plateforme. Aucun contrôle dans l’éditeur ; listé par video_studio_catalog (studiounavailable.ts). |
 
 ## 30. Réseaux sociaux
 

@@ -9,6 +9,7 @@ import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
+import { deviceStore, forgetAll } from "./lib/artifactOffline";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
@@ -17,16 +18,17 @@ export { applyTheme, forceDarkTheme } from "./lib/theme";
 export type ModalState =
   | null
   | { kind: "videoStudio" }
+  | { kind: "designStudio" }
   | { kind: "createBot" }
   | { kind: "createRoom" }
   | { kind: "search"; mode?: "chat" }
   | { kind: "duplicate"; botId: string }
-  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" }
+  | { kind: "templates"; tab?: "gallery" | "file" | "url"; open?: string } | { kind: "catalogue"; tab?: "bots" | "skills" | "community" }
   | { kind: "exportTemplate"; sectionId?: string; botIds?: string[] }
   | { kind: "teamMdImport" } | { kind: "teamMdShare"; sectionId?: string; botIds?: string[] }
   | { kind: "connectors"; catalogId?: string; prefill?: { name: string; botId: string; seq: number } };
 export type BotSettingsTab = "general" | "skills" | "memories" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
-export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "email" | "account" | "subscription" | "admin" | "doctor";
+export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "telephony" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
 export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
@@ -449,6 +451,8 @@ export const useStore = create<Store>((set, get) => ({
   async logout() {
     if (!mayLeaveAllArtifacts(() => void get().logout())) return;
     set({artifact:null,artifactTabs:[]});
+    // ART-13 offline: the copies and queued changes of the creations stay on this device only while signed in.
+    { const store = deviceStore(); if (store) forgetAll(store); }
     try {
       await api("POST", "/auth/logout");
     } finally {
@@ -943,7 +947,8 @@ export const useStore = create<Store>((set, get) => ({
   },
   setView(view) {
     if (get().view === "chat" && view !== "chat" && !mayLeaveAllArtifacts(() => get().setView(view))) return;
-    set({ view, mobileNav: false });
+    // The video studio is a window over a page, not a page: changing page closes it (audit 16/12: it stayed over Social Studio).
+    set({ view, mobileNav: false, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
     const s = get();
     if (view === "tasks") void s.loadTasks();
     else if (s.selectedId && s.bots[s.selectedId]?.unread) void s.markRead(s.selectedId);
@@ -970,7 +975,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ botSettings: null });
   },
   openAppSettings(section = "general") {
-    set({ appSettings: section });
+    set({ appSettings: section, ...(get().modal?.kind === "videoStudio" ? { modal: null } : {}) });
   },
   closeAppSettings() {
     set({ appSettings: null });

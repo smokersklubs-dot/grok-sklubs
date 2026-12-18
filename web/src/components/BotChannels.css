@@ -45,3 +45,6 @@
 .channels-note svg { flex: none; margin-top: 2px; }
 /* WhatsApp pairing QR (BotChannels.tsx): crisp modules at a scannable size. */
 .whatsapp-qr { width: 220px; height: 220px; max-width: 100%; border-radius: var(--r-md); background: #fff; padding: 6px; }
+/* Telephony (TelephonyChannels.tsx): what the bot's number is used for. */
+.channels-uses { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
+.channels-uses legend { width: 100%; padding: 0; margin-bottom: 4px; }

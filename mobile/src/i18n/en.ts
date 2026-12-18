@@ -2,6 +2,19 @@ import type { Key } from "./fr";
 
 /** English texts (same keys as fr.ts; the type checks it). Wording follows web/src/i18n/en.ts where it applies. */
 export const en: Record<Key, string> = {
+  // Boutiques : conformité (bloquer, suppression du compte ; docs/STORES.md)
+  "account.deleteEmail": "Your e-mail address, to confirm",
+  "block.section": "People",
+  "block.list": "Blocked people",
+  "block.listHint": "Their messages in shared chats are no longer shown to you. They are not told.",
+  "block.none": "You have not blocked anyone.",
+  "block.action": "Block",
+  "block.actionFor": "Block {name}",
+  "block.confirmTitle": "Block {name}?",
+  "block.confirmBody": "You will no longer see their messages in shared chats. You can unblock them in Settings → Blocked people.",
+  "block.unblock": "Unblock",
+  "block.unblockFor": "Unblock {name}",
+  "block.someone": "Someone",
   "artifact.personal": "My data",
   "artifact.shared": "Shared data",
   "artifact.json": "JSON data · 64 KiB · no secrets",

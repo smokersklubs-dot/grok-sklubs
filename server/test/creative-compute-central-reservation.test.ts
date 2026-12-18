@@ -19,7 +19,7 @@ async function fixture(t:TestContext,reply:(raw:Record<string,unknown>)=>unknown
  queue.enqueue({tenantId:"alice",projectId:"one"},{key:"one",operation:"blender-render",engine:"blender-cpu",inputDigest:"a".repeat(64),priority:0,units});
  return {ports:createCentralReservationPorts({socketPath:path,token:"s".repeat(32)},()=>1000),job:queue.claim(worker)!.job,signal:new AbortController().signal};
 }
-test("private socket acquire renew release, no user payload or stop override",async t=>{
+test("private socket acquire renew release, no user payload or stop override",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{
  const seen:Record<string,unknown>[]=[];
  const f=await fixture(t,raw=>{seen.push(raw);return {ok:true,value:raw.op==="release"?true:{id:"lease",jobId:raw.jobId,workerId:raw.workerId,expiresAt:31000}};});
  const l=await f.ports.acquire(f.job,worker,f.signal);assert.ok(l);
@@ -27,6 +27,6 @@ test("private socket acquire renew release, no user payload or stop override",as
  assert.deepEqual(seen.map(r=>r.op),["acquire","renew","release"]);
  assert.equal(Object.hasOwn(seen[0],"tenant"),false);assert.equal(Object.hasOwn(seen[2],"stopConfirmed"),false);
 });
-test("explicit denial differs from ambiguous failure",async t=>{const f=await fixture(t,raw=>raw.op==="acquire"?{ok:true,value:null}:{ok:false,error:"reservation-refused"});assert.equal(await f.ports.acquire(f.job,worker,f.signal),null);await assert.rejects(f.ports.release({id:"lease",jobId:f.job.id,workerId:worker.id,expiresAt:31000},f.signal));});
-test("refuse mismatched lease and private or GPU workers",async t=>{const f=await fixture(t,()=>({ok:true,value:{id:"lease",jobId:"other",workerId:worker.id,expiresAt:31000}}));await assert.rejects(f.ports.acquire(f.job,worker,f.signal));await assert.rejects(f.ports.acquire(f.job,{...worker,privateTenant:"alice"},f.signal));});
+test("explicit denial differs from ambiguous failure",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{const f=await fixture(t,raw=>raw.op==="acquire"?{ok:true,value:null}:{ok:false,error:"reservation-refused"});assert.equal(await f.ports.acquire(f.job,worker,f.signal),null);await assert.rejects(f.ports.release({id:"lease",jobId:f.job.id,workerId:worker.id,expiresAt:31000},f.signal));});
+test("refuse mismatched lease and private or GPU workers",{skip:process.platform==="win32"?"Windows host: this runtime talks over Unix sockets (Linux)":false},async t=>{const f=await fixture(t,()=>({ok:true,value:{id:"lease",jobId:"other",workerId:worker.id,expiresAt:31000}}));await assert.rejects(f.ports.acquire(f.job,worker,f.signal));await assert.rejects(f.ports.acquire(f.job,{...worker,privateTenant:"alice"},f.signal));});
 test("missing config is disabled and invalid config refuses",()=>{assert.equal(readCentralLeaseConfig({}),null);assert.throws(()=>readCentralLeaseConfig({CM07_CENTRAL_SOCKET:"/run/authority.sock"}));});

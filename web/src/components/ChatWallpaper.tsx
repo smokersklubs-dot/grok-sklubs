@@ -13,20 +13,24 @@ export function useChatWallpaper(bot: string, generation: number) {
   const identity = { viewer, bot, generation };
   const [, refresh] = useState(0);
   const [dialogKey, setDialogKey] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Wallpaper | null>(null); // the dialog's draft, shown live behind it
   const key = JSON.stringify([viewer, bot, generation]);
   useEffect(() => {
     const change = () => refresh(v => v + 1);
     window.addEventListener("storage", change);
     return () => window.removeEventListener("storage", change);
   }, []);
-  useEffect(() => { setDialogKey(null); }, [key]);
+  useEffect(() => { setDialogKey(null); setPreview(null); }, [key]);
+  const open = dialogKey === key;
+  const saved = viewer && bot ? resolveWallpaper(storage(), identity) : DEFAULT_WALLPAPER;
   return {
-    identity, labels: wallpaperLabels(locale), value: viewer && bot ? resolveWallpaper(storage(), identity) : DEFAULT_WALLPAPER,
-    available: !!viewer && !!bot, open: dialogKey === key,
-    show: () => setDialogKey(key), close: () => setDialogKey(null),
+    identity, labels: wallpaperLabels(locale), value: open && preview ? preview : saved,
+    available: !!viewer && !!bot, open,
+    show: () => setDialogKey(key), close: () => { setDialogKey(null); setPreview(null); },
+    preview: (value: Wallpaper | undefined) => setPreview(value ?? null),
     save: (scope: WallpaperScope, value: Wallpaper | undefined) => {
       if (!writeWallpaper(storage(), identity, scope, value)) return false;
-      refresh(v => v + 1); setDialogKey(null); return true;
+      refresh(v => v + 1); setDialogKey(null); setPreview(null); return true;
     },
   };
 }
@@ -55,48 +59,58 @@ export function ChatWallpaperLayer({ value, active }: { value: Wallpaper; active
   if (!active || value.kind === "none" || highContrast) return null;
   const animate = value.kind === "video" && visible && !reduced && !reducedData && !saveData && !failed && value.intensity > 0;
   const style = { "--wallpaper-opacity": value.intensity / 100, "--wallpaper-blur": value.blur + "px" } as CSSProperties;
-  return <div className="chat-wallpaper-layer" style={style} aria-hidden="true">
+  return <div className="chat-wallpaper-layer" data-asset={value.asset ?? "companions"} style={style} aria-hidden="true">
     <img src={media.poster} alt="" draggable={false} />
     {animate && <video key={media.video} src={media.video} poster={media.poster} autoPlay muted loop playsInline preload="none" tabIndex={-1} onError={() => setFailed(true)} />}
+    <span className="chat-wallpaper-scrim" />
   </div>;
 }
 
-export function ChatWallpaperDialog({ identity, onClose, onSave }: {
+export function ChatWallpaperDialog({ identity, onClose, onSave, onPreview }: {
   identity: WallpaperIdentity; onClose: () => void;
   onSave: (scope: WallpaperScope, value: Wallpaper | undefined) => boolean;
+  onPreview?: (value: Wallpaper | undefined) => void;
 }) {
   const locale = useStore(s => s.locale);
   const l = wallpaperLabels(locale);
   const [scope, setScope] = useState<WallpaperScope>("conversation");
-  const initial = () => readWallpaper(storage(), identity, "conversation");
-  const [draft, setDraft] = useState<Wallpaper | undefined>(initial);
+  const [draft, setDraft] = useState<Wallpaper | undefined>(() => readWallpaper(storage(), identity, "conversation"));
   const [error, setError] = useState(false);
+  useEffect(() => { onPreview?.(draft); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const selectScope = (next: WallpaperScope) => { setScope(next); setDraft(readWallpaper(storage(), identity, next)); setError(false); };
-  const choose = (kind: string) => {
-    if (kind === "inherit") setDraft(undefined);
-    else if (kind === "none" || kind === "image" || kind === "video") setDraft({ ...(draft ?? DEFAULT_WALLPAPER), kind });
-  };
+  const current = draft ?? DEFAULT_WALLPAPER;
+  const pickAsset = (asset: WallpaperAsset | "none") => setDraft(asset === "none" ? { ...current, kind: "none" }
+    : { ...current, asset, kind: current.kind === "none" ? "image" : current.kind });
+  const tileName = (asset: WallpaperAsset) => asset === "companions" ? l[16] : asset === "light" ? l[17] : l[18];
+  const scopes: [WallpaperScope, string][] = [["conversation", l[3]], ["agent", l[4]], ["global", l[5]]];
+  const on = current.kind !== "none";
   return <Modal title={l[0]} onClose={onClose} size="sm" className="xfield-wallpaper-modal">
     <div className="wallpaper-settings">
-      <div className="wallpaper-intro"><img src="/xfield/icons/wallpaper-96.webp" alt="" width={44} height={44}/><p className="muted small">{l[1]}</p></div>
-      <label className="field">{l[2]}<select value={scope} onChange={e => selectScope(e.target.value as WallpaperScope)}>
-        <option value="conversation">{l[3]}</option><option value="agent">{l[4]}</option><option value="global">{l[5]}</option>
-      </select></label>
-      <label className="field">{l[0]}<select value={draft?.kind ?? "inherit"} onChange={e => choose(e.target.value)}>
-        <option value="inherit">{l[6]}</option><option value="none">{l[7]}</option><option value="image">{l[8]}</option><option value="video">{l[9]}</option>
-      </select></label>
-      {draft && draft.kind !== "none" && <>
-        <div className="wallpaper-gallery" role="group" aria-label="X-Field">
-          {WALLPAPER_ASSETS.map(asset => <button key={asset} type="button" className="wallpaper-tile" aria-pressed={(draft.asset ?? "companions") === asset} onClick={() => setDraft({ ...draft, asset: asset as WallpaperAsset })}>
-            <img src={wallpaperMedia(asset).poster} alt="" loading="lazy" />
-            <span>{asset === "companions" ? "Companions" : asset === "light" ? "X-Field Light" : "X-Field Dark"}</span>
-          </button>)}
+      <div className="wallpaper-tiles" role="radiogroup" aria-label={l[21]}>
+        <button type="button" role="radio" aria-checked={!on} className="wallpaper-tile is-none" onClick={() => pickAsset("none")}>
+          <span className="wallpaper-tile-pic" /><span>{l[7]}</span>
+        </button>
+        {WALLPAPER_ASSETS.map(asset => <button key={asset} type="button" role="radio" aria-checked={on && (current.asset ?? "companions") === asset} className="wallpaper-tile" onClick={() => pickAsset(asset)}>
+          <img className="wallpaper-tile-pic" src={wallpaperMedia(asset).poster} alt="" loading="lazy" />
+          <span>{tileName(asset)}</span>
+        </button>)}
+      </div>
+      {on && <>
+        <div className="wallpaper-segment" role="radiogroup" aria-label={l[22]}>
+          <button type="button" role="radio" aria-checked={current.kind === "image"} onClick={() => setDraft({ ...current, kind: "image" })}>{l[19]}</button>
+          <button type="button" role="radio" aria-checked={current.kind === "video"} onClick={() => setDraft({ ...current, kind: "video" })}>{l[20]}</button>
         </div>
-        <img className="wallpaper-preview" src={wallpaperMedia(draft.asset).poster} alt="" style={{ opacity: draft.intensity / 100, filter: "blur(" + draft.blur + "px)" }} />
-        <label className="field">{l[10]} · {draft.intensity}%<input type="range" min="0" max="100" value={draft.intensity} onChange={e => setDraft({ ...draft, intensity: Number(e.target.value) })} /></label>
-        <label className="field">{l[11]} · {draft.blur}px<input type="range" min="0" max="16" value={draft.blur} onChange={e => setDraft({ ...draft, blur: Number(e.target.value) })} /></label>
-        {draft.kind === "video" && <p className="muted small">{l[15]}</p>}
+        <label className="wallpaper-range"><span><span>{l[10]}</span><output>{current.intensity} %</output></span>
+          <input type="range" min="0" max="100" value={current.intensity} onChange={e => setDraft({ ...current, intensity: Number(e.target.value) })} /></label>
+        <label className="wallpaper-range"><span><span>{l[11]}</span><output>{current.blur} px</output></span>
+          <input type="range" min="0" max="16" value={current.blur} onChange={e => setDraft({ ...current, blur: Number(e.target.value) })} /></label>
+        {current.kind === "video" && <p className="muted small">{l[15]}</p>}
       </>}
+      <div className="wallpaper-scope" role="radiogroup" aria-label={l[2]}>
+        {scopes.map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={scope === id} onClick={() => selectScope(id)}>{label}</button>)}
+        {scope !== "global" && draft !== undefined && <button type="button" className="wallpaper-inherit" onClick={() => setDraft(undefined)}>{l[6]}</button>}
+      </div>
+      <p className="muted small">{l[1]}</p>
       {error && <p role="alert">{l[14]}</p>}
       <div className="wallpaper-actions"><button type="button" className="btn" onClick={onClose}>{l[13]}</button><button type="button" className="btn btn-primary" onClick={() => setError(!onSave(scope, draft))}>{l[12]}</button></div>
     </div>

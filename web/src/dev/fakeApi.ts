@@ -17,7 +17,8 @@ import { hookSignedFixture, hookTestFixture, reportsFixture } from "./trustFixtu
 import { relayGuardFixture } from "./relayGuardFixtures"; import { relayDevicesFixture } from "./relayLinkFixtures";
 import { routineExtrasFixture, routinePreviewFixture, researchFixture, routineRunsFixture, routinePrecheckFixture, usageDailyFixture } from "./routineFixtures";
 import { botSecurityFixture, browserFixture, passkeysFixture, recipientsFixture, securitySettingsFixture, signInsFixture, vaultAccessFixture } from "./securityFixtures";
-import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
+import { featuresGet } from "./featuresFixtures";
+import { maskingGet, maskingPost } from "./GalleryMasking"; import { careGet, careSend } from "./GalleryCare"; import { channelsFixture } from "./GalleryChannels"; import { telephonyLog, telephonyView } from "./GalleryTelephony"; import { comfort6Get } from "./GalleryComfort6"; import { comfort7Get, officeFixture } from "./GalleryComfort7"; import { comfort9Get } from "./GalleryComfort9"; import { comfort10Get } from "./GalleryComfort10"; import { chatUiGet, chatUiPost } from "./GalleryChatUi"; import { inboxFixture } from "./turnFixtures"; import { extensionsGet } from "./GalleryExtensions";
 
 export interface FakeApiState extends FixtureOptions { empty: boolean; fail: boolean }
 
@@ -109,6 +110,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/bots\/[^/]+\/model-mode$/.test(path)) return json(200, { mode: s.empty ? "balanced" : "auto", subscription: false, models: s.empty ? { balanced: "", fast: null, strongest: null, free: null } : { balanced: "anthropic:claude-sonnet-5-5", fast: s.long ? "up-openrouter-personnel:google/gemini-2.5-flash-lite-preview-with-a-very-long-name" : "anthropic:claude-haiku-5-5", strongest: "anthropic:claude-opus-5-5", free: null } });
     if (path === "/team/ask-policy") return json(200, { mode: s.empty ? "open" : "hierarchy" });
     if (path === "/team/helper-inherit") return json(200, { on: true });
+    { const f = featuresGet(path, s); if (f !== undefined) return json(200, f); } // « fonctions » (featuresFixtures.ts): week, ask matrix, night shift, digest
     if (path === "/team/section-leads") return json(200, { leads: s.empty ? {} : { sec_sales: "bot_max", sec_support: "bot_sam" } });
     if (/^\/bots\/[^/]+\/routines\/live$/.test(path)) return json(200, { live: s.empty ? [] : [{ routineId: "rtn_gallery_nod", steps: 4, caption: s.lang === "fr" ? "Lit les nouvelles du secteur" : "Reading the industry news", activity: "browsing", since: Date.now() - 90_000, awaiting: null }] });
     if (/^\/bots\/[^/]+\/work-models$/.test(path)) return json(200, { routines: "", tasks: s.empty ? "" : "openrouter:google/gemini-2.5-flash", background: "" });
@@ -133,6 +135,7 @@ export function installFakeApi(get: () => FakeApiState): void {
     if (/^\/bots\/[^/]+\/telegram\/voice-text$/.test(path)) return json(200, { enabled: !s.empty, provider: "whisper-cpp", cost: "local", maxSeconds: 120 });
     if (/^\/bots\/[^/]+\/mute$/.test(path)) return json(200, { muted: false, until: null });
     if (/^\/bots\/[^/]+\/channels$/.test(path)) return json(200, channelsFixture(s, s.empty));
+    if (path === "/telephony/log") return json(200, s.empty ? { log: [] } : telephonyLog(s)); if (path === "/telephony") return json(200, telephonyView(s)); // GalleryTelephony.tsx
     if (/^\/bots\/[^/]+\/screen$/.test(path)) return new Response(fakeScreen(path.split("/")[2].replace(/^cmd_/, "")), { headers: { "content-type": "image/svg+xml" } });
     if (path === "/surveillance") return json(200, sentinelOverview(s, s.empty));
     if (path === "/reports") return json(200, reportsFixture(s, s.empty));

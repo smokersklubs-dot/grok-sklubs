@@ -49,7 +49,7 @@ import { sweepUncertain } from "./agent/executions.js"; import { sweepUnknownSpe
 import { telegram } from "./telegram.js"; import { channels } from "./channelroutes.js";
 import { closeSlackSockets } from "./native/triggers.js";
 import { receiving, startMailReceiver, stopMailReceiver } from "./botmail.js";
-import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js";
+import { voiceUpgrade } from "./voice/session.js"; import { terminalUpgrade } from "./native-terminal-stream.js"; import { phoneUpgrade, startTelephony } from "./telephony/index.js";
 import { turnstileKeys } from "./publicsignup.js";
 import { appCsp, htmlNoTransform, inlineScriptHashes, limitBodies, openSetupProblem, securityHeaders } from "./hardening.js";
 import { pagesHostGuard, pagesOrigin, pagesOriginProblem } from "./pagesorigin.js";
@@ -85,7 +85,7 @@ registerCompanionAnimRoute(app);
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {
   const index = builtIndex;
-  // The older « appli web Android » link leads to the native app as soon as a release carries it (apkdownload.ts).
+  // The old APK link (the retired « appli web Android ») leads to the native app when a release carries it, else to /telecharger (apkdownload.ts).
   app.get("/download/sklubot.apk", apkRedirect());
   // Phones only offer to install the Android app when the file is announced as one.
   app.use("/download/*", async (c, next) => { await next(); if (c.req.path.endsWith(".apk")) c.header("content-type", "application/vnd.android.package-archive"); });
@@ -155,7 +155,7 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
-if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
+if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
@@ -174,7 +174,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   process.on("unhandledRejection", (err) => console.error("[unhandled rejection]", rowScope.getStore()?.botId ? `(turn of ${rowScope.getStore()!.botId})` : "", err));
 });
 
-attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade]);
+attachLiveScreens(server as unknown as import("node:http").Server, [relayUpgrade, voiceUpgrade, terminalUpgrade, phoneUpgrade]); // phoneUpgrade: Twilio Media Streams (telephony/phoneline.ts)
 // The bots' own email addresses (wave 6): the embedded receiver, only when the operator set MAIL_DOMAIN and MAIL_SMTP_PORT.
 if (receiving()) startMailReceiver().then((port) => console.log(`Receiving mail for @${config.mailDomain} on port ${port}.`), (err) => console.error(`[mail] receiver not started: ${(err as Error).message}`));
 

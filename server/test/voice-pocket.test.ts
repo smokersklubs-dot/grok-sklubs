@@ -35,6 +35,7 @@ const sidecar = createServer(async (req: IncomingMessage, res: ServerResponse) =
   if (req.url === "/v1/audio/voices") {
     json({ voices: [
       { id: "estelle", name: "Estelle", language: "fr", gender: "female", kind: "catalog" },
+      { id: "daan", name: "Daan", language: "nl", gender: "male", kind: "catalog" },
       { id: "alba", name: "Alba", language: "en", gender: "female", kind: "catalog" },
       { id: "clone:aaaaaaaaaaaaaaaa", name: "Mine", language: "fr", gender: "", kind: "clone", owner: ownerTag },
       { id: "clone:bbbbbbbbbbbbbbbb", name: "Someone else's", language: "fr", gender: "", kind: "clone", owner: "u-stranger" },
@@ -58,7 +59,7 @@ after(() => sidecar.close());
 const { api } = await import("../src/routes.js");
 const { bots, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
-const { validPocketVoice } = await import("../src/voice/pocket.js");
+const { validPocketVoice, pocketDefaultVoice } = await import("../src/voice/pocket.js");
 const { omniOwnerTag } = await import("../src/voice/omnivoice.js");
 
 const owner = users.create("lea@atelier-lea.fr", "Léa", hashPassword("password123"), "fr");
@@ -81,6 +82,8 @@ const speechBodies = () => seen.filter((s) => s.url === "/v1/audio/speech").map(
 
 test("voice ids: catalog per language and clones accepted, junk refused", () => {
   assert.equal(validPocketVoice("fr:estelle"), true);
+  assert.equal(validPocketVoice("nl:daan"), true, "Dutch catalog voice (upstream default for nl)");
+  assert.equal(pocketDefaultVoice("nl"), "nl:daan");
   assert.equal(validPocketVoice("clone:0123456789abcdef"), true);
   assert.equal(validPocketVoice("estelle"), false);
   assert.equal(validPocketVoice("xx:estelle"), false);
@@ -92,6 +95,7 @@ test("voices list, per-bot choice and preview reach the sidecar with language an
   assert.equal(list.status, 200, list.text);
   const ids = list.json.voices.map((v: any) => v.id);
   assert.ok(ids.includes("fr:estelle"));
+  assert.ok(ids.includes("nl:daan"), "Dutch catalog voice listed");
   assert.ok(ids.includes("clone:aaaaaaaaaaaaaaaa"), "own clone listed");
   assert.ok(!ids.includes("clone:bbbbbbbbbbbbbbbb"), "someone else's clone hidden");
 

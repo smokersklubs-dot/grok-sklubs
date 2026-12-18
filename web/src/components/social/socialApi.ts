@@ -15,7 +15,7 @@ export interface NetworkInfo {
   scopes: string[]; pkce: boolean; appFields: FieldSpec[]; connectFields: FieldSpec[];
   can: { status: boolean; remove: boolean; metrics: boolean; reconcile: boolean };
   rate: { perDay: number; minGapMs: number }; note: string | null; guide: string;
-  appConfigured: boolean; appKeys: Record<string, string>;
+  appShared?: boolean; appConfigured: boolean; appKeys: Record<string, string>;
 }
 export interface Account { id: string; network: NetworkId; externalId: string; handle: string; displayName: string; scopes: string[]; meta: Record<string, string>; status: "connected" | "needs_reauth" | "revoked"; lastError: string | null; expiresAt: number | null }
 export interface Stats { scheduled: number; awaiting: number; accounts: number; needsReauth: number; publishedWeek: number; failed: number }
@@ -84,4 +84,4 @@ export const networkOf = (o: Overview | null, id: NetworkId | null) => o?.networ
 /** Who wrote a post: the owner, an agent (bot id), a workflow, an import. */
 export const authorOf = (createdBy: string): { kind: "user" | "agent" | "workflow" | "other"; botId?: string } =>
   createdBy === "user" ? { kind: "user" } : createdBy.startsWith("agent:") ? { kind: "agent", botId: createdBy.slice(6) } : createdBy.startsWith("workflow") ? { kind: "workflow" } : { kind: "other" };
-export const GUIDE_URL = "https://github.com/smokersklubs-dot/grok-sklubs/blob/claude/social-studio/docs/SOCIAL-RESEAUX.md";
+export const GUIDE_URL = "https://github.com/smokersklubs-dot/grok-sklubs/blob/main/docs/SOCIAL-RESEAUX.md";

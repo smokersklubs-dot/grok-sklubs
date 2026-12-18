@@ -117,14 +117,19 @@ export const PATHS = {
   help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.5a2.4 2.4 0 014.6.9c0 1.6-2.3 2-2.3 3.4" /><path d="M12 16.8h.01" strokeWidth="2.6" /></>,
   bookmark: <path d="M7 4.5h10v15l-5-3.5-5 3.5z" />,
   film: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M7.5 5.5v13M16.5 5.5v13M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4" /></>,
+  gauge: <path d="M12 13l4-4M4 18a9 9 0 1 1 16 0" />,
+  palette: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;
 
+/** Icons that point along the line of text: mirrored in right-to-left languages (Arabic), see styles/rtl.css. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(["chevronRight", "arrowLeft", "send", "logout", "undo", "redo", "sidebar", "panel"]);
+
 export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
   return (
     <svg
-      className={className ? `icon ${className}` : "icon"}
+      className={["icon", DIRECTIONAL.has(name) && "icon-dir", className].filter(Boolean).join(" ")}
       width={size}
       height={size}
       viewBox="0 0 24 24"

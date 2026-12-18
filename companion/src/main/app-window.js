@@ -17,6 +17,8 @@ const path = require('node:path');
 const { app, BrowserWindow, Menu, shell, session, ipcMain, screen, nativeImage, dialog, net } = require('electron');
 const core = require('./desktop-core');
 const { createLinkRequests } = require('./deep-link');
+const fs = require('node:fs');
+const apps = require('./installed-apps');
 
 const PARTITION = 'persist:sklubot';
 const OAUTH_FRAME = 'sklubot-oauth'; // the name web/src/lib/oauth.ts gives its sign-in popup
@@ -56,6 +58,8 @@ function createAppShell(o) {
   let saveTimer = /** @type {NodeJS.Timeout | null} */ (null);
   /** « Relier cet ordinateur » asked from outside the page (menu, tray, sklubot://relier): taken by the signed-in page. */
   const linkRequests = createLinkRequests();
+  /** ART-08: one window per installed application, by creation token (installed-apps.js). @type {Map<string, Electron.BrowserWindow>} */
+  const appWins = new Map();
 
   const tr = o.tr;
   const origin = () => o.settings.server;
@@ -279,6 +283,133 @@ function createAppShell(o) {
     }
   }
 
+  // ───────────── ART-08: creations installed as applications ─────────────
+  /**
+   * Opens a creation in its own window: the server's « app mode » page in the same signed-in partition, locked to the
+   * server origin like the main window. Its preload exposes nothing but « this is an application window ».
+   * @param {string} token
+   */
+  function openApp(token) {
+    const server = origin();
+    if (!server || !apps.validToken(token)) { show(); return false; }
+    const open = appWins.get(token);
+    if (open && !open.isDestroyed()) {
+      if (open.isMinimized()) open.restore();
+      open.show(); open.focus();
+      return true;
+    }
+    const entry = o.settings.apps.find((a) => a.token === token);
+    const win = new BrowserWindow({
+      width: 1100, height: 760, minWidth: 360, minHeight: 420,
+      title: entry ? entry.title : 'Sklubot',
+      icon: icon(), backgroundColor: '#121212', show: false, autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(o.preloadDir, 'app-preload.js'),
+        contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, partition: PARTITION, spellcheck: true,
+      },
+    });
+    // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Sklubot window.
+    if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'Sklubot' }); } catch { /* older Windows */ } }
+    const wc = win.webContents;
+    lockToOrigin(wc);
+    wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3 || win.isDestroyed()) return;
+      win.loadFile(path.join(o.renderer, 'offline.html'), { query: { server: origin() || '', error: desc || String(code), lang: o.lang() } }).catch(() => undefined);
+    });
+    win.loadURL(apps.appUrl(server, token)).catch(() => undefined);
+    win.once('ready-to-show', () => { if (!win.isDestroyed()) win.show(); });
+    win.on('closed', () => { appWins.delete(token); });
+    appWins.set(token, win);
+    o.log({ kind: 'desktop.app.open', token });
+    return true;
+  }
+
+  /**
+   * The window a question is attached to, so that it opens in front of it. A page can ask while its window is still
+   * hidden (just loaded): wait for it to show (at most 5 s), otherwise the question would open behind it.
+   * @returns {Promise<Electron.BrowserWindow | undefined>}
+   */
+  async function questionParent() {
+    const w = webWin;
+    if (!w || w.isDestroyed()) return undefined;
+    if (!w.isVisible()) await new Promise((resolve) => { const t = setTimeout(resolve, 5000); w.once('show', () => { clearTimeout(t); resolve(undefined); }); });
+    return !w.isDestroyed() && w.isVisible() ? w : undefined;
+  }
+
+  /** Writes the shortcut of the plan, or nothing on macOS. @returns {string | null} the file written */
+  function writeShortcut(token, title) {
+    const exe = process.env.APPIMAGE || process.execPath;
+    const plan = apps.shortcutPlan({
+      platform: process.platform, token, title, exe,
+      desktopDir: app.getPath('desktop'),
+      appsDir: path.join(app.getPath('home'), '.local', 'share', 'applications'),
+      icon: icon(),
+      taken: (p) => fs.existsSync(p) && !o.settings.apps.some((a) => a.shortcut === p),
+    });
+    if (plan.kind === 'lnk') {
+      if (!shell.writeShortcutLink(plan.path, 'create', plan.options)) throw new Error('shortcut');
+      return plan.path;
+    }
+    if (plan.kind === 'desktop-entry') {
+      fs.mkdirSync(path.dirname(plan.path), { recursive: true });
+      fs.writeFileSync(plan.path, plan.content, { mode: 0o644 });
+      return plan.path;
+    }
+    return null;
+  }
+
+  /**
+   * « Installer comme application »: asked by the signed-in page of the main window, decided by the person in a
+   * native dialog of this app. @param {unknown} token @param {unknown} rawTitle
+   */
+  async function installApp(token, rawTitle) {
+    const server = origin();
+    if (!server || !apps.validToken(token)) return { ok: false, reason: 'invalid' };
+    const title = apps.cleanTitle(rawTitle);
+    const platform = ['win32', 'linux', 'darwin'].includes(process.platform) ? process.platform : 'darwin';
+    const parent = await questionParent();
+    const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.install.ok'), tr('desk.apps.cancel')], defaultId: 0, cancelId: 1,
+      title: 'Sklubot', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
+    const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
+    if (answer.response !== 0) { o.log({ kind: 'desktop.app.install.declined', token }); return { ok: false, reason: 'declined' }; }
+    const previous = o.settings.apps.find((a) => a.token === token);
+    let shortcut = previous ? previous.shortcut : null;
+    try {
+      if (previous && previous.shortcut && previous.title !== title) { try { fs.rmSync(previous.shortcut, { force: true }); } catch { /* gone */ } shortcut = null; }
+      if (!shortcut || !fs.existsSync(shortcut)) shortcut = writeShortcut(/** @type {string} */ (token), title);
+    } catch (e) {
+      o.log({ kind: 'desktop.app.install.failed', token, error: String(/** @type {any} */ (e).message || e).slice(0, 200) });
+      return { ok: false, reason: 'shortcut' };
+    }
+    if (!o.settings.putApp({ token: /** @type {string} */ (token), title, server, installedAt: Date.now(), shortcut })) return { ok: false, reason: 'full' };
+    o.log({ kind: 'desktop.app.installed', token, shortcut: !!shortcut });
+    buildMenu();
+    openApp(/** @type {string} */ (token));
+    return { ok: true, shortcut: !!shortcut };
+  }
+
+  /** Removes the shortcut and the entry; never the creation or its data on the server. @param {unknown} token */
+  async function uninstallApp(token) {
+    if (!apps.validToken(token)) return { ok: false, reason: 'invalid' };
+    const entry = o.settings.apps.find((a) => a.token === token);
+    if (!entry) return { ok: false, reason: 'missing' };
+    const parent = await questionParent();
+    const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.uninstall.ok'), tr('desk.apps.cancel')], defaultId: 1, cancelId: 1,
+      title: 'Sklubot', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
+    const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
+    if (answer.response !== 0) return { ok: false, reason: 'declined' };
+    if (entry.shortcut) { try { fs.rmSync(entry.shortcut, { force: true }); } catch { /* already gone */ } }
+    o.settings.removeApp(entry.token);
+    const win = appWins.get(entry.token);
+    if (win && !win.isDestroyed()) win.close();
+    o.log({ kind: 'desktop.app.uninstalled', token: entry.token });
+    buildMenu();
+    return { ok: true };
+  }
+
+  /** What the page may know: the apps installed for the server it is on (id = the creation's page identifier). */
+  const listApps = () => o.settings.apps.filter((a) => a.server === origin()).map((a) => ({ id: a.token, title: a.title, installedAt: a.installedAt, shortcut: !!a.shortcut }));
+
   function registerIpc() {
     ipcMain.handle('setup:get', (ev) => {
       if (!fromSetup(ev)) return null;
@@ -336,6 +467,12 @@ function createAppShell(o) {
     ipcMain.handle('desktop:link-take', (ev) => (fromWeb(ev) ? linkRequests.take() : false));
     // Pause, resume and unlock stay on the computer: the page can only open the relay window, never press its buttons.
     ipcMain.on('desktop:relay-open', (ev) => { if (fromWeb(ev) && o.openRelayPanel) o.openRelayPanel(); });
+    // ART-08: installed applications. Only the signed-in page of the main window may ask; installing and uninstalling
+    // are decided in this app's own dialogs. The page gets a list of tokens and titles, never a path.
+    ipcMain.handle('desktop:apps-list', (ev) => (fromWeb(ev) ? listApps() : []));
+    ipcMain.handle('desktop:apps-install', (ev, token, title) => (fromWeb(ev) ? installApp(token, title) : { ok: false, reason: 'invalid' }));
+    ipcMain.handle('desktop:apps-uninstall', (ev, token) => (fromWeb(ev) ? uninstallApp(token) : { ok: false, reason: 'invalid' }));
+    ipcMain.handle('desktop:apps-open', (ev, token) => (fromWeb(ev) && typeof token === 'string' ? openApp(token) : false));
   }
 
   function applyBadge() {
@@ -362,6 +499,15 @@ function createAppShell(o) {
       { type: 'separator' },
       { label: tr('desk.menu.link'), enabled: !!server, click: () => requestLink('menu') },
       { label: tr('desk.menu.relay'), click: () => o.openRelay() },
+      {
+        label: tr('desk.apps.menu'),
+        submenu: (() => {
+          const mine = o.settings.apps.filter((a) => a.server === server);
+          return mine.length
+            ? mine.map((a) => ({ label: a.title.replace(/&/g, '&&'), click: () => { openApp(a.token); } }))
+            : [{ label: tr('desk.apps.none'), enabled: false }];
+        })(),
+      },
       { label: tr('desk.menu.autostart'), type: 'checkbox', checked: o.getAutostart(), click: (item) => { o.setAutostart(item.checked); buildMenu(); } },
       update
         ? { label: tr('desk.update.menu', { version: update.version }), click: () => openDownloadPage() }
@@ -470,6 +616,7 @@ function createAppShell(o) {
     buildMenu,
     checkForUpdate,
     requestLink,
+    openApp,
     get window() { return webWin; },
     get setupWindow() { return setupWin; },
     get badge() { return badge; },

@@ -1,6 +1,7 @@
 # SKLUBOT — état du moteur cognitif et priorités de qualification
 
 **État établi le 8 décembre 2026 par lecture du code.**
+**Mise à jour datée du 16 décembre 2026 (main `e725fc7a`) : voir la [section 7](#7-mise-à-jour-du-16-décembre-2026).**
 Base auditée : [`63575ce07f8e13acdcb8da230af94e961471172c`](https://github.com/smokersklubs-dot/grok-sklubs/commit/63575ce07f8e13acdcb8da230af94e961471172c).
 Cette passation décrit le comportement de l'assistant, sa méthode, sa mémoire et sa supervision.
 Elle ne constitue ni une nouvelle exécution de modèle ni une comparaison avec Grok Bot.
@@ -205,3 +206,36 @@ Ce document ne change aucun comportement d'exécution et ne ferme aucune lacune 
 Il ne revendique aucune nouvelle mission réelle, comparaison de modèles ou équivalence à Grok Bot.
 Les mécanismes existants doivent être conservés et les améliorations livrées sur des changements examinables.
 Le prochain résultat attendu est une qualification comportementale traçable, reliée au code qui l'a produite.
+
+## 7. Mise à jour du 16 décembre 2026
+
+Les sections 1 à 6 restent l'état établi le 8 décembre sur `63575ce0`. Cette section ajoute l'état de `main`
+au commit [`e725fc7a`](https://github.com/smokersklubs-dot/grok-sklubs/commit/e725fc7a281460e32a9c04e74f69393aeaded65b),
+sans modifier le code ni relancer de campagne.
+Référence de sortie : [audit du 16/12](../release/AUDIT-SORTIE-2026-12-16.md).
+
+**Ce qui a changé.** La [PR #217](https://github.com/smokersklubs-dot/grok-sklubs/pull/217)
+« Cognitive Final Release — P0 behavior, evidence and autonomous completion hardening » a été fusionnée le 15/12
+(commit de fusion [`3f1682e5`](https://github.com/smokersklubs-dot/grok-sklubs/commit/3f1682e59898b631145171ca55f27b8628727232),
+vérifié par `gh pr view 217 --json state,mergeCommit`). Elle modifie 37 fichiers, dont `conversationrules.ts`, `prompt.ts`,
+`goals.ts`, `goalcriteria.ts`, `endcheck.ts`, `claims.ts`, `receipt.ts`, `autocontinue.ts`, `mission-supervisor.ts`,
+et ajoute des tests dans les suites existantes (`bot-behaviour`, `dsbot-claims`, `loop-plus`, `wave6-loop`,
+`turn-control`, `mission-supervisor`, `research-cognitive-evidence`).
+
+**Preuve d'exécution sur `e725fc7a`.** [CI `ci` réussie](https://github.com/smokersklubs-dot/grok-sklubs/actions/runs/49865139666) :
+`npm run test:intelligence` 112/112 ; job `server` 3 741 tests, 3 737 réussis, 0 échec, 4 ignorés
+(Godot et runtimes 3D absents, aucun test cognitif ignoré). Ces tests utilisent des réponses de modèle scriptées
+et des contrôles déterministes.
+
+| Lacune | État au 16/12 | Preuve | Ce qui manque |
+|---|---|---|---|
+| C01 — consignes de méthode | PASS_LOCAL | #217 (`conversationrules.ts`, `prompt.ts`), `bot-behaviour.test.ts` vert dans la CI ci-dessus | Observation avec un modèle réel |
+| C02 — demande complète sur plusieurs échanges | PASS_LOCAL | #217 (`goals.ts`, `planmode.ts`, `loop.ts`), `wave6-loop` et `loop-plus` verts | Missions réelles multi-échanges |
+| C03 — fin vérifiée par la mission et ses preuves | PASS_LOCAL | #217 (`endcheck.ts`, `goalcriteria.ts`, `receipt.ts`), `loop-plus` et `turn-control` verts | Vérification sémantique des livrables, modèle réel |
+| C04 — confirmé, contredit, non vérifiable | PASS_LOCAL | #217 (`claims.ts`, `researchevidence.ts`), `dsbot-claims` et `research-cognitive-evidence` verts | Recherche réelle multi-sources |
+| C05 à C09 | Partiel | #217 touche `autocontinue.ts` (C05) et `mission-supervisor.ts` (C08) ; C06, C07 et C09 n'ont pas de nouvelle preuve dans cette mise à jour | Qualification complète hors ligne puis réelle |
+| Validation avec un modèle réel | REMAINING | Aucun rapport de campagne réelle sur `e725fc7a` | Budget et environnement autorisés ([audit](../release/AUDIT-SORTIE-2026-12-16.md), section A6) |
+| Comparaison avec Grok Bot | REMAINING | Aucune | Comparatif reproductible dans les mêmes conditions |
+
+PASS_LOCAL ne veut dire ni « validé avec un modèle réel » ni « comparé à Grok Bot ». Une réponse scriptée valide
+le harnais, pas le modèle (section 5). Le résultat de la CI reste attaché à `e725fc7a` et ne valide pas un commit ultérieur.

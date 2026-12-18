@@ -216,15 +216,40 @@ export function fromTrustedProxy(remote: string | undefined): boolean {
   return isPrivateAddress(ip);
 }
 /**
- * The client's address. With TRUST_PROXY=1, and only when the connection itself comes from the trusted proxy, the last
- * X-Forwarded-For entry (the one the proxy added; earlier entries come from the client). Otherwise the connection's own
- * address: someone reaching the server directly cannot pick the address it is counted under.
+ * Cloudflare's published edge ranges (https://www.cloudflare.com/ips-v4 and /ips-v6, read on 2026-12-17). When the
+ * proxy saw the request come from one of them, the visitor is behind Cloudflare and the proxy's entry is Cloudflare's
+ * edge, shared by many visitors. A TCP connection cannot come from these ranges without being Cloudflare, so its
+ * CF-Connecting-IP header is then the visitor's own address.
  */
-export function clientAddress(trustProxy: boolean, remote: string | undefined, forwardedFor: string | undefined): string {
+const CLOUDFLARE_V4 = ["173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22"];
+const CLOUDFLARE_V6 = ["2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32"];
+const cloudflareList = (() => {
+  const list = new net.BlockList();
+  for (const r of CLOUDFLARE_V4) { const [a, b] = r.split("/"); list.addSubnet(a, Number(b), "ipv4"); }
+  for (const r of CLOUDFLARE_V6) { const [a, b] = r.split("/"); list.addSubnet(a, Number(b), "ipv6"); }
+  return list;
+})();
+/** Whether an address belongs to Cloudflare's edge. */
+export function fromCloudflare(address: string): boolean {
+  const ip = plainAddress(address);
+  const family = net.isIP(ip);
+  return !!family && cloudflareList.check(ip, family === 4 ? "ipv4" : "ipv6");
+}
+/**
+ * The client's address. With TRUST_PROXY=1, and only when the connection itself comes from the trusted proxy, the last
+ * X-Forwarded-For entry (the one the proxy added; earlier entries come from the client). When that entry is Cloudflare's
+ * edge, the visitor's address Cloudflare gives in CF-Connecting-IP. Otherwise the connection's own address: someone
+ * reaching the server directly cannot pick the address it is counted under.
+ */
+export function clientAddress(trustProxy: boolean, remote: string | undefined, forwardedFor: string | undefined, cfConnectingIp?: string): string {
   // No connection at all: a request made inside this process (tests), which no one on the network can send.
   if (trustProxy && (remote === undefined || fromTrustedProxy(remote))) {
     const last = String(forwardedFor ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop();
-    if (last) return last;
+    if (last) {
+      const visitor = String(cfConnectingIp ?? "").trim();
+      if (fromCloudflare(last) && net.isIP(plainAddress(visitor))) return plainAddress(visitor);
+      return last;
+    }
   }
   return remote ?? "local";
 }

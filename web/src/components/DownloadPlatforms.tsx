@@ -1,24 +1,14 @@
 /**
- * The download page's systems (DownloadPage.tsx): one card per system with its files, the oldest system it runs on,
- * its other ways to install, its checksums and release notes; then every file in one table, and how to check a file.
+ * The download page's shared parts (DownloadPage.tsx, components/download/*): a command to copy, release links, the
+ * iPhone home-screen steps, the other ways to install, and every file in one table with how to check a file.
  * All from GET /api/downloads (lib/downloads.ts): a system without a file says so and offers Sklubot online instead,
  * never a button that leads nowhere. iPhone and iPad have no app: the card says so and gives the home-screen steps.
  */
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useT, type Key } from "../i18n";
 import type { AppDownloads, InstallMethod } from "../types";
-import { allFiles, filesFor, installFor, mbOf, type OfferedFile } from "../lib/downloads";
-import type { Os } from "../lib/platform";
-import { PwaInstall } from "./AndroidInstall";
+import { allFiles, mbOf, type OfferedFile } from "../lib/downloads";
 import { Icon, type IconName } from "./Icon";
-
-export const PLATFORMS: { os: Os; icon: IconName; min: Key; hint: Key }[] = [
-  { os: "windows", icon: "monitor", min: "dl.windows", hint: "dl.windows.hint" },
-  { os: "mac", icon: "monitor", min: "dl.mac", hint: "dl.mac.hint" },
-  { os: "linux", icon: "terminal", min: "dl.linux", hint: "dl.linux.hint" },
-  { os: "android", icon: "smartphone", min: "dl.android", hint: "dl.android.hint" },
-  { os: "ios", icon: "smartphone", min: "dl.ios", hint: "dl.ios.hint" },
-];
 
 export const FILE_LABEL: Record<OfferedFile["kind"], Key> = {
   exe: "dl.file.exe",
@@ -73,7 +63,7 @@ export function IosSteps() {
   );
 }
 
-function OtherWays({ methods }: { methods: InstallMethod[] }) {
+export function OtherWays({ methods }: { methods: InstallMethod[] }) {
   const t = useT();
   if (!methods.length) return null;
   return (
@@ -88,94 +78,6 @@ function OtherWays({ methods }: { methods: InstallMethod[] }) {
         ))}
       </div>
     </details>
-  );
-}
-
-function Card({ os, icon, title, min, hint, mine, children, d }: { os: Os; icon: IconName; title: string; min: string; hint: string; mine: boolean; children: ReactNode; d: number }) {
-  const t = useT();
-  return (
-    <li id={`os-${os}`} className={`dlp-os pub-glow ln-reveal ${mine ? "is-mine" : ""}`} style={{ "--d": d } as React.CSSProperties}>
-      <div className="dlp-os-head">
-        <span className="dlp-os-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
-        <div className="dlp-os-name">
-          <h3>{title}</h3>
-          <p className="dlp-os-min"><Icon name="check" size={13} />{min}</p>
-        </div>
-        {mine && <span className="pub-pill is-brand">{t("dl.yours")}</span>}
-      </div>
-      <p className="dlp-os-text">{hint}</p>
-      <div className="dlp-os-body">{children}</div>
-    </li>
-  );
-}
-
-/** One card per system, the visitor's own first. */
-export function PlatformGrid({ data, os, releases }: { data: AppDownloads | null | undefined; os: Os | null; releases: string }) {
-  const t = useT();
-  const order = os ? [...PLATFORMS.filter((p) => p.os === os), ...PLATFORMS.filter((p) => p.os !== os)] : PLATFORMS;
-  const body = (target: Os) => {
-    if (target === "ios") {
-      return (
-        <>
-          <IosSteps />
-          <a className="pub-btn is-ghost dlp-wide" href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
-        </>
-      );
-    }
-    const files = filesFor(data, target);
-    const ways = installFor(data, target);
-    if (data === undefined) return <p className="dlp-loading" aria-busy="true">{t("dl.loading")}</p>;
-    if (!files.length) {
-      return (
-        <>
-          <p className="dlp-honest"><Icon name="info" size={15} /><span>{t("dl.noFile", { os: t(`dl.os.${target}` as Key) })}</span></p>
-          <OtherWays methods={ways} />
-          <a className="pub-btn is-ghost dlp-wide" href="/?auth=login"><Icon name="globe" size={16} />{t("lp.dl.online")}</a>
-          <a className="dlp-textlink" href={releases} target="_blank" rel="noopener noreferrer">{t("dl.releases")}<Icon name="external" size={12} /></a>
-        </>
-      );
-    }
-    const [main, ...rest] = files;
-    return (
-      <>
-        <a className={`pub-btn dlp-wide dlp-file-main ${target === os ? "is-primary" : "is-ghost"}`} href={main.url} download={main.name}>
-          <Icon name="download" size={17} />
-          <span className="dlp-file-main-label">{t(FILE_LABEL[main.kind])}</span>
-          <span className="dlp-file-main-size">{t("dl.mb", { n: mbOf(main.size) })}</span>
-        </a>
-        {rest.length > 0 && (
-          <ul className="dlp-alt" aria-label={t("dl.altFiles")}>
-            {rest.map((f) => (
-              <li key={f.name}>
-                <a href={f.url} download={f.name}>
-                  <span className="dlp-alt-label">{t(FILE_LABEL[f.kind])}</span>
-                  <span className="dlp-alt-size">{t("dl.mb", { n: mbOf(f.size) })}</span>
-                  <Icon name="download" size={15} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-        {target === "android" && <p className="dlp-warn"><Icon name="shield" size={14} /><span>{t("ai.apk.warn")}</span></p>}
-        {target === "android" && (
-          <details className="dlp-ways">
-            <summary><Icon name="chevronRight" size={14} />{t("dl.android.web")}</summary>
-            <div className="dlp-ways-body"><PwaInstall os={os} /></div>
-          </details>
-        )}
-        <OtherWays methods={ways} />
-        <ReleaseLinks file={main} releases={releases} />
-      </>
-    );
-  };
-  return (
-    <ul className="dlp-grid">
-      {order.map((p, i) => (
-        <Card key={p.os} os={p.os} icon={p.icon} title={t(`dl.os.${p.os}` as Key)} min={t(p.min)} hint={t(p.hint)} mine={p.os === os} d={i % 3}>
-          {body(p.os)}
-        </Card>
-      ))}
-    </ul>
   );
 }
 

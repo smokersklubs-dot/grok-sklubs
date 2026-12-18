@@ -18,6 +18,9 @@ process.env.RETRY_BASE_MS = "10";
 process.env.FIRST_REPLY_RESCUE_SEC = "0";
 process.env.STALL_NOTICE_MIN = "0";
 delete process.env.FALLBACK_MODELS;
+// A developer machine may hold these: the free OpenRouter models or an Anthropic token would answer instead of the path
+// under test (CI has neither).
+for (const k of ["OPENROUTER_API_KEY", "ANTHROPIC_AUTH_TOKEN"]) delete process.env[k];
 delete process.env.FALLBACK_MODEL;
 delete process.env.MAX_BOTS;
 delete process.env.FREELLMAPI_ENABLED;
@@ -169,7 +172,7 @@ test("the rest follows the provider's Retry-After within the ceiling; causes are
   assert.equal(rest.restCauseOf(new ProviderError("insufficient_quota", { status: 429, transient: false })), "credit");
   assert.equal(rest.restCauseOf(new ProviderError("bad request", { status: 400, transient: false })), null);
   assert.equal(rest.switchLine("en", "limit", "Lumi", "Kilo", "Anthropic"), "Lumi is carrying on with Kilo: the Anthropic limit has been reached. Automatic return as soon as possible.");
-  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh"] as const) for (const c of ["limit", "credit", "down"] as const) assert.ok(!/[{}]/.test(rest.switchLine(loc, c, "A", "B", "C")), `${loc} ${c}`);
+  for (const loc of ["fr", "en", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"] as const) for (const c of ["limit", "credit", "down"] as const) assert.ok(!/[{}]/.test(rest.switchLine(loc, c, "A", "B", "C")), `${loc} ${c}`);
 });
 
 test("nothing chosen anywhere: the chain ends with the server's free models only when there are some and the free relay is on", async () => {

@@ -1,0 +1,62 @@
+{
+ "date": "2026-12-17T12:48:45.392Z",
+ "passed": 11,
+ "total": 11,
+ "results": [
+  {
+   "name": "not configured: a clear message, no form",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the model is shown by its name",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the price is shown",
+   "ok": true,
+   "extra": "0"
+  },
+  {
+   "name": "a companion is offered to carry the cost (or the page says one is needed)",
+   "ok": true,
+   "extra": "bots=0"
+  },
+  {
+   "name": "first click only asks to confirm the price: nothing sent",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "the request names the companion, the prompt and accepts exactly the shown price",
+   "ok": true,
+   "extra": "{\"prompt\":\"Un rhinocéros vert menthe\",\"botId\":\"bot_gallery\",\"confirm\":true,\"acceptUsd\":0.02,\"nonce\":\"0700ff51-be4e-46cb-b111-ae7f1f52a489\"}"
+  },
+  {
+   "name": "the picture became an image layer marked as AI, with the prompt noted",
+   "ok": true,
+   "extra": "{\"t\":\"image\",\"pr\":{\"source\":\"ai\",\"note\":\"Un rhinocéros vert menthe\"},\"same\":true,\"n\":1}"
+  },
+  {
+   "name": "the real 1024x1024 picture keeps its square shape and fits the page (90 % of the smaller side)",
+   "ok": true,
+   "extra": "972x972 in 1080x1080"
+  },
+  {
+   "name": "the stage really paints the picture (several different colours, not a blank page)",
+   "ok": true,
+   "extra": "distinct samples: 5"
+  },
+  {
+   "name": "back in the editor with the layer selected in the layers list",
+   "ok": true,
+   "extra": ""
+  },
+  {
+   "name": "a refused generation (budget) says so and adds nothing",
+   "ok": true,
+   "extra": ""
+  }
+ ]
+}
