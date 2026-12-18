@@ -15,6 +15,7 @@ import "./styles/adaptive.css";
 import "./styles/phone-bar.css";
 // The finished Pixel Close destination styling ships in every build (App.tsx mounts those screens).
 import "./styles/destinations.css";
+import "./styles/premium.css";
 import "./styles/rtl.css";
 import { startCustomTheme } from "./lib/customtheme";
 import { localeReady } from "./i18n";

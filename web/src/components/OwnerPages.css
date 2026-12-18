@@ -35,7 +35,7 @@
 /* Pixel Close V1 — a decision card as in mockups-claude-design/08-decisions.png: agent | question and choices | answers. */
 .inbox-item.is-pixel{width:100%;max-width:none;box-sizing:border-box;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 16px;border-radius:var(--r-card);box-shadow:var(--shadow-card);border:0;background:var(--surface);}
 .inbox-who{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;}
-.inbox-who .inbox-bot{font-size:12px;font-weight:650;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.inbox-who .inbox-bot{font-size:12px;font-weight:650;max-width:64px;overflow:hidden;text-align:center;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;}
 .inbox-body{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .inbox-item.is-pixel .inbox-item-title{margin:0;font-weight:650;font-size:14.5px;}
 .inbox-item.is-pixel .inbox-item-head{margin:0;font-size:12.5px;}
