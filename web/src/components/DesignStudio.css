@@ -174,7 +174,7 @@
 .ds-brand-colors code { margin-inline-start: auto; color: var(--text-2); font-size: var(--fs-meta); }
 .ds-chipcolor { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(43, 33, 48, .2); flex: none; }
 .ds-panel input[type="color"] { width: 44px; height: 40px; padding: 2px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
-@media (max-width: 720px) { .ds-pages { gap: 6px; } .ds-pagename { width: 100px; } .ds-pages .btn.compact { font-size: var(--fs-meta); } .ds-top .btn { font-size: 0; } }
+@media (max-width: 720px) { .ds-pages { gap: 6px; } .ds-pagename { width: 100px; } .ds-pages .btn.compact { font-size: var(--fs-meta); } .ds-top .btn { font-size: 0; } .ds-pages .ds-row { flex-wrap: wrap; } .ds-zoom { position: static; justify-self: flex-end; margin-block-start: 6px; } .ds-empty-hero { inset: 4px 10px auto 10px; padding: 0; grid-template-columns: auto 1fr; column-gap: 10px; justify-items: start; text-align: start; } .ds-empty-hero img { width: 32px; height: 32px; grid-row: span 2; align-self: center; } .ds-empty-hero strong { font-size: 14px; line-height: 1.15; } .ds-empty-hero span { display: none; } .ds-empty-hero .btn { grid-column: 1 / -1; justify-self: stretch; margin-top: 2px; min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { .ds-nav button { transition: none; } }
 
 .ds-field { display: grid; gap: 6px; font-size: var(--fs-ui); color: var(--text-2); max-width: 560px; }
