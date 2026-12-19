@@ -113,7 +113,8 @@ export async function endCheck(bot: BotRecord, trigger: Trigger, report: string,
       return found.verdict;
     }
     const queuedLease = done(used + 1);
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "End check: not finished yet ({reason}). I am going back to it ({n}/{max}).", { reason: found.reason, n: used + 1, max: MAX_RELAUNCHES }) }, thread || undefined);
+    // Internal narration (the relaunch below is the work; only the give-up/needs-you warn lines are for the owner).
+    rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "End check: not finished yet ({reason}). I am going back to it ({n}/{max}).", { reason: found.reason, n: used + 1, max: MAX_RELAUNCHES }) }, thread || undefined);
     relaunch(`An independent check of your last report found the task not finished: ${found.reason}\nPick the work back up where you left off — inspect current state before any uncertain action, do not redo what is done — and finish it, or say plainly what stops you. Anything risky still needs the user's approval as usual.`, { lease: queuedLease, generation: bot.generation, anchor });
     return found.verdict;
   }

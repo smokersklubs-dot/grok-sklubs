@@ -33,7 +33,7 @@ export function afterEngineTimeout(c: TimeoutCtx): boolean {
   const goalRound = c.trigger.kind === "system" && !!c.trigger.goalRound;
   const auto = goalRound ? { go: false as const } : autoAfterTimeout(c.bot, c.trigger.kind === "routine", c.thread, stepsSince(c.bot, c.thread, c.since));
   if (auto.go) {
-    rows.append(c.bot, { kind: "notice", tone: "info", text: tr(c.locale, "I reached the {min}-minute limit of one turn on a subscription and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { min: minutes, left: auto.left }) });
+    rows.append(c.bot, { kind: "event", event: "progress", quiet: true, text: tr(c.locale, "I reached the {min}-minute limit of one turn on a subscription and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { min: minutes, left: auto.left }) });
     audit(c.bot.userId, "system", `${c.bot.name}: subscription turn stopped at its time limit (${minutes} min), carried on by itself`, c.bot.id);
     c.carryOn();
     return true;

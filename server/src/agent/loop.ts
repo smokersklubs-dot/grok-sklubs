@@ -486,7 +486,7 @@ async function engineFallback(bot: BotRecord, user: UserRecord, trigger: Exclude
   // "Switch AI" (watch.ts): its notice already says where the message went. The subscription at its limit: once per window.
   if (o.limited) noteLimitFallback(bot, o.limited, o.backup);
   else if (!o.switched) {
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "{tool} failed ({detail}). I am carrying on with the backup model {next}.", { tool, detail: clip(o.failure, 160), next: modelLabel(o.backup, user.id) }) });
+    rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "{tool} failed ({detail}). I am carrying on with the backup model {next}.", { tool, detail: clip(o.failure, 160), next: modelLabel(o.backup, user.id) }) });
     noteFallback(bot, o.failure, bot.model, o.backup, thread);
     audit(user.id, "system", `${bot.name}: ${tool} failed (${clip(o.failure, 160)}), switched to the backup model ${o.backup}`, bot.id);
   }
@@ -828,7 +828,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
           enqueue(botId, { kind: "system", text: PAUSE_CONTINUE_TEXT, thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey });
       } else if (stopped) { noteStopped(bot, thread, turnSince); if (!reportedStop(controller.signal)) rows.append(bot, { kind: "notice", tone: "info", text: tr(user.locale, "Stopped.") }); } // L63: stopcommand.ts wrote its own report
       // failures.ts: a new try, a teammate or one card with remedies; only a hidden helper gets the plain notice.
-      else if (!handleFailure({ bot, trigger, thread, since: turnSince, err, provider: turn && !isEngineRef(turn.modelRef) ? turn.modelRef.split(":")[0] : undefined, origin: turn?.origin, tainted: turn?.tainted })) rows.append(bot, { kind: "notice", tone: "error", text: tr(user.locale, "Something went wrong: {detail}", { detail: clip(String((err as Error)?.message ?? err), 400) }) });
+      else if (!handleFailure({ bot, trigger, thread, since: turnSince, err, provider: turn && !isEngineRef(turn.modelRef) ? turn.modelRef.split(":")[0] : undefined, origin: turn?.origin, tainted: turn?.tainted })) rows.append(bot, { kind: "notice", tone: "error", text: tr(user.locale, "Something went wrong: {detail}", { detail: errorDetail(err) }) });
     }
     if (!stopped && !isHostedStop(err) && !isPlanLimit(err)) console.error(`[turn ${bot.name}]`, err);
   } finally {
@@ -952,7 +952,7 @@ async function modelLoop(turn: Turn) {
     if (ready >= 0) {
       at = promoteBackup(chain, at, ready); turn.modelRef = chain[at];
       if (cooldown === "quota") freeRelayNotice(bot, turn.thread, loc, chain[0], chain[at]);
-      else rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "{model} is temporarily unavailable. I am continuing with {next}.", { model: modelLabel(chain[0], turn.user.id), next: modelLabel(chain[at], turn.user.id) }) }, turn.thread);
+      else rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "{model} is temporarily unavailable. I am continuing with {next}.", { model: modelLabel(chain[0], turn.user.id), next: modelLabel(chain[at], turn.user.id) }) }, turn.thread);
     }
   }
   const main = chain[0]; if (!freeRelay) { startOnBackup(bot, turn.thread, loc, chain, (c) => nextBackupIndex(c, -1, turn.user.id, turnHasImages(turn))); turn.modelRef = chain[at]; } let { provider, model } = resolveModel(chain[at], turn.user.id); // automatic backup model: a resting main model goes last (primaryrest.ts)
@@ -986,7 +986,7 @@ async function modelLoop(turn: Turn) {
     if (wider >= 0) {
       const from = turn.modelRef;
       takeBackup(wider);
-      rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "There is little context left in {model}. I am continuing with {next} to keep the conversation.", { model: modelLabel(from, turn.user.id), next: modelLabel(turn.modelRef, turn.user.id) }) }, turn.thread);
+      rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "There is little context left in {model}. I am continuing with {next} to keep the conversation.", { model: modelLabel(from, turn.user.id), next: modelLabel(turn.modelRef, turn.user.id) }) }, turn.thread);
       noteModelSwitch(bot.id, from, turn.modelRef, "limit");
     }
     const finishingReply = !!carry;
@@ -1086,7 +1086,7 @@ async function modelLoop(turn: Turn) {
         const from = turn.modelRef;
         takeBackup(ni);
         attempt = 0; overflowRetried = false;
-        if (freeRelay || !restAndTell(bot, turn.thread, loc, main, from, next, err)) rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
+        if (freeRelay || !restAndTell(bot, turn.thread, loc, main, from, next, err)) rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.", { model: modelLabel(from, turn.user.id), detail: errorDetail(err), next: modelLabel(next, turn.user.id) }) }, turn.thread);
         audit(turn.user.id, "system", `${bot.name}: ${from} failed (${errorDetail(err)}), switched to ${next}`, bot.id);
         noteFallback(bot, err, from, next, turn.thread);
       }
@@ -1193,13 +1193,13 @@ function stepLimitReached(turn: Turn) {
   const loc = turn.user.locale;
   // Goal mode: the round simply ends here; the next one starts on its own (goals.ts).
   if (turn.goalId && goals.byId(turn.goalId)?.status === "active") {
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "I reached {n} steps in this round. Goal mode carries on in the next round.", { n: config.maxSteps }) });
+    rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "I reached {n} steps in this round. Goal mode carries on in the next round.", { n: config.maxSteps }) });
     return;
   }
   if (turn.autoContinue || bot.parentId) ensureUnattended(bot.id, turn.thread); // L72: a routine or a helper's task carries on by itself while it makes progress (autocontinue.ts)
   const auto = takeAuto(bot.id, turn.thread, { calls: autoObservations(turn), loopStopped: !!turn.loopStop }); markAtLimit(turn);
   if (auto.go) {
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
+    rows.append(bot, { kind: "event", event: "progress", quiet: true, text: tr(loc, "I reached {n} steps and the work is moving forward: I am carrying on on my own ({left} more time(s) at most).", { n: config.maxSteps, left: auto.left }) });
     return void enqueue(bot.id, { kind: "system", text: CONTINUE_TEXT, resumeOf: "steps", thread: turn.thread || undefined, tainted: turn.tainted, depth: turn.depth, origin: turn.origin, spendScope: turn.spendKey });
   }
   rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, auto.why === "progress" ? "I stopped after {n} steps: the last stretch was not moving forward, so I did not carry on by myself. Tell me how to go on, or press Continue." : "I stopped after {n} steps to avoid running away with this. Tell me to continue if it is worth it.", { n: config.maxSteps }), action: { kind: "continue", status: "pending", auto: true } });

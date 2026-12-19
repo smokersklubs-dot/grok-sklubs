@@ -447,7 +447,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <div className="steps">
         <button type="button" className="steps-toggle steps-live" onClick={() => setOpen(true)} aria-expanded={false}>
           <Spinner size={13} />
-          <span key={`${current.callId}-${current.label}`} className="steps-current truncate">{current.label || current.tool}</span>
+          <span key={`${current.callId}-${current.label}`} className="steps-current truncate">{current.label || t("activity.working.0")}</span>
           <span className="steps-sep" aria-hidden="true" />
           <span className="steps-count">{tn("count.step", count)}</span>
         </button>
@@ -459,7 +459,7 @@ function StepGroup({ rows, active }: { rows: Row[]; active?: { surplus: number; 
       <button type="button" className={`steps-toggle ${active?.waiting ? "steps-waiting" : ""}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <Icon name="chevronRight" size={14} className={open ? "is-rotated" : ""} />
         <span>{tn("count.step", count)}</span>
-        {!open && <span className="steps-last truncate">{last.label}</span>}
+        {!open && <span className="steps-last truncate">{last.label || t("activity.working.0")}</span>}
         {active?.waiting && !open && <span className="dot-inline dot-waiting" title={t("thinking.waitingDot")} />}
         {problem && !open && !active?.waiting && <span className="dot-inline dot-error" title={t("step.problem")} />}
       </button>

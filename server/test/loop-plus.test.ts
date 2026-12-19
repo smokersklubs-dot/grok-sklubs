@@ -307,7 +307,7 @@ test("L72: after a subscription turn's time limit, a routine carries on by itsel
   assert.equal(autoLeft(b.id, 0), 2);
   const n = rows.list(b.id, b.generation, 50).filter((r) => r.body.kind === "notice").map((r) => r.body);
   assert.ok(n.some((x) => x.kind === "notice" && x.action?.kind === "continue" && x.action.reason === "timeout"), "the Continue notice is kept when not carrying on");
-  assert.ok(n.some((x) => x.kind === "notice" && /carrying on on my own/.test(x.text)));
+  assert.ok(rows.list(b.id, b.generation, 50).some((r) => r.body.kind === "event" && r.body.quiet && /carrying on on my own/.test(r.body.text)), "carrying on by itself is a quiet progress line, not a chat notice");
 });
 
 test("L79 contract: « /plan » words and approvals", () => {

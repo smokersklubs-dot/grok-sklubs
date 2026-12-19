@@ -247,7 +247,8 @@ export async function compactHistory(t: CompactionTarget, retainChars: number): 
   // Audit DS-Bot #74: the user's own messages of the condensed part follow the checkpoint word for word (compactlines.ts).
   const checkpoint: ChatMessage = { role: "user", content: [{ type: "text", text: `${CHECKPOINT_PREAMBLE}\n${SUMMARY_OPEN}\n${clip(summary, 60_000)}\n${SUMMARY_CLOSE}${userWordsBlock({ id: t.bot.id, generation: t.generation }, all.slice(cut), t.thread)}` }] };
   history.replace(t.bot.id, t.generation, [checkpoint, ...all.slice(cut)], t.thread);
-  rows.append(t.bot, { kind: "notice", tone: "info", text: tr(t.locale, "This work was getting too long for my model's memory, so I summarised its earlier steps to carry on.") }, t.thread || undefined);
+  // Internal narration: a quiet progress line (kept in the thread's technical rows, never shown in the chat).
+  rows.append(t.bot, { kind: "event", event: "progress", quiet: true, text: tr(t.locale, "This work was getting too long for my model's memory, so I summarised its earlier steps to carry on.") }, t.thread || undefined);
   return true;
 }
 

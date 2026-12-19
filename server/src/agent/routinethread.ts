@@ -93,6 +93,16 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
       bots.bumpUnread(bot.id);
       return;
     }
+    // A quiet run leaves nothing to show in its thread either: the attachments/sources its steps sent (the status
+    // file it re-read and sent itself…) come off the thread's assistant messages. The files stay in the library.
+    for (const r of q.all<{ seq: number; body: string }>("SELECT seq, body FROM rows WHERE bot_id = ? AND generation = ? AND thread = ? AND kind = 'message' ORDER BY seq", bot.id, p.generation, thread)) {
+      try {
+        const b = JSON.parse(r.body) as Record<string, unknown>;
+        if (b.role !== "assistant" || (!(Array.isArray(b.attachments) && b.attachments.length) && !(Array.isArray(b.sources) && b.sources.length))) continue;
+        delete b.attachments; delete b.sources;
+        rows.rewrite(bot, p.generation, r.seq, b as Parameters<typeof rows.rewrite>[3]);
+      } catch { /* unreadable row: left as it is */ }
+    }
     q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
     rows.rewrite(bot, p.generation, p.seq, { kind: "event", event: "routine", quiet: true, text: gt(loc, "Routine “{name}”: nothing new.", { name }) });
     return;
