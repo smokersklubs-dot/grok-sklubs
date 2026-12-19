@@ -83,7 +83,7 @@ async function call(method: string, url: string, body?: unknown) {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function idle(id: string) { for (let i = 0; i < 500; i++) { if (!loop.isBusy(id)) return; await sleep(20); } throw new Error("not idle"); }
 const rowsOf = async (id: string): Promise<Row[]> => (await call("GET", `/bots/${id}/rows?limit=500`)).json.rows;
-const notices = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind === "notice").map((r) => (r.body as { text: string }).text);
+const notices = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind === "notice" || (r.body.kind === "event" && r.body.quiet)).map((r) => (r.body as { text: string }).text);
 const replies = async (id: string) => (await rowsOf(id)).filter((r) => r.body.kind === "message" && r.body.role === "assistant" && !r.body.streaming).map((r) => (r.body as { text: string }).text);
 const say = async (id: string, text: string) => { await call("POST", `/bots/${id}/messages`, { text }); await sleep(30); await idle(id); };
 

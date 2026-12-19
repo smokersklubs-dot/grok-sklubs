@@ -73,7 +73,7 @@ export function FailureCardView({ card, botId }: { card: FailureCard; botId: str
         </div>
       </div>
       <p className="card-reason">{t(`failure.explain.${card.cls}` as Key, { tool: card.tool ?? "", brand })}</p>
-      {card.detail && <pre className="card-detail">{card.detail}</pre>}
+      {/* The raw provider detail (an API error page or its JSON) stays in the Incidents log, never in the chat card. */}
       {requestIdIn(card.detail) && <p className="card-note small">{t("failure.requestId", { id: requestIdIn(card.detail)! })}</p>}
       {card.tried.length > 0 && (
         <div className="failure-tried">

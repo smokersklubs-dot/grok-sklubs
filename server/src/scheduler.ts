@@ -267,7 +267,7 @@ export function tickRoutines(t = now()) {
     const note = d.kind === "retry"
       ? `[New try ${d.attempt}/${RETRY_DELAYS_MS.length} after the last run failed${d.note ? ` (${clip(d.note, 200)})` : ""}. Check what the failed run already did before redoing anything.]`
       : "[This heavy routine waited for the subscription's quota window, which has just reset.]";
-    if (bot && d.kind === "retry") rows.append(bot, { kind: "event", event: "routine", text: lt(users.localeOf(bot.userId), "New try {n}/{max} of the routine “{name}” after a failure.", { n: d.attempt, max: RETRY_DELAYS_MS.length, name: r.name }) });
+    if (bot && d.kind === "retry") rows.append(bot, { kind: "event", event: "routine", quiet: true, text: lt(users.localeOf(bot.userId), "New try {n}/{max} of the routine “{name}” after a failure.", { n: d.attempt, max: RETRY_DELAYS_MS.length, name: r.name }) });
     fireRoutine(r, undefined, { note });
   }
   for (const [id, at] of due) {

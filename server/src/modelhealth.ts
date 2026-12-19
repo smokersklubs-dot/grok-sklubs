@@ -4,7 +4,7 @@ import { tr } from "./i18n.js";
 import { freeModelFamily } from "./free-model-relay.js";
 import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/index.js";
 import { callHooks } from "./llm/timeouts.js";
-import { bots, clip, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
+import { bots, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
 
 /**
  * Model health (nod items 3 and 4, L59, L60). A tiny real request to a model tells, before anyone sends a message,
@@ -45,7 +45,10 @@ export function classify(err: unknown, locale: UserRecord["locale"]): Pick<Model
     return { status: "no_credit", reason: tr(locale, "This model's account has no credit left."), fix: "subscription" };
   if (/No model provider is configured/i.test(msg)) return { status: "none", reason: tr(locale, "No model is set up yet."), fix: "models" };
   if (err instanceof ProviderError && err.code === "timeout") return { status: "down", reason: tr(locale, "The model did not answer in time."), fix: null };
-  return { status: "down", reason: tr(locale, "The model is not answering: {detail}", { detail: clip(msg.replace(/\s+/g, " "), 160) }), fix: null };
+  // Never the provider's raw words (an API error page or its JSON) in the banner: only its HTTP status, when it has one.
+  const code = status ?? Number(/\b(?:api error|status|http)[: ]+(\d{3})\b/i.exec(msg)?.[1] ?? NaN);
+  const detail = Number.isFinite(code) ? `error ${code}` : tr(locale, "no readable answer");
+  return { status: "down", reason: tr(locale, "The model is not answering: {detail}", { detail }), fix: null };
 }
 
 /** Checks one model for one account now (one in flight per account and model). */

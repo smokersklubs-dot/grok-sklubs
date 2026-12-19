@@ -188,7 +188,8 @@ test("L68: a routine turn's frame; routine_fail makes the run FAILED with its re
   const msg = triggerMessage({ kind: "routine", name: "Tri", text: "Trie mes mails" });
   assert.match(msg, /Nobody is watching this run: never stop to ask a question/);
   assert.match(msg, /"Done:", "Blocked:" \(and why\) or "Skipped:"/);
-  assert.match(msg, /"Not confirmed:"/);
+  assert.match(msg, /call stay_quiet and write nothing at all/);
+  assert.doesNotMatch(msg, /a line "Not confirmed:" with what you could not check/);
   const b = await fresh("Échoueur");
   const r = routines.create(b.id, { name: "Rapport", prompt: `call routine_fail {"reason":"le site est en panne, 2 étapes sur 3"}`, trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
   fireRoutine(routines.byId(r.id)!, undefined, { byHand: true });
@@ -210,6 +211,11 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("Aucun changement. Échec de la connexion au NAS."), false, "a failure is posted");
   assert.equal(saysNothingNew("Aucun changement. Veux-tu que je prenne la main ?"), false, "a question is posted");
   assert.equal(saysNothingNew("L'ordinateur « sklubs » vient de passer en ligne : je peux prendre la main."), false, "a change is posted");
+  // A watch whose check cannot be made and which only restates the last recorded state: quiet, leaked reasoning aside.
+  assert.equal(saysNothingNew("Il semble que `my_computers` ne soit pas une commande disponible directement. Cependant, en consultant `~/files/relais-status.md`, l'ordinateur \"sklubs\" semble être en ligne au dernier enregistrement de la routine (2026-12-07 18:31:33). Comme la routine s'exécute toutes les 15 minutes, et que l'état le plus récent indique \"sklubs en ligne\", je n'enregistre pas de changement d'état. Je vais planifier la prochaine exécution pour le cycle suivant (dans 15 minutes)."), true, "cannot verify + last recorded state: quiet");
+  assert.equal(saysNothingNew("<|channel|>thought\nThe tool failed. I should report the log.<channel|>Je ne peux pas vérifier l'état de connexion de « sklubs » en temps réel car la fonction `my_computers` n'existe pas dans mes outils. En consultant le fichier `~/files/relais-status.md`, la dernière entrée indique que « sklubs » est en ligne."), true, "leaked thought is not the reply");
+  assert.equal(saysNothingNew("J'ai exécuté les étapes en simulant l'état (car `my_computers` est introuvable). Le statut a été enregistré deux fois dans `~/files/relais-status.md` car je ne peux pas confirmer l'état réel.\n\nNot confirmed: L'état réel de connexion ne peut pas être vérifié."), true, "simulated state: quiet");
+  assert.equal(saysNothingNew("Je ne peux pas vérifier l'état du NAS, mais l'ordinateur vient de passer hors ligne : vérifie-toi-même."), false, "a new event stays posted");
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
   fireRoutine(routines.byId(r.id)!); // on its schedule: a run started by hand is never silent (OBT-138, below)

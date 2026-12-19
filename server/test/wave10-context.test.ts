@@ -159,7 +159,7 @@ test("past 80 % of the window, the turn summarises its older part (same prompt a
   assert.ok(h.length < 10, `kept ${h.length}`);
   assert.match(JSON.stringify(h), /et maintenant/);
   assert.equal(normal.messages[0].content.some((b) => b.type === "text" && /compacted-summary/.test(b.text)), true, "the model got the checkpoint");
-  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "notice" && /résumé ses premières étapes/.test(r.body.text)));
+  assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "event" && r.body.quiet && /résumé ses premières étapes/.test(r.body.text)), "the summarised line is a quiet progress line, not a chat notice");
   assert.ok((await rowsOf(bot.id)).some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text === "answered"));
 });
 

@@ -218,7 +218,8 @@ function showCard(bot: BotRecord, r: FailureRow, extra: { remedies: FailureRemed
   if (r.seq !== null && r.generation === bot.generation && rows.updateCard(bot, r.generation, r.seq, (k) => (k.type === "failure" && k.failureId === r.id ? card : k))) return;
   const row = rows.append(bot, { kind: "card", card }, r.thread || undefined);
   r.generation = bot.generation; r.seq = row.seq;
-  bots.bumpUnread(bot.id);
+  // The unread badge is for what needs the owner: a self-repairing incident (auto retry/handoff) never raises it.
+  if (r.status === "waiting") bots.bumpUnread(bot.id);
 }
 
 /** Updates the card of an incident whose status changed (resolved, dismissed…), keeping its buttons. */

@@ -1,6 +1,7 @@
-import { rowScope, bots, clip, rows, turnKey, users } from "../store.js";
+import { rowScope, bots, rows, turnKey, users } from "../store.js";
 import { tr } from "../i18n.js";
 import { handleFailure } from "./failures.js";
+import { errorDetail } from "./reliability.js";
 import type { Trigger } from "./turn-request.js";
 
 /**
@@ -18,9 +19,10 @@ import type { Trigger } from "./turn-request.js";
  *   ends through its normal path with a failure card. Other bots' turns and the server itself go on.
  */
 
-/** Why a turn was stopped: an error raised from inside it that nothing caught. */
+/** Why a turn was stopped: an error raised from inside it that nothing caught. Its message stays clean (the raw
+ *  error is logged by crashedTurn/index.ts and classified by the failure coordinator, never pasted into the chat). */
 export class TurnCrashed extends Error {
-  constructor(readonly cause: unknown) { super(`Something broke inside this turn: ${clip(String((cause as Error)?.message ?? cause), 300)}`); this.name = "TurnCrashed"; }
+  constructor(readonly cause: unknown) { super("Something broke inside this turn."); this.name = "TurnCrashed"; }
 }
 /** The crash behind a stopped turn's signal, when that is why it stopped. */
 export const crashOf = (signal: AbortSignal): TurnCrashed | null => (signal.aborted && signal.reason instanceof TurnCrashed ? signal.reason : null);
@@ -66,5 +68,5 @@ function report(botId: string, trigger: Trigger, thread: number, since: number, 
   if (!bot || bot.kind !== "agent") return;
   const work: Exclude<Trigger, { kind: "resume" }> = trigger.kind === "resume" ? { kind: "system", text: "" } : trigger;
   if (handleFailure({ bot, trigger: work, thread, since, err, origin: trigger.kind === "resume" ? "resume" : undefined })) return;
-  rows.append(bot, { kind: "notice", tone: "error", text: tr(users.localeOf(bot.userId), "Something went wrong: {detail}", { detail: clip(String((err as Error)?.message ?? err), 400) }) }, thread || undefined);
+  rows.append(bot, { kind: "notice", tone: "error", text: tr(users.localeOf(bot.userId), "Something went wrong: {detail}", { detail: errorDetail(err) }) }, thread || undefined);
 }
