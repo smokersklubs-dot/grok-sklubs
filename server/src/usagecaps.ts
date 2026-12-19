@@ -173,6 +173,24 @@ export const caps = {
   forgetBot: (botId: string) => q.run("DELETE FROM usage_caps WHERE bot_id = ?", botId),
 };
 
+// ── Safety caps (default ceiling for a new account) ───────────────────────────────────────────────────────────────
+/**
+ * Default ceiling set on a brand-new account, before its owner chooses anything. mode "unattended": only work no person
+ * started (routines, background tasks, goals' next rounds, nudges, memory upkeep) stops at it — a person's own turns are
+ * never stopped by a safety cap. set_by "self" so the account can raise or remove it like any of its caps; the card that
+ * shows when it stops says which cap and how to raise it.
+ */
+export const SAFETY_TOKEN_CEILING = 200_000;
+export function safetyCaps(userId: string): void {
+  if (caps.any(userId)) return; // the owner already configured caps: theirs win, nothing imposed
+  const f: CapInput = { botId: null, period: "month", unit: "tokens", limit: SAFETY_TOKEN_CEILING, mode: "unattended", warnPercent: 80 };
+  caps.set(userId, f, "self", "safety-default");
+}
+export const safetyCeilingOf = (userId: string, t = now()): CapStateView | null => {
+  const s = caps.list(userId).find((c) => c.setBy === "self" && c.unit === "tokens" && c.period === "month" && c.limit === SAFETY_TOKEN_CEILING && c.botId === null && c.mode === "unattended");
+  return s ? measure(s, userTimezone(userId), t, new Map()) : null;
+};
+
 // ── Measuring ───────────────────────────────────────────────────────────────────────────────────────────────────
 /** What was used since `start`: the account's, or one bot's (its helpers included); `operatorOnly`: what the operator paid. */
 export function usedSince(userId: string, start: number, botId: string | null, operatorOnly = false): UsageAmount {

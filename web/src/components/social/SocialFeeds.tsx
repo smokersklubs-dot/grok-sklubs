@@ -8,6 +8,7 @@ import { intlLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, NetworkLogo } from "./SocialBits";
 import { useSocialApi, type Overview } from "./socialApi";
+import { askConfirm } from "../AskDialog";
 
 export interface Signature { id: string; name: string; text: string; isDefault: boolean; updatedAt: number }
 export interface Feed { id: string; name: string; url: string; accounts: string[]; template: string; signatureId: string | null; enabled: boolean; lastCheckedAt: number | null; lastError: string | null; drafts: number; createdAt: number }
@@ -111,7 +112,7 @@ export function SocialFeeds({ overview, onChanged }: { overview: Overview; onCha
                   <button type="button" className="btn btn-small" disabled={!!busy} onClick={() => void check(f)}><Icon name="refresh" size={14} />{t("social.feed.check")}</button>
                   <button type="button" className="btn btn-small" aria-pressed={!f.enabled} onClick={() => void act("toggle" + f.id, () => api("PUT", `/social/feeds/${f.id}`, { enabled: !f.enabled }), t(f.enabled ? "social.feed.paused" : "social.feed.resumed"))}>
                     <Icon name={f.enabled ? "pause" : "play"} size={14} />{t(f.enabled ? "social.feed.pause" : "social.feed.resume")}</button>
-                  <button type="button" className="btn btn-small" aria-label={t("social.feed.remove", { name: f.name })} onClick={() => { if (window.confirm(t("social.feed.confirmRemove", { name: f.name }))) void act("rm" + f.id, () => api("DELETE", `/social/feeds/${f.id}`), t("social.feed.removed")); }}><Icon name="trash" size={14} /></button>
+                  <button type="button" className="btn btn-small" aria-label={t("social.feed.remove", { name: f.name })} onClick={() => { void askConfirm(t("social.feed.confirmRemove", { name: f.name })).then((ok) => { if (ok) void act("rm" + f.id, () => api("DELETE", `/social/feeds/${f.id}`), t("social.feed.removed")); }); }}><Icon name="trash" size={14} /></button>
                 </div>
               </li>
             ))}
@@ -145,7 +146,7 @@ export function SocialFeeds({ overview, onChanged }: { overview: Overview; onCha
                 </div>
                 <div className="sx-feed-actions">
                   <button type="button" className="btn btn-small" onClick={() => setSig({ id: s.id, name: s.name, text: s.text, isDefault: s.isDefault })}><Icon name="edit" size={14} />{t("social.sig.edit")}</button>
-                  <button type="button" className="btn btn-small" aria-label={t("social.sig.remove", { name: s.name })} onClick={() => { if (window.confirm(t("social.sig.confirmRemove", { name: s.name }))) void act("rmsig", () => api("DELETE", `/social/signatures/${s.id}`), t("social.sig.removed")); }}><Icon name="trash" size={14} /></button>
+                  <button type="button" className="btn btn-small" aria-label={t("social.sig.remove", { name: s.name })} onClick={() => { void askConfirm(t("social.sig.confirmRemove", { name: s.name })).then((ok) => { if (ok) void act("rmsig", () => api("DELETE", `/social/signatures/${s.id}`), t("social.sig.removed")); }); }}><Icon name="trash" size={14} /></button>
                 </div>
               </li>
             ))}

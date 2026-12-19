@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, errText } from "../api";
 import type { WorkflowKey } from "./WorkflowHttpEditor";
 import { intlLocale, useT } from "../i18n";
+import { ConfirmButton } from "./ui";
 
 type Props = { accountId: string; keys: WorkflowKey[] | null; disabled: boolean; onChange: (keys: WorkflowKey[]) => void };
 
@@ -32,7 +33,7 @@ export function WorkflowKeys({ accountId, keys, disabled, onChange }: Props) {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function remove(k: WorkflowKey) {
-    if (busy || disabled || !window.confirm(t("workflow.keys.deleteConfirm", { name: k.name }))) return;
+    if (busy || disabled) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await api("DELETE", "/workflow-credentials/" + encodeURIComponent(k.id), undefined, undefined, accountId);
@@ -48,7 +49,7 @@ export function WorkflowKeys({ accountId, keys, disabled, onChange }: Props) {
     <p>{t("workflow.keys.text")}</p>
     {open && <>
       {keys === null ? <p role="status">{t("workflow.common.loading")}</p> : keys.length === 0 ? <p>{t("workflow.keys.none")}</p> :
-        <ul className="wf-key-list">{keys.map((k) => <li key={k.id}><span><strong>{k.name}</strong><small>{k.host} · {t(k.location === "query" ? "workflow.keys.queryOf" : "workflow.keys.headerOf", { header: k.header })}{k.prefix ? ` (${k.prefix} …)` : ""} · {k.lastUsedAt ? t("workflow.keys.usedOn", { date: new Date(k.lastUsedAt).toLocaleString(intlLocale()) }) : t("workflow.keys.neverUsed")}</small></span><button type="button" className="btn btn-small" disabled={busy || disabled} onClick={() => void remove(k)}>{t("workflow.common.delete")}</button></li>)}</ul>}
+        <ul className="wf-key-list">{keys.map((k) => <li key={k.id}><span><strong>{k.name}</strong><small>{k.host} · {t(k.location === "query" ? "workflow.keys.queryOf" : "workflow.keys.headerOf", { header: k.header })}{k.prefix ? ` (${k.prefix} …)` : ""} · {k.lastUsedAt ? t("workflow.keys.usedOn", { date: new Date(k.lastUsedAt).toLocaleString(intlLocale()) }) : t("workflow.keys.neverUsed")}</small></span><ConfirmButton className="btn btn-small" disabled={busy || disabled} label={t("workflow.common.delete")} confirmLabel={t("workflow.keys.deleteConfirm", { name: k.name })} onConfirm={() => void remove(k)} /></li>)}</ul>}
       <fieldset className="wf-connections" disabled={busy || disabled}>
         <legend>{t("workflow.keys.new")}</legend>
         <div className="wf-connection-controls">

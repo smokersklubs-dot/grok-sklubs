@@ -8,6 +8,7 @@ import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { intlLocale, useT } from "../../i18n";
 import { Icon } from "../Icon";
+import { ConfirmButton } from "../ui";
 import { EmptyState, NetworkLogo, StatusPill, when } from "./SocialBits";
 import type { Delivery, Overview, Post } from "./socialApi";
 
@@ -53,8 +54,8 @@ export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts
     try { await api("POST", `/social/posts/${r.p.id}/check/${r.d.accountId}`, { found, url: url[r.p.id + r.d.accountId] ?? "" }); onChanged(t(found ? "social.notice.markedPublished" : "social.notice.retrying")); }
     catch (e) { setError(errText(e)); }
   };
-  const del = async (r: Row) => {
-    if (!window.confirm(t("social.confirm.remote"))) return;
+  const del = async (r: Row, armed: boolean) => {
+    if (!armed) return;
     try { await api("DELETE", `/social/posts/${r.p.id}/remote/${r.d.accountId}`); onChanged(t("social.notice.remoteDeleted")); } catch (e) { setError(errText(e)); }
   };
   return (
@@ -84,7 +85,7 @@ export function SocialQueue({ posts, onChanged, onOpen, remoteEnabled }: { posts
       </section>
       <section className="home-section" aria-labelledby="sx-q-done">
         <div className="home-section-head"><h2 id="sx-q-done"><Icon name="check" size={18} />{t("social.queue.published")}<span className="home-count">{done.length}</span></h2></div>
-        {done.length ? <ul className="sx-q-list">{done.slice(0, 60).map((r) => <Line key={r.p.id + r.d.accountId} r={r}>{r.d.remoteStatus !== "deleted" && <button type="button" className="btn btn-small btn-ghost" disabled={!remoteEnabled} onClick={() => void del(r)} title={t("social.queue.deleteRemote")} aria-label={t("social.queue.deleteRemote")}><Icon name="trash" size={14} /></button>}</Line>)}</ul>
+        {done.length ? <ul className="sx-q-list">{done.slice(0, 60).map((r) => <Line key={r.p.id + r.d.accountId} r={r}>{r.d.remoteStatus !== "deleted" && <ConfirmButton className="btn btn-small btn-ghost" disabled={!remoteEnabled} icon="trash" ariaLabel={t("social.queue.deleteRemote")} label="" confirmLabel={t("social.confirm.remote")} onConfirm={() => void del(r, true)} />}</Line>)}</ul>
           : <EmptyState icon="report" title={t("social.queue.noneDone")} />}
       </section>
     </>

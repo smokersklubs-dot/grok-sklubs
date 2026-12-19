@@ -9,6 +9,7 @@ import { errText } from "../../api";
 import { useSocialApi } from "./socialApi";
 import { intlLocale, useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
+import { askConfirm } from "../AskDialog";
 import { NetworkLogo, StatusPill } from "./SocialBits";
 import { SocialMediaPicker } from "./SocialMediaPicker";
 import { useSignatures } from "./SocialFeeds";
@@ -38,6 +39,7 @@ export function SocialComposer({ overview, campaigns, post, day, best, agent, on
   const [previewNets, setPreviewNets] = useState<NetworkId[]>(() => overview.networks.slice(0, 2).map((n) => n.id));
   const first = useRef<HTMLTextAreaElement>(null);
   const [allNets, setAllNets] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const loc = intlLocale();
   const suggested = useMemo(() => nextBestTime(best.slots), [best.slots]);
   const { signatures } = useSignatures();
@@ -81,7 +83,7 @@ export function SocialComposer({ overview, campaigns, post, day, best, agent, on
       onAgent(t("social.notice.improving", { name: agent.name }));
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
-  const remove = () => { if (current && window.confirm(t("social.confirm.delete"))) void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(ok=>{if(ok)onClose();}); };
+  const remove = async () => { if (current) { if (!await askConfirm(t("social.confirm.delete"))) return; void run(async () => { await api("DELETE", `/social/posts/${current.id}`); return null; }, "social.notice.deleted").then(ok=>{if(ok)onClose();}); } };
   const cancel = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/cancel`)).post, "social.notice.cancelled");
   const reopen = () => current && run(async () => (await api<{ post: Post }>("POST", `/social/posts/${current.id}/reopen`)).post, "social.notice.reopened");
   const variantAccount = usable.find((a) => a.id === variantFor);
@@ -91,7 +93,7 @@ export function SocialComposer({ overview, campaigns, post, day, best, agent, on
     const n = overview.networks.find((x) => x.id === id)!;
     return { id: `preview:${id}`, network: id, externalId: "", handle: n.label, displayName: t("social.preview.yourAccount"), scopes: [], meta: {}, status: "connected", lastError: null, expiresAt: null };
   });
-  const close = () => { if (!dirty || window.confirm(t("social.confirm.discard"))) onClose(); };
+  const close = async () => { if (!dirty) { onClose(); return; } if (await askConfirm(t("social.confirm.discard"))) onClose(); };
   const textLength = countChars(draft.text, "graphemes");
   useEffect(() => { first.current?.focus(); }, []);
   const onKey = (e: KeyboardEvent) => {
@@ -244,7 +246,7 @@ export function SocialComposer({ overview, campaigns, post, day, best, agent, on
       </div>
       {error && <p className="sx-error" role="alert">{error}</p>}
       <div className="sx-composer-actions">
-        {current && !locked && <button type="button" className="btn btn-small btn-ghost sx-danger" onClick={remove} disabled={busy}><Icon name="trash" size={14} />{t("social.composer.delete")}</button>}
+        {current && !locked && <button type="button" className="btn btn-small btn-ghost sx-danger" disabled={busy} onClick={() => void remove()}><Icon name="trash" size={14} />{t("social.composer.delete")}</button>}
         {current && pending && <button type="button" className="btn btn-small" onClick={() => void cancel()} disabled={busy||!overview.remoteEnabled}>{t("social.composer.cancel")}</button>}
         {current?.status === "cancelled" && <button type="button" className="btn btn-small" onClick={() => void reopen()} disabled={busy||!overview.remoteEnabled}>{t("social.composer.reopen")}</button>}
         <span className="sx-spacer" />

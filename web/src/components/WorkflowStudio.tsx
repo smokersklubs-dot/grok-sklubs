@@ -22,6 +22,7 @@ import { openBoard } from "../lib/workboard";
 import { intlLocale, useT } from "../i18n";
 import { runtimeFor, preparedChantierId } from "../lib/workflowObservation";
 import { kindLabels } from "./workflowLabels";
+import { askConfirm } from "./AskDialog";
 import { addDraftConnection, removeDraftConnection, moveDraftNode, assignDraftAgent, isChantierOnlyKind, workflowExecutionMode, type WorkflowPosition, type WorkflowDraft, type WorkflowNodeKind } from "../../../server/src/workflow-draft.js";
 import type { WorkflowRuntimeStatus } from "../../../server/src/workflow-runtime-status.js";
 import type { WorkflowPreview } from "../../../server/src/workflow-preview.js";
@@ -164,7 +165,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   async function create() {
-    if (!accountId || busy || (dirty && !window.confirm(t("workflow.studio.discardConfirm")))) return;
+    if (!accountId || busy || (dirty && !await askConfirm(t("workflow.studio.discardConfirm")))) return;
     setBusy(true); setError("");
     try {
       const result = await request<{ item: Stored }>("POST", "/workflow-drafts", newDraft(accountId, t("workflow.studio.manualStart")));
@@ -302,7 +303,7 @@ function AccountWorkflowStudio({ accountId }: { accountId: string }) {
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   }
   async function remove() {
-    if (!current || busy || !window.confirm(t("workflow.studio.deleteConfirm"))) return;
+    if (!current || busy || !await askConfirm(t("workflow.studio.deleteConfirm"))) return;
     setBusy(true); setError("");
     try {
       await request("DELETE", "/workflow-drafts/" + encodeURIComponent(current.draft.id) + "?revision=" + current.revision);

@@ -157,8 +157,10 @@ services:
       # Ordinateurs éveillés en même temps par compte (D-23) ; le compte propriétaire et les opérateurs : MAX_DESKTOPS (exemptés).
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
-      # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
-      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
+      # Durée max d'un tour Claude Code / Codex, en minutes (60 par défaut : plus aucun tour sans limite).
+      # Au dépassement : arrêt propre à un point sûr, travail gardé, carte « Continue » (ou continuation automatique
+      # quand la routine/tâche avance : agent/timeoutresume.ts, L72) — jamais de tour infini par défaut.
+      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
       DESKTOP_MEMORY: "${SKLUBOT_DESKTOP_MEMORY:-2g}"
       # Facultatif : taille maximale du disque propre de chaque ordinateur (ex. 20G), seulement là où Docker sait la
       # limiter (overlay2 sur xfs avec pquota, btrfs, zfs) ; ailleurs, ignoré. Vide = pas de limite.

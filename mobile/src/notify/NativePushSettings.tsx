@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Switch, Text, View } from "react-native";
+import { Switch, Text, View } from "react-native";
 import { useStore } from "../state/store";
 import { usePrefs } from "../state/prefs";
 import { liveDisable } from "../live";
@@ -66,9 +66,7 @@ export function NativePushSettings() {
         {selected && (remote.failed || (status && (!status.registered || !status.enabled))) &&
           <Button variant="ghost" label={t("notify.native.reactivate")} disabled={busy} onPress={()=>void toggle(true)} />}
         {selected && notify && status?.enabled && status.available &&
-          <Button variant="ghost" label={t("notify.native.test")} busy={busy} onPress={()=>Alert.alert(t("notify.native.test"),t("notify.native.testConfirm"),[
-            {text:t("common.cancel"),style:"cancel"},{text:t("notify.native.test"),onPress:()=>void test()}
-          ])} />}
+          <Button variant="ghost" label={t("notify.native.test")} busy={busy} onPress={()=>{ setTestResult(null); void test(); }} />}
         {testResult && <Text style={{color:c.text2}}>{testResult}</Text>}
         <ErrorNote>{error}</ErrorNote>
       </View>

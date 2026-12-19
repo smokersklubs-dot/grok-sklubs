@@ -21,6 +21,7 @@ import { automationOf } from "./automations.js";
 import { resolveModel } from "./llm/index.js";
 import { modelChain } from "./agent/reliability.js";
 import { botModelRef, cachedHealth, checkModel } from "./modelhealth.js";
+import { backupVerdict, knownBroken, warmBackups } from "./agent/backupmodels.js";
 import { tr } from "./i18n.js";
 import { runs, type RoutineRecord } from "./routines.js";
 import { rows, users, type BotRecord } from "./store.js";
@@ -29,6 +30,8 @@ export const NOTICE_EVERY_MS = 6 * 3600_000;
 const SICK = new Set(["reconnect", "no_credit", "down"]);
 const lastNotice = new Map<string, number>();
 const lastDemoLog = new Map<string, number>();
+/** The scheduler's re-schedule callback, set once at start (breaks the import cycle scheduler → guard → scheduler). */
+export const rescheduleRef = { current: null as ((routineId: string) => void) | null };
 
 /** True when the bot's turns would be answered by the demo model: chosen, or the fallback when its own model is gone. */
 export function onDemoModel(bot: BotRecord): boolean {
@@ -55,6 +58,20 @@ function ownFailure(bot: BotRecord, ref: string): { label: string; reason: strin
   return null;
 }
 
+/** Whether the model is known to refuse or mishandle tool calls (a local 9B without reliable tool-calling). */
+export function toolCallingBad(bot: BotRecord, ref: string): { label: string; reason: string } | null {
+  const v = backupVerdict(bot.userId, ref);
+  if (v && !v.ok && !v.tools) return { label: ref, reason: tr(users.localeOf(bot.userId), "it refuses tool calls (checked)") };
+  if (v && v.ok && !v.tools) return { label: ref, reason: tr(users.localeOf(bot.userId), "it answered but cannot take tools (checked)") };
+  if (knownBroken(bot.userId, ref)) return { label: ref, reason: tr(users.localeOf(bot.userId), "it is known broken") };
+  return null;
+}
+
+/** Ensure a fresh tool-calling verdict exists before a tooled routine runs: warm-check in the background when stale. */
+export async function ensureToolVerdict(user: { id: string }, ref: string): Promise<void> {
+  if (!backupVerdict(user.id, ref)) { warmBackups(user as never, [ref]); }
+}
+
 /**
  * What is wrong with the bot's model, or null when nothing is known to be wrong. A run still goes ahead while one of its
  * backups (the free relay or the account's backup models, agent/reliability.ts modelChain) is not known to be failing:
@@ -69,20 +86,29 @@ export function failingModel(bot: BotRecord): { label: string; reason: string } 
   return backups.some((next) => !ownFailure(bot, next)) ? null : sick;
 }
 
-/** scheduler.ts fireRoutine: true when this due run is skipped because its model is failing. */
+/** scheduler.ts fireRoutine: true when this due run is skipped because its model is failing or cannot take tools. */
 export function skipForFailingModel(r: RoutineRecord, bot: BotRecord, byHand: boolean): boolean {
   if (byHand || r.trigger !== "cron" || automationOf(r.id).mode !== "ai") return false;
-  const sick = failingModel(bot);
+  const ref = botModelRef(bot);
+  const user = users.byId(bot.userId);
+  // A tooled routine never runs on a model without a fresh tool-calling verdict: the first due run waits for the
+  // background check (next due time knows), so a local 9B without reliable tools cannot run tools silently even once.
+  if (user && !backupVerdict(user.id, ref)) {
+    // No fresh tool-calling verdict: skip this due slot, check in the background and let the next slot decide.
+    void ensureToolVerdict(user, ref).then(() => { try { rescheduleRef.current?.(r.id); } catch { /* routine gone meanwhile */ } }).catch(() => undefined);
+    runs.skipped(r.id, "The model's tool-calling is being checked: skipped this slot; the next scheduled run decides.");
+    return true;
+  }
+  const sick = failingModel(bot) ?? toolCallingBad(bot, ref);
   if (!sick) {
-    const user = users.byId(bot.userId);
-    if (r.failures > 0 && user && !cachedHealth(bot.userId, botModelRef(bot))) void checkModel(user, botModelRef(bot)).catch(() => undefined);
+    if (r.failures > 0 && user && !cachedHealth(bot.userId, ref)) void checkModel(user, ref).catch(() => undefined);
     return false;
   }
-  runs.skipped(r.id, `The model ${sick.label} is failing: skipped. ${sick.reason}`);
+  runs.skipped(r.id, `The model ${sick.label} cannot run this tooled routine: skipped. ${sick.reason}`);
   const t = Date.now();
   if ((lastNotice.get(bot.id) ?? 0) <= t - NOTICE_EVERY_MS) {
     lastNotice.set(bot.id, t);
-    rows.append(bot, { kind: "notice", tone: "warn", text: tr(users.localeOf(bot.userId), "My scheduled routines are skipped for now: the model {model} is failing ({reason}). Fix it in Settings → Models, or give me another model; they start again on their own once it answers.", { model: sick.label, reason: sick.reason }), action: { kind: "settings", section: "models" } });
+    rows.append(bot, { kind: "notice", tone: "warn", text: tr(users.localeOf(bot.userId), "My scheduled routines are skipped for now: the model {model} cannot take tools ({reason}). Choose another model in Settings → Models, or give me a backup that takes tools; they start again on their own once it answers.", { model: sick.label, reason: sick.reason }), action: { kind: "settings", section: "models" } });
   }
   return true;
 }

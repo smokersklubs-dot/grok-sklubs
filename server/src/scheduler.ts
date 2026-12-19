@@ -34,7 +34,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { rescheduleRef, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -52,6 +52,7 @@ export const dueAt = (routineId: string) => due.get(routineId);
 export const dueEntries = (): [string, number][] => [...due.entries()];
 
 export function schedule(routineId: string, after = now()) {
+  rescheduleRef.current = schedule;
   const r = routines.byId(routineId);
   const from = Math.max(now(), after); // after a left-out slot: strictly after it
   due.delete(routineId);

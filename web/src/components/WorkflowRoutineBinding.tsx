@@ -1,6 +1,7 @@
 import { useEffect,useState } from "react";
 import { api,errText } from "../api";
 import { intlLocale,useT } from "../i18n";
+import { askConfirm } from "./AskDialog";
 type Routine={id:string;name:string;trigger:string;enabled:boolean};
 type Binding={mode:string;target:string};
 type Run={id:string;status:string;note?:string;at?:number};
@@ -41,7 +42,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,agentNames,reference,
  const bound=binding?.mode==="workflow"&&binding.target.startsWith(reference+"@");
  async function bind(){
   if(disabled||busy||!routine||routine.enabled||!binding||!agentIds.includes(agent))return;
-  if(!window.confirm(t("workflow.routine.bindConfirm")))return;
+  if(!await askConfirm(t("workflow.routine.bindConfirm")))return;
   setBusy(true);setError("");setNotice("");
   try{
    const r=await api<{automation:Binding}>("PUT","/routines/"+encodeURIComponent(id)+"/automation",{mode:"workflow",target:reference},undefined,accountId);
@@ -63,7 +64,7 @@ export function WorkflowRoutineBinding({accountId,agentIds,agentNames,reference,
  }
  async function toggle(enabled:boolean){
   if(disabled||busy||!routine||!bound||!agentIds.includes(agent))return;
-  if(!window.confirm(t(enabled?"workflow.routine.enableConfirm":"workflow.routine.pauseConfirm")))return;
+  if(!await askConfirm(t(enabled?"workflow.routine.enableConfirm":"workflow.routine.pauseConfirm")))return;
   setBusy(true);setError("");setNotice("");
   try{
    const r=await api<{routine:Routine}>("PATCH","/routines/"+encodeURIComponent(id)+"/automation/enabled",{enabled,expectedTarget:binding?.target},undefined,accountId);

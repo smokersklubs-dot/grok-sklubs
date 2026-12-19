@@ -2,7 +2,7 @@ import * as Application from "expo-application";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, ScrollView, Switch, Text, View } from "react-native";
+import { Linking, ScrollView, Switch, Text, View } from "react-native";
 import { useWindowDimensions } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,6 +25,7 @@ import { useStore } from "../state/store";
 import { useTheme } from "../theme";
 import { openWeb } from "../lib/web";
 import { BlockedPeopleSheet, DeleteAccountSheet } from "../components/AccountSafety";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { loadBotTheme, useBotTheme } from "../theme/botTheme";
 import type { RootStack } from "./types";
 
@@ -37,6 +38,7 @@ export function SettingsScreen() {
   const origin = useStore((s) => s.origin);
   const prefs = usePrefs();
   const [denied, setDenied] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; danger?: boolean; onConfirm: () => void } | null>(null);
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [blockedOpen, setBlockedOpen] = useState(false);
@@ -89,10 +91,7 @@ export function SettingsScreen() {
       <SectionTitle>{t("settings.account")}</SectionTitle>
       <Card style={{ padding: 0 }}>
         <Row icon="user" title={user?.name || user?.email || ""} subtitle={user?.name ? user.email : undefined} />
-        <Row icon="globe" title={t("settings.server")} subtitle={origin ?? ""} onPress={() => Alert.alert(t("server.change"), t("settings.changeServerConfirm"), [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("common.continue"), onPress: async () => { await useStore.getState().signOut(); await useStore.getState().forgetServer(); } },
-        ])} />
+        <Row icon="globe" title={t("settings.server")} subtitle={origin ?? ""} onPress={() => setConfirm({ title: t("server.change"), body: t("settings.changeServerConfirm"), danger: false, onConfirm: async () => { await useStore.getState().signOut(); await useStore.getState().forgetServer(); } })} />
       </Card>
 
       <SectionTitle>{t("settings.language")}</SectionTitle>
@@ -161,14 +160,12 @@ export function SettingsScreen() {
 
       <View style={{ height: 18 }} />
       <Card style={{ padding: 0 }}>
-        <Row icon="logout" danger title={t("settings.signOut")} right={<Icon name="chevron" size={18} color={c.text3} />} onPress={() => Alert.alert(t("settings.signOut"), t("settings.signOutConfirm"), [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("settings.signOut"), style: "destructive", onPress: () => void useStore.getState().signOut() },
-        ])} />
+        <Row icon="logout" danger title={t("settings.signOut")} right={<Icon name="chevron" size={18} color={c.text3} />} onPress={() => setConfirm({ title: t("settings.signOut"), body: t("settings.signOutConfirm"), danger: true, onConfirm: () => void useStore.getState().signOut() })} />
         <Row icon="close" danger title={t("account.delete")} subtitle={t("account.deleteHint")} onPress={() => setDeleting(true)} />
       </Card>
       <DeleteAccountSheet open={deleting} onClose={() => setDeleting(false)} />
       <BlockedPeopleSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} />
+      {confirm && <ConfirmDialog title={confirm.title} body={confirm.body} confirmStyle={confirm.danger ? "danger" : "primary"} visible onConfirm={confirm.onConfirm} onClose={() => setConfirm(null)} />}
     </ScrollView>
     </View>
   );

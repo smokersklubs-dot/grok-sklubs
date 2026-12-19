@@ -17,6 +17,7 @@ import { STUDIOS, type StudioId } from "./designTemplates.ts";
 import "./DesignStudio.css";
 import { useStore } from "../../store";
 import { IconButton } from "../ui";
+import { askConfirm } from "../AskDialog";
 
 const param = () => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("design") : null);
 function setParam(id: string | null) {
@@ -111,7 +112,7 @@ function AccountDesignStudio(){
                   <span className="ds-doc-title">{d.title}</span>
                   <span className="ds-doc-meta">{t(`design.studio.${d.studio}.name` as Key)} · {t("design.version", { n: d.version })} · {new Date(d.updatedAt).toLocaleDateString()}</span>
                 </button>
-                <button type="button" className="ds-mini" aria-label={t("design.home.delete", { title: d.title })} onClick={async () => { if (window.confirm(t("design.home.deleteConfirm", { title: d.title }))) { try{await designApi.remove(d.id); refresh();}catch(e){setMsg(errText(t,e));} } }}>✕</button>
+                <button type="button" className="ds-mini" aria-label={t("design.home.delete", { title: d.title })} onClick={async () => { if (await askConfirm(t("design.home.deleteConfirm", { title: d.title }))) { try{await designApi.remove(d.id); refresh();}catch(e){setMsg(errText(t,e));} } }}>✕</button>
               </li>
             ))}
           </ul>

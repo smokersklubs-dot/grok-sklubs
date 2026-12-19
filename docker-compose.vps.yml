@@ -153,7 +153,7 @@ services:
       MAX_DESKTOPS_PER_ACCOUNT: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT:-1}"
       MAX_DESKTOPS_PER_ACCOUNT_OPERATOR: "${SKLUBOT_MAX_DESKTOPS_PER_ACCOUNT_OPERATOR:-${SKLUBOT_MAX_DESKTOPS:-4}}"
       # Durée max d'un tour Claude Code / Codex, en minutes (0 = sans limite).
-      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-0}"
+      ENGINE_TURN_TIMEOUT_MINUTES: "${SKLUBOT_ENGINE_TURN_TIMEOUT_MINUTES:-60}"
       # bot_message avec attente : attente par défaut et maximale de la réponse d'un autre bot (secondes) ; disque d'un
       # ordinateur de bot rempli à ce pourcentage : carte « disque plein ».
       BOT_WAIT_DEFAULT_SECONDS: "${SKLUBOT_BOT_WAIT_DEFAULT_SECONDS:-180}"

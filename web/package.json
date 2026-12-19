@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "tsc -p tsconfig.json --noEmit && node scripts/lint.mjs",
     "test": "node --experimental-strip-types --no-warnings --test --test-concurrency=1 scripts/*.test.mjs",
     "check:contrast": "node scripts/check-contrast.mjs",
     "check:palette": "node scripts/check-palette.mjs",

@@ -5,6 +5,7 @@ import { useSocialApi } from "./socialApi";
 import { intlLocale, useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { EmptyState, StatusPill } from "./SocialBits";
+import { askConfirm } from "../AskDialog";
 import type { Campaign, Post } from "./socialApi";
 
 const COLORS = ["lavender", "rose", "mint", "sky", "peach"] as const;
@@ -20,7 +21,7 @@ export function SocialCampaigns({ campaigns, posts, onChanged, onOpen }: { campa
     setError("");
     try { await api("POST", "/social/campaigns", form); setForm({ name: "", goal: "", color: "lavender", startsAt: "", endsAt: "" }); onChanged(t("social.notice.campaign")); } catch (e) { setError(errText(e)); }
   };
-  const remove = async (c: Campaign) => { if (window.confirm(t("social.confirm.campaign", { name: c.name }))) { try { await api("DELETE", `/social/campaigns/${c.id}`); onChanged(t("social.notice.campaignDeleted")); } catch (e) { setError(errText(e)); } } };
+  const remove = async (c: Campaign) => { if (await askConfirm(t("social.confirm.campaign", { name: c.name }))) { try { await api("DELETE", `/social/campaigns/${c.id}`); onChanged(t("social.notice.campaignDeleted")); } catch (e) { setError(errText(e)); } } };
   return (
     <section className="home-section" aria-labelledby="sx-camp-title">
       <div className="home-section-head"><h2 id="sx-camp-title"><Icon name="target" size={18} />{t("social.campaigns.title")}</h2></div>

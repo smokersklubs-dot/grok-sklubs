@@ -40,6 +40,13 @@ export const users = {
     const clean = email.trim().toLowerCase();
     q.run("INSERT INTO users (id, email, name, pass_hash, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)", id, clean, oneLine(name).slice(0, 80) || clean.split("@")[0], passHash, locale, now());
     q.run("INSERT INTO settings (user_id) VALUES (?)", id);
+    // Safety caps on a new account: unattended work (routines, background tasks, nudges, memory upkeep) stops at the
+    // default token ceiling until the owner sets their own caps. A person's own turns are never stopped by these
+    // (mode unattended): the ceiling protects against runaway background loops, not against deliberate use.
+    try {
+      const { safetyCaps } = require("./usagecaps.js") as typeof import("./usagecaps.js");
+      safetyCaps(id);
+    } catch { /* caps unavailable: no default ceiling, the account still works */ }
     return users.byId(id)!;
   },
 };

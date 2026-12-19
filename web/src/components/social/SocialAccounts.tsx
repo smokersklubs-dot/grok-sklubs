@@ -11,6 +11,7 @@ import { useSocialApi } from "./socialApi";
 import { useT, type Key } from "../../i18n";
 import { Icon } from "../Icon";
 import { NetworkLogo } from "./SocialBits";
+import { ConfirmButton } from "../ui";
 import { GUIDE_URL, type Account, type NetworkInfo, type Overview } from "./socialApi";
 
 function Setup({ n, overview, onDone }: { n: NetworkInfo; overview: Overview; onDone: (notice: string) => void }) {
@@ -100,7 +101,6 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
   const [error, setError] = useState("");
   const disconnect = async (a: Account) => {
     if(!overview.remoteEnabled)return;
-    if (!window.confirm(t("social.confirm.disconnect", { handle: a.handle }))) return;
     try { const r = await api<{ cancelled: number }>("DELETE", `/social/accounts/${a.id}`); onChanged(t("social.notice.disconnected", { n: r.cancelled })); } catch (e) { setError(errText(e)); }
   };
   return (
@@ -127,7 +127,7 @@ export function SocialAccounts({ overview, onChanged }: { overview: Overview; on
                   <span className="sx-acct-handle">{a.handle}</span>
                   {a.status !== "connected" && <span className="status-chip is-warn" title={a.lastError ?? ""}>{t("social.account.reauth")}</span>}
                   <span className="sx-scopes">{a.scopes.slice(0, 4).map((s) => <code key={s}>{s}</code>)}</span>
-                  <button type="button" className="btn btn-small btn-ghost" disabled={!overview.remoteEnabled} onClick={() => void disconnect(a)} aria-label={t("social.account.disconnectOf", { handle: a.handle })}><Icon name="logout" size={14} /></button>
+                  <ConfirmButton className="btn btn-small btn-ghost" disabled={!overview.remoteEnabled} icon="logout" ariaLabel={t("social.account.disconnectOf", { handle: a.handle })} label="" confirmLabel={t("social.confirm.disconnect", { handle: a.handle })} onConfirm={() => void disconnect(a)} />
                 </div>
               ))}
               <button type="button" className="btn btn-small sx-net-toggle" disabled={!overview.remoteEnabled} aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? "" : n.id)}>

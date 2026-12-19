@@ -1,7 +1,7 @@
 /** Native history and source editing. Only the system browser runs an artifact. */
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createSendKeys } from "../../shared/sendKey";
 import type { ApiClient } from "../api/client";
@@ -14,6 +14,7 @@ import { clockTime, dayLabel } from "../lib/format";
 import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
 import { Button, Card, Empty, ErrorNote, Field, Loading, Row, text } from "./ui";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 type Target = { item: Artifact; botId: string; thread?: number };
 
@@ -73,6 +74,7 @@ function ArtifactSheet({ botId, item, thread, client, owner, close }: Target & {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ title: string; message: string; danger: boolean; proceed: () => void } | null>(null);
   const lock = useRef(false);
   const mounted = useRef(true);
   const active = () => mounted.current && useStore.getState().client === client && useStore.getState().user?.id === owner;
@@ -115,10 +117,7 @@ function ArtifactSheet({ botId, item, thread, client, owner, close }: Target & {
   }, []); // Mounted for a single artifact and account. Refresh explicitly to preserve the selected revision.
 
   function confirm(message: string, proceed: () => void) {
-    Alert.alert(title, message, [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("common.continue"), onPress: proceed },
-    ]);
+    setPending({ title, message, danger: false, proceed });
   }
   function dismiss() {
     if (lock.current) return;
@@ -151,7 +150,7 @@ function ArtifactSheet({ botId, item, thread, client, owner, close }: Target & {
     const target = { artifact: token, artifactVersion: version.id, thread };
     await useStore.getState().send(botId, text, [], keys.keyFor(JSON.stringify([botId, target, text])), target);
     keys.done();
-    if (active()) { close(); Alert.alert(title, t("artifact.sent")); }
+    if (active()) { close(); setPending({ title, message: t("artifact.sent"), danger: false, proceed: () => setPending(null) }); }
   }
 
   async function data(scope: DataScope, change?: { revision: number; value: unknown }) {
@@ -265,6 +264,7 @@ function ArtifactSheet({ botId, item, thread, client, owner, close }: Target & {
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      {pending && <ConfirmDialog title={pending.title} body={pending.message} confirmStyle={pending.danger ? "danger" : "primary"} visible onConfirm={pending.proceed} onClose={() => setPending(null)} />}
     </Modal>
   );
 }

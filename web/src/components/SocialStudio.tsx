@@ -23,6 +23,7 @@ import { bestSlots } from "./social/bestSlots";
 import { SocialAnalytics, SocialQueue } from "./social/SocialQueue";
 import { BotAvatar } from "./Avatar";
 import { localToIso, isoToLocal, useSocialData, SocialAccountContext, useSocialApi, type Post } from "./social/socialApi";
+import { askConfirm } from "./AskDialog";
 import "./social/social.css";
 
 // The calendar first (where a planner lives), then the lists; the set-up views after a separator.
@@ -49,6 +50,7 @@ function AccountSocialStudio() {
   const [pane, setPane] = useState<"calendar" | "drafts" | "approvals" | "channels">("calendar");
   // After « Améliorer avec Juno », the studio reloads for a while so the revised draft shows up by itself.
   const [watchUntil, setWatchUntil] = useState(0);
+  // Web confirm dialogs: zéro window.confirm, the app's own AskDialogHost answers.
 
   // Back from a network's sign-in page: say what happened, then clean the address.
   useEffect(() => {
@@ -58,16 +60,16 @@ function AccountSocialStudio() {
     if (q.has("connected") || q.has("socialError")) { q.delete("connected"); q.delete("socialError"); history.replaceState(null, "", `${location.pathname}?${q.toString()}`); }
   }, [t]);
   const changed = useCallback((n: string) => { setNotice(n); setFail(""); void reload(); }, [reload]);
-  const openPost = (p: Post) => { if(editing&&!window.confirm(t("social.confirm.discard")))return; setEditing({ post: p, day: null }); setWriter(false); };
-  const newPost = (day: Date | null = null) => {
-    if(editing&&!window.confirm(t("social.confirm.discard")))return;
+  const openPost = async (p: Post) => { if(editing&&!(await askConfirm(t("social.confirm.discard"))))return; setEditing({ post: p, day: null }); setWriter(false); };
+  const newPost = async (day: Date | null = null) => {
+    if(editing&&!(await askConfirm(t("social.confirm.discard"))))return;
     setEditing({ post: null, day: day ? new Date(day) : null }); setWriter(false);
   };
   // The calendar gives the exact slot (day and time); an undated draft dropped there gets that time.
   const move = async (p: Post, to: Date) => {
-    if (to.getTime() < Date.now() && !window.confirm(t("social.confirm.past"))) return;
+    if (to.getTime() < Date.now() && !await askConfirm(t("social.confirm.past"))) return;
     const hadApproval = p.deliveries.some((d) => d.status === "scheduled" || d.status === "awaiting_approval");
-    if (hadApproval && !window.confirm(t("social.confirm.move"))) return;
+    if (hadApproval && !await askConfirm(t("social.confirm.move"))) return;
     try { await api("PUT", `/social/posts/${p.id}`, { expectedRevision: p.revision, scheduledAt: localToIso(isoToLocal(to.toISOString())) }); changed(t(hadApproval ? "social.notice.movedRevoked" : p.scheduledAt ? "social.notice.moved" : "social.notice.planned")); }
     catch (e) { setFail(errText(e)); }
   };

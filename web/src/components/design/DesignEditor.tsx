@@ -17,6 +17,7 @@ import { useDesignApi, errText, type DesignFull, type DesignSystem } from "./des
 import { addNode, commit, duplicate, historyOf, moveBy, pageOf, redo, removeNodes, reorder, undo, type DesignDocData, type DesignNode, type History } from "./designModel.ts";
 import { pageSvg } from "./designSvg.ts";
 import { HOUSE_TOKENS, STUDIOS } from "./designTemplates.ts";
+import { askConfirm } from "../AskDialog";
 
 export function DesignEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const designApi=useDesignApi();
@@ -127,12 +128,12 @@ export function DesignEditor({ id, onClose }: { id: string; onClose: () => void 
     return <div className="ds-editor ds-loading" role="status">{message || t("design.loading")}</div>;
   }
 
-  const close = () => { if (!dirty || window.confirm(t("design.leave.confirm"))) onClose(); };
+  const close = async () => { if (!dirty) { onClose(); return; } if (await askConfirm(t("design.leave.confirm"))) onClose(); };
 
   return (
     <div className="ds-editor">
       <header className="ds-topbar">
-        <button type="button" className="ds-icon-btn" onClick={close} aria-label={t("design.back")}>←</button>
+        <button type="button" className="ds-icon-btn" onClick={() => void close()} aria-label={t("design.back")}>←</button>
         <div className="ds-topbar-title">
           <label className="ds-sr" htmlFor="ds-title">{t("design.title.label")}</label>
           <input id="ds-title" className="ds-title-input" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />

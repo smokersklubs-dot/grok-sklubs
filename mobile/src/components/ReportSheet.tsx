@@ -4,7 +4,7 @@
  * words; the report stays on the server, masked, for whoever runs it (Surveillance; docs/STORES.md « Modération »).
  */
 import { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MessageBody, Row } from "../api/types";
 import { errText, useT, type Key } from "../i18n";
@@ -12,6 +12,7 @@ import { useStore } from "../state/store";
 import { radius, useTheme } from "../theme";
 import { Icon } from "./Icon";
 import { tap } from "./ui";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { blockRequest, canReport, isOtherPerson, REPORT_REASONS, reportRequest, type ReportReason } from "../lib/report";
 
 export { canReport };
@@ -22,21 +23,24 @@ export function BlockButton({ body }: { body: MessageBody }) {
   const t = useT();
   const viewer = useStore((s) => s.user?.id);
   const origin = body.origin;
+  const [blockConfirm, setBlockConfirm] = useState<{ title: string; body: string; danger: boolean; onConfirm: () => Promise<void> } | null>(null);
+  const [blockError, setBlockError] = useState<string | null>(null);
   if (!origin || !isOtherPerson(body, viewer)) return null;
-  const go = () => Alert.alert(t("block.confirmTitle", { name: origin.name }), t("block.confirmBody"), [
-    { text: t("common.cancel"), style: "cancel" },
-    { text: t("block.action"), style: "destructive", onPress: async () => {
+  const go = () => {
+    setBlockConfirm({ title: t("block.confirmTitle", { name: origin.name }), body: t("block.confirmBody"), danger: true, onConfirm: async () => {
       try {
         const r = blockRequest(origin);
         const res = await useStore.getState().call<{ blocks: { userId: string }[] }>("POST", r.path, r.body);
         useStore.getState().setBlocked(res.blocks.map((b) => b.userId));
-      } catch (e) { Alert.alert("", errText(e)); }
-    } },
-  ]);
+      } catch (e) { setBlockError(errText(e)); }
+    } });
+  };
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={t("block.actionFor", { name: origin.name })} hitSlop={6} onPress={() => { tap(); go(); }} style={[styles.button, { borderColor: c.border }]}>
       <Icon name="close" size={16} color={c.text2} />
       <Text style={{ color: c.text2, fontSize: 13, fontWeight: "600" }}>{t("block.action")}</Text>
+      {blockError && <Text style={{ color: c.danger, fontSize: 12, marginTop: 2 }}>{blockError}</Text>}
+      {blockConfirm && <ConfirmDialog title={blockConfirm.title} body={blockConfirm.body} confirmStyle="danger" visible onConfirm={() => void blockConfirm.onConfirm().then(() => setBlockConfirm(null))} onClose={() => setBlockConfirm(null)} />}
     </Pressable>
   );
 }
@@ -64,6 +68,8 @@ function ReportSheet({ row, onClose }: { row: Row; onClose: () => void }) {
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [sentError, setSentError] = useState<string | null>(null);
   const send = async () => {
     if (!reason || !client) return;
     setBusy(true);
@@ -71,8 +77,8 @@ function ReportSheet({ row, onClose }: { row: Row; onClose: () => void }) {
       const r = reportRequest(row, reason, note);
       await client.post(r.path, r.body);
       onClose();
-      Alert.alert("", t("report.sent"));
-    } catch (e) { Alert.alert("", errText(e)); } finally { setBusy(false); }
+      setSent(true);
+    } catch (e) { setSentError(errText(e)); } finally { setBusy(false); }
   };
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -101,6 +107,8 @@ function ReportSheet({ row, onClose }: { row: Row; onClose: () => void }) {
                 {busy ? <ActivityIndicator color={c.userBubbleFg} /> : <Text style={{ color: reason ? c.userBubbleFg : c.text3, fontWeight: "700", fontSize: 16 }}>{t("report.send")}</Text>}
               </Pressable>
             </View>
+            {sent && <Text style={{ color: c.ok, fontSize: 14 }}>{t("report.sent")}</Text>}
+            {sentError && <Text style={{ color: c.danger, fontSize: 14 }}>{sentError}</Text>}
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>

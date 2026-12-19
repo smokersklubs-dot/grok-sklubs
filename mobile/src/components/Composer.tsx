@@ -7,7 +7,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Attachment, Bot, Live } from "../api/types";
 import { errText, useT } from "../i18n";
@@ -39,6 +39,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const running = !!live?.running;
@@ -65,7 +66,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
     if (!waiting) return;
     const flush = () => void offline.flush(bot.id, (m) => useStore.getState().send(bot.id, m.text, [], m.key)).then((r) => {
       setWaiting(r.left);
-      for (const f of r.failed) Alert.alert(t("offline.refused"), `${f.error}\n\n${f.text.slice(0, 300)}`);
+      for (const f of r.failed) setError(`${f.error}\n\n${f.text.slice(0, 300)}`);
       if (r.failed.length || !r.left) void offline.draft(bot.id).then((d) => { if (d) setText((cur) => cur || d); });
     });
     flush();
@@ -75,9 +76,9 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
 
   const upload = async (files: Picked[]) => {
     const room = MAX_ATTACHMENTS - uploads.length;
-    if (files.length > room) Alert.alert("", t("composer.tooMany"));
+    if (files.length > room) setError(t("composer.tooMany"));
     for (const f of files.slice(0, Math.max(0, room))) {
-      if (f.size !== null && f.size > MAX_UPLOAD_BYTES) { Alert.alert("", t("composer.tooBig", { name: f.name })); continue; }
+      if (f.size !== null && f.size > MAX_UPLOAD_BYTES) { setError(t("composer.tooBig", { name: f.name })); continue; }
       const id = `${Date.now()}-${Math.random()}`;
       setUploads((u) => [...u, { id, name: f.name, mime: f.mime, uri: f.uri, status: "uploading", attachment: null }]);
       try {
@@ -91,7 +92,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
         setUploads((u) => u.map((x) => (x.id === id ? { ...x, status: "ready", attachment: r.attachment } : x)));
       } catch (e) {
         setUploads((u) => u.map((x) => (x.id === id ? { ...x, status: "error" } : x)));
-        Alert.alert(t("composer.uploadFailed"), errText(e));
+        setError(errText(e));
       }
     }
   };
@@ -112,14 +113,14 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   };
   const [sheet, setSheet] = useState(false);
   const attach = () => { tap(); setSheet(true); };
-  const choose = (fn: () => Promise<void>) => { setSheet(false); setTimeout(() => void fn().catch((e) => Alert.alert("", errText(e))), 250); };
+  const choose = (fn: () => Promise<void>) => { setSheet(false); setTimeout(() => void fn().catch((e) => setError(errText(e))), 250); };
 
   const busyUploads = uploads.some((u) => u.status === "uploading");
   const ready = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
   const canSend = !sending && !busyUploads && (text.trim().length > 0 || ready.length > 0);
 
   const send = async () => {
-    if (!canSend) { if (busyUploads) Alert.alert("", t("composer.waitUploads")); return; }
+    if (!canSend) { if (busyUploads) { setError(t("composer.waitUploads")); return; } }
     tap();
     const body = text.trim();
     setSending(true);
@@ -138,7 +139,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
         keys.done();
         setText(""); void offline.setDraft(bot.id, "");
         setWaiting((n) => n + 1);
-      } else Alert.alert("", errText(e));
+      } else setError(errText(e));
     } finally {
       setSending(false);
     }
@@ -147,7 +148,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const stop = async () => {
     tap();
     setStopping(true);
-    try { await useStore.getState().stop(bot.id, live?.tasks?.length ? live.thread ?? 0 : undefined); } catch (e) { Alert.alert("", errText(e)); } finally { setStopping(false); }
+    try { await useStore.getState().stop(bot.id, live?.tasks?.length ? live.thread ?? 0 : undefined); } catch (e) { setError(errText(e)); } finally { setStopping(false); }
   };
 
   if (!canTalk) return <Text style={[styles.readOnly, { color: c.text3, borderColor: c.border }]}>{t("chat.readOnly")}</Text>;
@@ -222,6 +223,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           </Pressable>
         )}
       </View>
+      {error ? <Text style={[styles.error, { color: c.danger }]} numberOfLines={3}>{error}</Text> : null}
     </View>
   );
 }
@@ -238,4 +240,5 @@ const styles = StyleSheet.create({
   sheet: { width: "100%", maxWidth: 560, alignSelf: "center", flexGrow: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, gap: 2 },
   sheetRow: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingHorizontal: 12, borderRadius: radius.md },
   readOnly: { textAlign: "center", padding: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  error: { marginTop: 4, fontSize: 13, paddingHorizontal: 8 },
 });

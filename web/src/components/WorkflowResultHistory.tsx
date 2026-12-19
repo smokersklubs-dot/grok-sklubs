@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useRef,useState } from "react";
 import { api,errText } from "../api";
 import { intlLocale,useT } from "../i18n";
+import { askConfirm } from "./AskDialog";
 type Receipt={id:string;status:"running"|"done"|"failed"|"uncertain";executionId:string|null;taskKey:string;attempt:number;tool:string;startedAt:number;finishedAt:number|null;hasResult:boolean};
 type History={captureEnabled:boolean;receipts:Receipt[]};
 const labels={running:"workflow.status.running",done:"workflow.results.done",failed:"workflow.status.error",uncertain:"workflow.status.uncertain"} as const;
@@ -29,9 +30,9 @@ export function WorkflowResultHistory({accountId,workflowId,revision,canEnable}:
   try{await action(c.signal);}catch(e){if(!c.signal.aborted){setSelected(null);setError(errText(e));}}
   finally{if(!c.signal.aborted)setBusy(false);}
  }
- function toggle(enabled:boolean){
+ async function toggle(enabled:boolean){
   if(enabled&&!canEnable)return;
-  if(!window.confirm(t(enabled?"workflow.results.enableConfirm":"workflow.results.disableConfirm")))return;
+  if(!await askConfirm(t(enabled?"workflow.results.enableConfirm":"workflow.results.disableConfirm")))return;
   void perform(async signal=>{
    setSelected(null);
    await api("PUT",root+"/policy"+suffix,{enabled},signal,accountId);

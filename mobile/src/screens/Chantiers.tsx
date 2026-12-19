@@ -6,13 +6,14 @@
  */
 import { useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useWindowDimensions } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChantierSummary, ChantierView, DecisionAnswer, TaskState } from "../../../server/src/chantiertypes";
 import { Icon } from "../components/Icon";
 import { Button, Card, Chip, Empty, ErrorNote, Loading, SectionTitle, tap, text } from "../components/ui";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { errText, useT, type Key } from "../i18n";
 import { useStore } from "../state/store";
 import { useTheme } from "../theme";
@@ -32,6 +33,7 @@ export function ChantiersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; danger?: boolean; onConfirm: () => void } | null>(null);
   const loadList = useCallback(async () => { try { setList((await call<{ chantiers: ChantierSummary[] }>("GET", "/chantiers")).chantiers); setError(null); } catch (e) { setError(errText(e)); } }, [call]);
   const loadOne = useCallback(async (id: string) => { try { setOpen(await call<View_>("GET", `/chantiers/${id}`)); setError(null); } catch (e) { setError(errText(e)); } }, [call]);
   useEffect(() => { void loadList(); }, [loadList]);
@@ -102,10 +104,11 @@ export function ChantiersScreen() {
               <Text style={{ color: c.text2, fontSize: 14 }}>{t("chantier.metrics", { attempts: open.metrics.attempts, defects: open.metrics.defects, interventions: open.metrics.interventions })}</Text>
             )}
             {phoneActions(ch.status).approve && <Button label={t("chantier.approve")} disabled={busy || !!open.problems?.length} onPress={() => void act("POST", "/approve", {})} />}
-            {phoneActions(ch.status).stop && <Button label={t("chantier.stop")} variant="danger" disabled={busy} onPress={() => Alert.alert(t("chantier.stop"), t("chantier.stopConfirm"), [{ text: t("common.cancel"), style: "cancel" }, { text: t("chantier.stop"), style: "destructive", onPress: () => void act("POST", "/stop") }])} />}
+            {phoneActions(ch.status).stop && <Button label={t("chantier.stop")} variant="danger" disabled={busy} onPress={() => setConfirm({ title: t("chantier.stop"), body: t("chantier.stopConfirm"), danger: true, onConfirm: () => void act("POST", "/stop") })} />}
           </>
         )}
       </ScrollView>
+      {confirm && <ConfirmDialog title={confirm.title} body={confirm.body} confirmStyle={confirm.danger ? "danger" : "primary"} visible onConfirm={confirm.onConfirm} onClose={() => setConfirm(null)} />}
     </View>
   );
 }
