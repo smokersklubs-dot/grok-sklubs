@@ -349,11 +349,11 @@ test("step limit: a Continue button resumes the work once; a routine carries on 
   const routine = routines.create(b.id, { name: "Gros travail", prompt: `chain ${chain}`, trigger: "webhook" });
   const before = (await rowsOf(b.id)).length;
   assert.equal((await call("POST", `/routines/${routine.id}/run`)).status, 200);
-  await until(async () => (await rowsOf(b.id)).slice(before).some((x) => x.body.kind === "notice" && /le travail avance : je continue tout seul/.test((x.body as any).text)), "auto-continue notice");
+  await until(async () => (await rowsOf(b.id)).slice(before).some((x) => x.body.kind === "event" && x.body.quiet && /le travail avance : je continue tout seul/.test((x.body as any).text)), "auto-continue quiet line");
   await until(async () => { const l = (await rowsOf(b.id)).slice(before); return l.some((x) => x.body.kind === "message" && /Echo: You stopped/.test((x.body as any).text)); }, "routine resumed");
   queue.length = 0;
   await idle(b);
-  assert.equal((await rowsOf(b.id)).slice(before).filter((x) => x.body.kind === "notice" && /je continue tout seul/.test((x.body as any).text)).length, 1);
+  assert.equal((await rowsOf(b.id)).slice(before).filter((x) => x.body.kind === "event" && x.body.quiet && /je continue tout seul/.test((x.body as any).text)).length, 1);
 });
 
 test("progress_update: a light line, rate-limited, not a step and not the reply", async () => {

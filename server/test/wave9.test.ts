@@ -284,8 +284,8 @@ test("with a backup model, the turn carries on there, told what was already done
   await call("POST", `/bots/${cx.id}/messages`, { text: "Fais le rapport" });
   await idle(cx.id);
   const rows = await rowsOf(cx.id);
-  const notice = rows.find((r) => r.body.kind === "notice" && r.body.text.includes("modèle de secours"));
-  assert.ok(notice && notice.body.kind === "notice" && notice.body.text.includes("Codex a échoué") && notice.body.text.includes("DeepSeek deepseek-flash"), JSON.stringify(rows.map((r) => r.body)));
+  const notice = rows.find((r) => r.body.kind === "event" && r.body.quiet && r.body.text.includes("modèle de secours"));
+  assert.ok(notice && notice.body.kind === "event" && notice.body.text.includes("Codex a échoué") && notice.body.text.includes("DeepSeek deepseek-flash"), JSON.stringify(rows.map((r) => r.body)));
   assert.ok(rows.some((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text.includes("Hello from DeepSeek")));
   // Cx2's own request (its system prompt names it), not another bot's that happened to call the same fake API.
   const sent = JSON.stringify(apiSeen.find((s) => s.path === "/chat/completions" && String(s.body.messages[0]?.content).startsWith("You are Cx2,"))!.body.messages);
