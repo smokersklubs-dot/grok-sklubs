@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 import {
   ContaboPilotError, chooseModel, invalidResponse, isRecord, modelIds, PILOT_DEFAULT_MODEL, requestJson, validateConfig, type PilotConfig,
 } from "./contabo-pilot.js";
+import { stripLeakedReasoning } from "./llm/thinktags.js";
 
 /**
  * Private test conversation with the Qwen pilot on the owner's Contabo server (docs/intelligence/CONTABO-PRIVATE-CHAT.md).
@@ -62,7 +63,7 @@ const countOrNull = (v: unknown) => (typeof v === "number" && Number.isSafeInteg
 
 /** The final answer only: a reasoning block that slipped into the text is removed, never shown. */
 export function finalAnswer(content: string): string {
-  return content.replace(/^\s*<think>[\s\S]*?<\/think>/i, "").replace(/^\s*<think>[\s\S]*$/i, "").trim();
+  return stripLeakedReasoning(content);
 }
 
 export function readReply(value: unknown, model: string, elapsedMs: number): ChatReply {

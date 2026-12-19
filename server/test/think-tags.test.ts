@@ -58,3 +58,19 @@ test("a block never closed (cut off) is all reasoning; an answer starting with '
   assert.equal(html.text, "<b>bold</b> answer");
   assert.deepEqual(splitThink("<think>a</think>b"), { text: "b", reasoning: "a" });
 });
+
+test("a harmony/channel thought block at the start goes to reasoning, never to the reply (deepseek/qwen local templates)", async () => {
+  const r = await run(["<|channel|>thought\nThe user wants X. I cannot check it.\nI should say so.<channel|>", "Je ne peux pas le vérifier."]);
+  assert.equal(r.shown, "Je ne peux pas le vérifier.");
+  assert.equal(r.text, "Je ne peux pas le vérifier.");
+  assert.match(r.thought, /The user wants X/);
+  const h = await run(["<|start|>assistant<|channel|>analysis<|message|>plan it<|end|>", "<|start|>assistant<|channel|>final<|message|>Bonjour !"]);
+  assert.equal(h.text, "Bonjour !");
+  assert.equal(h.thought, "plan it");
+  const split = await run(["<|chan", "nel|>thou", "ghtsecret<chan", "nel|>Réponse."]);
+  assert.equal(split.text, "Réponse.");
+  assert.match(split.thought, /secret/);
+  const cut = splitThink("<|channel|>thought jamais fermé");
+  assert.equal(cut.text, "");
+  assert.match(cut.reasoning, /jamais fermé/);
+});

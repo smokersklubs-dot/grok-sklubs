@@ -3,6 +3,7 @@ import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { gt } from "./guardtext.js";
 import type { Trigger } from "./turn-request.js";
 import { saysNothingNew } from "./routineframe.js"; import { stopReasonText, technicalLine } from "./stopreason.js";
+import { stripLeakedReasoning } from "../llm/thinktags.js";
 import { trackOf } from "../routineplus.js";
 import { announceOfRun } from "../routineoptions.js"; import { noteRunResult, postedNowhere } from "../routinedelivery.js";
 
@@ -54,8 +55,12 @@ function threadNeedsOwner(bot: BotRecord, generation: number, thread: number): b
     bot.id, generation, thread);
   return list.some((r) => {
     if (r.kind === "card") return true;
-    // Any notice counts: a cap, a limit, an error, or "the work moves on, I carry on by myself" (L72) — a quiet run has none.
-    return true;
+    // Only a notice that needs the owner (warn/error: a cap, a limit, a failure) breaks the silence. An info notice
+    // (model switched, context summarised, work carrying on by itself) stays in the thread and the run log: it must
+    // not force a nothing-new report into the main chat at every run.
+    let tone = "";
+    try { tone = String((JSON.parse(r.body) as { tone?: unknown }).tone ?? ""); } catch { /* unreadable: no tone */ }
+    return tone === "warn" || tone === "error";
   });
 }
 
@@ -69,7 +74,10 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   if (!p || p.body.kind !== "message" || p.body.origin?.kind !== "routine") return;
   const loc = users.localeOf(bot.userId);
   const name = p.body.origin.name;
-  noteRunResult(p.body.origin.id, o.said); // routinedelivery.ts: the full result for its destination and the run_ok event
+  // The client's words only: a reasoning block that slipped into the stored text (channel/think spellings) is cut
+  // here, before the quiet check, the main-chat message and every delivery destination.
+  const said = stripLeakedReasoning(o.said);
+  noteRunResult(p.body.origin.id, said); // routinedelivery.ts: the full result for its destination and the run_ok event
   // Destination « nowhere »: one quiet line in the chat; the result stays in the thread and the run log.
   if (!o.waiting && !o.failed && postedNowhere(p.body.origin.id)) {
     q.run("UPDATE rows SET kind = 'event' WHERE bot_id = ? AND generation = ? AND seq = ?", bot.id, p.generation, p.seq);
@@ -78,7 +86,7 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   }
   // L54: nothing new (stay_quiet, no words, or only "nothing new"): nothing is posted — the placeholder becomes a quiet
   // event line (no unread count, no push), and the thread with the run's steps stays reachable from the run log.
-  if (!o.waiting && !o.failed && (!o.said || saysNothingNew(o.said)) && !threadNeedsOwner(bot, p.generation, thread)) {
+  if (!o.waiting && !o.failed && (!said || saysNothingNew(said)) && !threadNeedsOwner(bot, p.generation, thread)) {
     // OBT-138: a run started by hand (« Lancer maintenant », a test) is never silent — the person is waiting for it.
     if (trackOf(p.body.origin.id)?.byHand) {
       rows.rewrite(bot, p.generation, p.seq, { ...p.body, text: gt(loc, "Routine “{name}”: test run finished — nothing new to report.", { name }) });
@@ -95,7 +103,7 @@ export function closeRoutineThread(bot: BotRecord | null | undefined, thread: nu
   // Waiting for the owner (an approval card in the thread): the main chat says so, so the card is never missed.
   const text = o.waiting ? gt(loc, "Routine “{name}”: waiting for your approval — open the thread.", { name })
     : o.failed ? gt(loc, "Routine “{name}”: stopped — {why} Open the thread to see the steps.", { name, why: clip(stopped!.text, 300) })
-    : o.said ? gt(loc, "Routine “{name}”: {result}", { name, result: clip(o.said, 6000) })
+    : said ? gt(loc, "Routine “{name}”: {result}", { name, result: clip(said, 6000) })
     : gt(loc, "Routine “{name}”: done, nothing to report.", { name });
   rows.rewrite(bot, p.generation, p.seq, { ...p.body, text });
   bots.bumpUnread(bot.id);
