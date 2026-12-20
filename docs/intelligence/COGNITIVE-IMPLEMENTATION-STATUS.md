@@ -239,3 +239,26 @@ et des contrôles déterministes.
 
 PASS_LOCAL ne veut dire ni « validé avec un modèle réel » ni « comparé à Grok Bot ». Une réponse scriptée valide
 le harnais, pas le modèle (section 5). Le résultat de la CI reste attaché à `e725fc7a` et ne valide pas un commit ultérieur.
+
+## 8. Plan apprentissage, direction et travail — 20 décembre 2026
+
+Demande du propriétaire : « Fait les 10 chantiers ». Branche `claude/apprentissage-10`, construite sur la PR #359.
+Niveau atteint : **codé et testé hors ligne** (`server/test/apprentissage-10.test.ts`, données fictives).
+Rien n'est encore **validé avec un modèle réel** ni **comparé à Grok Bot**.
+
+| # | Chantier | Ce qui est codé | Où |
+|---|---|---|---|
+| 1 | Mesure avant/après | `--save`, `--history`, `--compare` ; chaque mesure garde sa date et son commit | `server/eval/history.ts`, `run.ts` |
+| 2 | Leçon après résultat vérifié | une mission terminée (avec preuve) ou ratée laisse une leçon liée à ses preuves ; champ `lesson` de `mission_update` | `agent/worklessons.ts`, `agent/missiontools.ts` |
+| 3 | Validation des leçons | statut proposée / validée / refusée ; une leçon refusée n'est plus jamais montrée au bot ; une leçon non validée est présentée comme un fait passé, pas une méthode | `PATCH /work-lessons/:id`, `agent/workrecall.ts` |
+| 4 | Petite bibliothèque de méthodes | 20 méthodes propres au plus par bot (archivées à part) ; au-delà, améliorer ou retirer | `skillhealth.ts` `MAX_BOT_SKILLS`, `agent/skilltools.ts` |
+| 5 | Révision sur échec | après 2 échecs depuis la dernière version, `skill_read` montre les échecs réels et demande la réécriture ; l'ancienne version reste restaurable | `skillhealth.ts` `revisionNote` |
+| 6 | Instructions du propriétaire | `self_update` demande l'accord avant de retirer une ligne des instructions | `agent/tools-team.ts` `removedLines` |
+| 7 | Restaurer une version | liste et restauration des versions des réglages ; la restauration est elle-même gardée | `GET /bots/:id/revisions`, `POST …/restore` |
+| 8 | Routines | une exécution planifiée après un échec reçoit la cause de cet échec | `scheduler.ts` `lastFailureLesson` |
+| 9 | Onglet « Intelligence et évolution » | leçons (valider / refuser), méthodes (« à revoir »), versions (restaurer) | `evolution.ts`, `web/src/components/BotEvolution.tsx` |
+| 10 | Validation réelle et Grok Bot | `--live --repeat 3` (stabilité) et `--import-grok … --against …` (rapport côte à côte) | `server/eval/history.ts` |
+
+Limites : la révision d'une méthode est demandée au bot, pas imposée par une mesure automatique ; le banc
+« avec / sans » existant (`/skills/:id/bench`) reste l'outil de comparaison d'une méthode. Le chantier 10 demande un
+déploiement en préproduction de cette branche et une clé de bot d'évaluation : la campagne réelle n'a pas été lancée.

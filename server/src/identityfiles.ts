@@ -7,7 +7,7 @@ import { trashNote } from "./agent/memorybook.js";
 import { addOwnerMemory } from "./agent/manualmemory.js";
 import { decideProposal, IDENTITY_LIMITS, pendingProposals } from "./agent/identity-propose.js";
 import { phoneRouteFor } from "./phoneinbound.js";
-import { audit, bots, memories, rows, type BotRecord, type UserRecord } from "./store.js";
+import { audit, bots, memories, revisions, rows, type BotRecord, type RevisionRecord, type UserRecord } from "./store.js";
 
 /**
  * Identity files (SOUL.md / MEMORY.md / HEARTBEAT.md), SKLUBOT-native:
@@ -23,9 +23,38 @@ import { audit, bots, memories, rows, type BotRecord, type UserRecord } from "./
  *   POST   /bots/:id/identity-files/memory   { text }     (adds one real memory note)
  *   DELETE /bots/:id/identity-files/memory/:entryId
  *   PUT    /bots/:id/identity-files/heartbeat { content } (checkbox lines toggle routines)
+ *   GET    /bots/:id/revisions                every kept version of its settings (newest first)
+ *   POST   /bots/:id/revisions/:rid/restore { side?: before|after }  puts that version back (itself kept, undoable)
  * Section headings are a fixed English format (like OpenMuse's files) so parsing is stable
  * whatever the account language; the values stay in the owner's words.
  */
+/** The settings a kept version may put back (chantier 7): the ones self_update and SOUL.md change; never autonomy, model or name. */
+const RESTORABLE = ["description", "instructions", "shape", "color", "character", "disabledTools"] as const;
+// Settings and SOUL.md share the owner's private identity snapshots. Project only
+// the changed text fields, without copying private documents into bot_revisions.
+function textVersions(bot: BotRecord): RevisionRecord[] {
+  const { current, versions, revision } = identityHistory(bot);
+  return versions.flatMap((v, i) => {
+    const next = i === 0 ? current : versions[i - 1]!;
+    const fields = (["description", "instructions"] as const).filter((k) => v[k] !== next[k]);
+    if (!fields.length) return [];
+    return [{
+      id: `identity:${v.id}:${revision}`, botId: bot.id, createdAt: v.at, undoneAt: null,
+      before: Object.fromEntries(fields.map((k) => [k, v[k]])),
+      after: Object.fromEntries(fields.map((k) => [k, next[k]])),
+    }];
+  });
+}
+
+export function settingVersions(bot: BotRecord, limit = 30): RevisionRecord[] {
+  const n = Math.min(100, Math.max(1, Math.trunc(limit) || 30));
+  const saved = revisions.list(bot.id, n);
+  // A self_update also triggered a snapshot. Keep its original undo handle.
+  const projected = textVersions(bot).filter((v) => !saved.some((r) =>
+    Math.abs(v.createdAt - r.createdAt) <= 1000 &&
+    Object.keys(v.after).every((k) => r.before[k] === v.before[k] && r.after[k] === v.after[k])));
+  return [...saved, ...projected].sort((a, b) => b.createdAt - a.createdAt).slice(0, n);
+}
 const day = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const yesNo = (b: boolean) => (b ? "yes" : "no");
 
@@ -213,6 +242,37 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     if (!r.ok) return c.json({ error: r.error ?? "That proposal does not exist." }, (r.status ?? 400) as 400 | 404 | 409);
     audit(user(c).id, "account", `Identity proposal ${decision === "allow" ? "approved" : "declined"} for ${b.name}`, b.id);
     return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
+  });
+
+  // Chantier 7: every kept version of the bot's settings, and « Restaurer » — the text it replaces is kept in turn.
+  api.get("/bots/:id/revisions", (c) => {
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ revisions: settingVersions(b, Number(c.req.query("limit"))).map((r) => ({ ...r, fields: Object.keys(r.after) })) });
+  });
+  api.post("/bots/:id/revisions/:rid/restore", async (c) => {
+    const { side: requested } = await body(c);
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    const rid = c.req.param("rid") ?? "";
+    const text = rid.startsWith("identity:");
+    if (text && !rid.endsWith(`:${identityRevision(b)}`)) return conflict(c);
+    const rev = text ? textVersions(b).find((v) => v.id === rid) : revisions.byId(rid);
+    if (!rev || rev.botId !== b.id) return c.json({ error: "That version does not exist." }, 404);
+    const side = requested === "after" ? rev.after : rev.before;
+    const patch = Object.fromEntries(Object.entries(side).filter(([k]) => (RESTORABLE as readonly string[]).includes(k)));
+    if (!Object.keys(patch).length) return c.json({ error: "Nothing to restore in that version." }, 400);
+    if (identityTooLong(patch)) return c.json({ error: "That value is too long." }, 400);
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (b as unknown as Record<string, unknown>)[k] ?? ""]));
+    if (Object.keys(patch).every((k) => before[k] === patch[k])) return c.json({ ok: true, unchanged: true });
+    bots.patch(b.id, patch);
+    const updated = bots.byId(b.id)!;
+    const kept = text ? { id: `identity:${identityRevision(updated)}` } : revisions.create(b.id, before, patch);
+    rows.append(updated, { kind: "event", event: "selfupdate", text: tr(user(c).locale, "{bot}'s identity was changed ({what}); the earlier version is kept.", { bot: b.name, what: "restore" }), undo: { revisionId: kept.id, status: "available" } });
+    bots.announce(updated);
+    audit(user(c).id, "account", `Settings version restored for ${b.name}`, b.id);
+    return c.json({ ok: true, revision: kept });
   });
 
   api.put("/bots/:id/identity-files/heartbeat", async (c) => {

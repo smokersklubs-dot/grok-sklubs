@@ -1,3 +1,4 @@
+import { visibleLesson, type LessonText } from "./lessonvisibility.js";
 import { createHash } from "node:crypto";
 import { db, q } from "../db.js";
 import type { MethodImpact, Period } from "../clientshared/evolution.js";
@@ -53,25 +54,25 @@ export function samples(userId: string, botId: string, start: number, end: numbe
 }
 function windowSamples(userId: string, botId: string, start: number, end: number, method?: "before" | { ruleId: string }) {
   // A review that still waits on the owner is neither a failed goal nor an approved result.
-  const allowed = memoryKeep.derivativeFilter(botId);
+  const visible = visibleLesson(botId);
   // Exclude work spanning a change before applying the per-window limit.
   const completed = method ? "AND COALESCE(g.updated_at,l.at)<?" : "";
   const active = typeof method === "object" ? `AND COALESCE(g.created_at,l.at)>=?
     AND NOT EXISTS(SELECT 1 FROM lesson_method_pauses p WHERE p.rule_id=?
       AND p.paused_at<=MAX(l.at,COALESCE(g.updated_at,l.at)) AND p.resumed_at>COALESCE(g.created_at,l.at))` : "";
-  return q.all<Sample>(`SELECT l.at, l.objective, COALESCE(g.created_at,l.at) started,
+  return q.all<Sample & LessonText>(`SELECT l.at, l.objective, l.summary, l.next_steps, l.reason, l.lesson, l.proof, COALESCE(g.created_at,l.at) started,
     COALESCE(g.updated_at,l.at) finished, l.outcome,
     CASE WHEN g.status='complete' AND g.evidence<>'' AND
       (SELECT COUNT(*) FROM goal_criteria c WHERE c.goal_id=g.id AND c.evidence<>'') >= 3 AND
       NOT EXISTS(SELECT 1 FROM goal_criteria c WHERE c.goal_id=g.id AND c.evidence='')
     THEN 1 ELSE 0 END reviewed
     FROM work_lessons l LEFT JOIN bot_goals g ON g.id=l.goal_id AND g.bot_id=l.bot_id AND g.user_id=l.user_id
-    WHERE l.bot_id=? AND l.user_id=? AND l.at>=? AND l.at<?
+    WHERE l.bot_id=? AND l.user_id=? AND l.status!='rejected' AND l.at>=? AND l.at<?
     AND NOT EXISTS(SELECT 1 FROM goal_reviews r WHERE r.goal_id=l.goal_id)
     ${completed} ${active}
     ORDER BY l.at DESC, l.id DESC LIMIT 500`, botId, userId, start, end,
     ...(method ? [end] : []), ...(typeof method === "object" ? [start,method.ruleId] : []))
-    .filter(x=>allowed(x.objective)===x.objective);
+    .filter(visible).map(({at,objective,started,finished,outcome,reviewed}) => ({at,objective,started,finished,outcome,reviewed}));
 }
 export function period(list: Sample[]): Period {
   const times = list.filter(x => x.finished > x.started).map(x => x.finished - x.started);

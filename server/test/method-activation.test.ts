@@ -42,7 +42,7 @@ function fixture() {
   const proposal = weekReview(user.id, at).proposals.find(p => p.botId === bot.id)!;
   const rule = answerProposal(user.id, proposal.key, true, at).rule!;
   const url = "/bots/" + bot.id + "/evolution";
-  const read = async () => (await request(url) as Evolution).methods;
+  const read = async () => (await request(url+"?view=profile") as Evolution).methods;
   const patch = (data: object) => request("/rules/" + rule.id, "PATCH", data);
   const withdraw = (revision: string, status = 200) => request(url + "/methods/" + rule.id + "/withdraw", "POST", { revision }, status);
   return { bot, rule, at, lesson, read, patch, withdraw };

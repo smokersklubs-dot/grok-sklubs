@@ -1,6 +1,10 @@
+import { experienceCount } from "./agent/lessonvisibility.js";
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
 import { body, fail } from "./routeinput.js";
+import { workLessons } from "./agent/worklessons.js";
+import { activeSkillCount, MAX_BOT_SKILLS, metaOf, needsRevision } from "./skillhealth.js";
+import { settingVersions } from "./identityfiles.js";
 import { bots, skills, now, type UserRecord, type BotRecord } from "./store.js";
 import { rules } from "./rules.js";
 import { identityDocs } from "./botcare.js";
@@ -38,7 +42,7 @@ export function evolution(bot: BotRecord, at=now()): Evolution {
   const habits = rules.forBot(userId,id).filter(r=>r.botId===id && !methods.some(m=>m.id===r.id)).map(r=>r.text);
   const counts = {
     identity:identityDocs.list(id).length, care:count("feedback WHERE bot_id=?",id),
-    memory:count(memory+" AND status='active'",id), experience:count("work_lessons WHERE bot_id=?",id),
+    memory:count(memory+" AND status='active'",id), experience:experienceCount(userId,id),
     judgment:count(`bot_goals g WHERE g.bot_id=? AND g.status='complete' AND g.evidence<>''
       AND (SELECT COUNT(*) FROM goal_criteria c WHERE c.goal_id=g.id AND c.evidence<>'')>=3
       AND NOT EXISTS(SELECT 1 FROM goal_criteria c WHERE c.goal_id=g.id AND c.evidence='')`,id),
@@ -58,7 +62,13 @@ function owned(c:Context) {
   return bot;
 }
 export function registerEvolution(api:Hono<any>) {
-  api.get("/bots/:id/evolution",c=>c.json(evolution(owned(c))));
+  api.get("/bots/:id/evolution",c=>{
+    const bot = owned(c);
+    // Keep the existing detailed owner screen compatible. The lightweight profile
+    // never downloads raw lesson texts or proof when opening an agent card.
+    if (c.req.query("view") === "profile") return c.json(evolution(bot));
+    return c.json(evolutionOf(bot));
+  });
   api.patch("/bots/:id/evolution",async c=>{
     const data=await body(c);
     const bot=owned(c);
@@ -76,4 +86,29 @@ export function registerEvolution(api:Hono<any>) {
       return fail(409, "This rule changed or is unavailable.");
     return c.json(evolution(bot));
   });
+}
+
+/**
+ * Chantier 9 (plan apprentissage 2026-12-20), « Intelligence et évolution » of one bot, owner only (others: 404):
+ * what it learned from its work (lessons with their proof and the owner's verdict), its methods with how they fare
+ * (reads, failures, « à revoir »), and every kept version of its settings. Nothing new is stored here: one read over
+ * the real stores (worklessons.ts, skillhealth.ts, bot_revisions); the answers go through their own routes
+ * (PATCH /work-lessons/:id, POST /bots/:id/revisions/:rid/restore, the skill routes).
+ *   GET /bots/:id/evolution   { lessons, counts, skills, skillCount, maxSkills, revisions }
+ */
+const DAY = 86400_000;
+export function evolutionOf(bot: BotRecord, at = Date.now()) {
+  const {userId,id:botId} = bot;
+  const lessons = workLessons.list(userId, 100, botId);
+  const recent = lessons.filter((l) => l.at >= at - 30 * DAY);
+  const own = skills.list(botId).filter((s) => !s.draft).map((s) => {
+    const m = metaOf(s.id);
+    return { id: s.id, name: s.name, uses: m.uses, failures: m.failures, failsSinceSave: m.failsSinceSave, recentFailures: m.recentFailures, state: m.state, needsRevision: needsRevision(s.id, m) };
+  });
+  return {
+    lessons,
+    counts: { success30: recent.filter((l) => l.outcome === "success").length, failure30: recent.filter((l) => l.outcome === "failure").length, proposed: lessons.filter((l) => l.status === "proposed").length, accepted: lessons.filter((l) => l.status === "accepted").length },
+    skills: own, skillCount: activeSkillCount(botId), maxSkills: MAX_BOT_SKILLS,
+    revisions: settingVersions(bot, 20).map((r) => ({ id: r.id, createdAt: r.createdAt, undoneAt: r.undoneAt, fields: Object.keys(r.after) })),
+  };
 }

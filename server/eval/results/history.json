@@ -1,0 +1,15 @@
+[
+  {
+    "at": "2026-12-20T14:27:54.679Z",
+    "commit": "87e4778ef423",
+    "file": "run-2026-12-20T14-27-54-679Z-87e4778ef423.json",
+    "offline": {
+      "passed": 368,
+      "total": 368
+    },
+    "live": {
+      "measured": false,
+      "total": 104
+    }
+  }
+]

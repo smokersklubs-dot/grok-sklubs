@@ -60,7 +60,7 @@ function Profile({ bot, client }: { bot: Companion; client: ApiClient }) {
       const path = `/bots/${encodeURIComponent(bot.id)}/evolution`;
       const result = change
         ? await client.patch<Evolution>(path, { revision: change.revision, focus: change.focus, version: change.version })
-        : await client.get<Evolution>(path);
+        : await client.get<Evolution>(path + "?view=profile");
       setData(result);
       setDraft(result.profile);
       setStale(false);

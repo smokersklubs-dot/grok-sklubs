@@ -1064,6 +1064,8 @@ export const revisions = {
   },
   byId: (id: string) => { const r = q.get("SELECT * FROM bot_revisions WHERE id = ?", id); return r ? toRevision(r) : null; },
   markUndone: (id: string) => q.run("UPDATE bot_revisions SET undone_at = ? WHERE id = ?", now(), id),
+  /** Chantier 7: a bot's kept versions, newest first (self_update, SOUL.md, settings, restores). */
+  list: (botId: string, limit = 30) => q.all("SELECT * FROM bot_revisions WHERE bot_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?", botId, Math.min(100, limit)).map(toRevision),
 };
 
 // ── Reminders already sent for work left waiting ─────────────────────────────

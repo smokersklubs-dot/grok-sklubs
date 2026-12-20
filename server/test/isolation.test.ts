@@ -130,6 +130,12 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const mlink = await A("POST", `/missions/${ids.workMission}/links`, { kind: "file", ref: "ALPHA.txt", label: "ALPHASECRET link" });
   assert.equal(mlink.status, 201, mlink.text);
   ids.missionLink = String(mlink.json.mission.links.find((l: any) => l.kind === "file").id);
+  // Chantier 7 (identityfiles.ts): a kept version of bot1's settings (restoring one is the owner's alone).
+  assert.equal((await A("PATCH", `/bots/${ids.bot1}`, { instructions: "ALPHASECRET instructions" })).status, 200);
+  ids.botRevision = (await A("GET", `/bots/${ids.bot1}/revisions`)).json.revisions[0].id;
+  // Chantiers 2-3 (worklessons.ts): a lesson of A's work (only A may validate or reject it).
+  const { recordLesson } = await import("../src/agent/worklessons.js");
+  ids.workLesson = String(recordLesson({ id: "alpha-goal", botId: ids.bot1, userId: userA, status: "complete", objective: "ALPHASECRET goal", summary: "ALPHASECRET", evidence: "", reason: "" })!.id);
   ids.workCreation = (await A("POST", "/creations", { botId: ids.bot1, title: "ALPHASECRET creation", kind: "document" })).json.creation.id;
   const cver = await A("POST", `/creations/${ids.workCreation}/versions`, { baseVersionId: null, summary: "ALPHASECRET version", files: [{ path: "ALPHA.txt" }] });
   assert.equal(cver.status, 201, cver.text);
@@ -392,6 +398,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "alerts:aid": "ta_alpha",
     "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "workflow-approvals:id": ids.writeApproval, "tool-results:receipt": ids.receipt,
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
+    "revisions:rid": ids.botRevision, "work-lessons:id": ids.workLesson,
     "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
   if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";

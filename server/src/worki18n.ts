@@ -144,6 +144,8 @@ export const WORK_FR: Record<string, string> = {
   "This proposal was already answered.": "Cette proposition a déjà reçu une réponse.",
   "That bot no longer exists.": "Ce compagnon n’existe plus.",
   "The rule limit has been reached.": "Tu as atteint la limite de règles.",
+  "This lesson does not exist.": "Cette leçon n’existe pas.",
+  "Unknown lesson status.": "Statut de leçon inconnu.",
   "This proposal is no longer offered.": "Cette proposition n'est plus proposée.",
   "Your role in this space does not allow that.": "Ton rôle dans cet espace ne permet pas ça.",
   "web pages are not accepted (they can run code when opened)": "les pages web ne sont pas acceptées (elles peuvent lancer du code à l'ouverture)",

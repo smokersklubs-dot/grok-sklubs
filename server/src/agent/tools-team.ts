@@ -205,6 +205,18 @@ export function selfPatch(bot: BotRecord, a: Record<string, unknown>): { patch: 
   return { patch, turnsOn };
 }
 
+/** Chantier 6: lines of the current instructions that the new text drops (blank lines and spacing aside). Removing what
+ *  the owner wrote is the owner's call, so self_update asks them first when this is not empty; adding never asks. */
+export function removedLines(before: string, after: string): string[] {
+  const norm = (l: string) => l.replace(/\s+/g, " ").trim();
+  const words = (l: string) => l.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const next = after.split("\n").map((l) => new Set(words(l)));
+  // A line is kept when one line of the new text still holds all its words (« Be brief. » → « Be brief and cheerful. »);
+  // a word gone (« ne jamais », a figure, a name) means the owner's line changed meaning: it counts as removed.
+  const kept = (l: string) => { const w = words(l); return !w.length || next.some((n) => w.every((x) => n.has(x))); };
+  return [...new Set(before.split("\n").map(norm).filter((l) => l && !kept(l)))];
+}
+
 /** The settings self_update can touch, as they are now (kept on the revision so the user can undo it). */
 export const selfSnapshot = (b: BotRecord) => ({ instructions: b.instructions, shape: b.shape, color: b.color, character: b.character, disabledTools: b.disabledTools });
 
@@ -253,7 +265,7 @@ export const botTools: BuiltinTool[] = [
       return { content: `Created ${created.name} (${created.label || "no role"}). It is on the team now: talk to it with bot_message.`, summary: created.name };
     },
   }),
-  tool("self_update", "Change your own settings: your standing instructions, your look, or switch whole families of your tools on or off. Use it when the user asks you to change how you work or look. Your autonomy, model and name stay as the user set them. The user can undo the change in one click; switching a family of tools back on that the user switched off asks them first.",
+  tool("self_update", "Change your own settings: your standing instructions, your look, or switch whole families of your tools on or off. Use it when the user asks you to change how you work or look. Your autonomy, model and name stay as the user set them. The user can undo the change in one click; removing any line from your instructions, or switching a family of tools back on that the user switched off, asks them first.",
     obj({
       instructions: str("Your new standing instructions, in full (they replace the current ones)"),
       look: LOOK_SCHEMA,
@@ -263,7 +275,10 @@ export const botTools: BuiltinTool[] = [
     gate: (a, ctx) => {
       const self = bots.byId(ctx.botId);
       if (!self) return null;
-      const { turnsOn } = selfPatch(self, a);
+      const { turnsOn, patch } = selfPatch(self, a);
+      const gone = typeof patch.instructions === "string" ? removedLines(self.instructions, patch.instructions) : [];
+      if (gone.length) return { key: "self_update: remove", strict: true, title: "Allow {bot} to remove {n} line(s) from its instructions?", reason: "remove lines from its instructions", source: "Its settings",
+        vars: { n: String(gone.length), lines: clip(gone.map((l) => `« ${clip(l, 120)} »`).join(" · "), 600) }, note: "Removed: {lines}. The earlier version is kept either way." };
       if (turnsOn.length) return { key: "self_update: tools", strict: true, title: "Allow {bot} to switch these tools back on: {groups}?", reason: "switch tools back on", source: "Its settings", vars: { groups: turnsOn.join(", ") } };
       if (ctx.tainted) return { key: "self_update", strict: true, title: "{bot} has read outside content. Allow it to change its own settings?", reason: "change its own settings", source: "Outside content", vars: {} as Record<string, string> };
       return null;

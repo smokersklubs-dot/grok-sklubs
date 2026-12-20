@@ -63,7 +63,7 @@ test("only owner agents get a launcher, and no private profile is requested unti
 test("12 measured options, automatic balance and both method versions are scoped to one bot and revision", async () => {
   const p = profile();
   await p.open();
-  expect(client.get).toHaveBeenCalledWith(path);
+  expect(client.get).toHaveBeenCalledWith(path + "?view=profile");
   expect(DIMENSIONS).toHaveLength(12);
   DIMENSIONS.forEach((d, i) => expect(p.radio(t(`evolution.${d}`)).accessibilityHint).toBe(t(`evolution.detail.${d}`, { n: i + 1 })));
   expect(p.radio(t("evolution.default")).accessibilityState.checked).toBe(true);
@@ -82,7 +82,7 @@ test("12 measured options, automatic balance and both method versions are scoped
   await p.render({ ...bot, id: "other" });
   expect(p.radio(t("evolution.memory"))).toBeUndefined();
   await p.press(p.rows()[0].props);
-  expect(client.get).toHaveBeenLastCalledWith("/bots/other/evolution");
+  expect(client.get).toHaveBeenLastCalledWith("/bots/other/evolution?view=profile");
   await p.close();
 });
 

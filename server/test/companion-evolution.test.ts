@@ -22,7 +22,7 @@ const {setCriteria,recordEvidence,startReview} = await import("../src/agent/goal
 
 const jars: Record<string,string> = {};
 async function call(actor:string, url:string, method="GET", body?:unknown) {
-  const res=await api.request(url,{method,headers:{"content-type":"application/json",cookie:jars[actor]??""},body:body===undefined?undefined:JSON.stringify(body)});
+  const res=await api.request(method === "GET" ? url + "?view=profile" : url,{method,headers:{"content-type":"application/json",cookie:jars[actor]??""},body:body===undefined?undefined:JSON.stringify(body)});
   const cookie=res.headers.get("set-cookie");
   if(cookie) jars[actor]=cookie.split(";")[0];
   return {status:res.status,json:await res.json() as any,cache:res.headers.get("cache-control")};
@@ -39,6 +39,8 @@ test("owner profile, 12 actionable priorities, stale writes, no transferred righ
   const url=view(a.id);
   const first=await call("alpha",url);
   assert.equal(first.status,200);
+  assert.equal(first.json.lessons,undefined,"opening the profile never requests the private journal");
+  assert.equal(first.json.revisions,undefined);
   assert.match(first.cache!,/no-store/);
   assert.deepEqual(Object.keys(first.json.counts).sort(),[...DIMENSIONS].sort());
   assert.equal(DIMENSIONS.length,12);
@@ -130,4 +132,20 @@ test("validated rule: comparable domain only, no silent sharing, evidence, withd
   memoryKeep.bury(a.id,"Grille locale manquante");
   assert.equal(rules.forBot(user.id,a.id).length,0);
   assert.doesNotMatch(JSON.stringify((await call("alpha",view(a.id))).json),/Grille locale/);
+});
+
+test("rejected lessons and forgotten proofs leave the profile and method samples",async()=>{
+  const a=agent();
+  for(const id of ["retain","reject","forget"]) {
+    recordLesson({id,botId:a.id,userId:user.id,status:"complete",objective:"Réviser la fiche",summary:"",reason:"",evidence:""});
+  }
+  q.run("UPDATE work_lessons SET status='rejected' WHERE goal_id='reject' AND bot_id=?",a.id);
+  q.run("UPDATE work_lessons SET proof='Facture confidentielle Anémone' WHERE goal_id='forget' AND bot_id=?",a.id);
+  const read=async()=> (await call("alpha",view(a.id))).json;
+  assert.equal((await read()).counts.experience,2);
+  memoryKeep.bury(a.id,"Facture confidentielle Anémone");
+  const profile=await read();
+  assert.equal(profile.current.total,1);
+  assert.equal(profile.counts.experience,1);
+  assert.doesNotMatch(JSON.stringify(profile),/Anémone/);
 });

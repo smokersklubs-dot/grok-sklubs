@@ -10,7 +10,7 @@ import { individualMethods, designReferences, guideKey } from "./workmethods.js"
 import { briefs } from "./methodbriefs.js";
 import { contextualMethods } from "./methodcues.js";
 import { coaching } from "./coaching.js";
-import { memoryKeep } from "./memorykeep.js";
+import { visibleLesson, type LessonText } from "./lessonvisibility.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
 
@@ -122,12 +122,12 @@ function excerpt(entry: Entry, locale: Locale) {
 function pastChecks(owner: string, botId: string, query: string, locale: Locale) {
   const words = terms(query);
   if (words.size < 2 || !q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'")) return "";
-  const history = q.all<{ objective: string; outcome: string }>(
-    "SELECT objective, outcome FROM work_lessons WHERE user_id = ? AND bot_id = ? ORDER BY at DESC, id DESC LIMIT 60", owner, botId);
-  const filter = memoryKeep.derivativeFilter(botId);
+  const history = q.all<LessonText & { outcome: string }>(
+    "SELECT objective, outcome, summary, next_steps, reason, lesson, proof FROM work_lessons WHERE user_id = ? AND bot_id = ? AND status != 'rejected' ORDER BY at DESC, id DESC LIMIT 60", owner, botId);
+  const visible = visibleLesson(botId);
   let failed = 0, succeeded = 0;
   for (const item of history) {
-    if (filter(item.objective) !== item.objective) continue;
+    if (!visible(item)) continue;
     const common = [...terms(item.objective)].filter(w => words.has(w));
     if (common.length < 2) continue;
     if (item.outcome === "success") succeeded++;

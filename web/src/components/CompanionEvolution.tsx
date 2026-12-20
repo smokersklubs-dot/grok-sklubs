@@ -55,7 +55,7 @@ export function CompanionEvolution({ bot }: { bot: Bot }) {
     setError("");
     try {
       const path = "/bots/" + enc(bot.id) + "/evolution";
-      const r = !action ? await api<Evolution>("GET", path)
+      const r = !action ? await api<Evolution>("GET", path + "?view=profile")
         : "focus" in action ? await api<Evolution>("PATCH",path,action)
         : await api<Evolution>("POST",path+"/methods/"+enc(action.id)+"/withdraw",{revision:action.revision});
       if (request.current !== seq) return;
@@ -112,6 +112,7 @@ export function CompanionEvolution({ bot }: { bot: Bot }) {
           <ul>{list.map((line,j)=><li key={j}>{line}</li>)}</ul>
         </details> : null;
       })}
+      <button type="button" className="btn btn-small" onClick={()=>useStore.getState().openBotSettings(bot.id,"evolution")}>{t("evolution.lessons.title")}</button>
       <MethodResults methods={data.methods} withdraw={!busy && !dirty ? m=>void load(m) : undefined}/>
       <h3>{t("evolution.timeline")}</h3>
       {!data.milestones.length && <p className="muted small">{t("evolution.empty")}</p>}
