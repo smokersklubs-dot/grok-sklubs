@@ -1586,6 +1586,7 @@ export const zh: Record<string, string> = {
   "look": "外观",
   "tools": "工具",
   "{bot} changed its own settings: {what}.": "{bot} 修改了自己的设置：{what}。",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot}：身份已修改（{what}）；保留了之前的版本。",
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "团队已满：这次安装最多容纳 {n} 个机器人。删除一个才能创建新的。",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "这个登录链接已过期或已被使用。请重新申请（15 分钟内有效，只能用一次）。",
   "Finding the right tool": "正在寻找合适的工具",

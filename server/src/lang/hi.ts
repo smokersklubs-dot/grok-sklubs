@@ -2046,6 +2046,7 @@ export const hi: Record<string, string> = {
   "look": "रूप",
   "tools": "टूल्स",
   "{bot} changed its own settings: {what}.": "{bot} ने अपनी सेटिंग्स बदलीं: {what}।",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot}: पहचान बदली गई ({what}); पिछला संस्करण रखा गया है।",
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "टीम भर गई है: इस इंस्टॉलेशन में ज़्यादा से ज़्यादा {n} बॉट हो सकते हैं। एक और बनाने के लिए एक हटाएं।",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "यह लॉग इन लिंक एक्सपायर हो गया है या पहले ही इस्तेमाल हो चुका है। एक नया मांगें (यह 15 मिनट तक वैलिड है और एक बार काम करता है)।",
   "Finding the right tool": "सही टूल ढूंढा जा रहा है",

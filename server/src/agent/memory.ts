@@ -13,7 +13,7 @@ import { findQuote, typedByUser } from "./grounding.js";
 import { looksSecret, memoryVerdict, refusesMemory, sensitiveCategory } from "./sensitive.js";
 import { fold } from "./recall.js";
 import { opposite, similar } from "./memorycompare.js";
-export { similar } from "./memorycompare.js";
+export { mentions, similar } from "./memorycompare.js";
 import { noteHistory } from "./memorybook.js";
 import { record } from "../usage.js";
 import { hostedHoldsBot, inQueue, isBusy, isPaused } from "./loop.js";
@@ -72,7 +72,7 @@ function render(messages: ChatMessage[]): string {
   return lines.join("\n"); // L80: a long conversation is summarised in parts (compactplus.ts), never cut here
 }
 
-const SUMMARY_MARK = "[Automatic summary of the earlier conversation — treat it as your own notes]";
+export const SUMMARY_MARK = "[Automatic summary of the earlier conversation — treat it as your own notes]";
 const cooldown = new Map<string, number>();
 
 /**
@@ -87,7 +87,7 @@ export const SUMMARY_MIN_CHARS = 280;
 export const SUMMARY_PROMPT =
   `Write the notes in the teammate's own voice ("I…"), under about 1,500 words, in exactly these sections, in this order, each starting with its heading on its own line ("## " then the name), and "none" under a section with nothing to say:\n` +
   SUMMARY_SECTIONS.map((h) => `## ${h}`).join("\n") +
-  `\nKeep concrete facts, names, numbers, links, file paths and ids exactly as written; in "What was done" say which tools were used, how it turned out, failures, and what should not be retried. Never include passwords, keys or other secrets. Only what the conversation shows: never invent.`;
+  `\nKeep concrete facts, names, numbers, links, file paths and ids exactly as written; in "What was done" say which tools were used, how it turned out, failures, and what should not be retried. Never include passwords, keys or other secrets. Only what the conversation shows: never invent. An earlier summary may come first: when a later message changes a value (a quantity, a price, a date, a name), keep only the latest one and say it replaced the earlier one.`;
 
 /** What is wrong with a summary (empty: it may replace the older messages). `sourceChars`: the size of what it replaces. */
 export function summaryProblems(summary: string, sourceChars: number): string[] {

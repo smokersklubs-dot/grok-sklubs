@@ -1,12 +1,13 @@
 import type { Context, Hono } from "hono";
 import { body } from "./routeinput.js";
+import { tr } from "./i18n.js";
 import { publicRoutine, routines } from "./routines.js";
 import { identityHistory, identityRevision, restoreIdentity } from "./identityhistory.js";
 import { trashNote } from "./agent/memorybook.js";
 import { addOwnerMemory } from "./agent/manualmemory.js";
 import { decideProposal, IDENTITY_LIMITS, pendingProposals } from "./agent/identity-propose.js";
 import { phoneRouteFor } from "./phoneinbound.js";
-import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.js";
+import { audit, bots, memories, rows, type BotRecord, type UserRecord } from "./store.js";
 
 /**
  * Identity files (SOUL.md / MEMORY.md / HEARTBEAT.md), SKLUBOT-native:
@@ -16,7 +17,7 @@ import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.
  * HEARTBEAT toggles the real routines. The markdown is a transparent surface over the
  * bot's actual identity, memory and cadence — editable by the owner, owner-only (others: 404).
  *   GET    /bots/:id/identity-files          { soul, memory, heartbeat, memories, routines, counts }
- *   PUT    /bots/:id/identity-files/soul     { content }  (Description + Instructions sections only)
+ *   PUT    /bots/:id/identity-files/soul     { content, revision?, base? }  (Description + Instructions sections only)
  *   GET    /bots/:id/identity-files/history  { current, revision, versions }
  *   POST   /bots/:id/identity-files/restore  { id, revision }
  *   POST   /bots/:id/identity-files/memory   { text }     (adds one real memory note)
@@ -29,6 +30,11 @@ const day = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const yesNo = (b: boolean) => (b ? "yes" : "no");
 
 const characterHeading = "## Character (read-only — edit it in Appearance)";
+
+export function identityTooLong(patch: Record<string, unknown>) {
+  return (typeof patch.description === "string" && patch.description.length > IDENTITY_LIMITS.description) ||
+    (typeof patch.instructions === "string" && patch.instructions.length > IDENTITY_LIMITS.instructions);
+}
 
 function renderSoul(bot: BotRecord): string {
   const ch = bot.character;
@@ -143,20 +149,36 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
   const conflict = (c: Context) => c.json({ error: "The identity changed. Reload before saving." }, 409);
 
   api.put("/bots/:id/identity-files/soul", async (c) => {
-    const { content, revision } = await body(c);
+    const { content, revision, base } = await body(c);
     const b = ownAgent(c);
     if (!b) return missing(c);
     if (revision !== undefined && revision !== identityRevision(b)) return conflict(c);
     if (typeof content !== "string" || content.length > 20_000) return c.json({ error: "SOUL.md must be text of at most 20,000 characters." }, 400);
     const patch = soulFields(content);
     if (!patch) return c.json({ error: "SOUL.md must keep its Description, Character and Instructions headings." }, 400);
-    if ((patch.description?.length ?? 0) > IDENTITY_LIMITS.description || (patch.instructions?.length ?? 0) > IDENTITY_LIMITS.instructions)
+    if (identityTooLong(patch))
       return c.json({ error: "Keep the description within 500 characters and instructions within 8,000 characters." }, 400);
+    // Older editors send the previously rendered document. Check every section
+    // they read and require a baseline for each write, even on a partial edit.
+    const fields = ["description", "instructions"] as const;
+    if (base !== undefined) {
+      const previous = typeof base === "string" && base.length <= 20_000 ? soulFields(base) : null;
+      if (!previous || fields.some((key) => (patch[key] !== undefined || previous[key] !== undefined) &&
+          previous[key] !== b[key].replace(/\r\n?/g, "\n"))) return conflict(c);
+    }
+    if (!fields.some((key) => patch[key] !== undefined && patch[key] !== b[key]))
+      return c.json({ soul: renderSoul(b), revision: identityRevision(b) });
     bots.patch(b.id, patch);
-    bots.announce(b);
-    audit(user(c).id, "account", `SOUL.md updated for ${b.name}`, b.id);
     const updated = bots.byId(b.id)!;
-    return c.json({ soul: renderSoul(updated), revision: identityRevision(updated) });
+    const saved = identityRevision(updated);
+    rows.append(updated, {
+      kind: "event", event: "selfupdate",
+      text: tr(user(c).locale, "{bot}'s identity was changed ({what}); the earlier version is kept.", { bot: updated.name, what: "SOUL.md" }),
+      undo: { revisionId: `identity:${saved}`, status: "available" },
+    }, 0);
+    bots.announce(updated);
+    audit(user(c).id, "account", `SOUL.md updated for ${b.name}`, b.id);
+    return c.json({ soul: renderSoul(updated), revision: saved });
   });
 
   api.post("/bots/:id/identity-files/memory", async (c) => {

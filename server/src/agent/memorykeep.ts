@@ -13,7 +13,7 @@
  */
 import { q } from "../db.js"; import { tr } from "../i18n.js";
 import { clip, now, rows, users, setSummaryFilter, type BotRecord } from "../store.js";
-import { similar } from "./memorycompare.js";
+import { joinDigits, mentions, similar } from "./memorycompare.js";
 import { fold, tokenize } from "./recall.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS memory_skip_rows (
@@ -65,7 +65,7 @@ function derivativeFilter(botId: string): (text: string) => string {
   const unindexed: string[] = [];
   for (const { text, quote, withdrawn } of sources) {
     if (!withdrawn && active.has(text)) continue;
-    for (const s of [text, quote].flatMap((t) => t?.split(/\r?\n/) ?? [])) {
+    for (const s of [text, quote].flatMap((t) => t?.split(/\r?\n/) ?? []).map(joinDigits)) {
       if (!s || exact.has(s)) continue;
       const key = phrase(s);
       if (!key) continue;
@@ -80,12 +80,13 @@ function derivativeFilter(botId: string): (text: string) => string {
   }
   const visible = (line: string) => {
     if (!line.trim()) return true;
+    line = joinDigits(line);
     const key = phrase(line);
     const candidates = new Set(unindexed);
     for (const word of tokenize(line)) for (const s of index.get(word) ?? []) candidates.add(s);
     for (const s of candidates) {
       const match = exact.get(s)!;
-      if ((/[\p{Script=Han}]/u.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `)) || similar(s, line)) return false;
+      if ((/[\p{Script=Han}]/u.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `)) || mentions(line, s)) return false;
     }
     return true;
   };

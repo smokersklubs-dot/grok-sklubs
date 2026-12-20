@@ -145,6 +145,43 @@ test("SOUL saves complete owner text including nested headings, refuses malforme
   assert.equal(bots.byId(id)!.instructions, "Nouvelle décision");
 });
 
+test("SOUL undo is owner-only, bound to one revision and shares the same history as settings", async () => {
+  const id = (await call("POST", "/bots", { name: "Annuler" }, cookieA)).json.bot.id;
+  const root = `/bots/${id}`;
+  const url = root + "/identity-files";
+  const history = async () => (await call("GET", url + "/history", undefined, cookieA)).json;
+  const events = async () => (await call("GET", root + "/rows", undefined, cookieA)).json.rows
+    .filter((r: any) => r.body.event === "selfupdate");
+  const initial = (await call("GET", url, undefined, cookieA)).json;
+  const content = "## Instructions\nConsigne privée";
+  const saved = await call("PUT", url + "/soul", { content, base: initial.soul }, cookieA);
+  assert.equal(saved.status, 200);
+  assert.equal((await call("PUT", url + "/soul", { content, base: initial.soul, revision: saved.json.revision }, cookieA)).status, 409);
+  assert.equal((await call("PUT", url + "/soul", { content, base: saved.json.soul }, cookieA)).status, 200);
+  assert.equal((await call("PATCH", root, { description: "x".repeat(501), instructions: "Unsafe" }, cookieA)).status, 400);
+  assert.equal((await history()).versions.length, 1, "failed and unchanged edits do not count");
+  const list = await events();
+  assert.equal(list.length, 1);
+  assert.doesNotMatch(JSON.stringify(list), /Consigne privée/);
+  const undo = root + "/rows/" + list[0].seq + "/undo";
+  assert.equal((await call("POST", undo, {}, cookieB)).status, 404);
+  assert.equal((await call("POST", undo, {}, cookieA)).status, 200);
+  assert.equal((await events())[0].body.undo.status, "undone");
+  assert.equal((await history()).versions.length, 2);
+  assert.equal((await call("GET", url, undefined, cookieA)).json.soul, initial.soul);
+  assert.equal((await call("POST", undo, {}, cookieA)).status, 409);
+
+  assert.equal((await call("PUT", url + "/soul", { content }, cookieA)).status, 200);
+  const stale = root + "/rows/" + (await events()).at(-1).seq + "/undo";
+  assert.equal((await call("PATCH", root, { instructions: "Plus récent" }, cookieA)).status, 200);
+  const last = await history();
+  assert.equal(last.current.instructions, "Plus récent");
+  assert.equal((await call("POST", stale, {}, cookieA)).status, 409);
+  assert.deepEqual(await history(), last);
+  const { q } = await import("../src/db.js");
+  assert.equal(q.get("SELECT id FROM bot_revisions WHERE bot_id = ?", id) ?? null, null);
+});
+
 test("private identity history captures real settings and restores one complete, reversible snapshot", async () => {
   const id = (await call("POST", "/bots", { name: "Initial", label: "Rôle" }, cookieA)).json.bot.id;
   const root = `/bots/${id}`;

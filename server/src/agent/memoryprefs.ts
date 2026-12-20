@@ -1,4 +1,5 @@
 import { db, q } from "../db.js";
+import { memoryKeep } from "./memorykeep.js";
 
 /**
  * Small memory settings and records kept beside the notes (tables created at module load, the house pattern):
@@ -41,6 +42,9 @@ export const summaries = {
   latest(botId: string, generation: number): StoredSummary | null {
     const r = q.get<{ at: number; before_items: number; after_items: number; summary: string; flushed: number }>(
       "SELECT at, before_items, after_items, summary, flushed FROM compaction_summaries WHERE bot_id = ? AND generation = ? ORDER BY id DESC LIMIT 1", botId, generation);
-    return r ? { at: r.at, before: r.before_items, after: r.after_items, summary: r.summary, flushed: r.flushed === 1 } : null;
+    // Same filter as the model-facing history, including summaries from older
+    // releases. Reading through it keeps an owner's explicit undo reversible.
+    return r ? { at: r.at, before: r.before_items, after: r.after_items,
+      summary: memoryKeep.derivativeFilter(botId)(r.summary), flushed: r.flushed === 1 } : null;
   },
 };

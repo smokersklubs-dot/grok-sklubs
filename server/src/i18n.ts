@@ -757,6 +757,7 @@ const FR: Record<string, string> = {
   "{bot} created this bot.": "{bot} a créé ce bot.", "{bot} created a new bot: {name} ({role}).": "{bot} a créé un nouveau bot : {name} ({role}).",
   "instructions": "consignes", "look": "apparence", "tools": "outils",
   "{bot} changed its own settings: {what}.": "{bot} a modifié ses propres réglages : {what}.",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot} : identité modifiée ({what}) ; la version précédente est gardée.",
   // Spec 06: bot HQ update
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "L'équipe est pleine : cette installation accueille {n} bots au plus. Retire un bot pour en créer un autre.",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "Ce lien de connexion a expiré ou a déjà servi. Demandes-en un nouveau (il vaut 15 minutes et ne sert qu'une fois).",

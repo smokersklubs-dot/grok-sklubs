@@ -44,7 +44,7 @@ export function setMarks(userId: string, m: Memory, marks: { pinned?: boolean; u
 }
 
 /** Words with which the user says a fact changed (accents kept: they are matched on the user's own excerpt). */
-export const CHANGE_OF_MIND = /\b(?:finalement|désormais|dorénavant|à partir de maintenant|maintenant je|en fait je|plutôt que|à la place|plus jamais|je ne (?:\S+ ){0,2}plus\b|j['’]ai changé d['’]avis|changed my mind|from now on|instead|no longer|not anymore|any ?more|now i|actually i)\b/i;
+export const CHANGE_OF_MIND = /(?:^|[^\p{L}\p{N}])(?:finalement|désormais|dorénavant|à partir de maintenant|maintenant je|en fait je|plutôt(?: que)?|à la place|au lieu de|je corrige|correction|je me suis tromp[ée]e?|erreur de ma part|pas \S+ mais|non,? c['’]est|plus jamais|je ne (?:\S+ ){0,2}plus|j['’]ai changé d['’]avis|changed my mind|from now on|instead|no longer|not anymore|any ?more|now i|actually i)(?![\p{L}\p{N}])/iu;
 export const saysChangeOfMind = (quote: string) => CHANGE_OF_MIND.test(quote);
 
 interface NoteState {

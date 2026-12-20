@@ -66,11 +66,23 @@ function snapshot(bot: BotRecord): IdentitySnapshot {
   };
 }
 
+function latestVersion(bot: BotRecord) {
+  return q.get<{ id: number }>("SELECT id FROM bot_identity_versions WHERE bot_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1", bot.id, bot.userId)?.id ?? 0;
+}
+
 // A conversation reset can reuse a proposal sequence number. Include the generation and
 // version counter so even an edit followed by undo invalidates the previously opened form.
 export function identityRevision(bot: BotRecord, current = snapshot(bot)): string {
-  const head = q.get<{ id: number }>("SELECT id FROM bot_identity_versions WHERE bot_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1", bot.id, bot.userId);
-  return createHash("sha256").update(JSON.stringify([bot.id, bot.generation, head?.id ?? 0, current])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([bot.id, bot.generation, latestVersion(bot), current])).digest("hex");
+}
+
+// The chat action references the private snapshot; it never duplicates the owner's
+// documents or instructions in the transcript or in the self_update revision store.
+export function undoIdentity(bot: BotRecord, reference: string) {
+  const revision = reference.slice("identity:".length);
+  if (revision !== identityRevision(bot)) return fail(409, "The identity changed. Reload before restoring.");
+  const restored = restoreIdentity(bot.userId, bot.id, latestVersion(bot), revision);
+  bots.announce(restored);
 }
 
 export function identityHistory(bot: BotRecord): IdentityTimeline {

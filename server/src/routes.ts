@@ -65,6 +65,8 @@ import { setMarks } from "./agent/memorymarks.js";
 import { memoryKeep } from "./agent/memorykeep.js";
 import { sensitiveCategory } from "./agent/sensitive.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
+import { identityTooLong } from "./identityfiles.js";
+import { undoIdentity } from "./identityhistory.js";
 import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
@@ -745,6 +747,7 @@ api.patch("/bots/:id", async (c) => {
   const a = accessBot(c, "manage");
   const bot = a.bot;
   let patch = await body(c);
+  if (identityTooLong(patch)) fail(400, "That value is too long.");
   // An admin of the workspace changes only the bot's identity and instructions — never its model, autonomy, tools or budget.
   if (!a.owner) {
     patch = Object.fromEntries(Object.entries(patch).filter(([k]) => (SHARED_SETTINGS as readonly string[]).includes(k)));
@@ -1003,13 +1006,16 @@ api.post("/bots/:id/rows/:seq/continue", async (c) => {
   return c.json({ ok: true });
 });
 
-/** "Undo" under a line saying the bot changed its own settings (self_update). */
+/** Owner-only undo for a self_update or an edit to SOUL.md. */
 api.post("/bots/:id/rows/:seq/undo", (c) => {
   const bot = ownAgent(c);
   const row = rows.get(bot.id, bot.generation, Number(c.req.param("seq")));
   if (!row || row.body.kind !== "event" || !row.body.undo || row.body.undo.status !== "available") fail(409, "There is nothing to undo here.");
   const ev = row!.body as Extract<RowBody, { kind: "event" }>;
-  if (!undoRevision(bot, ev.undo!.revisionId)) fail(409, "That change was already undone.");
+  if (ev.undo!.revisionId.startsWith("identity:")) {
+    undoIdentity(bot, ev.undo!.revisionId);
+    audit(bot.userId, "account", `SOUL.md edit undone for ${bot.name}`, bot.id);
+  } else if (!undoRevision(bot, ev.undo!.revisionId)) fail(409, "That change was already undone.");
   rows.rewrite(bot, row!.generation, row!.seq, { ...ev, undo: { revisionId: ev.undo!.revisionId, status: "undone" } });
   return c.json({ bot: publicBot(bots.byId(bot.id)!) });
 });

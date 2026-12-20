@@ -524,7 +524,9 @@ export const history = {
     for (const message of messages) {
       if (message.role !== "user") continue;
       for (const b of message.content) {
-        if (b.type !== "text" || !/^\[Automatic (?:summary of the earlier conversation|checkpoint:)/.test(b.text)) continue;
+        if (b.type !== "text") continue;
+        const automatic = /^\[Automatic (?:summary of the earlier conversation|checkpoint[:\]])/.test(b.text);
+        if (!automatic && !/^<compacted-summary>/m.test(b.text)) continue;
         filter ??= summaryFilter(botId);
         b.text = filter(b.text) || "[Earlier summary withdrawn]";
       }

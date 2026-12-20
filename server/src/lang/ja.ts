@@ -2046,6 +2046,7 @@ export const ja: Record<string, string> = {
   "look": "見た目",
   "tools": "ツール",
   "{bot} changed its own settings: {what}.": "{bot} が自分の設定を変更しました：{what}。",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot}：アイデンティティを変更しました（{what}）。以前のバージョンは保持されています。",
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "チームがいっぱいです：このインストールで持てるボットは最大 {n} 体です。別のボットを作るには1体削除してください。",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "このログインリンクは期限切れか、すでに使われています。新しいリンクを頼んでください（15分間、1回だけ有効です）。",
   "Finding the right tool": "適切なツールを探しています",

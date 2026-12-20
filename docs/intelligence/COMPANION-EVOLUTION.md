@@ -1,6 +1,6 @@
 # Évolution des compagnons
 
-Candidat du 20 décembre 2026. La branche intègre la méthode de la PR #359 au commit 950b77a. Toute qualification publique reste conditionnée aux contrôles de la révision effectivement livrée.
+Candidat du 20 décembre 2026. La branche intègre la méthode de la PR #359 jusqu’au commit b2ebd7e. Toute qualification publique reste conditionnée aux contrôles de la révision effectivement livrée.
 
 ## Fonctionnement
 
@@ -22,6 +22,12 @@ La méthode commune V2 complète les conseils de V1 selon les blocages récurren
 | 6 | Engagements | Réponse vocale corrigée, rappel lié à une tâche, pièce existante, relecture Gmail, deux agents et reprise après interruption. |
 | 7 | Jugement | Sept langues, présentation hors sujet, pression, changement d’avis fondé, arrêt, rappel inter-fils et redémarrage. |
 | 8 | Méthodes | Mesure locale de l’effet d’une règle, comparaison à entrées égales des conseils V1/V2, refus d’un accès tiers et révocation. |
+
+## Cas de référence
+
+Le test de devis fait passer une demande de 1 000 à 2 000 unités. Un second compagnon vérifie le marché. Après interruption et reprise avec changement de modèle, un seul brouillon doit contenir 2 000 unités à 13 € HT. La transcription et les réponses des modèles sont simulées, sans micro ni envoi externe.
+
+La révision actuelle vérifie les anciens clients SOUL qui renvoient le document d’origine. La restauration s’appuie sur le même historique privé. La lecture des résumés filtre les lignes retirées, y compris les anciens points de reprise. La corbeille conserve la note jusqu’à 30 jours. Le marqueur qui empêche son réapprentissage contient son texte et subsiste jusqu’à réautorisation ou suppression du compagnon. Le filtrage lexical peut manquer une paraphrase. L’historique humain reste accessible.
 
 ## Mesures et retour arrière
 

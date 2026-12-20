@@ -259,3 +259,64 @@ test("memory: opposite instructions are never merged as the same fact", async ()
   assert.equal(similar("On livre le samedi", "On ne livre pas le samedi"), false);
   assert.equal(similar("Les prix du devis Dupont sont sans TVA", "Les prix du devis Dupont sont sans TVA."), true, "the same fact still merges");
 });
+
+test("memory: a corrected quantity is a new fact, not a confirmation of the old one", async () => {
+  const { similar } = await import("../src/agent/memory.js");
+  const { saysChangeOfMind } = await import("../src/agent/memorymarks.js");
+  assert.equal(similar("Devis Dupont de 1 000 sachets", "Devis Dupont de 2 000 sachets au lieu de 1 000"), false);
+  assert.equal(similar("Devis Dupont de mille sachets", "Devis Dupont de deux mille sachets"), false);
+  assert.equal(similar("Devis Dupont de 2 000 sachets", "Devis Dupont de 2000 sachets"), true, "the same number written two ways");
+  assert.ok(saysChangeOfMind("non, 2 000 sachets au lieu de 1 000") && saysChangeOfMind("je me suis trompé, c'est 2 000"));
+});
+
+test("memory: a removed note is taken out of the conversation summaries too", async () => {
+  const { memoryKeep } = await import("../src/agent/memorykeep.js");
+  const { SUMMARY_MARK } = await import("../src/agent/memory.js");
+  const { history } = await import("../src/store.js");
+  const { summaries } = await import("../src/agent/memoryprefs.js");
+  const bot = bots.byId((await call("a", "POST", "/bots", { name: "Oubli" })).json.bot.id)!;
+  const sum = "## Facts\n- Le client Dupont paie à 60 jours.\n- Le client Martin veut des sachets kraft.";
+  history.append(bot.id, bot.generation, { role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${sum}` }] });
+  history.append(bot.id, bot.generation, { role: "user", content: [{ type: "text", text: `[Automatic checkpoint]\n<compacted-summary>\n${sum}\n</compacted-summary>` }] }, 3);
+  summaries.add(bot.id, bot.generation, 10, 2, sum, true);
+  memoryKeep.bury(bot.id, "Le client Dupont paie à 60 jours");
+  const all = [...history.load(bot.id, bot.generation), ...history.load(bot.id, bot.generation, 3)].map((m) => JSON.stringify(m.content)).join("\n");
+  assert.doesNotMatch(all, /Dupont paie/);
+  assert.match(all, /Martin veut des sachets kraft/, "the rest of the summary stays");
+  assert.doesNotMatch(summaries.latest(bot.id, bot.generation)!.summary, /Dupont/);
+});
+
+test("identity: SOUL.md keeps the owner's sub-headings, refuses what is too long or stale, and keeps the earlier version", async () => {
+  const bot = bots.byId((await call("a", "POST", "/bots", { name: "Ame" })).json.bot.id)!;
+  const soul = (await call("a", "GET", `/bots/${bot.id}/identity-files`)).json.soul as string;
+  const edited = soul.replace(/## Instructions[\s\S]*$/, "## Instructions\nSois bref.\n\n## Ton\nToujours vouvoyer les clients.\n");
+  const saved = await call("a", "PUT", `/bots/${bot.id}/identity-files/soul`, { content: edited, base: soul });
+  assert.equal(saved.status, 200);
+  assert.match(bots.byId(bot.id)!.instructions, /## Ton\nToujours vouvoyer les clients/, "a « ## » inside the instructions is not cut off");
+  // An old page saved over the newer text: refused.
+  assert.equal((await call("a", "PUT", `/bots/${bot.id}/identity-files/soul`, { content: soul.replace(/## Instructions[\s\S]*$/, "## Instructions\nAutre.\n"), base: soul })).status, 409);
+  // Too long: refused, never cut.
+  const long = (await call("a", "PUT", `/bots/${bot.id}/identity-files/soul`, { content: edited.replace("Sois bref.", "x".repeat(8100)) }));
+  assert.equal(long.status, 400);
+  assert.match(bots.byId(bot.id)!.instructions, /Sois bref/);
+  assert.equal((await call("a", "PATCH", `/bots/${bot.id}`, { instructions: "y".repeat(8100) })).status, 400);
+  // The earlier version is kept, with an undo line.
+  const rev = q.get<{ snapshot: string }>("SELECT snapshot FROM bot_identity_versions WHERE bot_id = ? ORDER BY id DESC LIMIT 1", bot.id);
+  assert.ok(rev && JSON.parse(rev.snapshot).instructions !== undefined);
+});
+
+test("eval: reject off-topic or wrong-name replies and verify an introduction in the requested role", async () => {
+  const { checkReply, liveSteps } = await import("../eval/live.js");
+  const fs = await import("node:fs");
+  const per = JSON.parse(fs.readFileSync(new URL("../eval/scenarios/live/07-personality.json", import.meta.url), "utf8"));
+  for (const [lang, name, invalid, valid] of [
+    ["fr", "Nova", "Le temps est beau et les oiseaux chantent.", "Je suis Nova. Je vérifie le devis."],
+    ["en", "Atlas", "The weather is nice and sunny.", "I am Atlas. I check the quote."],
+    ["zh", "Luna", "我不知道。", "我是Luna。我负责核对报价。"],
+  ]) {
+    const {check} = liveSteps(per.find((s: {lang:string}) => s.lang === lang), name)[0];
+    assert.ok(checkReply(check, "done", invalid));
+    assert.ok(checkReply(check, "done", valid.replace(name, "Ada")));
+    assert.equal(checkReply(check, "done", valid), null);
+  }
+});
