@@ -3389,6 +3389,8 @@ export const ja: Record<string, string> = {
   "This guest link can only read.": "このゲストリンクは閲覧専用です。",
   "Only one of your own messages can be marked.": "印をつけられるのは、あなた自身のメッセージだけです。",
   "This proposal was already answered.": "この提案にはすでに回答済みです。",
+  "This lesson does not exist.": "この教訓は存在しません。",
+  "Unknown lesson status.": "不明な教訓のステータスです。",
   "This proposal is no longer offered.": "この提案はもう出ていません。",
   "Your role in this space does not allow that.": "このスペースでのあなたの役割では、それはできません。",
   "web pages are not accepted (they can run code when opened)": "Web ページは受け付けません（開くとコードが動くことがあります）",

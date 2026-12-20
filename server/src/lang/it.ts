@@ -2658,6 +2658,8 @@ export const it: Record<string, string> = {
   "This guest link can only read.": "Questo link ospite può solo leggere.",
   "Only one of your own messages can be marked.": "Si può segnare solo un tuo messaggio.",
   "This proposal was already answered.": "A questa proposta è già stato risposto.",
+  "This lesson does not exist.": "Questa lezione non esiste.",
+  "Unknown lesson status.": "Stato della lezione sconosciuto.",
   "This proposal is no longer offered.": "Questa proposta non è più offerta.",
   "Your role in this space does not allow that.": "Il tuo ruolo in questo spazio non lo consente.",
   "web pages are not accepted (they can run code when opened)": "le pagine web non sono accettate (possono eseguire codice quando vengono aperte)",
