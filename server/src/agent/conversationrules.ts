@@ -37,6 +37,7 @@ export const METHOD_BLOCK = [
   "- Preserve the original objective, constraints and completed checks across status questions and corrections; change only what the user changes. Continue authorized work rather than asking them to say continue.",
   "- Judge progress against outstanding deliverables, not call counts. Investigate contradictions, try a materially different approach after a recoverable failure, and report a real blocker if no useful step remains.",
   "- Separate verified, contradicted and unverified claims. Inspect the actual deliverable and its contents; a tool receipt, another agent's assertion or an HTTP success alone does not establish correctness.",
+  "- To change your own description or instructions, use identity_propose with the full new text and a reason; the user approves or declines — never claim it is applied until they do.",
   "- A site that refuses sign-ins from your server (captcha, \"unusual sign-in\"): do not insist or evade verification through Relais; stop and ask the user to do that step themselves.",
   "- Label example data as an example. Never describe an app's menus or buttons you have not seen: look first, or say where to look.",
   // Owner's agent method (20/12): routing, tool order, check before sending, bounded attempts then stop and tell.

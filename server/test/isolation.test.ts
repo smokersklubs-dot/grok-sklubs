@@ -284,8 +284,10 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "previews:previewId": ids[`preview_${b}`], ":previewId:recordId": ids[`record_${b}`], "portable-archives:archiveId": ids[`archive_${b}`],
     "bots:id": ids[b], "rows:seq": "1", "cards:seq": "1", "goals:goalId": ids[`goal_${b}`], "jobs:jobId": ids[`job_${b}`],
     "takeover:takeoverId": "tk_alpha", "approvals:approvalId": ids[`approval_${b}`], "skills:id": ids[`skill_${b}`],
-    "memories:id": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
+    "memories:id": ids[`mem_${b}`], "memory:entryId": ids[`mem_${b}`], "routines:id": ids[`routine_${b}`], "result:runId": `a_run_${b}`, "calls:callId": "call_alpha", "history:generation": "1",
     "pages:token": ids[`page_${b}`], "shots:name": "shot-1.png", "shared:sid": "a_shared", "vault:id": "a_vault",
+    // Sites publiés (sites.ts) et propositions d'identité (identity-propose.ts) : la proposition n'appartient qu'au bot de A.
+    "sites:token": ids[`page_${b}`], "identity-proposals:seq": "1",
     "reach:channel": "telegram", "public-links:id": ids[`link_${b}`], "local-tools:id": ids[`ltool_${b}`],
     "connectors:id": "a_conn", "installed:id": "a_conn", "clients:vendor": "google", "accounts:id": "a_native", "policies:tool": "web_fetch",
     "rooms:id": ids.room, "model-prices:model": "alpha-model", "rules:id": "a_rule", "changes:id": "a_rulechange",
@@ -412,8 +414,6 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   // ART-10 (artifactdata.ts): a collection and an entry of A's page records.
   if (routePath.includes("/records/") && param === "collection") return "quotes";
   if (routePath.includes("/records/") && param === "id") return "q1";
-  // Identity files (identityfiles.ts): a memory note of A's bot.
-  if (param === "entryId" && routePath.includes("/identity-files/memory/")) return "a_memory";
   return table[`${prev}:${param}`];
 }
 function fill(routePath: string, bot: "bot1" | "bot2"): string {
@@ -577,10 +577,13 @@ test("without a session, every non-public route says 401 (and nothing else)", as
     const res = await call(api, null, methodOf(r.method), fill(r.path, "bot1"), {});
     if (leakIn(res.text)) problems.push(`${r.key} LEAKS`);
     // A handful of public routes have no parameter (health, me, downloads, sign-in, forgot-password status…): they must not leak either.
-    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook|POST \/telephony\/twilio\/(voice|sms|status|approval))$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
+    if (res.status !== 401 && !/^(GET \/(health|me|downloads|plans|public\/landing|v1\/openapi\.json|auth\/link|connectors\/oauth\/callback|auth\/google.*|auth\/password\/status)|POST \/auth\/.*|POST \/billing\/paddle\/webhook|POST \/webhooks\/agentphone|POST \/telephony\/twilio\/(voice|sms|status|approval))$/.test(r.key)) problems.push(`${r.key} → ${res.status}`);
     // Twilio's webhooks (telephony/routes.ts) have no session by nature: unsigned (no X-Twilio-Signature made with the
     // Auth Token of the account owning that number, call or one-time approval token), they must refuse with 403 and do nothing.
     if (/^POST \/telephony\/twilio\//.test(r.key) && res.status !== 403) problems.push(`${r.key} unsigned → ${res.status}`);
+    // The agent phone webhook (phoneinbound.ts) has no session by nature: HMAC-SHA256 is its credential.
+    // Unconfigured here (no AGENTPHONE_WEBHOOK_SECRET) it answers 501 and ingests nothing; configured, an unsigned call is refused 401.
+    if (r.key === "POST /webhooks/agentphone" && res.status !== 501 && res.status !== 401) problems.push(`${r.key} unsigned → ${res.status}`);
   }
   assert.deepEqual(problems, []);
 });

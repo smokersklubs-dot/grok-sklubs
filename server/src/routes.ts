@@ -9,7 +9,7 @@ import { body, fail, HttpError } from "./routeinput.js"; import { knownErrorResp
 import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
-import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
+import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
@@ -48,7 +48,7 @@ import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage
 import { checkDisk, deleteListed } from "./disk.js";
 import { registerContinuity } from "./continuity.js"; import { registerAvailability } from "./availability.js"; import { registerConnectorCatalog } from "./connectorcatalogroutes.js";
 import { imageService } from "./images.js";
-import { config } from "./config.js"; import { hostGuard } from "./hostguard.js";
+import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
 import { isValidTimezone } from "./cron.js";
 import { pickLocale, tr } from "./i18n.js";
@@ -160,7 +160,35 @@ type Env = { Variables: { user: UserRecord } };
 import { textDir } from "./clientshared/locales.js";
 export const api = new Hono<Env>(); api.use("*", limitJsonDepth); // mission § 7: a JSON body nested too deeply is a 400 (hardening.ts)
 
-api.use("*", hostGuard); // Host allowlist (hostguard.ts)
+// Host allowlist (hardening, 2026-12-19): when a public URL is configured (or SKLUBOT_HOST_ALLOWLIST is set),
+// only loopback, private-IP literals, single-label internal names, the public host itself and the listed extras
+// reach the API — an unexpected Host header is refused before any handler runs. The Bot API (/v1/bot, /v1/mcp,
+// key-authenticated and called from bot computers) is exempt. Inspired by OpenMuse's middleware; our own code.
+function hostNameOf(raw: string | undefined | null): string {
+  const t = (raw ?? "").trim().toLowerCase();
+  if (!t) return "";
+  if (t.startsWith("[")) { const end = t.indexOf("]"); return end > 0 ? t.slice(1, end) : t; }
+  return t.split(":")[0] ?? "";
+}
+const HOST_ALLOW = new Set(["localhost", "127.0.0.1", "::1", "host.docker.internal", "host.containers.internal"]);
+for (const raw of (process.env.SKLUBOT_HOST_ALLOWLIST ?? "").split(",")) { const h = hostNameOf(raw); if (h) HOST_ALLOW.add(h); }
+let publicHost = "";
+try { publicHost = new URL(config.publicUrl).hostname.toLowerCase(); } catch { /* keep loopback-only */ }
+if (publicHost) HOST_ALLOW.add(publicHost.replace(/^\[(.*)\]$/, "$1"));
+const hostGuardOn = !!process.env.SKLUBOT_HOST_ALLOWLIST?.trim() || (publicHost !== "" && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(publicHost));
+function hostAllowed(host: string): boolean {
+  if (!host || HOST_ALLOW.has(host)) return true;
+  if (!host.includes(".")) return true; // single-label internal names (docker service names)
+  return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host); // private IPv4 literals
+}
+api.use("*", async (c, next) => {
+  if (!hostGuardOn) return next();
+  const p = c.req.path;
+  if (p.includes("/v1/bot") || p.includes("/v1/mcp")) return next();
+  if (!hostAllowed(hostNameOf(c.req.header("host")))) return c.json({ error: "Unknown host." }, 403);
+  return next();
+});
+
 
 api.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: refusalText(c, err.message) }, err.status); // audit 3: in the caller's language (apierrors.ts)
@@ -502,6 +530,7 @@ registerPublicSignupPublic(api, googleDeps);
 registerEmailLinkPublic(api, googleDeps);
 // The second step of a sign-in with two-factor on (twofactor.ts).
 registerTwoFactorPublic(api, googleDeps); registerPasskeyPublic(api, googleDeps); registerNewDevicePublic(api, site, googleDeps); registerPlatformPublic(api, googleDeps); // L44 passkeys, « Ce n'est pas moi »; QR sign-in (platformroutes.ts)
+registerPhoneInboundRoutes(api); // public by design: HMAC-signed SMS/call deliveries (phoneinbound.ts), dormant without its secret
 
 // ── Everything below needs a session ─────────────────────────────────────────
 registerCrmMcpPublic(api);
@@ -780,7 +809,7 @@ api.post("/bots/:id/duplicate", async (c) => {
 });
 
 // ── Sidebar sections ─────────────────────────────────────────────────────────
-registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerGraphicDocRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
+registerSectionRoutes(api); registerChatComfortRoutes(api, ownBot, ownAgent); registerBrandKitRoutes(api); registerGraphicDocRoutes(api); registerWorkflowDraftRoutes(api); registerWorkflowRunRoutes(api); registerSiteRoutes(api); registerSocialRoutes(api); if (socialRemoteEnabled()) registerSocialSiteRoutes(site); registerDesignRoutes(api,{localOnly:true}); registerFactsRoutes(api, ownAgent); registerStopCauseRoutes(api); registerPersonalCommandRoutes(api); registerDoctorRoutes(api); registerComputerHoursRoutes(api); registerMailSignatureRoutes(api); registerCodeBoxRoutes(api, ownAgent); registerLiveActivityRoutes(api, ownBot); // L177 iPhone Live Activity push (liveactivity.ts) ; L91 hidden code box (codeboxroutes.ts) ; L95 computer hours (computerhoursroutes.ts) ; L83 mail signature (native/mailsignatureroutes.ts) ; L142 stop-cause chips (stopcauseroutes.ts) ; L152 personal / commands ; L153 « Docteur » (doctorroutes.ts)
 
 // ── Pause (agent/pause.ts) ───────────────────────────────────────────────────
 // Owner only: pausing decides about the owner's bots, spend and subscriptions. Someone of a workspace a bot is shared
