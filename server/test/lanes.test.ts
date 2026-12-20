@@ -115,7 +115,10 @@ test("the owner's message is answered while a routine runs", async () => {
   await say(bot.id, "bonjour");
   await until(() => replies(bot.id, 0).includes("Echo: bonjour"), "owner answered during the routine");
   assert.ok(gates.has("R1"), "the routine is still running");
-  assert.equal(getLive(bot.id).tasks?.length, undefined, "only one task left running after the owner's reply");
+  // The owner's reply row lands just before its turn leaves the live state: wait for that turn to end (bounded), then
+  // check that only the routine is left — the routine must still hold its lane.
+  await until(() => getLive(bot.id).tasks?.length === undefined, "only one task left running after the owner's reply");
+  assert.ok(gates.has("R1"), "the routine is still running once the owner's turn has ended");
   release("R1");
   await idle(bot.id);
   const t = routineThread(bot.id, "Veille")!;
