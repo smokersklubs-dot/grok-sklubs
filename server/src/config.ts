@@ -227,7 +227,7 @@ export const config = {
   /** At most this many bots created by bots (bot_create) per user in 24 hours. */
   botCreatePerDay: num("BOT_CREATE_PER_DAY", 3),
   /** Anti-loop: stop after this many failures in a row of the same tool, or this many identical results in a row. */
-  loopFailStreak: num("LOOP_FAIL_STREAK", 4),
+  loopFailStreak: num("LOOP_FAIL_STREAK", 3),
   loopSameResult: num("LOOP_SAME_RESULT", 4),
   /**
    * The same limit for tools made to be looked at again while nothing changes yet (the screen, a job's output, a page…):

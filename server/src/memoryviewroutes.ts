@@ -40,7 +40,7 @@ export function registerMemoryViewRoutes(api: Hono<any>) {
   api.post("/site-notes", async (c) => { try { const b = await body(c); return c.json({ note: addSiteNote(user(c).id, b.site, b.text) }); } catch (e) { return placeErr(c, e); } });
   api.delete("/site-notes/:id", (c) => removeSiteNote(user(c).id, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Cette note n'existe pas." }, 404));
   api.get("/docbase", (c) => { try { return c.json({ docs: listDocs(user(c).id, ownScope(user(c).id, c.req.query("kind"), c.req.query("id"))) }); } catch (e) { return placeErr(c, e); } });
-  api.post("/docbase", async (c) => { try { const b = await body(c); return c.json({ doc: addDoc(user(c).id, ownScope(user(c).id, b.kind, b.id), b.name, b.text) }); } catch (e) { return placeErr(c, e); } });
+  api.post("/docbase", async (c) => { try { const b = await body(c); return c.json({ doc: addDoc(user(c).id, ownScope(user(c).id, b.kind, b.id), b.name, b.text, { version: b.version, validUntil: b.validUntil, appliesTo: b.appliesTo }) }); } catch (e) { return placeErr(c, e); } });
   api.delete("/docbase/:id", (c) => removeDoc(user(c).id, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Ce document n'existe pas." }, 404));
   // L137 « Pourquoi ? » on a line of the detailed journal: what allowed it, the user's last words, what the bot knew (turnknow.ts)
   api.get("/journal/:id/why", (c) => { const w = whyEntry(user(c).id, Number(c.req.param("id"))); return w ? c.json(w) : c.json({ error: "Cette ligne du journal n'existe pas." }, 404); });

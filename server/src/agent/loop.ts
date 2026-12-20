@@ -222,7 +222,7 @@ export function inQueue<T>(botId: string, job: () => Promise<T>, lane = MAIN_LAN
  * persisted job status (superbot server/src/db.rs, runner.rs:368-381).
  */
 import { captureTurn, scheduleCurrent } from "../tasktracking.js";
-import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js";
+import { endReviewIsStale, markDeferred, waitForReview, releaseDeferred } from "../continuityqueue.js"; import { onceOnly } from "./sendguard.js";
 export function enqueue(botId: string, trigger: Trigger, onPersisted?: (id: number) => void) {
   trigger = tagMissionRun(trigger);
   const id = onPersisted ? persistLinkedQueue(db,()=>botQueue.add(botId,trigger),onPersisted) : botQueue.add(botId,trigger);
@@ -1384,7 +1384,9 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   const seen = (turn.repeats.get(signature) ?? 0) + 1;
   turn.repeats.set(signature, seen);
   if (seen > repeatLimit(call.name)) return { content: `You have made this exact call ${seen} times in this turn. Repeating it will not change the result — try something different or tell the user where you are stuck.`, isError: true, summary: "repeated call skipped" };
-
+  return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call)); // the same message never leaves twice (sendguard.ts)
+}
+async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
   const builtin = turn.builtin.get(call.name);
   if (builtin) {
     const problem = validateToolInput(builtin.spec, call.input);
@@ -1402,13 +1404,11 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
     return { content: r.text, summary: r.summary, ...(structured ? { structured } : {}) };
   }
   if (remote?.command) {
-    activity(turn, "connector", remote.connectorName);
-    const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
+    activity(turn, "connector", remote.connectorName); const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
     return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   if (remote) {
-    activity(turn, "connector", remote.connectorName);
-    const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
+    activity(turn, "connector", remote.connectorName); const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
     return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   return { content: `There is no tool called "${call.name}".`, isError: true, summary: "unknown tool" };
