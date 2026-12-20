@@ -63,7 +63,12 @@ export async function onceOnly(bot: { id: string; userId: string }, call: ToolUs
   if (!k) return run();
   const when = alreadySent(bot.userId, k);
   if (when) return { content: duplicateSendText(k, when), isError: true, summary: "duplicate send refused" };
-  const out = await run();
-  if (!out.isError && out.summary !== "cancelled") recordSent(bot.userId, bot.id, k);
+  // Reserved before the send, in the same synchronous step as the check: two bots (or two turns) sending the same
+  // message at the same moment cannot both pass. A send that failed or was cancelled gives its place back.
+  const slot = Number(q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) VALUES (?, ?, ?, ?, ?, ?)", bot.userId, bot.id, k.fp, k.tool, k.recipient, Date.now()).lastInsertRowid);
+  let out: ToolOutput;
+  try { out = await run(); } catch (err) { q.run("DELETE FROM sent_guard WHERE rowid = ?", slot); throw err; }
+  if (out.isError || out.summary === "cancelled") q.run("DELETE FROM sent_guard WHERE rowid = ?", slot);
+  else q.run("DELETE FROM sent_guard WHERE user_id = ? AND at < ?", bot.userId, Date.now() - SEND_WINDOW_MS);
   return out;
 }

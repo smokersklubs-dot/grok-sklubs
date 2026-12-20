@@ -141,3 +141,26 @@ test("missions: a bot never marks one done without a proof attached", async () =
   assert.equal(proved.isError, undefined, String(proved.content));
   assert.match(String(proved.content), /"status":"done"/);
 });
+
+test("outward sends: two bots sending the same message at the same moment — only one leaves", async () => {
+  const sent: string[] = [];
+  const slow = (bot: any) => {
+    const t = fakeTurn(bot, A, sent);
+    const tool = t.builtin.get("sms_send");
+    t.builtin.set("sms_send", { ...tool, run: async (a: any) => { await new Promise((r) => setTimeout(r, 50)); return tool.run(a); } });
+    return t;
+  };
+  const other = bots.byId((await call("a", "POST", "/bots", { name: "Contact 2" })).json.bot.id)!;
+  const msg = { to: "+33600000777", text: "Votre devis Mylar est prêt." };
+  const [r1, r2] = await Promise.all([execute(slow(botA), use("c1", msg)), execute(slow(other), use("c2", msg))]);
+  assert.equal(sent.length, 1, "one SMS only");
+  assert.equal([r1, r2].filter((r) => r.isError).length, 1, "the other is refused");
+});
+
+test("memory: opposite instructions are never merged as the same fact", async () => {
+  const { similar } = await import("../src/agent/memory.js");
+  assert.equal(similar("Les prix du devis Dupont sont avec TVA", "Les prix du devis Dupont sont sans TVA"), false);
+  assert.equal(similar("Prix en HT pour ce client", "Prix en TTC pour ce client"), false);
+  assert.equal(similar("On livre le samedi", "On ne livre pas le samedi"), false);
+  assert.equal(similar("Les prix du devis Dupont sont sans TVA", "Les prix du devis Dupont sont sans TVA."), true, "the same fact still merges");
+});

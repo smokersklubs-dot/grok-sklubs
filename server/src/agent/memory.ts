@@ -191,7 +191,14 @@ function keyWords(s: string): Set<string> {
  * 30 jours" and "le client Durand paie à 30 jours" are two facts, so are "rapport le lundi" and "rapport le vendredi"
  * (audit mem0, « Écarts » n° 8).
  */
+/**
+ * The words that turn a fact around, which wordSet drops as small words: « avec TVA » / « sans TVA », « HT » / « TTC »,
+ * « on livre » / « on ne livre pas ». Two notes that differ on one of them say opposite things, never the same one.
+ */
+const POLARITY = new Set(["avec", "sans", "pas", "jamais", "aucun", "aucune", "non", "ni", "ht", "ttc", "with", "without", "not", "no", "never", "none", "dont", "doesnt", "isnt", "cant", "wont"]);
+const polarity = (s: string) => [...new Set((fold(s).replace(/['’]/g, "").match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => POLARITY.has(w)))].sort().join(" ");
 export function similar(a: string, b: string): boolean {
+  if (polarity(a) !== polarity(b)) return false;
   const x = wordSet(a), y = wordSet(b);
   if (!x.size || !y.size) return fold(a.trim()) === fold(b.trim());
   let shared = 0;
