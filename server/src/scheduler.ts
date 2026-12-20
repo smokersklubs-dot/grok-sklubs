@@ -164,6 +164,16 @@ export async function inputsFingerprint(r: RoutineRecord): Promise<string | null
 }
 
 /**
+ * Chantier 8 (plan apprentissage 2026-12-20): when the routine's last real run failed, a scheduled run (not only the
+ * quick retries) is told why, so it does not repeat the same steps blindly. Its own run record: information, not orders.
+ */
+export function lastFailureLesson(routineId: string): string {
+  const last = runs.list(routineId).find((x) => x.status !== "skipped");
+  if (!last || last.status !== "error") return "";
+  return `[Your last run of this routine (${new Date(last.at).toISOString().slice(0, 16).replace("T", " ")} UTC) failed${last.note ? `: ${clip(last.note, 300)}` : ""}. Check whether that cause still holds before redoing the same steps; if it does, say so at once instead of failing the same way.]`;
+}
+
+/**
  * A due time of a cron routine. The slot is claimed first (never fired twice). An "only when something is new"
  * routine checks its inputs: unchanged since the last run → skipped, no model call. Its first run and the run after a
  * failure always happen. Running more than 10 minutes late is said in the instruction.
@@ -199,6 +209,7 @@ export async function dueRoutine(r: RoutineRecord, slot: number): Promise<"fired
     }
     if (fp) routines.setInputsHash(r.id, fp);
   }
+  note = [note, lastFailureLesson(r.id)].filter(Boolean).join("\n\n"); // chantier 8: the last run failed → its reason comes with this one
   if (!stateGate(r)) return "skipped"; // a condition over time, no model call (routinestate.ts)
   // Routines économes (routineprecheck.ts): a pre-check — something new, or the owner's script on the bot's own computer —
   // may skip the run before the model is woken. Not while the bot is paused or held: fireRoutine records those as before.

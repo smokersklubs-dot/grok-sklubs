@@ -13,6 +13,11 @@ scénarios prêts à lancer et résultats réellement mesurés ; il ne fournit p
 | `npm run eval -- --json resultat.json` | Résultat complet en JSON |
 | `SKLUBOT_EVAL_URL=… SKLUBOT_EVAL_KEY=… npm run eval -- --live` | Lance les 104 scénarios sur un vrai bot de test, par son API ; leur présence seule ne signifie pas qu'ils ont été exécutés |
 | `npm run eval -- --export-grok grok.csv` | Exporte les consignes pour une comparaison manuelle avec Grok Bot ; ne produit aucun résultat de comparaison |
+| `npm run eval -- --save` | Garde la mesure dans `results/run-<date>-<commit>.json` et ajoute une ligne à `results/history.json` (jamais d'écrasement) |
+| `npm run eval -- --history` | Score de chaque mesure gardée, version par version (« non mesuré » reste écrit tel quel) |
+| `npm run eval -- --compare a.json b.json` | Écart par sonde, scénarios corrigés et cassés entre deux mesures |
+| `… --live --repeat 3` | Rejoue chaque scénario réel 3 fois ; « stable » = réussi à chaque essai (une seule réussite ne prouve rien) |
+| `npm run eval -- --import-grok grok.csv --against run.json` | Feuille Grok Bot remplie à la main, côte à côte avec une mesure réelle de SKLUBOT ; une case vide reste « non noté » |
 
 - `probes.ts` : une sonde par fonction déterministe testée.
 - `live.ts` : client de l'API du bot et vérifications des réponses.

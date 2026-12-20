@@ -18,9 +18,13 @@ import { tr } from "./i18n.js";
  *   POST   /bots/:id/identity-files/memory   { text }     (adds one real memory note)
  *   DELETE /bots/:id/identity-files/memory/:entryId
  *   PUT    /bots/:id/identity-files/heartbeat { content } (checkbox lines toggle routines)
+ *   GET    /bots/:id/revisions                every kept version of its settings (newest first)
+ *   POST   /bots/:id/revisions/:rid/restore { side?: before|after }  puts that version back (itself kept, undoable)
  * Section headings are a fixed English format (like OpenMuse's files) so parsing is stable
  * whatever the account language; the values stay in the owner's words.
  */
+/** The settings a kept version may put back (chantier 7): the ones self_update and SOUL.md change; never autonomy, model or name. */
+const RESTORABLE = ["description", "instructions", "shape", "color", "character", "disabledTools"] as const;
 const day = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const yesNo = (b: boolean) => (b ? "yes" : "no");
 
@@ -163,6 +167,31 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     if (!r.ok) return c.json({ error: r.error ?? "That proposal does not exist." }, (r.status ?? 400) as 400 | 404 | 409);
     audit(user(c).id, "account", `Identity proposal ${decision === "allow" ? "approved" : "declined"} for ${b.name}`, b.id);
     return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
+  });
+
+  // Chantier 7: every kept version of the bot's settings, and « Restaurer » — the text it replaces is kept in turn.
+  api.get("/bots/:id/revisions", (c) => {
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    return c.json({ revisions: revisions.list(b.id, Number(c.req.query("limit") ?? 30) || 30).map((r) => ({ ...r, fields: Object.keys(r.after) })) });
+  });
+  api.post("/bots/:id/revisions/:rid/restore", async (c) => {
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    const rev = revisions.byId(c.req.param("rid") ?? "");
+    if (!rev || rev.botId !== b.id) return c.json({ error: "That version does not exist." }, 404);
+    const side = (await body(c)).side === "after" ? rev.after : rev.before;
+    const patch = Object.fromEntries(Object.entries(side).filter(([k]) => (RESTORABLE as readonly string[]).includes(k)));
+    if (!Object.keys(patch).length) return c.json({ error: "Nothing to restore in that version." }, 400);
+    const tooLong = identityTooLong(patch);
+    if (tooLong) return c.json({ error: tooLong }, 400);
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (b as unknown as Record<string, unknown>)[k] ?? ""]));
+    const kept = revisions.create(b.id, before, patch);
+    bots.patch(b.id, patch);
+    rows.append(b, { kind: "event", event: "selfupdate", text: tr(users.localeOf(b.userId), "{bot}'s identity was changed ({what}); the earlier version is kept.", { bot: b.name, what: "restore" }), undo: { revisionId: kept.id, status: "available" } });
+    bots.announce(bots.byId(b.id));
+    audit(user(c).id, "account", `Settings version restored for ${b.name}`, b.id);
+    return c.json({ ok: true, revision: kept });
   });
 
   api.put("/bots/:id/identity-files/heartbeat", async (c) => {
