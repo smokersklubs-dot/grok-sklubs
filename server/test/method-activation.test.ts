@@ -6,8 +6,9 @@ import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Evolution } from "../src/clientshared/evolution.js";
 
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "method-activation-"));
 Object.assign(process.env, {
-  DATA_DIR: mkdtempSync(join(tmpdir(), "method-activation-")), DB_PATH: ":memory:", DEFAULT_MODEL: "demo",
+  DB_PATH: ":memory:", DEFAULT_MODEL: "demo",
   SESSION_SECRET: "method-activation-test-secret-fictitious", NO_SCHEDULER: "1", COMPUTER: "browser", EMAIL_VERIFICATION: "0",
 });
 for (const key of ["HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "ALLOWED_EMAILS"]) delete process.env[key];

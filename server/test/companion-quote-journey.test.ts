@@ -9,8 +9,9 @@ import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 // One disposable account. Model decisions and speech recognition are scripted. No mailbox,
 // external provider, microphone or network listener. The two models share no private state.
 const dir = mkdtempSync(join(tmpdir(), "companion-quote-"));
+process.env.DATA_DIR = dir;
 Object.assign(process.env, {
-  DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1",
   OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", DEFAULT_MODEL: "quotation:sales", COMPUTER: "browser",
 });
 for (const k of ["HOSTED_MODE", "MAX_BOTS", "ALLOWED_EMAILS", "AUX_MODEL", "OPENAI_API_KEY", "SETUP_CODE"]) delete process.env[k];

@@ -131,7 +131,8 @@ test("B08 — refuse echoed values without storage, conflicting evidence, failed
 
 test("B08 — owner revises then forgets a synthetic note, each recall in a fresh process with no expected value", async () => {
   const dir = mkdtempSync(join(tmpdir(), "companion-restart-"));
-  Object.assign(process.env, { DATA_DIR: dir, DB_PATH: join(dir, "eval.db"), NO_SCHEDULER: "1",
+  process.env.DATA_DIR = dir;
+  Object.assign(process.env, { DB_PATH: join(dir, "eval.db"), NO_SCHEDULER: "1",
     SESSION_SECRET: "isolated-companion-restart-test-only", COMPUTER: "browser", HOSTED_MODE: "0" });
   const { db } = await import("../src/db.js");
   // Server startup schedules unreferenced maintenance. Leave its isolated store usable until process exit.

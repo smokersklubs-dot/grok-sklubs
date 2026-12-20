@@ -10,7 +10,8 @@ import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 // Only the model is scripted. It has no reference to the verifier's expected value.
 test("B08/B11 — Bot API, real approved note in a subthread, recall on main and five turns with a scripted model", async () => {
   const dir = mkdtempSync(join(tmpdir(), "companion-api-test-"));
-  Object.assign(process.env, { DATA_DIR: dir, DB_PATH: join(dir, "test.db"), NO_SCHEDULER: "1",
+  process.env.DATA_DIR = dir;
+  Object.assign(process.env, { DB_PATH: join(dir, "test.db"), NO_SCHEDULER: "1",
     SESSION_SECRET: "isolated-companion-live-test-only", COMPUTER: "browser", HOSTED_MODE: "0", DEFAULT_MODEL: "evalscript:local" });
   for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS"]) delete process.env[k];
   const savedFetch = globalThis.fetch;
