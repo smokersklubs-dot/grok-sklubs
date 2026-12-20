@@ -20,6 +20,7 @@ import { audit, bots, rows, users } from "../store.js";
  *    Not found, or different: the owner is told in the bot's chat (and the audit log), the bot's result says so.
  */
 export interface MailText { to: string[]; subject: string; body: string }
+interface GmailExpectations { threadId?: string; cc?: string[]; bcc?: string[]; files?: { name: string; data: Buffer }[] }
 export type ProofState = "verified" | "differs" | "missing" | "unchecked";
 export interface Proof { state: ProofState; fingerprint: string; sentFingerprint?: string; detail?: string }
 
@@ -35,7 +36,7 @@ export function mailFingerprint(m: MailText): string {
 const decodeWords = (s: string) => s.replace(/=\?utf-8\?b\?([^?]*)\?=/gi, (_m, b) => Buffer.from(b, "base64").toString("utf8"));
 
 /** The subject, recipients and text of a plain-text RFC 822 message (base64url, as given to users.messages.send). */
-export function readRaw(rawB64url: string): MailText | null {
+export function readRaw(rawB64url: string): (MailText & { cc?: string[]; bcc?: string[] }) | null {
   const src = Buffer.from(rawB64url, "base64url").toString("utf8");
   const cut = src.indexOf("\r\n\r\n");
   if (cut < 0) return null;
@@ -53,7 +54,10 @@ export function readRaw(rawB64url: string): MailText | null {
     raw = part.slice(pc + 4).replace(/\r\n$/, "");
   }
   const body = encoding === "base64" ? Buffer.from(raw.replace(/\s+/g, ""), "base64").toString("utf8") : raw;
-  return { to: get("To").split(",").map((s) => s.trim()).filter(Boolean), subject: decodeWords(get("Subject")), body };
+  const addresses = (key: string) => get(key).split(",").map((s) => s.trim()).filter(Boolean);
+  return { to: addresses("To"), subject: decodeWords(get("Subject")), body,
+    ...(get("Cc") ? { cc: addresses("Cc") } : {}), ...(get("Bcc") ? { bcc: addresses("Bcc") } : {}) };
+
 }
 
 /** Text/plain bodies of a Gmail message resource (format=full: a MIME tree with base64url bodies). */
@@ -66,13 +70,13 @@ function gmailText(part: any): string {
 
 type Get = (url: string, headers?: Record<string, string>) => Promise<{ status: number; json: any }>;
 
-const addrSet = (list: string[]) => [...new Set(list.flatMap((x) => String(x).split(",")).map(normAddr).filter(Boolean))].sort().join(",");
+export const addrSet = (list: string[]) => [...new Set(list.flatMap((x) => String(x).split(",")).map(normAddr).filter(Boolean))].sort().join(",");
 /**
  * After users.messages.send: the message `id` must be in the mailbox, labelled SENT, sent to exactly the approved
  * recipients (its To and Cc headers), in the expected conversation (threadId, for a reply), with exactly the approved
  * text — the Gmail API adds nothing to a raw message, so one more sentence is a difference, not a signature.
  */
-export async function proveGmailSent(get: Get, url: (path: string) => string, id: string, approved: MailText, expect: { threadId?: string; cc?: string[] } = {}): Promise<Proof> {
+export async function proveGmailSent(get: Get, url: (path: string) => string, id: string, approved: MailText, expect: GmailExpectations = {}): Promise<Proof> {
   const fingerprint = mailFingerprint(approved);
   if (!id) return { state: "unchecked", fingerprint, detail: "no message id" };
   try {
@@ -87,8 +91,32 @@ export async function proveGmailSent(get: Get, url: (path: string) => string, id
     const sentTo = header("to");
     const differs = (detail: string, sent: MailText = { ...approved, body }): Proof => ({ state: "differs", fingerprint, sentFingerprint: mailFingerprint(sent), detail });
     if (addrSet(sentTo) !== addrSet(approved.to) || addrSet(header("cc")) !== addrSet(expect.cc ?? [])) return differs("recipients", { ...approved, to: [...sentTo, ...header("cc")], body });
+    if (r.json?.id !== id) return differs("message id");
+    if (expect.bcc?.length && !header("bcc").length)
+      return { state: "unchecked", fingerprint, detail: "blind copies unavailable in sent copy" };
+    if (addrSet(header("bcc")) !== addrSet(expect.bcc ?? [])) return differs("blind copies");
+    const subjects = header("subject");
+    const subject = decodeWords(subjects[0] ?? "").trim();
+    if (subjects.length > 1 || subject !== approved.subject.trim()) return differs("subject", { ...approved, subject, body });
     if (expect.threadId && String(r.json?.threadId ?? "") !== expect.threadId) return differs("conversation");
-    return normBody(body) === normBody(approved.body) ? { state: "verified", fingerprint } : differs("text");
+    if (normBody(body) !== normBody(approved.body)) return differs("text");
+    // Our MIME writer always emits one text part followed by each approved attachment.
+    // Fetch separate Gmail attachment bodies only for the expected files (bounded on upload).
+    const parts = Array.isArray(r.json?.payload?.parts) ? r.json.payload.parts : [];
+    const files = expect.files ?? [];
+    if (parts.length !== (files.length ? files.length + 1 : 0)) return differs("attachments");
+    for (const [i, file] of files.entries()) {
+      const part = parts[i + 1];
+      if (decodeWords(String(part.filename ?? "")) !== file.name || part.body?.size !== file.data.length) return differs("attachment metadata");
+      let data = part.body?.data;
+      if (part.body?.attachmentId) {
+        const response = await get(url(`/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(String(part.body.attachmentId))}`));
+        if (response.status !== 200) return { state: "unchecked", fingerprint, detail: "attachment unavailable" };
+        data = response.json?.data;
+      }
+      if (typeof data !== "string" || !Buffer.from(data, "base64url").equals(file.data)) return differs("attachment content");
+    }
+    return { state: "verified", fingerprint };
   } catch (err) { return { state: "unchecked", fingerprint, detail: (err as Error).message }; }
 }
 

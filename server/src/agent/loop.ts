@@ -63,6 +63,7 @@ import { nativeTextResult } from "../connector-structured-result.js";
 import { markAskHistoryStored, type AskReceiptScope } from "./ask-receipts.js";
 import { createGoal, goalAfterTurn, goalCommand, goalNote, goalPromptTrigger, goals, startRound, type GoalRecord } from "./goals.js";
 import { checkpoints } from "./spend.js";
+import { goalForTrigger, ownerTranscript } from "./decision-context.js";
 import { priorityForOrigin } from "./mission-resource-policy.js";
 import { reportWakeAllowed } from "./mission-reporting-runtime.js";
 import { compactHistory, compactIfLong, contextWindowOf, prepareMessages, turnContextTokens } from "./context.js";
@@ -460,7 +461,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   const withQuote = (spec: ToolSpec): ToolSpec => groundable({ builtin: builtinMap, remote: remoteMap }, spec.name) && !(QUOTE_ARG in spec.inputSchema.properties)
     ? { ...spec, inputSchema: { ...spec.inputSchema, properties: { ...spec.inputSchema.properties, [QUOTE_ARG]: QUOTE_SCHEMA } } }
     : spec;
-  const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user) : "";
+  const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user, bot.id) : "";
   return {
     bot, user, depth, signal, generation: bot.generation, methodBrief,
     system: buildSystemPrompt(bot, user, { methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
@@ -510,15 +511,15 @@ async function engineFallback(bot: BotRecord, user: UserRecord, trigger: Exclude
     const args = Object.entries(r.body.args ?? {}).map(([k, v]) => `${k}=${clip(typeof v === "string" ? v : JSON.stringify(v), 200)}`).join(", ");
     return [`- ${r.body.tool}${args ? ` (${args})` : ""}: ${r.body.status}${r.body.summary ? ` — ${clip(r.body.summary, 200)}` : ""}`];
   });
-  const recent = rows.recentMessages(bot.id, bot.generation, 10, thread).filter((r) => r.body.kind === "message")
-    .map((r) => r.body.kind === "message" ? `${r.body.role === "user" ? "User" : "You"}: ${clip(r.body.text.replace(/\s+/g, " "), 600)}` : "");
+  const recent = failed.engineCaller || failed.origin === "member" || failed.origin === "api" ? "" :
+    ownerTranscript(bot, bot.generation, thread, { maxMessages: 10, maxChars: 6000, maxCharsPerLine: 600, assistant: "You", prompt: o.prompt });
   const note = [
     o.limited ? limitNote(o.limited) : o.switched
       ? `[System: your subscription tool (${tool}) did not answer this message at all, so the user moved it to a backup model: you. Nothing has been done or said for it yet. Carry on with this turn with your own tools.`
       : `[System: your subscription tool (${tool}) failed during this turn (${clip(o.failure, 300)}). You are now carrying on with this turn on a backup model, with your own tools.`,
     done.length ? `Before it failed, it already did this — do NOT do any of it again; check the current state first when it matters:\n${done.join("\n")}` : "It had not run any action yet.",
     failed.lastText ? `It already told the user: "${clip(failed.lastText, 1500)}"` : "",
-    recent.length ? `The recent conversation, oldest first (for context; the subscription tool's own session is not available to you):\n${recent.join("\n")}` : "",
+    recent ? `The recent conversation, oldest first (for context; the subscription tool's own session is not available to you):\n${recent}` : "",
     "The message this turn is answering follows.]",
   ].filter(Boolean).join("\n\n");
   history.append(bot.id, bot.generation, { role: "user", content: [...repairDangling(bot.id, bot.generation, thread), text(note), text(o.prompt), ...o.extra.filter((b) => b.type === "image")] }, thread);
@@ -561,9 +562,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
   // land on an approval or a spend checkpoint the bot waits on (it would supersede the approval): the goal goes on once
   // that is settled.
   if (trigger.kind === "system" && trigger.goalRound) {
-    const g = goals.byId(trigger.goalRound);
-    if (g?.queued) goals.set(g, { queued: false });
-    if (!g || g.status !== "active" || g.generation !== bot.generation) return;
+    const g = goals.dequeue(bot, thread, trigger.goalRound);
+    if (!g) return;
     const held = paused.get(botId) ? "approval" : checkpoints.pendingFor(botId) ? "checkpoint" : "";
     if (held) { goals.set(g, { waiting: held }); return; }
   }
@@ -583,10 +583,10 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     const objective = goalCommand(trigger.text);
     if (objective) { try { createGoal(bot, { objective, thread: 0, origin: "routine", spendKey: trigger.runId ? scopeKey.routine(trigger.runId) : undefined, tainted: !!trigger.tainted }); goalCreated = true; } catch (err) { console.error("[goal]", (err as Error).message); } }
   }
-  const activeGoal = !trigger.workshop && trigger.kind !== "resume" ? goals.activeFor(bot, thread) : null;
+  const activeGoal = goalForTrigger(goals.activeFor(bot, thread), trigger);
   const goalRound: GoalRecord | null = activeGoal && !trigger.continuation ? startRound(activeGoal) : activeGoal;
   const goalLine = goalRound && !(trigger.kind === "system" && trigger.goalRound)
-    ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && trigger.goal === goalRound.id))}\n` : "";
+    ? `${goalNote(goalRound, goalRound.rounds, goalCreated || (trigger.kind === "user" && !trigger.continuation && trigger.goal === goalRound.id))}\n` : "";
   // Keep the durable queue entry intact; render fresh mission context at the actual execution boundary.
   let engineFailed = "";
   let waitingForQuota = false;
@@ -1370,7 +1370,7 @@ function currentWorkshopVersion(bot:BotRecord,scope:WorkshopScope) {
       AND v.id=(SELECT max(id) FROM page_versions WHERE bot_id=p.bot_id AND path=p.path)`,scope.version,bot.userId,bot.id);
 }
 
-export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput> {
+export async function execute(turn: Turn, raw: ToolUseBlock, executionId = ""): Promise<ToolOutput> {
   if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
       !currentWorkshopVersion(turn.bot,turn.workshop) || !workshopAppsAllowed(bots.byId(turn.bot.id))))
     return {content:"The preview has no permission to use this tool. No action was performed.",isError:true};
@@ -1384,7 +1384,7 @@ export async function execute(turn: Turn, raw: ToolUseBlock): Promise<ToolOutput
   const seen = (turn.repeats.get(signature) ?? 0) + 1;
   turn.repeats.set(signature, seen);
   if (seen > repeatLimit(call.name)) return { content: `You have made this exact call ${seen} times in this turn. Repeating it will not change the result — try something different or tell the user where you are stuck.`, isError: true, summary: "repeated call skipped" };
-  return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call)); // the same message never leaves twice (sendguard.ts)
+  return onceOnly(turn.bot, call, turn.remote.get(call.name)?.remoteName, () => dispatch(turn, call), executionId, turn.signal);
 }
 async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
   const builtin = turn.builtin.get(call.name);
@@ -1604,7 +1604,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
   // A tool at work (a command, a background job, an office conversion, a screen action) is not silence (watch.ts).
   watchTool(bot.id, call.id, true);
   try {
-    out = await execute(turn, call);
+    out = await execute(turn, call, exec);
     activeTurns.acted(bot.id);
     if (exec) executions.finish(exec, out.isError ? "failed" : "done");
     finishWorkflowReceipt(turn,workflowReceipt,out.isError?"failed":"done",out.structured);

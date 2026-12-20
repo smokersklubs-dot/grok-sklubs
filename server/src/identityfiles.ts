@@ -1,7 +1,10 @@
 import type { Context, Hono } from "hono";
 import { body } from "./routeinput.js";
 import { publicRoutine, routines } from "./routines.js";
-import { decideProposal, pendingProposals } from "./agent/identity-propose.js";
+import { identityHistory, identityRevision, restoreIdentity } from "./identityhistory.js";
+import { trashNote } from "./agent/memorybook.js";
+import { addOwnerMemory } from "./agent/manualmemory.js";
+import { decideProposal, IDENTITY_LIMITS, pendingProposals } from "./agent/identity-propose.js";
 import { phoneRouteFor } from "./phoneinbound.js";
 import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.js";
 
@@ -14,6 +17,8 @@ import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.
  * bot's actual identity, memory and cadence — editable by the owner, owner-only (others: 404).
  *   GET    /bots/:id/identity-files          { soul, memory, heartbeat, memories, routines, counts }
  *   PUT    /bots/:id/identity-files/soul     { content }  (Description + Instructions sections only)
+ *   GET    /bots/:id/identity-files/history  { current, revision, versions }
+ *   POST   /bots/:id/identity-files/restore  { id, revision }
  *   POST   /bots/:id/identity-files/memory   { text }     (adds one real memory note)
  *   DELETE /bots/:id/identity-files/memory/:entryId
  *   PUT    /bots/:id/identity-files/heartbeat { content } (checkbox lines toggle routines)
@@ -22,6 +27,8 @@ import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.
  */
 const day = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const yesNo = (b: boolean) => (b ? "yes" : "no");
+
+const characterHeading = "## Character (read-only — edit it in Appearance)";
 
 function renderSoul(bot: BotRecord): string {
   const ch = bot.character;
@@ -32,7 +39,7 @@ function renderSoul(bot: BotRecord): string {
     "## Description",
     bot.description || "",
     "",
-    "## Character (read-only — edit it in Appearance)",
+    characterHeading,
     `- Type: ${ch.type}${ch.companion ? ` (${ch.companion})` : ""}`,
     `- Eyes: ${ch.eyes} · Mouth: ${yesNo(ch.mouth)} · Cheeks: ${yesNo(ch.cheeks)} · Accessory: ${ch.accessory}`,
     `- Motion: ${ch.idle} · Energy: ${Math.round(ch.intensity * 100)} % · Follows the cursor: ${yesNo(ch.followCursor)} · Blinks: ${yesNo(ch.blink)}`,
@@ -44,13 +51,27 @@ function renderSoul(bot: BotRecord): string {
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
-function section(content: string, heading: string): string | null {
-  const lines = content.split("\n");
-  const start = lines.findIndex((l) => l.trim() === `## ${heading}`);
-  if (start < 0) return null;
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => /^##\s/.test(l));
-  return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+// Only the generated appearance block separates the two editable sections. In
+// particular, every heading after the Instructions opener belongs to its text.
+// Keep the original API's short forms ("## Instructions" alone, etc.).
+function soulFields(content: string): { description?: string; instructions?: string } | null {
+  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  const desc = lines.indexOf("## Description");
+  const appearance = lines.findIndex((line, i) => line === characterHeading && lines[i + 1]?.startsWith("- Type: "));
+  const start = lines.indexOf("## Instructions", appearance + 1);
+  if (appearance >= 0 || lines[0]?.startsWith("# SOUL — ")) {
+    if (desc < 0 || appearance <= desc || start !== appearance + 6 ||
+        !lines[appearance + 2]?.startsWith("- Eyes: ") || !lines[appearance + 3]?.startsWith("- Motion: ") ||
+        !lines[appearance + 4]?.startsWith("- Celebrates found gems: ") || lines[appearance + 5] !== "") return null;
+  }
+  if (start < 0 && desc < 0) return null;
+  const fields: { description?: string; instructions?: string } = {};
+  if (desc >= 0 && (start < 0 || desc < start)) {
+    const end = appearance >= 0 ? appearance : start >= 0 ? start : lines.length;
+    fields.description = lines.slice(desc + 1, end).join("\n").replace(/\n$/, "");
+  }
+  if (start >= 0) fields.instructions = lines.slice(start + 1).join("\n").replace(/\n$/, "");
+  return fields;
 }
 
 function renderMemory(bot: BotRecord): string {
@@ -78,6 +99,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
   const missing = (c: Context) => c.json({ error: "That bot does not exist." }, 404);
   const view = (c: Context, b: BotRecord) => ({
     soul: renderSoul(b),
+    revision: identityRevision(b),
     memory: renderMemory(b),
     heartbeat: renderHeartbeat(b, user(c).locale),
     memories: memories.list(b.id).map((m) => ({ id: m.id, text: m.text, date: day(m.createdAt), pinned: !!m.pinned, status: m.status })),
@@ -90,7 +112,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
       routinesEnabled: routines.forBot(b.id).filter((r) => r.enabled).length,
       routinesTotal: routines.forBot(b.id).length,
     },
-    proposals: pendingProposals(b).map(({ seq, at, proposal }) => ({ seq, at, ...proposal })),
+    proposals: pendingProposals(b).map(({ seq, at, thread, proposal }) => ({ ...proposal, seq, at, thread })),
     phone: { configured: !!process.env.AGENTPHONE_WEBHOOK_SECRET && phoneRouteFor(b.id) !== null, number: phoneRouteFor(b.id) },
   });
 
@@ -99,30 +121,48 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     return b ? c.json(view(c, b)) : missing(c);
   });
 
-  api.put("/bots/:id/identity-files/soul", async (c) => {
+  api.get("/bots/:id/identity-files/history", (c) => {
+    const b = ownAgent(c);
+    c.header("Cache-Control", "private, no-store");
+    return b ? c.json(identityHistory(b)) : missing(c);
+  });
+
+  api.post("/bots/:id/identity-files/restore", async (c) => {
+    const { id, revision } = await body(c);
     const b = ownAgent(c);
     if (!b) return missing(c);
-    const content = String((await body(c)).content ?? "");
-    if (content.length > 20_000) return c.json({ error: "SOUL.md is too large (20,000 characters at most)." }, 400);
-    const description = section(content, "Description");
-    const instructions = section(content, "Instructions");
-    if (description === null && instructions === null) return c.json({ error: "SOUL.md must keep its ## Description and ## Instructions sections." }, 400);
-    const patch: Record<string, string> = {};
-    if (description !== null) patch.description = description === "—" ? "" : description;
-    if (instructions !== null) patch.instructions = instructions;
+    if (!Number.isSafeInteger(id) || id < 1 || typeof revision !== "string" || !revision)
+      return c.json({ error: "Choose an identity version and confirm the current revision." }, 400);
+    const restored = restoreIdentity(user(c).id, b.id, id, revision);
+    bots.announce(restored);
+    audit(user(c).id, "account", `Identity version ${id} restored for ${b.name}`, b.id);
+    c.header("Cache-Control", "private, no-store");
+    return c.json(identityHistory(restored));
+  });
+
+  const conflict = (c: Context) => c.json({ error: "The identity changed. Reload before saving." }, 409);
+
+  api.put("/bots/:id/identity-files/soul", async (c) => {
+    const { content, revision } = await body(c);
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    if (revision !== undefined && revision !== identityRevision(b)) return conflict(c);
+    if (typeof content !== "string" || content.length > 20_000) return c.json({ error: "SOUL.md must be text of at most 20,000 characters." }, 400);
+    const patch = soulFields(content);
+    if (!patch) return c.json({ error: "SOUL.md must keep its Description, Character and Instructions headings." }, 400);
+    if ((patch.description?.length ?? 0) > IDENTITY_LIMITS.description || (patch.instructions?.length ?? 0) > IDENTITY_LIMITS.instructions)
+      return c.json({ error: "Keep the description within 500 characters and instructions within 8,000 characters." }, 400);
     bots.patch(b.id, patch);
     bots.announce(b);
     audit(user(c).id, "account", `SOUL.md updated for ${b.name}`, b.id);
-    return c.json({ soul: renderSoul(bots.byId(b.id)!) });
+    const updated = bots.byId(b.id)!;
+    return c.json({ soul: renderSoul(updated), revision: identityRevision(updated) });
   });
 
   api.post("/bots/:id/identity-files/memory", async (c) => {
     const b = ownAgent(c);
     if (!b) return missing(c);
-    const text = String((await body(c)).text ?? "").trim();
-    if (!text) return c.json({ error: "Write the fact to remember." }, 400);
-    if (text.length > 2_000) return c.json({ error: "A memory note is 2,000 characters at most." }, 400);
-    const memory = memories.add(b.id, text, "chat");
+    const memory = addOwnerMemory(b, (await body(c)).text, 2_000);
     audit(user(c).id, "account", `Memory added from MEMORY.md for ${b.name}`, b.id);
     return c.json({ entry: memory, ...view(c, bots.byId(b.id)!) });
   });
@@ -132,7 +172,7 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     if (!b) return missing(c);
     const entry = memories.owned(user(c).id, c.req.param("entryId") ?? "");
     if (!entry || entry.botId !== b.id) return c.json({ error: "That memory does not exist." }, 404);
-    memories.removeOwned(user(c).id, entry.id);
+    trashNote(user(c).id, entry.id);
     audit(user(c).id, "account", `Memory removed from MEMORY.md for ${b.name}`, b.id);
     return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
   });
@@ -140,9 +180,10 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
   // The bot proposes (identity_propose tool); only the owner answers, and an "allow" applies through
   // the same bots.patch the settings screens use — with a conflict check against the "before" text.
   api.post("/bots/:id/identity-proposals/:seq/answer", async (c) => {
+    const { decision, revision } = await body(c);
     const b = ownAgent(c);
     if (!b) return missing(c);
-    const decision = String((await body(c)).decision ?? "");
+    if (revision !== undefined && revision !== identityRevision(b)) return conflict(c);
     if (decision !== "allow" && decision !== "deny") return c.json({ error: "decision must be allow or deny." }, 400);
     const seq = Number(c.req.param("seq"));
     if (!Number.isInteger(seq)) return c.json({ error: "Unknown proposal." }, 404);

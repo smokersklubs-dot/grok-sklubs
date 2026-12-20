@@ -5,12 +5,15 @@ import { OPERATIONAL, operationalState, PROFILE_SECTIONS } from "../lib/agentPro
 import { openAgent } from "../lib/workRoute";
 import { useStore } from "../store";
 import { AgentActivity, AgentBrain, AgentCapabilities, AgentIdentity, AgentLimits, AgentMemory, AgentVoice, type NightState } from "./AgentProfileSections";
+import { lazy, Suspense } from "react";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { BotAvatar } from "./Avatar";
 import { StatusChip } from "./Capability";
 import { nowLine, useCommand } from "./CommandView";
 import { Icon } from "./Icon";
 import { Empty, IconButton, Loading, useTick } from "./ui";
 import "./AgentProfile.css";
+const Evolution = lazy(() => import("./CompanionEvolution").then(m=>({default:m.CompanionEvolution})));
 
 /**
  * An agent's profile (refonte lot C, `?view=agents&agent=<id>`): the big companion is shown here only (small marks
@@ -48,7 +51,7 @@ export function AgentProfile({ id }: { id: string }) {
   const op = OPERATIONAL[state];
   const line = card ? nowLine(card, now, t) : null;
   const { selectBot, openBotSettings } = useStore.getState();
-  const sections = PROFILE_SECTIONS.filter((s) => bot.kind === "agent" || s === "identity" || s === "activity");
+  const sections = PROFILE_SECTIONS.filter((s) => s === "evolution" ? owned && bot.kind === "agent" : bot.kind === "agent" || s === "identity" || s === "activity");
   return (
     <section className="main dest-page agent-profile" aria-labelledby="agent-title" data-agent={bot.id}>
       <header className="agent-hero">
@@ -79,6 +82,9 @@ export function AgentProfile({ id }: { id: string }) {
       </nav>
       <div className="dest-body agent-sections">
         <AgentIdentity bot={bot} />
+        {bot.kind === "agent" && owned && <ErrorBoundary area="agent-evolution" compact>
+          <Suspense fallback={<Loading/>}><Evolution key={bot.id} bot={bot}/></Suspense>
+        </ErrorBoundary>}
         {bot.kind === "agent" && <AgentVoice bot={bot} />}
         {bot.kind === "agent" && <AgentBrain bot={bot} />}
         {bot.kind === "agent" && <AgentCapabilities bot={bot} />}

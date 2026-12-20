@@ -411,7 +411,7 @@ export type Card =
   | { type: "skill"; name: string; when: string; steps: string; outside: boolean; status: "pending" | "saved" | "dismissed"; /** L131: earlier requests seen in other conversations */ evidence?: { at: number; where: string; quote: string }[]; /** An example request for « Essayer » (agent/skillpass.ts) */ example?: string }
   /** An API connector the bot proposed (api_connector_propose): the user reviews it, gives the token if needed, and approves. */
   /** The user said something that contradicts a note (wave 5b): which is right? "old" keeps the note, "new" replaces it. */
-  | { type: "memory"; memoryId: string; oldText: string; newText: string; quote: string; status: "pending" | "kept" | "replaced" }
+  | { type: "memory"; memoryId: string; oldText: string; oldUntil?: string | null; newText: string; until?: string | null; quote: string; status: "pending" | "kept" | "replaced" }
   /** Wave 6: a mail received at the bot's own address. `held`: kept out of the bot's reach (sender not allowed, failed DMARC, spam). */
   | { type: "mail"; mailId: string; from: string; subject: string; snippet: string; auth: MailAuth; spam: number; status: "delivered" | "held" | "released" | "replied" }
   | { type: "apiconnector"; connectorId: string; name: string; baseUrl: string; host: string; secret: string; secretSaved: boolean; endpoints: ApiEndpoint[]; status: "pending" | "approved" | "dismissed"; preset?: string }

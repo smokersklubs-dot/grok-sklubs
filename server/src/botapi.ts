@@ -7,7 +7,7 @@ import { q } from "./db.js";
 import { subscribe } from "./bus.js";
 import { clientAddress } from "./net.js";
 import { RateWindow } from "./hardening.js";
-import { audit, bots, clip, newId, now, paused, rows, sha256, users, type BotRecord, type UserRecord } from "./store.js";
+import { audit, bots, clip, laneKey, newId, now, paused, rows, sha256, users, type BotRecord, type UserRecord } from "./store.js";
 import { pauses } from "./pauses.js";
 import { attachmentAt, storeBytes } from "./computer.js"; // extension uploads (2026-12-13): a file into the bot's library, then a message with it
 import { capHolds } from "./usagecaps.js";
@@ -198,7 +198,7 @@ function cleanText(c: Caller, raw: unknown, what: "text" | "objective"): string 
 export function botInfo(c: Caller) {
   const p = pauses.of(c.bot);
   return {
-    bot: { id: c.bot.id, name: c.bot.name, label: c.bot.label, description: c.bot.description, paused: !!p, busy: isBusy(c.bot.id), waitingForOwner: !!paused.get(c.bot.id) },
+    bot: { id: c.bot.id, name: c.bot.name, label: c.bot.label, description: c.bot.description, paused: !!p, busy: isBusy(c.bot.id), waitingForOwner: paused.lanes(c.bot.id).length > 0 },
     key: { id: c.key.id, name: c.key.name, scopes: c.key.scopes },
   };
 }
@@ -401,7 +401,7 @@ export function replyState(c: Caller, seq: number): { status: ReplyStatus; seq: 
     const m = apiMessage(c, r);
     if (m) replies.push(m);
   }
-  const status: ReplyStatus = paused.get(bot.id) ? "needs_approval" : pauses.of(bot) ? "paused" : writing || isBusy(bot.id) ? "working" : replies.length ? "done" : "no_reply";
+  const status: ReplyStatus = paused.get(laneKey(bot.id, thread)) ? "needs_approval" : pauses.of(bot) ? "paused" : writing || isBusy(bot.id) ? "working" : replies.length ? "done" : "no_reply";
   return { status, seq, thread, replies, reply: replies.map((r) => r.text).join("\n\n") };
 }
 

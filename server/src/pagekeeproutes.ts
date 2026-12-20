@@ -1,3 +1,4 @@
+import { requestedSection } from "./brand-scope.js";
 import type { Context, Hono } from "hono";
 import { config } from "./config.js";
 import { designJournal, DesignJournalError } from "./designjournal.js";
@@ -22,10 +23,11 @@ export function registerPageKeepRoutes(api: Hono<E>, ownAgent: (c: Context<E>) =
     try { return c.json({ card: decidePageLoss(bot, c.get("user").id, Number(c.req.param("seq")), (await body(c)).choice, config.publicUrl) }); }
     catch (e) { if (e instanceof PageLossRefused) return no(c, e.status, e.message); throw e; }
   });
-  api.get("/design-journal", (c) => { c.header("Cache-Control", "private, no-store"); return c.json({ decisions: designJournal.list(c.get("user").id) }); });
+  api.get("/design-journal", (c) => { c.header("Cache-Control", "private, no-store"); return c.json({ decisions: designJournal.list(c.get("user").id, requestedSection(c)) }); });
   api.post("/design-journal", async (c) => {
-    try { return c.json({ decision: designJournal.add(c.get("user").id, await body(c), { kind: "user" }) }); }
+    const b = await body(c);
+    try { return c.json({ decision: designJournal.add(c.get("user").id, b, { kind: "user" }, requestedSection(c, b)) }); }
     catch (e) { if (e instanceof DesignJournalError) return no(c, 400, e.message); throw e; }
   });
-  api.delete("/design-journal/:id", (c) => (designJournal.remove(c.get("user").id, c.req.param("id")) ? c.json({ ok: true }) : no(c, 404, "That decision does not exist.")));
+  api.delete("/design-journal/:id", (c) => (designJournal.remove(c.get("user").id, c.req.param("id"), requestedSection(c)) ? c.json({ ok: true }) : no(c, 404, "That decision does not exist.")));
 }

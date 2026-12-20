@@ -1,3 +1,6 @@
+import { useStore } from "../store";
+import { ValidatedFactsSection } from "./ValidatedFacts";
+import { DesignJournal } from "./PageKeep";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
@@ -25,7 +28,31 @@ function contrast(a: string, b: string) {
  * « Charte de marque » (Settings → Pages): the account's colours, fonts, logo and tone, given to every bot so its pages,
  * artifacts, pictures and videos look like the brand (server brandkit.ts). The text colour must stay readable.
  */
-export function BrandKitSection() {
+export function BrandSettings() {
+  const t = useT();
+  const id = useId();
+  const sections = useStore((s) => s.sections);
+  const [picked, setPicked] = useState(() => {
+    const s = useStore.getState();
+    return s.selectedId ? s.bots[s.selectedId]?.sectionId ?? "" : "";
+  });
+  const selected = sections.some((p) => p.id === picked) ? picked : "";
+  const scope = selected ? "?sectionId=" + encodeURIComponent(selected) : "";
+  // Remount the three editors together. A delayed response cannot refill another project's form.
+  return <>
+    {sections.length > 0 && <Field label={t("brand.project")} htmlFor={id} hint={t("brand.projectHint")}>
+      <select className="input" id={id} value={selected} onChange={(e) => setPicked(e.target.value)}>
+        <option value="">{t("sections.noProject")}</option>
+        {sections.map((s) => <option key={s.id} value={s.id}>{t("sections.project", { name: s.name })}</option>)}
+      </select>
+    </Field>}
+    <BrandKitSection key={"brand" + scope} scope={scope} />
+    <ValidatedFactsSection key={"facts" + scope} scope={scope} />
+    <DesignJournal key={"journal" + scope} scope={scope} />
+  </>;
+}
+
+export function BrandKitSection({ scope = "" }: { scope?: string }) {
   const t = useT();
   const id = useId();
   const [brand, setBrand] = useState<Brand>(EMPTY);
@@ -36,9 +63,9 @@ export function BrandKitSection() {
 
   useEffect(() => {
     let dead = false;
-    api<{ brand: Brand | null }>("GET", "/brand").then((r) => { if (dead) return; if (r.brand) setBrand(r.brand); setSaved(!!r.brand); }, (e) => !dead && setError(errText(e)));
+    api<{ brand: Brand | null }>("GET", "/brand" + scope).then((r) => { if (dead) return; if (r.brand) setBrand(r.brand); setSaved(!!r.brand); }, (e) => !dead && setError(errText(e)));
     return () => { dead = true; };
-  }, []);
+  }, [scope]);
 
   const set = <K extends keyof Brand>(k: K, v: Brand[K]) => { setBrand((b) => ({ ...b, [k]: v })); setNote(null); };
   const setColor = (k: keyof Colors, v: string) => set("colors", { ...brand.colors, [k]: v });
@@ -50,13 +77,13 @@ export function BrandKitSection() {
     e.preventDefault();
     setBusy(true); setError(null); setNote(null);
     try {
-      const r = await api<{ brand: Brand }>("PUT", "/brand", brand);
+      const r = await api<{ brand: Brand }>("PUT", "/brand" + scope, brand);
       setBrand(r.brand); setSaved(true); setNote(t("brand.saved"));
     } catch (err) { setError(errText(err)); } finally { setBusy(false); }
   };
   const clear = async () => {
     setError(null);
-    try { await api("DELETE", "/brand"); setBrand(EMPTY); setSaved(false); setNote(t("brand.cleared")); } catch (err) { setError(errText(err)); }
+    try { await api("DELETE", "/brand" + scope); setBrand(EMPTY); setSaved(false); setNote(t("brand.cleared")); } catch (err) { setError(errText(err)); }
   };
 
   const fontStack = (f: string) => (f ? `"${f}", system-ui, sans-serif` : undefined);

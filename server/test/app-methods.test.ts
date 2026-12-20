@@ -107,10 +107,12 @@ test("only the owner's outcomes adjust the checks and no private text is reused"
     id: "lesson-" + i, botId: bot.id, userId: owner.id, status: "blocked", objective: text + " PRIVATE_REF",
     summary: "PRIVATE_SUMMARY", evidence: "PRIVATE_RESULT", reason: "PRIVATE_FAILURE",
   });
-  const next = methodForTurn({ kind: "user", text }, owner);
+  const next = methodForTurn({ kind: "user", text }, owner, bot.id);
+  const sibling = bots.create(owner.id, { name: "Sibling", model: "demo" });
+  assert.doesNotMatch(methodForTurn({kind:"user", text},owner,sibling.id), /objectifs similaires|PRIVATE/);
   assert.match(next, /objectifs similaires/);
   assert.doesNotMatch(next, /PRIVATE/);
-  assert.doesNotMatch(appMethodBrief(text, "fr", other.id), /objectifs similaires|PRIVATE/);
+  assert.doesNotMatch(appMethodBrief(text, "fr", other.id, bot.id), /objectifs similaires|PRIVATE/);
   assert.doesNotMatch(methodForTurn({ kind: "routine", name: "run", text }, owner), /objectifs similaires/);
 });
 

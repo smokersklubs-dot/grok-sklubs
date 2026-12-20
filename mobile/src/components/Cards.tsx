@@ -500,9 +500,9 @@ function Memory({ card, bot, seq }: { card: Of<"memory">; bot: Bot; seq: number 
   );
   return (
     <Shell>
-      <Head icon="brain" title={t("memCard.title")} sub={t("memCard.sub", { quote: card.quote })} />
-      {option("old", t("memCard.old"), card.oldText, card.status === "kept")}
-      {option("new", t("memCard.new"), card.newText, card.status === "replaced")}
+      <Head icon="brain" title={t("memCard.title")} sub={card.quote && t("memCard.sub", { quote: card.quote })} />
+      {option("old", t("memCard.old"), card.oldText + (card.oldUntil ? " · → " + card.oldUntil : ""), card.status === "kept")}
+      {option("new", t("memCard.new"), card.newText + (card.until ? " · → " + card.until : ""), card.status === "replaced")}
       <ErrorNote>{error}</ErrorNote>
     </Shell>
   );

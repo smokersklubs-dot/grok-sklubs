@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, apiBlob, enc, errText } from "../api";
 import { t, useT, type Key } from "../i18n";
 import { useStore } from "../store";
@@ -540,6 +540,7 @@ function GuestForm({ onCreate }: { onCreate: (name: string, canWrite: boolean) =
 }
 
 // ── Lessons (L70) ─────────────────────────────────────────────────────────────────────────────────────────────
+const Impact = lazy(()=>import("./CompanionEvolution").then(m=>({default:m.MethodResults})));
 export function LessonsPanel({ data }: { data?: WeekReview }) {
   const t = useT();
   const [week, setWeek] = useState<WeekReview | null>(data ?? null);
@@ -555,6 +556,7 @@ export function LessonsPanel({ data }: { data?: WeekReview }) {
         <li><strong>{week.failure}</strong><span>{t("lessons.failure")}</span></li>
         {week.perBot.map((b) => <li key={b.botId}><strong>{b.success}/{b.success + b.failure}</strong><span>{b.name}</span></li>)}
       </ul>
+      {!!week.methods?.length && <Suspense fallback={<Loading/>}><Impact methods={week.methods}/></Suspense>}
       <h4>{t("lessons.proposals")}</h4>
       {!week.proposals.length && <p className="muted">{t("lessons.none")}</p>}
       {week.proposals.map((p) => (

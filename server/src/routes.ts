@@ -60,6 +60,10 @@ import { videoService } from "./video.js";
 import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes } from "./mediaroutes.js"; import { imageServiceFor } from "./mediakeys.js"; // audit OGAI: own media keys, Wan2GP
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
 import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
+import { noteHistory } from "./agent/memorybook.js";
+import { setMarks } from "./agent/memorymarks.js";
+import { memoryKeep } from "./agent/memorykeep.js";
+import { sensitiveCategory } from "./agent/sensitive.js";
 import { registerMemoryNoteRoutes } from "./memoryroutes.js";
 import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
@@ -87,9 +91,10 @@ import { confirmPairing, lastFrame, listDevices, relayDownloads, appDownloads, r
 import { isRuleTrigger, MAX_RULES, ruleChanges, rules } from "./rules.js";
 import type { RuleTrigger } from "./shared.js";
 import { executions, grants } from "./agent/executions.js";
+import { confirmReservedSend } from "./agent/sendguard.js";
 import { bgTasks, publicTask, replyToTask, stopTask } from "./agent/bgtasks.js";
 import { actOnNudge, nudges, nudgeStats, preparationPass } from "./agent/nudges.js";
-import { exportMemories, importCandidates, importMemories, learnStyle } from "./agent/memory.js"; import { cleanInvisible } from "./agent/memorysave.js";
+import { exportMemories, importCandidates, importMemories, learnStyle } from "./agent/memory.js"; import { addOwnerMemory } from "./agent/manualmemory.js";
 import { sentMail } from "./native/access.js";
 import { handleEgress, disableRelay } from "./egress.js";
 import { publicLinks, servePublicLink, DEFAULT_LINK_MIN } from "./publiclinks.js";
@@ -1250,10 +1255,7 @@ api.delete("/skills/:id", (c) => {
 });
 api.post("/bots/:id/memories", async (c) => {
   const bot = ownAgent(c);
-  const text = clip(cleanInvisible(String((await body(c)).text ?? "")), 500);
-  if (!text) fail(400, "Write what to remember.");
-  const memory = memories.add(bot.id, text, "chat");
-  emit(bot.userId, { type: "memories", botId: bot.id });
+  const memory = addOwnerMemory(bot, (await body(c)).text);
   return c.json({ memory });
 });
 registerMemoryNoteRoutes(api); // edit (with history), « Oublier » into the bin, « Annuler », history: memoryroutes.ts
@@ -2581,13 +2583,22 @@ api.post("/bots/:id/cards/:seq/memory", async (c) => {
   if (card.status !== "pending") fail(409, "This was already answered.");
   const choice = String((await body(c)).choice ?? "");
   if (choice !== "old" && choice !== "new") fail(400, "Choose old or new.");
-  const m = memories.owned(c.get("user").id, card.memoryId);
-  if (choice === "old") { if (m) { memories.setStatus(m.id, "active"); memories.confirm(m.id); } }
-  else {
-    if (m) memories.setStatus(m.id, "archived");
-    const fresh = memories.add(bot.id, card.newText, "learned", { quote: card.quote, category: m?.category ?? null });
-    memories.confirm(fresh.id);
-  }
+  // A stale proposal must never restore a withdrawn or subsequently edited note.
+  const m = memories.owned(c.get("user").id, card.memoryId) ?? fail(409, "That memory no longer exists.");
+  if (m.botId !== bot.id || m.text !== card.oldText || m.status === "archived" ||
+      (card.oldUntil !== undefined && card.oldUntil !== m.until) ||
+      (choice === "new" && memoryKeep.buried(bot.id, card.newText))) fail(409, "That memory has changed.");
+  q.tx(() => {
+    if (choice === "old") { memories.setStatus(m.id, "active"); memories.confirm(m.id); }
+    else {
+      memories.setStatus(m.id, "archived");
+      noteHistory(m.id, m.botId, "status", m.status, "archived", "owner");
+      const fresh = memories.add(bot.id, card.newText, "learned", { quote: card.quote, category: sensitiveCategory(card.newText) ?? m.category });
+      const until = card.until === undefined ? m.until : card.until;
+      if (until || m.pinned) setMarks(bot.userId, fresh, { until, pinned: m.pinned }, "owner");
+      memories.confirm(fresh.id);
+    }
+  });
   rows.updateCard(bot, row!.generation, row!.seq, (k) => (k.type === "memory" ? { ...k, status: choice === "old" ? "kept" : "replaced" } : k));
   emit(c.get("user").id, { type: "memories", botId: bot.id });
   return c.json({ ok: true });
@@ -2635,6 +2646,7 @@ api.post("/executions/:id", async (c) => {
   const exec = executions.owned(user.id, c.req.param("id")) ?? fail(404, "That action does not exist.");
   const action = String((await body(c)).action ?? "");
   if (!["done", "check", "retry", "dismiss"].includes(action)) fail(400, "Unknown action.");
+  if (exec.status !== "uncertain") fail(409, "This was already answered.");
   const bot = bots.byId(exec.botId) ?? fail(404, "That bot does not exist.");
   const status = action === "done" ? "done" : action === "check" ? "checking" : action === "retry" ? "retried" : "dismissed";
   if (exec.cardSeq !== null && exec.generation === bot.generation) {
@@ -2643,6 +2655,7 @@ api.post("/executions/:id", async (c) => {
     rows.updateCard(bot, exec.generation, exec.cardSeq, (k) => (k.type === "uncertain" ? { ...k, status } : k));
   }
   const thread = exec.thread || undefined;
+  if (action === "done") confirmReservedSend(exec);
   if (action === "done") enqueue(bot.id, { kind: "system", thread, text: `The user confirmed that this action went through: ${exec.label} (${clip(exec.detail.replace(/\n/g, "; "), 400)}). Do not do it again.` });
   if (action === "check") enqueue(bot.id, { kind: "system", thread, text: `The outcome of this action is unknown: ${exec.label} (${clip(exec.detail.replace(/\n/g, "; "), 400)}). Check whether it went through — look, list or read — WITHOUT doing it again, then tell the user plainly.` });
   if (action === "retry") {

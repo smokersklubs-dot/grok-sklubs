@@ -1,3 +1,4 @@
+import { brandSection, requestedSection } from "./brand-scope.js";
 /**
  * Design Studio routes (DS02–DS05), all under the signed-in owner (`/api/design/...`). Every read and write is scoped
  * to the account (design-store.ts); a bot is only ever one of the owner's own (bots.owned).
@@ -75,8 +76,8 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
     }
   };
 
-  api.get("/design/systems", (c) => c.json({ systems: designSystems(user(c).id) }));
-  api.get("/design/systems/:sid", (c) => { const s = designSystem(user(c).id, c.req.param("sid")); return s ? c.json({ system: s }) : err(c, 404, "design.err.system"); });
+  api.get("/design/systems", (c) => c.json({ systems: designSystems(user(c).id, requestedSection(c)) }));
+  api.get("/design/systems/:sid", (c) => { const s = designSystem(user(c).id, c.req.param("sid"), requestedSection(c)); return s ? c.json({ system: s }) : err(c, 404, "design.err.system"); });
   api.get("/design/attribution", (c) => c.json({ license: openDesignLicense(), notice: openDesignNotice() }));
 
   api.get("/design/docs", (c) => c.json({ docs: designs.list(user(c).id) }));
@@ -136,7 +137,9 @@ export function registerDesignRoutes(api: Hono<E>, {localOnly = false, images = 
     const kind = String(b.kind) as AssistKind;
     if (!ASSIST_KINDS.includes(kind)) return err(c, 400, "design.err.assist");
     const pageId = String(b.pageId ?? d.doc.pages[0].id);
-    const sys = kind === "system" ? designSystem(user(c).id, String(b.systemId ?? d.systemId ?? "sklubot")) : null;
+    const attached = d.botId && kind === "system" ? bots.owned(user(c).id, d.botId) : null;
+    if (kind === "system" && d.botId && !attached) return err(c, 404, "design.err.bot");
+    const sys = kind === "system" ? designSystem(user(c).id, String(b.systemId ?? d.systemId ?? "sklubot"), attached ? brandSection(attached) : requestedSection(c, b)) : null;
     if (kind === "system" && !sys) return err(c, 404, "design.err.system");
     const ops = assist(kind, d.doc, pageId, sys?.tokens);
     if (!ops.length) return c.json({ proposal: null });

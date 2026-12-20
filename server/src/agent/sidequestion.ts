@@ -1,6 +1,7 @@
 import { tr } from "../i18n.js";
 import { clip, rows, users, type BotRecord } from "../store.js";
 import { ask } from "./memory.js";
+import { ownerTranscript } from "./decision-context.js";
 
 /**
  * L78 — a side question (« /btw ») answered without touching the work under way, and « traite ça après » (backlog A-FAIRE
@@ -30,11 +31,10 @@ const SIDE_SYSTEM = (name: string) =>
 /** The side answer, written in the chat as the bot's message (in the same thread). Never throws. */
 export async function answerSide(bot: BotRecord, question: string, thread: number, run: typeof ask = ask): Promise<string> {
   const loc = users.localeOf(bot.userId);
-  const recent = rows.recentMessages(bot.id, bot.generation, 30, thread)
-    .filter((r) => r.body.kind === "message" && !r.body.streaming)
-    .map((r) => (r.body.kind === "message" ? `${r.body.role === "user" ? "User" : bot.name}: ${clip(r.body.text.replace(/\s+/g, " "), 600)}` : ""));
-  const transcript = clip(recent.join("\n"), 8000);
   try {
+    const transcript = ownerTranscript(bot, bot.generation, thread, {
+      maxMessages: 30, maxCharsPerLine: 600, maxChars: 8000, assistant: bot.name,
+    });
     const answer = (await run(bot, SIDE_SYSTEM(bot.name), `Recent conversation:\n${transcript || "(nothing yet)"}\n\nSide question: ${question}`, true)).trim();
     const text = answer ? `${tr(loc, "↪ Side answer:")} ${answer}` : tr(loc, "↪ I have no quick answer to that. Send it with /apres and I will look into it after the current task.");
     rows.append(bot, { kind: "message", role: "assistant", text }, thread || undefined);

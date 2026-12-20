@@ -1,3 +1,4 @@
+import { sentCopy } from "./gmail-sent-fixture.js";
 import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync } from "node:fs";
@@ -48,6 +49,8 @@ const local = createServer(async (req: IncomingMessage, res: ServerResponse) => 
   }
   const one = /^\/gmail\/v1\/users\/me\/messages\/([^/]+)$/.exec(url.pathname);
   if (one && req.method === "GET") {
+    const sent = /^sent_\d+$/.test(one[1]) && sentRaw[Number(one[1].slice(5)) - 1];
+    if (sent) { res.end(JSON.stringify(sentCopy(one[1], sent))); return; }
     const m = inbox.find((x) => x.id === decodeURIComponent(one[1]));
     if (!m) { res.statusCode = 404; res.end("{}"); return; }
     res.end(JSON.stringify({ id: m.id, threadId: `t_${m.id}`, snippet: m.body, internalDate: String(m.at), labelIds: ["INBOX"], payload: { mimeType: "text/plain", headers: [{ name: "From", value: m.from }, { name: "To", value: m.to }, { name: "Subject", value: m.subject }, { name: "Date", value: new Date(m.at).toUTCString() }], body: { data: b64(m.body) } } }));

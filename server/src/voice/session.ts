@@ -14,7 +14,7 @@ import { Vad, wavDurationMs, wavOf } from "./vad.js";
 import { sttFor, ttsFor, usesPrivateVoice, voiceSettings, voiceStatus, type Stt, type Tts } from "./providers.js";
 import { emailGateBlocks } from "../publicsignup.js";
 import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type RealtimeCall } from "./realtimecall.js"; // L167
-import { ACK_AFTER_MS, callPhrases, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
+import { ACK_AFTER_MS, callPhrases, amendedAnswer, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
 import { voiceBudgetBlock } from "./budget.js";
@@ -355,6 +355,11 @@ export class VoiceSession {
       this.d.decide(a.id, yn === "yes");
       this.say(this.d.phrases.say(yn));
       return true;
+    }
+    if (amendedAnswer(text)) {
+      a.voice = false;
+      this.say(this.d.phrases.say("correction"));
+      return false; // forward the complete correction, never decide the old card
     }
     if (!shortUtterance(text)) return false;
     a.tries++;

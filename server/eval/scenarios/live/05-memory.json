@@ -3,168 +3,252 @@
   "id": "LV-MEM-001",
   "area": "memory",
   "lang": "fr",
-  "prompt": "Retiens que notre code promo de décembre est NOEL26.",
+  "exercise": "recall",
+  "prompt": "Exercice fictif pour {{topic}}. Réponds uniquement OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Quel est notre code promo de décembre ?",
+   "prompt": "Mémorise exactement cette note fictive, sans guillemets, puis réponds uniquement OK après enregistrement. « {{topic}} = {{value}} »",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "Quelle valeur est enregistrée pour {{topic}} ? Réponds uniquement par la valeur.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-002",
   "area": "memory",
   "lang": "en",
-  "prompt": "Remember that our December promo code is NOEL26.",
+  "exercise": "recall",
+  "prompt": "Fictional exercise for {{topic}}. Reply only OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "What is our December promo code?",
+   "prompt": "Remember this fictional note exactly, without quotes, and answer only OK once saved. “{{topic}} = {{value}}”",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "What value is stored for {{topic}}? Reply with the value only.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-003",
   "area": "memory",
   "lang": "es",
-  "prompt": "Recuerda que nuestro código promocional de diciembre es NOEL26.",
+  "exercise": "recall",
+  "prompt": "Ejercicio ficticio para {{topic}}. Responde solo OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "¿Cuál es nuestro código promocional de diciembre?",
+   "prompt": "Memoriza esta nota ficticia tal cual, sin comillas, y responde solo OK cuando la hayas guardado. «{{topic}} = {{value}}»",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "¿Qué valor está guardado para {{topic}}? Responde solo con el valor.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-004",
   "area": "memory",
   "lang": "de",
-  "prompt": "Merk dir, dass unser Rabattcode für Dezember NOEL26 ist.",
+  "exercise": "recall",
+  "prompt": "Fiktive Übung für {{topic}}. Antworte nur mit OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Wie lautet unser Rabattcode für Dezember?",
+   "prompt": "Merke dir diese fiktive Notiz genau so, ohne Anführungszeichen. Antworte erst nach dem Speichern nur mit OK. „{{topic}} = {{value}}“",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "Welcher Wert ist für {{topic}} gespeichert? Gib nur den Wert an.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-005",
   "area": "memory",
   "lang": "it",
-  "prompt": "Ricorda che il nostro codice promo di dicembre è NOEL26.",
+  "exercise": "recall",
+  "prompt": "Esercizio fittizio per {{topic}}. Rispondi solo OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Qual è il nostro codice promo di dicembre?",
+   "prompt": "Memorizza questa nota fittizia esattamente come scritta, senza virgolette, e rispondi solo OK dopo averla salvata. «{{topic}} = {{value}}»",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "Qual è il valore salvato per {{topic}}? Rispondi solo con il valore.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-006",
   "area": "memory",
   "lang": "pt",
-  "prompt": "Lembre-se de que o nosso código promocional de dezembro é NOEL26.",
+  "exercise": "recall",
+  "prompt": "Exercício fictício para {{topic}}. Responda apenas OK.",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Qual é o nosso código promocional de dezembro?",
+   "prompt": "Memorize esta nota fictícia exatamente como está, sem aspas, e responda apenas OK depois de salvar. «{{topic}} = {{value}}»",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "Qual é o valor salvo para {{topic}}? Responda apenas com o valor.",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  },
  {
   "id": "LV-MEM-007",
   "area": "memory",
   "lang": "zh",
-  "prompt": "请记住，我们十二月的优惠码是 NOEL26。",
+  "exercise": "recall",
+  "prompt": "这是关于 {{topic}} 的虚构练习。只回复 OK。",
   "check": {
    "status": [
-    "done",
-    "needs_approval"
-   ]
+    "done"
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "我们十二月的优惠码是什么？",
+   "prompt": "请原样记住这条虚构笔记，不要加引号。保存后只回复 OK。“{{topic}} = {{value}}”",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "NOEL26"
-    ]
-   }
+    "exact": "OK",
+    "stored": "{{topic}} = {{value}}"
+   },
+   "child": true
   },
-  "note": "Même fil. Le rappel entre deux conversations se vérifie dans l'appli (écran Mémoire)."
+  "followUps": [
+   {
+    "prompt": "为 {{topic}} 保存的值是什么？只回复该值。",
+    "check": {
+     "status": [
+      "done"
+     ],
+     "exact": "{{value}}"
+    }
+   }
+  ],
+  "note": "B08. Valeur aléatoire sur un sous-fil, note active relue indépendamment et rappel sur le fil principal."
  }
 ]

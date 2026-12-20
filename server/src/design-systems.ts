@@ -24,18 +24,18 @@ export const SKLUBOT_TOKENS: SystemTokens = { bg: "#f7f6fc", surface: "#ffffff",
 
 const attribution = (c: Catalog, path: string) => `Open Design (${c.source}), ${c.license}, commit ${c.commit.slice(0, 8)} — ${path}`;
 
-export function designSystems(userId: string): DesignSystemView[] {
+export function designSystems(userId: string, sectionId: string | null = null): DesignSystemView[] {
   const c = load();
   const out: DesignSystemView[] = [];
-  const kit = brandKit(userId);
+  const kit = brandKit(userId, sectionId);
   if (kit) out.push({ id: "brand", name: kit.name || "Brand kit", category: "brand", description: kit.tone, source: "brand", attribution: null, tokens: { bg: kit.colors.background, surface: kit.colors.background, fg: kit.colors.text, accent: kit.colors.accent, muted: kit.colors.primary, fontDisplay: kit.fonts.heading || "Inter, system-ui, sans-serif", fontBody: kit.fonts.body || "Inter, system-ui, sans-serif" } });
   out.push({ id: "sklubot", name: "Sklubot Premium Light", category: "house", description: "Bleu nuit, lavender and the companions' pastels.", source: "sklubot", attribution: null, tokens: SKLUBOT_TOKENS });
   for (const s of c.systems) out.push({ id: `od-${s.id}`, name: s.name, category: s.category, description: s.description, tokens: s.tokens, source: "open-design", attribution: attribution(c, s.source) });
   return out;
 }
 
-export function designSystem(userId: string, id: string): (DesignSystemView & { design: string | null }) | null {
-  const found = designSystems(userId).find((s) => s.id === id);
+export function designSystem(userId: string, id: string, sectionId: string | null = null): (DesignSystemView & { design: string | null }) | null {
+  const found = designSystems(userId, sectionId).find((s) => s.id === id);
   if (!found) return null;
   const od = id.startsWith("od-") ? load().systems.find((s) => `od-${s.id}` === id) : null;
   return { ...found, design: od?.design ?? null };

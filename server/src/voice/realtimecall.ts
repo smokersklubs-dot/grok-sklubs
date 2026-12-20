@@ -1,3 +1,5 @@
+import { coaching, coachingLine } from "../agent/coaching.js";
+import { styleLine } from "../botstyle.js";
 import { voiceBudgetBlock } from "./budget.js";
 import { subscribe } from "../bus.js";
 import type { BotRecord, UserRecord } from "../store.js";
@@ -38,6 +40,7 @@ export function startRealtimeCall(o: {
   };
   const bridge = new RealtimeBridge({
     upstream, send: o.send, requireUserSpeech: true, onUserTranscript: o.onUserTranscript, model: s.model, voice: s.voice, botName: o.bot.name, locale: o.user.locale,
+    delivery: [styleLine(o.bot.id), coachingLine(coaching(o.bot.id))].filter(Boolean).join(" "),
     onPartial: text => { if (!closed && o.authorized?.() !== false) o.onPartial?.(text); },
     cost: (usd) => recordRealtimeCost(o.bot.userId, o.bot.id, s.model, usd, key?.payer ?? ""),
     delegate: (request) => new Promise<string>((resolve) => {

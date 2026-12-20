@@ -12,8 +12,9 @@
  * Tables at load (the house pattern); they go with their bot (ON DELETE CASCADE).
  */
 import { q } from "../db.js"; import { tr } from "../i18n.js";
-import { clip, now, rows, users, type BotRecord } from "../store.js";
-import { similar } from "./memory.js";
+import { clip, now, rows, users, setSummaryFilter, type BotRecord } from "../store.js";
+import { similar } from "./memorycompare.js";
+import { fold, tokenize } from "./recall.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS memory_skip_rows (
   bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, generation INTEGER NOT NULL, seq INTEGER NOT NULL, at INTEGER NOT NULL,
@@ -22,10 +23,78 @@ q.run(`CREATE TABLE IF NOT EXISTS memory_tombstones (
   id INTEGER PRIMARY KEY AUTOINCREMENT, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL)`);
 q.run("CREATE INDEX IF NOT EXISTS memory_tombstones_bot ON memory_tombstones(bot_id, id)");
 
-/** Tombstones kept per bot (the oldest go first). */
-export const MAX_TOMBSTONES = 500;
+// No FIFO eviction: the 501st withdrawal cannot restore consent for the first one.
+// Deduplicate exact requests, keep the same bot-owned rows, never share them.
+q.run("CREATE INDEX IF NOT EXISTS memory_tombstones_text ON memory_tombstones(bot_id, text)");
+
+const phrase = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** One local snapshot per read, never cached across turns. Use on model-generated
+ * summaries, checkpoints, and lessons, not on the owner's original transcript.
+ * A matching bullet is dropped whole: removing just one clause can invert a rule.
+ * Include the original quote while available (the note can be in another language).
+ * The history of a changed note remains visible to its owner, never authoritative.
+ */
+function derivativeFilter(botId: string): (text: string) => string {
+  const sources = q.all<{ text: string; quote: string | null; withdrawn?: number }>(
+    `SELECT text, NULL AS quote, 1 AS withdrawn FROM memory_tombstones WHERE bot_id = ?
+     UNION ALL SELECT text, quote, 0 FROM memories WHERE bot_id = ? AND (status = 'archived' OR until_day < date('now'))
+     UNION ALL SELECT json_extract(r.body, '$.text'), NULL, 1 FROM memory_skip_rows s
+       JOIN rows r ON r.bot_id = s.bot_id AND r.generation = s.generation AND r.seq = s.seq
+       WHERE s.bot_id = ? AND r.kind = 'message'`, botId, botId, botId);
+  // memorybook is optional in standalone workers.
+  if (q.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'memory_history'")) {
+    sources.push(...q.all<{ text: string; quote: string | null }>(
+      `SELECT h.before AS text, NULL AS quote FROM memory_history h
+       LEFT JOIN memories m ON m.id = h.memory_id AND m.bot_id = h.bot_id
+       WHERE h.bot_id = ? AND h.action IN ('edited','restored') AND h.before IS NOT NULL AND h.before IS NOT m.text
+         AND h.before NOT LIKE 'until %' AND h.before <> 'no end date'
+       UNION ALL SELECT json_extract(row,'$.text'), json_extract(row,'$.quote') FROM memory_trash WHERE bot_id = ?`, botId, botId));
+  }
+  if (!sources.length) return (text) => text;
+  // An old expiry, archive or bin entry must not shadow an explicit renewal.
+  // A withdrawal still takes precedence until the owner actually lifts it.
+  const active = sources.some((s) => !s.withdrawn) ? new Set(q.all<{ text: string }>(
+    "SELECT text FROM memories WHERE bot_id = ? AND status = 'active' AND (until_day IS NULL OR until_day >= date('now'))",
+    botId).map((m) => m.text)) : new Set<string>();
+
+  // Index once. Only compare candidates sharing a token with a line. Exact
+  // phrases can be embedded in a longer sentence, including CJK without spaces.
+  const index = new Map<string, Set<string>>();
+  const exact = new Map<string, string>();
+  const unindexed: string[] = [];
+  for (const { text, quote, withdrawn } of sources) {
+    if (!withdrawn && active.has(text)) continue;
+    for (const s of [text, quote].flatMap((t) => t?.split(/\r?\n/) ?? [])) {
+      if (!s || exact.has(s)) continue;
+      const key = phrase(s);
+      if (!key) continue;
+      exact.set(s, key);
+      const terms = tokenize(s);
+      if (!terms.length) unindexed.push(s);
+      for (const word of terms) {
+        if (!index.has(word)) index.set(word, new Set());
+        index.get(word)!.add(s);
+      }
+    }
+  }
+  const visible = (line: string) => {
+    if (!line.trim()) return true;
+    const key = phrase(line);
+    const candidates = new Set(unindexed);
+    for (const word of tokenize(line)) for (const s of index.get(word) ?? []) candidates.add(s);
+    for (const s of candidates) {
+      const match = exact.get(s)!;
+      if ((/[\p{Script=Han}]/u.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `)) || similar(s, line)) return false;
+    }
+    return true;
+  };
+  return (text) => text.split("\n").filter(visible).join("\n");
+}
+setSummaryFilter(derivativeFilter);
 
 export const memoryKeep = {
+  derivativeFilter,
   skip(botId: string, generation: number, seq: number, on: boolean) {
     if (on) q.run("INSERT OR IGNORE INTO memory_skip_rows (bot_id, generation, seq, at) VALUES (?, ?, ?, ?)", botId, generation, seq, now());
     else q.run("DELETE FROM memory_skip_rows WHERE bot_id = ? AND generation = ? AND seq = ?", botId, generation, seq);
@@ -37,8 +106,7 @@ export const memoryKeep = {
   bury(botId: string, text: string) {
     const t = clip(String(text ?? "").trim(), 500);
     if (!t) return;
-    q.run("INSERT INTO memory_tombstones (bot_id, text, at) VALUES (?, ?, ?)", botId, t, now());
-    q.run("DELETE FROM memory_tombstones WHERE bot_id = ? AND id NOT IN (SELECT id FROM memory_tombstones WHERE bot_id = ? ORDER BY id DESC LIMIT ?)", botId, botId, MAX_TOMBSTONES);
+    q.run("INSERT INTO memory_tombstones (bot_id, text, at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM memory_tombstones WHERE bot_id = ? AND text = ?)", botId, t, now(), botId, t);
   },
   /** A fact like one the owner removed: never learned again by itself. */
   buried: (botId: string, text: string) => q.all<{ text: string }>("SELECT text FROM memory_tombstones WHERE bot_id = ?", botId).some((r) => similar(r.text, text)),

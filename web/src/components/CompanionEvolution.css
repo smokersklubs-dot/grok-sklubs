@@ -1,0 +1,25 @@
+.evo, .evo-methods, .evo-method, .evo-picker { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.evo h3, .evo-methods h3 { font-size: 15px; font-weight: 700; margin: 4px 0 0; }
+.evo-periods, .evo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.evo-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 209px), 1fr)); }
+.evo-period { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 14px; background: var(--bg); font-size: 14px; }
+.evo-period meter { width: 100%; height: 12px; }
+.evo-picker { padding: 0; margin: 0; border: 0; }
+.evo-picker legend { padding: 0 0 8px; font-size: 14px; font-weight: 650; }
+.evo-choice, .evo-reset { display: flex; gap: 10px; padding: 12px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.evo-choice { border-radius: 14px; background: var(--bg); }
+.evo-choice.is-focus { box-shadow: inset 0 0 0 2px var(--focus); background: var(--hover); }
+.evo-choice:hover { background: var(--hover); }
+.evo-choice input, .evo-reset input { flex: none; width: 16px; height: 16px; margin: 2px 0; accent-color: var(--focus); }
+.evo-choice span { display: grid; gap: 4px; min-width: 0; }
+.evo small, .evo-method small, .evo-events time { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.evo-foot { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.evo-foot label { display: grid; font-size: 14px; gap: 6px; min-width: 0; }
+.evo-foot select { max-width: 100%; min-width: 0; min-height: 42px; padding: 8px; color: var(--text); border-radius: 10px; background: var(--bg); border: 1px solid var(--text-2); }
+.evo-list summary { cursor: pointer; font-size: 14px; font-weight: 600; padding-block: 10px; }
+.evo-list ul, .evo-events { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.evo-events li, .evo-list li { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-block: 6px; }
+.evo-events time { font-variant-numeric: tabular-nums; min-width: 145px; }
+.evo-method .btn { justify-self: start; }
+.evo-method { padding-block: 10px; }
+.evo-method p { margin: 0; }

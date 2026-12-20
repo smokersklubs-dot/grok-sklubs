@@ -11,7 +11,9 @@ import { bots, clip, history, laneKey, memories, now, paused, rows, settings, us
 import { memoryPrefs, summaries } from "./memoryprefs.js";
 import { findQuote, typedByUser } from "./grounding.js";
 import { looksSecret, memoryVerdict, sensitiveCategory } from "./sensitive.js";
-import { fold, stem, tokenize } from "./recall.js";
+import { fold } from "./recall.js";
+import { opposite, similar } from "./memorycompare.js";
+export { similar } from "./memorycompare.js";
 import { noteHistory } from "./memorybook.js";
 import { record } from "../usage.js";
 import { hostedHoldsBot, inQueue, isBusy, isPaused } from "./loop.js";
@@ -137,7 +139,7 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   let flushed = false;
   try { await consolidate(bot); flushed = true; } catch (err) { console.error("[compaction] learning pass:", (err as Error)?.message ?? err); }
 
-  const source = render(older);
+  const source = memoryKeep.derivativeFilter(bot.id)(render(older));
   const system = "You compress a long working conversation between a user and their AI teammate into notes the teammate will rely on afterwards. Be dense and factual. Never include passwords, keys or other secrets.";
   let summary: string;
   try {
@@ -150,7 +152,9 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   // Only commit if nothing was appended while the summary was being written.
   if (history.count(bot.id, bot.generation, thread) !== all.length) return same;
   // Audit DS-Bot #74: the user's own messages of the condensed part travel word for word next to the summary.
-  const next: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${summary}${userWordsBlock(bot, all.slice(cut), thread)}` }] }, ...all.slice(cut)];
+  const filter = memoryKeep.derivativeFilter(bot.id);
+  summary = filter(summary);
+  const next: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${summary}${filter(userWordsBlock(bot, all.slice(cut), thread))}` }] }, ...all.slice(cut)];
   history.replace(bot.id, bot.generation, next, thread);
   q.run("INSERT INTO compactions (bot_id, generation, at, before_items, after_items) VALUES (?, ?, ?, ?, ?)", bot.id, bot.generation, now(), all.length, next.length);
   summaries.add(bot.id, bot.generation, all.length, next.length, summary, flushed);
@@ -165,51 +169,6 @@ export function memoryStatus(bot: BotRecord): MemoryBookkeeping {
 }
 
 // ── Learning from conversations ──────────────────────────────────────────────
-/** Verbs every note of a preference uses: they say nothing about which fact it is. */
-const STOP = new Set(["like", "likes", "prefer", "prefers", "want", "wants", "use", "uses", "aime", "prefere", "veut", "utilise", "adore"].map(stem));
-/** Days and months (French and English, accents folded): one word that tells two facts apart. */
-const CALENDAR = new Set(("lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre " +
-  "monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december").split(" ").map(stem));
-const wordSet = (s: string) => new Set(tokenize(s).filter((w) => !STOP.has(w)));
-/**
- * The words that name WHICH fact a note is about: numbers, days and months, and proper names (a capitalised word that is
- * not a common word: "Dupont", "Lisbonne", "Acme"). Stemmed like the rest, so accents and plurals do not count.
- */
-function keyWords(s: string): Set<string> {
-  const out = new Set<string>();
-  for (const raw of s.match(/[\p{L}\p{N}]+/gu) ?? []) {
-    const [w] = tokenize(raw);
-    if (!w) continue;
-    if (/\d/.test(w) || CALENDAR.has(w) || /^\p{Lu}/u.test(raw)) out.add(w);
-  }
-  return out;
-}
-
-/**
- * Two notes say the same thing when most of their meaningful words coincide (accents, elisions and plurals folded, as in
- * recall.ts) — unless each of them holds a name, a number, a day or a month the other lacks: "le client Dupont paie à
- * 30 jours" and "le client Durand paie à 30 jours" are two facts, so are "rapport le lundi" and "rapport le vendredi"
- * (audit mem0, « Écarts » n° 8).
- */
-/**
- * The words that turn a fact around, which wordSet drops as small words: « avec TVA » / « sans TVA », « HT » / « TTC »,
- * « on livre » / « on ne livre pas ». Two notes that differ on one of them say opposite things, never the same one.
- */
-const POLARITY = new Set(["avec", "sans", "pas", "jamais", "aucun", "aucune", "non", "ni", "ht", "ttc", "with", "without", "not", "no", "never", "none", "dont", "doesnt", "isnt", "cant", "wont"]);
-const polarity = (s: string) => [...new Set((fold(s).replace(/['’]/g, "").match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => POLARITY.has(w)))].sort().join(" ");
-export function similar(a: string, b: string): boolean {
-  if (polarity(a) !== polarity(b)) return false;
-  const x = wordSet(a), y = wordSet(b);
-  if (!x.size || !y.size) return fold(a.trim()) === fold(b.trim());
-  let shared = 0;
-  for (const w of x) if (y.has(w)) shared++;
-  const small = Math.min(x.size, y.size);
-  if (!(shared / (x.size + y.size - shared) >= 0.7 || (small >= 3 && shared / small >= 0.9))) return false;
-  const ka = keyWords(a), kb = keyWords(b);
-  const onlyA = [...ka].some((w) => !kb.has(w) && !y.has(w)), onlyB = [...kb].some((w) => !ka.has(w) && !x.has(w));
-  return !(onlyA && onlyB);
-}
-
 const consolidating = new Set<string>();
 const setMark = (botId: string, mark: number) => q.run("INSERT INTO consolidation (bot_id, mark) VALUES (?, ?) ON CONFLICT(bot_id) DO UPDATE SET mark = excluded.mark", botId, mark);
 /** Messages read per batch, and batches per pass: a long conversation is read in order, from the oldest message on. */
@@ -267,19 +226,12 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
   // L88 « Ne rien retenir »: nothing is learned from this bot's conversation while it is on (the mark still moves on).
   if (!own.length || !settings.memory(bot.userId).autoCapture || memoryPrefs.noLearn(bot.id)) { setMark(bot.id, newest); return { added: [], considered: recent.length, confirmed: 0, more }; }
 
-  // Confidence that grows by itself (wave 5b): a note the user states again, word for word, in a later message of their
-  // own becomes "confirmed". Only the user's messages count; never the bot's text or outside content.
-  const before = memories.list(bot.id, 200);
+  const before = new Map(memories.usable(bot.id, 200).map((m) => [m.id, m]));
   let confirmed = 0;
-  for (const m of before) {
-    if (m.status === "archived" || !m.quote.trim()) continue; // an already confirmed note is dated again (store.ts confirm keeps the first date)
-    const later = own.filter((r) => r.createdAt > (m.confirmedAt ?? m.createdAt)).map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
-    if (later.length && findQuote(m.quote, later)) { memories.confirm(m.id); confirmed++; }
-  }
 
   const transcript = own.map((r) => `${askedBefore(recent, r)}- [${isoDay(r.createdAt)}] ${r.body.kind === "message" ? clip(r.body.text, 2000) : ""}`).join("\n").slice(-24_000); // learncontext.ts: the bot's question, as context only
   // L67: the model sees the notes closest to what it reads (memorysave.ts); the checks below use every note.
-  const existing = nearbyNotes(bot.id, transcript), all = memories.list(bot.id, 5000).filter((m) => m.status !== "archived");
+  const existing = nearbyNotes(bot.id, transcript);
   const answer = await ask(bot,
     "You maintain the long-term memory of an AI teammate. You read only the user's own messages and pick out what will still matter in weeks.",
     `Keep: facts about the user (role, company, team, timezone, key people, accounts and tools), their preferences and standing instructions, lasting facts about ongoing projects.\n` +
@@ -298,38 +250,56 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
     console.error(`[consolidation] ${bot.id}: ${n} unreadable answers in a row; these messages are skipped`); learnFailed(bot, "unreadable");
   }
   unreadable.delete(bot.id);
-  const words = own.map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
+  // The owner may have withdrawn a note or marked a message during the model request.
+  if (memoryPrefs.noLearn(bot.id) || !settings.memory(bot.userId).autoCapture || bots.byId(bot.id)?.generation !== bot.generation) return null;
+  const ignored = memoryKeep.skippedSeqs(bot.id, bot.generation);
+  const words = own.filter((r) => !ignored.has(r.seq)).map((r) => ({ seq: r.seq, text: r.body.kind === "message" ? r.body.text : "", at: r.createdAt }));
   const added: string[] = [];
-  for (const fact of (facts ?? []).slice(0, 8)) {
+  // Newest user message first. A model can return facts out of order or provide
+  // both sides of a single correction. Never let the earlier one overwrite it.
+  const extracted = (facts ?? []).slice(0, 8).map((fact) => ({ fact, source: findQuote(fact.quote, words) }))
+    .sort((a, b) => (b.source?.seq ?? 0) - (a.source?.seq ?? 0));
+  const revised = new Set<string>();
+  for (const { fact, source } of extracted) {
     const t = clip(cleanInvisible(fact.text), 300);
-    if (!t) continue;
-    // A contradiction of an existing note, in the user's own later words: the note is contested and the user is asked.
-    const old = fact.contradicts ? all.find((m) => m.status !== "archived" && (m.text === fact.contradicts || similar(m.text, fact.contradicts!))) : undefined;
-    if (old) {
-      const src = findQuote(fact.quote, words);
-      // Audit DS-Bot F5: the user clearly changed their mind ("finalement…", "from now on…"): the note is updated in place
-      // (memorymarks.ts, with « Annuler »), never duplicated; a pinned or sensitive note still gets the card.
-      if (src && src.at > old.createdAt && memoryVerdict(bot.userId, `${t}\n${fact.quote}`, false).ok && !(saysChangeOfMind(fact.quote) && updateInPlace(bot, old, t, fact.quote))) askWhichIsRight(bot, old, t, fact.quote);
-      continue;
-    }
-    // The same fact again, in a later message of the user's: confirmed.
-    const same = all.find((m) => similar(m.text, t));
-    if (same) {
-      const src = findQuote(fact.quote, words);
-      if (src && src.at > (same.confirmedAt ?? same.createdAt)) { memories.confirm(same.id); confirmed++; }
-      continue;
-    }
-    if (added.some((a) => similar(a, t)) || memoryKeep.buried(bot.id, t)) continue; // L66: a fact the owner removed is never learned again by itself
-    // The excerpt must really be in one of the user's messages: otherwise the fact may come from somewhere else.
-    const source = findQuote(fact.quote, words);
-    if (!source) continue;
-    // Sensitive topics are learned only when the user allowed them; secrets never (an explicit "remember" goes through memory_save).
+    const until = cleanDay(fact.until) ?? undefined;
+    if (!source || !t || (fact.until && !until) || memoryKeep.buried(bot.id, t)) continue;
     const v = memoryVerdict(bot.userId, `${t}\n${fact.quote}`, false);
     if (!v.ok) continue;
+    const all = memories.usable(bot.id, 5000);
+    const cited = fact.contradicts ? existing.find((m) => m.text === fact.contradicts || similar(m.text, fact.contradicts!)) : undefined;
+    const current = cited && all.find((m) => m.id === cited.id);
+    if (cited && (!current || current.text !== cited.text || current.until !== cited.until || current.status !== cited.status)) continue;
+    const old = current ?? all.find((m) => opposite(m.text, t));
+    const same = all.find((m) => similar(m.text, t));
+    const prior = old ?? (same && until !== undefined && until !== same.until ? same : undefined);
+    if (prior) {
+      if (revised.has(prior.id) || source.at < (prior.confirmedAt ?? prior.createdAt)) continue;
+      revised.add(prior.id);
+      // A pinned or sensitive note still needs a decision. A clear, later change
+      // keeps the note's id and carries the new expiry through the same undo.
+      if (!(saysChangeOfMind(fact.quote) && updateInPlace(bot, prior, t, fact.quote, "changed", until)))
+        askWhichIsRight(bot, prior, t, fact.quote, until);
+      continue;
+    }
+    if (same) {
+      if (same.status === "active" && source.at > (same.confirmedAt ?? same.createdAt)) { memories.confirm(same.id); confirmed++; }
+      revised.add(same.id);
+      continue;
+    }
     const note = memories.add(bot.id, t, "learned", { quote: clip(fact.quote, 300), category: v.category });
-    const until = cleanDay(fact.until);
-    if (until) setMarks(bot.userId, note, { until }, "bot"); // audit DS-Bot #82: a dated note leaves the prompt after its day
+    if (until) setMarks(bot.userId, note, { until }, "bot");
+    revised.add(note.id);
     added.push(t);
+  }
+  // Only after applying changes: a repeated quote can also extend a deadline.
+  // Confirming first would incorrectly make that message look older than the note.
+  for (const m of memories.usable(bot.id, 200)) {
+    const prev = before.get(m.id);
+    if (!prev || revised.has(m.id) || m.status !== "active" || !m.quote.trim() ||
+        m.text !== prev.text || m.quote !== prev.quote || m.until !== prev.until) continue;
+    const source = findQuote(m.quote, words);
+    if (source && source.at > (m.confirmedAt ?? m.createdAt)) { memories.confirm(m.id); confirmed++; }
   }
   setMark(bot.id, newest); noteLearnedLine(bot, added); // a NEW note learned: one line in the chat (memorylearnedline.ts)
   return { added, considered: recent.length, confirmed, more };
@@ -345,12 +315,12 @@ export function parseFacts(answer: string): { text: string; quote: string; contr
 }
 
 /** The user contradicted a note: it becomes "contested" and a small card asks which is right (once per note). */
-export function askWhichIsRight(bot: BotRecord, old: Memory, newText: string, quote: string) {
+export function askWhichIsRight(bot: BotRecord, old: Memory, newText: string, quote: string, until?: string) {
   const open = rows.list(bot.id, bot.generation, 200).some((r) => r.body.kind === "card" && r.body.card.type === "memory" && r.body.card.memoryId === old.id && r.body.card.status === "pending");
   if (open) return;
   memories.setStatus(old.id, "contested");
   noteHistory(old.id, bot.id, "status", old.status, "contested", "bot");
-  rows.append(bot, { kind: "card", card: { type: "memory", memoryId: old.id, oldText: old.text, newText: clip(newText, 300), quote: clip(quote, 300), status: "pending" } }, 0);
+  rows.append(bot, { kind: "card", card: { type: "memory", memoryId: old.id, oldText: old.text, oldUntil: old.until ?? null, newText: clip(newText, 500), until: until ?? old.until ?? null, quote: clip(quote, 300), status: "pending" } }, 0);
   bots.bumpUnread(bot.id);
 }
 
@@ -368,7 +338,7 @@ export function importCandidates(bot: BotRecord, raw: string): ImportCandidate[]
   } catch {
     texts = trimmed.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").replace(/^\[[ x]\]\s*/i, "").trim()).filter((l) => l && !/^#{1,6}\s/.test(l));
   }
-  const existing = memories.list(bot.id, 2000).map((m) => m.text);
+  const existing = memories.usable(bot.id, 5000).map((m) => m.text);
   const seen: string[] = [];
   return texts.slice(0, 300).map((t) => {
     const text = clip(cleanInvisible(t).replace(/\s+/g, " ").trim(), 500); // invisible characters never enter memory (memorysave.ts)

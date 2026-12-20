@@ -46,7 +46,21 @@ function harness(heard: string[], opts: { busy?: boolean; decide?: boolean } = {
 test("clear yes / no only: polite words allowed, anything ambiguous is not an answer", () => {
   for (const y of ["oui", "Oui !", "oui merci", "Oui, vas-y.", "yes please", "je confirme"]) assert.equal(clearYesNo(y), "yes", y);
   for (const n of ["non", "Non merci.", "non, pas maintenant", "no thanks", "laisse tomber"]) assert.equal(clearYesNo(n), "no", n);
-  for (const x of ["oui mais attends", "non enfin oui", "peut-être", "ouais bof je sais pas trop en fait", "", "oui non"]) assert.equal(clearYesNo(x), null, x);
+  for (const x of ["oui mais attends", "non enfin oui", "peut-être", "ouais bof je sais pas trop en fait", "", "oui non", "Oui, 2000", "Oui, ２", "Non 1", "Oui, 三", "yes 5%", "yes ?", "是的，五十"]) assert.equal(clearYesNo(x), null, x);
+});
+
+test("a correction disables voice approval of the old card and preserves the new amount", async () => {
+  assert.equal(clearYesNo("是的。"), "yes");
+  assert.equal(clearYesNo("不同意"), "no");
+  const h = harness(["Oui, 2000", "oui"]);
+  h.s.approvalAsked("apr_qty", "Créer un fichier pour 1000 unités", true);
+  await h.s.idle();
+  h.speakUtterance();
+  await until(() => h.submitted.length, "correction forwarded");
+  assert.equal(h.submitted[0], "Oui, 2000");
+  h.speakUtterance();
+  await until(() => h.submitted.length === 2, "subsequent words are not the old approval");
+  assert.deepEqual(h.decided, []);
 });
 
 test("voice approval never for the floor, a payment, a deletion, a private card, or someone else than the owner", () => {

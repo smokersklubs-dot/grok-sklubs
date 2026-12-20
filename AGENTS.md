@@ -77,3 +77,7 @@ Every real-life situation provided by the owner or a user is a reusable SKLUBOT 
 - **Contrôle informatique à faible latence (15 décembre, candidat `feature/native-live-computer`)** : prolonge UAI-02 et Relais natif; ne pas créer un autre moteur, ne pas modifier la DA. Observation anticipée après action, opt-in, et clôture des courses Stop/session/règles. Reprise et gates dans [COMPUTER-INTELLIGENCE](docs/intelligence/COMPUTER-INTELLIGENCE.md). Coordonner avec voix interne et release; aucune activation/production implicite.
 
 - **PR #254, lot 4 sur `feature/native-live-computer`** — Lire [COMPUTER-INTELLIGENCE](docs/intelligence/COMPUTER-INTELLIGENCE.md). Annotations dans le Relais web, suivi visuel et transcription progressive en lecture seule. Description facultative via le modèle visuel local avec accord distinct, sans outil. Les corrections vocales confirmées passent par la file native. Stop conserve les missions en attente. Tester les appareils, les modèles, les latences et le retour arrière avant activation. Coordonner avec #227 et UAI-02.
+
+## Compagnons et évolution · 20 décembre 2026
+
+Codex intègre la méthode d’agent de la PR #359 sur `codex/compagnons-evolution`. Voir [les parcours de contrôle](docs/intelligence/COMPANION-EVOLUTION.md). Le profil reste réservé au propriétaire. Aucune proposition de règle ne vaut autorisation d’action. Les compteurs décrivent des événements du produit, sans mesure psychologique ou transfert de leçons privées.

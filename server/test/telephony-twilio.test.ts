@@ -361,6 +361,15 @@ test("approval by phone: only on the call we placed, one-time token, 1 = yes; ne
   const replay = await hook(`twilio/approval?t=${token}`, { CallSid: sid, Digits: "2", AccountSid: SID });
   assert.match(replay.text, /déjà une réponse/, "used once");
   assert.equal(decided.length, 1);
+  const pos = twilioSeen.length;
+  await callOwnerForApproval(lea.id, mk(false));
+  const amended = twilioSeen.slice(pos).find(s => s.url.endsWith("/Calls.json"))!;
+  const token2 = /approval\?t=([\w-]+)/.exec(formOf(amended).get("Twiml")!)![1];
+  const sid2 = "CA" + String(twilioSeen.indexOf(amended) + 1).padStart(32, "0");
+  const changed = await hook(`twilio/approval?t=${token2}`, { CallSid: sid2, SpeechResult: "oui, 2000", AccountSid: SID });
+  assert.doesNotMatch(changed.text, /<Gather/);
+  await hook(`twilio/approval?t=${token2}`, { CallSid: sid2, Digits: "1", AccountSid: SID });
+  assert.equal(decided.length, 1, "an amended quantity invalidates the voice ticket");
 });
 
 test("the call log lists calls and SMS, per account", async () => {

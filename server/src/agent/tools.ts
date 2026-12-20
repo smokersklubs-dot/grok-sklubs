@@ -37,7 +37,7 @@ import { tr } from "../i18n.js";
 import type { ImageBlock, TextBlock, ToolSpec } from "../llm/types.js";
 import { GEM_KINDS, GEMS_PER_DAY, REACTIONS, TAKEOVER_REASONS, type TakeoverReason, type ActivityKind, type Connector, type Gem, type GemKind, type ReactionEmoji, type Row, type ToolGroup, type SkillExtras, SKILL_EXTRA_KEYS } from "../shared.js";
 import { q } from "../db.js";
-import { searchConfigured, searchWeb } from "../search.js"; import { cleanDay, setMarks } from "./memorymarks.js"; import { roomMemoryTools } from "./roommemory.js";
+import { searchConfigured, searchWeb } from "../search.js"; import { cleanDay, saysChangeOfMind, setMarks, updateInPlace } from "./memorymarks.js"; import { roomMemoryTools } from "./roommemory.js";
 import { fetchProblem, guardedFetch } from "../net.js"; import { botFetch, exitProblem } from "../botroute.js"; // L169 the bot's exit
 import { config as appConfig } from "../config.js";
 import { audit, bots, clip, memories, newId, pages, rows, settings, skills, skillText, tasks, vault, type BotRecord, type UserRecord } from "../store.js";
@@ -57,6 +57,7 @@ import { botTools, profileTools, progressTools, skillImportTools, xSearchAvailab
 import { bgTasks, publicTask, startTask, stopTask } from "./bgtasks.js"; import { batchTools } from "./batches.js"; import { bgTaskToolSpecs, TaskLimitError } from "./bgtaskspecs.js";
 import { findCode, mailAccounts } from "../native/access.js";
 import { hideForAWhile } from "../store.js";
+import { findQuote as findMemoryQuote, typedByUser as ownerMessage } from "./grounding.js";
 import { explicitRemember, memoryVerdict } from "./sensitive.js";
 import { committingKind, probe, seenOf, seenTarget } from "./bind.js"; import { boundClick, browserDownloadTools, browserTabTools, shot, tabLine, typeSecret } from "./tools-browser.js";
 import { elementTools, openInWords } from "./tools-elements.js"; import { browserPlusTools, shrinkShot } from "./tools-browserplus.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
@@ -94,7 +95,8 @@ import { officeAvailable, officeTools } from "../office.js"; import { voicePrepA
 import { mediaAvailable, mediaTools } from "../media.js";
 import { goalTools } from "./goals.js";
 import { memoryPrefs } from "./memoryprefs.js"; import { searchNotesSmart } from "./semantic.js"; import { capLines, noteFilter } from "./memoryfilter.js";
-import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { similar } from "./memory.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
+import { forgetNotes } from "./memorybook.js"; import { cleanInvisible, duplicateOf } from "./memorysave.js"; import { askWhichIsRight } from "./memory.js";
+import { opposite, similar } from "./memorycompare.js"; import { memoryKeep } from "./memorykeep.js"; import { recordable } from "./flowrecord.js"; // L66 ; L165 recorded flows
 import { recruitTools } from "./recruit.js"; import { guideTools as stepGuideTools } from "../stepguide.js"; import { boardPlanTools } from "../boardplan.js"; // L153/L145 « pas à pas », L163 plan → tableau
 import { teamMdTools } from "./teamexport.js"; import { teamFolderTools } from "./tools-teamfolder.js"; import { themeTools } from "./tools-theme.js"; import { recapTools } from "./tools-recap.js"; import { taskPlanTools } from "./tools-taskplan.js"; import { routineTools } from "./tools-routines.js"; import { shellLockRefusal } from "../teamlock.js"; /* L161 team-folder write lock */ import { stepTools } from "./tools-steps.js"; import { waitTools } from "./waitlater.js"; import { offerUndo, undoText } from "./undoable.js"; import { planTools, questionCard, QUESTION_PROPS } from "./richquestion.js"; import { viewTools } from "./viewcard.js"; import { dashboardTools } from "./tools-dashboard.js"; import { annotationTools } from "./tools-annotations.js"; import { sshTools } from "./tools-sshexec.js"; import { creationTools } from "./creations.js"; import { missionTools } from "./missiontools.js"; import { deleteCheckAnswer } from "./deletecheck.js"; import { unsafeClick } from "./unsafelink.js"; // L97 wait_until, L98 « Annuler », L79, DS-Bot item 8 show_view; S2 unsafe links
 import { botPath, spillPath, spillPreview } from "./context.js"; import { condenseResult } from "./sidemodel.js"; import { codeHost, toolCodeTools } from "./toolcode.js"; import { routineFrameTools } from "./routineframe.js"; import { routineOptionTools } from "../routineoptions.js"; import { attachMission, missionConfig, routineMissionTools } from "../routine-missions.js"; import { missionForCreate, missionTwinResult } from "../routine-mission-create.js"; import { setDelivery } from "../routinedelivery.js"; import { askRefusal, requestHelper, startQueuedHelpers } from "./askrules.js"; import { lt } from "./looptext.js";
@@ -689,12 +691,38 @@ const memoryTools: BuiltinTool[] = [
       if (!text) return { content: "Nothing to remember.", isError: true };
       // Sensitive topics (health, religion, politics…) and anything that looks like a secret are not kept, unless the user
       // turned that topic on or explicitly asked, in their own last message, to remember (sensitive.ts).
-      const asked = explicitRemember(c.bot, c.thread ?? 0), v = memoryVerdict(c.user.id, text, asked);
+      const asked = c.origin === "user" && explicitRemember(c.bot, c.thread ?? 0), v = memoryVerdict(c.user.id, text, asked);
       if (!v.ok) return { content: v.reason, isError: true, summary: "not kept" };
       if (!asked && memoryPrefs.noLearn(c.bot.id)) return { content: "Not kept: the user switched on « Ne rien retenir » for you. Only what they explicitly ask you to remember is kept.", isError: true, summary: "not kept" }; // L88
-      if (asked) memoryKeep.unbury(c.bot.id, text); else if (memoryKeep.buried(c.bot.id, text)) return { content: "Not kept: the user removed this from your memory before. It is kept again only if they ask you to remember it, in their own words.", isError: true, summary: "not kept" }; // L66 (memorykeep.ts)
-      const dup = duplicateOf(c.bot.id, text, similar); if (dup) return { content: `Already remembered, nothing added: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" }; // L67
-      const note = memories.add(c.bot.id, text, "chat", { category: v.category }); const until = cleanDay(a.until); if (until) setMarks(c.user.id, note, { until }, "bot"); // audit DS-Bot #82
+      const until = cleanDay(a.until) ?? undefined;
+      if (a.until != null && a.until !== "" && !until) return { content: "Invalid end date. Use YYYY-MM-DD.", isError: true, summary: "not kept" };
+      const last = c.origin === "user" ? rows.recentMessages(c.bot.id, c.bot.generation, 12, c.thread ?? 0).filter(ownerMessage).at(-1) : undefined;
+      if (last && memoryKeep.skipped(c.bot.id, c.bot.generation, last.seq))
+        return { content: "Not kept: the owner marked this message as private.", isError: true, summary: "not kept" };
+      const source = last?.body.kind === "message" && !c.tainted
+        ? findMemoryQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]) : null;
+      const removed = memoryKeep.buried(c.bot.id, text);
+      if (removed && !(asked && source)) return { content: "Not kept: the user removed this from your memory before. It is kept again only if they ask you to remember it, in their own words.", isError: true, summary: "not kept" };
+      const dup = duplicateOf(c.bot.id, text, similar);
+      const old = dup && until !== undefined && until !== dup.until ? dup
+        : memories.usable(c.bot.id, 5000).find((m) => opposite(m.text, text));
+      if (old) {
+        if (!source || source.at < (old.confirmedAt ?? old.createdAt))
+          return { content: "No change. Ask the owner to confirm the correction in their own words.", isError: true, summary: "needs confirmation" };
+        if ((asked || saysChangeOfMind(source.text)) && (!until || source.text.includes(until)) &&
+            updateInPlace(c.bot, old, text, text, "changed", until)) {
+          if (removed) memoryKeep.unbury(c.bot.id, text);
+          return { content: "Remembered. Previous version replaced.", summary: clip(text, 80) };
+        }
+        if (!removed) askWhichIsRight(c.bot, old, text, text, until);
+        return { content: "Conflicting note. Wait for the owner's decision in Memory before relying on either version.", isError: true, summary: "needs confirmation" };
+      }
+      if (dup) return { content: `Already remembered, nothing added: "${dup.text}" (note of ${new Date(dup.createdAt).toISOString().slice(0, 10)}). To change it, the user edits it in Settings → Memory.`, summary: "already known" };
+      q.tx(() => {
+        if (removed) memoryKeep.unbury(c.bot.id, text);
+        const note = memories.add(c.bot.id, text, "chat", { category: v.category, quote: source ? text : "" });
+        if (until) setMarks(c.user.id, note, { until }, "bot");
+      });
       emit(c.user.id, { type: "memories", botId: c.bot.id });
       return { content: "Remembered.", summary: clip(text, 80) };
     },

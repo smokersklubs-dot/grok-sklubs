@@ -1,3 +1,4 @@
+import { memoryKeep } from "./agent/memorykeep.js";
 import { q } from "./db.js";
 import { clip, newId, now } from "./store.js";
 import { RULE_TRIGGERS, type Rule, type RuleChange, type RuleTrigger } from "./shared.js";
@@ -31,9 +32,14 @@ export const rules = {
    * The rules that apply to one bot in a turn: the account's and its own, enabled only — and, for a turn a routine
    * started, the ones tied to that routine or to its trigger kind. Without a scope, only the rules that apply everywhere.
    */
-  forBot: (userId: string, botId: string, scope: RuleScope = {}) =>
-    q.all("SELECT * FROM rules WHERE user_id = ? AND enabled = 1 AND (bot_id IS NULL OR bot_id = ?) ORDER BY bot_id IS NOT NULL, created_at", userId, botId).map(toRule)
-      .filter((r) => (!r.routineId && !r.trigger) || (!!r.routineId && r.routineId === scope.routineId) || (!r.routineId && !!r.trigger && r.trigger === scope.trigger)),
+  forBot: (userId: string, botId: string, scope: RuleScope = {}) => {
+    const derived = q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lesson_proposals'")
+      ? new Set(q.all<{rule_id:string}>("SELECT rule_id FROM work_lesson_proposals WHERE user_id=? AND status='accepted'",userId).map(x=>x.rule_id)) : null;
+    const allowed = derived?.size ? memoryKeep.derivativeFilter(botId) : null;
+    return q.all("SELECT * FROM rules WHERE user_id = ? AND enabled = 1 AND (bot_id IS NULL OR bot_id = ?) ORDER BY bot_id IS NOT NULL, created_at", userId, botId).map(toRule)
+      .filter(r=>!allowed || !derived?.has(r.id) || allowed(r.text) === r.text)
+      .filter((r) => (!r.routineId && !r.trigger) || (!!r.routineId && r.routineId === scope.routineId) || (!r.routineId && !!r.trigger && r.trigger === scope.trigger));
+  },
   /** Only the rules tied to this routine or its kind (what a routine's turn is told on top of the usual ones). */
   scopedFor: (userId: string, botId: string, scope: RuleScope) => rules.forBot(userId, botId, scope).filter((r) => r.routineId || r.trigger),
   owned(userId: string, id: string) { const r = q.get("SELECT * FROM rules WHERE id = ? AND user_id = ?", id, userId); return r ? toRule(r) : null; },

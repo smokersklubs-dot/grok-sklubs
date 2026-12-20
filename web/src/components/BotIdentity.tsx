@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { api, enc, errText } from "../api";
+import { api, ApiError, enc, errText } from "../api";
 import { useT } from "../i18n";
 import type { Bot, BotBundle } from "../types";
-import { IconButton } from "./ui";
+import { ConfirmButton, IconButton } from "./ui";
 
 /**
  * Identity files (SOUL.md / MEMORY.md / HEARTBEAT.md): the bot's identity, memory and cadence as
@@ -12,6 +12,7 @@ import { IconButton } from "./ui";
  * summary (routines on, memories, skills) over the same bundle the other tabs read.
  */
 interface IdentityView {
+  revision: string;
   soul: string;
   memory: string;
   heartbeat: string;
@@ -28,7 +29,13 @@ const ORB_HEX: Record<string, string> = {
   teal: "#0d9488", sky: "#0284c7", indigo: "#4f46e5", plum: "#9333ea", rose: "#e11d48", slate: "#64748b",
 };
 
-export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | undefined }) {
+type Props = { bot: Bot; bundle: BotBundle | undefined };
+
+export function BotIdentity(props: Props) {
+  return <IdentityFiles key={props.bot.id} {...props} />;
+}
+
+function IdentityFiles({ bot, bundle }: Props) {
   const t = useT();
   const [view, setView] = useState<IdentityView | null>(null);
   const [tab, setTab] = useState<"soul" | "memory" | "heartbeat">("soul");
@@ -41,10 +48,13 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
 
-  const apply = (v: IdentityView) => {
-    setView(v);
-    setSoulDraft(v.soul);
-    setHeartDraft(v.heartbeat);
+  // Editing another tab must not discard an unsaved SOUL or advance its base
+  // revision. An intervening restore must still block a stale save.
+  const apply = (v: IdentityView, reset?: "soul" | "heartbeat") => {
+    const keepSoul = view && reset !== "soul" && soulDraft !== view.soul;
+    setView(keepSoul ? { ...v, soul: view.soul, revision: view.revision } : v);
+    if (!keepSoul) setSoulDraft(v.soul);
+    if (!view || reset === "heartbeat" || heartDraft === view.heartbeat) setHeartDraft(v.heartbeat);
   };
   useEffect(() => {
     let live = true;
@@ -59,22 +69,25 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, save = true) => {
     setBusy(true); setError(""); setSaved("");
-    try { await fn(); setSaved(t("identity.saved")); }
-    catch (e) { setError(errText(e)); }
+    try { await fn(); if (save) setSaved(t("identity.saved")); }
+    catch (e) { setError(e instanceof ApiError && e.status === 409 && tab === "soul" ? t("identityhistory.conflict") : errText(e)); }
     finally { setBusy(false); }
   };
   const saveSoul = () => run(async () => {
-    const r = await api<{ soul: string }>("PUT", `/bots/${enc(bot.id)}/identity-files/soul`, { content: soulDraft });
+    const r = await api<{ soul: string; revision: string }>("PUT", `/bots/${enc(bot.id)}/identity-files/soul`, { content: soulDraft, revision: view?.revision });
     setSoulDraft(r.soul);
-    if (view) setView({ ...view, soul: r.soul });
+    if (view) setView({ ...view, soul: r.soul, revision: r.revision });
   });
+  const reloadSoul = () => run(async () => {
+    apply(await api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`), "soul");
+  }, false);
   const saveHeartbeat = () => run(async () => {
     const r = await api<{ heartbeat: string; changed: number }>("PUT", `/bots/${enc(bot.id)}/identity-files/heartbeat`, { content: heartDraft });
     setHeartDraft(r.heartbeat);
     const fresh = await api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`);
-    apply(fresh);
+    apply(fresh, "heartbeat");
   });
   const addMemory = () => run(async () => {
     const r = await api<IdentityView & { entry: unknown }>("POST", `/bots/${enc(bot.id)}/identity-files/memory`, { text: fact });
@@ -86,7 +99,7 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
     apply(r);
   });
   const answerProposal = (seq: number, decision: "allow" | "deny") => run(async () => {
-    const r = await api<IdentityView>("POST", `/bots/${enc(bot.id)}/identity-proposals/${seq}/answer`, { decision });
+    const r = await api<IdentityView>("POST", `/bots/${enc(bot.id)}/identity-proposals/${seq}/answer`, { decision, revision: view?.revision });
     apply(r);
   });
   const refreshSites = async () => setSites((await api<{ sites: SiteView[] }>("GET", `/bots/${enc(bot.id)}/sites`)).sites);
@@ -137,20 +150,30 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
         <>
           <p className="field-hint">{t("identity.soul.hint")}</p>
           <textarea className="input identity-file-area" rows={16} value={soulDraft} disabled={busy} onChange={(e) => setSoulDraft(e.target.value)} aria-label="SOUL.md" />
-          <div className="identity-actions">
+          {soulDirty && <details>
+            <summary>{t("atelier.compareMine")}</summary>
+            <div className="identity-proposal-cols">
+              <pre className="identity-render" aria-label={t("design.diff.before")}>{view.soul}</pre>
+              <pre className="identity-render" aria-label={t("design.diff.after")}>{soulDraft}</pre>
+            </div>
+          </details>}
+          <div className="identity-tabs">
             <button type="button" className="btn" disabled={busy || !soulDirty} onClick={() => void saveSoul()}>{t("identity.save")}</button>
+            {soulDirty
+              ? <ConfirmButton disabled={busy} label={t("bot.discard")} confirmLabel={t("common.confirmAgain")} onConfirm={reloadSoul} />
+              : <button type="button" className="btn" disabled={busy} onClick={() => void reloadSoul()}>{t("library.refresh")}</button>}
           </div>
           <h4 className="identity-h">{t("identity.proposals.title")}</h4>
           {view.proposals.length === 0 ? <p className="field-hint">{t("identity.proposals.empty")}</p> : view.proposals.map((p) => (
             <div key={p.seq} className="identity-proposal">
-              <p className="identity-proposal-head"><strong>{p.field}</strong> — {p.reason}</p>
+              <p className="identity-proposal-head"><strong>{p.field === "instructions" ? t("bot.instructions") : t("bot.about")}</strong> — {p.reason}</p>
               <div className="identity-proposal-cols">
                 <pre className="identity-render">{p.before || "—"}</pre>
                 <pre className="identity-render">{p.after}</pre>
               </div>
               <div className="identity-actions">
-                <button type="button" className="btn btn-small" disabled={busy} onClick={() => void answerProposal(p.seq, "allow")}>{t("identity.proposals.allow")}</button>
-                <button type="button" className="btn btn-small" disabled={busy} onClick={() => void answerProposal(p.seq, "deny")}>{t("identity.proposals.deny")}</button>
+                <button type="button" className="btn btn-small" disabled={busy || soulDirty} onClick={() => void answerProposal(p.seq, "allow")}>{t("identity.proposals.allow")}</button>
+                <button type="button" className="btn btn-small" disabled={busy || soulDirty} onClick={() => void answerProposal(p.seq, "deny")}>{t("identity.proposals.deny")}</button>
               </div>
             </div>
           ))}
@@ -161,7 +184,7 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
         <>
           <pre className="identity-render">{view.memory}</pre>
           <form className="identity-add" onSubmit={(e) => { e.preventDefault(); if (fact.trim()) void addMemory(); }}>
-            <input className="input" value={fact} disabled={busy} placeholder={t("identity.memory.addPh")} aria-label={t("identity.memory.addPh")} maxLength={2000} />
+            <input className="input" value={fact} onChange={(e) => setFact(e.target.value)} disabled={busy} placeholder={t("identity.memory.addPh")} aria-label={t("identity.memory.addPh")} maxLength={2000} />
             <button type="submit" className="btn" disabled={busy || !fact.trim()}>{t("identity.memory.add")}</button>
           </form>
           <ul className="identity-entries">

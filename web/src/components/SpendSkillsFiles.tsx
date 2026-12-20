@@ -165,15 +165,15 @@ export function MemoryCardView({ card, botId, seq }: { card: Extract<Card, { typ
         <span className="logo-tile is-skill" aria-hidden="true"><Icon name="brain" size={18} /></span>
         <div className="card-head-text">
           <p className="card-title">{t("memCard.title")}</p>
-          <p className="card-sub">{t("memCard.sub", { quote: card.quote })}</p>
+          {card.quote && <p className="card-sub">{t("memCard.sub", { quote: card.quote })}</p>}
         </div>
       </div>
       <div className="memory-choice">
         <button type="button" className={`memory-option ${card.status === "kept" ? "is-chosen" : ""}`} disabled={card.status !== "pending" || busy !== null} onClick={() => void choose("old")}>
-          <span className="muted small">{t("memCard.old")}</span><span>{card.oldText}</span>
+          <span className="muted small">{t("memCard.old")}</span><span>{card.oldText}{card.oldUntil && " · " + t("memory.untilChip", { day: card.oldUntil })}</span>
         </button>
         <button type="button" className={`memory-option ${card.status === "replaced" ? "is-chosen" : ""}`} disabled={card.status !== "pending" || busy !== null} onClick={() => void choose("new")}>
-          <span className="muted small">{t("memCard.new")}</span><span>{card.newText}</span>
+          <span className="muted small">{t("memCard.new")}</span><span>{card.newText}{card.until && " · " + t("memory.untilChip", { day: card.until })}</span>
         </button>
       </div>
       {error && <p className="card-error" role="alert">{error}</p>}

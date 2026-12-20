@@ -23,8 +23,10 @@ q.run(`CREATE TABLE IF NOT EXISTS memory_history (
   id INTEGER PRIMARY KEY AUTOINCREMENT, memory_id TEXT NOT NULL, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
   at INTEGER NOT NULL, action TEXT NOT NULL, before TEXT, after TEXT, by TEXT NOT NULL)`);
 q.run("CREATE INDEX IF NOT EXISTS memory_history_note ON memory_history (memory_id, id)");
+q.run("CREATE INDEX IF NOT EXISTS memory_history_bot ON memory_history (bot_id, action)");
 q.run(`CREATE TABLE IF NOT EXISTS memory_trash (
   id TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, row TEXT NOT NULL, deleted_at INTEGER NOT NULL)`);
+q.run("CREATE INDEX IF NOT EXISTS memory_trash_bot ON memory_trash (bot_id)");
 
 /** Days a deleted note can still be brought back. */
 export const TRASH_DAYS = 30;
@@ -80,6 +82,7 @@ export function changeNote(user: UserRecord, memoryId: string, change: { text?: 
   }
   if (change.status !== undefined && change.status !== m.status) {
     memories.setStatus(m.id, change.status as MemoryStatus);
+    if (change.status === "active" && m.status === "archived") memoryKeep.unbury(m.botId, m.text);
     noteHistory(m.id, m.botId, "status", m.status, String(change.status), "owner");
   }
   emit(user.id, { type: "memories", botId: m.botId });
@@ -93,10 +96,11 @@ export function trashNote(userId: string, memoryId: string): boolean {
   if (!row) return false;
   q.tx(() => {
     q.run("INSERT OR REPLACE INTO memory_trash (id, bot_id, row, deleted_at) VALUES (?, ?, ?, ?)", memoryId, String(row.bot_id), JSON.stringify(row), now());
+    memoryKeep.bury(String(row.bot_id), String(row.text));
     memories.removeOwned(userId, memoryId);
     noteHistory(memoryId, String(row.bot_id), "deleted", String(row.text), null, "owner");
   });
-  memoryKeep.bury(String(row.bot_id), String(row.text)); proposeFreshConversation({ id: String(row.bot_id), userId }); // L66 (memorykeep.ts)
+  proposeFreshConversation({ id: String(row.bot_id), userId }); // L66 (memorykeep.ts)
   emit(userId, { type: "memories", botId: String(row.bot_id) });
   return true;
 }
@@ -113,8 +117,8 @@ export function restoreNote(userId: string, memoryId: string): Memory {
     q.run(`INSERT INTO memories (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, ...columns.map((c) => saved[c] ?? null));
     q.run("DELETE FROM memory_trash WHERE id = ?", memoryId);
     noteHistory(memoryId, t.bot_id, "restored", null, String(saved.text ?? ""), "owner");
+    memoryKeep.unbury(t.bot_id, String(saved.text ?? ""));
   });
-  memoryKeep.unbury(t.bot_id, String(saved.text ?? "")); // « Annuler »: the owner wants it back
   emit(userId, { type: "memories", botId: t.bot_id });
   return memories.owned(userId, memoryId)!;
 }
@@ -140,8 +144,11 @@ export function forgetNotes(bot: BotRecord, user: UserRecord, query: string, ctx
   const prefs = settings.memory(user.id);
   const shown: string[] = [];
   for (const { note } of found) {
-    memories.setStatus(note.id, "archived");
-    noteHistory(note.id, bot.id, "forgotten", note.status, "archived", "bot"); memoryKeep.bury(bot.id, note.text); // L66
+    q.tx(() => {
+      memories.setStatus(note.id, "archived");
+      noteHistory(note.id, bot.id, "forgotten", note.status, "archived", "bot");
+      memoryKeep.bury(bot.id, note.text);
+    });
     audit(user.id, "system", `Note set aside by ${bot.name} at the user's request: "${clip(note.text, 80)}"`, bot.id);
     const category = note.category ?? sensitiveCategory(note.text);
     shown.push(looksSecret(note.text) || (category && !prefs.allowSensitive[category]) ? "(a note on a sensitive topic)" : note.text);
