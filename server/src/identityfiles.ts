@@ -3,7 +3,8 @@ import { body } from "./routeinput.js";
 import { publicRoutine, routines } from "./routines.js";
 import { decideProposal, pendingProposals } from "./agent/identity-propose.js";
 import { phoneRouteFor } from "./phoneinbound.js";
-import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.js";
+import { audit, bots, memories, revisions, rows, users, type BotRecord, type UserRecord } from "./store.js";
+import { tr } from "./i18n.js";
 
 /**
  * Identity files (SOUL.md / MEMORY.md / HEARTBEAT.md), SKLUBOT-native:
@@ -49,7 +50,8 @@ function section(content: string, heading: string): string | null {
   const start = lines.findIndex((l) => l.trim() === `## ${heading}`);
   if (start < 0) return null;
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((l) => /^##\s/.test(l));
+  // Only SOUL.md's own sections end one: a « ## » sub-heading the owner writes inside the instructions is kept with them.
+  const end = rest.findIndex((l) => /^##\s+(Description|Character|Instructions)\b/.test(l.trim()));
   return (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
 }
 
@@ -102,7 +104,8 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
   api.put("/bots/:id/identity-files/soul", async (c) => {
     const b = ownAgent(c);
     if (!b) return missing(c);
-    const content = String((await body(c)).content ?? "");
+    const input = await body(c);
+    const content = String(input.content ?? "");
     if (content.length > 20_000) return c.json({ error: "SOUL.md is too large (20,000 characters at most)." }, 400);
     const description = section(content, "Description");
     const instructions = section(content, "Instructions");
@@ -110,6 +113,16 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     const patch: Record<string, string> = {};
     if (description !== null) patch.description = description === "—" ? "" : description;
     if (instructions !== null) patch.instructions = instructions;
+    // Méthode d'agent, en dur: nothing of the owner's text is lost without them knowing.
+    const tooLong = identityTooLong(patch);
+    if (tooLong) return c.json({ error: tooLong }, 400);
+    // Saved over a newer version (the bot or another tab changed it since this page was loaded): refused, not overwritten.
+    const base = input.base;
+    if (typeof base === "string") {
+      const changed = (["Description", "Instructions"] as const).some((h) => { const was = section(base, h); const key = h === "Description" ? "description" : "instructions"; return was !== null && was.replace(/^—$/, "") !== (b[key] ?? "").trim(); });
+      if (changed) return c.json({ error: "SOUL.md changed since you opened it (the bot or another window saved it). Reload it, then make your change again." }, 409);
+    }
+    keepIdentityVersion(b, patch, "SOUL.md");
     bots.patch(b.id, patch);
     bots.announce(b);
     audit(user(c).id, "account", `SOUL.md updated for ${b.name}`, b.id);
@@ -170,4 +183,21 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     if (changed) audit(user(c).id, "account", `HEARTBEAT.md: ${changed} routine toggle(s) for ${b.name}`, b.id);
     return c.json({ heartbeat: renderHeartbeat(bots.byId(b.id)!, user(c).locale), changed });
   });
+}
+
+/** Over the stored limits (description 500, instructions 8,000 characters): the reason, so it is refused, never cut silently. */
+export function identityTooLong(patch: Record<string, unknown>): string | null {
+  if (typeof patch.description === "string" && patch.description.length > 500) return `The description is too long (${patch.description.length} characters, 500 at most): shorten it, nothing was saved.`;
+  if (typeof patch.instructions === "string" && patch.instructions.length > 8000) return `The instructions are too long (${patch.instructions.length} characters, 8,000 at most): shorten them, nothing was saved.`;
+  return null;
+}
+
+/** Before the owner changes the bot's description or instructions: the earlier text is kept (bot_revisions), with an « Annuler » line in its chat unless `line` is false (the settings form saves often). */
+export function keepIdentityVersion(bot: BotRecord, patch: Record<string, unknown>, where: string, line = true): void {
+  const keys = (["description", "instructions"] as const).filter((k) => typeof patch[k] === "string" && patch[k] !== (bot[k] ?? ""));
+  if (!keys.length) return;
+  const before = Object.fromEntries(keys.map((k) => [k, bot[k] ?? ""]));
+  const after = Object.fromEntries(keys.map((k) => [k, patch[k]]));
+  const rev = revisions.create(bot.id, before, after);
+  if (line) rows.append(bot, { kind: "event", event: "selfupdate", text: tr(users.localeOf(bot.userId), "{bot}'s identity was changed ({what}); the earlier version is kept.", { bot: bot.name, what: where }), undo: { revisionId: rev.id, status: "available" } });
 }

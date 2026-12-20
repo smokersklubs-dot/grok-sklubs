@@ -1586,6 +1586,7 @@ export const pt: Record<string, string> = {
   "look": "visual",
   "tools": "ferramentas",
   "{bot} changed its own settings: {what}.": "{bot} mudou as próprias configurações: {what}.",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot}: identidade alterada ({what}); a versão anterior é mantida.",
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "A equipe está cheia: esta instalação comporta no máximo {n} bots. Remova um para criar outro.",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "Este link de login expirou ou já foi usado. Peça um novo (ele vale por 15 minutos e funciona uma vez).",
   "Finding the right tool": "Procurando a ferramenta certa",

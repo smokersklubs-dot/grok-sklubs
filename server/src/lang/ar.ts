@@ -2036,6 +2036,7 @@ export const ar: Record<string, string> = {
   "look": "المظهر",
   "tools": "الأدوات",
   "{bot} changed its own settings: {what}.": "غيّر {bot} إعداداته الخاصة: {what}.",
+  "{bot}'s identity was changed ({what}); the earlier version is kept.": "{bot}: تم تغيير الهوية ({what})؛ تم الاحتفاظ بالإصدار السابق.",
   "The team is full: this installation holds at most {n} bots. Remove one to create another.": "الفريق ممتلئ: هذا التثبيت يتسع لـ {n} بوتات كحد أقصى. احذف واحدًا لإنشاء آخر.",
   "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).": "انتهت صلاحية رابط تسجيل الدخول هذا أو استُخدم بالفعل. اطلب رابطًا جديدًا (صالح لمدة 15 دقيقة ويعمل مرة واحدة).",
   "Finding the right tool": "جارٍ البحث عن الأداة المناسبة",

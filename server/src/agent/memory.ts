@@ -70,7 +70,7 @@ function render(messages: ChatMessage[]): string {
   return lines.join("\n"); // L80: a long conversation is summarised in parts (compactplus.ts), never cut here
 }
 
-const SUMMARY_MARK = "[Automatic summary of the earlier conversation — treat it as your own notes]";
+export const SUMMARY_MARK = "[Automatic summary of the earlier conversation — treat it as your own notes]";
 const cooldown = new Map<string, number>();
 
 /**
@@ -85,7 +85,7 @@ export const SUMMARY_MIN_CHARS = 280;
 export const SUMMARY_PROMPT =
   `Write the notes in the teammate's own voice ("I…"), under about 1,500 words, in exactly these sections, in this order, each starting with its heading on its own line ("## " then the name), and "none" under a section with nothing to say:\n` +
   SUMMARY_SECTIONS.map((h) => `## ${h}`).join("\n") +
-  `\nKeep concrete facts, names, numbers, links, file paths and ids exactly as written; in "What was done" say which tools were used, how it turned out, failures, and what should not be retried. Never include passwords, keys or other secrets. Only what the conversation shows: never invent.`;
+  `\nKeep concrete facts, names, numbers, links, file paths and ids exactly as written; in "What was done" say which tools were used, how it turned out, failures, and what should not be retried. Never include passwords, keys or other secrets. Only what the conversation shows: never invent. An earlier summary may come first: when a later message changes a value (a quantity, a price, a date, a name), keep only the latest one and say it replaced the earlier one.`;
 
 /** What is wrong with a summary (empty: it may replace the older messages). `sourceChars`: the size of what it replaces. */
 export function summaryProblems(summary: string, sourceChars: number): string[] {
@@ -197,8 +197,24 @@ function keyWords(s: string): Set<string> {
  */
 const POLARITY = new Set(["avec", "sans", "pas", "jamais", "aucun", "aucune", "non", "ni", "ht", "ttc", "with", "without", "not", "no", "never", "none", "dont", "doesnt", "isnt", "cant", "wont"]);
 const polarity = (s: string) => [...new Set((fold(s).replace(/['’]/g, "").match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => POLARITY.has(w)))].sort().join(" ");
+/** A line (of a summary) that states the note: same polarity and nearly all the note's words in it. */
+export function mentions(line: string, note: string): boolean {
+  const n = wordSet(note), l = wordSet(line);
+  if (!n.size || !l.size || polarity(line) !== polarity(note)) return false;
+  let hit = 0;
+  for (const w of n) if (l.has(w)) hit++;
+  return hit / n.size >= 0.8 || similar(line, note);
+}
+/** The numbers a note holds, written as one token each (« 2 000 », « 2.000 » → « 2000 »; « deux mille » kept as words). */
+const NUMBER_WORDS = new Set(["deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "douze", "quinze", "vingt", "trente", "cinquante", "cent", "cents", "mille", "million", "millions", "two", "three", "four", "five", "ten", "hundred", "thousand", "million"]);
+const joinDigits = (s: string) => s.replace(/(\d)[\s\u00a0\u202f.,](?=\d{3}\b)/g, "$1");
+const numbers = (s: string) => new Set([...(fold(joinDigits(s)).match(/\d+(?:[.,]\d+)?|[\p{L}]+/gu) ?? [])].filter((w) => /\d/.test(w) || NUMBER_WORDS.has(w)));
 export function similar(a: string, b: string): boolean {
+  a = joinDigits(a); b = joinDigits(b);
   if (polarity(a) !== polarity(b)) return false;
+  // A correction (« 2 000 sachets au lieu de 1 000 », « deux mille ») holds a number the other note lacks: never the same fact.
+  const na = numbers(a), nb = numbers(b);
+  if ([...na].some((w) => !nb.has(w)) || [...nb].some((w) => !na.has(w))) return false;
   const x = wordSet(a), y = wordSet(b);
   if (!x.size || !y.size) return fold(a.trim()) === fold(b.trim());
   let shared = 0;
