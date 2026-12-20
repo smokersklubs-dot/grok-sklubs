@@ -26,7 +26,8 @@
  *  PUBLIC: GET /team-guest/:token · POST /team-guest/:token { text }   (registerTeamGuestPublic, before the session)
  * Memory (L66) and work lessons (L70)
  *  PUT    /bots/:id/rows/:seq/no-memory { on }  « Ne pas retenir ce message » (the owner's own message only)
- *  GET    /work-lessons · GET /work-lessons/week · POST /work-lessons/proposals/:key { accept }
+ *  GET    /work-lessons[?botId] · GET /work-lessons/week · POST /work-lessons/proposals/:key { accept }
+ *  PATCH  /work-lessons/:id { status: proposed|accepted|rejected, lesson? }   the owner's verdict on one lesson
  */
 import type { Context, Hono } from "hono";
 import { typedByUser } from "./agent/grounding.js";
@@ -187,7 +188,8 @@ export function registerWorkRoutes(api: Hono<Env>) {
     return c.json({ seq, noMemory: on });
   }));
   api.get("/bots/:id/no-memory", (c) => guard(c, () => { const b = ownBot(c); return c.json({ seqs: [...memoryKeep.skippedSeqs(b.id, b.generation)] }); }));
-  api.get("/work-lessons", (c) => guard(c, () => c.json({ lessons: workLessons.list(uid(c), Number(c.req.query("limit") ?? 50) || 50) })));
+  api.get("/work-lessons", (c) => guard(c, () => c.json({ lessons: workLessons.list(uid(c), Number(c.req.query("limit") ?? 50) || 50, c.req.query("botId") || undefined) })));
+  api.patch("/work-lessons/:id", (c) => guard(c, async () => { const b = await body(c); return c.json({ lesson: workLessons.answer(uid(c), Number(c.req.param("id")), b.status, b.lesson) }); }));
   api.get("/work-lessons/week", (c) => guard(c, () => c.json(weekReview(uid(c)))));
   api.post("/work-lessons/proposals/:key", (c) => guard(c, async () => c.json(answerProposal(uid(c), c.req.param("key"), (await body(c)).accept === true))));
 }

@@ -3,7 +3,7 @@ import { changeNote, historyOf, NoteError, restoreNote, trashNote } from "./agen
 import { body } from "./routeinput.js";
 import { registerMemoryViewRoutes } from "./memoryviewroutes.js";
 import { registerMemoryBulk } from "./memorybulk.js"; import { registerMemorySearchRoutes } from "./memorysearchroutes.js"; import { registerPortableImportRoutes } from "./portableimportroutes.js";
-import { registerIdentityFileRoutes } from "./identityfiles.js";
+import { registerIdentityFileRoutes } from "./identityfiles.js"; import { registerEvolutionRoutes } from "./evolution.js";
 import type { UserRecord } from "./store.js";
 
 /**
@@ -17,6 +17,7 @@ import type { UserRecord } from "./store.js";
 export function registerMemoryNoteRoutes(api: Hono<any>) {
   registerPortableImportRoutes(api);
   registerMemoryViewRoutes(api); // L71, L73, L80, L88, L137, L138 (memoryviewroutes.ts)
+  registerEvolutionRoutes(api); // « Intelligence et évolution » of one bot (evolution.ts)
   registerIdentityFileRoutes(api); // SOUL.md / MEMORY.md / HEARTBEAT.md over the real stores (identityfiles.ts)
   registerMemoryBulk(api); // several notes at once, « Demander au journal » (memorybulk.ts)
   registerMemorySearchRoutes(api); // server-side search and pages, « Tout oublier pour ce bot » (memorysearchroutes.ts)

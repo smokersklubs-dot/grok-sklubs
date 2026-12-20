@@ -32,6 +32,10 @@ q.run(`CREATE TABLE IF NOT EXISTS skill_versions (
   id TEXT PRIMARY KEY, skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE, name TEXT NOT NULL, description TEXT NOT NULL,
   body TEXT NOT NULL, extras TEXT NOT NULL DEFAULT '{}', saved_at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT '')`);
 q.run("CREATE INDEX IF NOT EXISTS skill_versions_skill ON skill_versions (skill_id, saved_at)");
+// Chantier 5 (plan apprentissage 2026-12-20): failures since the skill's text last changed, and their notes, so a skill
+// that keeps failing is rewritten from what really went wrong (skill_read shows them) — its earlier text stays a version.
+try { q.run("ALTER TABLE skill_meta ADD COLUMN fails_since_save INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ }
+try { q.run("ALTER TABLE skill_meta ADD COLUMN recent_failures TEXT NOT NULL DEFAULT '[]'"); } catch { /* already there */ }
 
 export const STALE_AFTER_DAYS = 14;
 export const ARCHIVE_AFTER_DAYS = 30;
@@ -40,9 +44,15 @@ export const MAX_VERSIONS = 10;
 export const LONG_SKILL_CHARS = 6000;
 /** The bot may not shrink a skill by more than a quarter in one save (Hermes revision guard). */
 export const MAX_LOSS = 0.25;
+/** Chantier 4: at most this many skills of its own per bot (archived ones aside): past it, merge or retire before adding. */
+export const MAX_BOT_SKILLS = 20;
+/** Chantier 5: failures since the last change after which the skill must be revised before it is followed again. */
+export const REVISE_AFTER_FAILURES = 2;
+const RECENT_FAILURES = 5;
 const DAY = 86_400_000;
 
 interface Meta {
+  failsSinceSave: number; recentFailures: string[];
   uses: number; failures: number; lastUsedAt: number | null; lastFailure: string; state: SkillState; archivedBy: "curator" | "owner" | null;
   pinned: boolean; locked: boolean; madeBy: SkillMaker; scope: SkillScope; onlyOnRequest: boolean; alwaysFull: boolean;
   originKind: "library" | "catalog" | null; originId: string | null; originVersion: string | null; firstSeenAt: number;
@@ -55,7 +65,9 @@ function parseScope(raw: string): SkillScope {
     return { sections: ids(v.sections), bots: ids(v.bots), exclude: ids(v.exclude) };
   } catch { return { ...EMPTY_SCOPE }; }
 }
+const notes = (raw: unknown): string[] => { try { const v = JSON.parse(String(raw ?? "[]")); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; } };
 const toMeta = (r: any): Meta => ({
+  failsSinceSave: r.fails_since_save ?? 0, recentFailures: notes(r.recent_failures),
   uses: r.uses, failures: r.failures, lastUsedAt: r.last_used_at ?? null, lastFailure: r.last_failure ?? "",
   state: r.state === "stale" || r.state === "archived" ? r.state : "active", archivedBy: r.archived_by === "curator" || r.archived_by === "owner" ? r.archived_by : null,
   pinned: !!r.pinned, locked: !!r.locked, madeBy: (["bot", "owner", "library", "catalog", "import"].includes(r.made_by) ? r.made_by : "") as SkillMaker,
@@ -85,8 +97,24 @@ export const skillMeta = {
   },
   /** skill_read: the bot really opened it (Hermes `bump_use`): a used skill that had gone stale is active again. */
   used(id: string) { ensure(id); q.run("UPDATE skill_meta SET uses = uses + 1, last_used_at = ?, state = CASE WHEN state = 'stale' THEN 'active' ELSE state END WHERE skill_id = ?", now(), id); },
-  failed(id: string, note: string) { ensure(id); q.run("UPDATE skill_meta SET failures = failures + 1, last_failure = ? WHERE skill_id = ?", note.trim().slice(0, 300), id); },
+  failed(id: string, note: string) {
+    ensure(id);
+    const text = note.trim().slice(0, 300);
+    const recent = [...metaOf(id).recentFailures, text].slice(-RECENT_FAILURES);
+    q.run("UPDATE skill_meta SET failures = failures + 1, last_failure = ?, fails_since_save = fails_since_save + 1, recent_failures = ? WHERE skill_id = ?", text, JSON.stringify(recent), id);
+  },
+  /** The skill's text changed (the bot rewrote it, or a version came back): its failure count starts again. */
+  revised(id: string) { ensure(id); q.run("UPDATE skill_meta SET fails_since_save = 0, recent_failures = '[]' WHERE skill_id = ?", id); },
 };
+export const needsRevision = (id: string, m = metaOf(id)) => m.failsSinceSave >= REVISE_AFTER_FAILURES;
+/** What skill_read adds to a skill that failed REVISE_AFTER_FAILURES times since it last changed. */
+export function revisionNote(id: string): string {
+  const m = metaOf(id);
+  if (!needsRevision(id, m)) return "";
+  return `\n\n⚠ This skill failed ${m.failsSinceSave} times since its text last changed:\n${m.recentFailures.map((f) => `- ${f}`).join("\n")}\nBefore following it again, rewrite the steps that failed with skill_save, from these failures only (its current text is kept as a version the user can restore). If you cannot tell what to change, tell the user instead of following it.`;
+}
+/** Chantier 4: the bot's own skills that count toward MAX_BOT_SKILLS (archived ones do not). */
+export const activeSkillCount = (botId: string) => skills.list(botId).filter((s) => metaOf(s.id).state !== "archived").length;
 
 // ── Versions (Hermes "backup before change", AUDIT-HERMES line 118) ──────────────────────────────────────────────────
 function snapshot(id: string, reason = "") {
@@ -108,7 +136,9 @@ export const skillVersions = {
     if (!v) return null;
     let extras: Record<string, string> = {};
     try { extras = JSON.parse(v.extras); } catch { /* older row */ }
-    return skills.update(skillId, { name: v.name, description: v.description, body: v.body, ...extras });
+    const out = skills.update(skillId, { name: v.name, description: v.description, body: v.body, ...extras });
+    if (out) skillMeta.revised(skillId);
+    return out;
   },
 };
 

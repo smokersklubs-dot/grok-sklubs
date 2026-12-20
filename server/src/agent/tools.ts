@@ -596,7 +596,7 @@ const knowledgeTools: BuiltinTool[] = [
       // Only the parts the bot gave: one it leaves out keeps what the skill already says (the user may have written it).
       const extras: Partial<SkillExtras> = {};
       for (const k of SKILL_EXTRA_KEYS) if (typeof a[k] === "string") extras[k] = clip(a[k].trim(), 2000);
-      const refused = saveRefusal(existing, body); if (refused) return { content: refused, isError: true, summary: name }; // locked, or too much lost (skilltools.ts)
+      const refused = saveRefusal(existing, body, c.bot.id); if (refused) return { content: refused, isError: true, summary: name }; // locked, or too much lost (skilltools.ts)
       const saved = existing ? skills.update(existing.id, { name, description: when, body, shared, ...extras }) : skills.create(c.bot.id, name, when, body, !!shared, {}, extras);
       offerUndo(c.bot, { kind: "skill", ref: saved.id, before: existing ? { name: existing.name, description: existing.description, body: existing.body } : null, text: undoText.skill(c.bot, name, !existing), thread: c.thread }); // L98 « Annuler » (undoable.ts)
       emit(c.user.id, { type: "memories", botId: c.bot.id }); // A flagged text stays a draft the bot cannot use until its owner accepts it (skillscan.ts).

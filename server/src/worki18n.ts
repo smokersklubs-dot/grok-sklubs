@@ -142,6 +142,8 @@ export const WORK_FR: Record<string, string> = {
   "This guest link can only read.": "Ce lien d'invité permet seulement de lire.",
   "Only one of your own messages can be marked.": "Seul un de tes propres messages peut être marqué.",
   "This proposal was already answered.": "Cette proposition a déjà reçu une réponse.",
+  "This lesson does not exist.": "Cette leçon n’existe pas.",
+  "Unknown lesson status.": "Statut de leçon inconnu.",
   "This proposal is no longer offered.": "Cette proposition n'est plus proposée.",
   "Your role in this space does not allow that.": "Ton rôle dans cet espace ne permet pas ça.",
   "web pages are not accepted (they can run code when opened)": "les pages web ne sont pas acceptées (elles peuvent lancer du code à l'ouverture)",

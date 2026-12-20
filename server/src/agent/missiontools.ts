@@ -8,6 +8,7 @@ import { q } from "../db.js";
 import { bots, clip, newId, now, type BotRecord } from "../store.js";
 import { creations as trajStore, slugOf } from "./creations.js";
 import { resolveTurnMission } from "./missionlinks.js";
+import { recordMissionLesson } from "./worklessons.js";
 import {
   creationDetail, creationReaders, creationRow, creationSummary, ensureCreationVersions,
   getCreationVersionRow, insertCreationVersion, insertMissionRow, missionDetail, missionReaders,
@@ -109,6 +110,7 @@ export const missionTools: BuiltinTool[] = [
           helpers: { type: "array", items: { type: "string" } },
           constraints: { type: "object", description: "budgetUsd, deadline, approvals — partial" },
           link: { type: "object", description: "{kind, ref, label?} — kind: conversation, message, decision, execution, creation, page, file, source, routine" },
+          lesson: { type: "string", description: "When the mission ends (done, failed, blocked, uncertain): what you learned, in one or two sentences — what worked, what failed and why. It is kept with the proof and shown to the owner, who validates or rejects it." },
         },
       },
     },
@@ -141,7 +143,7 @@ export const missionTools: BuiltinTool[] = [
             if (parts.length >= 2 && parts[0]) linkTarget = { botId: parts[0], generation: Number(parts[1]) || 0, thread: 0, seq: parts[2] !== undefined ? Number(parts[2]) : null };
           }
         }
-        const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints"].some((k) => a[k] !== undefined) || linkKind != null;
+        const has = ["title", "goal", "status", "progress", "progressNote", "botId", "helpers", "constraints", "lesson"].some((k) => a[k] !== undefined) || linkKind != null;
         if (!has) {
           return {
             content: `Mission ${row.title} (${row.status}) rev ${row.rev}. Constraints: ${JSON.stringify(parseConstraints(c.user, undefined, row))} — nothing changed.`,
@@ -189,6 +191,11 @@ export const missionTools: BuiltinTool[] = [
           if (inserted && change === "updated") change = "linked";
         }
         recordEvent("mission", next.id, next.rev, actorBot(c), change, next.title, linkKind ? { linkKind, ref: linkRef } : {}, missionReaders(next));
+        if (change === "status" || typeof a.lesson === "string") {
+          const proofs = q.all<{ kind: string; ref: string; label: string }>(`SELECT kind, ref, label FROM work_links WHERE object_kind = 'mission' AND object_id = ? AND kind IN (${[...PROOF_KINDS].map(() => "?").join(", ")}) ORDER BY created_at`, next.id, ...PROOF_KINDS)
+            .map((l) => `${l.kind}: ${l.label || l.ref}`);
+          recordMissionLesson({ id: next.id, userId: next.user_id, botId: c.bot.id, title: next.title, goal: next.goal, status: next.status, note: next.progress_note ?? "", lesson: typeof a.lesson === "string" ? a.lesson : "", proofs });
+        }
         return { content: JSON.stringify(missionSummary(next)), summary: clip(next.title, 60) };
       } catch (e) {
         return err((e as Error).message);
