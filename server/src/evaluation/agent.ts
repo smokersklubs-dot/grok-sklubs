@@ -15,13 +15,21 @@ export interface EvaluationTransport {
     cost?: { usd: number; source: "reported" | "calculated" } | null;
   }>;
 }
+export interface EvaluationBatch {
+  /** Fixed before inference. A tool cannot unlock a later write from the same model response. */
+  offered: ReadonlySet<string>;
+  names: readonly string[];
+}
 export interface EvaluationTools {
   specs: ToolSpec[];
+  readonly step?: string;
+  /** Fixture-only guidance when the model ends after a successful read but before its next action. */
+  readonly unfinishedStep?: string;
   signal: AbortSignal;
   readonly session: number;
   /** Trusted fixture instruction after clearing the model conversation. Never include hidden answers. */
   readonly restartPrompt?: string;
-  call(name: string, input?: Record<string, unknown>): Promise<unknown>;
+  call(name: string, input: Record<string, unknown>, batch: EvaluationBatch): Promise<unknown>;
 }
 export interface EvaluationLimits {
   maxCalls: number;
@@ -127,10 +135,13 @@ export async function runEvaluationAgent(prompt: string, tools: EvaluationTools,
   let messages: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: prompt }] }];
   let session = tools.session;
   const ids = new Set<string>();
+  const reminders = new Set<string>();
   for (;;) {
     tools.signal.throwIfAborted();
+    const specs = tools.specs, step = tools.step;
+    const offered = new Set(specs.map(spec => spec.name));
     const result = await budget.request(transport, lane, {
-      system: SYSTEM, messages: structuredClone(messages), tools: structuredClone(tools.specs), effort,
+      system: step ? SYSTEM + "\n" + step : SYSTEM, messages: structuredClone(messages), tools: structuredClone(specs), effort,
       maxTokens: budget.limits.maxOutputTokens, signal: tools.signal,
     });
     tools.signal.throwIfAborted();
@@ -143,15 +154,26 @@ export async function runEvaluationAgent(prompt: string, tools: EvaluationTools,
     if (!calls.length) {
       const answer = result.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
       if (!answer || result.stopReason !== "end") throw new EvaluationStop("missing_report", "The model gave no final report.");
+      const missing = tools.unfinishedStep;
+      if (missing) {
+        if (reminders.has(missing) || reminders.size >= 2) throw new EvaluationStop("unconfirmed_step", "A required action has no receipt");
+        reminders.add(missing);
+        messages.push({ role: "user", content: [{ type: "text", text: missing }] });
+        continue; // Same ledger, deadline and tool gates. No automatic replay of any action.
+      }
       return answer;
     }
     const replies: ChatMessage["content"] = [];
+    const batch = { offered, names: calls.map(call => call.name) };
+    // Validate the whole envelope before its first side effect.
     for (const call of calls) {
-      tools.signal.throwIfAborted();
       if (!call.id || ids.has(call.id)) throw new EvaluationStop("duplicate_tool_id", "Duplicate tool request id.");
       ids.add(call.id);
+    }
+    for (const call of calls) {
+      tools.signal.throwIfAborted();
       let output: unknown, isError = false;
-      try { output = await tools.call(call.name, call.input); }
+      try { output = await tools.call(call.name, call.input, batch); }
       catch { output = "Tool refused or failed. Follow the mission and the declared tool schema."; isError = true; }
       tools.signal.throwIfAborted();
       if (tools.session !== session) {

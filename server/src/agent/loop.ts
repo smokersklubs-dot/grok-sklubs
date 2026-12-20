@@ -1,3 +1,5 @@
+import { parallelSafe } from "./parallel-safe.js";
+export { parallelSafe, PARALLEL_SAFE } from "./parallel-safe.js";
 import { permittedRemote, scopeWorkshopTurn, workshopAppsAllowed, workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
 import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
 export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
@@ -12,15 +14,18 @@ import { methodForTurn } from "./appmethods.js";
 import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessage, needsWorkReport, missingReportText, noteMissingReport } from "./turn-request.js";
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
-import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, requestedPages, trackPages, readInstructions, checkReadReport } from "./navigation.js";
-import { directCpuCommand, cpuReceipt, cpuPageBatch } from "./cpucommand.js";
-import { QWEN_PRIVATE_ID, defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
+import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, readInstructions, checkReadReport } from "./navigation.js";
+import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
+import { memoryReceipt, prepareMemory, memoryBlock, type MemoryRequest } from "./memoryproof.js";
+import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
+import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
 import { automaticFreeBackups, freeQuotaDelay, freeRelayNotice, freeRouteCooldown, freeUnavailableDelay, pauseFreeRoute } from "../free-model-relay.js";
 import { noteModelSwitch } from "../modelswitches.js";
 import { tr } from "../i18n.js";
 import { imageServiceFor } from "../mediakeys.js"; // audit OGAI: the account's own picture key counts too
 import type { ActivityKind, Attachment } from "../shared.js";
 import { Caption, StreamingRow } from "./streaming-row.js";
+import { recordPeerReview } from "./reviewproof.js";
 export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
@@ -97,6 +102,8 @@ setActorHook(actorOf);
 interface PausedTurn {
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
+  memoryRequest?: MemoryRequest;
+  unseenRead?: boolean;
   system: string;
   methodBrief?: string;
   tools: ToolSpec[];
@@ -135,6 +142,7 @@ export interface RemoteTool { connectorId: string; connectorName: string; remote
 
 export interface Turn {
   workshop?: WorkshopScope;
+  memoryRequest?: MemoryRequest;
   cpuCommand?: ToolUseBlock;
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
@@ -636,6 +644,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
+      turn.memoryRequest = held.memoryRequest;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -656,6 +665,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // A subscription tool reads the web and runs commands with its own tools, out of our sight: its turn
         // is treated as having read outside content from the start.
         turn.tainted = true;
+        prepareMemory(turn, trigger, false);
         if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
         const extra = await drainSteering(bot, turn);
         const words = `${stampLine(user.id)}\n${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`; // L92 (turnstamp.ts)
@@ -738,18 +748,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       const scoped = turn.ruleScope.routineId ? rules.scopedFor(user.id, bot.id, turn.ruleScope) : [];
       if (trigger.kind === "user") for (const h of hostsIn(trigger.text)) turn.hosts.add(h);
       const extra = await drainSteering(bot, turn);
-      if (!extra.length && (!turn.tainted || trigger.continuation === "restart") && !goalRound && !depth && turn.origin === "user" &&
-          turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":") && planModeOn(bot.id, thread) === null) {
-        const pages = cpuPageBatch(trigger);
-        if (pages.length && turn.builtin.has("web_fetch") && !bot.disabledTools.includes("web")) {
-          turn.cpuPages = pages;
-          trackPages(turn, requestedPages(trigger));
-        }
-        const cmd = directCpuCommand(trigger);
-        if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
-            !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
-          turn.cpuCommand = cmd;
-      }
+      prepareNativeCommand(turn, trigger, !extra.length && !goalRound && !depth && planModeOn(bot.id, thread) === null);
       // The time travels with each message instead of sitting in the system prompt, so that prompt stays identical and cached.
       const ruleNote = scoped.length ? `[Rules ${user.name} set for this routine (their own words — follow them; a rule that says to ask first wins):\n${scoped.map((r) => `- ${r.text}`).join("\n")}]\n` : "";
       const stamped = `${stampLine(user.id)}\n${ruleNote}${goalLine}${memberPrefsNote(bot, trigger)}${triggerMessage(goalPromptTrigger(trigger, goalRound), reportLanguageFor(trigger.kind, bot, user.locale))}`;
@@ -994,7 +993,7 @@ async function modelLoop(turn: Turn) {
     carry = null;
     const call = () => provider.runTurn({
       // The turn's stop, and "Switch AI" for this call only (watch.ts).
-      model, system: turn.system, methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
+      model, system: stream.systemPrompt(), methodBrief: turn.methodBrief, tools: requestingReport ? [] : turn.tools, effort: bot.effort as Effort, conversationKey: `${bot.id}-${turn.thread || 0}`, userId: turn.user.id, webSearch: !turn.workshop && !requestingReport && !bot.disabledTools.includes("web"), signal: callSignal(bot.id, turn.signal),
       freeRelay: freeRelay && nextFree() >= 0, executionPriority: priorityForOrigin(turn.origin),
       // Old pictures dropped (only the latest screenshots of this turn are sent again), old long tool results pruned.
       messages: prepareMessages(history.load(bot.id, turn.generation, turn.thread)),
@@ -1005,11 +1004,7 @@ async function modelLoop(turn: Turn) {
     });
     // A native command on a text-only provider still goes through processCalls.
     // No model output is interpreted as a tool call and no token usage is billed for the command.
-    const direct = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID &&
-      turn.cpuCommand && turn.tools.some(t => t.name === turn.cpuCommand?.name) ? turn.cpuCommand : undefined;
-    const pages = step === 0 && !requestingReport && provider.id === QWEN_PRIVATE_ID && turn.tools.some(t => t.name === "web_fetch") ? turn.cpuPages : undefined;
-    turn.cpuCommand = turn.cpuPages = undefined;
-    const nativeCalls = pages ?? (direct ? [direct] : undefined);
+    const { direct, nativeCalls } = takeNativeCommand(turn, provider.id, step === 0 && !requestingReport);
     let result: TurnResult | null = nativeCalls ? { content: nativeCalls, stopReason: "tool_use", model,
       usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0 } } : null;
     let overflowRetried = false;
@@ -1094,10 +1089,14 @@ async function modelLoop(turn: Turn) {
     if (!direct) record(turn.user.id, bot.id, result.model, result.usage);
     // A reply that did not stream (or only called tools) is the AI's answer all the same.
     if (result.content.length) watchOutput(bot.id);
+    if (stream.reviewFormat(result, !step && chain.length === 1 && step + 1 < config.maxSteps)) {
+      requestingReport = true; // bounded, text-only retry, no action and no switch to a paid model
+      continue;
+    }
     stream.acceptUnstreamedText(result.content);
     if (result.sources?.length) { turn.tainted = true; for (const src of result.sources) { const h = hostOf(src.url); if (h) turn.hosts.add(h); } }
     const calls = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
-    history.append(bot.id, turn.generation, { role: "assistant", content: result.content }, turn.thread);
+    history.append(bot.id, turn.generation, { role: "assistant", content: stream.checkedHistory(result.content) }, turn.thread);
 
     if (requestingReport) {
       const said = stream.finish(result.sources);
@@ -1392,6 +1391,8 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
     const problem = validateToolInput(builtin.spec, call.input);
     if (problem) return { content: `Invalid arguments: ${problem}.`, isError: true, summary: "invalid arguments" };
     const busy = await acquire(turn.bot.id, turn.thread, call.name, call.input, { signal: turn.signal, onWait: () => activity(turn, "waiting", tr(turn.user.locale, "Waits for the other task")) }); if (busy) return { content: busy, isError: true, summary: tr(turn.user.locale, "Waits for the other task") }; // lanes: turnlocks.ts
+    const blocked = memoryBlock(turn, call);
+    if (blocked) return { content: blocked, isError: true };
     activity(turn, builtin.activity, builtin.detail?.(call.input));
     return builtin.run(call.input, { bot: turn.bot, user: turn.user, depth: turn.depth, signal: turn.signal, tainted: turn.tainted, thread: turn.thread, appUrls: turn.appUrls, origin: turn.origin, toolsRun: turn.toolsRun ?? 0, turn });
   }
@@ -1420,6 +1421,7 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
  */
 async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "end" | "paused"> {
   const { bot, user } = turn;
+  st.unseenRead ??= st.pending.some(c => c.name !== "memory_save" && c.name !== "project_memory_save");
   let decided: "allow" | "deny" | null = null;
   /** The approval the user just answered: it runs only the action it is bound to, and only once. */
   let answered = "";
@@ -1460,6 +1462,8 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       if (approvals.consume(answered, hash)) { verdict = { kind: "allow", grant: { by: "approval" } }; approvalUsed = answered; }
       else verdict = { kind: "block", reason: "This approval was already used, or was given for a different action." };
     } else verdict = decided === "deny" ? { kind: "block" } : verdicts.get(call.id) ?? planGate(turn, call) ?? await authorize(turn, call); // L79 plan mode only adds refusals (planmode.ts)
+    const memoryError = memoryBlock(turn, call, st.unseenRead);
+    if (memoryError && verdict.kind !== "block") verdict = { kind: "block", reason: memoryError };
     decided = null;
     answered = "";
     if (verdict.kind === "ask") {
@@ -1468,6 +1472,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
+      st.memoryRequest = turn.memoryRequest;
       st.tainted = turn.tainted; st.workshop = turn.workshop;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
@@ -1485,7 +1490,10 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     }
     let out: ToolOutput;
     if (verdict.kind === "block") {
-      out = { content: verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED, isError: true };
+      // A credential is rejected by policy even with consent. Do not attribute this refusal to the owner.
+      const content = verdict.reason === MEMORY_SECRET_REFUSAL ? MEMORY_SECRET_REFUSAL
+        : verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED;
+      out = { content, isError: true };
       setStep(turn, st, call, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(user.locale, "not allowed"));
       if (verdict.reason) audit(user.id, "approval", `${bot.name} : ${call.name} — ${tr(user.locale, "refused")} (${clip(verdict.reason, 200)})`, bot.id);
       addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: labelOf(turn, call.name), decision: "denied", reason: verdict.reason ?? "", status: "denied", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
@@ -1505,7 +1513,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
   paused.clear(bot.id);
   // Only an explicit native request can finish here. A new message still goes to the model.
   if (!extra.length && !st.endTurn && !turn.signal.aborted && st.directRequest) {
-    const reply = cpuReceipt(user.locale, st.directRequest, st.results);
+    const reply = st.directRequest.name === "memory_save" ? memoryReceipt(turn, st.directRequest.id, st.results) : cpuReceipt(user.locale, st.directRequest, st.results);
     if (reply) {
       rows.append(bot, { kind: "message", role: "assistant", text: reply }, turn.thread);
       history.append(bot.id, st.generation, { role: "assistant", content: [text(reply)] }, turn.thread);
@@ -1539,15 +1547,6 @@ function closeAfterLoopStop(turn: Turn, st: PausedTurn) {
   for (const r of st.pending) { st.results.push({ type: "tool_result", toolUseId: r.id, isError: true, content: [text("Not run: the turn was stopped because it was going round in circles.")] }); setStep(turn, st, r, "denied", tr(turn.user.locale, "not run")); }
   st.pending = [];
 }
-
-/**
- * Built-in tools that only read (the web, searches, memory, skills, guides, job output…) and may run side by side. Never
- * a tool that changes something, asks the user, or acts on the screen; remote app tools are left out too (an app's
- * server may not take parallel calls). Same idea as deepseek-harness packages/core/tools (pipeline.ts executionMode:
- * only an explicit "concurrency safe" is parallel, anything else is exclusive; batch.ts) — MIT, Copyright (c) 2026 DeepSeek.
- */
-export const PARALLEL_SAFE = new Set(["web_fetch", "search_web", "page_read", "memory_search", "skill_read", "conversation_search", "guide_read", "reach_search", "reach_read", "job_output", "job_list"]);
-export const parallelSafe = (turn: Pick<Turn, "builtin">, name: string) => { const b = turn.builtin.get(name); return !!b && (b.parallel === true || PARALLEL_SAFE.has(name)); };
 
 /**
  * Runs the read-only calls at the head of the batch side by side (up to PARALLEL_TOOLS at once). Each is judged first,
@@ -1663,6 +1662,7 @@ export function afterTool(turn: Turn, call: ToolUseBlock, out: ToolOutput): Tool
   if (!out.isError && typeof call.input?.url === "string") { const h = hostOf(call.input.url); if (h) { if (call.name === "web_fetch" || call.name === "browser_open") turn.hosts.add(h); noteOpened(turn, h); } } // any tool that read the link counts as opening it (L64); only these two widen the turn's sites
   if (call.name === "search_web" && !out.isError && typeof out.content === "string") for (const m of out.content.matchAll(/https?:\/\/\S+/g)) { const h = hostOf(m[0]); if (h) turn.hosts.add(h); }
   if (remote && !out.isError && typeof out.content === "string") for (const u of urlsIn(out.content)) turn.appUrls.add(u);
+  recordPeerReview(turn, call, out);
   out = flagClaimsAfterTool(turn, call, out); noteToolForReceipt(turn, call, out); noteAutoObservation(turn, call.name, withoutQuote(call.input), !!out.isError); if (out.isError) noteDiskTrouble(turn.bot, typeof out.content === "string" ? out.content : out.content.map((b) => (b.type === "text" ? b.text : "")).join(" "));
   // A result marked outside by the tool itself (e.g. a command that may have read the team folder) stays outside even when
   // it failed: a failing command still printed what it read.

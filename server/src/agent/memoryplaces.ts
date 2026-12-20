@@ -277,8 +277,9 @@ export const placeTools: BuiltinTool[] = [
       const v = memoryVerdict(c.user.id, text, true);
       if (!text) return { content: "Nothing to remember.", isError: true };
       if (!v.ok) return { content: v.reason, isError: true, summary: "not kept" };
-      try { teamNotes.add(c.bot.userId, { kind: "section", id: section.id }, { text }); } catch (e) { return { content: (e as Error).message, isError: true }; }
-      return { content: `Saved in the memory of the project « ${section.name} ».`, summary: clip(text, 80) };
+      let note;
+      try { note = teamNotes.add(c.bot.userId, { kind: "section", id: section.id }, { text }); } catch (e) { return { content: (e as Error).message, isError: true }; }
+      return { projectNoteId: note.id, content: `Saved in the memory of the project « ${section.name} ».`, summary: clip(text, 80) };
     },
   },
 ];

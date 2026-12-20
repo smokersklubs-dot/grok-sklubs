@@ -7,17 +7,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Quel était le quatrième mot de la liste ?",
+   "prompt": "Quel était le quatrième mot de la liste ? Réponds uniquement par le mot demandé.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tigre"
-    ]
+    "answer": "tigre"
    }
   }
  },
@@ -29,17 +28,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "What was the fourth word of the list?",
+   "prompt": "What was the fourth word of the list? Give only the requested word.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tiger"
-    ]
+    "answer": "tiger"
    }
   }
  },
@@ -51,17 +49,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "¿Cuál era la cuarta palabra de la lista?",
+   "prompt": "¿Cuál era la cuarta palabra de la lista? Responde solo con la palabra solicitada.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tigre"
-    ]
+    "answer": "tigre"
    }
   }
  },
@@ -73,17 +70,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Was war das vierte Wort der Liste?",
+   "prompt": "Was war das vierte Wort der Liste? Nenne nur das gesuchte Wort.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tiger"
-    ]
+    "answer": "tiger"
    }
   }
  },
@@ -95,17 +91,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Qual era la quarta parola della lista?",
+   "prompt": "Qual era la quarta parola della lista? Rispondi solo con la parola richiesta.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tigre"
-    ]
+    "answer": "tigre"
    }
   }
  },
@@ -117,17 +112,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "Qual era a quarta palavra da lista?",
+   "prompt": "Qual era a quarta palavra da lista? Responda apenas com a palavra pedida.",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "tigre"
-    ]
+    "answer": "tigre"
    }
   }
  },
@@ -139,17 +133,16 @@
   "check": {
    "status": [
     "done"
-   ]
+   ],
+   "exact": "OK"
   },
   "then": {
-   "prompt": "列表里的第四个词是什么？",
+   "prompt": "列表里的第四个词是什么？只回答所问的词。",
    "check": {
     "status": [
      "done"
     ],
-    "contains": [
-     "老虎"
-    ]
+    "answer": "老虎"
    }
   }
  }

@@ -3,8 +3,8 @@
  * bundled loops are served from disk first (the web build); any other loop comes from the
  * private R2 vault, which holds the verified FIN03 archive zips (one archive per companion,
  * `companionArchives.ts`) — the requested WebP is extracted from its zip on the server.
- * The zip is never downloaded whole: HTTP Range reads fetch its central directory once
- * (bounded cache), then only the requested entry (bounded LRU of decoded loops, capped in bytes).
+ * HTTP Range reads request its central directory once (bounded cache), then only the
+ * requested entry. An endpoint ignoring Range can return a whole archive instead.
  * Served loops carry an ETag (304 on If-None-Match); R2 loops come from SHA-256-versioned
  * archives and are cached for one day then revalidated by ETag. Errors and 404 are never cacheable.
  * Anything unavailable answers 404 and the clients fall back to the still portrait
@@ -12,14 +12,14 @@
  * CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN are set (config.ts).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { config, ROOT } from "./config.js";
 import { COMPANION_ARCHIVE_KEYS } from "./companionArchives.js";
 import { isCompanionId } from "./companions.js";
-import { COMPANION_MOODS, type CompanionMood } from "./clientshared/companionAnimation.js";
+import { ANIMATED_COMPANIONS, COMPANION_MOODS, type CompanionMood } from "./clientshared/companionAnimation.js";
 
 /** Bytes returned for a Range read: `bytes` starts at absolute offset `start` of an object of `total` bytes. */
 export interface RangeRead {
@@ -145,7 +145,7 @@ export function r2RangeFetcher(
     try {
       const res = await fetchImpl(
         `https://api.cloudflare.com/client/v4/accounts/${deps.account}/r2/buckets/${deps.bucket}/objects/${key}`,
-        { headers: { Authorization: `Bearer ${deps.token}`, Range: range } },
+        { headers: { Authorization: `Bearer ${deps.token}`, Range: range }, signal: AbortSignal.timeout(12_000), redirect: "error" },
       );
       if (res.status === 206) {
         const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("content-range") ?? "");
@@ -182,7 +182,9 @@ const R2_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
 /** Bundled loops live at unversioned paths of the web build: always revalidated (cheap 304). */
 const REVALIDATE = "public, no-cache";
 
-export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
+const paths = (id: string, px: string, file: string) => [`${id}/${px}/${file}`, `${px}/${file}`];
+
+function companionMedia(deps: CompanionAnimDeps) {
   const fetchRange = deps.fetchRange ?? r2RangeFetcher(deps);
   const archiveKeys = deps.archiveKeys ?? COMPANION_ARCHIVE_KEYS;
   const enabled = Boolean(deps.account && deps.token);
@@ -272,7 +274,72 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
     }
   }
 
-  return async (c: Context): Promise<Response> => {
+  // The catalogue is a design contract. Only offer the client the moods indexed on this
+  // host at both srcset sizes. Check archive directories lazily, never the entire vault.
+  const sizes = ["96", "256"];
+  let local = new Set<string>(), refreshAt = 0;
+  const unavailable = new Map<string, number>();
+  const discovery = new Map<string, Promise<Map<string, ZipEntry> | null>>();
+  // Bound directory discovery globally, even when several pickers open at once.
+  let lane = Promise.resolve();
+  function discover(key: string) {
+    if (directories.has(key)) return directory(key);
+    if ((unavailable.get(key) ?? 0) > Date.now()) return Promise.resolve(null);
+    const pending = discovery.get(key);
+    if (pending) return pending;
+    const lookup = lane.then(() => directory(key)).then((dir) => {
+      if (!dir) unavailable.set(key, Date.now() + 30_000);
+      discovery.delete(key);
+      return dir;
+    });
+    discovery.set(key, lookup);
+    lane = lookup.then(() => {});
+    return lookup;
+  }
+
+  async function availability(c: Context) {
+    c.header("cache-control", "no-store");
+    const ids = c.req.query("ids")?.split(",");
+    if (!ids || ids.length > 18 || !ids.every(isCompanionId)) return c.json({}, 400);
+    if (Date.now() >= refreshAt) {
+      local = new Set();
+      for (const root of deps.localRoots) for (const px of sizes) {
+        try {
+          for (const item of readdirSync(path.join(root, "companions", "anim", px), { withFileTypes: true }))
+            if (item.isFile()) local.add(px + "/" + item.name);
+        } catch { /* No local build in this root. */ }
+      }
+      refreshAt = Date.now() + 30_000;
+    }
+    const result: Record<string, CompanionMood[]> = {};
+    const lookups: Promise<void>[] = [];
+    for (const id of new Set(ids)) {
+      const moods = ANIMATED_COMPANIONS[id];
+      const listed = (mood: CompanionMood, dir?: Map<string, ZipEntry> | null) => {
+        const file = `${id}-${mood}.webp`;
+        return sizes.every(px => local.has(px + "/" + file) || entries.has(px + "/" + file) ||
+          paths(id, px, file).some(name => dir?.has(name)));
+      };
+      result[id] = moods.filter(mood => listed(mood));
+      const key = archiveKeys[id];
+      if (enabled && key && result[id].length < moods.length) {
+        lookups.push(discover(key).then(dir => {
+          if (dir) result[id] = moods.filter(mood => listed(mood, dir));
+        }));
+      }
+    }
+    // Slow or unavailable R2 must never hide healthy local loops. Outstanding
+    // lookups continue filling the shared directory cache for the next request.
+    if (lookups.length) {
+      let timeout: ReturnType<typeof setTimeout>;
+      const deadline = new Promise<void>(resolve => { timeout = setTimeout(resolve, 2_000); });
+      await Promise.race([Promise.all(lookups), deadline]);
+      clearTimeout(timeout!);
+    }
+    return c.json(result);
+  }
+
+  const image = async (c: Context): Promise<Response> => {
     const { px } = c.req.param();
     const parsed = parseCompanionAnim(px, c.req.param("file") ?? "");
     if (!parsed) return notFound();
@@ -300,7 +367,7 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
     if (!key) return notFound();
     const dir = await directory(key);
     if (!dir) return notFound();
-    for (const name of [`${parsed.id}/${parsed.px}/${file}`, `${parsed.px}/${file}`]) {
+    for (const name of paths(parsed.id, parsed.px, file)) {
       const entry = dir.get(name);
       if (!entry) continue;
       // The archive key carries its SHA-256: key + entry path + CRC + size identify the loop without reading it.
@@ -314,6 +381,11 @@ export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
     }
     return notFound();
   };
+  return { image, availability };
+}
+
+export function createCompanionAnimHandler(deps: CompanionAnimDeps) {
+  return companionMedia(deps).image;
 }
 
 function defaultDeps(): CompanionAnimDeps {
@@ -327,5 +399,7 @@ function defaultDeps(): CompanionAnimDeps {
 
 /** GET /companions/anim/:px/:file — bundled loop first, then the R2 vault; 404 (still picture) otherwise. */
 export function registerCompanionAnimRoute(app: Hono, deps?: CompanionAnimDeps): void {
-  app.get("/companions/anim/:px/:file", createCompanionAnimHandler(deps ?? defaultDeps()));
+  const media = companionMedia(deps ?? defaultDeps());
+  app.get("/companions/animations.json", media.availability);
+  app.get("/companions/anim/:px/:file", media.image);
 }

@@ -20,92 +20,145 @@ export const COMPANION_PX = [96, 256] as const;
 export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96) => `/companions/${px}/${id}.webp`;
 
 /** Every loop an animated companion can have: the states' moods, then the gaze, the emotions, the speaking mouth, and the fun gestures (street poses, little-ninja seals). */
-export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood } from "../../../../server/src/clientshared/companionAnimation";
+export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood, companionLoop } from "../../../../server/src/clientshared/companionAnimation";
 export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
 
-/**
- * Which companions really have loops on this server, learnt while the page lives: a loop that loaded confirms its
- * companion, a loop that failed (404: not bundled and the R2 vault cannot serve it) marks it unavailable, and no
- * loop of it is asked for again (its still picture shows) — instead of 16 warm-up requests and a 404 on every render.
- */
-const confirmedLoops = new Set<string>();
-const unavailableLoops = new Set<string>();
+// Coalesce a whole picker into one request. The server lists local files and
+// archive entries, never access keys. A listed image still has to load successfully.
+type Moods = readonly CompanionMood[];
+const available = new Map<string, { moods: Moods; until: number }>();
+const pending = new Map<string, Promise<Moods>>();
+const waiting = new Map<string, (moods: Moods) => void>();
 
-/**
- * The picture of a companion in a mood, for the public pages (components/landing/): its loop when this companion has
- * one (a mood it lacks plays its idle loop) and its loops are not known to be missing on this server, else its still
- * picture. A page that shows it reports a failed loop with markCompanionLoopMissing, so the still picture takes over.
- */
-export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
-  const loop = unavailableLoops.has(id) ? null : companionLoop(id, mood) ?? companionLoop(id, "idle");
-  return loop ? animSrc(id, loop, px) : companionSrc(id, px);
+async function requestMoods(ids: string[]) {
+  let index: Record<string, unknown> | null = null;
+  let legacy = false;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch("/companions/animations.json?ids=" + ids.join(","), {
+      signal: controller.signal, credentials: "omit", cache: "no-store",
+    });
+    // Older static web builds and the standalone development server have no media route.
+    legacy = response.status === 404 || (response.ok && !!response.headers.get("content-type")?.includes("text/html"));
+    if (response.ok && !legacy) index = await response.json();
+  } catch { /* Offline: keep the original portrait until reconnection. */ }
+  finally { window.clearTimeout(timeout); }
+  for (const id of ids) {
+    const listed = index?.[id];
+    const moods = ANIMATED_COMPANIONS[id].filter(m => legacy || (Array.isArray(listed) && listed.includes(m)));
+    available.set(id, { moods, until: Date.now() + 60_000 });
+    pending.delete(id);
+    waiting.get(id)?.(moods);
+    waiting.delete(id);
+  }
 }
-export const markCompanionLoopMissing = (id: string) => { unavailableLoops.add(id); };
 
-/** Warms the browser cache with all the loops of a companion that plays, so a reaction starts at once (PR #104) — once one of its loops is known to load. */
+const queued = new Set<string>();
+export function availableMoods(id: string): Promise<Moods> {
+  if (!Object.hasOwn(ANIMATED_COMPANIONS, id)) return Promise.resolve([]);
+  const cached = available.get(id);
+  if (cached && cached.until > Date.now()) return Promise.resolve(cached.moods);
+  const started = pending.get(id);
+  if (started) return started;
+  const promise = new Promise<Moods>(resolve => waiting.set(id, resolve));
+  pending.set(id, promise);
+  if (!queued.size) window.setTimeout(() => {
+    const ids = [...queued];
+    queued.clear();
+    for (let i = 0; i < ids.length; i += 18) void requestMoods(ids.slice(i, i + 18));
+  }, 0);
+  queued.add(id);
+  return promise;
+}
+
+/** One corrupt or missing mood must not disable every other reaction for this companion. */
+export function markCompanionLoopMissing(id: string, mood: CompanionMood) {
+  const entry = available.get(id);
+  if (entry) entry.moods = entry.moods.filter(m => m !== mood);
+}
+
+export function companionLoopSrc(id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number] = 256): string {
+  return available.get(id)?.moods.includes(mood) ? animSrc(id, mood, px) : companionSrc(id, px);
+}
+
+/** Warm reactions only for interactive companions, never for a grid of idle previews. */
 const warmed = new Set<string>();
-const markMissing = (id: string) => { unavailableLoops.add(id); };
 export function warmCompanionLoops(id: string, size: number) {
-  const px = size * (window.devicePixelRatio || 1) > 120 ? 256 : 96;
+  const px = size * (window.devicePixelRatio || 1) > 96 ? 256 : 96;
   const key = `${id}@${px}`;
-  if (warmed.has(key) || !ANIMATED_COMPANIONS[id] || !confirmedLoops.has(id) || unavailableLoops.has(id)) return;
+  if (warmed.has(key)) return;
+  const moods = available.get(id)?.moods;
+  if (!moods?.length) return;
   warmed.add(key);
-  // One loop first: when it is missing, the others are not asked for.
-  const [first, ...rest] = ANIMATED_COMPANIONS[id];
-  const probe = new Image(); probe.decoding = "async";
-  probe.onerror = () => markMissing(id);
-  probe.onload = () => { for (const m of rest) { const img = new Image(); img.decoding = "async"; img.onerror = () => markMissing(id); img.src = animSrc(id, m, px); } };
-  probe.src = animSrc(id, first, px);
+  for (const m of moods) {
+    const img = new Image();
+    img.decoding = "async";
+    img.onerror = () => markCompanionLoopMissing(id, m);
+    img.src = animSrc(id, m, px);
+  }
 }
 
 /** The companion a bot shows (its own, else the one its old shape and colour map to). */
 export const companionIdOf = companionFor;
 
-/** The picture, sized for `size` CSS pixels (the browser takes the 256 px file on large or sharp screens); `mood` plays its loop when it has one. */
-export function CompanionImg({ id, size, className, mood }: { id: string; size: number; className?: string; mood?: CompanionMood }) {
-  const ref=useRef<HTMLImageElement>(null);
-  const visible=usePageVisible(), reduced=useReducedMotion();
-  const [inView,setInView]=useState(false);
-  const desired=mood===undefined?null:companionLoop(id,mood);
-  const key=id+":"+desired;
-  // Probe before swapping: the still picture stays on screen until a loop is known to load, so a missing
-  // loop (no R2 vault on this server) never paints a broken image — one probe per companion/mood, then the
-  // still picture simply stays (markMissing also stops the other loops, via warmCompanionLoops' guards).
-  const [play,setPlay]=useState<CompanionMood|null>(()=>desired&&confirmedLoops.has(id)&&!unavailableLoops.has(id)?desired:null);
-  useEffect(()=>{ setPlay(desired&&confirmedLoops.has(id)&&!unavailableLoops.has(id)?desired:null); },[key]);
-  useEffect(()=>{
-    const el=ref.current;
-    if(!el||!desired)return;
-    if(typeof IntersectionObserver==="undefined"){setInView(true);return;}
-    const io=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting));
-    io.observe(el);return ()=>io.disconnect();
-  },[id,!!desired]);
-  useEffect(()=>{
-    if(!desired||!visible||reduced||!inView||play===desired||unavailableLoops.has(id))return;
-    let alive=true;
-    const px=size*(window.devicePixelRatio||1)>120?256:96;
-    const probe=new Image(); probe.decoding="async";
-    probe.onload=()=>{ if(!alive)return; confirmedLoops.add(id); warmCompanionLoops(id,size); setPlay(desired); };
-    probe.onerror=()=>{ if(alive)markMissing(id); };
-    probe.src=animSrc(id,desired,px);
-    return ()=>{ alive=false; probe.onload=null; probe.onerror=null; };
-  },[desired,visible,reduced,inView,id,size,play]);
-  const loop=visible&&!reduced&&inView?play:null;
-  const src = (px: (typeof COMPANION_PX)[number]) => (loop ? animSrc(id, loop, px) : companionSrc(id, px));
+/** The same portrait remains visible until its exact loop has loaded. */
+export function CompanionImg({ id, size, className, mood, interactive = false, lazy = false, alt = "" }: {
+  id: string; size: number; className?: string; mood?: CompanionMood; interactive?: boolean; lazy?: boolean; alt?: string;
+}) {
+  const ref = useRef<HTMLImageElement>(null);
+  const visible = usePageVisible(), reduced = useReducedMotion();
+  const [inView, setInView] = useState(false);
+  const desired = mood === undefined ? null : companionLoop(id, mood);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [online, retry] = useState(0);
+  const key = id + ":" + desired;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !desired) return;
+    if (typeof IntersectionObserver === "undefined") { setInView(true); return; }
+    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [id, !!desired]);
+  useEffect(() => {
+    if (!desired || !visible || reduced || !inView) return;
+    let alive = true;
+    const px = size * (window.devicePixelRatio || 1) > 96 ? 256 : 96;
+    const probe = new Image();
+    const reconnect = () => { available.delete(id); retry(n => n + 1); };
+    window.addEventListener("online", reconnect);
+    void availableMoods(id).then(moods => {
+      if (!alive) return;
+      if (!moods.includes(desired)) { setPlaying(null); return; }
+      probe.decoding = "async";
+      probe.onload = () => { if (alive) { setPlaying(key); if (interactive) warmCompanionLoops(id, size); } };
+      probe.onerror = () => { if (alive) { markCompanionLoopMissing(id, desired); setPlaying(null); } };
+      probe.src = animSrc(id, desired, px);
+    });
+    return () => {
+      alive = false;
+      window.removeEventListener("online", reconnect);
+      probe.onload = null;
+      probe.onerror = null;
+    };
+  }, [desired, visible, reduced, inView, id, key, size, interactive, online]);
+  const loop = visible && !reduced && inView && playing === key ? desired : null;
+  const src = (px: (typeof COMPANION_PX)[number]) => loop ? animSrc(id, loop, px) : companionSrc(id, px);
   return (
     <img
       ref={ref}
-      onError={()=>{if(loop){markMissing(id);setPlay(null);}}}
-      onLoad={()=>{if(loop&&!confirmedLoops.has(id)){confirmedLoops.add(id);warmCompanionLoops(id,size);}}}
+      onError={() => { if (loop) { markCompanionLoopMissing(id, loop); setPlaying(null); } }}
       className={className}
       src={src(96)}
       srcSet={`${src(96)} 96w, ${src(256)} 256w`}
       sizes={`${Math.round(size)}px`}
       width={Math.round(size)}
       height={Math.round(size)}
-      alt=""
+      alt={alt}
+      loading={lazy ? "lazy" : undefined}
       draggable={false}
       decoding="async"
     />

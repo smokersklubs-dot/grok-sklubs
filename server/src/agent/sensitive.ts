@@ -54,10 +54,15 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+export const MEMORY_SECRET_REFUSAL = "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.";
+
 /** Lines that look like a password, a key or a card number: never remembered, never imported. */
 export function looksSecret(text: string): boolean {
   // The formats a pasted message is masked for (shared.ts findSecrets): provider keys, tokens, "password: …".
   if (findSecrets(text).length) return true;
+  // Spoken dictation and chat often have no colon between the label and the credential.
+  if (/\b(?:password|passwd|passcode|mot de passe|mdp|code pin|pin code|api[_ -]?key|cl[eé] (?:d['’]?)?api|contrase[ñn]a|passwort|kennwort|senha|palavra-passe|chave (?:de )?api)\s+(?:est|is|es|ist|è|é)\s+\S+/iu.test(text) ||
+      /(?:密码|口令|密钥|秘钥|令牌|验证码)是\s*\S+/u.test(text)) return true;
   if (/\b(password|passwd|mot de passe|mdp|passcode|code pin|pin code|api[_ -]?key|cl[eé] (d'?)?api|secret|token|contrase[ñn]a|clave (de )?api|passwort|kennwort|api-schl[üu]ssel|parola d'ordine|chiave api|senha|palavra-passe|chave (de )?api)(?![\p{L}])[^\n:=：]{0,30}[:=：]\s*\S+/iu.test(text)) return true;
   if (/(?:密码|口令|密钥|秘钥|令牌|验证码)[^\n:=：]{0,10}[:=：]\s*\S+/u.test(text)) return true;
   for (const m of text.matchAll(/\b(?:\d[ -]?){13,19}\b/g)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d)) return true; }
@@ -105,7 +110,7 @@ export type MemoryVerdict = { ok: true; category: SensitiveCategory | null } | {
 
 /** Whether a note may be kept (`explicit`: the user asked to remember it, in their own words). Reasons for the model, in English. */
 export function memoryVerdict(userId: string, text: string, explicit: boolean): MemoryVerdict {
-  if (looksSecret(text)) return { ok: false, reason: "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault." };
+  if (looksSecret(text)) return { ok: false, reason: MEMORY_SECRET_REFUSAL };
   const category = sensitiveCategory(text);
   if (!category) return { ok: true, category: null };
   if (settings.memory(userId).allowSensitive[category] || explicit) return { ok: true, category };

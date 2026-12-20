@@ -121,6 +121,7 @@ export interface ToolOutput {
   /** Optional bounded, untrusted connector data. Not an authorization or persisted workflow result. */
   structured?: import("../connector-structured-result.js").ConnectorStructuredResult;
   /** Internal routing metadata, never included in the model's tool result content. */
+  projectNoteId?: string;
   askReceipt?: import("./ask-receipts.js").AskReceiptScope;
   /** One short line shown next to the step in the chat. */
   summary?: string;

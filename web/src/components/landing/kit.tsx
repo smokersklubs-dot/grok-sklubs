@@ -8,7 +8,7 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, u
 import { BRAND } from "../../brand";
 import { useT, type Key, type Vars } from "../../i18n";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { companionLoopSrc, companionSrc, markCompanionLoopMissing, type CompanionMood } from "../character/companion";
+import { CompanionImg, companionLoop, type CompanionMood } from "../character/companion";
 
 /** `t` with the product name filled in (`{brand}`), so renaming the product is a change to brand.ts only. */
 export function useLt(): (key: Key, vars?: Vars) => string {
@@ -103,15 +103,7 @@ export function DemoTag({ label }: { label: string }) {
  * `size` CSS pixels (the 256 px file on large or sharp screens).
  */
 export function Companion({ id, mood = "idle", size, className, alt = "", lazy = false }: { id: string; mood?: CompanionMood; size: number; className?: string; alt?: string; lazy?: boolean }) {
-  const reduced = useReducedMotion();
-  // A loop this server cannot serve (404) falls back to the still picture, once for the whole page.
-  const [still, setStill] = useState(false);
-  const src = (px: 96 | 256) => (reduced || still ? companionSrc(id, px) : companionLoopSrc(id, mood, px));
-  const onError = () => { if (!still && !reduced) { markCompanionLoopMissing(id); setStill(true); } };
-  return (
-    <img className={className} src={src(256)} srcSet={`${src(96)} 96w, ${src(256)} 256w`} sizes={`${Math.round(size)}px`} onError={onError}
-      width={Math.round(size)} height={Math.round(size)} alt={alt} draggable={false} decoding="async" loading={lazy ? "lazy" : undefined} />
-  );
+  return <CompanionImg id={id} size={size} mood={companionLoop(id, mood) ?? "idle"} className={className} alt={alt} lazy={lazy} />;
 }
 
 export const VIDEO_BASE = "/landing/video";

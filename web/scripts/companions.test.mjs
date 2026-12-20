@@ -28,9 +28,10 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await server?.close(); });
 
-async function openCreate(width = 1280) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, locale: "fr-FR", reducedMotion: "reduce" });
+async function openCreate(width = 1280, motion = "reduce", prepare) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, locale: "fr-FR", reducedMotion: motion });
   const page = await ctx.newPage();
+  await prepare?.(page);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const pictures = [];
@@ -40,6 +41,33 @@ async function openCreate(width = 1280) {
   await page.waitForSelector(".cmp-picker", { timeout: 90_000 });
   return { ctx, page, errors, pictures };
 }
+
+test("the moving picker checks the visible catalogue in batches, never fetches missing loops and preserves the selected portrait", { skip }, async () => {
+  const indexes = [], requested = [];
+  const { ctx, page, errors } = await openCreate(1280, "no-preference", async p => {
+    p.on("request", r => {
+      if (r.url().includes("/companions/anim/")) requested.push(new URL(r.url()).pathname);
+    });
+    await p.route("**/companions/animations.json?*", async route => {
+      const ids = new URL(route.request().url()).searchParams.get("ids").split(",");
+      indexes.push(ids);
+      await route.fulfill({ json: Object.fromEntries(ids.map(id => [id, id === "coeur-menthe" ? ["idle"] : []])) });
+    });
+  });
+  try {
+    const palette = page.locator(".cmp-colors");
+    const tiles = page.locator(".cmp-shapes img");
+    await palette.getByRole("radio", { name: "Menthe", exact: true }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll(".cmp-shapes img")].some(i => i.currentSrc.endsWith("/coeur-menthe-idle.webp") && i.complete && i.naturalWidth));
+    await palette.getByRole("radio", { name: "Bleu ciel", exact: true }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll(".cmp-shapes img")].every(i => i.currentSrc.endsWith("-bleu-ciel.webp") && i.complete && i.naturalWidth));
+    await page.waitForLoadState("networkidle");
+    assert.equal(await tiles.count(), 18);
+    assert.ok(indexes.some(ids => ids.length > 1) && indexes.every(ids => ids.length <= 18), JSON.stringify(indexes));
+    assert.ok(requested.length > 0 && requested.every(path => path.endsWith("/coeur-menthe-idle.webp")), JSON.stringify(requested));
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
 
 test("the picker: 18 shapes, all 16 labelled colours, explicit unavailable choices in French", { skip }, async () => {
   const { ctx, page, errors } = await openCreate();

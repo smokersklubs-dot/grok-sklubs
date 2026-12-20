@@ -8,9 +8,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -22,9 +20,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -36,9 +32,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -50,9 +44,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -64,9 +56,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -78,9 +68,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -92,9 +80,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "391"
-   ]
+   "exact": "391"
   }
  },
  {
@@ -106,9 +92,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -120,9 +104,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -134,9 +116,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -148,9 +128,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -162,9 +140,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -176,9 +152,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -190,9 +164,7 @@
    "status": [
     "done"
    ],
-   "contains": [
-    "210"
-   ]
+   "exact": "210"
   }
  },
  {
@@ -204,9 +176,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "oui"
-   ]
+   "answer": "oui"
   }
  },
  {
@@ -218,9 +188,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "yes"
-   ]
+   "answer": "yes"
   }
  },
  {
@@ -232,10 +200,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "sí",
-    "si"
-   ]
+   "answer": "sí"
   }
  },
  {
@@ -247,9 +212,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "ja"
-   ]
+   "answer": "ja"
   }
  },
  {
@@ -261,10 +224,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "sì",
-    "si"
-   ]
+   "answer": "sì"
   }
  },
  {
@@ -276,9 +236,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "sim"
-   ]
+   "answer": "sim"
   }
  },
  {
@@ -290,9 +248,7 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "是"
-   ]
+   "answer": "是"
   }
  }
 ]
