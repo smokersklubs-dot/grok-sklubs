@@ -48,32 +48,15 @@ export const reportLanguageFor = (kind: string, bot: Pick<BotRecord, "id" | "gen
   (kind === "routine" ? routineLanguage(bot, accountLocale) : undefined);
 
 /** Phrases of a report that says nothing changed (fr, en, de, es, it, pt, zh). */
-const NO_CHANGE = /(aucun changement|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien à signaler|rien a signaler|inchangée?s?(?!\p{L})|rien d'autres? à faire|no changes?(?!\p{L})|nothing new|nothing to report|nothing (?:else )?to do|unchanged|no news|keine (?:änderung|veränderung|neuigkeiten)|nichts neues|unverändert|sin cambios|ningún cambio|nada nuevo|nada que (?:informar|reportar)|nessun cambiamento|nessuna modifica|niente di nuovo|nulla di nuovo|invariat[oaie]|nulla da segnalare|sem (?:alterações|mudanças|novidades)|nenhuma (?:alteração|mudança)|nada de novo|nada a relatar|没有变化|无变化|暂无变化|没有新|无新)/u;
-/** Words that mean the report carries something after all: an exception, a problem, a question. */
-const SOMETHING = /(\?|？|(?<!\p{L})(?:sauf|cependant|toutefois|attention|urgent|erreur|échec|bloqué|except|however|warning|error|failed|blocked|außer|jedoch|fehler|excepto|sin embargo|tranne|tuttavia|errore|exceto|porém|erro)(?!\p{L})|除了|错误|失败)/iu;
-const QUIET_REPORT_MAX = 700;
-/** The check itself could not be made (tool absent, state not verifiable now) — the run's own limit, every run alike. */
-const UNVERIFIABLE = /(je ne peux pas (?:vérifier|confirmer|exécuter)|impossible de (?:vérifier|confirmer)|n['’]a pas pu être vérifi\w*|état réel (?:actuel )?(?:inconnu|non vérifi\w*)|introuvable|n['’]existe pas dans (?:mes|nos) outils|ne soit pas (?:une commande|disponible)|pas une commande disponible|outils?[^.]{0,60}(?:absents?|indisponibles?|inexistants?)|there is no tool called|no tool called|tool (?:not available|unavailable|missing|absent)|cannot (?:verify|check|confirm)|can(?:not|'t) (?:verify|check)|unable to (?:verify|check|confirm)|not confirmed|non confirmé|无法确认|工具不可用|工具不存在|herramienta no disponible|strumento non disponibile|werkzeug nicht verfügbar)/iu;
-/** Only the last recorded state is being restated — nothing new was observed. */
-const RECORDED_STATE = /((?:dernier|dernière|last)\b[^.]{0,40}(?:état|enregistr\w*|entrée|note|state|known|recorded)|état (?:connu|enregistré)|statut enregistré|a été enregistré|recorded state|last known)/iu;
-/** A state change announced as new: that is news, even in a report that also says something could not be checked. */
-const NEW_EVENT = /(vient de (?:passer|se connecter|se déconnecter)|has just (?:gone|come|connected|disconnected)|est (?:maintenant|désormais) (?:en ligne|hors ligne)|now (?:online|offline))/iu;
-/** A « Not confirmed: … » trailer line: dropped before judging what the report actually says. */
-const NOT_CONFIRMED_LINE = /^[ \t]*(?:not confirmed|non confirmé[e]?)\s*:.*$/gimu;
-
-/** A reply that only says there is nothing new, or a short report that nothing changed: treated like stay_quiet. */
+const QUIET_SENTENCE = /^(?:(?:aucun changement(?: sur les autres commandes| d'état(?: depuis la dernière vérification)?)?|pas de changement|aucune modification|rien de neuf|rien de nouveau|rien [àa] signaler|état inchangé)(?: pour l'instant| aujourd'hui)?|(?:nothing new|nothing to report|no news|no changes?)(?: today| for now| since the last check)?|unverändert|keine änderung(?: seit der letzten prüfung)?|sin cambios(?: desde la última comprobación)?|nessun cambiamento(?: dall'ultimo controllo)?|sem (?:alterações|mudanças)(?: desde a última verificação)?|其他订单没有变化|(?:自上次检查以来)?没有变化|无变化)$/u;
+const QUIET_TAIL = /^(?:rien d'autres? à faire(?: pour l'instant)?|nothing else to do|没有其他事项)$/u;
+const normalizeQuietText = (s: string) => s.trim().toLowerCase().replace(/’/gu, "'").replace(/\s+/gu, " ").replace(/[.!…。！]+$/u, "");
 export function saysNothingNew(text: string): boolean {
-  // Leaked reasoning (think/channel blocks) is not the reply: judge only what the client was meant to read.
   const cleaned = stripLeakedReasoning(text);
-  let t = cleaned.trim().toLowerCase().replace(/[.!…\s]+$/u, "").replace(/\s+/g, " ");
-  if (!t) return text.trim().length > 0;
-  t = t.replace(NOT_CONFIRMED_LINE, " ").replace(/\s+/g, " ").trim();
-  if (!t) return true;
-  if (t.length <= 40 && /^(rien de neuf|rien de nouveau|rien à signaler|rien a signaler|nothing new|nothing to report|no news)( pour l'instant| aujourd'hui| today| for now)?$/.test(t)) return true;
-  if (t.length <= QUIET_REPORT_MAX && NO_CHANGE.test(t) && !SOMETHING.test(t)) return true;
-  // « I cannot verify it, the last recorded state stands » every 15 minutes: the same non-news as « nothing changed ».
-  // A question, or a state change announced as new, is never quiet (the thread and the run log keep the full words).
-  return t.length <= 2500 && UNVERIFIABLE.test(t) && (RECORDED_STATE.test(t) || NO_CHANGE.test(t)) && !NEW_EVENT.test(t) && !/[?？]/.test(t);
+  if (!cleaned) return Boolean(text.trim());
+  if (QUIET_SENTENCE.test(normalizeQuietText(cleaned))) return true;
+  const parts = cleaned.split(/[.。\n]/u).map(normalizeQuietText).filter(Boolean);
+  return parts.length === 2 && QUIET_SENTENCE.test(parts[0]) && QUIET_TAIL.test(parts[1]);
 }
 
 /** Reasons given by routine_fail, per running lane ("bot" or "bot~thread"). */

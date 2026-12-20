@@ -57,3 +57,17 @@ test("next best time is the next such slot, never in the past", () => {
   assert.equal(d.getHours(), 17);
   assert.equal(nextBestTime([], NOW), null);
 });
+
+test("cross-posts count as distinct posts, not channels", () => {
+  const multiple = post(at(1,17), {likes:100}); const copy=multiple.deliveries[0];
+  multiple.deliveries.push({...copy}, {...copy}, {...copy});
+  const two=[multiple,post(at(2,17),{likes:1})];
+  assert.deepEqual(bestSlots(two,NOW),{slots:[],measured:2,enough:false});
+  const five=[...two,post(at(3,17),{likes:2}),post(at(4,17),{likes:3}),post(at(5,17),{likes:4})];
+  const r=bestSlots(five,NOW);
+  assert.equal(r.measured,5);
+  assert.equal(r.slots[0].count,1);
+  assert.deepEqual(r,bestSlots([post(at(1,17),{likes:100}),...five.slice(1)],NOW));
+  multiple.deliveries.push({...copy,publishedAt:at(1,18)});
+  assert.equal(bestSlots(five,NOW).measured,5);
+});

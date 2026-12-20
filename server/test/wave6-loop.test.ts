@@ -202,19 +202,22 @@ test("L54: « rien de neuf » posts nothing; « dans la discussion » keeps the 
   assert.equal(saysNothingNew("Rien de neuf."), true);
   assert.equal(saysNothingNew("Nothing new today"), true);
   assert.equal(saysNothingNew("Rien de neuf sauf un mail de Camille"), false);
-  // A watch that reports "no change" every 15 minutes: quiet too, in the 7 languages.
-  assert.equal(saysNothingNew("Routine « surveillance-sklubs » en cours — vérification toutes les 15 minutes.\n\nÉtat actuel (dernière note à 11:05 UTC) : ordinateur « sklubs » en ligne mais verrouillé par l'utilisateur.\n\nAucun changement d'état depuis la dernière vérification. La routine continuera de surveiller toutes les 15 minutes et notera toute modification (passage en ligne, déconnexion, etc.). N'essayera pas de prise de contrôle tant que l'ordinateur ne sera pas disponible.\n\nRien d'autres à faire pour l'instant."), true);
+  // Only fully recognized quiet phrases are muted; a verbose report is visible unless the run explicitly stays quiet.
+  assert.equal(saysNothingNew("Routine « surveillance-sklubs » en cours — vérification toutes les 15 minutes.\n\nÉtat actuel (dernière note à 11:05 UTC) : ordinateur « sklubs » en ligne mais verrouillé par l'utilisateur.\n\nAucun changement d'état depuis la dernière vérification. La routine continuera de surveiller toutes les 15 minutes et notera toute modification (passage en ligne, déconnexion, etc.). N'essayera pas de prise de contrôle tant que l'ordinateur ne sera pas disponible.\n\nRien d'autres à faire pour l'instant."), false);
   for (const s of ["No change since the last check.", "Keine Änderung seit der letzten Prüfung.", "Sin cambios desde la última comprobación.", "Nessun cambiamento dall'ultimo controllo.", "Sem alterações desde a última verificação.", "自上次检查以来没有变化。"]) assert.equal(saysNothingNew(s), true, s);
   assert.equal(saysNothingNew("Aucun changement d'état. Attention : le disque est plein à 95 %."), false, "an exception is posted");
   assert.equal(saysNothingNew("État inchangé."), true);
-  assert.equal(saysNothingNew("Aucun changement, la sauvegarde est bloquée depuis hier."), true, "known limit: only listed words count");
+  assert.equal(saysNothingNew("Aucun changement, la sauvegarde est bloquée depuis hier."), false, "an unlisted blockage is posted");
   assert.equal(saysNothingNew("Aucun changement. Échec de la connexion au NAS."), false, "a failure is posted");
   assert.equal(saysNothingNew("Aucun changement. Veux-tu que je prenne la main ?"), false, "a question is posted");
+  assert.equal(saysNothingNew("Aucun changement sur les autres commandes. Le transporteur demande le document avant lundi."), false);
+  assert.equal(saysNothingNew("其他订单没有变化。货代要求周一前补交清关文件。"), false);
+  assert.equal(saysNothingNew("Non confirmé : le transitaire a-t-il reçu la facture de douane ?"), false);
   assert.equal(saysNothingNew("L'ordinateur « sklubs » vient de passer en ligne : je peux prendre la main."), false, "a change is posted");
-  // A watch whose check cannot be made and which only restates the last recorded state: quiet, leaked reasoning aside.
-  assert.equal(saysNothingNew("Il semble que `my_computers` ne soit pas une commande disponible directement. Cependant, en consultant `~/files/relais-status.md`, l'ordinateur \"sklubs\" semble être en ligne au dernier enregistrement de la routine (2026-12-07 18:31:33). Comme la routine s'exécute toutes les 15 minutes, et que l'état le plus récent indique \"sklubs en ligne\", je n'enregistre pas de changement d'état. Je vais planifier la prochaine exécution pour le cycle suivant (dans 15 minutes)."), true, "cannot verify + last recorded state: quiet");
-  assert.equal(saysNothingNew("<|channel|>thought\nThe tool failed. I should report the log.<channel|>Je ne peux pas vérifier l'état de connexion de « sklubs » en temps réel car la fonction `my_computers` n'existe pas dans mes outils. En consultant le fichier `~/files/relais-status.md`, la dernière entrée indique que « sklubs » est en ligne."), true, "leaked thought is not the reply");
-  assert.equal(saysNothingNew("J'ai exécuté les étapes en simulant l'état (car `my_computers` est introuvable). Le statut a été enregistré deux fois dans `~/files/relais-status.md` car je ne peux pas confirmer l'état réel.\n\nNot confirmed: L'état réel de connexion ne peut pas être vérifié."), true, "simulated state: quiet");
+  // Failure to verify is visible unless the run explicitly stays quiet.
+  assert.equal(saysNothingNew("Il semble que `my_computers` ne soit pas une commande disponible directement. Cependant, en consultant `~/files/relais-status.md`, l'ordinateur \"sklubs\" semble être en ligne au dernier enregistrement de la routine (2026-12-07 18:31:33). Comme la routine s'exécute toutes les 15 minutes, et que l'état le plus récent indique \"sklubs en ligne\", je n'enregistre pas de changement d'état. Je vais planifier la prochaine exécution pour le cycle suivant (dans 15 minutes)."), false, "cannot verify + last recorded state: visible");
+  assert.equal(saysNothingNew("<|channel|>thought\\nThe tool failed. I should report the log.<channel|>Nothing to report."), true, "leaked thought is not the reply");
+  assert.equal(saysNothingNew("J'ai exécuté les étapes en simulant l'état (car `my_computers` est introuvable). Le statut a été enregistré deux fois dans `~/files/relais-status.md` car je ne peux pas confirmer l'état réel.\n\nNot confirmed: L'état réel de connexion ne peut pas être vérifié."), false, "simulated state: visible");
   assert.equal(saysNothingNew("Je ne peux pas vérifier l'état du NAS, mais l'ordinateur vient de passer hors ligne : vérifie-toi-même."), false, "a new event stays posted");
   const b = await fresh("Veilleur");
   const r = routines.create(b.id, { name: "Veille", prompt: "RIEN à faire", trigger: "cron", schedule: "0 8 * * *", timezone: "UTC" });
