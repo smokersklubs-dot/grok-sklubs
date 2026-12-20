@@ -1,4 +1,4 @@
-import { createDictationTranscript, type DictationSegment } from "../../../server/src/clientshared/dictationTranscript.ts";
+import { createDictationTranscript, type DictationSegment } from "../../../server/src/clientshared/dictationTranscript";
 
 type Job = Omit<DictationSegment,"text"|"sessionId">;
 type Options = {

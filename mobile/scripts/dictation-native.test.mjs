@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { startDictation, draftWithDictation } from "../src/voice/dictationNativeCore.ts";
+import { registerHooks } from "node:module";
+const resolver=registerHooks({resolve(specifier,context,next){
+  return next(specifier.endsWith("/clientshared/dictationTranscript") ? specifier+".ts" : specifier,context);
+}});
+const { startDictation, draftWithDictation } = await import("../src/voice/dictationNativeCore.ts");
+resolver.deregister();
 
 function harness(request) {
   const preview=[], final=[], errors=[], stops=[];
