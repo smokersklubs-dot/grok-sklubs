@@ -1,3 +1,4 @@
+import { recordMemoryProof } from "./memoryproof.js";
 /**
  * L85 — a receipt under the reply, made WITHOUT a model: what the bot's final words claim is compared with the tools that
  * actually ran in the turn. Two gaps are shown in one small line under the reply, only when there is one:
@@ -103,6 +104,7 @@ const ranIn = new WeakMap<object, { name: string; ok: boolean }[]>();
 export function noteToolForReceipt(turn: object, call: ToolUseBlock, out: ToolOutput): void {
   const list = ranIn.get(turn) ?? [];
   noteReminder(turn, call, out);
+  recordMemoryProof(turn, call, out);
   list.push({ name: call.name, ok: !out.isError && out.summary !== "cancelled" });
   ranIn.set(turn, list);
 }

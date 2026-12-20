@@ -46,3 +46,20 @@ Le comparateur exige des mesures complètes et refuse toute régression, tout é
 Avant tout déploiement, sauvegarder la base et tester sa réouverture sur une copie. Les tables ajoutées au chargement sont locales. Revenir à la version précédente du code uniquement après vérification des actions en attente, en conservant la copie et les réservations. Une ancienne version ne connaît ni ces réservations ni les nouvelles limites de périmètre. Ne pas rejouer une action incertaine. Pour le retour arrière courant, utiliser la restauration d’identité, la désactivation de règle et la sélection de V1 dans le profil.
 
 Aucun scénario simulé ne prouve à lui seul un envoi réel, un appel téléphonique, un déploiement ou une recette commerciale. Les résultats d’exécution sont consignés dans la demande d’intégration.
+
+## Fiabilité des réponses et des actions
+
+Le candidat `codex/compagnons-preuves` prolonge la fusion #360. Les décisions restent dans la boucle native. Les preuves de lecture et de relecture sont éphémères et limitées au tour en cours. Les contrôles ne copient aucune information dans une mémoire commune.
+
+| Situation | Comportement contrôlé | Limite |
+| --- | --- | --- |
+| Note littérale demandée par le propriétaire | Le serveur propose le texte exact à l’outil de mémoire. Les permissions ordinaires et les oppositions restent applicables. Une clé d’application doit toujours permettre l’écriture et la mémoire à la reprise. | Ordres simples et explicites. Une demande ambiguë suit le parcours habituel. |
+| Confirmation de sauvegarde | Relire une note active du bon compte et du bon compagnon, avec la bonne génération et la bonne date. Pour le projet, retrouver l’identifiant créé et vérifier l’appartenance. | Une note différente, périmée ou retirée ne prouve rien. En cas de doute, consulter Mémoire avant de réessayer. |
+| Lecture d’un devis | Séparer la consultation et l’enregistrement. Pour les références et les chiffres reconnus, comparer quantité, prix et devise au passage lu. | Texte exploitable et formulations prises en charge. La lecture d’un tableau complexe ou d’une capture demande une vérification complémentaire. |
+| Seconde lecture | Attendre la réponse du compagnon sollicité, vérifier sa propre lecture et rattacher son verdict à la référence demandée. Une vérification ne donne aucune autorisation de paiement, d’envoi ou d’achat. | Le contrôle des affirmations en langage naturel couvre surtout le français et l’anglais. Une reprise sans preuve impose une nouvelle lecture. |
+| Format imposé | Vérifier le nombre, l’ordre et les doublons des étapes ou des jours demandés. Un modèle Qwen privé sans modèle de secours dispose d’une seule correction textuelle dans les limites du tour. | Sept langues et formulations explicites. Le contrôle de forme ne juge pas la pertinence métier. |
+| Portraits | Consulter la disponibilité par taille et conserver le portrait choisi quand une boucle est absente. | Le serveur et le Web doivent être mis à jour ensemble. Une image fixe ne reconstitue pas l’animation originale. |
+
+La [recette locale du devis](LOCAL-QUALIFICATION.md) utilise des données fictives, deux contextes de navigateur et une lecture SQLite indépendante. Pour rejouer la mémoire à travers l’API du produit, utiliser deux compagnons de test distincts et [le scénario de rappel](../../server/eval/README.md). Vérifier que la demande du sous-fil attend son propriétaire, que la note n’existe qu’une fois et que le second compagnon ne la reçoit jamais. Une simple réponse « OK » est insuffisante.
+
+Pour le retour arrière, attendre la fin des actions autorisées, relever les demandes en attente et revenir ensemble aux versions précédentes du serveur et du Web. Aucune migration supplémentaire. Une demande ancienne dont la clé d’origine ne peut plus être vérifiée doit être reformulée. Ne jamais rejouer une écriture dont le résultat est incertain.

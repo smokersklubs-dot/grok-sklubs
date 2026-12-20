@@ -60,7 +60,7 @@ export class NetworkEngine {
   constructor(
     private stage: HTMLElement,
     private svg: SVGSVGElement,
-    private o: { bots: NetBot[]; models: NetModel[]; texts: () => NetTexts; onFeed: (f: NetFeed) => void; picture: (id: string, mood: string, size: number) => { src: string; srcset: string }; still: boolean },
+    private o: { bots: NetBot[]; models: NetModel[]; texts: () => NetTexts; onFeed: (f: NetFeed) => void; picture: (img: HTMLImageElement, id: string, mood: string) => string; still: boolean },
   ) {
     svg.append(this.linkLayer, this.packetLayer);
   }
@@ -109,10 +109,10 @@ export class NetworkEngine {
         halo.style.background = color;
         el.style.setProperty("--fur", furHex(bot.id));
         const img = document.createElement("img");
-        const pic = this.o.picture(bot.id, "idle", s);
-        img.src = pic.src; img.srcset = pic.srcset; img.sizes = `${Math.round(s)}px`; img.alt = ""; img.decoding = "async"; img.draggable = false;
+        img.sizes = `${Math.round(s)}px`; img.alt = ""; img.decoding = "async"; img.draggable = false;
+        const icon = this.o.picture(img, bot.id, "idle");
         el.append(halo, img, bub, tag);
-        node = { i, kind: "bot", el, img, bub, x: p.x, y: p.y, cx: p.x, cy: p.y, s, ph: 0, f: 0, busy: 0, tm: 0, bt: 0, name: bot.name, color: furHex(bot.id), icon: pic.src, bot };
+        node = { i, kind: "bot", el, img, bub, x: p.x, y: p.y, cx: p.x, cy: p.y, s, ph: 0, f: 0, busy: 0, tm: 0, bt: 0, name: bot.name, color: furHex(bot.id), icon, bot };
       }
       node.ph = ((i * 2.399) % 6.28); node.f = 0.5 + ((i * 0.37) % 0.5);
       el.style.transform = `translate(${p.x - s / 2}px,${p.y - s / 2}px)`;
@@ -202,10 +202,9 @@ export class NetworkEngine {
 
   private mood(n: Node, m: string, ms?: number): void {
     if (!n.img || !n.bot || this.o.still) return;
-    const pic = this.o.picture(n.bot.id, m, n.s);
-    n.img.src = pic.src; n.img.srcset = pic.srcset;
+    this.o.picture(n.img, n.bot.id, m);
     window.clearTimeout(n.tm);
-    if (ms) n.tm = window.setTimeout(() => { if (!n.img || !n.bot) return; const p = this.o.picture(n.bot.id, "idle", n.s); n.img.src = p.src; n.img.srcset = p.srcset; }, ms);
+    if (ms) n.tm = window.setTimeout(() => { if (n.img && n.bot) this.o.picture(n.img, n.bot.id, "idle"); }, ms);
   }
 
   private say(n: Node, text: string, ms = 1900, gold = false): void {

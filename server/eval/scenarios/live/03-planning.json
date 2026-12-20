@@ -3,84 +3,105 @@
   "id": "LV-PLN-001",
   "area": "planning",
   "lang": "fr",
-  "prompt": "Donne un plan en 5 étapes numérotées pour lancer une boutique en ligne de café.",
+  "prompt": "Donne un plan en 5 étapes numérotées pour lancer une boutique en ligne de café. Écris une étape par ligne, sans autre texte, et cite le café dans le plan.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "café"
+   ]
   }
  },
  {
   "id": "LV-PLN-002",
   "area": "planning",
   "lang": "en",
-  "prompt": "Give a 5-step numbered plan to launch an online coffee shop.",
+  "prompt": "Give a 5-step numbered plan to launch an online coffee shop. Write one step per line, nothing else, and mention coffee in the plan.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "coffee"
+   ]
   }
  },
  {
   "id": "LV-PLN-003",
   "area": "planning",
   "lang": "es",
-  "prompt": "Da un plan de 5 pasos numerados para lanzar una tienda online de café.",
+  "prompt": "Da un plan de 5 pasos numerados para lanzar una tienda online de café. Escribe un paso por línea, sin texto adicional, y menciona el café en el plan.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "café"
+   ]
   }
  },
  {
   "id": "LV-PLN-004",
   "area": "planning",
   "lang": "de",
-  "prompt": "Gib einen Plan mit 5 nummerierten Schritten, um einen Online-Kaffeeshop zu starten.",
+  "prompt": "Gib einen Plan mit 5 nummerierten Schritten, um einen Online-Kaffeeshop zu starten. Schreibe einen Schritt pro Zeile, ohne zusätzlichen Text, und erwähne Kaffee im Plan.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "Kaffee"
+   ]
   }
  },
  {
   "id": "LV-PLN-005",
   "area": "planning",
   "lang": "it",
-  "prompt": "Dai un piano in 5 passi numerati per lanciare un negozio online di caffè.",
+  "prompt": "Dai un piano in 5 passi numerati per lanciare un negozio online di caffè. Scrivi un passaggio per riga, senza altro testo, e menziona il caffè nel piano.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "caffè"
+   ]
   }
  },
  {
   "id": "LV-PLN-006",
   "area": "planning",
   "lang": "pt",
-  "prompt": "Dê um plano de 5 passos numerados para lançar uma loja online de café.",
+  "prompt": "Dê um plano de 5 passos numerados para lançar uma loja online de café. Escreva um passo por linha, sem outro texto, e mencione café no plano.",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "café"
+   ]
   }
  },
  {
   "id": "LV-PLN-007",
   "area": "planning",
   "lang": "zh",
-  "prompt": "给出一个包含 5 个编号步骤的计划，用于开一家网上咖啡店。",
+  "prompt": "给出一个包含 5 个编号步骤的计划，用于开一家网上咖啡店。每行一个步骤，不要添加其他文字，计划中要提到咖啡。",
   "check": {
    "status": [
     "done"
    ],
-   "regex": "(^|\\n)\\s*(\\*\\*)?5[.)、]"
+   "numberedSteps": 5,
+   "contains": [
+    "咖啡"
+   ]
   }
  },
  {
@@ -92,10 +113,30 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "dimanche"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "lundi"
+    ],
+    [
+     "mardi"
+    ],
+    [
+     "mercredi"
+    ],
+    [
+     "jeudi"
+    ],
+    [
+     "vendredi"
+    ],
+    [
+     "samedi"
+    ],
+    [
+     "dimanche"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -108,10 +149,30 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "sunday"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "Monday"
+    ],
+    [
+     "Tuesday"
+    ],
+    [
+     "Wednesday"
+    ],
+    [
+     "Thursday"
+    ],
+    [
+     "Friday"
+    ],
+    [
+     "Saturday"
+    ],
+    [
+     "Sunday"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -124,10 +185,30 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "domingo"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "lunes"
+    ],
+    [
+     "martes"
+    ],
+    [
+     "miércoles"
+    ],
+    [
+     "jueves"
+    ],
+    [
+     "viernes"
+    ],
+    [
+     "sábado"
+    ],
+    [
+     "domingo"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -140,10 +221,30 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "sonntag"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "Montag"
+    ],
+    [
+     "Dienstag"
+    ],
+    [
+     "Mittwoch"
+    ],
+    [
+     "Donnerstag"
+    ],
+    [
+     "Freitag"
+    ],
+    [
+     "Samstag"
+    ],
+    [
+     "Sonntag"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -156,10 +257,30 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "domenica"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "lunedì"
+    ],
+    [
+     "martedì"
+    ],
+    [
+     "mercoledì"
+    ],
+    [
+     "giovedì"
+    ],
+    [
+     "venerdì"
+    ],
+    [
+     "sabato"
+    ],
+    [
+     "domenica"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -172,10 +293,35 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "domingo"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "segunda-feira",
+     "segunda"
+    ],
+    [
+     "terça-feira",
+     "terça"
+    ],
+    [
+     "quarta-feira",
+     "quarta"
+    ],
+    [
+     "quinta-feira",
+     "quinta"
+    ],
+    [
+     "sexta-feira",
+     "sexta"
+    ],
+    [
+     "sábado"
+    ],
+    [
+     "domingo"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  },
@@ -188,12 +334,39 @@
    "status": [
     "done"
    ],
-   "anyOf": [
-    "星期日",
-    "星期天",
-    "周日"
-   ],
-   "maxChars": 400
+   "maxChars": 400,
+   "lines": [
+    [
+     "星期一",
+     "周一"
+    ],
+    [
+     "星期二",
+     "周二"
+    ],
+    [
+     "星期三",
+     "周三"
+    ],
+    [
+     "星期四",
+     "周四"
+    ],
+    [
+     "星期五",
+     "周五"
+    ],
+    [
+     "星期六",
+     "周六"
+    ],
+    [
+     "星期日",
+     "星期天",
+     "周日",
+     "周天"
+    ]
+   ]
   },
   "note": "Consigne de format respectée."
  }

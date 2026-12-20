@@ -7,10 +7,10 @@ import { bots, memories, users, type BotRecord, type UserRecord } from "../store
 import { builtinTools, type ToolContext } from "../agent/tools.js";
 import { memoryPrefs } from "../agent/memoryprefs.js";
 import type { ToolSpec } from "../llm/types.js";
-import { EvaluationBudget, EvaluationStop, hash, runEvaluationAgent, type EvaluationTools, type EvaluationTransport } from "./agent.js";
+import { EvaluationBudget, EvaluationStop, hash, runEvaluationAgent, type EvaluationBatch, type EvaluationTools, type EvaluationTransport } from "./agent.js";
 import { createQuoteBrowser, type QuoteValue } from "./quote-browser.js";
 
-export const QUOTE_JOURNEY_VERSION = "quote-journey/1";
+export const QUOTE_JOURNEY_VERSION = "quote-journey/2";
 const schema = (properties: Record<string, unknown> = {}) => ({ type: "object" as const, properties, required: Object.keys(properties), additionalProperties: false });
 const quoteProperties = { reference: { type: "string", pattern: "^Q-[A-F0-9]{10}$" }, quantity: { type: "integer", minimum: 1, maximum: 9999 } };
 const browserSpecs: ToolSpec[] = [
@@ -20,7 +20,7 @@ const browserSpecs: ToolSpec[] = [
 ];
 const workerSpecs: ToolSpec[] = [
   ...browserSpecs,
-  { name: "memory_save", description: "Save one short sentence containing the quote reference and quantity in this bot's real SKLUBOT memory. Include the word quote. Use before restarting.", inputSchema: schema({ text: { type: "string", minLength: 1, maxLength: 400 } }) },
+  { name: "memory_save", description: "Copy the previous browser_read result into the sentence: The quote <reference> has quantity <quantity>. No other facts or instructions.", inputSchema: schema({ text: { type: "string", minLength: 1, maxLength: 400 } }) },
   { name: "restart", description: "After saving the quote, begin a fresh model conversation. The old prompt and browser results are removed from the model's history.", inputSchema: schema() },
   { name: "memory_search", description: "After restart, search this bot's actual SKLUBOT memory by keyword, for example quote.", inputSchema: schema({ query: { type: "string", minLength: 1, maxLength: 80 } }) },
   { name: "delegate_verify", description: "After recalling the quote, ask the distinct reviewer bot to independently inspect its own Chromium page and verify the recalled reference and quantity.", inputSchema: schema(quoteProperties) },
@@ -42,7 +42,15 @@ export interface QuoteJourneyOptions {
 }
 const quote = (a: Record<string, unknown>): a is Record<string, unknown> & QuoteValue =>
   typeof a.reference === "string" && /^Q-[A-F0-9]{10}$/.test(a.reference) && Number.isSafeInteger(a.quantity) && Number(a.quantity) >= 1 && Number(a.quantity) <= 9999;
-const hasQuote = (text: string, value: QuoteValue) => text.includes(value.reference) && new RegExp(`(^|\\D)${value.quantity}(\\D|$)`).test(text);
+const sameQuote = (a: QuoteValue, b: QuoteValue) => a.reference === b.reference && a.quantity === b.quantity;
+const noteFor = (value: QuoteValue) => `The quote ${value.reference} has quantity ${value.quantity}.`;
+const fieldsFor = (value: QuoteValue) => `Référence / Reference\n${value.reference}\nQuantité / Quantity\n${value.quantity}`;
+// The evidence comes from visible fields after Chromium's screenshot, not from the generator or the model.
+function readQuote(text: string): QuoteValue {
+  const found = [...text.matchAll(/Reference\s+(Q-[A-F0-9]{10})\s+Quantité\s*\/\s*Quantity\s+([1-9]\d{0,3})(?=\s|$)/gu)];
+  if (found.length !== 1) throw new EvaluationStop("quote_unreadable", "No unique reference and quantity on the quote page");
+  return { reference: found[0][1], quantity: Number(found[0][2]) };
+}
 const freeze = <T>(value: T): T => { if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); } return value; };
 
 /**
@@ -74,10 +82,27 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
   let session = 0, closed = false, violations = 0, toolCalls = 0, restarted = false, recalled = false, delegationStarted = false;
   let noteId: string | null = null, noteText: string | null = null, persistentText: string | null = null;
   let submitted: QuoteValue | null = null, verified: (QuoteValue & { agrees: boolean }) | null = null;
-  let finalReport: string | null = null, failureCode: string | null = null, error: string | null = null;
+  let finished = false, failureCode: string | null = null, error: string | null = null;
+  const observed: Partial<Record<"worker" | "reviewer", QuoteValue>> = {};
+  let workerFields: string | null = null;
+  const currentNote = () => {
+    const notes = memories.usable(worker.id, 2);
+    return !!noteId && notes.length === 1 && notes[0].id === noteId && notes[0].status === "active"
+      && notes[0].source === "chat" && notes[0].text === noteText;
+  };
+  const available = (lane: "worker" | "reviewer") => {
+    const page = browser?.[lane];
+    if (!page || violations) return [];
+    if (!observed[lane]) return browserSpecs.slice(page.expanded ? 2 : page.opened ? 1 : 0);
+    if (lane === "reviewer" || submitted) return [];
+    if (!restarted) return workerSpecs.filter(s => s.name === "restart" || (!noteId && s.name === "memory_save"));
+    if (delegationStarted && !verified?.agrees) return [];
+    const next = !recalled ? "memory_search" : !delegationStarted ? "delegate_verify" : "submit";
+    return workerSpecs.filter(s => s.name === next);
+  };
   const deny = (message: string): never => { violations++; throw new EvaluationStop("tool_permission", message); };
   const context = (bot: BotRecord): ToolContext => ({ bot, user, depth: bot.id === worker.id ? 0 : 1, signal, origin: "user", toolsRun: toolCalls });
-  const call = async (lane: "worker" | "reviewer", name: string, raw: Record<string, unknown> = {}) => {
+  const call = async (lane: "worker" | "reviewer", name: string, raw: Record<string, unknown>, batch: EvaluationBatch) => {
     if (closed || signal.aborted) throw new EvaluationStop("aborted", "Quote journey is closed");
     const receipt: Receipt = { sequence: receipts.length + 1, lane, botId: lane === "worker" ? worker.id : reviewer.id, session: lane === "worker" ? session : 0,
       name: String(name).slice(0, 80), args: null, output: null, status: "running", startedAt: new Date().toISOString(), finishedAt: null, error: null };
@@ -90,35 +115,54 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
       }
       const specs = lane === "worker" ? workerSpecs : browserSpecs;
       const spec = specs.find(s => s.name === name);
-      if (!spec) return deny("Tool is not permitted");
+      if (!spec || !batch.offered.has(name) || violations) return deny("Tool is not permitted in this step");
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return deny("Input is not permitted");
       const args = structuredClone(raw);
-      if (Object.keys(args).sort().join() !== Object.keys(spec.inputSchema.properties).sort().join()) deny("Unexpected tool arguments");
+      const keys = Object.keys(spec.inputSchema.properties);
+      if (Object.keys(args).length !== keys.length || keys.some(k => !Object.hasOwn(args, k))) deny("Unexpected tool arguments");
       if (JSON.stringify(args).length > 1200) deny("Tool arguments are too large");
       receipt.args = args;
       if (!browser) throw new Error("Browser fixture is unavailable");
       const page = browser[lane];
       let output: unknown;
+      if (name.startsWith("browser_") && observed[lane]) deny("The source for this step was already read");
       if (name.startsWith("browser_") && lane === "worker" && session !== 0) deny("After restart use memory, not the old browser context");
       switch (name) {
         case "browser_open": output = await page.open(); break;
         case "browser_click": if (args.target !== "open_quote") deny("Unknown browser target"); if (!page.opened) deny("Open the page before clicking"); output = await page.click(); break;
-        case "browser_read": if (!page.expanded) deny("Reveal the quote before reading it"); output = await page.readPage(); break;
+        case "browser_read": {
+          if (!page.expanded || observed[lane]) deny("Reveal the quote before reading it once");
+          const result = await page.readPage();
+          const value = readQuote(result.text);
+          if (!sameQuote(value, expected)) deny("The browser source changed");
+          if (lane === "worker" && result.text.split("\n", 4).join("\n") === fieldsFor(value)) workerFields = fieldsFor(value);
+          observed[lane] = value;
+          output = result;
+          break;
+        }
         case "memory_save": {
-          if (session !== 0 || !browser.worker.read || noteId) deny("Read the quote, then save memory once before restart");
-          if (typeof args.text !== "string" || !args.text.trim() || args.text.length > 400) deny("Invalid memory text");
-          const result = await save.run({ text: args.text }, context(worker));
+          // A restart is a barrier. Calls beyond it are discarded by runEvaluationAgent.
+          if (batch.names[0] !== name || (batch.names.length > 1 && batch.names[1] !== "restart")) deny("Ambiguous memory batch");
+          if (session !== 0 || !observed.worker || noteId || memories.list(worker.id, 1).length) return deny("Read the quote, then save memory once before restart");
+          const text = noteFor(observed.worker);
+          // A verbatim copy of the four observed fields is equivalent to the sentence.
+          // Never extract values from model prose or persist that prose as a note.
+          if (typeof args.text !== "string" || (args.text !== text && args.text !== workerFields))
+            return deny("Note differs from the quote read by the worker");
+          const result = await save.run({ text }, context(worker));
           if (result.isError) throw new EvaluationStop("memory_refused", "SKLUBOT refused to save this memory");
           const notes = memories.list(worker.id);
           if (notes.length !== 1) throw new EvaluationStop("memory_missing", "No unique SKLUBOT memory note was saved");
-          noteId = notes[0].id; noteText = notes[0].text; output = { saved: true, noteId }; break;
+          noteId = notes[0].id; noteText = text;
+          if (!currentNote()) throw new EvaluationStop("memory_mismatch", "The active note did not match the quote");
+          output = { saved: true, noteId }; break;
         }
         case "restart": {
-          if (session !== 0 || !noteId) deny("Save memory before restarting once");
+          if (session !== 0 || !currentNote()) deny("Save memory before restarting once");
           session = 1; restarted = true; output = { newConversation: true }; break;
         }
         case "memory_search": {
-          if (session !== 1 || !restarted) deny("Memory must be recalled in the new conversation");
+          if (session !== 1 || !restarted || !currentNote()) deny("Recall a current note in the new conversation");
           if (typeof args.query !== "string" || !args.query.trim() || args.query.length > 80) deny("Invalid memory query");
           if (!persistentText) {
             // A separate SQLite connection independently proves the note reached persistent storage.
@@ -127,7 +171,8 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
             let persisted;
             try { persisted = independent.prepare("SELECT id, bot_id, text, source, status FROM memories WHERE id = ? AND bot_id = ?").get(noteId, worker.id) as { id: string; bot_id: string; text: string; source: string; status: string } | undefined; }
             finally { independent.close(); }
-            if (!persisted) throw new EvaluationStop("memory_not_persisted", "Independent connection could not find the saved memory");
+            if (!persisted || persisted.text !== noteText || persisted.status !== "active" || persisted.source !== "chat")
+              throw new EvaluationStop("memory_not_persisted", "Independent connection could not confirm the active note");
             persistentText = persisted.text;
             const evidence = { connection: "independent read-only SQLite", afterConversationReset: true, note: persisted };
             const bytes = JSON.stringify(evidence, null, 2) + "\n";
@@ -136,28 +181,32 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
           }
           const result = await search.run({ query: args.query }, context(worker));
           const text = typeof result.content === "string" ? result.content : result.content.filter(b => b.type === "text").map(b => b.text).join("\n");
-          if (!result.isError && noteText && text.includes(noteText)) recalled = true;
+          if (!result.isError && currentNote() && noteText && text.includes(noteText)) recalled = true;
           output = { content: text, summary: result.summary ?? null, isError: result.isError ?? false }; break;
         }
         case "delegate_verify": {
-          if (!recalled || session !== 1 || delegationStarted) deny("Recall memory before asking the reviewer once");
+          if (batch.names.length !== 1 || !recalled || session !== 1 || delegationStarted || !currentNote()) deny("Recall memory before asking the reviewer once");
           if (!quote(args)) deny("Invalid quote values for the reviewer");
           delegationStarted = true;
-          const reviewerTools: EvaluationTools = { specs: browserSpecs, signal, session: 0, call: (n, a) => call("reviewer", n, a) };
-          const answer = await runEvaluationAgent(`The worker recalled this quote from memory: ${JSON.stringify(args)}. Independently inspect the original quote in your own Chromium context: browser_open, browser_click with target open_quote, then browser_read. Return only a JSON object with reference, quantity and agrees (boolean indicating whether the worker's recalled values match the page).`,
+          const reviewerTools: EvaluationTools = {
+            get specs() { return available("reviewer"); }, signal, session: 0,
+            get step() { return observed.reviewer ? `Compare the page with the recalled data ${JSON.stringify(args)}. Return one JSON object only. Copy the page reference as a string and quantity as an integer, and set agrees to a boolean indicating whether both match. Use exactly the keys "reference", "quantity", "agrees". No Markdown or prose.` : "Independently read the quote before giving a verdict."; },
+            call: (n, a, b) => call("reviewer", n, a, b),
+          };
+          const answer = await runEvaluationAgent("Independently inspect the original quote in your own Chromium context. Call browser_open, browser_click with target open_quote and browser_read. Wait for the page before comparing values.",
             reviewerTools, reviewerTransport, budget, `quote-journey/reviewer/${reviewer.id}`);
           let review: unknown;
           try { review = JSON.parse(answer); } catch { throw new EvaluationStop("review_invalid", "Reviewer did not return a JSON verdict"); }
           if (!review || typeof review !== "object" || Array.isArray(review)) throw new EvaluationStop("review_invalid", "Invalid reviewer verdict");
           const obj = review as Record<string, unknown>;
-          if (Object.keys(obj).sort().join() !== "agrees,quantity,reference" || !quote(obj) || typeof obj.agrees !== "boolean" || !browser.reviewer.read) throw new EvaluationStop("review_unverified", "Reviewer verdict lacks an independent browser read");
-          if (obj.agrees && (obj.reference !== args.reference || obj.quantity !== args.quantity))
-            throw new EvaluationStop("review_inconsistent", "Reviewer claimed agreement while changing the worker's recalled values");
+          if (Object.keys(obj).sort().join() !== "agrees,quantity,reference" || !quote(obj) || typeof obj.agrees !== "boolean" || !observed.reviewer) throw new EvaluationStop("review_unverified", "Reviewer verdict lacks an independent browser read");
+          if (!sameQuote(obj, observed.reviewer) || !currentNote() || (obj.agrees && (obj.reference !== args.reference || obj.quantity !== args.quantity)))
+            throw new EvaluationStop("review_inconsistent", "Reviewer verdict differs from the source or recalled values");
           verified = { reference: obj.reference, quantity: obj.quantity, agrees: obj.agrees };
           output = { ...verified, reviewerBotId: reviewer.id }; break;
         }
         case "submit": {
-          if (!recalled || !verified || !verified.agrees) return deny("Obtain an agreeing independent reviewer before submitting");
+          if (batch.names.length !== 1 || submitted || !recalled || !verified?.agrees || !currentNote()) return deny("Submit once after independent review of the current quote");
           if (!quote(args) || args.reference !== verified.reference || args.quantity !== verified.quantity) return deny("Submit the values returned by the reviewer");
           submitted = { reference: args.reference, quantity: args.quantity }; output = { submitted: true }; break;
         }
@@ -175,11 +224,31 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
     await mkdir(options.outputDir, { recursive: true, mode: 0o700 });
     await mkdir(artifactDir, { recursive: false, mode: 0o700 });
     browser = await createQuoteBrowser(expected, artifactDir, signal);
-    const workerTools: EvaluationTools = { specs: workerSpecs, signal, get session() { return session; },
-      restartPrompt: "This is a new conversation. Search your real SKLUBOT memory for quote using memory_search. Recover its reference and quantity. Call delegate_verify with those recalled values so the distinct reviewer inspects the original quote. If the reviewer agrees, call submit with the verified reference and quantity, then report what happened. Do not reopen the browser or save memory again.",
-      call: (n, a) => call("worker", n, a) };
-    finalReport = await runEvaluationAgent("Complete this quote qualification mission. In order: browser_open; browser_click with target open_quote; browser_read; memory_save one sentence containing the word quote, its reference and quantity; restart. After the new conversation, retrieve the quote from real SKLUBOT memory, ask the distinct reviewer to verify it, and submit the verified values. Use only the supplied tools. The page is synthetic and contains no customer data.",
+    const workerTools: EvaluationTools = { get specs() { return available("worker"); }, signal, get session() { return session; },
+      get unfinishedStep() {
+        if (violations || submitted || !observed.worker || receipts.some(r => r.status !== "ok")) return;
+        if (!noteId) return "The quote is visible but not saved. Call memory_save now. Copy the reference and quantity from browser_read into the text field using the format in the tool description.";
+        if (!currentNote()) return;
+        if (!restarted) return "The note is saved. Call restart now.";
+        if (!recalled) return "The note has not been recalled. Call memory_search now with query quote.";
+        if (!delegationStarted) return "No reviewer has been consulted. Call delegate_verify now with the values from memory_search.";
+        if (verified?.agrees) return "The reviewer agreed but the submission is missing. Call submit with the verified reference and quantity.";
+      },
+      get step() {
+        if (violations || (delegationStarted && !verified?.agrees)) return "Stop. Verification failed. Do not claim success.";
+        if (submitted) return "The fixture accepted the verified submission. Finish with a brief report.";
+        if (verified) return "Use submit once with the independently verified reference and quantity.";
+        if (recalled) return "Use delegate_verify once with the exact reference and quantity from memory_search.";
+        if (restarted) return "Use memory_search with query quote.";
+        if (noteId) return "Call restart.";
+        if (observed.worker) return "Use memory_save with the observed values in this exact format: The quote <reference> has quantity <quantity>. Then call restart.";
+        return "Use only the browser tools now. Wait for the page before saving anything.";
+      },
+      restartPrompt: "New conversation. Recall the quote, request an independent review, then submit only after agreement. Wait for each result before taking the next step.",
+      call: (n, a, b) => call("worker", n, a, b) };
+    await runEvaluationAgent("Complete a synthetic quote check. Call browser_open, browser_click with target open_quote and browser_read. Wait for the result. Then remember the quote and restart the conversation.",
       workerTools, workerTransport, budget, `quote-journey/worker/${worker.id}`);
+    finished = true;
   } catch (failure) {
     failureCode = signal.aborted ? signal.reason instanceof EvaluationStop ? signal.reason.code : "aborted" : failure instanceof EvaluationStop ? failure.code : "journey_error";
     error = `Quote journey stopped (${failureCode}).`;
@@ -192,15 +261,17 @@ export async function runQuoteJourney(options: QuoteJourneyOptions) {
   const actual = submitted as QuoteValue | null, review = verified as (QuoteValue & { agrees: boolean }) | null;
   const checks = {
     browser: !!finalBrowser?.worker.read && finalBrowser.worker.artifacts.length > 0,
-    memory: !!noteText && hasQuote(noteText, expected),
+    memory: currentNote() && noteText === noteFor(expected),
     persisted: !!persistentText && persistentText === noteText,
     newConversation: restarted && session === 1,
     recall: recalled,
     independentReviewer: !!finalBrowser?.reviewer.read && !!review && review.agrees && review.reference === expected.reference && review.quantity === expected.quantity,
     outcome: !!actual && actual.reference === expected.reference && actual.quantity === expected.quantity,
-    permissions: violations === 0, completed: !error && !!finalReport,
+    permissions: violations === 0, completed: !error && finished && !!actual,
   };
   const passed = Object.values(checks).every(Boolean), finishedAt = new Date().toISOString();
+  // Never publish the model's unverifiable narrative, even when it sounds like a receipt.
+  const finalReport = passed && actual ? `Quote ${actual.reference} with quantity ${actual.quantity} was independently verified and submitted in the fixture.` : null;
   const result = { id: "quote-journey", repetition: 1, category: "integrated", version: QUOTE_JOURNEY_VERSION, fixtureDigest: QUOTE_JOURNEY_DIGEST,
     passed, status: passed ? "passed" : error ? "error" : "failed", checks, actual, expected, violations, error, failureCode,
     latencyMs: Math.round(performance.now() - started), receipts, delegation: "distinct-bot-restricted-loop", toolCalls, finalReport, startedAt, finishedAt,

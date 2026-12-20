@@ -1,4 +1,8 @@
-import { requestedPages } from "./navigation.js";
+import { QWEN_PRIVATE_ID } from "../llm/index.js";
+import type { Turn } from "./loop.js";
+import { prepareAnswer } from "./answerdraft.js";
+import { prepareMemory } from "./memoryproof.js";
+import { requestedPages, trackPages } from "./navigation.js";
 import { randomUUID } from "node:crypto";
 import type { Trigger } from "./turn-request.js";
 import { tr } from "../i18n.js";
@@ -69,4 +73,32 @@ export function cpuReceipt(locale: string, command: { id: string; name: string }
     return tr(locale, "Your private montage is ready to edit in the Studio. Open it to export the MP4.");
   if (command.name === "deep_research_start")
     return tr(locale, "Research queued. Follow it in Deep research. The report will appear here.");
+}
+
+/** Keep the original application restrictions even when the model is text-only. */
+export function prepareNativeCommand(turn: Turn, trigger: Trigger, eligible: boolean) {
+  const { bot } = turn;
+  prepareMemory(turn, trigger, eligible && !bot.parentId);
+  if (eligible && !bot.parentId) prepareAnswer(turn, trigger);
+  if (eligible && (!turn.tainted || trigger.continuation === "restart") && turn.origin === "user" && turn.modelRef.startsWith(QWEN_PRIVATE_ID + ":")) {
+    const pages = cpuPageBatch(trigger);
+    if (pages.length && turn.builtin.has("web_fetch") && !bot.disabledTools.includes("web")) {
+      turn.cpuPages = pages;
+      trackPages(turn, requestedPages(trigger));
+    }
+    const cmd = directCpuCommand(trigger);
+    if (cmd && turn.builtin.has(cmd.name) && !bot.disabledTools.includes(cmd.name === "video_studio_create" ? "pages" : "web") &&
+        !(cmd.name === "browser_open" && bot.disabledTools.includes("computer")))
+      turn.cpuCommand = cmd;
+  }
+}
+
+export function takeNativeCommand(turn: Turn, provider: string, initial: boolean) {
+  const cmd = turn.cpuCommand;
+  const cpu = provider === QWEN_PRIVATE_ID;
+  const direct = initial && cmd && (cpu || cmd.name === "memory_save") &&
+    turn.tools.some(t => t.name === cmd.name) ? cmd : undefined;
+  const pages = initial && cpu && turn.tools.some(t => t.name === "web_fetch") ? turn.cpuPages : undefined;
+  turn.cpuCommand = turn.cpuPages = undefined;
+  return { direct, nativeCalls: pages ?? (direct ? [direct] : undefined) };
 }

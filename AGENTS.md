@@ -81,3 +81,5 @@ Every real-life situation provided by the owner or a user is a reusable SKLUBOT 
 ## Compagnons et évolution · 20 décembre 2026
 
 Codex intègre la méthode d’agent de la PR #359 sur `codex/compagnons-evolution`. Voir [les parcours de contrôle](docs/intelligence/COMPANION-EVOLUTION.md). Le profil reste réservé au propriétaire. Aucune proposition de règle ne vaut autorisation d’action. Les compteurs décrivent des événements du produit, sans mesure psychologique ou transfert de leçons privées.
+
+Codex poursuit sur `codex/compagnons-preuves` à partir de la fusion #360. Voir [les contrôles de fiabilité](docs/intelligence/COMPANION-EVOLUTION.md#fiabilité-des-réponses-et-des-actions). L’approbation du propriétaire, la lecture de la source, la sauvegarde et la relecture par un autre compagnon sont quatre événements distincts. Un passage réussi sur modèle local ne qualifie ni la passerelle distante ni la commercialisation.

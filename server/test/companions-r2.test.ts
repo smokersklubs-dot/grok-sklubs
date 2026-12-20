@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,7 @@ import {
   createCompanionAnimHandler,
   parseCompanionAnim,
   r2RangeFetcher,
+  registerCompanionAnimRoute,
   zipEntryBytes,
   type CompanionAnimDeps,
   type RangeRead,
@@ -84,6 +85,83 @@ function appWith(deps: Partial<CompanionAnimDeps>) {
 }
 
 const R2_CACHE = "public, max-age=86400, stale-while-revalidate=604800";
+
+test("the picker requests only local moods with both resolutions, without a vault", async t => {
+  const root = mkdtempSync(path.join(tmpdir(), "sklubot-animation-index-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const px of ["96", "256"]) {
+    const dir = path.join(root, "companions", "anim", px);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "coeur-menthe-idle.webp"), webp("local"));
+    if (px === "96") writeFileSync(path.join(dir, "coeur-menthe-joy.webp"), webp("partial"));
+  }
+  const app = new Hono();
+  let fetches = 0;
+  registerCompanionAnimRoute(app, { localRoots: [root], account: "", bucket: "private", token: "",
+    fetchRange: async () => { fetches++; return null; } });
+  const url = "/companions/animations.json?ids=";
+  const res = await app.request(url + "coeur-menthe,boule-menthe,coeur-menthe");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await res.json(), { "coeur-menthe": ["idle"], "boule-menthe": [] });
+  for (const invalid of ["", "coeur-menthe,other", "__proto__", "../", Array(19).fill("boule-menthe").join(",")])
+    assert.equal((await app.request(url + invalid)).status, 400);
+  assert.equal((await app.request("/companions/anim/96/boule-menthe-idle.webp")).status, 404);
+  assert.equal(fetches, 0);
+});
+
+test("availability reflects the real archive index and shares it with the image route", async () => {
+  const key = "private.zip";
+  const zip = zipOf([["lune-nuit/96/lune-nuit-wave.webp", webp("small")], ["256/lune-nuit-wave.webp", webp("big"), 8]]);
+  const { fetchRange, log } = rangeServer({ [key]: zip });
+  const app = new Hono();
+  registerCompanionAnimRoute(app, { localRoots: [], account: "private", bucket: "private", token: "private",
+    fetchRange, archiveKeys: { "lune-nuit": key, "boule-menthe": key } });
+  const url = "/companions/animations.json?ids=lune-nuit,boule-menthe";
+  const results = await Promise.all([app.request(url), app.request(url)]);
+  for (const res of results) assert.deepEqual(await res.json(), { "lune-nuit": ["wave"], "boule-menthe": [] });
+  assert.equal(log.ranges.length, 1, "one central directory, no image download");
+  assert.equal((await app.request("/companions/anim/96/lune-nuit-wave.webp")).status, 200);
+  assert.equal(log.ranges.filter(range => range.includes("bytes=-")).length, 1);
+});
+
+test("slow R2 cannot suppress bundled loops, a later lookup reuses the completed index", async t => {
+  const root = mkdtempSync(path.join(tmpdir(), "sklubot-animation-slow-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const px of ["96", "256"]) {
+    const dir = path.join(root, "companions", "anim", px);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "coeur-menthe-idle.webp"), webp("local"));
+  }
+  const zip = zipOf([["96/lune-nuit-wave.webp", webp("small")], ["256/lune-nuit-wave.webp", webp("large")]]);
+  const { promise, resolve } = Promise.withResolvers<RangeRead>();
+  const app = new Hono();
+  let reads = 0;
+  registerCompanionAnimRoute(app, { localRoots: [root], account: "private", bucket: "private", token: "private",
+    fetchRange: async () => { reads++; return promise; }, archiveKeys: { "lune-nuit": "private.zip" } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const url = "/companions/animations.json?ids=coeur-menthe,lune-nuit";
+  const response = app.request(url);
+  t.mock.timers.tick(2_000);
+  assert.deepEqual(await (await response).json(), { "coeur-menthe": ["idle"], "lune-nuit": [] });
+  resolve({ bytes: zip, start: 0, total: zip.length });
+  assert.deepEqual(await (await app.request(url)).json(), { "coeur-menthe": ["idle"], "lune-nuit": ["wave"] });
+  assert.equal(reads, 1);
+});
+
+test("a missing archive is not announced, shares a short discovery cooldown, and a direct retry can recover", async () => {
+  const key = "private.zip";
+  const zip = zipOf([["96/lune-nuit-idle.webp", webp("small")], ["256/lune-nuit-idle.webp", webp("large")]]);
+  const { fetchRange } = rangeServer({ [key]: zip });
+  let reads = 0;
+  const app = new Hono();
+  registerCompanionAnimRoute(app, { localRoots: [], account: "private", bucket: "private", token: "private",
+    fetchRange: async (k, r) => ++reads === 1 ? null : fetchRange(k, r), archiveKeys: { "lune-nuit": key } });
+  const url = "/companions/animations.json?ids=lune-nuit";
+  for (let i = 0; i < 2; i++) assert.deepEqual(await (await app.request(url)).json(), { "lune-nuit": [] });
+  assert.equal(reads, 1);
+  assert.equal((await app.request("/companions/anim/96/lune-nuit-idle.webp")).status, 200);
+  assert.deepEqual(await (await app.request(url)).json(), { "lune-nuit": ["idle"] });
+});
 
 test("parseCompanionAnim: closed catalogues only", () => {
   assert.deepEqual(parseCompanionAnim("96", "boule-violet-idle.webp"), { id: "boule-violet", mood: "idle", px: "96" });

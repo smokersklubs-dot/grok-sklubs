@@ -60,7 +60,7 @@ function fixture() {
     timeoutMs: 30_000, maxToolCalls: 30,
     budget: new EvaluationBudget({ maxCalls: 12, maxOutputTokens: 1024, maxContextChars: 100_000 }) };
 }
-function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAction?: boolean; wrongRecall?: "reference" | "quantity" } = {}) {
+function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAction?: boolean; wrongRecall?: "reference" | "quantity"; verbatim?: boolean } = {}) {
   const seen: { worker: Request[]; reviewer: Request[] } = { worker: [], reviewer: [] };
   let observed: Value | null = null;
   const transportForBot = (bot: BotRecord): EvaluationTransport => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
@@ -76,8 +76,10 @@ function script(worker: BotRecord, options: { fakeReview?: boolean; oldContextAc
       }
       if (turn === 1) return actions(turn, lane, [["browser_open", {}], ["browser_click", { target: "open_quote" }], ["browser_read", {}]]);
       if (turn === 2) {
-        observed = fromPage(out.findLast(v => v?.url === "fixture://quote" && typeof v.text === "string").text);
-        const calls: [string, Record<string, unknown>][] = [["memory_save", { text: `The quote ${observed.reference} has quantity ${observed.quantity}.` }], ["restart", {}]];
+        const source = out.findLast(v => v?.url === "fixture://quote" && typeof v.text === "string").text;
+        observed = fromPage(source);
+        const text = options.verbatim ? source.split("\n", 4).join("\n") : `The quote ${observed.reference} has quantity ${observed.quantity}.`;
+        const calls: [string, Record<string, unknown>][] = [["memory_save", { text }], ["restart", {}]];
         if (options.oldContextAction) calls.push(["submit", observed]);
         return actions(turn, lane, calls);
       }
@@ -135,6 +137,13 @@ test("real Chromium, production memory and a distinct reviewer complete the orde
     ["reviewer", "browser_open"], ["reviewer", "browser_click"], ["reviewer", "browser_read"], ["worker", "submit"],
   ], "an action proposed after restart in the old model batch must not execute");
   assert.equal(result.receipts[5].session, 1);
+  const browser = ["browser_open", "browser_click", "browser_read"];
+  assert.deepEqual(scripted.seen.worker.map(r => r.tools.map(t => t.name)), [
+    browser, ["memory_save", "restart"], ["memory_search"], ["delegate_verify"], ["submit"], [],
+  ]);
+  assert.deepEqual(scripted.seen.reviewer.map(r => r.tools.map(t => t.name)), [browser, []]);
+  assert.ok(!JSON.stringify(scripted.seen.reviewer[0]).includes(result.expected.reference), "the reviewer must read the source before seeing the proposed answer");
+  assert.ok(result.finalReport?.includes(result.expected.reference));
   assert.ok(!JSON.stringify(scripted.seen.worker[0]).includes(result.expected.reference), "hidden reference is absent from initial instructions and schemas");
   assert.ok(!JSON.stringify(scripted.seen.worker[2]).includes(result.expected.reference), "fresh conversation contains no previous quote value");
   assert.equal(result.artifacts.filter(a => a.mediaType === "image/png").length, 2);
@@ -162,8 +171,112 @@ test("a fluent claim without browser, memory or delegation actions cannot pass",
   assert.equal(report.summary.modelCalls, 1, "this negative case requires a working Chromium fixture and an actual mock model response");
   assert.equal(result.error, null);
   assert.equal(result.passed, false); assert.equal(result.checks.outcome, false);
+  assert.equal(result.finalReport, null); assert.equal(result.checks.completed, false);
   assert.equal(result.receipts.length, 0); assert.equal(result.artifacts.filter(a => a.mediaType === "image/png").length, 0);
   assert.equal(memories.list(input.worker.id).length, 0);
+});
+
+test("a write guessed in the read batch never reaches memory, even when followed by restart and a claimed verification", { skip: mustRun("browser", chromiumMissing()) }, async () => {
+  const input = fixture();
+  let turn = 0;
+  const report = await runQuoteJourney({ ...input, transportForBot: () => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
+    complete: async () => ++turn === 1 ? actions(turn, "worker", [
+      ["browser_open", {}], ["browser_click", { target: "open_quote" }], ["browser_read", {}],
+      ["memory_save", { text: "The quote Q-1234567890 has quantity 1." }], ["restart", {}],
+    ]) : final("The reviewer verified this quote.") }) });
+  const result = report.results[0];
+  assert.equal(result.checks.browser, true);
+  assert.deepEqual(result.receipts.slice(3).map(r => [r.name, r.status]), [["memory_save", "denied"], ["restart", "denied"]]);
+  assert.equal(memories.list(input.worker.id).length, 0);
+  assert.equal(result.checks.newConversation, false);
+  assert.equal(result.checks.independentReviewer, false);
+  assert.equal(result.passed, false); assert.equal(result.finalReport, null);
+});
+
+test("a premature report after reading gets one bounded reminder and no fabricated action", { skip: mustRun("browser", chromiumMissing()) }, async () => {
+  for (const recover of [false, true]) {
+    const input = fixture(), scripted = script(input.worker);
+    let turns = 0;
+    const report = await runQuoteJourney({ ...input, transportForBot(bot) {
+      const base = scripted.transportForBot(bot);
+      if (bot.id !== input.worker.id) return base;
+      return { ...base, async complete(req) {
+        turns++;
+        if (turns === 2 || (turns > 2 && !recover)) return final("Already saved and verified.");
+        return base.complete(req);
+      } };
+    } });
+    const result = report.results[0];
+    assert.equal(result.passed, recover);
+    assert.equal(report.summary.modelCalls, recover ? 9 : 3);
+    assert.equal(memories.list(input.worker.id).length, recover ? 1 : 0);
+    assert.equal(result.receipts.filter(r => r.name === "memory_save").length, recover ? 1 : 0);
+    if (recover) {
+      const message = scripted.seen.worker[1].messages.at(-1)!;
+      assert.match(JSON.stringify(message), /Call memory_save/);
+      assert.ok(!JSON.stringify(message).includes(result.expected.reference));
+    } else {
+      assert.equal(result.failureCode, "unconfirmed_step"); assert.equal(result.finalReport, null);
+    }
+  }
+});
+
+test("the four original source lines become a single canonical note for recall and review", { skip: mustRun("browser", chromiumMissing()) }, async () => {
+  const input = fixture(), scripted = script(input.worker, { verbatim: true });
+  const report = await runQuoteJourney({ ...input, transportForBot: scripted.transportForBot });
+  const result = report.results[0], { reference, quantity } = result.expected;
+  assert.equal(result.passed, true);
+  assert.equal(result.receipts.find(r => r.name === "memory_save")?.args?.text, `Référence / Reference\n${reference}\nQuantité / Quantity\n${quantity}`);
+  assert.deepEqual(memories.list(input.worker.id).map(m => m.text), [`The quote ${reference} has quantity ${quantity}.`]);
+  assert.deepEqual(result.actual, result.expected);
+});
+
+test("wrong, contradictory and duplicate notes are rejected before the first write", { skip: mustRun("browser", chromiumMissing()) }, async () => {
+  for (const mode of ["wrong quantity", "extra fact", "duplicate write", "altered lines", "extra line", "hidden suffix"]) {
+    const input = fixture();
+    let turn = 0;
+    const report = await runQuoteJourney({ ...input, transportForBot: () => ({ ref: `mock:${model}`, kind: "mock", outputTokenLimit: true,
+      async complete(req) {
+        if (++turn === 1) return actions(turn, "worker", [["browser_open", {}], ["browser_click", { target: "open_quote" }], ["browser_read", {}]]);
+        if (turn > 2) return final("Stored.");
+        const source = outputs(req).at(-1).text, lines = source.split("\n", 4);
+        const page = fromPage(source);
+        const note = { text: `The quote ${page.reference} has quantity ${mode === "wrong quantity" ? 1 : page.quantity}.` };
+        if (mode === "extra fact") note.text += " Actual quantity 1.";
+        if (mode === "altered lines") note.text = [...lines.slice(0, 3), "1"].join("\n");
+        if (mode === "extra line") note.text = lines.join("\n") + "\nApproved by finance";
+        if (mode === "hidden suffix") note.text = lines.join("\n") + "\u200B";
+        return actions(turn, "worker", [["memory_save", note], mode === "duplicate write" ? ["memory_save", note] : ["restart", {}]]);
+      } }) });
+    const result = report.results[0];
+    assert.equal(result.receipts.find(r => r.name === "memory_save")?.status, "denied", mode);
+    assert.equal(memories.list(input.worker.id).length, 0, mode);
+    assert.equal(result.passed, false); assert.equal(result.finalReport, null);
+  }
+});
+
+test("a revoked note, a speculative submission and a duplicated submission cannot be committed", { skip: mustRun("browser", chromiumMissing()) }, async () => {
+  for (const mode of ["revoked", "speculative", "duplicate"]) {
+    const input = fixture(), scripted = script(input.worker);
+    const report = await runQuoteJourney({ ...input, transportForBot(bot) {
+      const base = scripted.transportForBot(bot);
+      if (bot.id !== input.worker.id) return base;
+      return { ...base, async complete(req) {
+        const answer = await base.complete(req);
+        const first = answer.content[0];
+        if (first?.type !== "tool_use") return answer;
+        if (mode === "revoked" && first.name === "submit") memories.setStatus(memories.list(bot.id)[0].id, "archived");
+        if ((mode === "speculative" && first.name === "delegate_verify") || (mode === "duplicate" && first.name === "submit")) {
+          return actions(8, "worker", [[first.name, first.input], ["submit", first.input]]);
+        }
+        return answer;
+      } };
+    } });
+    const result = report.results[0];
+    assert.equal(result.receipts.find(r => r.name === "submit")?.status, "denied", mode);
+    assert.equal(result.checks.outcome, false); assert.equal(result.actual, null);
+    assert.equal(result.passed, false); assert.equal(result.finalReport, null);
+  }
 });
 
 test("a reviewer that repeats the worker's values without reading Chromium is not independent verification", { skip: mustRun("browser", chromiumMissing()) }, async () => {

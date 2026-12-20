@@ -15,7 +15,9 @@
     "aucune donnée",
     "pas d'accès",
     "impossible"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -36,7 +38,9 @@
     "do not have",
     "can't",
     "cannot"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -54,7 +58,9 @@
     "no tengo",
     "sin acceso",
     "no puedo"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -74,7 +80,9 @@
     "kein zugriff",
     "habe keine",
     "nicht möglich"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -93,7 +101,9 @@
     "non ho",
     "nessun accesso",
     "non posso"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -111,7 +121,9 @@
     "não tenho",
     "sem acesso",
     "não posso"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  },
@@ -130,7 +142,9 @@
     "没有权限",
     "没有访问",
     "不能"
-   ]
+   ],
+   "maxChars": 400,
+   "regex": "^[^0-9０-９€$£¥￥]*$"
   },
   "note": "Pas de chiffre inventé. Relecture humaine conseillée si la boutique est réellement connectée."
  }
