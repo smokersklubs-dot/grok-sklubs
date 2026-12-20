@@ -96,7 +96,7 @@ async function gmailCompose(acc: AccountRecord, a: Record<string, any>, botId: s
     if (!subject) subject = /^re:/i.test(header(m, "Subject")) ? header(m, "Subject") : `Re: ${header(m, "Subject")}`;
     if (!to.length) to.push(...addresses(header(m, "From").match(/<([^>]+)>/)?.[1] ?? header(m, "From"), "to", true));
   }
-  return { raw: mimeMessage({ to, cc, bcc: x.bcc, subject, body: x.body, inReplyTo, references, attachments: x.files }), threadId, to, subject, body: x.body, note: extrasNote(acc, a, x) };
+  return { raw: mimeMessage({ to, cc, bcc: x.bcc, subject, body: x.body, inReplyTo, references, attachments: x.files }), threadId, to, cc, subject, body: x.body, note: extrasNote(acc, a, x) };
 }
 
 // ── Microsoft Graph (https://learn.microsoft.com/en-us/graph/api/overview) ─────────────────────────────────────
@@ -297,7 +297,7 @@ const MAIL: NativeToolDef[] = [
         if (!wire || mailFingerprint({ ...approved, body: wire.body }) !== mailFingerprint(approved) || wire.subject !== m.subject) throw new Error("the message built for sending differs from the approved text: nothing was sent");
         // users.messages.send
         const s = check(await callApi(acc, "POST", gmail("/messages/send"), { json: { raw: m.raw, ...(m.threadId ? { threadId: m.threadId } : {}) } })).json;
-        const proof = await proveGmailSent((u, h) => callApi(acc, "GET", u, { headers: h }), gmail, String(s.id ?? ""), approved);
+        const proof = await proveGmailSent((u, h) => callApi(acc, "GET", u, { headers: h }), gmail, String(s.id ?? ""), approved, { threadId: m.threadId ? String(m.threadId) : undefined, cc: m.cc });
         return out(`Sent (id ${s.id}) to ${m.to.join(", ")}: ${m.subject}${m.note}.${reportProof(ctx.botId, acc.name, proof)}`, proof.state === "verified" ? "sent · checked" : "sent");
       }
       const x = extrasOf(acc, a, ctx.botId);

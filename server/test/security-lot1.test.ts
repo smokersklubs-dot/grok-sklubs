@@ -129,8 +129,15 @@ test("L29: fingerprint of the approved text, read back from the wire, and checke
   const raw = Buffer.from(`To: camille@client.fr\r\nSubject: =?UTF-8?B?${b64("Devis")}?=\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64("Bonjour,\nVoici le devis.")}`).toString("base64url");
   assert.deepEqual(readRaw(raw), { to: ["camille@client.fr"], subject: "Devis", body: "Bonjour,\nVoici le devis." });
   const url = (p: string) => `https://gmail.example${p}`;
-  const gmail = (labelIds: string[], text: string) => async () => ({ status: 200, json: { labelIds, payload: { mimeType: "text/plain", body: { data: Buffer.from(text).toString("base64url") } } } });
+  const gmail = (labelIds: string[], text: string, o: { to?: string; cc?: string; threadId?: string } = {}) => async () => ({ status: 200, json: { labelIds, threadId: o.threadId ?? "t1", payload: { mimeType: "text/plain", headers: [{ name: "To", value: o.to ?? "Camille <camille@client.fr>" }, ...(o.cc ? [{ name: "Cc", value: o.cc }] : [])], body: { data: Buffer.from(text).toString("base64url") } } } });
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "verified");
+  // Méthode d'agent: what really left must match on every point, not only the start of the text.
+  const ok = "Bonjour,\nVoici le devis.";
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { to: "bob@autre.fr" }), url, "m1", approved)).detail, "recipients", "another recipient");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { cc: "bob@autre.fr" }), url, "m1", approved)).detail, "recipients", "an unapproved copy");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { cc: "Lea <lea@client.fr>" }), url, "m1", approved, { cc: ["lea@client.fr"] })).state, "verified", "the approved copy");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { threadId: "t2" }), url, "m1", approved, { threadId: "t1" })).detail, "conversation", "another conversation");
+  assert.equal((await proveGmailSent(gmail(["SENT"], `${ok}\nPS : remise de 20 %.`), url, "m1", approved)).detail, "text", "one more sentence");
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour, autre texte"), url, "m1", approved)).state, "differs");
   assert.equal((await proveGmailSent(gmail(["DRAFT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "missing");
   const outlook = (value: unknown[]) => async () => ({ status: 200, json: { value } });

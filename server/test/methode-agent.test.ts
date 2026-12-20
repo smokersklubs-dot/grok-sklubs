@@ -22,6 +22,8 @@ const { searchDocs, placeTools, addDoc, docExpired } = await import("../src/agen
 const { LoopGuard } = await import("../src/agent/reliability.js");
 const { config } = await import("../src/config.js");
 const { bots, users } = await import("../src/store.js");
+const { q } = await import("../src/db.js");
+const { missionTools } = await import("../src/agent/missiontools.js");
 
 const jars: Record<string, string> = {};
 async function call(who: string, method: string, url: string, body?: unknown) {
@@ -109,4 +111,33 @@ test("documents: an expired one is skipped and said so; passages carry version, 
   assert.equal((await call("a", "POST", "/docbase", { kind: "bot", id: botA.id, name: "Mauvaise date", text: "x", validUntil: "31/12/2026" })).status, 400);
   const docs = (await call("a", "GET", `/docbase?kind=bot&id=${botA.id}`)).json.docs;
   assert.ok(docs.some((d: any) => d.version === "2027-v2" && d.validUntil === "2099-12-31" && d.appliesTo === "France, clients pros"));
+});
+
+test("documents: six versions of a price list with the same score — the newest comes first, whatever the order they were added in", async () => {
+  const bot = bots.byId((await call("a", "POST", "/bots", { name: "Tarifs" })).json.bot.id)!;
+  const s = { kind: "bot" as const, id: bot.id };
+  const t0 = Date.now() - 10 * 86_400_000;
+  // Added newest first: the order of insertion must not decide.
+  for (let v = 6; v >= 1; v--) {
+    const d = addDoc(A.id, s, `Grille Mylar v${v}`, `Prix DDP France pour 1 000 sachets Mylar : ${100 + v} euros.`);
+    q.run("UPDATE doc_base SET created_at = ? WHERE id = ?", t0 + v * 86_400_000, d.id);
+  }
+  const hits = searchDocs(bot, "prix DDP France 1 000 sachets Mylar");
+  assert.equal(hits.length, 5);
+  assert.equal(hits[0].doc, "Grille Mylar v6", "the current version first");
+  assert.ok(!hits.some((h) => h.doc === "Grille Mylar v1"), "the oldest one is the one left out");
+});
+
+test("missions: a bot never marks one done without a proof attached", async () => {
+  const tool = (n: string) => missionTools.find((t) => t.spec.name === n)!;
+  const ctx = { bot: botA, user: A, depth: 0, signal: AbortSignal.timeout(5000), thread: 0, origin: "user" } as any;
+  assert.equal((await tool("mission_create").run({ title: "Relance devis", status: "done" }, ctx)).isError, true, "not created already done");
+  const m = JSON.parse(String((await tool("mission_create").run({ title: "Relance devis", status: "running" }, ctx)).content).replace(/^Mission created.\n/, ""));
+  const bare = await tool("mission_update").run({ missionId: m.id, status: "done" }, ctx);
+  assert.equal(bare.isError, true);
+  assert.match(String(bare.content), /no proof is attached/);
+  assert.equal((await tool("mission_update").run({ missionId: m.id, status: "uncertain", progressNote: "Envoi non vérifié" }, ctx)).isError, undefined, "the honest state is allowed");
+  const proved = await tool("mission_update").run({ missionId: m.id, status: "done", link: { kind: "file", ref: "reports/relance.pdf", label: "Compte rendu" } }, ctx);
+  assert.equal(proved.isError, undefined, String(proved.content));
+  assert.match(String(proved.content), /"status":"done"/);
 });

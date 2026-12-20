@@ -66,8 +66,13 @@ function gmailText(part: any): string {
 
 type Get = (url: string, headers?: Record<string, string>) => Promise<{ status: number; json: any }>;
 
-/** After users.messages.send: the message `id` must be in the mailbox, labelled SENT, with the approved text. */
-export async function proveGmailSent(get: Get, url: (path: string) => string, id: string, approved: MailText): Promise<Proof> {
+const addrSet = (list: string[]) => [...new Set(list.flatMap((x) => String(x).split(",")).map(normAddr).filter(Boolean))].sort().join(",");
+/**
+ * After users.messages.send: the message `id` must be in the mailbox, labelled SENT, sent to exactly the approved
+ * recipients (its To and Cc headers), in the expected conversation (threadId, for a reply), with exactly the approved
+ * text — the Gmail API adds nothing to a raw message, so one more sentence is a difference, not a signature.
+ */
+export async function proveGmailSent(get: Get, url: (path: string) => string, id: string, approved: MailText, expect: { threadId?: string; cc?: string[] } = {}): Promise<Proof> {
   const fingerprint = mailFingerprint(approved);
   if (!id) return { state: "unchecked", fingerprint, detail: "no message id" };
   try {
@@ -77,8 +82,13 @@ export async function proveGmailSent(get: Get, url: (path: string) => string, id
     const labels: string[] = Array.isArray(r.json?.labelIds) ? r.json.labelIds : [];
     if (!labels.includes("SENT")) return { state: "missing", fingerprint, detail: "not labelled SENT" };
     const body = gmailText(r.json?.payload);
-    const same = normBody(body) === normBody(approved.body) || normBody(body).startsWith(normBody(approved.body));
-    return same ? { state: "verified", fingerprint } : { state: "differs", fingerprint, sentFingerprint: mailFingerprint({ ...approved, body }) };
+    const headers: { name?: string; value?: string }[] = Array.isArray(r.json?.payload?.headers) ? r.json.payload.headers : [];
+    const header = (n: string) => headers.filter((h) => String(h.name ?? "").toLowerCase() === n).map((h) => String(h.value ?? ""));
+    const sentTo = header("to");
+    const differs = (detail: string, sent: MailText = { ...approved, body }): Proof => ({ state: "differs", fingerprint, sentFingerprint: mailFingerprint(sent), detail });
+    if (addrSet(sentTo) !== addrSet(approved.to) || addrSet(header("cc")) !== addrSet(expect.cc ?? [])) return differs("recipients", { ...approved, to: [...sentTo, ...header("cc")], body });
+    if (expect.threadId && String(r.json?.threadId ?? "") !== expect.threadId) return differs("conversation");
+    return normBody(body) === normBody(approved.body) ? { state: "verified", fingerprint } : differs("text");
   } catch (err) { return { state: "unchecked", fingerprint, detail: (err as Error).message }; }
 }
 
@@ -121,5 +131,5 @@ export function reportProof(botId: string, account: string, proof: Proof): strin
   }
   return proof.state === "missing"
     ? ` WARNING: it is not in the mailbox's sent mail (fingerprint ${proof.fingerprint}). The owner was told. Do not send it again before they have looked.`
-    : ` WARNING: the copy in the sent mail differs from the approved text (approved ${proof.fingerprint}, sent ${proof.sentFingerprint}). The owner was told.`;
+    : ` WARNING: the copy in the sent mail differs from what was approved${proof.detail ? ` (${proof.detail})` : ""} (approved ${proof.fingerprint}, sent ${proof.sentFingerprint}). The owner was told.`;
 }

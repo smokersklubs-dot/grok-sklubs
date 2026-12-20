@@ -158,7 +158,7 @@ export function docScopesOf(bot: Pick<BotRecord, "id" | "userId" | "sectionId">)
   if (bot.sectionId && sections.owned(bot.userId, bot.sectionId)) out.push({ kind: "section", id: bot.sectionId });
   return out;
 }
-export interface DocHit extends DocMeta { doc: string; scope: DocScope["kind"]; text: string; score: number; part: number; parts: number; heading: string }
+export interface DocHit extends DocMeta { doc: string; scope: DocScope["kind"]; text: string; score: number; part: number; parts: number; heading: string; addedAt: number }
 /** The last heading (Markdown « # … » or a short line ending in « : ») before a passage, so a bot knows which section it reads. */
 function headingBefore(ps: string[], i: number): string {
   for (let k = i; k >= 0; k--) {
@@ -172,14 +172,17 @@ export function searchDocs(bot: Pick<BotRecord, "id" | "userId" | "sectionId">, 
   const hits: DocHit[] = [];
   let expired = 0;
   for (const s of docScopesOf(bot))
-    for (const d of q.all<{ name: string; text: string; version: string; valid_until: string; applies_to: string }>("SELECT name, text, version, valid_until, applies_to FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ?", bot.userId, s.kind, s.id)) {
+    for (const d of q.all<{ name: string; text: string; version: string; valid_until: string; applies_to: string; created_at: number }>("SELECT name, text, version, valid_until, applies_to, created_at FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ?", bot.userId, s.kind, s.id)) {
       const ps = passages(d.text);
       const found = ps.map((p, i) => ({ p, i, score: relevance(query, `${d.name} ${p}`) })).filter((x) => x.score >= 0.2);
       if (!found.length) continue;
       if (docExpired(d.valid_until)) { expired++; continue; }
-      for (const x of found) hits.push({ doc: d.name, scope: s.kind, text: x.p, score: x.score, part: x.i + 1, parts: ps.length, heading: headingBefore(ps, x.i), version: d.version, validUntil: d.valid_until, appliesTo: d.applies_to });
+      for (const x of found) hits.push({ doc: d.name, scope: s.kind, text: x.p, score: x.score, part: x.i + 1, parts: ps.length, heading: headingBefore(ps, x.i), version: d.version, validUntil: d.valid_until, appliesTo: d.applies_to, addedAt: d.created_at });
     }
-  return Object.assign(hits.sort((a, b) => b.score - a.score).slice(0, limit), { expired });
+  // Equal relevance (several versions of a price list): a dated one valid longest, then the newest given, comes first —
+  // never the order the documents were added in.
+  hits.sort((a, b) => b.score - a.score || b.validUntil.localeCompare(a.validUntil) || b.addedAt - a.addedAt);
+  return Object.assign(hits.slice(0, limit), { expired });
 }
 const hitHeader = (h: DocHit) => [
   `From « ${h.doc} »${h.scope === "section" ? " (project)" : ""}`,
