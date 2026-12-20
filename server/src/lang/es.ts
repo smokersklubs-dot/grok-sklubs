@@ -2654,6 +2654,8 @@ export const es: Record<string, string> = {
   "This guest link can only read.": "Este enlace de invitado solo puede leer.",
   "Only one of your own messages can be marked.": "Solo se puede marcar uno de tus propios mensajes.",
   "This proposal was already answered.": "Esta propuesta ya tiene respuesta.",
+  "That bot no longer exists.": "Este compañero ya no existe.",
+  "The rule limit has been reached.": "Has alcanzado el límite de reglas.",
   "This proposal is no longer offered.": "Esta propuesta ya no se ofrece.",
   "Your role in this space does not allow that.": "Tu rol en este espacio no lo permite.",
   "web pages are not accepted (they can run code when opened)": "no se aceptan páginas web (pueden ejecutar código al abrirse)",

@@ -3395,6 +3395,8 @@ export const ar: Record<string, string> = {
   "This guest link can only read.": "رابط الضيف هذا للقراءة فقط.",
   "Only one of your own messages can be marked.": "لا يمكن تمييز إلا رسالة من رسائلك أنت.",
   "This proposal was already answered.": "تمت الإجابة على هذا الاقتراح بالفعل.",
+  "That bot no longer exists.": "هذا الرفيق لم يعد موجودًا.",
+  "The rule limit has been reached.": "بلغت الحد الأقصى لعدد القواعد.",
   "This proposal is no longer offered.": "هذا الاقتراح لم يعد معروضًا.",
   "Your role in this space does not allow that.": "دورك في هذه المساحة لا يسمح بذلك.",
   "web pages are not accepted (they can run code when opened)": "صفحات الويب غير مقبولة (يمكنها تشغيل كود عند فتحها)",

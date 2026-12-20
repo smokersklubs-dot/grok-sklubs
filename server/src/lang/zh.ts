@@ -2654,6 +2654,8 @@ export const zh: Record<string, string> = {
   "This guest link can only read.": "这个访客链接只能读取。",
   "Only one of your own messages can be marked.": "只能标记你自己的消息。",
   "This proposal was already answered.": "这个提议已经回答过了。",
+  "That bot no longer exists.": "此伙伴已不存在。",
+  "The rule limit has been reached.": "已达到规则数量上限。",
   "This proposal is no longer offered.": "这个提议已不再提供。",
   "Your role in this space does not allow that.": "你在这个空间的角色不允许这样做。",
   "web pages are not accepted (they can run code when opened)": "不接受网页（打开时可能会运行代码）",

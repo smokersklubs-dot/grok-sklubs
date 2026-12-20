@@ -3395,6 +3395,8 @@ export const hi: Record<string, string> = {
   "This guest link can only read.": "यह मेहमान लिंक सिर्फ़ पढ़ सकता है।",
   "Only one of your own messages can be marked.": "सिर्फ़ आपके अपने मैसेज में से ही कोई मार्क किया जा सकता है।",
   "This proposal was already answered.": "इस सुझाव का जवाब पहले ही दिया जा चुका है।",
+  "That bot no longer exists.": "यह साथी अब मौजूद नहीं है।",
+  "The rule limit has been reached.": "आप नियमों की अधिकतम सीमा तक पहुँच गए हैं।",
   "This proposal is no longer offered.": "यह सुझाव अब उपलब्ध नहीं है।",
   "Your role in this space does not allow that.": "इस स्पेस में आपकी भूमिका इसकी अनुमति नहीं देती।",
   "web pages are not accepted (they can run code when opened)": "वेब पेज स्वीकार नहीं हैं (खोलने पर ये कोड चला सकते हैं)",
