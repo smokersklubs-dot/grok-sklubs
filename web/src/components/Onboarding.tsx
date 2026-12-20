@@ -132,7 +132,7 @@ export function Onboarding() {
     else if (way === "key") s.openAppSettings("models");
     else if (way === "credits") s.openAppSettings("subscription");
   };
-  // Sklubot credits are offered only when the owner sells them (off by default): the own accounts come first.
+  // ollobu credits are offered only when the owner sells them (off by default): the own accounts come first.
   const ways: { id: Way; icon: IconName; title: string; text: string; off?: boolean }[] = credits?.creditsForSale
     ? [{ id: "credits", icon: "bolt", title: t("onb.howCredits"), text: t("onb.howCreditsText"), off: !credits.operatorKeys }]
     : [];

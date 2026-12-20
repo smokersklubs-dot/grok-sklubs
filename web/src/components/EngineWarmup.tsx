@@ -8,7 +8,7 @@ import "./StepGuide.css";
 
 /**
  * L145 « tour de chauffe des moteurs » (server enginewarmup.ts): above the composer of a bot that runs on a Claude or
- * ChatGPT subscription, the state of its engine since Sklubot restarted — « Préchauffage… » (asked again every 2 s),
+ * ChatGPT subscription, the state of its engine since ollobu restarted — « Préchauffage… » (asked again every 2 s),
  * « Moteur prêt » (with the time it took; shown for a short while), « pas encore préchauffé » with « Préchauffer » (opening
  * the chat of a cold engine primes it once by itself), or the
  * reason it failed with « Réessayer ». Priming asks the model nothing (no tokens, no subscription usage). Wrong-shaped

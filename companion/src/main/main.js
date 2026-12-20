@@ -41,6 +41,10 @@ const { SCHEME, parseDeepLink, findDeepLink, shown } = require('./deep-link');
 // SKLUBOT_DATA_DIR (or the older SKLUBOT_RELAIS_DATA_DIR) moves the settings folder: tests and portable use only.
 const DATA_DIR_OVERRIDE = process.env.SKLUBOT_DATA_DIR || process.env.SKLUBOT_RELAIS_DATA_DIR;
 if (DATA_DIR_OVERRIDE) app.setPath('userData', path.resolve(DATA_DIR_OVERRIDE));
+else if (app.isPackaged) {
+  // Electron's default derives from productName; retain the existing profiles and relay pairing.
+  app.setPath('userData', path.join(app.getPath('appData'), 'Sklubot'));
+}
 
 // Since Electron 38, Linux defaults to native Wayland in a Wayland session
 // (https://www.electronjs.org/docs/latest/breaking-changes#changed-ozone-platform-default-to-auto-on-linux).
@@ -650,7 +654,7 @@ function applyAutostart(on) {
       if (on) {
         const exec = process.env.APPIMAGE || process.execPath;
         fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=Sklubot\nExec="${exec.replace(/"/g, '')}"\nX-GNOME-Autostart-enabled=true\n`);
+        fs.writeFileSync(file, `[Desktop Entry]\nType=Application\nName=ollobu\nExec="${exec.replace(/"/g, '')}"\nX-GNOME-Autostart-enabled=true\n`);
       } else if (fs.existsSync(file)) {
         fs.unlinkSync(file);
       }

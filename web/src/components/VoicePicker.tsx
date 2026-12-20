@@ -130,7 +130,7 @@ const TX = {
     elevenVoiceFirst: "Première voix de mon compte ElevenLabs",
     elevenModelFast: "eleven_flash_v2_5 (rapide, conseillé)",
     elevenNoVoices: "Aucune voix trouvée sur ce compte ElevenLabs : ajoute-en une sur elevenlabs.io (Voix), puis reviens ici.",
-    hintEleven: "API officielle d'ElevenLabs avec ta propre clé (elevenlabs.io → Developers → API Keys). Les caractères et minutes sont décomptés de ton abonnement ElevenLabs ; Sklubot ne facture rien. La clé est scellée sur le serveur et jamais renvoyée au navigateur.",
+    hintEleven: "API officielle d'ElevenLabs avec ta propre clé (elevenlabs.io → Developers → API Keys). Les caractères et minutes sont décomptés de ton abonnement ElevenLabs ; ollobu ne facture rien. La clé est scellée sur le serveur et jamais renvoyée au navigateur.",
   },
   en: {
     heading: "Bot's voice (server calls)",
@@ -247,7 +247,7 @@ const TX = {
     elevenVoiceFirst: "First voice of my ElevenLabs account",
     elevenModelFast: "eleven_flash_v2_5 (fast, recommended)",
     elevenNoVoices: "No voice found on this ElevenLabs account: add one on elevenlabs.io (Voices), then come back here.",
-    hintEleven: "ElevenLabs' official API with your own key (elevenlabs.io → Developers → API Keys). Characters and minutes come out of your ElevenLabs plan; Sklubot charges nothing. The key is sealed on the server and never sent back to the browser.",
+    hintEleven: "ElevenLabs' official API with your own key (elevenlabs.io → Developers → API Keys). Characters and minutes come out of your ElevenLabs plan; ollobu charges nothing. The key is sealed on the server and never sent back to the browser.",
   },
 } as const;
 export type VoiceText = keyof typeof TX.fr;

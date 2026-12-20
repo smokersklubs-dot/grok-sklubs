@@ -1,5 +1,5 @@
 /**
- * « Installer Sklubot sur ton téléphone » (landing page, /telecharger, Settings): on Android the first choice is the web
+ * « Installer ollobu sur ton téléphone » (landing page, /telecharger, Settings): on Android the first choice is the web
  * app (PWA), because the APK installed from a file is blocked on many phones — Samsung's Auto Blocker refuses apps that
  * are not from the Play Store or Galaxy Store, and Google Play Protect blocks sideloaded apps that ask for the
  * Accessibility permission, which the « complet » APK does to drive the phone (mobile/README.md):

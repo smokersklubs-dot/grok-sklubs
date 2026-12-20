@@ -5,7 +5,7 @@
  *    searchable, priced picker of the tool-capable models, with a short "Recommandés" group;
  *  - Mon compte ChatGPT / Mon compte Claude: one click wakes the bot's computer, opens the provider's own sign-in in the
  *    bot's browser and shows that screen live here (server subscriptionconnect.ts); the status is polled until signed in.
- * Passwords are typed on the provider's page only, never in Sklubot; keys are write-only (never shown again).
+ * Passwords are typed on the provider's page only, never in ollobu; keys are write-only (never shown again).
  */
 import { CreditAlertField } from "./CreditAlertField"; // L150 OpenRouter credit alert
 import { OpenRouterFreePanel } from "./OpenRouterConnect"; // « Se connecter avec OpenRouter » (OAuth on the server)
@@ -36,11 +36,11 @@ const TEXT = {
     gptTitle: "ChatGPT / Codex", gptText: "Connecte ton abonnement ChatGPT pour utiliser Codex avec le bot choisi.", gptBtn: "Connecter ChatGPT / Codex",
     clTitle: "Claude Code", clText: "Lance la connexion officielle à ton abonnement Claude sur le bureau du bot choisi.", clBtn: "Connecter Claude Code",
     own: "Ton abonnement reste à toi : seuls tes bots l'utilisent.", otherKey: "Une autre clé d'API (DeepSeek, OpenAI…)",
-    sharedTitle: "ChatGPT pour mes bots", sharedHint: "Autorise Sklubot une fois sur ton installation personnelle. Chaque bot utilise ensuite ce compte avec son propre modèle, son bureau et ses fichiers.",
+    sharedTitle: "ChatGPT pour mes bots", sharedHint: "Autorise ollobu une fois sur ton installation personnelle. Chaque bot utilise ensuite ce compte avec son propre modèle, son bureau et ses fichiers.",
     sharedButton: "Continuer avec ChatGPT", sharedDone: "Ton abonnement ChatGPT est connecté pour tes bots.", disconnect: "Déconnecter l’abonnement partagé",
     flowTitle: "Connexion à {provider}", whichBot: "Sur l'ordinateur de quel bot ?", start: "Ouvrir la page de connexion", starting: "Réveil de l'ordinateur et ouverture…",
     instr: "Connecte-toi sur la page qui s'ouvre, puis reviens ici.",
-    instr2: "Tu tapes ton mot de passe sur la page de {provider} elle-même, dans le navigateur de ton bot : Sklubot ne le voit jamais.",
+    instr2: "Tu tapes ton mot de passe sur la page de {provider} elle-même, dans le navigateur de ton bot : ollobu ne le voit jamais.",
     waiting: "En attente de la connexion…", done: "C'est fait : {bot} est connecté à {provider}.", account: "Compte : {account}",
     useBrain: "Faire réfléchir {bot} avec {provider}", finish: "Terminer", big: "Agrandir l'écran", check: "Vérifier",
     stopped: "La connexion est toujours en attente. Si la page a expiré, tu peux la rouvrir.", screen: "Écran de l'ordinateur de {bot}",
@@ -62,11 +62,11 @@ const TEXT = {
     gptTitle: "ChatGPT / Codex", gptText: "Connect your ChatGPT subscription to use Codex with the selected bot.", gptBtn: "Connect ChatGPT / Codex",
     clTitle: "Claude Code", clText: "Open the official sign-in for your Claude subscription on the selected bot’s desktop.", clBtn: "Connect Claude Code",
     own: "Your subscription stays yours: only your bots use it.", otherKey: "Another API key (DeepSeek, OpenAI…)",
-    sharedTitle: "ChatGPT for my bots", sharedHint: "Authorize Sklubot once on your personal installation. Each bot then uses this account with its own model, desktop and files.",
+    sharedTitle: "ChatGPT for my bots", sharedHint: "Authorize ollobu once on your personal installation. Each bot then uses this account with its own model, desktop and files.",
     sharedButton: "Continue with ChatGPT", sharedDone: "Your ChatGPT plan is connected for your bots.", disconnect: "Disconnect the shared plan",
     flowTitle: "Signing in to {provider}", whichBot: "On which bot's computer?", start: "Open the sign-in page", starting: "Waking the computer and opening…",
     instr: "Sign in on the page that opens, then come back here.",
-    instr2: "You type your password on {provider}'s own page, in your bot's browser: Sklubot never sees it.",
+    instr2: "You type your password on {provider}'s own page, in your bot's browser: ollobu never sees it.",
     waiting: "Waiting for the sign-in…", done: "Done: {bot} is signed in to {provider}.", account: "Account: {account}",
     useBrain: "Make {bot} think with {provider}", finish: "Finish", big: "Enlarge the screen", check: "Check",
     stopped: "Still waiting for sign-in. If the page expired, you can reopen it.", screen: "Screen of {bot}'s computer",

@@ -7,7 +7,7 @@ import "./MediaKeys.css";
 
 /* Settings → Keys → « Création (images et vidéos) » (audit Open Generative AI): the account's own keys for picture and
    video services (never shown back), and Wan2GP — free pictures and videos on the owner's own GPU, through their
-   Sklubot Relais or a Wan2GP server address (self-hosted servers only). Server: mediaroutes.ts. */
+   ollobu Relais or a Wan2GP server address (self-hosted servers only). Server: mediaroutes.ts. */
 
 type Provider = "xai" | "gemini" | "image" | "wan2gp";
 interface KeyView { provider: Provider; hasKey: boolean; baseUrl: string; model: string; deviceId: string; updatedAt: number }

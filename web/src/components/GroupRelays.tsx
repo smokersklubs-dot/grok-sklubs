@@ -10,7 +10,7 @@ import "./GroupRelays.css";
  * Bot settings → "Canaux" → "Groupes", under a Slack or Discord group that is on (server channelhandoff.ts, Spec 09
  * V1-013): the relay chains in that channel (which bot handed whose request to which bot, and what came of it), and the
  * named groups of people the bot may call there (a Slack user group or a Discord role, or a list of people), by id:
- * Sklubot does not ask Slack for the right to list user groups. Loaded only when opened.
+ * ollobu does not ask Slack for the right to list user groups. Loaded only when opened.
  */
 const STATUS: Record<RelayStatus, Key> = { taken: "channels.relay.status.taken", held: "channels.relay.status.held", passed: "channels.relay.status.passed", answered: "channels.relay.status.answered" };
 

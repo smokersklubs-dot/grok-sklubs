@@ -183,7 +183,7 @@ function createAppShell(o) {
       height: saved ? saved.height : 820,
       ...(saved ? { x: saved.x, y: saved.y } : {}),
       minWidth: 420, minHeight: 480,
-      title: 'Sklubot',
+      title: 'ollobu',
       icon: icon(),
       backgroundColor: '#121212',
       show: false,
@@ -246,7 +246,7 @@ function createAppShell(o) {
     lastRejected = '';
     setupWin = new BrowserWindow({
       width: 560, height: 560, minWidth: 420, minHeight: 480,
-      title: 'Sklubot',
+      title: 'ollobu',
       icon: icon(),
       backgroundColor: '#121212',
       show: false,
@@ -301,7 +301,7 @@ function createAppShell(o) {
     const entry = o.settings.apps.find((a) => a.token === token);
     const win = new BrowserWindow({
       width: 1100, height: 760, minWidth: 360, minHeight: 420,
-      title: entry ? entry.title : 'Sklubot',
+      title: entry ? entry.title : 'ollobu',
       icon: icon(), backgroundColor: '#121212', show: false, autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(o.preloadDir, 'app-preload.js'),
@@ -309,7 +309,7 @@ function createAppShell(o) {
       },
     });
     // Windows groups this window with its own desktop shortcut (same AppUserModelID), not with the Sklubot window.
-    if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'Sklubot' }); } catch { /* older Windows */ } }
+    if (process.platform === 'win32') { try { win.setAppDetails({ appId: apps.appUserModelId(token), appIconPath: icon(), relaunchCommand: `"${process.execPath}" ${apps.appLink(token)}`, relaunchDisplayName: entry ? entry.title : 'ollobu' }); } catch { /* older Windows */ } }
     const wc = win.webContents;
     lockToOrigin(wc);
     wc.on('did-fail-load', (_e, code, desc, _url, isMainFrame) => {
@@ -369,7 +369,7 @@ function createAppShell(o) {
     const platform = ['win32', 'linux', 'darwin'].includes(process.platform) ? process.platform : 'darwin';
     const parent = await questionParent();
     const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.install.ok'), tr('desk.apps.cancel')], defaultId: 0, cancelId: 1,
-      title: 'Sklubot', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
+      title: 'ollobu', message: tr('desk.apps.install.title', { title }), detail: tr(`desk.apps.install.detail.${platform}`), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) { o.log({ kind: 'desktop.app.install.declined', token }); return { ok: false, reason: 'declined' }; }
     const previous = o.settings.apps.find((a) => a.token === token);
@@ -395,7 +395,7 @@ function createAppShell(o) {
     if (!entry) return { ok: false, reason: 'missing' };
     const parent = await questionParent();
     const box = { type: /** @type {'question'} */ ('question'), buttons: [tr('desk.apps.uninstall.ok'), tr('desk.apps.cancel')], defaultId: 1, cancelId: 1,
-      title: 'Sklubot', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
+      title: 'ollobu', message: tr('desk.apps.uninstall.title', { title: entry.title }), detail: tr('desk.apps.uninstall.detail'), noLink: true };
     const answer = parent ? await dialog.showMessageBox(parent, box) : await dialog.showMessageBox(box);
     if (answer.response !== 0) return { ok: false, reason: 'declined' };
     if (entry.shortcut) { try { fs.rmSync(entry.shortcut, { force: true }); } catch { /* already gone */ } }
@@ -518,7 +518,7 @@ function createAppShell(o) {
     ];
     /** @type {Electron.MenuItemConstructorOptions[]} */
     const template = [
-      { label: 'Sklubot', submenu: appItems },
+      { label: 'ollobu', submenu: appItems },
       {
         label: tr('desk.menu.edit'),
         submenu: [

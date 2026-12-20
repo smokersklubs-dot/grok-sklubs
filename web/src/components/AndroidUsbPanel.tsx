@@ -11,7 +11,7 @@ import "./AndroidUsbPanel.css";
  * « Téléphones Android (USB) » of one linked computer (Settings → My linked devices), server androidusbroutes.ts, protocol 1.9
  * (docs/RELAIS-PROTOCOLE.md §20, A-FAIRE L177): the phones plugged into that computer, their model and Android version
  * once the phone itself allowed USB debugging, who uses each one, « Arrêter », and how to install adb when it is
- * missing (Sklubot never downloads it by itself).
+ * missing (ollobu never downloads it by itself).
  */
 export interface AndroidPhoneView { serial: string; state: string; model?: string; android?: string; inUse: { botId: string; botName: string; since: number } | null }
 export interface AndroidUsbData { online: boolean; supported: boolean; adb: { found: boolean; version?: string }; devices: AndroidPhoneView[]; checkedAt: number | null }

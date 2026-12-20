@@ -1,8 +1,8 @@
 {
   "name": "sklubot-desktop",
-  "productName": "Sklubot",
+  "productName": "ollobu",
   "version": "1.3.3",
-  "description": "Sklubot : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
+  "description": "ollobu : ton équipe de bots dans une fenêtre, avec le Relais intégré pour qu'ils pilotent ton ordinateur, avec ton accord.",
   "license": "MIT",
   "private": true,
   "main": "src/main/main.js",
@@ -32,7 +32,7 @@
     "dist:win": "electron-builder --win --publish never",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win:zip": "electron-builder --win zip --publish never",
-    "icons": "electron scripts/make-icons.js"
+    "icons": "node scripts/make-icons.js"
   },
   "dependencies": {
     "@jitsi/robotjs": "0.6.24",
@@ -56,7 +56,7 @@
   "desktopName": "sklubot.desktop",
   "build": {
     "appId": "fr.sklubot.desktop",
-    "productName": "Sklubot",
+    "productName": "ollobu",
     "artifactName": "Sklubot-${version}-${os}.${ext}",
     "directories": {
       "output": "dist",
@@ -103,11 +103,11 @@
       ],
       "category": "Network",
       "icon": "build/icons",
-      "synopsis": "Ton équipe de bots Sklubot dans une fenêtre, Relais intégré",
-      "description": "L'application Sklubot pour ordinateur : ton serveur Sklubot dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
+      "synopsis": "Ton équipe de bots ollobu dans une fenêtre, Relais intégré",
+      "description": "L'application ollobu pour ordinateur : ton serveur ollobu dans une fenêtre, avec notifications, icône dans la barre et le Relais intégré.",
       "desktop": {
         "entry": {
-          "Name": "Sklubot",
+          "Name": "ollobu",
           "StartupWMClass": "Sklubot"
         }
       },
@@ -150,8 +150,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "runAfterFinish": true,
-      "shortcutName": "Sklubot",
-      "uninstallDisplayName": "Sklubot"
+      "shortcutName": "ollobu",
+      "uninstallDisplayName": "ollobu"
     },
     "mac": {
       "target": [

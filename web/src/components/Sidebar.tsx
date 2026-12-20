@@ -307,7 +307,7 @@ export function Sidebar() {
       {mobileNav && <div className="sidebar-scrim" onClick={() => setMobileNav(false)} aria-hidden="true" />}
       <nav ref={nav} className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "is-mobile-open" : ""}`} aria-label={t("sidebar.bots")}>
         <div className="sidebar-top">
-          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" /><span>Sklubot</span></span>}
+          {!collapsed && <span className="sidebar-brand"><img className="sidebar-logo" src="/icon.svg" width={24} height={24} alt="" /><span>ollobu</span></span>}
           <span className="sidebar-top-actions">
             {!collapsed && (
               <>

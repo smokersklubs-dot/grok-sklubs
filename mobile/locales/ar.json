@@ -1,7 +1,7 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "يستخدم Sklubot الكاميرا فقط عندما تلتقط صورة لبوت.",
-    "NSPhotoLibraryUsageDescription": "يصل Sklubot إلى صورك فقط عندما ترفق صورة برسالة.",
-    "NSMicrophoneUsageDescription": "يستخدم Sklubot الميكروفون فقط عندما تبدأ بنفسك ميزة صوتية مع بوت."
+    "NSCameraUsageDescription": "يستخدم ollobu الكاميرا فقط عندما تلتقط صورة لبوت.",
+    "NSPhotoLibraryUsageDescription": "يصل ollobu إلى صورك فقط عندما ترفق صورة برسالة.",
+    "NSMicrophoneUsageDescription": "يستخدم ollobu الميكروفون فقط عندما تبدأ بنفسك ميزة صوتية مع بوت."
   }
 }

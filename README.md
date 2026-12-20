@@ -1,12 +1,12 @@
-# Sklubot
+# ollobu
 
-![L’équipe Sklubot](docs/characters/team_16x9.jpg)
+![L’équipe ollobu](docs/characters/team_16x9.jpg)
 
 Une équipe de bots IA auto-hébergée. Chaque bot a un nom, un rôle, sa mémoire, ses compétences, son
 **propre ordinateur Linux**, ses fichiers, ses routines — et ils travaillent ensemble. Tout tourne sur ta machine,
 avec tes clés ; les données restent dans un fichier SQLite local.
 
-Sklubot a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
+ollobu a été reconstruit **en salle blanche** : voir [docs/CLEANROOM.md](docs/CLEANROOM.md).
 
 ### Reprendre l'amélioration de l'intelligence
 
@@ -19,7 +19,7 @@ La présence des fonctionnalités et la réussite des tests hors ligne ne démon
 
 ### Artefacts React et archives
 
-Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.
+ollobu propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REACT.md) et l’[import sélectionné de conversations ChatGPT et notes portables](docs/IMPORT-CHATGPT-DOT.md). Ces fonctions utilisent les données réellement fournies ; elles ne transfèrent pas les droits d’un abonnement ni l’état interne d’un agent propriétaire.
 
 ![Discussion avec cartes de question, étapes et routines](docs/screenshots/chat.png)
 
@@ -28,7 +28,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | Domaine | Fonctions |
 |---|---|
 | **Bots** | Nom, rôle, description, consignes permanentes, avatar (12 formes × 11 couleurs), mode assistant personnel ou coéquipier, bot principal, niveau de réflexion, **modèle au choix par bot** (Claude, OpenAI ou xAI par clé d'API, ou **« Mon service »** : ton propre service d'IA compatible OpenAI, Réglages → Modèles, voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)), niveau d'autonomie |
-| **Tes abonnements** | Un bot peut travailler sur **ton abonnement Claude (Pro/Max) ou ChatGPT (Plus/Pro)** au lieu d'une clé d'API : Claude Code et Codex, les outils officiels d'Anthropic et d'OpenAI, tournent dans l'ordinateur du bot ; tu t'y connectes une fois **sur l'écran du bot** (réglages du bot → Cerveau → Se connecter). Les outils de Sklubot leur sont branchés (mémoire, routines, applications, coffre, équipe, écran) et les approbations restent en place. Suivi des fenêtres d'utilisation de 5 h et 7 jours |
+| **Tes abonnements** | Un bot peut travailler sur **ton abonnement Claude (Pro/Max) ou ChatGPT (Plus/Pro)** au lieu d'une clé d'API : Claude Code et Codex, les outils officiels d'Anthropic et d'OpenAI, tournent dans l'ordinateur du bot ; tu t'y connectes une fois **sur l'écran du bot** (réglages du bot → Cerveau → Se connecter). Les outils de ollobu leur sont branchés (mémoire, routines, applications, coffre, équipe, écran) et les approbations restent en place. Suivi des fenêtres d'utilisation de 5 h et 7 jours |
 | **Discussion** | Réponses en direct, résumé « a travaillé 2 min · 7 étapes » dépliable, ligne de réflexion en direct, étapes d'outils repliables, sources web, cartes d'approbation / de question / de connexion, envoi pendant que le bot travaille (le message rejoint le tour en cours), arrêt, nouvelle conversation |
 | **Ordinateur** | **Un ordinateur Linux par bot, gratuit, sur ton serveur** (aucun service payant type Orgo) : **écran en direct** (flux VNC dans le navigateur, observation en lecture seule ou prise de main, puis « rendre la main »), **bureau habillé aux couleurs du bot** (fond d'écran, dock Navigateur/Terminal/Fichiers, page d'accueil avec horloge, nom, rôle et recherche), bouton **« ranger l'écran »** (ferme les fenêtres, garde les connexions), navigateur réparé automatiquement s'il ne répond plus ; conteneur isolé : bureau graphique, navigateur Chromium, terminal, gestionnaire de fichiers, shell root, installation de logiciels ; tout est conservé entre les conversations ; **mise en veille automatique et réveil à la demande** ; capture, clic, saisie, touches, défilement, glisser ; bibliothèque de fichiers téléchargeables ; **vue en direct et prise de contrôle** depuis l'interface |
 | **Applications** | **Catalogue d'applications à ajouter en une étape** (GitHub, Stripe, Hugging Face, documentation technique…), dont les **données de l'activité** pour la chasse aux pépites : HubSpot, Klaviyo, Intercom, Amplitude, Mixpanel, Semrush, Ahrefs, Supermetrics, Windsor.ai (GA4, Search Console, publicités…), Notion. **Connexion OAuth** dans une fenêtre du fournisseur (« Se connecter »), renouvelée automatiquement. Et tout serveur d'outils au standard ouvert MCP (URL + jeton, ou connexion OAuth détectée toute seule). Lectures automatiques, écritures soumises à approbation, « toujours autoriser » mémorisé et révocable |
@@ -45,7 +45,7 @@ Sklubot propose des [artefacts React/TypeScript modifiables](docs/ARTEFACTS-REAC
 | **Compte** | Lien de connexion à usage unique (`node server/dist/sign-in-link.js email`), liste d'adresses autorisées (`ALLOWED_EMAILS` — un filtre, pas une authentification : l'adresse n'est pas vérifiée, voir `.env.example`), changement de mot de passe, export de toutes tes données, suppression du compte |
 | **Langue** | Interface, textes du serveur et réponses des bots en **10 langues** : français, anglais, espagnol, allemand, italien, portugais (Brésil), chinois simplifié, japonais, arabe (de droite à gauche) et hindi ([docs/LANGUES.md](docs/LANGUES.md)) |
 | **Téléphone** | Version mobile installable sur l'écran d'accueil (iPhone, iPad, Android). Appli Android : voir « Télécharger les applications » plus bas |
-| **Ordinateur (application)** | **Application Sklubot pour Windows, macOS et Linux** : ton Sklubot dans sa propre fenêtre, notifications, icône dans la barre avec les non-lus, et le **Relais intégré** pour que tes bots pilotent ton ordinateur avec ton accord — voir [companion/LISEZMOI.md](companion/LISEZMOI.md) |
+| **Ordinateur (application)** | **Application ollobu pour Windows, macOS et Linux** : ton ollobu dans sa propre fenêtre, notifications, icône dans la barre avec les non-lus, et le **Relais intégré** pour que tes bots pilotent ton ordinateur avec ton accord — voir [companion/LISEZMOI.md](companion/LISEZMOI.md) |
 | **Artefacts web** | Créer un prototype privé dans le chat, le modifier, consulter ses versions et télécharger ses fichiers. [Guide des artefacts](docs/ARTEFACTS.md) |
 | **Méthodes de travail** | Tous les bots (modèle par API, Claude Code ou Codex) disposent de 60 procédures françaises consultables par titre avec `guide_read` et d’un index de 169 ressources OpenDesign. [Manuel portable](server/templates/methodes/manuel.md) · [Répertoire OpenDesign](server/templates/methodes/opendesign.md) |
 | **Mise en ligne** | **Installation sur un VPS en une commande** (Docker, HTTPS automatique, mises à jour, sauvegarde) — voir [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) ; ou Coolify — voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) ; **recette de chaque version** (quelle version tourne, `npm run release:check`, essais à la main) — voir [docs/RECETTE.md](docs/RECETTE.md) ; **qualification de la version** (état, matrice fonction par fonction, exploitation, verdict) — voir [docs/release/RAPPORT-FINAL.md](docs/release/RAPPORT-FINAL.md) |
@@ -64,10 +64,10 @@ bon fichier pour l'appareil du visiteur :
 
 | Appareil | Quoi | Où |
 |---|---|---|
-| Windows 10/11 | Application Sklubot (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
-| macOS 12+ (Intel et Apple Silicon) | Application Sklubot (`.dmg`), Relais intégré | idem |
-| Linux | Application Sklubot (`.deb` ou `.AppImage`), Relais intégré | idem |
-| Android | L'appli Sklubot native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
+| Windows 10/11 | Application ollobu (installateur `.exe` ou `.zip` sans installation), Relais intégré | `/telecharger`, ou les [versions GitHub](https://github.com/smokersklubs-dot/grok-sklubs/releases) (`desktop-v…`) |
+| macOS 12+ (Intel et Apple Silicon) | Application ollobu (`.dmg`), Relais intégré | idem |
+| Linux | Application ollobu (`.deb` ou `.AppImage`), Relais intégré | idem |
+| Android | L'appli ollobu native (`mobile/`, celle que la CI teste) dès qu'une version GitHub contient sa variante standard (`sklubot-android-<version>.apk`) ; sinon l'appli web (écran d'accueil). L'ancienne « appli web Android » (`android/`) a été retirée le 17/12/2026 | `/telecharger` (l'ancien lien `/download/sklubot.apk` y renvoie) |
 | iPhone, iPad | Pas d'application native publiée : Safari › Partager › « Sur l'écran d'accueil » | — |
 
 Applications non signées pour l'instant : premier lancement sous Windows (SmartScreen) et macOS (Gatekeeper) expliqué
@@ -101,18 +101,18 @@ public, mets un code dans `SETUP_CODE` (l'installeur VPS le fait seul) : il sera
 
 ### L'ordinateur Linux de chaque bot
 
-Il te faut **Docker** sur la machine qui héberge Sklubot. Construis l'image du bureau une fois (quelques minutes) :
+Il te faut **Docker** sur la machine qui héberge ollobu. Construis l'image du bureau une fois (quelques minutes) :
 
 ```bash
 npm run computer:build
 ```
 
-Au démarrage, Sklubot affiche `Computers: a Linux desktop per bot`. Chaque bot reçoit alors son propre
+Au démarrage, ollobu affiche `Computers: a Linux desktop per bot`. Chaque bot reçoit alors son propre
 conteneur à la première utilisation : Debian, bureau graphique 1280×800, Chromium, terminal, Python, Node.
 Son dossier personnel est conservé (logiciels installés, connexions du navigateur, fichiers). Le dossier
 `~/files` de l'ordinateur est la bibliothèque visible dans l'interface. Un ordinateur inactif depuis 20 minutes
 s'endort ; il se réveille tout seul. Quatre ordinateurs peuvent être éveillés en même temps (`MAX_DESKTOPS`),
-avec 2 Go de mémoire et 2 processeurs chacun (`DESKTOP_MEMORY`, `DESKTOP_CPUS`). Pour en réveiller un autre, Sklubot
+avec 2 Go de mémoire et 2 processeurs chacun (`DESKTOP_MEMORY`, `DESKTOP_CPUS`). Pour en réveiller un autre, ollobu
 endort le moins récent des ordinateurs **inactifs** ; un ordinateur occupé (une commande, un tour Claude Code ou Codex)
 n'est jamais endormi : s'ils le sont tous, il attend qu'un se libère (`COMPUTER_WAIT_SEC`, 90 s), puis le dit clairement.
 **Un ordinateur éveillé par compte** (`MAX_DESKTOPS_PER_ACCOUNT`, 1 par défaut, en plus de `MAX_DESKTOPS` pour tout le
@@ -157,7 +157,7 @@ jamais pendant qu'il attend ton accord ou un point de contrôle des dépenses (i
 le panneau Ordinateur, avec un bouton Arrêter. L'ordinateur n'est jamais endormi pendant qu'une commande tourne ; au plus
 `JOBS_PER_BOT` (4) à la fois, et chacune est arrêtée après `JOB_MAX_HOURS` (6 h). Effacer ou endormir l'ordinateur les
 arrête. Les bots sur abonnement (Claude Code, Codex) gardent leurs propres moyens de lancer des commandes longues :
-Sklubot ne les change pas. Une sortie longue (plus de `SPILL_CHARS`, 20 000 caractères) de `shell_run`, `web_fetch` ou
+ollobu ne les change pas. Une sortie longue (plus de `SPILL_CHARS`, 20 000 caractères) de `shell_run`, `web_fetch` ou
 `page_read` est gardée en entier dans `~/.sklubot/outputs/` ; le modèle en reçoit le début, la fin et le chemin.
 
 **Documents bureautiques.** L'image du bureau contient LibreOffice (sans interface) : `office_convert` (pdf, docx, xlsx,
@@ -193,7 +193,7 @@ attend au plus `LOCK_WAIT_SEC` (60 s, état « Attend l'autre tâche »), puis f
 (comme avant, dans l'ordre) pour un bot sur abonnement Claude Code / Codex (une session par bot), l'offre hébergée
 « Gratuit », ou `BOT_PARALLEL_TASKS=1` (3 par défaut, 3 au plus). Budgets, plafonds et usage comptent toutes les tâches.
 
-Sans Docker, Sklubot se rabat sur un simple navigateur par bot (`npm i playwright && npx playwright install chromium`),
+Sans Docker, ollobu se rabat sur un simple navigateur par bot (`npm i playwright && npx playwright install chromium`),
 et sinon sur la lecture de pages, la ligne de commande et les connecteurs.
 
 ### Développement
@@ -237,7 +237,7 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
   il n'y voit ni tes clés ni tes fichiers, et n'a donc pas besoin de demander avant chaque commande.
   Le conteneur a accès à Internet. Il tourne avec peu de privilèges (pas de nœuds de périphérique, de sockets
   bruts ni d'élévation par programme setuid). En local, sans `DESKTOP_NETWORK`, il **peut joindre les services
-  réseau de la machine hôte** (dont Sklubot lui-même, via `host.docker.internal`) : n'héberge rien de sensible
+  réseau de la machine hôte** (dont ollobu lui-même, via `host.docker.internal`) : n'héberge rien de sensible
   sans mot de passe sur cette machine.
 - **Sans Docker**, la ligne de commande s'exécuterait sur la machine hôte : elle n'est proposée que si tu mets
   `SHELL_ENABLED=1`, et chaque commande demande alors ton accord, quel que soit le niveau d'autonomie du bot.
@@ -269,7 +269,7 @@ d'images par clé d'API ; la voix temps réel xAI et l'« équipe Grok » ont é
 - Mets `PUBLIC_URL` en `https://…` si tu exposes le serveur, et place-le derrière un proxy TLS.
   `PUBLIC_URL` doit être **l'adresse réelle** que ton navigateur utilise : les connexions OAuth aux applications
   reviennent sur `PUBLIC_URL/api/connectors/oauth/callback` (adresse à enregistrer chez les applis qui demandent un
-  identifiant client, comme HubSpot ; elle est affichée dans Sklubot). Les accès OAuth sont chiffrés comme les jetons.
+  identifiant client, comme HubSpot ; elle est affichée dans ollobu). Les accès OAuth sont chiffrés comme les jetons.
 
 ## Organisation
 

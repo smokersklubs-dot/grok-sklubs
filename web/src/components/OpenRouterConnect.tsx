@@ -1,6 +1,6 @@
 /**
  * « Se connecter avec OpenRouter » (server openrouteroauth.ts, freemodels.ts): one click opens OpenRouter's own page in a
- * new window; the person signs in there (Sklubot never sees the password) and OpenRouter hands the server a key for
+ * new window; the person signs in there (ollobu never sees the password) and OpenRouter hands the server a key for
  * their own account — sealed on the server, never sent to this page. Then their bots use their own free requests, and
  * their own credit for paid models if they buy some. Without it, a free account uses its share of the service's free
  * models (shared and limited, not guaranteed forever).
