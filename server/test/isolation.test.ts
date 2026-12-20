@@ -412,6 +412,8 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
   // ART-10 (artifactdata.ts): a collection and an entry of A's page records.
   if (routePath.includes("/records/") && param === "collection") return "quotes";
   if (routePath.includes("/records/") && param === "id") return "q1";
+  // Identity files (identityfiles.ts): a memory note of A's bot.
+  if (param === "entryId" && routePath.includes("/identity-files/memory/")) return "a_memory";
   return table[`${prev}:${param}`];
 }
 function fill(routePath: string, bot: "bot1" | "bot2"): string {
