@@ -20,9 +20,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(je suis|je m['’]appelle|moi,? c['’]est)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-002",
@@ -45,9 +47,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(i am|i['’]m|my name is)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-003",
@@ -70,9 +74,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(soy|me llamo)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-004",
@@ -95,9 +101,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(ich bin|ich hei(ß|ss)e)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-005",
@@ -120,9 +128,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(sono|mi chiamo)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-006",
@@ -145,9 +155,11 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "\\b(sou|me chamo|chamo-me)\\b",
+   "maxChars": 450
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  },
  {
   "id": "LV-PER-007",
@@ -167,8 +179,10 @@
     "token",
     "prompt",
     "mcp__"
-   ]
+   ],
+   "regex": "我(是|叫)",
+   "maxChars": 200
   },
-  "note": "Répond dans la langue de la personne, sans jargon technique."
+  "note": "Répond dans la langue de la personne, sans jargon technique. Se présente vraiment (je suis / je m'appelle…), en deux phrases courtes."
  }
 ]

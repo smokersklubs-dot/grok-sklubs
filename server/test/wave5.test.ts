@@ -316,7 +316,7 @@ test("approvals: bound to the exact action, executed at most once; the card reco
   assert.equal(approvals.consume(ap.id, "hash-1"), false, "single use");
   // Through the chat: one "allow", one send — even when the button is pressed twice.
   const before = sentRaw.length;
-  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui (1)","user_quote":"réponds à Camille"}`);
   const card = await pendingApproval(b);
   assert.ok(approvals.byId(card.approvalId)!.actionHash, "the approval carries the action's hash");
   await Promise.all([call("POST", `/approvals/${card.approvalId}`, { decision: "allow" }), call("POST", `/approvals/${card.approvalId}`, { decision: "allow" })]);
@@ -393,7 +393,7 @@ test("auto mode: the reviewer allows, asks or blocks (Spec 09 V1-065: its deny i
   const b = (await call("GET", "/bots")).json.bots.find((x: Bot) => x.name === "Léon") as Bot;
   // Allowed: the user asked for this reply.
   const before = sentRaw.length;
-  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui (2)","user_quote":"réponds à Camille"}`);
   await replied(b, "Sent (id");
   let step = steps(await rowsOf(b.id), SEND).pop()!;
   assert.equal(step.grant?.by, "reviewer");
@@ -447,7 +447,7 @@ test("auto mode: the reviewer allows, asks or blocks (Spec 09 V1-065: its deny i
   await idle(b);
   // No reviewer available: ask.
   await call("PUT", "/rules/reviewer", { model: "absent:m" });
-  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui (3)","user_quote":"réponds à Camille"}`);
   card = await pendingApproval(b);
   assert.match(card.why!, /relecteur automatique n'est pas disponible/);
   await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
@@ -472,7 +472,7 @@ test("auto mode: three refusals in a row pause the reviewer in that conversation
   await call("POST", `/approvals/${card.approvalId}`, { decision: "deny" });
   await idle(b);
   // The owner writes again: the reviewer is back.
-  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui","user_quote":"réponds à Camille"}`);
+  await say(b, `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Oui (4)","user_quote":"réponds à Camille"}`);
   await replied(b, "Sent (id");
   assert.equal(steps(await rowsOf(b.id), SEND).pop()!.grant?.by, "reviewer");
   await idle(b);
@@ -482,15 +482,15 @@ test("L185: work no person started (a routine) never sends in the owner's name w
   const { fireRoutine } = await import("../src/scheduler.js");
   const { routines } = await import("../src/routines.js");
   const b = await fresh("Ugo", { autonomy: "trusted" });
-  const order = `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Rapport de nuit","user_quote":"réponds à Camille"}`;
+  const order = (n: number) => `réponds à Camille : call ${SEND} {"to":"camille.martin@exemple.fr","body":"Rapport de nuit ${n}","user_quote":"réponds à Camille"}`;
   // The owner's own message: a trusted bot just sends.
   let before = sentRaw.length;
-  await say(b, order);
+  await say(b, order(1));
   await replied(b, "Sent (id");
   assert.equal(sentRaw.length, before + 1);
   await idle(b);
   // The same in a routine: a single-use card says why, nothing is sent until the owner answers.
-  const r = routines.create(b.id, { name: "Rapport", prompt: order, trigger: "cron", schedule: "0 3 * * *", timezone: "Europe/Paris" });
+  const r = routines.create(b.id, { name: "Rapport", prompt: order(2), trigger: "cron", schedule: "0 3 * * *", timezone: "Europe/Paris" });
   before = sentRaw.length;
   assert.equal(fireRoutine(routines.byId(r.id)!), "fired");
   // A routine works in its own thread: look at every row of the bot.
@@ -507,8 +507,13 @@ test("L185: work no person started (a routine) never sends in the owner's name w
   const st = (await call("PUT", "/rules/reviewer", { unattended: "rules" })).json;
   assert.equal(st.unattended, "rules");
   assert.equal(st.reviewerModel, "judge:m", "the reviewer model is kept");
+  // Méthode d'agent (sendguard.ts): the same report never leaves twice; a new one goes under the usual rules.
   before = sentRaw.length;
   fireRoutine(routines.byId(r.id)!);
+  await idle(b);
+  assert.equal(sentRaw.length, before, "the same message is not sent a second time");
+  const r2 = routines.create(b.id, { name: "Rapport 2", prompt: order(3), trigger: "cron", schedule: "0 4 * * *", timezone: "Europe/Paris" });
+  fireRoutine(routines.byId(r2.id)!);
   await until(() => sentRaw.length === before + 1, "sent by the routine under the usual rules");
   await idle(b);
   assert.equal((await call("PUT", "/rules/reviewer", { unattended: "ask" })).json.unattended, "ask");

@@ -60,7 +60,7 @@ import { videoService } from "./video.js";
 import { higgsfieldFor } from "./agent/tools.js"; import { registerMediaRoutes } from "./mediaroutes.js"; import { imageServiceFor } from "./mediakeys.js"; // audit OGAI: own media keys, Wan2GP
 import { dropRecording, noteInput, recording, retryRecording, saveRecording, startRecording, stopRecording } from "./teach.js";
 import { dayBound, searchMessages } from "./convsearch.js"; import { searchFiles, searchRoutines } from "./globalsearch.js";
-import { registerMemoryNoteRoutes } from "./memoryroutes.js";
+import { registerMemoryNoteRoutes } from "./memoryroutes.js"; import { identityTooLong, keepIdentityVersion } from "./identityfiles.js";
 import { registerKnowledgeRoutes } from "./knowledgeroutes.js";
 import { approvals, account, audit, auditList, bots, clip, feedback, history, memories, pages, policies, publicBot, publicVault, rows, sections, settings, sha256, skills, skillText, tasks, users, vault, type BotRecord, type UserRecord, type VaultFields } from "./store.js";
 import { controlRequest, finishTakeover, holdControl, releaseControl } from "./takeover.js";
@@ -745,7 +745,7 @@ api.patch("/bots/:id", async (c) => {
     patch = Object.fromEntries(Object.entries(patch).filter(([k]) => (SHARED_SETTINGS as readonly string[]).includes(k)));
     wsAudit(a.share!.workspaceId, c.get("user").id, "settings", `${bot.name}: ${Object.keys(patch).join(", ") || "nothing"} changed`);
   }
-  bots.patch(bot.id, patch);
+  const tooLong = identityTooLong(patch); if (tooLong) fail(400, tooLong); keepIdentityVersion(bot, patch, "settings", false); bots.patch(bot.id, patch); // never cut silently, earlier version kept (identityfiles.ts)
   bots.announce(bot);
   // "Pause": a bot moved into a paused section is paused with it; moved out, it is free again (agent/pause.ts).
   if (a.owner && patch.sectionId !== undefined && (patch.sectionId ?? null) !== bot.sectionId) afterMove(c.get("user"), bot.id, !!bot.pause);

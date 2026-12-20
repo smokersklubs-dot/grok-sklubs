@@ -20,6 +20,7 @@ import {
   type CreationVersion, type VersionFile,
 } from "../missiontypes.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
+const PROOF_KINDS = new Set(["execution", "file", "page", "source", "creation", "decision"]);
 
 const err = (content: string): ToolOutput => ({ content, isError: true, summary: "not done" });
 const TERMINAL: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
@@ -72,6 +73,7 @@ export const missionTools: BuiltinTool[] = [
         if (!title) return err("Give the mission a title.");
         const helpers = [...new Set((Array.isArray(a.helpers) ? a.helpers : []).filter((h): h is string => typeof h === "string" && h !== c.bot.id && accountBot(c, h) != null))];
         const status = (MISSION_STATUSES as readonly string[]).includes(String(a.status)) ? String(a.status) : "draft";
+        if (status === "done") return err("A new mission has no proof attached yet: create it with another status, attach the result with mission_update, then mark it done.");
         const constraints = parseConstraints(c.user, a.constraints);
         const at = now();
         const m: MissionRow = {
@@ -146,6 +148,11 @@ export const missionTools: BuiltinTool[] = [
             summary: clip(row.title, 60),
           };
         }
+        // Méthode d'agent, en dur: a bot never closes a mission as done without a proof attached to it (an execution, a file,
+        // a page, a source, a creation or a decision) — in this call or before. Without one, the honest state is « uncertain ».
+        if (a.status === "done" && row.status !== "done" && !(linkKind && PROOF_KINDS.has(linkKind)) &&
+            !q.get(`SELECT 1 AS x FROM work_links WHERE object_kind = 'mission' AND object_id = ? AND kind IN (${[...PROOF_KINDS].map(() => "?").join(", ")}) LIMIT 1`, row.id, ...PROOF_KINDS))
+          return err("Not marked done: no proof is attached to this mission. Attach the result in this call (link {kind: execution, file, page, source, creation or decision, ref}) — or, if it cannot be checked, set status « uncertain » and say what is missing.");
         const next: MissionRow = { ...row, rev: row.rev + 1, updated_at: now() };
         let change = "updated";
         if (typeof a.title === "string" && clip(a.title.trim(), 200)) next.title = clip(a.title.trim(), 200);

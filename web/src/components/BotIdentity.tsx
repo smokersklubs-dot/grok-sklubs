@@ -66,7 +66,7 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
     finally { setBusy(false); }
   };
   const saveSoul = () => run(async () => {
-    const r = await api<{ soul: string }>("PUT", `/bots/${enc(bot.id)}/identity-files/soul`, { content: soulDraft });
+    const r = await api<{ soul: string }>("PUT", `/bots/${enc(bot.id)}/identity-files/soul`, { content: soulDraft, base: view?.soul });
     setSoulDraft(r.soul);
     if (view) setView({ ...view, soul: r.soul });
   });

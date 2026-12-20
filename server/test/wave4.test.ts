@@ -370,8 +370,9 @@ test("progress_update: a light line, rate-limited, not a step and not the reply"
 test("anti-loop: the same tool failing again and again, or giving the same result, stops the turn with an explanation", async () => {
   const b = await fresh("Lupa");
   await say(b, `chain ${[1, 2, 3, 4, 5].map((i) => `web_fetch {"url": "ftp://nope/${i}"}`).join(" >> ")}`);
-  await until(async () => notices(await rowsOf(b.id)).some((t) => /tournais en rond.*web_fetch a échoué 4 fois/.test(t)), "loop notice (failures)");
-  assert.equal((await rowsOf(b.id)).filter((r) => r.body.kind === "step" && r.body.tool === "web_fetch").length, 4, "the fifth call never ran");
+  // Méthode d'agent: 1 try + 2 retries, then the turn stops (LOOP_FAIL_STREAK defaults to 3).
+  await until(async () => notices(await rowsOf(b.id)).some((t) => /tournais en rond.*web_fetch a échoué 3 fois/.test(t)), "loop notice (failures)");
+  assert.equal((await rowsOf(b.id)).filter((r) => r.body.kind === "step" && r.body.tool === "web_fetch").length, 3, "the fourth call never ran");
   queue.length = 0;
   await idle(b);
   await say(b, `chain ${[1, 2, 3, 4, 5].map((i) => `memory_search {"query": "zzz${i}"}`).join(" >> ")}`);

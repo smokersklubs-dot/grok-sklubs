@@ -81,7 +81,7 @@ test("L88 documents: passages, search in the bot's and its project's documents, 
   const hits = searchDocs(withProject, "prix du carton de bouteilles");
   assert.equal(hits[0].doc, "Tarifs");
   const res = await tool("docs_search").run({ query: "carton bouteilles" }, ctx(withProject, A));
-  assert.match(String(res.content), /From « Tarifs »:\nLe carton de 12 bouteilles coûte 54 euros/);
+  assert.match(String(res.content), /From « Tarifs » · passage 1\/1:\nLe carton de 12 bouteilles coûte 54 euros/);
   if (withProject.sectionId) assert.match(String((await tool("docs_search").run({ query: "retour bon" }, ctx(withProject, A))).content), /« Procédure retours » \(project\)/);
   assert.match(String((await tool("docs_search").run({ query: "carton" }, ctx(botB, B))).content), /No documents were given/);
   const docs = (await call("a", "GET", `/docbase?kind=bot&id=${botA.id}`)).json.docs;

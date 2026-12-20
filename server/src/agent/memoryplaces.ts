@@ -32,6 +32,9 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS doc_base (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, scope_kind TEXT NOT NULL, scope_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS doc_base_scope ON doc_base (user_id, scope_kind, scope_id);
 `);
+// Méthode d'agent, en dur (20/12): a document says which version it is, until when it holds and what it covers.
+// An expired document is never handed to a bot (searchDocs); each passage comes back with that context.
+for (const col of ["version", "valid_until", "applies_to"]) { try { q.run(`ALTER TABLE doc_base ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`); } catch { /* already there */ } }
 
 export class PlaceError extends Error { constructor(public status: 400 | 404 | 409, message: string) { super(message); } }
 
@@ -98,7 +101,16 @@ function appendText(out: ToolOutput, text: string): ToolOutput {
 
 // ── Document base ───────────────────────────────────────────────────────────────────────────────────────────────
 export type DocScope = { kind: "bot" | "section"; id: string };
-export interface DocInfo { id: string; name: string; chars: number; createdAt: number }
+export interface DocMeta { version: string; validUntil: string; appliesTo: string }
+export interface DocInfo extends DocMeta { id: string; name: string; chars: number; createdAt: number }
+const today = () => new Date().toISOString().slice(0, 10);
+/** Version, last valid day (YYYY-MM-DD) and scope from what the owner typed; a wrong date is refused, not guessed. */
+export function docMeta(raw: { version?: unknown; validUntil?: unknown; appliesTo?: unknown } = {}): DocMeta {
+  const validUntil = String(raw.validUntil ?? "").trim();
+  if (validUntil && (!/^\d{4}-\d{2}-\d{2}$/.test(validUntil) || Number.isNaN(Date.parse(validUntil)))) throw new PlaceError(400, "La date de validité doit s'écrire AAAA-MM-JJ.");
+  return { version: clip(cleanInvisible(String(raw.version ?? "")), 40), validUntil, appliesTo: clip(cleanInvisible(String(raw.appliesTo ?? "")), 200) };
+}
+export const docExpired = (validUntil: string, day = today()) => !!validUntil && validUntil < day;
 
 /** The scope, checked to belong to `userId` (account isolation): their own agent bot, or their own project. */
 export function ownScope(userId: string, kind: unknown, id: unknown): DocScope {
@@ -108,9 +120,10 @@ export function ownScope(userId: string, kind: unknown, id: unknown): DocScope {
   throw new PlaceError(404, "Ce bot ou ce projet n'existe pas.");
 }
 export const listDocs = (userId: string, s: DocScope): DocInfo[] =>
-  q.all<any>("SELECT id, name, LENGTH(text) AS chars, created_at FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ? ORDER BY created_at DESC", userId, s.kind, s.id)
-    .map((r) => ({ id: r.id, name: r.name, chars: r.chars, createdAt: r.created_at }));
-export function addDoc(userId: string, s: DocScope, rawName: unknown, rawText: unknown): DocInfo {
+  q.all<any>("SELECT id, name, LENGTH(text) AS chars, created_at, version, valid_until, applies_to FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ? ORDER BY created_at DESC", userId, s.kind, s.id)
+    .map((r) => ({ id: r.id, name: r.name, chars: r.chars, createdAt: r.created_at, version: r.version, validUntil: r.valid_until, appliesTo: r.applies_to }));
+export function addDoc(userId: string, s: DocScope, rawName: unknown, rawText: unknown, rawMeta?: { version?: unknown; validUntil?: unknown; appliesTo?: unknown }): DocInfo {
+  const meta = docMeta(rawMeta);
   const name = clip(cleanInvisible(String(rawName ?? "")), 120);
   const text = String(rawText ?? "").replace(/\r\n/g, "\n").trim();
   if (!name) throw new PlaceError(400, "Donne un nom au document.");
@@ -119,8 +132,8 @@ export function addDoc(userId: string, s: DocScope, rawName: unknown, rawText: u
   if (looksSecret(text)) throw new PlaceError(400, "Ce document contient ce qui ressemble à un mot de passe ou une clé : retire-le d'abord (les secrets vont au coffre).");
   if (listDocs(userId, s).length >= DOCS_PER_SCOPE) throw new PlaceError(409, `Déjà ${DOCS_PER_SCOPE} documents ici : retire-en un d'abord.`);
   const id = newId("doc");
-  q.run("INSERT INTO doc_base (id, user_id, scope_kind, scope_id, name, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, userId, s.kind, s.id, name, text, now());
-  return { id, name, chars: text.length, createdAt: now() };
+  q.run("INSERT INTO doc_base (id, user_id, scope_kind, scope_id, name, text, created_at, version, valid_until, applies_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, userId, s.kind, s.id, name, text, now(), meta.version, meta.validUntil, meta.appliesTo);
+  return { id, name, chars: text.length, createdAt: now(), ...meta };
 }
 export const removeDoc = (userId: string, id: string): boolean => q.run("DELETE FROM doc_base WHERE id = ? AND user_id = ?", id, userId).changes > 0;
 
@@ -145,13 +158,37 @@ export function docScopesOf(bot: Pick<BotRecord, "id" | "userId" | "sectionId">)
   if (bot.sectionId && sections.owned(bot.userId, bot.sectionId)) out.push({ kind: "section", id: bot.sectionId });
   return out;
 }
-export function searchDocs(bot: Pick<BotRecord, "id" | "userId" | "sectionId">, query: string, limit = 5): { doc: string; scope: DocScope["kind"]; text: string; score: number }[] {
-  const hits: { doc: string; scope: DocScope["kind"]; text: string; score: number }[] = [];
-  for (const s of docScopesOf(bot))
-    for (const d of q.all<{ name: string; text: string }>("SELECT name, text FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ?", bot.userId, s.kind, s.id))
-      for (const p of passages(d.text)) { const score = relevance(query, `${d.name} ${p}`); if (score >= 0.2) hits.push({ doc: d.name, scope: s.kind, text: p, score }); }
-  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+export interface DocHit extends DocMeta { doc: string; scope: DocScope["kind"]; text: string; score: number; part: number; parts: number; heading: string; addedAt: number }
+/** The last heading (Markdown « # … » or a short line ending in « : ») before a passage, so a bot knows which section it reads. */
+function headingBefore(ps: string[], i: number): string {
+  for (let k = i; k >= 0; k--) {
+    const lines = ps[k].split("\n").filter((l) => /^#{1,6}\s+\S|^[^\n]{2,80}:$/.test(l.trim()));
+    if (lines.length) return clip(lines[lines.length - 1].trim().replace(/^#+\s*/, "").replace(/:$/, ""), 80);
+  }
+  return "";
 }
+/** Matching passages of the bot's and its project's documents; documents past their validity date are skipped (counted in `expired`). */
+export function searchDocs(bot: Pick<BotRecord, "id" | "userId" | "sectionId">, query: string, limit = 5): DocHit[] & { expired?: number } {
+  const hits: DocHit[] = [];
+  let expired = 0;
+  for (const s of docScopesOf(bot))
+    for (const d of q.all<{ name: string; text: string; version: string; valid_until: string; applies_to: string; created_at: number }>("SELECT name, text, version, valid_until, applies_to, created_at FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ?", bot.userId, s.kind, s.id)) {
+      const ps = passages(d.text);
+      const found = ps.map((p, i) => ({ p, i, score: relevance(query, `${d.name} ${p}`) })).filter((x) => x.score >= 0.2);
+      if (!found.length) continue;
+      if (docExpired(d.valid_until)) { expired++; continue; }
+      for (const x of found) hits.push({ doc: d.name, scope: s.kind, text: x.p, score: x.score, part: x.i + 1, parts: ps.length, heading: headingBefore(ps, x.i), version: d.version, validUntil: d.valid_until, appliesTo: d.applies_to, addedAt: d.created_at });
+    }
+  // Equal relevance (several versions of a price list): a dated one valid longest, then the newest given, comes first —
+  // never the order the documents were added in.
+  hits.sort((a, b) => b.score - a.score || b.validUntil.localeCompare(a.validUntil) || b.addedAt - a.addedAt);
+  return Object.assign(hits.slice(0, limit), { expired });
+}
+const hitHeader = (h: DocHit) => [
+  `From « ${h.doc} »${h.scope === "section" ? " (project)" : ""}`,
+  h.version && `version ${h.version}`, h.validUntil && `valid until ${h.validUntil}`, h.appliesTo && `applies to: ${h.appliesTo}`,
+  `passage ${h.part}/${h.parts}`, h.heading && `section « ${h.heading} »`,
+].filter(Boolean).join(" · ");
 
 // ── Tools ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const str = (description: string) => ({ type: "string", description });
@@ -168,8 +205,10 @@ export const placeTools: BuiltinTool[] = [
     group: "memory", activity: "remembering", label: "Searching documents", parallel: true,
     run: async (a, c) => {
       const hits = searchDocs(c.bot, String(a.query ?? "").slice(0, 300));
+      const old = hits.expired ? `\n\n(${hits.expired} matching document(s) skipped: past their validity date. Tell the user if the answer depends on them.)` : "";
+      if (!hits.length && old) return { content: `No valid passage matches.${old}`, summary: "0 passages" };
       if (!hits.length) return { content: docScopesOf(c.bot).some((s) => q.get("SELECT 1 AS x FROM doc_base WHERE user_id = ? AND scope_kind = ? AND scope_id = ? LIMIT 1", c.user.id, s.kind, s.id)) ? "No passage of your documents matches." : "No documents were given to you or your project yet.", summary: "0 passages" };
-      return { content: hits.map((h) => `From « ${h.doc} »${h.scope === "section" ? " (project)" : ""}:\n${h.text}`).join("\n\n---\n\n"), summary: `${hits.length} passages` };
+      return { content: hits.map((h) => `${hitHeader(h)}:\n${h.text}`).join("\n\n---\n\n") + old, summary: `${hits.length} passages` };
     },
   },
   {
