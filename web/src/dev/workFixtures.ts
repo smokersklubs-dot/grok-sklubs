@@ -64,9 +64,13 @@ export function workFixture(o: FixtureOptions): WorkFixture {
   const tickets = base("demo_mis_tickets", { title: L("Répondre aux tickets du matin", "Answer the morning tickets"), botId: ORBIT, status: "done", state: "done", progress: 100, updatedAt: NOW - 2 * H, endedAt: NOW - 2 * H });
   const draft = base("demo_mis_draft", { title: L("Préparer les soldes de janvier", "Prepare the January sale"), status: "draft", state: "draft", updatedAt: NOW - 30 * H });
 
-  const detail = (m: MissionSummary, extra: Partial<MissionDetail> = {}): MissionDetail => ({ ...m, links: [], decisions: [], creations: summaries(m.id), activity: [], access: { canEdit: true, owner: true }, ...extra, launch: extra.launch ?? null });
+  const detail = (m: MissionSummary, extra: Partial<MissionDetail> = {}): MissionDetail => ({ ...m, links: [], decisions: [], creations: summaries(m.id), activity: [], access: { canEdit: true, owner: true }, ...extra, launch: extra.launch ?? null, promises: extra.promises ?? [] });
   const missions: MissionDetail[] = [
     detail(pack, {
+      promises: [
+        { id: 1, text: L("Trois devis PDF sont dans la bibliothèque", "Three quote PDFs are in the library"), author: "user", kept: false, proof: null, createdAt: NOW - 30 * H },
+        { id: 2, text: L("Le tableau compare prix, délai et minimum", "The table compares price, lead time and minimum"), author: "bot", kept: true, proof: { kind: "file", ref: "emballages/comparatif.csv", label: "comparatif.csv", at: NOW - 2 * H }, createdAt: NOW - 29 * H },
+      ],
       decisions: [
         { approvalId: "demo_apr_1", tool: "send_email", status: "pending", title: L("Envoyer la demande de devis à Cartonnages du Rhône", "Send the quote request to Cartonnages du Rhône"), askedAt: NOW - 6 * MIN, resolvedAt: null, target: { botId: JUNO, generation: 1, thread: 0, seq: 5 } },
         { approvalId: "demo_apr_0", tool: "web_form", status: "allowed", title: L("Remplir le formulaire de PackPro", "Fill in PackPro’s form"), askedAt: NOW - 3 * H, resolvedAt: NOW - 3 * H + 4 * MIN, target: { botId: JUNO, generation: 1, thread: 0, seq: 3 } },

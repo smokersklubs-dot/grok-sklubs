@@ -262,3 +262,20 @@ Rien n'est encore **validé avec un modèle réel** ni **comparé à Grok Bot**.
 Limites : la révision d'une méthode est demandée au bot, pas imposée par une mesure automatique ; le banc
 « avec / sans » existant (`/skills/:id/bench`) reste l'outil de comparaison d'une méthode. Le chantier 10 demande un
 déploiement en préproduction de cette branche et une clé de bot d'évaluation : la campagne réelle n'a pas été lancée.
+
+## 9. Promesses prouvées (20/12/2026)
+
+Idée reprise de Rattle (anthropics/rattle : une fonction déclare ce qu'elle garantit et le compilateur refuse tant que la
+preuve manque). Idée seulement : aucun code, aucune dépendance reprise.
+
+| Élément | Où | État |
+|---|---|---|
+| Promesses d'une mission (10 au plus, sans doublon), écrites par le propriétaire ou le bot | `server/src/missionpromises.ts`, `POST /missions` (`promises`), `POST/DELETE /missions/:id/promises` | codé, testé hors ligne |
+| Le bot rattache une preuve à chaque promesse (`mission_update` `keep`) ; une preuve qui n'existe pas est refusée | `server/src/agent/missiontools.ts` | codé, testé hors ligne |
+| « done » refusé tant qu'une promesse n'a pas de preuve qui tient **au moment de la clôture** (une preuve supprimée ne compte plus) | `missiontools.ts`, `missionproof.ts` | codé, testé hors ligne |
+| Les promesses sont dans la consigne de lancement du bot | `server/src/missionbrief.ts` | codé, testé hors ligne |
+| Section « Promesses » de la page Mission (tenue / à prouver, ajout, retrait si non tenue) | `web/src/components/MissionPromises.tsx` | codé, vu en capture avec données fictives |
+
+Limites : le contrôle prouve l'existence et la provenance d'une preuve (fichier, page, création, exécution), pas que son
+contenu tient la promesse ; c'est au propriétaire d'en juger. Le propriétaire, lui, peut toujours clore une mission.
+Pas validé avec un modèle réel, pas comparé à Grok Bot. Tests : `server/test/promesses-prouvees.test.ts` (4).
