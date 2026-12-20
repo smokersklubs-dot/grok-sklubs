@@ -62,29 +62,29 @@ export function changeNote(user: UserRecord, memoryId: string, change: { text?: 
   if (change.pinned !== undefined && typeof change.pinned !== "boolean") throw new NoteError(400, "pinned must be true or false.");
   const until = change.until === undefined ? undefined : change.until === null || change.until === "" ? null : cleanDay(change.until);
   if (until === null && change.until !== null && change.until !== "" && change.until !== undefined) throw new NoteError(400, "The end date must be a day, YYYY-MM-DD.");
-  if (change.pinned !== undefined || until !== undefined) setMarks(user.id, m, { pinned: change.pinned as boolean | undefined, until }, "owner");
   if (change.status !== undefined && !["active", "archived", "contested"].includes(String(change.status))) throw new NoteError(400, "Unknown status.");
-  if (change.text !== undefined) {
-    const text = clip(cleanInvisible(String(change.text ?? "")).replace(/\s+/g, " ").trim(), NOTE_CHARS); // invisible characters never enter memory (memorysave.ts)
-    if (!text) throw new NoteError(400, "Write what to remember.");
-    // Secrets never go in memory, even typed by the owner: they belong in the vault (sensitive.ts).
-    if (looksSecret(text)) throw new NoteError(400, "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.");
+  const text = change.text === undefined ? m.text : clip(cleanInvisible(String(change.text ?? "")).replace(/\s+/g, " ").trim(), NOTE_CHARS);
+  if (!text) throw new NoteError(400, "Write what to remember.");
+  if (change.text !== undefined && looksSecret(text)) throw new NoteError(400, "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.");
+
+  // A bad text or status must not silently commit a pin or a new deadline.
+  q.tx(() => {
+    if (change.pinned !== undefined || until !== undefined) setMarks(user.id, m, { pinned: change.pinned as boolean | undefined, until }, "owner");
     if (text !== m.text) {
-      // The owner typed it: a sensitive topic is kept, with its category, so the recall still follows Settings → Memory.
-      q.run("UPDATE memories SET text = ?, category = ? WHERE id = ?", text, sensitiveCategory(text), m.id);
+      // A quote supporting the previous text cannot confirm the replacement.
+      q.run("UPDATE memories SET text = ?, quote = '', category = ? WHERE id = ?", text, sensitiveCategory(text), m.id);
       noteHistory(m.id, m.botId, "edited", m.text, text, "owner");
     }
-  }
-  // The user confirms a note themselves (or takes the confirmation back).
-  if ((change.confidence === "confirmed" || change.confidence === "once") && change.confidence !== m.confidence) {
-    memories.setConfidence(m.id, change.confidence);
-    noteHistory(m.id, m.botId, "confidence", m.confidence, change.confidence, "owner");
-  }
-  if (change.status !== undefined && change.status !== m.status) {
-    memories.setStatus(m.id, change.status as MemoryStatus);
-    if (change.status === "active" && m.status === "archived") memoryKeep.unbury(m.botId, m.text);
-    noteHistory(m.id, m.botId, "status", m.status, String(change.status), "owner");
-  }
+    if ((change.confidence === "confirmed" || change.confidence === "once") && change.confidence !== m.confidence) {
+      memories.setConfidence(m.id, change.confidence);
+      noteHistory(m.id, m.botId, "confidence", m.confidence, change.confidence, "owner");
+    }
+    if (change.status !== undefined && change.status !== m.status) {
+      memories.setStatus(m.id, change.status as MemoryStatus);
+      noteHistory(m.id, m.botId, "status", m.status, String(change.status), "owner");
+    }
+    if ((change.status ?? m.status) === "active" && (text !== m.text || m.status === "archived")) memoryKeep.unbury(m.botId, text);
+  });
   emit(user.id, { type: "memories", botId: m.botId });
   return memories.owned(user.id, m.id)!;
 }

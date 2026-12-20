@@ -68,6 +68,8 @@ test("project instructions, CSS, claims and design choices never fall back to an
   assert.match(String((await claims.run(args, context(a))).content), /BACKED/);
   assert.match(String((await claims.run(args, context(b))).content), /NOT VALIDATED/);
   assert.equal((await call("a", "PUT", "/brand" + scope(two), kit("Atoll", "#ffeedd"))).status, 200);
+  assert.equal((await call("a", "GET", "/design/systems/brand" + scope(two))).json.system.tokens.accent, "#ffeedd");
+  assert.equal((await call("a", "GET", "/design/systems/brand" + scope(one))).json.system.tokens.accent, "#123456");
   assert.match(prompt(b), /Atoll\.svg/);
   assert.doesNotMatch(prompt(a), /Atoll\.svg/);
 });
@@ -165,4 +167,42 @@ test("bot documents stay in their original project on move and remain removable 
   assert.equal((await call("a", "DELETE", "/docbase/" + doc.id)).status, 200);
   bots.patch(bot.id, { sectionId: one });
   assert.deepEqual(matches(bots.byId(bot.id)!), []);
+});
+
+test("owner export keeps project provenance and excludes the other account", async () => {
+  const local = (await call("a", "GET", "/export/data")).json.work;
+  const remote = (await call("b", "GET", "/export/data")).json.work;
+  for (const list of ["brandKits", "facts", "designJournal"]) {
+    assert.ok(local[list].some((row: {section_id: string}) => row.section_id === one));
+    assert.deepEqual(remote[list], []);
+  }
+});
+
+test("an earlier remember request never authorises project sharing by other bots, routines or external content", async () => {
+  const agent = createBot(one);
+  const tool = placeTools.find((t) => t.spec.name === "project_memory_save")!;
+  const text = "Utiliser du papier gaufré";
+  rows.append(agent, { kind: "message", role: "user", text: "Retiens pour ce projet : " + text }, 0);
+  for (const patch of [{ origin: "routine" }, { origin: "bot" }, { origin: "resume" }, { tainted: true }]) {
+    const out = await tool.run({ text }, { ...context(agent), ...patch });
+    assert.equal(out.isError, true);
+  }
+  bots.patch(agent.id, { sectionId: two });
+  assert.equal((await tool.run({ text }, context(agent))).isError, true);
+  assert.equal(q.get("SELECT 1 FROM team_notes WHERE scope_id = ? AND text = ?", one, text), undefined);
+});
+
+test("project notes require explicit project sharing in the user's own latest request", async () => {
+  const agent = createBot(two);
+  const tool = placeTools.find((t) => t.spec.name === "project_memory_save")!;
+  const text = "Utiliser un papier crème";
+  for (const prefix of ["Retiens que ", "Ne retiens pas pour ce projet : "]) {
+    rows.append(agent, { kind: "message", role: "user", text: prefix + text }, 0);
+    assert.equal((await tool.run({ text }, context(agent))).isError, true);
+  }
+  assert.equal(q.get("SELECT 1 FROM team_notes WHERE scope_id = ? AND text = ?", two, text), undefined);
+  for (const [prefix, note] of [["Retiens pour ce projet : ", text], ["Remember for this project: ", "Use cream paper"]]) {
+    rows.append(agent, { kind: "message", role: "user", text: prefix + note }, 0);
+    assert.match(String((await tool.run({ text: note }, context(agent))).content), /Saved in the memory/);
+  }
 });

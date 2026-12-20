@@ -53,7 +53,7 @@ export function evolution(bot: BotRecord, at=now()): Evolution {
 }
 function owned(c:Context) {
   const bot=bots.owned((c.get("user") as UserRecord).id, c.req.param("id") ?? "");
-  if (!bot || bot.kind!=="agent") return fail(404,"That bot does not exist.");
+  if (!bot || bot.kind!=="agent") return fail(404, "That bot does not exist.");
   c.header("Cache-Control","private, no-store");
   return bot;
 }
@@ -65,15 +65,15 @@ export function registerEvolution(api:Hono<any>) {
     const {revision,focus,version}=data;
     if (Object.keys(data).some(k=>!["revision","focus","version"].includes(k)) ||
       !Number.isSafeInteger(revision) || revision<0 || (version!==1 && version!==2) || !(focus===null || isDimension(focus)))
-      return c.json({error:"Invalid profile setting."},400);
-    if (!changeCoaching(bot.id,{revision,focus,version},now())) return c.json({error:"The profile changed. Refresh it first."},409);
+      return fail(400, "Invalid profile setting.");
+    if (!changeCoaching(bot.id,{revision,focus,version},now())) return fail(409, "The profile changed. Refresh it first.");
     return c.json(evolution(bot));
   });
   api.post("/bots/:id/evolution/methods/:rule/withdraw",async c=>{
     const {revision}=await body(c);
     const bot=owned(c);
     if (!withdrawMethod(bot.userId,bot.id,c.req.param("rule"),revision,now()))
-      return c.json({error:"This rule changed or is unavailable."},409);
+      return fail(409, "This rule changed or is unavailable.");
     return c.json(evolution(bot));
   });
 }

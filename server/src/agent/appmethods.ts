@@ -9,6 +9,7 @@ import { guideIndex, findGuide } from "./guides.js";
 import { individualMethods, designReferences, guideKey } from "./workmethods.js";
 import { briefs } from "./methodbriefs.js";
 import { contextualMethods } from "./methodcues.js";
+import { coaching } from "./coaching.js";
 import { memoryKeep } from "./memorykeep.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
@@ -154,7 +155,7 @@ export function appMethodBrief(query: string, locale: Locale, owner?: string, bo
     fr: "Méthodes Sklubot. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage.",
     en: "Sklubot methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.",
   });
-  return [rule, ...lines, owner && botId ? pastChecks(owner, botId, query, locale) : ""].filter(Boolean).join("\n");
+  return [rule, ...lines, owner && botId && coaching(botId).version === 2 ? pastChecks(owner, botId, query, locale) : ""].filter(Boolean).join("\n");
 }
 
 export function methodForTurn(trigger: Trigger | undefined, user: { id: string; locale: Locale }, botId?: string) {

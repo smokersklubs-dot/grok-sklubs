@@ -132,7 +132,7 @@ test("a bot's turn becomes a job of the central orchestrator: persona as instruc
     await quick(other.id);
     assert.equal(o.jobs[2].subject, "owner");
     assert.equal(o.jobs[2].workspace_id, "sklubs-private");
-    assert.equal(o.jobs[3].workspace_id, "grokbot");
+    assert.equal(o.jobs[3].workspace_id, "sklubs-private", "other companions also opt out, independently of GPU routing");
     assert.equal(o.jobs[3].subject, undefined);
   } finally { stop(o); }
 });

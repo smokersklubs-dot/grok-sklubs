@@ -51,10 +51,17 @@ export const rules = {
     return toRule(q.get("SELECT * FROM rules WHERE id = ?", id));
   },
   update(id: string, f: { text?: string; enabled?: boolean; botId?: string | null; routineId?: string | null; trigger?: RuleTrigger | null }) {
-    if (typeof f.text === "string" && f.text.trim()) q.run("UPDATE rules SET text = ? WHERE id = ?", clip(f.text.trim(), 500), id);
-    if (typeof f.enabled === "boolean") q.run("UPDATE rules SET enabled = ? WHERE id = ?", f.enabled ? 1 : 0, id);
-    if (f.botId !== undefined) q.run("UPDATE rules SET bot_id = ? WHERE id = ?", f.botId, id);
-    if (f.routineId !== undefined || f.trigger !== undefined) q.run("UPDATE rules SET routine_id = ?, trigger_kind = ? WHERE id = ?", f.routineId ?? null, f.routineId ? null : f.trigger ?? null, id);
+    // Apply the owner edit and its method history together, including when a scope change fails.
+    const fields: Record<string, string | number | null> = {};
+    if (typeof f.text === "string" && f.text.trim()) fields.text = clip(f.text.trim(), 500);
+    if (typeof f.enabled === "boolean") fields.enabled = f.enabled ? 1 : 0;
+    if (f.botId !== undefined) fields.bot_id = f.botId;
+    if (f.routineId !== undefined || f.trigger !== undefined) {
+      fields.routine_id = f.routineId ?? null;
+      fields.trigger_kind = f.routineId ? null : f.trigger ?? null;
+    }
+    const assignments = Object.keys(fields).map(column => column + " = ?");
+    if (assignments.length) q.run("UPDATE rules SET " + assignments.join(", ") + " WHERE id = ?", ...Object.values(fields), id);
     return toRule(q.get("SELECT * FROM rules WHERE id = ?", id));
   },
   remove: (id: string) => q.run("DELETE FROM rules WHERE id = ?", id),

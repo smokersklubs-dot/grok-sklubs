@@ -66,11 +66,25 @@ export function looksSecret(text: string): boolean {
   return /\b(?=[A-Za-z0-9_\-]{24,}\b)(?=[^\s]*\d)(?=[^\s]*[a-z])(?=[^\s]*[A-Z])[A-Za-z0-9_\-]{24,}\b/.test(text);
 }
 
+// A negated request is never consent. Match the verb itself, not negatives in
+// the fact to remember ("retiens que je ne livre pas le samedi").
+export function refusesMemory(text: string): boolean {
+  const n = normalize(text);
+  return /\b(?:(?:ne |n')(?:retiens|memorise|enregistre|garde|note)(?: surtout)? (?:pas|plus|jamais)|ne (?:pas|jamais) (?:retenir|memoriser|enregistrer|garder|noter)|(?:don't|do not|never) (?:remember|memorize|keep|save|store|note)|no (?:recuerdes|recuerda|memorices|apuntes)|(?:merk|merke) dir (?:das )?nicht|non (?:ricordare|memorizzare|memorizza)|nao (?:lembre|guarde|memorize))\b/.test(n)
+    || /(?:别|不要|不能)(?:记住|记下|保存)/.test(n);
+}
+
 /** The user's last message asks, in so many words, to remember something. */
-export function explicitRemember(bot: BotRecord, thread = 0): boolean {
+export function explicitRemember(bot: BotRecord, thread = 0, project = false): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
-  if (!last || last.body.kind !== "message") return false;
+  if (!last || last.body.kind !== "message" || refusesMemory(last.body.text)) return false;
   const n = normalize(last.body.text);
+  // Mentioning a project is not itself a request to share a private note.
+  if (project) {
+    if (/\b(?:ne (?:partage|diffuse) pas|sans partager|pas pour|don't share|do not share|not for|private|privee?)\b/.test(n)) return false;
+    const shared = /\b(?:(?:pour|dans|avec) (?:le |la |ce |cette |notre |l')?(?:projet|equipe)|(?:for|in|with) (?:the |this |our )?(?:project|team)|para (?:el |o )?(?:proyecto|equipo|projeto|equipe)|fur (?:das )?(?:projekt|team)|per (?:il |la )?(?:progetto|squadra))\b/.test(n);
+    if (!shared && !/(?:给|为|在)(?:这个)?(?:项目|团队)/.test(n)) return false;
+  }
   return /\b(retiens|retenir|souviens|souviens-toi|rappelle-toi|memorise|memoriser|note bien|garde en memoire|n'oublie pas|remember|memorize|keep in mind|note that|don't forget|recuerda|acuerdate|no olvides|apunta|merk dir|merke dir|vergiss nicht|ricorda|ricordati|non dimenticare|memorizza|lembre|lembra|lembre-se|nao esqueca|memorize)\b/.test(n) || /记住|记下|别忘了|不要忘记/.test(n);
 }
 
@@ -82,6 +96,8 @@ export function explicitForget(bot: BotRecord, thread = 0): boolean {
   const last = rows.recentMessages(bot.id, bot.generation, 12, thread).filter(typedByUser).pop();
   if (!last || last.body.kind !== "message") return false;
   const n = normalize(last.body.text);
+  if (/\b(?:(?:ne |n')(?:oublie|oublies|efface|supprime|retire)(?: surtout)? (?:pas|plus|jamais)|ne (?:pas|jamais) (?:oublier|effacer|supprimer|retirer)|(?:don't|do not|never) (?:forget|delete|erase|remove)|no (?:olvides|borres|elimines)|(?:vergiss|losche) (?:das )?nicht|non (?:dimenticare|cancellare)|nao (?:esqueca|apague))\b/.test(n)
+      || /(?:别|不要|不能)(?:忘记|忘掉|删除|删掉)/.test(n)) return false;
   return /\b(oublie|oublies|oublier|oubliez|efface|effacer|effacez|supprime|supprimer|supprimez|retire|retirer|forget|delete|erase|remove|olvida|olvidate|borra|elimina|vergiss|losche|entferne|dimentica|dimenticati|cancella|rimuovi|esqueca|esquece|apague|apaga|remova)\b/.test(n) || /忘记|忘掉|删除|删掉/.test(n);
 }
 

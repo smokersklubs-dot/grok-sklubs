@@ -58,7 +58,7 @@ import { bgTasks, publicTask, startTask, stopTask } from "./bgtasks.js"; import 
 import { findCode, mailAccounts } from "../native/access.js";
 import { hideForAWhile } from "../store.js";
 import { findQuote as findMemoryQuote, typedByUser as ownerMessage } from "./grounding.js";
-import { explicitRemember, memoryVerdict } from "./sensitive.js";
+import { explicitRemember, memoryVerdict, refusesMemory } from "./sensitive.js";
 import { committingKind, probe, seenOf, seenTarget } from "./bind.js"; import { boundClick, browserDownloadTools, browserTabTools, shot, tabLine, typeSecret } from "./tools-browser.js";
 import { elementTools, openInWords } from "./tools-elements.js"; import { browserPlusTools, shrinkShot } from "./tools-browserplus.js"; import { noteShots, sameScreen } from "./screendedup.js"; import { traceClicks } from "./clicktrail.js"; import { appTreeTools } from "./tools-apptree.js"; import { pageAuditTools } from "./tools-pageaudit.js"; // L65/L74/L75/L81: element tools, in words; L65 same screen skipped; L164 app reader; L115 page_audit
 import { cardLabel, cardTools } from "./payments.js";
@@ -697,7 +697,7 @@ const memoryTools: BuiltinTool[] = [
       const until = cleanDay(a.until) ?? undefined;
       if (a.until != null && a.until !== "" && !until) return { content: "Invalid end date. Use YYYY-MM-DD.", isError: true, summary: "not kept" };
       const last = c.origin === "user" ? rows.recentMessages(c.bot.id, c.bot.generation, 12, c.thread ?? 0).filter(ownerMessage).at(-1) : undefined;
-      if (last && memoryKeep.skipped(c.bot.id, c.bot.generation, last.seq))
+      if (last?.body.kind === "message" && (memoryKeep.skipped(c.bot.id, c.bot.generation, last.seq) || refusesMemory(last.body.text)))
         return { content: "Not kept: the owner marked this message as private.", isError: true, summary: "not kept" };
       const source = last?.body.kind === "message" && !c.tainted
         ? findMemoryQuote(text, [{ seq: last.seq, text: last.body.text, at: last.createdAt }]) : null;

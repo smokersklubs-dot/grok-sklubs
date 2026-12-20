@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, FileEntry, Routine } from "../api/types";
 import { ArtifactLibrary } from "../components/ArtifactSheet";
 import { Character, useCharacterState } from "../components/Character";
+import { CompanionEvolution } from "../components/CompanionEvolution";
 import { Icon } from "../components/Icon";
 import { Card, Chip, Empty, ErrorNote, Loading, Row, Segmented, SectionTitle, tap } from "../components/ui";
 import { errText, useT } from "../i18n";
@@ -49,6 +50,7 @@ function Activity({ bot }: { bot: Bot }) {
   };
   return (
     <View>
+      <CompanionEvolution bot={bot} />
       {bot.kind === "room" ? (
         <>
           <SectionTitle>{t("details.members")}</SectionTitle>

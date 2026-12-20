@@ -270,7 +270,9 @@ export const placeTools: BuiltinTool[] = [
     run: async (a, c) => {
       const section = c.bot.sectionId && sections.owned(c.bot.userId, c.bot.sectionId);
       if (!section) return { content: "You are not in a project: use memory_save.", isError: true };
-      if (!explicitRemember(c.bot, c.thread ?? 0)) return { content: "Not kept: a project note is saved only when the user asks, in their own message, to remember it. Use memory_save for your own notes.", isError: true, summary: "not kept" };
+      const active = bots.owned(c.user.id, c.bot.id);
+      if (c.tainted || (c.origin !== undefined && c.origin !== "user") || active?.sectionId !== section.id || !explicitRemember(c.bot, c.thread ?? 0, true))
+        return { content: "Not kept: ask the user to request this project note directly in a new message. Never reuse earlier consent for a routine, a bot, or external content.", isError: true, summary: "not kept" };
       const text = clip(cleanInvisible(String(a.text ?? "")), 500);
       const v = memoryVerdict(c.user.id, text, true);
       if (!text) return { content: "Nothing to remember.", isError: true };

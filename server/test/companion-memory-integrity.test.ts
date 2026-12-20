@@ -155,6 +155,44 @@ test("an explicit memory_save cannot override the owner's skip mark", async () =
   assert.equal(memoryKeep.derivativeFilter(bot.id)(text), text);
 });
 
+test("negated instructions cannot authorize saving or forgetting in either direction", async () => {
+  const { explicitRemember, explicitForget } = await import("../src/agent/sensitive.js");
+  const bot = make();
+  const text = "Utiliser le modèle de devis bleu";
+  for (const prefix of ["Ne retiens pas", "Ne mémorise surtout pas", "Don't remember", "Do not memorize", "不要记住"]) {
+    say(bot, prefix + " " + text);
+    assert.equal(explicitRemember(bot), false);
+    assert.equal((await tool.run({ text }, ctx(bot))).isError, true);
+  }
+  result = [{ text, quote: text }];
+  await consolidate(bot);
+  assert.deepEqual(memories.list(bot.id), []);
+  const note = memories.add(bot.id, text);
+  const forget = builtinTools({}).find((t) => t.spec.name === "memory_forget")!;
+  for (const prefix of ["N’oublie pas", "Ne supprime pas", "Don't forget", "Do not erase", "不要忘记"]) {
+    say(bot, prefix + " " + text);
+    assert.equal(explicitForget(bot), false);
+    assert.equal((await forget.run({ query: text }, ctx(bot))).isError, true);
+    assert.equal(memories.owned(owner.id, note.id)?.status, "active");
+  }
+  say(bot, "Retiens que je ne livre pas le samedi");
+  assert.equal(explicitRemember(bot), true);
+  assert.equal(explicitRemember(bot, 0, true), false);
+  say(bot, "Retiens pour l’équipe que je ne livre pas le samedi");
+  assert.equal(explicitRemember(bot, 0, true), true);
+  say(bot, "N’oublie pas la dernière version");
+  assert.equal(explicitRemember(bot), true);
+});
+
+test("a rejected edit cannot change the date or pin, and a previous quote cannot confirm a replacement", () => {
+  const bot = make();
+  const original = memories.add(bot.id, "Modèle de devis bleu", "learned", { quote: "je préfère le bleu" });
+  assert.throws(() => changeNote(owner, original.id, { text: "", pinned: true, until: day(7) }));
+  assert.deepEqual(memories.owned(owner.id, original.id), original);
+  const edited = changeNote(owner, original.id, { text: "Modèle de devis rouge" });
+  assert.equal(edited.quote, "");
+});
+
 test("a withdrawn note disappears from resumption, compaction, lessons and proposed rules, scoped to its bot", () => {
   const bot = make(), sibling = make(), foreign = make(other);
   const secret = "Les confirmations partent au bureau Azur";

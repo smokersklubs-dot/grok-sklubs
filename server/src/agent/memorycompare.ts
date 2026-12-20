@@ -32,14 +32,14 @@ const operators = (s: string) => {
   const scoped = clean.match(/\b(?:avec|sans|with|without|con|sin|mit|ohne|senza|sem|com)\s+[\p{L}\p{N}]+/gu);
   return signature + "|" + (scoped ?? []).join(" ");
 };
-const negated = (s: string) => /\b(?:pas|jamais|non|sans|aucune?|not|never|no|none|without|cannot|sin|nunca|nicht|kein(?:e|en|er|es)?|ohne|senza|mai|nao|sem)\b|n't\b|不|没|无|禁止|勿|\bne\b.*\bplus\b/u.test(normalized(s));
+const negated = (s: string) => /\b(?:pas|jamais|non|sans|aucune?|not|never|no|none|without|cannot|sin|nunca|nicht|kein(?:e|en|er|es)?|ohne|senza|mai|nao|sem)\b|n't\b|不|没|无|禁止|勿|\b(?:ne\b|n')[^.!?]*\bplus\b/u.test(normalized(s));
 
 // Suggest a revision only for a matching subject. Do not equate different clients,
 // numbers, jurisdictions or exceptions simply because they share many words.
 function subject(s: string): string {
   const clean = normalized(s)
     .replace(/\b(?:retiens|souviens[- ]toi|memorise|remember|finalement|desormais|dorenavant|from now on)\b/g, " ")
-    .replace(/\b(?:ne|pas|plus|sans|avec|no|none|not|with|without|jamais|never|sin|con|nicht|mit|ohne|senza|non|nao|sem|com|ht|ttc)\b|\bn'|n't\b|不|没|无/gu, " ");
+    .replace(/\b(?:ne|pas|plus|sans|avec|aucune?|no|none|not|with|without|jamais|never|sin|con|nicht|mit|ohne|senza|non|nao|sem|com|ht|ttc)\b|\bn'|n't\b|不|没|无/gu, " ");
   return tokenize(clean).join(" ");
 }
 export function opposite(a: string, b: string): boolean {

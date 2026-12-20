@@ -25,7 +25,7 @@ function contrast(a: string, b: string) {
 }
 
 /**
- * « Charte de marque » (Settings → Pages): the account's colours, fonts, logo and tone, given to every bot so its pages,
+ * « Charte de marque » (Settings → Pages): a project's colours, fonts, logo and tone, given to its companions so their pages,
  * artifacts, pictures and videos look like the brand (server brandkit.ts). The text colour must stay readable.
  */
 export function BrandSettings() {

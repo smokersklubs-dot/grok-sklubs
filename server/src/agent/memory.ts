@@ -10,7 +10,7 @@ import type { Locale, Memory, MemoryBookkeeping, SensitiveCategory } from "../sh
 import { bots, clip, history, laneKey, memories, now, paused, rows, settings, users, type BotRecord } from "../store.js";
 import { memoryPrefs, summaries } from "./memoryprefs.js";
 import { findQuote, typedByUser } from "./grounding.js";
-import { looksSecret, memoryVerdict, sensitiveCategory } from "./sensitive.js";
+import { looksSecret, memoryVerdict, refusesMemory, sensitiveCategory } from "./sensitive.js";
 import { fold } from "./recall.js";
 import { opposite, similar } from "./memorycompare.js";
 export { similar } from "./memorycompare.js";
@@ -222,7 +222,8 @@ async function learnBatch(bot: BotRecord): Promise<{ added: string[]; considered
   const recent = batch.filter((r) => r.body.kind === "message" && r.body.text.trim() && !r.body.streaming);
   // Only what the user typed (or said on a call) can teach anything; long pastes are skipped.
   const skipped = memoryKeep.skippedSeqs(bot.id, bot.generation); // L66 « Ne pas retenir ce message » (memorykeep.ts)
-  const own = recent.filter((r) => typedByUser(r) && r.body.kind === "message" && r.body.text.length <= 4000 && !skipped.has(r.seq));
+  const own = recent.filter((r) => typedByUser(r) && r.body.kind === "message" && r.body.text.length <= 4000 &&
+    !skipped.has(r.seq) && !refusesMemory(r.body.text));
   // L88 « Ne rien retenir »: nothing is learned from this bot's conversation while it is on (the mark still moves on).
   if (!own.length || !settings.memory(bot.userId).autoCapture || memoryPrefs.noLearn(bot.id)) { setMark(bot.id, newest); return { added: [], considered: recent.length, confirmed: 0, more }; }
 
