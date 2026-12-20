@@ -3,6 +3,7 @@ import { api, enc } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { studioAgent, studioAgents, studioTarget } from "../lib/studioNavigation";
+import { buildDeveloperBrief, developerBriefLabels, hasDeveloperDraft } from "../lib/devQualification";
 import { openBoard } from "../lib/workboard";
 import { openCreation } from "../lib/workRoute";
 import { BotAvatar } from "./Avatar";
@@ -40,6 +41,10 @@ function DeveloperRoom({account}:{account:string}){
  const [status,setStatus]=useState<DeveloperStatus|null>(null);
  const bot=studioAgent(bots,chosen,selected),own=studioAgents(bots);
  const botId=bot?.id??null;
+ const locale=useStore(s=>s.locale);
+ const currentDraft=useStore(s=>botId?s.drafts[botId]:undefined);
+ const hasDraft=hasDeveloperDraft(currentDraft);
+ const [briefTitle,briefDescription,briefBlocked]=developerBriefLabels(locale);
  useEffect(()=>{
   setStatus(null);
   if(!botId)return;
@@ -49,12 +54,22 @@ function DeveloperRoom({account}:{account:string}){
  },[botId,account]);
  const target=()=>{const s=useStore.getState();return studioTarget(s.bots,bot?.id??null,account,s.user?.id??null);};
  const withBot=(fn:(id:string)=>void)=>{const b=target();if(b)fn(b.id);};
+ const prepareBrief=()=>withBot(id=>{
+  const before=useStore.getState();
+  if(hasDeveloperDraft(before.drafts[id]))return;
+  before.selectBot(id);
+  const after=useStore.getState();
+  if(after.selectedId!==id||!studioTarget(after.bots,id,account,after.user?.id??null)||hasDeveloperDraft(after.drafts[id]))return;
+  after.setDraft(id,buildDeveloperBrief(after.locale));
+  after.focusComposer();
+ });
  const action=(fn:()=>void)=>{if(useStore.getState().user?.id===account)fn();};
  const open=(p:Panel)=>()=>withBot(()=>setPanel(p));
  const noComputer=!computer||computer.kind==="none";
  const needBot=(d?:string)=>bot?d:t("devStudio.noAgent");
  const terminalOff=status&&!status.terminal.on&&status.terminal.off?t(`terminal.off.${status.terminal.off}` as Key):undefined;
  const tiles:{id:string;title:string;description?:string;icon:IconName;run:()=>void;disabled?:boolean;active?:boolean}[]=[
+  {id:"qualification",title:briefTitle,description:needBot(hasDraft?briefBlocked:briefDescription),icon:"tasks",run:prepareBrief,disabled:!bot||hasDraft},
   {id:"new",title:t("devStudio.new"),description:needBot(t("devStudio.newDesc")),icon:"sparkle",run:open("new"),disabled:!bot,active:panel==="new"},
   {id:"projects",title:t("devStudio.projects"),description:t("devStudio.projectsDesc"),icon:"layers",run:()=>openCreation(null)},
   {id:"files",title:t("finStudio.files"),description:needBot(t("finStudio.filesDesc")),icon:"folder",run:open("files"),disabled:!bot,active:panel==="files"},

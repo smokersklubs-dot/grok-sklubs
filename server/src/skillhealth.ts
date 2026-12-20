@@ -120,9 +120,9 @@ export const activeSkillCount = (botId: string) => skills.list(botId).filter((s)
 function snapshot(id: string, reason = "") {
   const s = q.get<any>("SELECT * FROM skills WHERE id = ?", id);
   if (!s) return;
-  const last = q.get<{ body: string; name: string; description: string }>("SELECT body, name, description FROM skill_versions WHERE skill_id = ? ORDER BY saved_at DESC, rowid DESC LIMIT 1", id);
-  if (last && last.body === s.body && last.name === s.name && last.description === s.description) return;
   const extras = JSON.stringify({ needs: s.needs ?? "", check: s.check_how ?? "", output: s.output ?? "", approvals: s.approvals ?? "" });
+  const last = q.get<{ body: string; name: string; description: string; extras: string }>("SELECT body, name, description, extras FROM skill_versions WHERE skill_id = ? ORDER BY saved_at DESC, rowid DESC LIMIT 1", id);
+  if (last && last.body === s.body && last.name === s.name && last.description === s.description && last.extras === extras) return;
   q.run("INSERT INTO skill_versions (id, skill_id, name, description, body, extras, saved_at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", newId("skv"), id, s.name, s.description, s.body, extras, now(), reason);
   q.run("DELETE FROM skill_versions WHERE skill_id = ? AND id NOT IN (SELECT id FROM skill_versions WHERE skill_id = ? ORDER BY saved_at DESC, rowid DESC LIMIT ?)", id, id, MAX_VERSIONS);
 }

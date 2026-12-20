@@ -32,19 +32,27 @@ export const weekday = (d: Date) => (d.getDay() + 6) % 7;
 export function bestSlots(posts: SlotPost[], now = Date.now(), top = 3): BestSlots {
   const cells = new Map<string, { day: number; hour: number; total: number; count: number }>();
   let measured = 0;
-  for (const p of posts) for (const d of p.deliveries) {
-    if (d.status !== "published") continue;
-    const at = d.publishedAt ?? (p.scheduledAt ? Date.parse(p.scheduledAt) : NaN);
-    if (!Number.isFinite(at) || at > now || now - at > WINDOW_MS) continue;
-    const s = scoreOf(d.metrics);
-    if (s === null) continue;
-    measured++;
-    const when = new Date(at), key = `${weekday(when)}-${when.getHours()}`;
-    const c = cells.get(key) ?? { day: weekday(when), hour: when.getHours(), total: 0, count: 0 };
-    c.total += s; c.count++; cells.set(key, c);
+  let samples = 0;
+  for (const p of posts) {
+    const perSlot = new Map<string, { day: number; hour: number; total: number; count: number }>();
+    for (const d of p.deliveries) {
+      if (d.status !== "published") continue;
+      const at = d.publishedAt ?? (p.scheduledAt ? Date.parse(p.scheduledAt) : NaN);
+      if (!Number.isFinite(at) || at > now || now - at > WINDOW_MS) continue;
+      const s = scoreOf(d.metrics);
+      if (s === null) continue;
+      const when = new Date(at), key = `${weekday(when)}-${when.getHours()}`;
+      const c = perSlot.get(key) ?? { day: weekday(when), hour: when.getHours(), total: 0, count: 0 };
+      c.total += s; c.count++; perSlot.set(key, c);
+    }
+    if (perSlot.size) measured++;
+    for (const [key, slot] of perSlot) {
+      const c = cells.get(key) ?? { day: slot.day, hour: slot.hour, total: 0, count: 0 };
+      c.total += slot.total / slot.count; c.count++; samples++; cells.set(key, c);
+    }
   }
   if (measured < MIN_MEASURED) return { slots: [], measured, enough: false };
-  const mean = [...cells.values()].reduce((a, c) => a + c.total, 0) / measured;
+  const mean = [...cells.values()].reduce((a, c) => a + c.total, 0) / samples;
   const slots = [...cells.values()].map((c) => ({ day: c.day, hour: c.hour, score: c.total / c.count, count: c.count }))
     .filter((c) => c.score > mean).sort((a, b) => b.score - a.score || b.count - a.count).slice(0, top);
   return { slots, measured, enough: true };

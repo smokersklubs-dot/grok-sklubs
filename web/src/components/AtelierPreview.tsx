@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
+import { api, errText } from "../api";
 import { useStore } from "../store";
 import { ArtifactFrame } from "./ArtifactFrame";
 import { InstallAppButton } from "./InstallAppButton";
 import { useT } from "../i18n";
 import { isEditable } from "../lib/atelier";
+import { canOpenCreationVisual } from "../lib/creationVisualGate";
+import { fileShape, fileSource } from "../lib/missionView";
+import { getCreation } from "../lib/workApi";
+import type { CanvixInput } from "../lib/creative-graphics/persistence";
+import { CanvixEditor } from "./CanvixEditor";
 import { renderMarkdown } from "../lib/markdown";
 import type { Atelier } from "../lib/useAtelier";
 import type { CreationDetail, VersionFile } from "../types";
@@ -18,13 +23,44 @@ import { ErrorNote, Loading } from "./ui";
  * the app's rules keep its scripts from running here, the published page runs them), other text as text; every other
  * file with the viewers that already exist (pictures, videos, sounds, a published page in its sandbox).
  */
-export function AtelierPreview({ cr, a, onCode,onCompare,onWorkshop }: { cr: CreationDetail; a: Atelier; onCode: () => void;onCompare:()=>void;onWorkshop:()=>void }) {
+export function AtelierPreview({ cr, a, onCode,onCompare,onWorkshop,onChange }: { cr: CreationDetail; a: Atelier; onCode: () => void;onCompare:()=>void;onWorkshop:()=>void;onChange:(creation:CreationDetail)=>void }) {
   const t = useT();
   const files = a.base?.files ?? [];
   const [path, setPath] = useState<string | null>(null);
   const [viewport,setViewport]=useState<"desktop"|"tablet"|"mobile">("desktop");
   const [zoom,setZoom]=useState("100");
   const canvas=useRef<HTMLDivElement>(null);
+  const account=useStore(s=>s.user?.id);
+  const [pickedVisual,setPickedVisual]=useState<string>("");
+  const [visualError,setVisualError]=useState<string|null>(null);
+  const [editingVisual,setEditingVisual]=useState<{account:string;creationId:string;input:CanvixInput}|null>(null);
+  const visualScope=useRef({account,creationId:cr.id});
+  useEffect(()=>{
+    visualScope.current={account,creationId:cr.id};
+    setEditingVisual(null);setPickedVisual("");setVisualError(null);
+    return ()=>{visualScope.current={account:undefined,creationId:""};};
+  },[account,cr.id]);
+  const canEditVisual=!!account&&canOpenCreationVisual({owner:cr.access.owner,dirty:a.dirty,state:a.state,base:a.base?.id??null,selected:a.baseVersionId,latest:cr.currentVersionId});
+  const attachedVisuals=files.filter(f=>f.kind==="library"&&f.available!==false&&fileShape(f)==="image"&&!/-source\.png$/i.test(f.path));
+  const visual=attachedVisuals.find(f=>f.path===pickedVisual)??attachedVisuals[0];
+  const openVisual=()=>{
+    if(!account||!canEditVisual||!visual||!a.baseVersionId||useStore.getState().user?.id!==account)return;
+    const imageUrl=fileSource(cr.botId,cr.id,visual);
+    if(!imageUrl)return;
+    setVisualError(null);
+    setEditingVisual({account,creationId:cr.id,input:{imageUrl,preview:visual,files,baseVersionId:a.baseVersionId}});
+  };
+  const refreshAfterVisual=async(editor:{account:string;creationId:string})=>{
+    const same=()=>useStore.getState().user?.id===editor.account &&
+      visualScope.current.account===editor.account && visualScope.current.creationId===editor.creationId;
+    if(!same())return;
+    try {
+      const updated=await getCreation(editor.creationId);
+      if(!same()||updated.id!==editor.creationId||updated.botId!==cr.botId||!updated.access.owner)return;
+      onChange(updated);
+      setEditingVisual(null);
+    } catch(e) { if(same())setVisualError(errText(e)); }
+  };
   const shown = files.find((f) => f.path === path) ?? files.find((f) => /\.html?$/i.test(f.path) && isEditable(f)) ?? files.find((f) => f.kind === "page") ?? files[0];
   if (a.baseError) return <ErrorNote>{a.baseError}</ErrorNote>;
   if (!a.base) return a.baseVersionId ? <Loading label={t("creation.version.loading")} /> : <p className="muted">{t("creations.noVersion")}</p>;
@@ -43,6 +79,18 @@ export function AtelierPreview({ cr, a, onCode,onCompare,onWorkshop }: { cr: Cre
         {a.changed.includes(shown.path) && <span className="status-chip is-warn"><Icon name="edit" size={13} />{t("atelier.draftPreview")}</span>}
         {isEditable(shown) && a.state !== "readonly" && <button type="button" className="btn btn-small btn-ghost" onClick={onCode}><Icon name="terminal" size={14} />{t("atelier.editThis")}</button>}
       </div>
+      {cr.access.owner&&attachedVisuals.length>0&&<div className="atelier-preview-bar">
+        <label className="work-filter atelier-file-pick"><span className="work-filter-label">{t("atelier.file")}</span>
+          <select className="input input-small" value={visual?.path??""} onChange={e=>setPickedVisual(e.target.value)}>
+            {attachedVisuals.map(f=><option key={f.path} value={f.path}>{f.name||f.path}</option>)}
+          </select>
+        </label>
+        <button type="button" className="btn btn-small btn-ghost" disabled={!canEditVisual} onClick={openVisual}><Icon name="image" size={14}/>{t("canvix.open")}</button>
+      </div>}
+      {visualError&&<ErrorNote>{visualError}</ErrorNote>}
+      {editingVisual&&editingVisual.account===account&&editingVisual.creationId===cr.id&&cr.access.owner&&
+        <CanvixEditor key={editingVisual.input.preview.path} input={editingVisual.input} title={editingVisual.input.preview.name||editingVisual.input.preview.path}
+          botId={cr.botId} creationId={editingVisual.creationId} onClose={()=>setEditingVisual(null)} onSaved={()=>void refreshAfterVisual(editingVisual)}/>}
       <div className="owner-atelier-grid"><div className="owner-browser" ref={canvas}><div className="owner-browser-bar"><span className="owner-browser-dots" aria-hidden="true"><i/><i/><i/></span><span className="owner-browser-path">{shown.path}</span>{(["desktop","tablet","mobile"] as const).map((v,i)=><button type="button" className={"icon-btn "+(viewport===v?"is-active":"")} aria-pressed={viewport===v} title={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} aria-label={t(("ownerUI."+v) as "ownerUI.desktop"|"ownerUI.tablet"|"ownerUI.mobile")} key={v} onClick={()=>setViewport(v)}><Icon name={(["monitor","panel","smartphone"] as const)[i]} size={16}/></button>)}<select className="input input-small owner-zoom" aria-label="Zoom" value={zoom} onChange={e=>setZoom(e.target.value)}>{["50","75","100","125"].map(n=><option key={n} value={n}>{n}%</option>)}</select><button type="button" className="icon-btn" aria-label={t("ownerUI.fullscreen")} onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>undefined);else void canvas.current?.requestFullscreen?.().catch(()=>undefined);}}><Icon name="fullscreen" size={16}/></button></div><div className="owner-browser-scroll"><div className={"owner-browser-viewport is-"+viewport} style={{zoom:Number(zoom)/100}}>{isEditable(shown)?<DraftView a={a} f={shown}/>:<PublishedFile cr={cr} a={a} file={shown} files={files}/>}</div></div></div><div className="owner-atelier-inspector"><QuickEdit key={shown.path+":"+a.baseVersionId} a={a} file={shown}/><section className="home-section"><header className="home-section-head"><h2><Icon name="layers" size={17}/>{t("ownerUI.previewActions")}</h2></header>{a.base?.files.some(f=>f.kind==="page"&&f.pageToken)&&<button type="button" className="btn btn-small" disabled={!cr.access.owner||a.dirty} title={t("ownerUI.openWorkshop")} onClick={onWorkshop}><Icon name="sparkle" size={16}/>{t("ownerUI.variant")}</button>}<button type="button" className="btn btn-small" onClick={onCompare}><Icon name="layers" size={16}/>{t("ownerUI.compare")}</button></section></div></div>
     </div>
   );

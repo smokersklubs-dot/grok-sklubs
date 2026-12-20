@@ -83,7 +83,7 @@ export function Atelier({ cr, onChange, versionId, onShowVersion }: { cr: Creati
       </div><div className="owner-atelier-actions"><button type="button" className="btn btn-small" onClick={()=>setTab("code")}><Icon name="edit" size={15}/>{t("ownerUI.edit")}</button>{page&&<button type="button" className="btn btn-small" disabled={!cr.access.owner||a.dirty} onClick={openWorkshop} title={t("ownerUI.openWorkshop")}><Icon name="sparkle" size={15}/>{t("ownerUI.improve")}</button>}<button type="button" className="btn btn-small" onClick={openSettings} title={t("creation.settingsHint")}><Icon name="settings" size={15}/>{t("ownerUI.settings")}</button></div></div>
       <div className="atelier-panel" role="tabpanel" id={`${uid}-${tab}-panel`} aria-labelledby={`${uid}-${tab}`}>
         {empty && tab !== "versions" && <AtelierFirstVersion cr={cr} onChange={onChange} />}
-        {!empty && tab === "preview" && <AtelierPreview cr={cr} a={a} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
+        {!empty && tab === "preview" && <AtelierPreview cr={cr} a={a} onChange={onChange} onCode={() => setTab("code")} onCompare={()=>setTab("versions")} onWorkshop={openWorkshop} />}
         {/* The React draft lives inside its editor. Preserve that instance on every tab switch. */}
         {!empty && (tab === "code" || a.pageDirty) && (
           <div hidden={tab !== "code"}><AtelierCode cr={cr} a={a} /></div>
