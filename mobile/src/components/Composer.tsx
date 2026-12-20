@@ -22,6 +22,8 @@ import { mentionAt, replaceMention } from "../../../server/src/clientshared/chat
 import { sendKeysFor } from "../../shared/sendKey";
 import { isOfflineError } from "../lib/offlineDrafts";
 import { offline } from "../lib/offlineStorage";
+import { useNativeDictation } from "../voice/useNativeDictation";
+import { draftWithDictation } from "../voice/dictationNativeCore";
 import { draftWithQuote, useQuote } from "./ChatPlus";
 
 export const MAX_UPLOAD_BYTES = 1_000_000_000;
@@ -30,7 +32,7 @@ export const MAX_ATTACHMENTS = 10;
 interface Upload { id: string; name: string; mime: string; uri: string; percent?: number; status: "uploading" | "ready" | "error"; attachment: Attachment | null }
 interface Picked { uri: string; name: string; mime: string; size: number | null }
 
-export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
+export function Composer({ bot, live, onTyping }: { bot: Bot; live: Live | undefined; onTyping?: (typing: boolean) => void }) {
   const { c } = useTheme();
   const t = useT();
   const [text, setText] = useState("");
@@ -43,6 +45,11 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
   const { height } = useWindowDimensions();
   const running = !!live?.running;
   const canTalk = !bot.access || bot.access.canTalk;
+  const dictation = useNativeDictation(bot.id,
+    value => setText(current => draftWithDictation(current,value)),
+    error => Alert.alert(t("composer.dictation"),t(error === "permission" ? "composer.dictationPermission" : "composer.dictationUnavailable")));
+  const dictating = dictation.phase !== "idle";
+  useEffect(() => { if (!canTalk) dictation.cancel(); }, [canTalk]);
   const canAttach = bot.kind === "agent" && !bot.access;
   const mention = canAttach ? mentionAt(text, caret) : null;
   // L184 « citation »: a quoted message (ChatPlus.tsx quoteMessage) lands at the top of the draft, the cursor in the box.
@@ -116,11 +123,12 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
 
   const busyUploads = uploads.some((u) => u.status === "uploading");
   const ready = uploads.filter((u) => u.status === "ready" && u.attachment).map((u) => u.attachment!);
-  const canSend = !sending && !busyUploads && (text.trim().length > 0 || ready.length > 0);
+  const canSend = !dictating && !sending && !busyUploads && (text.trim().length > 0 || ready.length > 0);
 
   const send = async () => {
     if (!canSend) { if (busyUploads) Alert.alert("", t("composer.waitUploads")); return; }
     tap();
+    onTyping?.(false);
     const body = text.trim();
     setSending(true);
     try {
@@ -194,6 +202,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
         setText(next.text); setCaret(next.caret);
         requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelection(next.caret, next.caret); });
       }} />}
+      {dictating && dictation.preview ? <Text style={{color:c.text2,paddingHorizontal:12,paddingBottom:4}}>{dictation.preview}</Text> : null}
       <View style={[styles.box, { backgroundColor: c.surface, borderColor: c.border }]}>
         {canAttach ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("composer.attach")} onPress={attach} style={styles.iconBtn} hitSlop={6}>
@@ -204,7 +213,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           ref={input}
           value={text}
           onSelectionChange={e => { const { start, end } = e.nativeEvent.selection; setCaret(start === end ? start : -1); }}
-          onChangeText={setText}
+          onChangeText={value => { setText(value); onTyping?.(true); }}
+          onBlur={() => onTyping?.(false)}
           placeholder={t("composer.placeholder", { name: bot.name })}
           placeholderTextColor={c.text3}
           multiline
@@ -212,7 +222,20 @@ export function Composer({ bot, live }: { bot: Bot; live: Live | undefined }) {
           style={[styles.input, { color: c.text, maxHeight: Math.max(44, Math.min(140, height * 0.21)) }]}
           maxLength={100_000}
         />
-        {showStop ? (
+        {dictation.supported && !running && !sending ? (
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={dictating ? t("composer.dictationFinish") : t("composer.dictation")}
+            disabled={dictation.phase === "starting" || dictation.phase === "finishing"}
+            onPress={dictating ? dictation.stop : () => void dictation.begin()} style={styles.iconBtn}>
+            {dictation.phase === "starting" || dictation.phase === "finishing" ? <ActivityIndicator size="small" color={c.text2}/> :
+              <Icon name={dictating ? "stop" : "mic"} size={20} color={dictating ? c.danger : c.text2} />}
+          </Pressable>
+        ) : null}
+        {dictating ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t("composer.dictationCancel")} onPress={dictation.cancel} style={styles.iconBtn}>
+            <Icon name="close" size={20} color={c.text2} />
+          </Pressable>
+        ) : showStop ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t("composer.stop")} onPress={stop} disabled={stopping} style={[styles.send, { backgroundColor: c.danger }]}>
             {stopping ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="stop" size={18} color="#fff" />}
           </Pressable>

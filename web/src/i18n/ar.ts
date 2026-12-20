@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: PartialDict = {
+  "dictation.windowed": "إملاء محلي · نص مؤقت",
+  "dictation.incomplete": "انقطع الإملاء. راجع النص غير المكتمل قبل الاحتفاظ به.",
+  "dictation.limit": "تم بلوغ حد التسجيل. جارٍ إنهاء النص الحالي؛ أعد تشغيل الميكروفون للمتابعة.",
+  "dictation.keep": "الاحتفاظ في المسودة",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "الهاتف",
   "tel.intro": "قواعد وقائمة عدم الاتصال وسجلّ مشتركة بين كل بوتاتك للمكالمات والرسائل القصيرة و WhatsApp Business. تُربط الأرقام نفسها بوتًا بوتًا: إعدادات البوت ← القنوات. كل مكالمة أو رسالة إلى شخص آخر تطلب موافقتك أولًا؛ تفوترك Twilio و Meta مباشرة.",

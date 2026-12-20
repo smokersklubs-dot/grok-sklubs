@@ -1,7 +1,13 @@
-import type { PartialDict, SideTexts } from "./index";
+import type {
+ PartialDict, SideTexts } from "./index";
 
 /** 简体中文文本（语气亲切，与法语的 tu 对应）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const zh: PartialDict = {
+  "dictation.windowed": "本地听写 · 临时文字",
+  "dictation.incomplete": "听写中断。保留前请检查不完整的文字。",
+  "dictation.limit": "已达到录音限制。正在完成当前文字；请重新开始以继续。",
+  "dictation.keep": "保留到草稿",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "电话",
   "tel.intro": "所有机器人共用的通话、短信和 WhatsApp Business 规则、拒绝来电名单和记录。号码本身按机器人分别连接：机器人设置 → 渠道。每次给别人打电话或发消息都会先征求你的同意；Twilio 和 Meta 直接向你收费。",

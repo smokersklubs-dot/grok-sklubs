@@ -1,5 +1,10 @@
 /** English texts. This file defines the set of keys; fr.ts must have exactly the same ones. */
 export const en = {
+  "dictation.windowed": "Local dictation · provisional text",
+  "dictation.incomplete": "Dictation interrupted. Review the incomplete text before keeping it.",
+  "dictation.limit": "Recording limit reached. Finishing the current text; start again to continue.",
+  "dictation.keep": "Keep in draft",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Telephony",
   "tel.intro": "Rules, do-not-call list and log shared by all your bots for calls, SMS and WhatsApp Business. The numbers themselves are connected bot by bot: Bot settings → Channels. Every call or message to someone else asks you first; Twilio and Meta bill you directly.",

@@ -8,6 +8,8 @@ import { requireOptionalNativeModule } from "expo";
 
 export interface Sub { remove(): void }
 export interface VoiceEvents {
+  onDictationPcm: (e: { session: string; data: string }) => void;
+  onDictationError: (e: { session: string }) => void;
   onPcm: (e: { data: string; level: number }) => void;
   onPlayed: (e: { id: number }) => void;
   onFocus: (e: { state: "gain" | "loss" | "transient" }) => void;
@@ -25,6 +27,8 @@ export interface VoiceNative {
   begin(speaker: boolean, title: string, text: string, hangUp: string): void;
   end(): void;
   setSpeaker(on: boolean): void;
+  startDictation?(session: string): boolean;
+  stopDictation?(): void;
   startCapture(): boolean;
   stopCapture(): void;
   play(id: number, wavBase64: string): void;

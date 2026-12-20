@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: PartialDict = {
+  "dictation.windowed": "स्थानीय श्रुतलेख · अस्थायी पाठ",
+  "dictation.incomplete": "श्रुतलेख बाधित हुआ। अधूरे पाठ को रखने से पहले उसकी समीक्षा करें।",
+  "dictation.limit": "रिकॉर्डिंग की सीमा पूरी हो गई। मौजूदा पाठ पूरा किया जा रहा है; जारी रखने के लिए माइक्रोफ़ोन फिर चालू करें।",
+  "dictation.keep": "ड्राफ़्ट में रखें",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "टेलीफ़ोनी",
   "tel.intro": "कॉल, SMS और WhatsApp Business के लिए आपके सभी बॉट्स के साझा नियम, कॉल न करने की सूची और लॉग। नंबर ख़ुद हर बॉट पर अलग से जुड़ते हैं: बॉट की सेटिंग्स → चैनल। किसी और को हर कॉल या संदेश से पहले आपसे पूछा जाता है; Twilio और Meta आपसे सीधे बिल लेते हैं।",

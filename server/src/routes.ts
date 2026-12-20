@@ -116,7 +116,7 @@ import { guideIndex } from "./agent/guides.js";
 import { registerBrowserCallRoutes } from "./calls.js";
 import { saveVoiceSettings, sttFor, ttsFor, voiceSettings, voiceStatus } from "./voice/providers.js";
 import { registerVoiceRoutes } from "./voice/routes.js";
-import { registerTranscribeRoute } from "./voice/transcribe.js";
+import { registerTranscribeRoute, registerWindowedDictationRoute } from "./voice/transcribe.js";
 import { registerSpeakRoute } from "./voice/speak.js";
 import { adminView, approversOf, botAccess, exportWorkspace, invites, resources, SHARED_SETTINGS, sharedBotsFor, sharedBotView, shares, workspaces, WorkspaceError, wsAudit, type BotAccess } from "./workspaces.js";
 import { invalidateAudience } from "./bus.js";
@@ -2896,5 +2896,6 @@ api.post("/voice/test", async (c) => {
 registerVoiceRoutes(api);
 // One-shot dictation for browsers without working speech recognition (iOS Safari, Firefox…): voice/transcribe.ts.
 registerTranscribeRoute(api);
+registerWindowedDictationRoute(api);
 // « Écouter les réponses »: a reply read out in the bot's own voice (voice/speak.ts).
 registerSpeakRoute(api);

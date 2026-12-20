@@ -1,6 +1,7 @@
 /** The existing bot identity on mobile: same silhouettes, families and accessory anchors as the web. */
 import { memo, useState } from "react";
 import { companionFor } from "../../../server/src/companions";
+import { companionFacePlan } from "../../../server/src/clientshared/companionFace";
 import { companionLoop, companionMood } from "../../../server/src/clientshared/companionAnimation";
 import { Animated, PixelRatio, View } from "react-native";
 import { Image } from "expo-image";
@@ -21,9 +22,11 @@ interface Props {
   bot: Pick<Bot, "shape" | "color" | "name"> & { character?: Partial<Bot["character"]> | null };
   size?: number;
   state?: CharacterState;
+  liveFace?: boolean;
+  typing?: boolean;
 }
 
-function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
+function CharacterImpl({ bot, size = 40, state = "idle", liveFace = false, typing = false }: Props) {
   const { c } = useTheme();
   const id = companionFor(bot);
   // Only the official collection is rendered, including historical bot records.
@@ -36,7 +39,10 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
   </G> : null;
   const origin = useStore((s) => s.origin);
   const uri = companionUri(origin, id, size, PixelRatio.get());
-  const mood = allowed && size >= 44 ? companionLoop(id, companionMood(state)) : null;
+  const plan = companionFacePlan(state, typing);
+  const attention = companionLoop(id, "look_down") ?? companionLoop(id, "look_right");
+  const target = plan.mouth === "talk" ? companionLoop(id, "talk") : plan.eyes === "attentive" && attention ? attention : companionLoop(id, companionMood(state));
+  const mood = allowed && (size >= 44 || liveFace) ? target : null;
   const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp") : null;
   const [failedAnimation, setFailedAnimation] = useState<string | null>(null);
   const imageUri = animatedUri && failedAnimation !== animatedUri ? animatedUri : uri;

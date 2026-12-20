@@ -6,6 +6,7 @@ import { useReducedMotion } from "../lib/useReducedMotion";
 import { usePageVisible } from "../lib/usePageVisible";
 import { watchOnScreen, onScreenChange } from "../lib/onScreen";
 import type { CharacterState } from "../lib/botState";
+import { companionFacePlan, mouthWhilePlaying } from "../../../server/src/clientshared/companionFace";
 import { useT } from "../i18n";
 import { Icon } from "./Icon";
 import { withPhoto } from "./BotPhoto";
@@ -41,6 +42,9 @@ export interface CharacterProps {
   levelSource?: () => number;
   /** Eyes may follow the pointer (when the character allows it). */
   interactive?: boolean;
+  liveFace?: boolean;
+  typing?: boolean;
+  measuredLevel?: () => number | null;
   /** Primary star. */
   badge?: boolean;
   /** Selection ring. */
@@ -56,7 +60,7 @@ const SMALL = 32;
 const OVERLAY_MIN = 44;
 const NO_MOODS: readonly never[] = [];
 
-function CharacterView({ bot, size = 36, state = "idle", level, levelSource, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
+function CharacterView({ bot, size = 36, state = "idle", level, levelSource, measuredLevel, typing = false, liveFace = false, interactive = false, badge = false, ring = false, className, label }: CharacterProps) {
   const t = useT();
   const calmSystem = useReducedMotion();
   const inFront = usePageVisible(); // in the background: no blink, glance or speaking loop at all
@@ -100,8 +104,31 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
   useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
   // Operational work, waiting and speech always take precedence over playful reactions.
-  const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
+  const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && !typing && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
   const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
+
+  const facePlan = companionFacePlan(state, typing);
+  const canAnimateFace = alive && onScreen && (size >= OVERLAY_MIN || liveFace);
+  const [mouthOpen, setMouthOpen] = useState(true);
+  useEffect(() => {
+    if (!canAnimateFace || facePlan.mouth !== "talk" || !measuredLevel) { setMouthOpen(true); return; }
+    let open = false, lastVoice = -Infinity, frame = 0;
+    setMouthOpen(false);
+    const tick = (now: number) => {
+      const level = measuredLevel();
+      if (level !== null && level >= 0.024) lastVoice = now;
+      // Device speech has no output meter: use actual playback state with the original talk loop.
+      const next = level === null || mouthWhilePlaying(open, level, now - lastVoice);
+      if (next !== open) { open = next; setMouthOpen(next); }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [canAnimateFace, facePlan.mouth, measuredLevel, companionId]);
+  const moods: readonly import("./character/companion").CompanionMood[] = ANIMATED_COMPANIONS[companionId] ?? NO_MOODS;
+  const attentionMood = moods.includes("look_down") ? "look_down" : moods.includes("look_right") ? "look_right" : "idle";
+  const pictureMood = !canAnimateFace ? undefined : facePlan.mouth === "talk"
+    ? (mouthOpen ? "talk" : "idle") : facePlan.eyes === "attentive" ? attentionMood : playMood ?? companionMood(state);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
@@ -113,7 +140,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
       <Stack refs={stack}>
-        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN ? playMood ?? companionMood(state) : undefined} /></Layer>
+        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={pictureMood} /></Layer>
       </Stack>
       {size >= OVERLAY_MIN && <Overlay state={state} shape={shape} />}
       {badge && (

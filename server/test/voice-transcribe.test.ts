@@ -236,3 +236,60 @@ test("the route is behind the e-mail gate, and the WAV check reads real chunk la
   assert.deepEqual(inspectWav(withList), { ok: true, seconds: 1 });
   assert.equal(inspectWav(Buffer.alloc(10)).ok, false);
 });
+
+test("windowed dictation: explicitly local, scoped, multilingual and isolated from chat", async () => {
+  const { user, cookie } = account();
+  const base = "/voice/dictation";
+  delete process.env.SKLUBOT_DICTATION_WINDOWED;
+  process.env.SKLUBOT_DICTATION_LANGUAGES = "fr,en,zh,auto";
+  try {
+    assert.equal((await api.request(base)).status, 401);
+    assert.equal((await get(cookie, base + "?lang=fr-FR")).available, false);
+    process.env.SKLUBOT_DICTATION_WINDOWED = "1";
+    for (const lang of ["fr-FR","en-US","zh-Hans","auto"]) {
+      const info = await get(cookie, base + "?lang=" + lang);
+      assert.equal(info.available, true);
+      assert.equal(info.mode, "windowed");
+      assert.equal(info.language, lang);
+      assert.deepEqual(info.validatedLanguages, []);
+    }
+    const blockedLanguage = await get(cookie, base + "?lang=pt-BR");
+    assert.equal(blockedLanguage.available, false);
+    assert.equal(blockedLanguage.reason, "unsupported_language");
+    assert.equal((await api.request(base + "?bot=not-visible", { headers: { cookie } })).status, 404);
+    const audio = wav(0.5);
+    for (let i=44; i<audio.length; i+=2) audio.writeInt16LE(Math.round(4096*Math.sin(i/8)),i);
+    const segmentUrl = base + "?lang=zh-Hans&sessionId=one&segment=7";
+    const preview = await post(cookie, segmentUrl + "&revision=0&final=0", audio);
+    assert.deepEqual(preview.json, {sessionId:"one",segment:7,revision:0,final:false,text:"bonjour Sklubot"});
+    const call = seen.filter(r=>r.url==="/inference").at(-1)!;
+    assert.match(call.body.toString(), /name="language"\r\n\r\nzh\r\n/);
+    assert.match(call.body.toString(), /name="no_context"\r\n\r\ntrue\r\n/);
+    const final = await post(cookie, segmentUrl + "&revision=1&final=1", audio);
+    assert.deepEqual(final.json, {...preview.json, revision:1, final:true});
+    const before = seen.filter(r=>r.url==="/inference").length;
+    const silent = await post(cookie, segmentUrl + "&revision=2&final=1", wav(0.5));
+    assert.deepEqual(silent.json, {...final.json, revision:2, text:""});
+    assert.equal(seen.filter(r=>r.url==="/inference").length,before);
+    assert.equal((await post(cookie, segmentUrl + "&revision=bad&final=1", audio)).status, 400);
+    assert.equal((await post(cookie, segmentUrl + "&revision=1&final=1", wav(0.5, 8000))).status, 415);
+    assert.equal((await post(cookie, segmentUrl + "&revision=1&final=1", wav(61))).status, 413);
+    const invalid = Buffer.from(audio);
+    invalid.writeUInt32LE(invalid.length, 40);
+    assert.equal((await post(cookie, segmentUrl + "&revision=1&final=1", invalid)).status, 415);
+    failNext = true;
+    const failure = await post(cookie, segmentUrl + "&revision=3&final=1", audio);
+    assert.equal(failure.status, 502);
+    assert.equal(failure.json.code, "stt_failed");
+    assert.equal(failure.json.detail, undefined);
+    assert.equal((await post(cookie, segmentUrl + "&revision=4&final=1", audio)).status, 200);
+    const afterRetry = seen.filter(r=>r.url==="/inference").length;
+    q.run("INSERT INTO settings (user_id, voice) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET voice = excluded.voice", user.id, JSON.stringify({stt:{provider:"whisper-cpp",url:"https://example.com"}}));
+    assert.equal((await get(cookie, base + "?lang=fr-FR")).available, false);
+    assert.equal((await post(cookie, segmentUrl + "&revision=1&final=1", audio)).status, 409);
+    assert.equal(seen.filter(r=>r.url==="/inference").length,afterRetry);
+  } finally {
+    delete process.env.SKLUBOT_DICTATION_WINDOWED;
+    delete process.env.SKLUBOT_DICTATION_LANGUAGES;
+  }
+});

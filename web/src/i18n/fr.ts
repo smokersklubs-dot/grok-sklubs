@@ -1,7 +1,13 @@
-import type { Dict } from "./en";
+import type {
+ Dict } from "./en";
 
 /** Textes français (tutoiement). Le type `Dict` impose exactement les mêmes clés que en.ts. */
 export const fr: Dict = {
+  "dictation.windowed": "Dictée locale · texte provisoire",
+  "dictation.incomplete": "Dictée interrompue. Relisez le texte incomplet avant de le conserver.",
+  "dictation.limit": "Limite atteinte. Finalisation du texte actuel ; relancez le micro pour continuer.",
+  "dictation.keep": "Conserver dans le brouillon",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "Téléphonie",
   "tel.intro": "Règles, liste d'opposition et journal communs à tous tes bots pour les appels, les SMS et WhatsApp Business. Les numéros eux-mêmes se branchent bot par bot : Réglages du bot → Canaux. Chaque appel ou message vers quelqu'un d'autre te demande d'abord ; Twilio et Meta te facturent directement.",

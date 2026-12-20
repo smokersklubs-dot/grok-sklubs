@@ -7,8 +7,9 @@ import type { Bot, Live, Row, SkillRef } from "../types";
 import { findSecrets } from "../../../server/src/shared";
 import { botTitle, fileSize } from "../lib/format";
 import { callPossible, endCall, startCall } from "../lib/call";
-import { canRecognize, recognitionLang } from "../lib/speech";
-import { canRecord, useDictation } from "../lib/dictation";
+import { canRecognize } from "../lib/speech";
+import { canRecord } from "../lib/dictation";
+import { useWindowDictation } from "../lib/useWindowDictation";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Menu, MenuItem, useEscape } from "./ui";
 import { PauseBanner } from "./Pause";
@@ -228,7 +229,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Neither the browser's recognition nor the server's works here: say so, with the way to Settings → Voice.
   const [micUnavailable, setMicUnavailable] = useState(false);
-  const dictation = useDictation(bot.id, recognitionLang(bot.voice), insertAtCaret, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); });
+  const dictation = useWindowDictation(bot.id, bot.voice.lang || "auto", insertAtCaret, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); });
   const skillCmd = useSkillCommand(bot.id, draft, bot.kind === "agent");
   const mentions = useComposerMentions(bot, draft, area, anyModal || menu || skillCmd.open); const slash = useSlashCommands(bot, draft, (text) => { setDraft(bot.id, text); requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }, anyModal || menu || skillCmd.open || mentions.open, (b: Builtin) => void runLocal(b.action === "model" ? "model" : b.action === "learn" ? "learn" : "retry")); // L152
   const enterMode = useEnterMode((s) => s.mode);
@@ -451,6 +452,13 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       }}
     >
       <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>
+      {(dictation.preview || (dictation.windowed && dictation.state !== "idle")) && (
+        <div className="mic-unavailable" role="status" aria-live="polite">
+          <span>{t("dictation.windowed")} · {dictation.preview || t("composer.micTranscribing")}</span>
+          {dictation.incomplete && <button type="button" className="btn btn-small" onClick={dictation.keep}>{t("dictation.keep")}</button>}
+          <button type="button" className="btn btn-small" onClick={dictation.cancel}>{t("common.cancel")}</button>
+        </div>
+      )}
       {micUnavailable && (
         <div className="error-note mic-unavailable" role="alert">
           <Icon name="mic" size={16} />
@@ -581,6 +589,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           value={draft}
           placeholder={placeholder}
           aria-label={placeholder}
+          data-companion-compose
           onChange={(e) => { setDraft(bot.id, e.target.value); mentions.sync(e.target, true); }}
           onSelect={e => mentions.sync(e.currentTarget)}
           onPaste={(e) => {

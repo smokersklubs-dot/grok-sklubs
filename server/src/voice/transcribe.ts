@@ -59,20 +59,29 @@ export function inspectWav(buf: Buffer): { ok: true; seconds: number } | { ok: f
 }
 
 /** Reads the request body, stopping as soon as it is over `max` bytes (null then). */
-async function readCapped(c: Context, max: number): Promise<Buffer | null> {
+async function readCapped(c: Context, max: number, signal?: AbortSignal): Promise<Buffer | null> {
   const stream = c.req.raw.body;
   if (!stream) return Buffer.alloc(0);
   const reader = stream.getReader();
   const parts: Buffer[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) { await reader.cancel().catch(() => undefined); return null; }
-    parts.push(Buffer.from(value));
+  const cancel = () => { void reader.cancel().catch(() => undefined); };
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    signal?.throwIfAborted();
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal?.throwIfAborted();
+      if (done) break;
+      total += value.byteLength;
+      if (total > max) { cancel(); return null; }
+      parts.push(Buffer.from(value));
+    }
+    return Buffer.concat(parts);
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    reader.releaseLock();
   }
-  return Buffer.concat(parts);
 }
 
 type Env = { Variables: { user: UserRecord } };
@@ -119,6 +128,102 @@ export function registerTranscribeRoute(api: Hono<Env>) {
     } finally {
       const n = (inFlight.get(user.id) ?? 1) - 1;
       if (n <= 0) inFlight.delete(user.id); else inFlight.set(user.id, n);
+    }
+  });
+}
+
+/**
+ * Isolated windowed dictation: each request provides an independent bounded WAV
+ * window. The client owns transcript assembly; the server does not retain
+ * audio/segments, persist a draft, or submit messages. This is not streaming ASR.
+ */
+const MAX_WINDOW_SECONDS = 60;
+const WINDOW_BYTES = TRANSCRIBE_SAMPLE_RATE * 2 * MAX_WINDOW_SECONDS + 44;
+// These are operator declarations for the model installed, not proof by device.
+function dictationLanguages() {
+  return [...new Set((process.env.SKLUBOT_DICTATION_LANGUAGES ?? "").split(",").map(x => x.trim().toLowerCase())
+    .filter(x => x === "auto" || /^[a-z]{2}$/.test(x)))];
+}
+
+function dictationLanguage(tag: string | undefined) {
+  if (!tag || tag.length > 35) return null;
+  const languages = dictationLanguages();
+  if (tag === "auto") return languages.includes(tag) ? tag : null;
+  try {
+    const locale = new Intl.Locale(tag);
+    return languages.includes(locale.language) ? locale.toString() : null;
+  } catch { return null; }
+}
+
+export function registerWindowedDictationRoute(api: Hono<Env>) {
+  const minute = new RateWindow(30, 60_000);
+  const hour = new RateWindow(240, 60 * 60_000);
+  const ownerMinute = new RateWindow(60, 60_000);
+  const active = new Set<string>();
+  let totalActive = 0;
+  const scope = (c: Context<Env>) => {
+    const user = c.get("user");
+    const botId = c.req.query("bot");
+    if (!botId) return { user, owner: user.id, botId };
+    const a = botAccess(user.id, botId);
+    if (!a || !a.canTalk) return null;
+    return { user, owner: a.bot.userId, botId };
+  };
+  const error = (c: Context<Env>, status: 400 | 404 | 409 | 413 | 415 | 429 | 502, code: string, message: string) =>
+    c.json({ code, error: tr(c.get("user").locale, message) }, status);
+  api.get("/voice/dictation", (c) => {
+    c.header("Cache-Control", "no-store");
+    const access = scope(c);
+    if (!access) return error(c, 404, "not_found", "That bot does not exist.");
+    const language = dictationLanguage(c.req.query("lang") || "auto");
+    const available = !!language && !!sttFor(access.owner, language, access.botId, "windowed-dictation");
+    return c.json({ available, mode: "windowed", sampleRate: TRANSCRIBE_SAMPLE_RATE, maxWindowSeconds: MAX_WINDOW_SECONDS,
+      language, languages: dictationLanguages(), validatedLanguages: [], ...(available ? {} : { reason: language ? "unavailable" : "unsupported_language" }) });
+  });
+  api.post("/voice/dictation", async (c) => {
+    c.header("Cache-Control", "no-store");
+    const access = scope(c);
+    if (!access) return error(c, 404, "not_found", "That bot does not exist.");
+    const { user, owner, botId } = access;
+    const language = dictationLanguage(c.req.query("lang") || "auto");
+    const sessionId = c.req.query("sessionId") ?? "";
+    const segmentRaw = c.req.query("segment") ?? "";
+    const revisionRaw = c.req.query("revision") ?? "";
+    const finalRaw = c.req.query("final");
+    if (!language) return error(c, 400, "unsupported_language", "This speech recognition language is not available.");
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(sessionId) || !/^\d{1,4}$/.test(segmentRaw) || Number(segmentRaw) >= 1024 ||
+        !/^\d{1,4}$/.test(revisionRaw) || (finalRaw !== "0" && finalRaw !== "1"))
+      return error(c, 400, "bad_segment", "This dictation segment is invalid.");
+    const segment = Number(segmentRaw), revision = Number(revisionRaw), final = finalRaw === "1";
+    const type = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (type !== "audio/wav") return error(c, 415, "bad_format", "Send the recording as a WAV file (16 kHz mono).");
+    if (Number(c.req.header("content-length") ?? 0) > WINDOW_BYTES) return error(c, 413, "too_long", "This dictation segment is too long.");
+    const stt = sttFor(owner, language, botId, "windowed-dictation");
+    if (!stt) return error(c, 409, "no_stt", "Speech recognition is not set up on the server. Turn it on in Settings → Voice.");
+    // One window at a time per account, with a server-level bound on concurrent work.
+    if (active.has(user.id) || totalActive >= 8 || minute.over(user.id) || hour.over(user.id) || ownerMinute.over(owner))
+      return error(c, 429, "rate_limited", "Too many dictations. Wait a minute and try again.");
+    active.add(user.id);
+    totalActive++;
+    try {
+      const wav = await readCapped(c, WINDOW_BYTES, AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(15_000)]));
+      if (!wav) return error(c, 413, "too_long", "This dictation segment is too long.");
+      const info = inspectWav(wav);
+      if (!info.ok || wav.toString("latin1", 8, 16) !== "WAVEfmt " || wav.readUInt32LE(16) !== 16 ||
+          wav.toString("latin1", 36, 40) !== "data" || wav.length % 2 !== 0 ||
+          wav.readUInt32LE(4) !== wav.length - 8 || wav.readUInt32LE(40) !== wav.length - 44 ||
+          wav.readUInt32LE(28) !== TRANSCRIBE_SAMPLE_RATE * 2 || wav.readUInt16LE(32) !== 2)
+        return error(c, 415, "bad_format", "Send the recording as a WAV file (16 kHz mono).");
+      if (info.seconds > MAX_WINDOW_SECONDS) return error(c, 413, "too_long", "This dictation segment is too long.");
+      // Do not infer on continuous digital silence, nor on an empty final marker.
+      const silence = wav.subarray(44).every(b => b === 0);
+      const text = info.seconds === 0 || silence ? "" : await stt(wav, AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(STT_TIMEOUT_MS)]));
+      return c.json({ sessionId, segment, revision, final, text: clip(text.trim(), 20_000) });
+    } catch {
+      return error(c, 502, "stt_failed", "The speech recognition service did not answer. Try again in a moment.");
+    } finally {
+      active.delete(user.id);
+      totalActive--;
     }
   });
 }

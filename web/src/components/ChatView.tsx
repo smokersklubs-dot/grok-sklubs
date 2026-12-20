@@ -2,7 +2,7 @@ import { PrimaryMissionBriefs } from "./PrimaryMissionBriefs";
 import { MissionChip, SurfaceBody, SurfaceTabs, useConversationMissions, useSurface } from "./ConversationMission";
 import { MuteMenuItems } from "./ChatMute";
 import { ConversationsModal } from "./Conversations"; import { PinnedStrip } from "./MessagePinDelete";
-import { useEffect, useState } from "react"; import { trackUnread } from "../lib/chatreading";
+import { useEffect, useRef, useState } from "react"; import { trackUnread } from "../lib/chatreading";
 import { useT, type Key } from "../i18n";
 import { operationalState } from "../lib/agentProfile";
 import { IDLE_LIVE, useStore } from "../store";
@@ -27,6 +27,7 @@ import { ChatWallpaperDialog, ChatWallpaperLayer, useChatWallpaper } from "./Cha
 
 export function ChatView() {
   const bot = useStore((s) => (s.selectedId ? s.bots[s.selectedId] : undefined));
+  const accountId = useStore(s => s.user?.id);
   const thread = useStore((s) => (s.selectedId ? s.threads[s.selectedId] : undefined));
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
   const headState = operationalState({ pause: bot?.pause, live });
@@ -44,6 +45,26 @@ export function ChatView() {
   useReadAloud(bot, thread); useEffect(() => trackUnread(useStore.subscribe), []); // L147 « NOUVEAU »
   useEffect(() => { setMenu(false); setConfirmNew(false); setConvs(false); }, [bot?.id]);
 
+  const draftScope = bot ? JSON.stringify([accountId, bot.id, thread?.generation ?? bot.generation]) : "";
+  const [typingScope, setTypingScope] = useState("");
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    setTypingScope("");
+    return () => { if (typingTimer.current) clearTimeout(typingTimer.current); };
+  }, [draftScope, surface]);
+  const clearTyping = () => {
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    setTypingScope("");
+  };
+  useEffect(() => {
+    const cancel = () => {
+      if (!document.hidden) return;
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      setTypingScope("");
+    };
+    document.addEventListener("visibilitychange", cancel);
+    return () => document.removeEventListener("visibilitychange", cancel);
+  }, []);
   if (!bot) {
     return (
       <section className="main">
@@ -69,13 +90,21 @@ export function ChatView() {
   };
 
   return (
-    <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
+    <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id}
+      onInputCapture={e => {
+        if (!(e.target instanceof HTMLTextAreaElement) || !e.target.hasAttribute("data-companion-compose")) return;
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        setTypingScope(draftScope);
+        typingTimer.current = setTimeout(clearTyping, 1200);
+      }}
+      onBlurCapture={e => { if (e.target instanceof HTMLTextAreaElement && e.target.hasAttribute("data-companion-compose")) clearTyping(); }}
+      onSubmitCapture={clearTyping} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
       {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />}
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
           <button type="button" className="bot-pill" onClick={() => (menu ? close() : setMenu(true))} aria-haspopup="menu" aria-expanded={menu}>
-            <BotAvatar bot={bot} size={24} badge named />
+            <BotAvatar bot={bot} size={24} badge named liveFace typing={typingScope === draftScope} />
             <span className="truncate">{botTitle(bot)}</span>
             <PausedBadge bot={bot} />
             <Icon name="chevronDown" size={14} />

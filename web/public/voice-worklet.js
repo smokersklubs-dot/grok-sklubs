@@ -15,6 +15,17 @@ class SklubotCapture extends AudioWorkletProcessor {
     this.prev = 0;
     this.frame = new Int16Array(320);
     this.at = 0;
+    this.flushed = false;
+    this.port.onmessage = ({ data }) => {
+      if (data?.type !== "flush" || this.flushed) return;
+      this.flushed = true;
+      if (this.at) {
+        const out = this.frame.slice(0, this.at);
+        this.port.postMessage({ pcm: out.buffer, level: 0 }, [out.buffer]);
+        this.at = 0;
+      }
+      this.port.postMessage({ type: "flushed" });
+    };
   }
   emit(v) {
     v = Math.max(-1, Math.min(1, v));
@@ -29,6 +40,7 @@ class SklubotCapture extends AudioWorkletProcessor {
     }
   }
   process(inputs) {
+    if (this.flushed) return false;
     const ch = inputs[0] && inputs[0][0];
     if (!ch) return true;
     for (let i = 0; i < ch.length; i++) {

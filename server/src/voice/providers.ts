@@ -315,11 +315,17 @@ function wavSeconds(wav: Buffer): number {
   return byteRate > 0 ? Math.max(0, wav.length - 44) / byteRate : 0;
 }
 
-export function sttFor(userId: string, lang?: string, botId?: string | null, purpose?: "call"): Stt | null {
+export function sttFor(userId: string, lang?: string, botId?: string | null, purpose?: "call" | "windowed-dictation"): Stt | null {
   const s = voiceSettings(userId);
+  const localDictation = purpose === "windowed-dictation";
+  // A new route must not inherit paid providers or arbitrary account endpoints.
+  if (localDictation && (process.env.SKLUBOT_DICTATION_WINDOWED !== "1" || s.mode === "browser" ||
+    s.stt.provider !== "whisper-cpp" || s.stt.url || config.voiceSttProvider !== "whisper-cpp")) return null;
   const e = endpoint(userId, "stt");
-  if (!e) return null;
-  const language = (s.stt.language !== "auto" ? s.stt.language : lang && lang !== "auto" ? lang : "").slice(0, 2);
+  if (!e || (localDictation && (!e.trusted || e.key))) return null;
+  const selected = !localDictation && s.stt.language !== "auto" ? s.stt.language : lang;
+  const requested = selected && selected !== "auto" ? selected.slice(0, 2) : "";
+  const language = localDictation ? requested.toLowerCase() : requested;
   return async (wav, signal) => {
     assertVoiceBudget(userId, botId);
     if (s.stt.provider === "fish") {
@@ -334,7 +340,7 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
     }
     if (s.stt.provider === "whisper-cpp") {
       const form = multipart(whisperFields(wav, language, e.trusted, purpose === "call"), { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
-      const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
+      const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000), ...(localDictation ? { redirect: "error" as const } : {}) });
       if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
       return whisperText(((await res.json()) as { text?: string }).text);
     }

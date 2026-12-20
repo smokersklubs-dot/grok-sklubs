@@ -1,7 +1,7 @@
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useEffect, useMemo } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { readingInsets } from "../readingInsets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CallPanel } from "../components/CallPanel";
@@ -33,6 +33,25 @@ export function ChatScreen() {
   const thread = useStore((s) => s.threads[botId]);
   const user = useStore((s) => s.user);
   const inCall = useCall((s) => s.call?.botId === botId);
+  const focused = useIsFocused();
+  const scope = JSON.stringify([user?.id ?? "", botId, bot?.generation ?? 0]);
+  const [typingScope, setTypingScope] = useState("");
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setTyping = useCallback((active: boolean) => {
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    if (!active || !focused || inCall) { setTypingScope(""); return; }
+    setTypingScope(scope);
+    typingTimer.current = setTimeout(() => setTypingScope(""), 1200);
+  }, [scope, focused, inCall]);
+  useEffect(() => {
+    setTypingScope("");
+    return () => { if (typingTimer.current) clearTimeout(typingTimer.current); };
+  }, [scope, focused, inCall]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", state => { if (state !== "active") setTyping(false); });
+    return () => sub.remove();
+  }, [setTyping]);
+  const typing = focused && !inCall && typingScope === scope;
 
   useFocusEffect(useCallback(() => {
     const s = useStore.getState();
@@ -73,7 +92,7 @@ export function ChatScreen() {
           <Icon name="back" size={24} color={c.text} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`${bot.name}, ${t("chat.details")}`} onPress={() => { tap(); nav.navigate("Details", { botId }); }} style={styles.headerMain}>
-          <Character bot={bot} size={36} state={characterState} />
+          <Character bot={bot} size={36} state={characterState} liveFace typing={typing} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "600" }}>{bot.name}</Text>
             {live?.awaiting || live?.running || (bot.label && bot.label !== bot.name) ? (
@@ -97,7 +116,7 @@ export function ChatScreen() {
         ) : !thread?.loaded ? <View style={{ flex: 1 }}><Loading /></View> : items.length === 0 ? (
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} keyboardShouldPersistTaps="handled">
             <View style={{ alignItems: "center", padding: 24, gap: 12 }}>
-              <Character bot={bot} size={88} state={characterState} />
+              <Character bot={bot} size={88} state={characterState} typing={typing} />
               <Text style={{ color: c.text, fontSize: 20, fontWeight: "700" }}>{bot.name}</Text>
               <Text style={{ color: c.text2, textAlign: "center", lineHeight: 21, fontSize: 15 }}>{bot.description || t(bot.kind === "room" ? "chat.emptyRoom" : "chat.empty")}</Text>
             </View>
@@ -119,7 +138,7 @@ export function ChatScreen() {
           />
         )}
         <View style={{ paddingBottom: insets.bottom }}>
-          {inCall ? <CallPanel bot={bot} /> : <><ModelHealthBanner bot={bot} /><TaskLanes bot={bot} live={live} rows={thread?.rows} /><Composer bot={bot} live={live} /></>}
+          {inCall ? <CallPanel bot={bot} /> : <><ModelHealthBanner bot={bot} /><TaskLanes bot={bot} live={live} rows={thread?.rows} /><Composer bot={bot} live={live} onTyping={setTyping} /></>}
         </View>
       </KeyboardAvoidingView>
     </View>

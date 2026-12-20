@@ -41,3 +41,8 @@ export function getVoiceLevel(): number {
   const envelope = sinceWord < 900 ? 1 - sinceWord / 1400 : 0.55;
   return Math.max(0, Math.min(1, 0.15 + 0.85 * wobble * envelope));
 }
+
+/** Null means no measured output; never use the synthetic word estimate as measured audio. */
+export function measuredVoiceLevel(): number | null {
+  return speaking && audioSource ? getVoiceLevel() : null;
+}

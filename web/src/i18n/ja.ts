@@ -2,6 +2,11 @@ import type { PartialDict, SideTexts } from "./index";
 
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Loaded on demand; missing texts show in English. Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: PartialDict = {
+  "dictation.windowed": "ローカル音声入力 · 仮のテキスト",
+  "dictation.incomplete": "音声入力が中断されました。保存する前に未完成のテキストを確認してください。",
+  "dictation.limit": "録音の上限に達しました。現在のテキストを確定しています。続けるにはマイクを再開してください。",
+  "dictation.keep": "下書きに保存",
+
   // Téléphonie : SMS, appels et WhatsApp Business comme canaux des bots (docs/TELEPHONIE.md)
   "settings.section.telephony": "電話",
   "tel.intro": "通話・SMS・WhatsApp Business について、すべてのボットに共通のルール、発信拒否リスト、記録です。番号そのものはボットごとに接続します：ボットの設定 → チャネル。他の人への通話やメッセージは毎回まずあなたに確認します。料金は Twilio と Meta から直接請求されます。",

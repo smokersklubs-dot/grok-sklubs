@@ -110,17 +110,17 @@ class AudioEngine(context: Context, private val events: Events) {
 
     /** Needs RECORD_AUDIO (asked by the app before the call). */
     @SuppressLint("MissingPermission")
-    fun startCapture(): Boolean {
+    fun startCapture(dictation: Boolean = false): Boolean {
         if (record != null) return true
         val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) { events.error("capture", "no 16 kHz capture on this device"); return false }
         val r = try {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, FRAME * 2 * 8))
+            AudioRecord(if (dictation) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, FRAME * 2 * 8))
         } catch (e: Exception) { events.error("capture", e.message ?: "AudioRecord"); return false }
         if (r.state != AudioRecord.STATE_INITIALIZED) { r.release(); events.error("capture", "microphone unavailable"); return false }
         // The platform's call processing, where the device offers it (VOICE_COMMUNICATION usually applies it already).
         // https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler
-        try {
+        if (!dictation) try {
             if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(r.audioSessionId)?.let { it.enabled = true; effects.add(it) }
             if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(r.audioSessionId)?.let { it.enabled = true; effects.add(it) }
             if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(r.audioSessionId)?.let { it.enabled = true; effects.add(it) }

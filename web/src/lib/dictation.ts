@@ -102,6 +102,8 @@ export function useDictation(botId: string, lang: string, onText: (text: string)
   const clip = useRef<Clip | null>(null);
   const starting = useRef<{ stopAsked: boolean; cancelled: boolean } | null>(null);
   const finals = useRef("");
+  const epoch = useRef(0);
+  const transcribing = useRef(false);
   const cancelled = useRef(false);
   const switching = useRef(false);
   const browserStopped = useRef(false);
@@ -130,15 +132,17 @@ export function useDictation(botId: string, lang: string, onText: (text: string)
     const c = clip.current;
     if (!c) return;
     clip.current = null;
+    const generation = epoch.current;
+    transcribing.current = true;
     window.clearTimeout(autoStop.current);
     setState("transcribing");
     try {
       const text = await transcribeRecording(botId, lang, await c.stop());
-      if (text) cb.current.onText(text);
+      if (generation === epoch.current && text) cb.current.onText(text);
     } catch (e) {
-      cb.current.onError(errText(e));
+      if (generation === epoch.current) cb.current.onError(errText(e));
     } finally {
-      setState("idle");
+      if (generation === epoch.current) { transcribing.current = false; setState("idle"); }
     }
   }, [botId, lang]);
 
@@ -207,7 +211,8 @@ export function useDictation(botId: string, lang: string, onText: (text: string)
   }, [lang, startServer]);
 
   const start = useCallback(() => {
-    if (rec.current || clip.current || starting.current) return;
+    if (rec.current || clip.current || starting.current || transcribing.current) return;
+    epoch.current++;
     const way = route();
     if (way === "browser" && startBrowser()) return;
     if (route() === "server") { void startServer(); return; }
@@ -230,6 +235,9 @@ export function useDictation(botId: string, lang: string, onText: (text: string)
   }, [finishClip]);
 
   const cancel = useCallback(() => {
+    epoch.current++;
+    transcribing.current = false;
+    setState("idle");
     if (starting.current) { starting.current.cancelled = true; return; }
     if (clip.current) {
       window.clearTimeout(autoStop.current);
@@ -248,6 +256,6 @@ export function useDictation(botId: string, lang: string, onText: (text: string)
     }
   }, []);
 
-  useEffect(() => cancel, [cancel]);
+  useEffect(() => cancel, [cancel, botId, lang]);
   return { state, start, stop, cancel };
 }
