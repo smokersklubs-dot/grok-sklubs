@@ -9,7 +9,7 @@
  */
 import type { Bot, CommandState, Live } from "../types";
 
-export const PROFILE_SECTIONS = ["identity", "voice", "brain", "capabilities", "limits", "activity", "memory"] as const;
+export const PROFILE_SECTIONS = ["identity", "evolution", "voice", "brain", "capabilities", "limits", "activity", "memory"] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /** The fields each editable section owns. Identity: who the agent is. Brain: what it thinks with. Limits: how far it may go. */

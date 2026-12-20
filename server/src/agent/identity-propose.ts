@@ -1,4 +1,5 @@
 import type { ToolSpec } from "../llm/types.js";
+import { q } from "../db.js";
 import type { Row, RowBody } from "../shared.js";
 import { bots, rows, type BotRecord } from "../store.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
@@ -26,29 +27,39 @@ export interface IdentityProposal {
 }
 export const IDENTITY_LIMITS: Record<IdentityField, number> = { description: 500, instructions: 8000 };
 
-export function proposalOf(row: Row | null): IdentityProposal | null {
+export function proposalOf(row: Pick<Row, "body"> | null): IdentityProposal | null {
   if (!row || row.body.kind !== "notice") return null;
   const p = (row.body as { proposal?: unknown }).proposal as IdentityProposal | undefined;
   return p && (p.field === "description" || p.field === "instructions") && typeof p.after === "string" ? p : null;
 }
 
-export function pendingProposals(bot: BotRecord): { seq: number; at: number; proposal: IdentityProposal }[] {
-  return rows.list(bot.id, bot.generation, 500)
-    .flatMap((row) => {
-      const p = proposalOf(row);
-      return p && p.status === "pending" ? [{ seq: row.seq, at: row.createdAt, proposal: p }] : [];
-    })
-    .sort((a, b) => b.at - a.at);
+// A notice is the sole source of truth. Select by state across the current generation,
+// including subthreads, independent of the chat pagination window.
+const pending = "kind = 'notice' AND CASE WHEN json_valid(body) THEN json_extract(body, '$.proposal.status') END = 'pending'";
+q.run(`CREATE INDEX IF NOT EXISTS rows_pending_identity ON rows(bot_id,generation,seq) WHERE ${pending}`);
+
+export function pendingProposals(bot: BotRecord) {
+  return q.all<{ seq: number; at: number; thread: number; body: string }>(
+    `SELECT seq, created_at AS at, thread, body FROM rows
+      WHERE bot_id = ? AND generation = ? AND ${pending}
+        AND EXISTS (SELECT 1 FROM bots WHERE id = ? AND generation = ? AND user_id = ? AND kind = 'agent')
+      ORDER BY seq DESC`,
+    bot.id, bot.generation, bot.id, bot.generation, bot.userId,
+  ).flatMap(({ seq, at, thread, body }) => {
+    const proposal = proposalOf({ body: JSON.parse(body) });
+    return proposal ? [{ seq, at, thread, proposal }] : [];
+  });
 }
 
 export function decideProposal(bot: BotRecord, seq: number, decision: "allow" | "deny"): { ok: boolean; status?: number; error?: string } {
+  const current = bots.owned(bot.userId, bot.id);
+  if (!current || current.kind !== "agent" || current.generation !== bot.generation) return { ok: false, status: 404, error: "That proposal does not exist." };
   const row = rows.get(bot.id, bot.generation, seq);
   const p = proposalOf(row);
   if (!row || !p) return { ok: false, status: 404, error: "That proposal does not exist." };
   if (p.status !== "pending") return { ok: false, status: 409, error: "This proposal was already answered." };
   if (decision === "allow") {
-    const current = bots.byId(bot.id);
-    if (!current) return { ok: false, status: 404, error: "That bot does not exist." };
+    if (!p.after.trim() || p.after.length > IDENTITY_LIMITS[p.field]) return { ok: false, status: 400, error: "Invalid identity text." };
     if (current[p.field] !== p.before) return { ok: false, status: 409, error: "This field changed since the proposal. Ask the bot to propose it again." };
     bots.patch(bot.id, { [p.field]: p.after });
     bots.announce(current);

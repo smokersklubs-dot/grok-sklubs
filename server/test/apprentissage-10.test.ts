@@ -16,6 +16,7 @@ for (const k of ["HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "ALLOWED_EMAILS", "SETU
 const { api } = await import("../src/routes.js");
 const { bots, users, skills } = await import("../src/store.js");
 const { missionTools } = await import("../src/agent/missiontools.js");
+const { saveFile } = await import("../src/computer.js");
 const { lessonBlock } = await import("../src/agent/workrecall.js");
 const { saveRefusal, skillReadOutput } = await import("../src/agent/skilltools.js");
 const { MAX_BOT_SKILLS, skillMeta, REVISE_AFTER_FAILURES } = await import("../src/skillhealth.js");
@@ -68,6 +69,9 @@ test("10 · Grok Bot sheet: verdicts side by side; a blank verdict stays « non 
 
 test("2-3 · lessons: a proven mission leaves a lesson with its proof, « proposed »; rejected → never shown again; accepted → validated", async () => {
   const m = JSON.parse(String((await tool("mission_create").run({ title: "Devis mylar 2000 pièces", status: "running" }, ctx)).content).replace(/^Mission created.\n/, ""));
+  const missing = await tool("mission_update").run({ missionId: m.id, status: "done", link: { kind: "file", ref: "devis/mylar.pdf" } }, ctx);
+  assert.equal(missing.isError, true, "an absent file cannot prove the result");
+  saveFile(botA.id, "devis/mylar.pdf", "Devis mylar 2000 pièces");
   const done = await tool("mission_update").run({ missionId: m.id, status: "done", link: { kind: "file", ref: "devis/mylar.pdf", label: "Devis envoyé" }, lesson: "Vérifier le prix au mètre avant de calculer le devis mylar." }, ctx);
   assert.equal(done.isError, undefined, String(done.content));
   const list = (await call("a", "GET", `/work-lessons?botId=${botA.id}`)).json.lessons;

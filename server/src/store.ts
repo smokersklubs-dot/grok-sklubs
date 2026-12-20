@@ -512,10 +512,26 @@ export const feedback = {
 
 // ── Model-facing history ─────────────────────────────────────────────────────
 // `thread` 0 is the main conversation; a thread keeps its own history under the seq it hangs on.
+// Registered by memorykeep.ts. The visible transcript and its tool-call pairs remain
+// unchanged. Recheck derived history on each read, including pre-upgrade summaries.
+let summaryFilter: (botId: string) => (text: string) => string = () => (text) => text;
+export const setSummaryFilter = (f: typeof summaryFilter) => { summaryFilter = f; };
 export const history = {
   load(botId: string, generation: number, thread = 0): ChatMessage[] {
-    return q.all<{ role: string; content: string }>("SELECT role, content FROM history WHERE bot_id = ? AND generation = ? AND thread = ? ORDER BY id", botId, generation, thread)
+    const messages: ChatMessage[] = q.all<{ role: string; content: string }>("SELECT role, content FROM history WHERE bot_id = ? AND generation = ? AND thread = ? ORDER BY id", botId, generation, thread)
       .map((r) => ({ role: r.role as ChatMessage["role"], content: JSON.parse(r.content) }));
+    let filter: ReturnType<typeof summaryFilter> | undefined;
+    for (const message of messages) {
+      if (message.role !== "user") continue;
+      for (const b of message.content) {
+        if (b.type !== "text") continue;
+        const automatic = /^\[Automatic (?:summary of the earlier conversation|checkpoint[:\]])/.test(b.text);
+        if (!automatic && !/^<compacted-summary>/m.test(b.text)) continue;
+        filter ??= summaryFilter(botId);
+        b.text = filter(b.text) || "[Earlier summary withdrawn]";
+      }
+    }
+    return messages;
   },
   append(botId: string, generation: number, msg: ChatMessage, thread = 0) {
     q.run("INSERT INTO history (bot_id, generation, role, content, thread) VALUES (?, ?, ?, ?, ?)", botId, generation, msg.role, JSON.stringify(msg.content), thread);

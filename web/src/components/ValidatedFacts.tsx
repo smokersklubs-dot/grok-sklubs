@@ -43,7 +43,7 @@ function FactForm({ draft, onChange, onSubmit, busy, submitLabel, extra }: { dra
   );
 }
 
-function FactRow({ fact, onSaved, onRemoved }: { fact: Fact; onSaved: (f: Fact) => void; onRemoved: (id: string) => void }) {
+function FactRow({ fact, scope, onSaved, onRemoved }: { scope: string; fact: Fact; onSaved: (f: Fact) => void; onRemoved: (id: string) => void }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Draft>({ text: fact.text, category: fact.category, source: fact.source });
@@ -52,8 +52,8 @@ function FactRow({ fact, onSaved, onRemoved }: { fact: Fact; onSaved: (f: Fact) 
   const act = async (method: "POST" | "PUT" | "DELETE", path: string, body?: unknown) => {
     setBusy(true); setError(null);
     try {
-      if (method === "DELETE") { await api("DELETE", path); onRemoved(fact.id); return; }
-      const r = await api<{ fact: Fact }>(method, path, body);
+      if (method === "DELETE") { await api("DELETE", path + scope); onRemoved(fact.id); return; }
+      const r = await api<{ fact: Fact }>(method, path + scope, body);
       onSaved(r.fact); setEditing(false);
     } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
@@ -96,7 +96,7 @@ function FactRow({ fact, onSaved, onRemoved }: { fact: Fact; onSaved: (f: Fact) 
   );
 }
 
-function CheckBox() {
+function CheckBox({ scope }: { scope: string }) {
   const t = useT();
   const id = useId();
   const [text, setText] = useState("");
@@ -106,7 +106,7 @@ function CheckBox() {
   const run = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setError(null);
-    try { setResult(await api<{ claims: Claim[]; marketing: boolean }>("POST", "/facts/check", { text })); } catch (err) { setError(errText(err)); } finally { setBusy(false); }
+    try { setResult(await api<{ claims: Claim[]; marketing: boolean }>("POST", "/facts/check" + scope, { text })); } catch (err) { setError(errText(err)); } finally { setBusy(false); }
   };
   const bad = result?.claims.filter((c) => !c.supported).length ?? 0;
   return (
@@ -136,7 +136,7 @@ function CheckBox() {
   );
 }
 
-export function ValidatedFactsSection() {
+export function ValidatedFactsSection({ scope = "" }: { scope?: string }) {
   const t = useT();
   const id = useId();
   const tick = useStore((s) => s.pagesTick);
@@ -147,14 +147,14 @@ export function ValidatedFactsSection() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let dead = false;
-    api<{ facts: Fact[]; checkClaims: boolean }>("GET", "/facts").then((r) => { if (dead) return; setList(r.facts ?? []); setCheckOn(r.checkClaims !== false); }, (e) => !dead && (setError(errText(e)), setList([])));
+    api<{ facts: Fact[]; checkClaims: boolean }>("GET", "/facts" + scope).then((r) => { if (dead) return; setList(r.facts ?? []); setCheckOn(r.checkClaims !== false); }, (e) => !dead && (setError(errText(e)), setList([])));
     return () => { dead = true; };
-  }, [tick]);
+  }, [tick, scope]);
   const saved = (f: Fact) => setList((cur) => (cur ?? []).some((x) => x.id === f.id) ? (cur ?? []).map((x) => (x.id === f.id ? f : x)) : [f, ...(cur ?? [])]);
   const removed = (fid: string) => setList((cur) => cur?.filter((x) => x.id !== fid) ?? null);
   const add = async () => {
     setBusy(true); setError(null);
-    try { const r = await api<{ fact: Fact }>("POST", "/facts", draft); saved(r.fact); setDraft({ ...EMPTY, category: draft.category }); } catch (err) { setError(errText(err)); } finally { setBusy(false); }
+    try { const r = await api<{ fact: Fact }>("POST", "/facts" + scope, draft); saved(r.fact); setDraft({ ...EMPTY, category: draft.category }); } catch (err) { setError(errText(err)); } finally { setBusy(false); }
   };
   const toggle = async (on: boolean) => {
     setCheckOn(on); setError(null);
@@ -162,7 +162,7 @@ export function ValidatedFactsSection() {
   };
   const group = (status: Fact["status"]) => (list ?? []).filter((f) => f.status === status);
   const proposed = group("proposed"), validated = group("validated"), retracted = group("retracted");
-  const rowsOf = (fs: Fact[]) => <ul className="facts-list">{fs.map((f) => <FactRow key={f.id} fact={f} onSaved={saved} onRemoved={removed} />)}</ul>;
+  const rowsOf = (fs: Fact[]) => <ul className="facts-list">{fs.map((f) => <FactRow key={f.id} fact={f} scope={scope} onSaved={saved} onRemoved={removed} />)}</ul>;
   return (
     <section className="facts" aria-labelledby={`${id}h`}>
       <h3 className="pane-heading" id={`${id}h`}>{t("facts.title")}</h3>
@@ -195,7 +195,7 @@ export function ValidatedFactsSection() {
         <p className="facts-group-title">{t("facts.addTitle")}</p>
         <FactForm draft={draft} onChange={setDraft} onSubmit={() => void add()} busy={busy} submitLabel={t("facts.add")} />
       </div>
-      <CheckBox />
+      <CheckBox scope={scope} />
     </section>
   );
 }

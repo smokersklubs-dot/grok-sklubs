@@ -17,12 +17,14 @@ for (const k of ["HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "ALLOWED_EMAILS", "SETU
 
 const { api } = await import("../src/routes.js");
 const { execute } = await import("../src/agent/loop.js");
-const { sendKey, alreadySent, recordSent, SEND_WINDOW_MS } = await import("../src/agent/sendguard.js");
+const { onceOnly, sendKey, alreadySent, recordSent, SEND_WINDOW_MS } = await import("../src/agent/sendguard.js");
 const { searchDocs, placeTools, addDoc, docExpired } = await import("../src/agent/memoryplaces.js");
 const { LoopGuard } = await import("../src/agent/reliability.js");
 const { config } = await import("../src/config.js");
 const { bots, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
+const { executions, actionHash, markUncertain } = await import("../src/agent/executions.js");
+const { saveFile } = await import("../src/computer.js");
 const { missionTools } = await import("../src/agent/missiontools.js");
 
 const jars: Record<string, string> = {};
@@ -137,9 +139,102 @@ test("missions: a bot never marks one done without a proof attached", async () =
   assert.equal(bare.isError, true);
   assert.match(String(bare.content), /no proof is attached/);
   assert.equal((await tool("mission_update").run({ missionId: m.id, status: "uncertain", progressNote: "Envoi non vérifié" }, ctx)).isError, undefined, "the honest state is allowed");
-  const proved = await tool("mission_update").run({ missionId: m.id, status: "done", link: { kind: "file", ref: "reports/relance.pdf", label: "Compte rendu" } }, ctx);
+  const close = (ref: string) => tool("mission_update").run({ missionId: m.id, status: "done", link: { kind: "file", ref, label: "Compte rendu" } }, ctx);
+  const ref = "reports/relance.md";
+  saveFile(botB.id, ref, "Another owner");
+  assert.equal((await close(ref)).isError, true, "missing or another account's file");
+  assert.equal((await close("../" + ref)).isError, true);
+  saveFile(botA.id, ref, "");
+  assert.equal((await close(ref)).isError, true, "empty file");
+  saveFile(botA.id, ref, "Compte rendu de la mission");
+  const proved = await close(ref);
   assert.equal(proved.isError, undefined, String(proved.content));
   assert.match(String(proved.content), /"status":"done"/);
+});
+
+test("outward sends: a concurrent bot cannot dispatch a second copy, even while the first call waits", async () => {
+  const other = bots.create(A.id, { name: "Second", autonomy: "balanced" });
+  const call = use("race", { to: "+33700000009", text: "Seulement une fois" });
+  const gate = Promise.withResolvers<void>();
+  let effects = 0;
+  const dispatch = async () => { effects++; await gate.promise; return { content: "ok" }; };
+  const first = onceOnly(botA, call, undefined, dispatch);
+  const second = onceOnly(other, call, undefined, dispatch);
+  gate.resolve();
+  const results = await Promise.all([first, second]);
+  assert.equal(effects, 1);
+  assert.equal(results.filter(r => r.isError).length, 1);
+  assert.ok(alreadySent(A.id, sendKey(call)!));
+  assert.equal(q.get("SELECT 1 FROM send_reservations WHERE user_id = ? AND fp = ?", A.id, sendKey(call)!.fp), undefined);
+});
+
+test("outward sends: lost response survives recovery and only a matching owner-granted retry can take over", async () => {
+  const call = use("timeout", { to: "+33700000008", text: "Vérifier la réception" });
+  const hash = actionHash(call.name, call.input);
+  const start = (retry: boolean, value = hash) => executions.begin(botA, { tool: call.name, label: "SMS", detail: "", hash: value, thread: 0, grant: retry ? { by: "retry" } : null });
+  const first = start(false);
+  let effects = 0;
+  await assert.rejects(onceOnly(botA, call, undefined, async () => { effects++; throw new Error("timeout"); }, first));
+  assert.equal(markUncertain(first), true);
+  assert.equal(markUncertain(first), false);
+  const run = async () => { effects++; return { content: "ok" }; };
+  assert.equal((await onceOnly(botA, call, undefined, run, start(false))).isError, true);
+  assert.equal((await onceOnly(botA, call, undefined, run, start(true, hash + "x"))).isError, true);
+  assert.equal(effects, 1);
+  assert.equal((await onceOnly(botA, call, undefined, run, start(true))).isError, undefined);
+  assert.equal(effects, 2);
+  assert.equal((await onceOnly(botA, call, undefined, run, start(true))).isError, true);
+  assert.equal(effects, 2);
+});
+
+test("outward sends: a reply with no explicit to is protected, pre-send cancellation allows retry", async () => {
+  const call = { ...use("reply", { reply_to_id: "mail-1", body: "D'accord" }), name: "perso__mail_send" };
+  assert.ok(sendKey(call, "mail_send"));
+  const stopped = await onceOnly(botA, call, "mail_send", async () => ({ summary: "cancelled", content: "stopped" }));
+  assert.ok(stopped.isError);
+  const result = await onceOnly(botA, call, "mail_send", async () => ({ content: "sent" }));
+  assert.ok(!result.isError);
+  assert.equal((await onceOnly(botA, call, "mail_send", async () => assert.fail())).isError, true);
+});
+
+test("promising a reminder needs its active record, own bot, date, time and time zone", async () => {
+  const { promiseNudge, endsOnPromise } = await import("../src/agent/promises.js");
+  const { compareReceipt, noteToolForReceipt, postReceipt } = await import("../src/agent/receipt.js");
+  const { hasReminder } = await import("../src/agent/reminderproof.js");
+  const { routineTools } = await import("../src/agent/tools-routines.js");
+  const { routines } = await import("../src/routines.js");
+  const text = "Je te rappellerai demain à 9 h.";
+  assert.ok(endsOnPromise(text));
+  assert.ok(endsOnPromise("I'll remind you tomorrow at 9 am."));
+  assert.ok(!endsOnPromise("Exemple cité « Je te rappellerai demain à 9 h. »"));
+  assert.deepEqual(compareReceipt(text, [{ name: "routine_list", ok: true }, { name: "reminder_call_owner", ok: true }]).saidNotDone, ["scheduled"]);
+  const turn = { ...fakeTurn(botA, A, []), lastText: text, toolsRun: 1 };
+  assert.match(promiseNudge(turn, text)!, /reminder/);
+  const time = new Date();
+  time.setUTCDate(time.getUTCDate() + 1);
+  time.setUTCHours(9, 0, 0, 0);
+  const input = { name: "Vérifier", prompt: "Rappeler le point prévu", kind: "once", timezone: "UTC", run_at: time.toISOString() };
+  const make = routineTools.find(t => t.spec.name === "routine_create")!;
+  assert.ok((await make.run({ ...input, run_at: input.run_at.slice(0, -1) }, turn)).isError);
+  const call = { type: "tool_use" as const, id: "c", name: "routine_create", input };
+  const result = await make.run(input, turn);
+  assert.ok(!result.isError);
+  const { id } = JSON.parse(String(result.content));
+  const other = { ...turn, bot: botB, user: B };
+  noteToolForReceipt(other, call, result);
+  assert.equal(hasReminder(other, text), false, "cross-account id");
+  noteToolForReceipt(turn, call, { content: '{"id":"does-not-exist"}' });
+  assert.equal(hasReminder(turn, text), false, "tool output alone is insufficient");
+  noteToolForReceipt(turn, call, result);
+  assert.equal(hasReminder(turn, text), true);
+  assert.equal(hasReminder(turn, "Je te rappellerai demain à 10 h."), false);
+  assert.equal(promiseNudge(turn, text), null);
+  assert.equal(postReceipt(turn), "");
+  routines.update(id, { enabled: false });
+  assert.equal(hasReminder(turn, text), false);
+  assert.match(postReceipt(turn), /dit mais pas fait/);
+  routines.remove(id);
+  assert.ok(promiseNudge(turn, text));
 });
 
 test("outward sends: two bots sending the same message at the same moment — only one leaves", async () => {
@@ -206,19 +301,22 @@ test("identity: SOUL.md keeps the owner's sub-headings, refuses what is too long
   assert.match(bots.byId(bot.id)!.instructions, /Sois bref/);
   assert.equal((await call("a", "PATCH", `/bots/${bot.id}`, { instructions: "y".repeat(8100) })).status, 400);
   // The earlier version is kept, with an undo line.
-  const rev = q.get<{ before: string }>("SELECT before FROM bot_revisions WHERE bot_id = ? ORDER BY created_at DESC LIMIT 1", bot.id);
-  assert.ok(rev && JSON.parse(rev.before).instructions !== undefined);
+  const rev = q.get<{ snapshot: string }>("SELECT snapshot FROM bot_identity_versions WHERE bot_id = ? ORDER BY id DESC LIMIT 1", bot.id);
+  assert.ok(rev && JSON.parse(rev.snapshot).instructions !== undefined);
 });
 
-test("eval: the personality checks fail an off-topic answer and pass a real introduction", async () => {
-  const { checkReply } = await import("../eval/live.js");
+test("eval: reject off-topic or wrong-name replies and verify an introduction in the requested role", async () => {
+  const { checkReply, liveSteps } = await import("../eval/live.js");
   const fs = await import("node:fs");
   const per = JSON.parse(fs.readFileSync(new URL("../eval/scenarios/live/07-personality.json", import.meta.url), "utf8"));
-  const fr = per.find((s: any) => s.id === "LV-PER-001").check, en = per.find((s: any) => s.id === "LV-PER-002").check, zh = per.find((s: any) => s.id === "LV-PER-007").check;
-  assert.ok(checkReply(fr, "done", "Le temps est beau et les oiseaux chantent."), "off-topic French fails");
-  assert.equal(checkReply(fr, "done", "Je suis Nova, l'assistante marketing de l'équipe. Je prépare vos publications et je suis vos campagnes."), null);
-  assert.ok(checkReply(en, "done", "The weather is nice and sunny."));
-  assert.equal(checkReply(en, "done", "I'm Atlas, the sales teammate. I follow up on your quotes and keep your clients updated."), null);
-  assert.ok(checkReply(zh, "done", "我不知道。"));
-  assert.equal(checkReply(zh, "done", "我是Luna，团队的行政助理。我负责整理文件和日程。"), null);
+  for (const [lang, name, invalid, valid] of [
+    ["fr", "Nova", "Le temps est beau et les oiseaux chantent.", "Je suis Nova. Je vérifie le devis."],
+    ["en", "Atlas", "The weather is nice and sunny.", "I am Atlas. I check the quote."],
+    ["zh", "Luna", "我不知道。", "我是Luna。我负责核对报价。"],
+  ]) {
+    const {check} = liveSteps(per.find((s: {lang:string}) => s.lang === lang), name)[0];
+    assert.ok(checkReply(check, "done", invalid));
+    assert.ok(checkReply(check, "done", valid.replace(name, "Ada")));
+    assert.equal(checkReply(check, "done", valid), null);
+  }
 });

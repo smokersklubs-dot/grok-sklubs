@@ -28,7 +28,7 @@ export function cleanInvisible(text: string): string {
 
 /** The notes of the bot closest to `text` (keywords), topped up with the newest ones, NEAR_NOTES at most. */
 export function nearbyNotes(botId: string, text: string, limit = NEAR_NOTES): Memory[] {
-  const all = memories.list(botId, 5000).filter((m) => m.status !== "archived");
+  const all = memories.usable(botId, 5000);
   const near = rankNotes(all, text, { limit }).map((r) => r.note);
   const seen = new Set(near.map((m) => m.id));
   for (const m of all) { if (near.length >= limit) break; if (!seen.has(m.id)) { near.push(m); seen.add(m.id); } }
@@ -37,9 +37,8 @@ export function nearbyNotes(botId: string, text: string, limit = NEAR_NOTES): Me
 
 /** An existing note (not archived) that already says this, or null. `same` is memory.ts `similar`. */
 export function duplicateOf(botId: string, text: string, same: (a: string, b: string) => boolean): Memory | null {
-  const all = memories.list(botId, 5000).filter((m) => m.status !== "archived");
-  const candidates = [...rankNotes(all, text, { limit: 50 }).map((r) => r.note), ...all.slice(0, 200)];
-  return candidates.find((m) => same(m.text, text)) ?? null;
+  const all = memories.usable(botId, 5000);
+  return all.find((m) => same(m.text, text)) ?? null;
 }
 
 // ── « Retiens surtout… » ─────────────────────────────────────────────────────────────────────────────────────────

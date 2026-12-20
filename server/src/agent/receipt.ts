@@ -7,6 +7,7 @@
  * Audit DS-Bot #63: the same line also carries the claim marks of claims.ts (code adapted from DS-Bot, Apache-2.0):
  * a Markdown link to a file that is not on the bot's computer, and work announced while nothing runs.
  */
+import { claimsReminder, hasReminder, noteReminder } from "./reminderproof.js";
 import { rows, type BotRecord, type UserRecord } from "../store.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
@@ -26,7 +27,7 @@ const TOOL_KINDS: [ActKind, RegExp][] = [
   ["paid", /card_fill|(^|_)pay(ment)?($|_)/],
   ["published", /publish/],
   ["deleted", /delete|trash|(^|_)remove($|_)/],
-  ["scheduled", /routine_create|event_create|calendar_create|wait_later|reminder/],
+  ["scheduled", /routine_create|event_create|calendar_create|wait_later|reminder_create/],
   ["sent", /(^|_)(send|reply|forward)($|_)|bot_message|room_post|mail_send|__send|__reply/],
   ["saved", /file_save|memory_save|_write$|upload/],
   ["created", /_create$|image_generate|video_generate/],
@@ -91,7 +92,7 @@ export interface Receipt { saidNotDone: ActKind[]; doneNotSaid: { kind: ActKind;
 export function compareReceipt(reply: string, ran: { name: string; ok: boolean }[]): Receipt {
   const done = new Map<ActKind, string[]>();
   for (const t of ran) { const k = t.ok ? kindOfTool(t.name) : null; if (k) done.set(k, [...(done.get(k) ?? []), t.name]); }
-  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => (CLAIMS[k].test(reply) || CLAIMS_MORE[k].test(reply)) && !done.has(k));
+  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => (CLAIMS[k].test(reply) || CLAIMS_MORE[k].test(reply) || (k === "scheduled" && claimsReminder(reply))) && !done.has(k));
   const doneNotSaid = MUST_SAY.filter((k) => done.has(k) && !MENTIONS[k].test(reply) && !MENTIONS_MORE[k].test(reply)).map((k) => ({ kind: k, tools: [...new Set(done.get(k))] }));
   return { saidNotDone, doneNotSaid };
 }
@@ -101,7 +102,8 @@ const ranIn = new WeakMap<object, { name: string; ok: boolean }[]>();
 /** Called once per tool that ran in a turn (loop.ts afterTool). */
 export function noteToolForReceipt(turn: object, call: ToolUseBlock, out: ToolOutput): void {
   const list = ranIn.get(turn) ?? [];
-  list.push({ name: call.name, ok: !out.isError });
+  noteReminder(turn, call, out);
+  list.push({ name: call.name, ok: !out.isError && out.summary !== "cancelled" });
   ranIn.set(turn, list);
 }
 
@@ -214,6 +216,10 @@ export function postReceipt(turn: { bot: BotRecord; user: UserRecord; lastText: 
   const ran = ranIn.get(turn) ?? [];
   if (!turn.lastText) return "";
   const r = compareReceipt(turn.lastText, ran);
+  if (claimsReminder(turn.lastText)) {
+    r.saidNotDone = r.saidNotDone.filter(k => k !== "scheduled");
+    if (!hasReminder(turn, turn.lastText)) r.saidNotDone.push("scheduled");
+  }
   const inProgress = !ran.length && !stillRunning(turn.bot.id) && announcesWork(turn.lastText);
   const write = (claims?: Claims) => {
     const text = receiptText(turn.user.locale, r, claims);

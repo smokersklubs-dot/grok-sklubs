@@ -3,6 +3,8 @@ import type { Memory } from "../shared.js";
 import { bots, clip, memories, now, paused, rows, users, type BotRecord } from "../store.js";
 import { ask } from "./memory.js";
 import { isExpired, isPinned, noteState, today, type MemoryUndo } from "./memorymarks.js";
+import { memoryKeep } from "./memorykeep.js";
+import { opposite } from "./memorycompare.js";
 import { memoryVerdict } from "./sensitive.js";
 import { offerUndo } from "./undoable.js";
 import { lt } from "./looptext.js";
@@ -87,7 +89,7 @@ export async function tidyMemory(bot: BotRecord, force = false): Promise<TidyRes
   const used = new Set<string>();
   const counts = { merged: 0, retired: 0, asked: 0 };
   let budget = Math.max(1, Math.floor(offered.length / SHARE_MAX));
-  const unchanged = (m: Memory | undefined) => { const cur = m ? noteState(m.id) : null; return m && cur && cur.text === m.text && cur.status === m.status ? m : undefined; };
+  const unchanged = (m: Memory | undefined) => { const cur = m ? noteState(m.id) : null; return m && cur && cur.text === m.text && cur.status === m.status && !cur.pinned && cur.until === m.until ? m : undefined; };
   const set = (m: Memory, f: { text?: string; status?: "archived" }) => {
     const before = noteState(m.id)!;
     if (f.text !== undefined) q.run("UPDATE memories SET text = ? WHERE id = ?", f.text, m.id);
@@ -104,6 +106,8 @@ export async function tidyMemory(bot: BotRecord, force = false): Promise<TidyRes
       const text = clip(String(c.text ?? "").replace(/\s+/g, " ").trim(), 500);
       if (list.length < 2 || list.some((m) => !m || used.has(m.id)) || list.length > budget || !text) continue;
       const notes = list as Memory[];
+      if (memoryKeep.buried(bot.id, text) || notes.some((m) => m.until !== notes[0].until || opposite(m.text, text) ||
+          notes.some((other) => opposite(m.text, other.text)))) continue;
       if (!notes.some((m) => m.category) && !memoryVerdict(bot.userId, text, false).ok) continue; // a merge never brings a secret in
       budget -= notes.length;
       if (notes.some((m) => m.category)) { askOwner(bot, notes[0], text); notes.forEach((m) => used.add(m.id)); counts.asked++; continue; }

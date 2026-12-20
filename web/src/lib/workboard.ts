@@ -64,7 +64,7 @@ export interface FlowRunView { id: string; flowId: string; startedAt: number; en
 export interface EventTrigger { id: string; event: string; subject: string; action: string; target: string; botId: string | null; enabled: boolean; fired: number; lastFiredAt: number | null; lastNote: string; createdAt: number }
 export interface TeamNote { id: string; scope: { kind: string; id: string }; authorName: string; byGuest: boolean; text: string; status: "active" | "pending" | "archived"; links: { kind: string; ref: string; label: string }[]; linkedFrom: string[]; createdAt: number; updatedAt: number }
 export interface GuestView { id: string; name: string; canWrite: boolean; expiresAt: number; createdAt: number; revoked: boolean }
-export interface WeekReview { from: number; to: number; success: number; failure: number; perBot: { botId: string; name: string; success: number; failure: number }[]; proposals: { key: string; botId: string; botName: string; text: string; evidence: string[]; count: number }[] }
+export interface WeekReview { methods?: import("../../../server/src/clientshared/evolution").MethodImpact[]; from: number; to: number; success: number; failure: number; perBot: { botId: string; name: string; success: number; failure: number }[]; proposals: { key: string; botId: string; botName: string; text: string; evidence: string[]; count: number }[] }
 
 /** Filter only already-authorized board records. Does not change a task's state or dependencies. */
 export function filterBoardTasks(tasks: readonly BoardTask[], query: string, agentId: string): BoardTask[] {

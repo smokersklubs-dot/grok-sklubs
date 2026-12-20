@@ -1,3 +1,4 @@
+import { brandSection } from "../brand-scope.js";
 import { closeSync, readSync } from "node:fs"; import { cdnWarning } from "../cdnintegrity.js"; // L45
 import { emit } from "../bus.js";
 import { openLibraryFile, saveFile } from "../computer.js"; import { currentHtml } from "../pagestore.js"; import { blockedSourcesNote } from "../pagelegacy.js"; // S1, S3
@@ -71,7 +72,7 @@ export function publishPage(a: Record<string, unknown>, c: Pick<ToolContext, "bo
   pageFiles.replace(c.bot.id, rel, files);
   pageVersions.record(c.user.id, c.bot.id, rel, html, existing ? "published again" : "published");
   const kept = existing ? checkNothingLost(c, { token: page.token, title: page.title, path: rel }, before, html) : ""; // L157 (pagekeep.ts)
-  const journal = existing ? "" : journalNoteForNewPage(c.user.id, html + "\n" + files.map((f) => f.content).join("\n")); // L157 (designjournal.ts)
+  const journal = existing ? "" : journalNoteForNewPage(c.user.id, html + "\n" + files.map((f) => f.content).join("\n"), brandSection(c.bot)); // L157 (designjournal.ts)
   if (!existing) {
     const chatUrl = creatingArtifact ? appConfig.publicUrl + "/?artifact=" + page.token : page.url;
     rows.append(c.bot, { kind: "message", role: "assistant", page: { token: page.token, title: page.title, open: creatingArtifact }, text: `[${String(a.title).replace(/[\[\]\r\n]/g, " ").slice(0, 120) || "Artefact"}](${chatUrl})` }, c.thread);
@@ -126,7 +127,7 @@ export const pageTools: BuiltinTool[] = [
       const files = Array.isArray(a.files) ? [...a.files] : [];
       let html = String(a.html ?? "");
       if (!html.trim()) return { content: "Provide a complete HTML document.", isError: true };
-      const brand = a.theme === "brand" ? brandCss(c.user.id) : null;
+      const brand = a.theme === "brand" ? brandCss(c.user.id, brandSection(c.bot)) : null;
       if (a.theme === "brand" && !brand) return { content: "The owner has no brand kit yet (Settings → Pages → Brand kit). Leave theme out, or ask them for their colours and fonts.", isError: true };
       if (a.theme === "atelier-zero" || brand) {
         const sheet = brand ? "brand.css" : "atelier-zero.css";

@@ -87,6 +87,8 @@ export const routineTools: BuiltinTool[] = [
         const problem = checkSchedule(String(a.schedule ?? ""), tz);
         if (problem) return { content: problem, isError: true };
       } else if (kind === "once") {
+        if (!isValidTimezone(tz) || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(a.run_at ?? "")))
+          return { content: "Use a valid time zone and an ISO date with UTC offset (or Z) for run_at.", isError: true };
         runAt = Date.parse(String(a.run_at ?? ""));
         if (!Number.isFinite(runAt) || runAt <= Date.now()) return { content: "run_at must be a valid date and time in the future.", isError: true };
       } else if (kind === "watch") {

@@ -53,8 +53,15 @@ export function recordEvidence(goalId: string, raw: unknown): string | null {
   return null;
 }
 
-export const reviewOf = (goalId: string) => q.get<{ summary: string; evidence: string }>("SELECT summary, evidence FROM goal_reviews WHERE goal_id = ?", goalId) ?? null;
-export const startReview = (goalId: string, summary: string, evidence: string) => q.run("INSERT INTO goal_reviews (goal_id, summary, evidence, at) VALUES (?, ?, ?, ?) ON CONFLICT(goal_id) DO UPDATE SET summary = excluded.summary, evidence = excluded.evidence, at = excluded.at", goalId, summary, evidence, Date.now());
+// A review authorizes just one version of the work. Store only a fingerprint. Review deletion
+// (including account purge) removes this row. An older, unversioned review must be rechecked.
+q.run("CREATE TABLE IF NOT EXISTS goal_review_inputs (goal_id TEXT PRIMARY KEY REFERENCES goal_reviews(goal_id) ON DELETE CASCADE, version TEXT NOT NULL)");
+export const reviewOf = (goalId: string) => q.get<{ summary: string; evidence: string; version: string | null }>(
+  "SELECT r.summary,r.evidence,i.version FROM goal_reviews r LEFT JOIN goal_review_inputs i USING(goal_id) WHERE r.goal_id = ?", goalId) ?? null;
+export const startReview = (goalId: string, summary: string, evidence: string, version: string) => q.tx(() => {
+  q.run("INSERT INTO goal_reviews (goal_id, summary, evidence, at) VALUES (?, ?, ?, ?) ON CONFLICT(goal_id) DO UPDATE SET summary = excluded.summary, evidence = excluded.evidence, at = excluded.at", goalId, summary, evidence, Date.now());
+  q.run("INSERT INTO goal_review_inputs (goal_id,version) VALUES (?,?) ON CONFLICT(goal_id) DO UPDATE SET version=excluded.version", goalId, version);
+});
 export const endReview = (goalId: string) => q.run("DELETE FROM goal_reviews WHERE goal_id = ?", goalId);
 
 /** What the goal card adds: the criteria (with their evidence) and whether the goal waits for the owner's « Valider ». */
@@ -64,7 +71,7 @@ export function criteriaCard(goalId: string): { criteria?: Criterion[]; review?:
 }
 
 /** The tool that sets the criteria of the conversation's goal (proposed or active). `find` is goals.openFor. */
-export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string; generation?: number } | null, onSet: (goalId: string) => void): BuiltinTool {
+export function criteriaTool(find: (botId: string, thread: number) => { id: string; status: string; generation?: number; origin?: string } | null, onSet: (goalId: string) => void): BuiltinTool {
   return {
     spec: {
       name: "goal_criteria",
@@ -74,7 +81,7 @@ export function criteriaTool(find: (botId: string, thread: number) => { id: stri
     activity: "planning", label: "Setting the goal's criteria", group: "tasks",
     run: async (a, c) => {
       const g = find(c.bot.id, c.thread ?? 0);
-      if (!g || (g.generation !== undefined && g.generation !== c.bot.generation) || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
+      if (!g || c.origin === "member" || (c.origin === "api" && g.origin !== "api") || (g.generation !== undefined && g.generation !== c.bot.generation) || (g.status !== "active" && g.status !== "proposed")) return { content: "There is no open goal in this conversation.", isError: true };
       const list = cleanCriteria(a.criteria);
       if (typeof list === "string") return { content: list, isError: true };
       const existing = criteriaOf(g.id);

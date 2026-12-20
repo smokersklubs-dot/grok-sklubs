@@ -21,7 +21,7 @@ import {
   type CreationVersion, type VersionFile,
 } from "../missiontypes.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
-const PROOF_KINDS = new Set(["execution", "file", "page", "source", "creation", "decision"]);
+import { missionResultExists } from "./missionproof.js";
 
 const err = (content: string): ToolOutput => ({ content, isError: true, summary: "not done" });
 const TERMINAL: ReadonlySet<string> = new Set(["done", "failed", "cancelled"]);
@@ -96,7 +96,7 @@ export const missionTools: BuiltinTool[] = [
   {
     spec: {
       name: "mission_update",
-      description: "Update the mission you work on: status, progress and its note, title or goal, responsible bot, helpers, constraints, or one link (decision, execution, page, file, source, routine). Without missionId it targets the mission linked to this conversation. With no change at all it returns the mission's state and constraints.",
+      description: "Update the mission you work on: status, progress and its note, title or goal, responsible bot, helpers, constraints, or one link (decision, execution, page, file, source, routine). For done, attach the result (completed execution, current nonempty library file, page, or rendered creation). Without missionId it targets the mission linked to this conversation. With no change at all it returns the mission's state and constraints.",
       inputSchema: {
         type: "object",
         properties: {
@@ -136,10 +136,13 @@ export const missionTools: BuiltinTool[] = [
           linkLabel = clip(String(l.label ?? ""), 200);
           if (linkKind === "decision") {
             const ap = q.get<{ bot_id: string; generation: number; seq: number }>("SELECT bot_id, generation, seq FROM approvals WHERE id = ?", linkRef);
-            if (!ap) return err("That decision does not exist.");
+            if (!ap || ap.bot_id !== c.bot.id) return err("That decision does not exist.");
             linkTarget = { botId: ap.bot_id, generation: ap.generation, thread: 0, seq: ap.seq };
+          } else if (linkKind === "file" || linkKind === "page") {
+            linkTarget = { botId: c.bot.id, generation: c.bot.generation, thread: c.thread ?? 0, seq: null };
           } else if (linkKind === "message" || linkKind === "conversation") {
             const parts = linkRef.replace(/^(message|conversation):/, "").split(":");
+            if (parts[0] !== c.bot.id) return err("Only your own conversation can be linked.");
             if (parts.length >= 2 && parts[0]) linkTarget = { botId: parts[0], generation: Number(parts[1]) || 0, thread: 0, seq: parts[2] !== undefined ? Number(parts[2]) : null };
           }
         }
@@ -150,11 +153,9 @@ export const missionTools: BuiltinTool[] = [
             summary: clip(row.title, 60),
           };
         }
-        // Méthode d'agent, en dur: a bot never closes a mission as done without a proof attached to it (an execution, a file,
-        // a page, a source, a creation or a decision) — in this call or before. Without one, the honest state is « uncertain ».
-        if (a.status === "done" && row.status !== "done" && !(linkKind && PROOF_KINDS.has(linkKind)) &&
-            !q.get(`SELECT 1 AS x FROM work_links WHERE object_kind = 'mission' AND object_id = ? AND kind IN (${[...PROOF_KINDS].map(() => "?").join(", ")}) LIMIT 1`, row.id, ...PROOF_KINDS))
-          return err("Not marked done: no proof is attached to this mission. Attach the result in this call (link {kind: execution, file, page, source, creation or decision, ref}) — or, if it cannot be checked, set status « uncertain » and say what is missing.");
+        if (a.status === "done" && row.status !== "done" &&
+            !missionResultExists(row, c.bot.id, helpersOf(row), linkKind ? { kind: linkKind, ref: linkRef, target_bot_id: linkTarget?.botId ?? c.bot.id } : undefined))
+          return err("Not marked done: no proof is attached that can be verified. Supply a completed execution from this mission or a current file, page or creation. An approval alone or an unsupported source is insufficient. Otherwise set status uncertain and say what is missing.");
         const next: MissionRow = { ...row, rev: row.rev + 1, updated_at: now() };
         let change = "updated";
         if (typeof a.title === "string" && clip(a.title.trim(), 200)) next.title = clip(a.title.trim(), 200);
@@ -192,7 +193,11 @@ export const missionTools: BuiltinTool[] = [
         }
         recordEvent("mission", next.id, next.rev, actorBot(c), change, next.title, linkKind ? { linkKind, ref: linkRef } : {}, missionReaders(next));
         if (change === "status" || typeof a.lesson === "string") {
-          const proofs = q.all<{ kind: string; ref: string; label: string }>(`SELECT kind, ref, label FROM work_links WHERE object_kind = 'mission' AND object_id = ? AND kind IN (${[...PROOF_KINDS].map(() => "?").join(", ")}) ORDER BY created_at`, next.id, ...PROOF_KINDS)
+          const helpers = helpersOf(next);
+          const proofs = q.all<{ kind: string; ref: string; label: string; target_bot_id: string | null }>(
+            `SELECT kind, ref, label, target_bot_id FROM work_links WHERE object_kind = 'mission' AND object_id = ?
+              AND kind IN ('execution','decision','page','creation','file') ORDER BY created_at, id`, next.id)
+            .filter((l) => missionResultExists(next, c.bot.id, helpers, l))
             .map((l) => `${l.kind}: ${l.label || l.ref}`);
           recordMissionLesson({ id: next.id, userId: next.user_id, botId: c.bot.id, title: next.title, goal: next.goal, status: next.status, note: next.progress_note ?? "", lesson: typeof a.lesson === "string" ? a.lesson : "", proofs });
         }

@@ -1,4 +1,4 @@
-import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandKitSection } from "./BrandKit"; import { ValidatedFactsSection } from "./ValidatedFacts";
+import "./SettingsPage.css"; import { useEffect, useId, useRef, useState, type FormEvent } from "react"; import { useMedia } from "../lib/useMedia"; import { BotTrash } from "./BotLifecycle"; import { TeamCare } from "./TeamCare"; import { HistoryRetention } from "./HistoryRetention"; import { BotThemes } from "./BotThemes"; import { BrandSettings } from "./BrandKit";
 import { ServerUpdateSettings } from "./ServerUpdate";
 import { PersonalCommandsSection } from "./ComposerSlash"; import { DoctorSection } from "./DoctorSection"; // L152, L153
 import { UsageCapsBlock } from "./UsageCaps"; import { UsageKeysBlock } from "./UsageKeys"; import { UsageMetricsPanel } from "./ChatPlus"; import { UsageChart } from "./UsageChart"; import { UsagePerTask } from "./UsagePerTask"; import { CacheReuse } from "./CacheReuse"; import { ComputerHoursBlock } from "./ComputerHours"; // L142 30 days ; L95 computer hours
@@ -36,7 +36,7 @@ import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
 import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
 import { EvaluationCenter } from "./EvaluationCenter";
-import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { DesignJournal } from "./PageKeep"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
+import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
 /* ---------- General ---------- */
 
@@ -871,7 +871,7 @@ function PagesSection() {
           })}
         </ul>
       )}
-      <DesignJournal /><PublicLinksBlock />
+      <PublicLinksBlock />
     </>
   );
 }
@@ -1264,7 +1264,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "vault" && <VaultSection />}
           {section === "masking" && <SecretMaskingSection />}{/* magpie audit item 5 (SecretMasking.tsx) */}
           {section === "keys" && <KeysSection />}
-          {section === "pages" && <><BrandKitSection /><ValidatedFactsSection /><PagesSection /></>}{/* charte de marque (BrandKit.tsx), faits validés (ValidatedFacts.tsx) */}
+          {section === "pages" && <><BrandSettings /><PagesSection /></>}{/* charte de marque (BrandKit.tsx), faits validés (ValidatedFacts.tsx) */}
           {section === "activity" && <ActivitySection />}
           {section === "team" && <><TeamSection /><BotTrash /><TeamCare /></>}
           {section === "workspaces" && <WorkspacesSection />}

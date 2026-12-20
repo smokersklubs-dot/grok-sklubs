@@ -102,7 +102,14 @@ export function approvalCallAnswer(token: string, p: Record<string, string>, t =
   const found = cardOf(r.approval_id);
   if (!found || found.a.status !== "pending" || !voiceApprovable(found.card, true)) { q.run("UPDATE approval_calls SET used_at = ?, status = 'gone' WHERE id = ?", t, r.id); return say("This request was already answered."); }
   const digit = String(p.Digits ?? "");
-  const answer = digit === "1" ? "yes" : digit === "2" ? "no" : clearYesNo(String(p.SpeechResult ?? ""));
+  const speech = String(p.SpeechResult ?? "").trim();
+  // A number or a simultaneous voice and keypad answer can change the terms of
+  // the request. Retire this phone ticket without deciding the original card.
+  if ((speech && digit) || /[\p{N}\p{Sc}%]/u.test(speech)) {
+    q.run("UPDATE approval_calls SET used_at = ?, status = 'unclear' WHERE id = ?", t, r.id);
+    return say("I'll leave the request in the app: answer it whenever you like.");
+  }
+  const answer = digit === "1" ? "yes" : digit === "2" ? "no" : clearYesNo(speech);
   if (!answer) {
     if (r.tries >= 1) { q.run("UPDATE approval_calls SET used_at = ?, status = 'unclear' WHERE id = ?", t, r.id); return say("I'll leave the request in the app: answer it whenever you like."); }
     q.run("UPDATE approval_calls SET tries = tries + 1 WHERE id = ?", r.id);

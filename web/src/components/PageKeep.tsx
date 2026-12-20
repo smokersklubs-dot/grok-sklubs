@@ -71,7 +71,7 @@ interface Decision { id: string; topic: "colors" | "fonts" | "layout" | "other";
 const TOPICS: Decision["topic"][] = ["colors", "fonts", "layout", "other"];
 const HEX = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi;
 
-export function DesignJournal() {
+export function DesignJournal({ scope = "" }: { scope?: string }) {
   const t = useT();
   const id = useId();
   const [list, setList] = useState<Decision[] | null>(null);
@@ -81,19 +81,19 @@ export function DesignJournal() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let dead = false;
-    api<{ decisions: Decision[] }>("GET", "/design-journal").then((r) => !dead && setList(r.decisions ?? []), (e) => !dead && (setError(errText(e)), setList([])));
+    api<{ decisions: Decision[] }>("GET", "/design-journal" + scope).then((r) => !dead && setList(r.decisions ?? []), (e) => !dead && (setError(errText(e)), setList([])));
     return () => { dead = true; };
-  }, []);
+  }, [scope]);
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
     setBusy(true); setError(null);
-    try { const r = await api<{ decision: Decision }>("POST", "/design-journal", { topic, decision: text }); setList((cur) => [r.decision, ...(cur ?? []).filter((d) => d.id !== r.decision.id)]); setText(""); }
+    try { const r = await api<{ decision: Decision }>("POST", "/design-journal" + scope, { topic, decision: text }); setList((cur) => [r.decision, ...(cur ?? []).filter((d) => d.id !== r.decision.id)]); setText(""); }
     catch (err) { setError(errText(err)); } finally { setBusy(false); }
   };
   const remove = async (d: Decision) => {
     setError(null);
-    try { await api("DELETE", `/design-journal/${encodeURIComponent(d.id)}`); setList((cur) => cur?.filter((x) => x.id !== d.id) ?? null); } catch (err) { setError(errText(err)); }
+    try { await api("DELETE", `/design-journal/${encodeURIComponent(d.id)}` + scope); setList((cur) => cur?.filter((x) => x.id !== d.id) ?? null); } catch (err) { setError(errText(err)); }
   };
   return (
     <section className="design-journal" aria-labelledby={`${id}h`}>

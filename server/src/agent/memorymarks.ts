@@ -3,6 +3,7 @@ import { q } from "../db.js";
 import type { Memory, MemoryStatus } from "../shared.js";
 import { clip, memories, users, type BotRecord } from "../store.js";
 import { noteHistory } from "./memorybook.js";
+import { looksSecret, sensitiveCategory } from "./sensitive.js";
 import { lt } from "./looptext.js";
 import { offerUndo, setMemoryUndo } from "./undoable.js";
 
@@ -43,26 +44,37 @@ export function setMarks(userId: string, m: Memory, marks: { pinned?: boolean; u
 }
 
 /** Words with which the user says a fact changed (accents kept: they are matched on the user's own excerpt). */
-export const CHANGE_OF_MIND = /\b(?:finalement|désormais|dorénavant|à partir de maintenant|maintenant je|en fait je|plutôt que|à la place|au lieu de|plutôt|je corrige|correction|je me suis tromp|erreur de ma part|pas \S+ mais|non,? c['’]est|plus jamais|je ne (?:\S+ ){0,2}plus\b|j['’]ai changé d['’]avis|changed my mind|from now on|instead|no longer|not anymore|any ?more|now i|actually i)\b/i;
+export const CHANGE_OF_MIND = /(?:^|[^\p{L}\p{N}])(?:finalement|désormais|dorénavant|à partir de maintenant|maintenant je|en fait je|plutôt(?: que)?|à la place|au lieu de|je corrige|correction|je me suis tromp[ée]e?|erreur de ma part|pas \S+ mais|non,? c['’]est|plus jamais|je ne (?:\S+ ){0,2}plus|j['’]ai changé d['’]avis|changed my mind|from now on|instead|no longer|not anymore|any ?more|now i|actually i)(?![\p{L}\p{N}])/iu;
 export const saysChangeOfMind = (quote: string) => CHANGE_OF_MIND.test(quote);
 
-interface NoteState { text: string; quote: string; status: MemoryStatus; category: string | null; confidence: string }
-const stateOf = (id: string): NoteState | null => q.get<NoteState>("SELECT text, quote, status, category, confidence FROM memories WHERE id = ?", id) ?? null;
+interface NoteState {
+  botId: string; text: string; quote: string; status: MemoryStatus; category: string | null; confidence: string;
+  pinned: number; until: string | null; confirmedAt: number | null; firstConfirmedAt: number | null;
+}
+const stateOf = (id: string): NoteState | null => q.get<NoteState>("SELECT bot_id AS botId, text, quote, status, category, confidence, pinned, until_day AS until, confirmed_at AS confirmedAt, first_confirmed_at AS firstConfirmedAt FROM memories WHERE id = ?", id) ?? null;
 
 /**
  * The note takes the new words in place (same id, date and history: the old words stay in it). The chat gets one line
  * with « Annuler » (undoable.ts kind "memory"). Returns false when the note may not be changed automatically.
  */
-export function updateInPlace(bot: BotRecord, m: Memory, text: string, quote: string, why: "changed" | "card" = "changed"): boolean {
-  if (why === "changed" && (isPinned(m) || m.category)) return false;
-  const before = stateOf(m.id);
-  if (!before) return false;
+export function updateInPlace(bot: BotRecord, m: Memory, text: string, quote: string, why: "changed" | "card" = "changed", until?: string | null): boolean {
   const t = clip(text.trim(), 500);
-  q.run("UPDATE memories SET text = ?, quote = ?, status = 'active' WHERE id = ?", t, clip(quote, 500), m.id);
-  memories.confirm(m.id);
-  noteHistory(m.id, m.botId, "edited", m.text, t, why === "card" ? "owner" : "bot");
-  const after = stateOf(m.id)!;
-  if (why === "changed") offerUndo(bot, { kind: "memory", ref: m.id, before: { notes: [{ id: m.id, before, after }] }, text: lt(users.localeOf(bot.userId), "Memory updated: “{old}” is now “{text}”.", { old: clip(m.text, 120), text: clip(t, 120) }) });
+  if (!t || looksSecret(t) || looksSecret(quote) || (until != null && !cleanDay(until))) return false;
+  const category = sensitiveCategory(t) ?? sensitiveCategory(quote);
+  if (why === "changed" && (isPinned(m) || m.category || category || m.status !== "active")) return false;
+  const before = stateOf(m.id);
+  if (!before || before.botId !== bot.id || before.text !== m.text || before.status !== m.status ||
+      !!before.pinned !== !!m.pinned || before.until !== (m.until ?? null)) return false;
+  const by = why === "card" ? "owner" : "bot";
+  const after = q.tx(() => {
+    q.run("UPDATE memories SET text = ?, quote = ?, category = ?, status = 'active' WHERE id = ? AND bot_id = ?", t, clip(quote, 500), category, m.id, bot.id);
+    memories.confirm(m.id);
+    if (t !== m.text) noteHistory(m.id, m.botId, "edited", m.text, t, by);
+    if (until !== undefined) setMarks(bot.userId, m, { until }, by);
+    return stateOf(m.id)!;
+  });
+  const dated = (v: NoteState) => clip(v.text, 120) + (v.until ? " (" + v.until + ")" : "");
+  if (why === "changed") offerUndo(bot, { kind: "memory", ref: m.id, before: { notes: [{ id: m.id, before, after }] }, text: lt(users.localeOf(bot.userId), "Memory updated: “{old}” is now “{text}”.", { old: dated(before), text: dated(after) }) });
   emit(bot.userId, { type: "memories", botId: bot.id });
   return true;
 }
@@ -75,11 +87,18 @@ export interface MemoryUndo { notes: { id: string; before: NoteState; after: Not
  * again since, it is left as it reads and false is returned.
  */
 export function undoMemoryChange(bot: BotRecord, u: MemoryUndo): boolean {
-  const same = (a: NoteState | null, b: NoteState) => !!a && a.text === b.text && a.status === b.status;
+  // Only compare fields captured by this undo (older rows did not record dates).
+  const same = (a: NoteState | null, b: NoteState) => !!a && a.botId === bot.id &&
+    (Object.keys(b) as (keyof NoteState)[]).every((key) => a[key] === b[key]);
   if (!u.notes.length || u.notes.some((n) => !same(stateOf(n.id), n.after))) return false;
   q.tx(() => {
     for (const n of u.notes) {
-      q.run("UPDATE memories SET text = ?, quote = ?, status = ?, confidence = ? WHERE id = ? AND bot_id = ?", n.before.text, n.before.quote, n.before.status, n.before.confidence, n.id, bot.id);
+      const prev = { ...stateOf(n.id)!, ...n.before };
+      q.run(`UPDATE memories SET text = ?, quote = ?, status = ?, confidence = ?, category = ?, until_day = ?,
+        confirmed_at = ?, first_confirmed_at = ? WHERE id = ? AND bot_id = ?`,
+        prev.text, prev.quote, prev.status, prev.confidence, prev.category, prev.until, prev.confirmedAt, prev.firstConfirmedAt, n.id, bot.id);
+      if (n.after.until !== n.before.until) noteHistory(n.id, bot.id, "restored",
+        n.after.until ? `until ${n.after.until}` : "no end date", n.before.until ? `until ${n.before.until}` : "no end date", "owner");
       noteHistory(n.id, bot.id, "restored", n.after.text, n.before.text, "owner");
     }
   });

@@ -1,3 +1,4 @@
+import { sentCopy } from "./gmail-sent-fixture.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -92,6 +93,10 @@ const local = createServer(async (req: IncomingMessage, res: ServerResponse) => 
     if (!gUser) return json({ error: { code: 401, message: "Invalid Credentials", status: "UNAUTHENTICATED" } }, 401);
     if (p === "/gmail/v1/users/me/messages") { const list = gmailSearch(gUser, url.searchParams.get("q") ?? "").slice(0, Number(url.searchParams.get("maxResults") ?? 100)); return json({ messages: list.map((x) => ({ id: x.id, threadId: x.threadId })), resultSizeEstimate: list.length }); }
     let mm = /^\/gmail\/v1\/users\/me\/messages\/([^/]+)$/.exec(p);
+    if (mm && req.method === "GET" && /^sent_\d+$/.test(mm[1])) {
+      const row = g.sent[Number(mm[1].slice(5)) - 1];
+      return row?.owner === gUser ? json(sentCopy(mm[1], Buffer.from(row.raw, "base64url").toString(), row.threadId)) : json({}, 404);
+    }
     if (mm && req.method === "GET") { const x = g.mail.find((y) => y.id === mm![1] && y.owner === gUser); return x ? json(gmailMessage(x, url.searchParams.get("format") ?? "full")) : json({ error: { code: 404 } }, 404); }
     mm = /^\/gmail\/v1\/users\/me\/threads\/([^/]+)$/.exec(p);
     if (mm) return json({ id: mm[1], messages: g.mail.filter((y) => y.threadId === mm![1] && y.owner === gUser).map((x) => gmailMessage(x, "full")) });

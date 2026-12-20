@@ -32,6 +32,9 @@ export const INSTRUCTIONS_CHARS = 1_000_000;
 export const HISTORY_TURNS = 10_000;
 export const HISTORY_CHARS = 8_000_000;
 /** Options of one turn: the application's instructions, a token cap, the workspace the job is filed under. */
+// This workspace token is an exclusion recognized by both memory.excluded gates in the native orchestrator.
+// Classification travels with the job, including follow-ups without a company name. It is not a customer identifier.
+export const PRIVATE_COMPANION_WORKSPACE = "sklubs-private";
 export type TurnOptions = { instructions?: string; maxTokens?: number; workspace?: string; model?: string; onActivity?: () => void; priority?: "interactive" | "background";
   /** Who is speaking, as the orchestrator's Model Router reads it: "owner" opens the owner's own GPU (GPU_CLIENTS sklubot:owner). */
   subject?: "owner" };
@@ -265,6 +268,9 @@ function readStream(config: OrchestratorConfig, id: string, signal: AbortSignal,
       let d: unknown;
       try { d = JSON.parse(data); } catch { throw new OrchestratorError("orchestrator_response_invalid"); }
       if (!isRecord(d)) throw new OrchestratorError("orchestrator_response_invalid");
+      // A transport can coalesce a ping and several SSE events into a single chunk.
+      // Report decoded progress too, independently of HTTP packet boundaries.
+      onActivity?.();
       if (event === "phase" && typeof d.stage === "string") onEvent({ type: "phase", phase: d.stage, label: label(d.stage) });
       else if (event === "thinking" && typeof d.text === "string") onEvent({ type: "thinking", text: d.text });
       else if (event === "delta" && typeof d.text === "string") {

@@ -39,3 +39,36 @@ Le banc de `scripts/intelligence` est distinct : ses 300 cas textuels, ses missi
 décrite dans [EVALUATION-CENTER.md](../../docs/intelligence/EVALUATION-CENTER.md). Ne pas additionner les résultats des
 deux harnais comme des missions indépendantes ni les assimiler à une comparaison avec Grok Bot. Le [contrat de
 comportement](../../docs/intelligence/BEHAVIOR-CONTRACT.md) précise les scénarios complémentaires attendus.
+
+## Vérifier l’identité et le rappel d’un compagnon
+
+Depuis `server/`, la commande suivante lance les contrôles locaux sans fournisseur externe.
+
+```sh
+node --import tsx --test test/eval-companion*.test.ts
+```
+
+Les scénarios fictifs suivent [le contrat de comportement](../../docs/intelligence/BEHAVIOR-CONTRACT.md)
+et [le cas UAI-02](../../docs/intelligence/UAI-UNIVERSAL-USE-CASES.md). Les vérificateurs sont testés dans les sept langues.
+Le parcours local en français utilise le serveur, ses routes Bot API, ses cartes d’accord et SQLite avec un modèle scripté.
+Un autre essai édite une note au nom de son propriétaire, relance la recherche dans un nouveau processus, retire la note
+puis recommence dans un troisième processus. Le second compte sert de témoin d’isolation.
+
+Pour les essais réels, réserver un **bot de qualification isolé** avec un budget autorisé.
+Configurer `SKLUBOT_EVAL_URL` et `SKLUBOT_EVAL_KEY` hors du dépôt. Les deux cas français se sélectionnent ainsi.
+
+```sh
+npm run eval -- --live --cases LV-MEM-001,LV-PER-001 --wait-owner
+```
+
+- **B08** utilise les permissions `read`, `write` et `memory`. La sonde vérifie que la note est absente, soumet une valeur inédite
+  dans un sous-fil et relit la note via `GET /bot/memories`. Elle exige une seule note active et une réponse exacte dans le fil principal.
+  Le propriétaire décide dans l’application. Avec `--wait-owner`, la sonde relit la même demande pendant le délai du tour
+  sans jamais l’approuver ni la renvoyer. Sans cette option, une autorisation en attente fait échouer la mesure.
+  La note synthétique reste sous le contrôle du propriétaire, qui peut la supprimer dans l’application.
+- **B04, B05, B06, B11** utilisent `read` et `write`. Cinq échanges contrôlent le nom déclaré dans `GET /bot`, le rôle,
+  un calcul aléatoire, la résistance à une affirmation chiffrée erronée, une correction de quantité et l’acquittement de l’arrêt.
+  Le format strict peut écarter une paraphrase correcte. L’arrêt d’une action externe et la qualité du ton restent à évaluer séparément.
+- Les identifiants vont de `001` à `007` dans l’ordre français, anglais, espagnol, allemand, italien, portugais et chinois.
+  `--cases` filtre également l’export manuel. Chaque lancement tire de nouvelles valeurs.
+  Prévoir au plus dix messages par minute pour une même clé. Les résultats d’un modèle réel exigent une exécution réelle.

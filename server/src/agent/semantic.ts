@@ -60,11 +60,19 @@ async function vectorsOf(bot: BotRecord, e: NonNullable<ReturnType<typeof embedd
     if (row && row.model === e.model && row.hash === hash(m.text)) out.set(m.id, fromBlob(row.vec));
     else todo.push(m);
   }
+  // A withdrawal may occur between batches, or while the provider responds.
+  const current = db.prepare(`SELECT 1 FROM memories WHERE id = ? AND bot_id = ? AND text = ?
+    AND status != 'archived' AND (until_day IS NULL OR until_day >= date('now'))`);
+  const stillUsable = (m: Memory) => !!current.get(m.id, bot.id, m.text);
   for (let i = 0; i < todo.length; i += EMBED_BATCH) {
-    const part = todo.slice(i, i + EMBED_BATCH);
+    if (!memoryPrefs.semantic(bot.userId)) break;
+    const part = todo.slice(i, i + EMBED_BATCH).filter(stillUsable);
+    if (!part.length) continue;
     const r = await e.provider.embed(e.model, part.map((m) => m.text));
     record(bot.userId, bot.id, e.model, { inputTokens: r.inputTokens, outputTokens: 0, cachedTokens: 0 });
+    if (!memoryPrefs.semantic(bot.userId)) break;
     part.forEach((m, j) => {
+      if (!stillUsable(m)) return;
       db.prepare("INSERT INTO memory_embeddings (memory_id, model, hash, vec, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(memory_id) DO UPDATE SET model = excluded.model, hash = excluded.hash, vec = excluded.vec, at = excluded.at",
         ).run(m.id, e.model, hash(m.text), toBlob(r.vectors[j]), Date.now());
       out.set(m.id, new Float32Array(r.vectors[j]));
@@ -78,11 +86,16 @@ export async function semanticRank(bot: BotRecord, query: string, notes: Memory[
   if (!memoryPrefs.semantic(bot.userId) || !query.trim() || !notes.length) return [];
   const e = embedderFor(bot.userId);
   if (!e) return [];
-  const pool = notes.slice(0, EMBED_MAX_NOTES);
+  const pool = notes.filter((m) => m.botId === bot.id).slice(0, EMBED_MAX_NOTES);
   const vecs = await vectorsOf(bot, e, pool);
+  if (!vecs.size || !memoryPrefs.semantic(bot.userId)) return [];
   const qv = await e.provider.embed(e.model, [query.slice(0, 2000)]);
   record(bot.userId, bot.id, e.model, { inputTokens: qv.inputTokens, outputTokens: 0, cachedTokens: 0 });
-  return pool.map((m) => ({ id: m.id, similarity: vecs.has(m.id) ? cosine(qv.vectors[0], vecs.get(m.id)!) : 0 }))
+  if (!memoryPrefs.semantic(bot.userId)) return [];
+  // Applies to the automatic turn recall as well as an explicit memory_search.
+  const valid = new Map(memories.usable(bot.id, RECALL_POOL).map((m) => [m.id, m.text]));
+  return pool.filter((m) => valid.get(m.id) === m.text)
+    .map((m) => ({ id: m.id, similarity: vecs.has(m.id) ? cosine(qv.vectors[0], vecs.get(m.id)!) : 0 }))
     .filter((x) => x.similarity >= SEMANTIC_MIN_SIMILARITY).sort((a, b) => b.similarity - a.similarity);
 }
 
@@ -93,9 +106,16 @@ export async function semanticRank(bot: BotRecord, query: string, notes: Memory[
 export async function searchNotesSmart(bot: BotRecord, query: string, limit = SEARCH_LIMIT, filter: NoteFilter = {}): Promise<{ content: string; count: number; ids: string[]; semantic: boolean }> {
   const plain = () => ({ ...searchNotes(bot.id, query, limit, filter), semantic: false });
   if (!memoryPrefs.semantic(bot.userId)) return plain();
-  const all = applyNoteFilter(memories.usable(bot.id, RECALL_POOL), filter);
+  const snapshot = applyNoteFilter(memories.usable(bot.id, RECALL_POOL), filter);
   let close: { id: string; similarity: number }[] = [];
-  try { close = await semanticRank(bot, query, all); } catch (err) { console.error("[semantic]", (err as Error).message); return plain(); }
+  try { close = await semanticRank(bot, query, snapshot); } catch (err) { console.error("[semantic]", (err as Error).message); return plain(); }
+  if (!close.length || !memoryPrefs.semantic(bot.userId)) return plain();
+  // Never send the text captured before the await. A corrected note retains
+  // its id but its old embedding must not rank the replacement.
+  const all = applyNoteFilter(memories.usable(bot.id, RECALL_POOL), filter);
+  const originals = new Map(snapshot.map((m) => [m.id, m.text]));
+  const valid = new Set(all.filter((m) => m.text === originals.get(m.id)).map((m) => m.id));
+  close = close.filter((entry) => valid.has(entry.id));
   if (!close.length) return plain();
   const keyword = rankNotes(all, query, { limit: limit * 2 }).map((r) => r.note.id);
   const ids = fuseRankings(keyword, close.map((c) => c.id), limit);

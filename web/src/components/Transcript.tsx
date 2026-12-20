@@ -598,7 +598,7 @@ function WatchNoticeActions({ action, botId, seq, readOnly }: { action: WatchAct
   );
 }
 
-function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: string; botId: string; seq: number }) {
+function EventRow({ body, botName, botId, seq, canUndo }: { body: EventBody; botName: string; botId: string; seq: number; canUndo: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const t = useT();
@@ -613,15 +613,16 @@ function EventRow({ body, botName, botId, seq }: { body: EventBody; botName: str
     );
   }
   if (body.event === "selfupdate") {
-    // The bot changed its own settings: one click puts them back.
+    // Only the owner can undo a self-update or an edit to SOUL.md.
     return (
       <div className="event is-selfupdate" data-seq={seq}>
         <span className="event-line">
           <Icon name="wrench" size={13} /> <span>{body.text}</span>
-          {body.undo?.status === "available" && (
+          {canUndo && body.undo?.status === "available" && (
             <button type="button" className="link" disabled={busy} onClick={async () => {
               setBusy(true);
-              try { await api("POST", `/bots/${botId}/rows/${seq}/undo`); } catch { setBusy(false); }
+              try { await api("POST", `/bots/${botId}/rows/${seq}/undo`); }
+              catch (e) { setBusy(false); useStore.getState().showToast(errText(e)); }
             }}>{t("event.undoSelf")}</button>
           )}
           {body.undo?.status === "undone" && <em className="muted">{t("event.undoneSelf")}</em>}
@@ -716,7 +717,7 @@ export function RowItems({ items, bot, readOnly, mode, all, openSteps }: { items
               return readOnly ? <div key={item.key} inert>{card}</div> : card;
             }
             if (b.kind === "event" && b.quiet) return null; // a technical line (routine started, nothing new): never shown in the chat
-            if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} />;
+            if (b.kind === "event") return <EventRow key={item.key} body={b} botName={bot.name} botId={bot.id} seq={item.row.seq} canUndo={!readOnly && !bot.access} />;
             if (b.kind === "notice") return <NoticeRow key={item.key} body={b} botId={bot.id} seq={item.row.seq} readOnly={!!readOnly} />;
             return null;
           }

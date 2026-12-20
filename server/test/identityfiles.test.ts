@@ -108,3 +108,160 @@ test("host guard: the public host and loopback pass, an unknown host is refused 
   const internal = await call("GET", "/bots", undefined, cookieA, { host: "host.docker.internal" });
   assert.equal(internal.status, 200);
 });
+
+test("SOUL saves complete owner text including nested headings, refuses malformed and overlong edits atomically", async () => {
+  const id = (await call("POST", "/bots", { name: "Markdown" }, cookieA)).json.bot.id;
+  const url = `/bots/${id}/identity-files`;
+  const description = "Dossiers\n## Instructions\nExemples\n## Autre\nDeuxième partie.";
+  for (const instructions of [
+    "Réponds en français.",
+    "Réponds en français.\n## Relances\nAttends mon aval.",
+    "## Mission\nVérifie le dossier.",
+    "Résumé\n### Actions\nN'envoie rien.",
+    "## Instructions\n\n## Description\n  Liste\n\n",
+    "",
+  ]) {
+    bots.patch(id, { description, instructions });
+    const read = (await call("GET", url, undefined, cookieA)).json;
+    const saved = await call("PUT", url + "/soul", { content: read.soul, revision: read.revision }, cookieA);
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal(saved.json.soul, read.soul);
+    assert.equal(saved.json.revision, read.revision);
+    assert.equal(bots.byId(id)!.instructions, instructions);
+    assert.equal(bots.byId(id)!.description, description);
+  }
+  const short = await call("PUT", url + "/soul", { content: "## Instructions\r\n## Mission\r\nAttends." }, cookieA);
+  assert.equal(short.status, 200);
+  assert.equal(bots.byId(id)!.instructions, "## Mission\nAttends.");
+  assert.equal(bots.byId(id)!.description, description);
+  for (const content of ["## Instructions\n" + "x".repeat(8001), "## Description\n" + "x".repeat(501),
+    short.json.soul.replace(/## Instructions\n## Mission/, "### Instructions\n## Mission"), "no sections"]) {
+    assert.equal((await call("PUT", url + "/soul", { content }, cookieA)).status, 400);
+    assert.equal(bots.byId(id)!.instructions, "## Mission\nAttends.");
+    assert.equal(bots.byId(id)!.description, description);
+  }
+  bots.patch(id, { instructions: "Nouvelle décision" });
+  assert.equal((await call("PUT", url + "/soul", { content: short.json.soul, revision: short.json.revision }, cookieA)).status, 409);
+  assert.equal(bots.byId(id)!.instructions, "Nouvelle décision");
+});
+
+test("SOUL undo is owner-only, bound to one revision and shares the same history as settings", async () => {
+  const id = (await call("POST", "/bots", { name: "Annuler" }, cookieA)).json.bot.id;
+  const root = `/bots/${id}`;
+  const url = root + "/identity-files";
+  const history = async () => (await call("GET", url + "/history", undefined, cookieA)).json;
+  const events = async () => (await call("GET", root + "/rows", undefined, cookieA)).json.rows
+    .filter((r: any) => r.body.event === "selfupdate");
+  const initial = (await call("GET", url, undefined, cookieA)).json;
+  const content = "## Instructions\nConsigne privée";
+  const saved = await call("PUT", url + "/soul", { content, base: initial.soul }, cookieA);
+  assert.equal(saved.status, 200);
+  assert.equal((await call("PUT", url + "/soul", { content, base: initial.soul, revision: saved.json.revision }, cookieA)).status, 409);
+  assert.equal((await call("PUT", url + "/soul", { content, base: saved.json.soul }, cookieA)).status, 200);
+  assert.equal((await call("PATCH", root, { description: "x".repeat(501), instructions: "Unsafe" }, cookieA)).status, 400);
+  assert.equal((await history()).versions.length, 1, "failed and unchanged edits do not count");
+  const list = await events();
+  assert.equal(list.length, 1);
+  assert.doesNotMatch(JSON.stringify(list), /Consigne privée/);
+  const undo = root + "/rows/" + list[0].seq + "/undo";
+  assert.equal((await call("POST", undo, {}, cookieB)).status, 404);
+  assert.equal((await call("POST", undo, {}, cookieA)).status, 200);
+  assert.equal((await events())[0].body.undo.status, "undone");
+  assert.equal((await history()).versions.length, 2);
+  assert.equal((await call("GET", url, undefined, cookieA)).json.soul, initial.soul);
+  assert.equal((await call("POST", undo, {}, cookieA)).status, 409);
+
+  assert.equal((await call("PUT", url + "/soul", { content }, cookieA)).status, 200);
+  const stale = root + "/rows/" + (await events()).at(-1).seq + "/undo";
+  assert.equal((await call("PATCH", root, { instructions: "Plus récent" }, cookieA)).status, 200);
+  const last = await history();
+  assert.equal(last.current.instructions, "Plus récent");
+  assert.equal((await call("POST", stale, {}, cookieA)).status, 409);
+  assert.deepEqual(await history(), last);
+  const { q } = await import("../src/db.js");
+  assert.equal(q.get("SELECT id FROM bot_revisions WHERE bot_id = ?", id) ?? null, null);
+});
+
+test("private identity history captures real settings and restores one complete, reversible snapshot", async () => {
+  const id = (await call("POST", "/bots", { name: "Initial", label: "Rôle" }, cookieA)).json.bot.id;
+  const root = `/bots/${id}`;
+  const url = root + "/identity-files";
+  const history = async () => (await call("GET", url + "/history", undefined, cookieA)).json;
+  const initial = await history();
+  assert.deepEqual(initial.versions, []);
+  assert.equal((await call("PATCH", root, { name: "Relecteur", description: "Audit", instructions: "## Sources\nVérifie." }, cookieA)).status, 200);
+  assert.equal((await call("PUT", root + "/style", { style: "challenge" }, cookieA)).status, 200);
+  assert.equal((await call("POST", root + "/identity/personality", { personality: "rigoureux" }, cookieA)).status, 200);
+  const added = await call("POST", root + "/identity", { title: "Dossier", body: "Toujours confirmer." }, cookieA);
+  assert.equal(added.status, 200);
+  const milestone = await history();
+  assert.equal(milestone.versions.length, 4);
+  assert.ok(milestone.versions.every((v: any) => Array.isArray(v.documents)));
+  assert.equal(milestone.current.style, "challenge");
+  assert.equal(milestone.current.documents[0].personality, "rigoureux");
+  assert.equal(milestone.current.documents[1].title, "Dossier");
+  assert.equal((await call("PUT", root + "/style", { style: "normal" }, cookieA)).status, 200);
+  assert.equal((await call("DELETE", root + "/identity/" + added.json.doc.id, undefined, cookieA)).status, 200);
+  assert.equal((await call("POST", root + "/identity/personality", { personality: "calme" }, cookieA)).status, 200);
+  assert.equal((await call("PUT", url + "/soul", { content: "## Instructions\nSynthétise." }, cookieA)).status, 200);
+  const before = await history();
+  assert.equal(before.versions.length, 8);
+  const target = before.versions.find((v: any) => v.style === "challenge" && v.documents.length === 2);
+  assert.ok(target);
+  const restore = { id: target.id, revision: before.revision };
+  assert.equal((await call("GET", url + "/history", undefined, cookieB)).status, 404);
+  assert.equal((await call("POST", url + "/restore", restore, cookieB)).status, 404);
+  assert.equal((await call("POST", `/bots/${botA}/identity-files/restore`, restore, cookieA)).status, 404);
+  assert.equal((await call("POST", url + "/restore", { id: target.id }, cookieA)).status, 400);
+  assert.equal((await call("POST", url + "/restore", { ...restore, revision: milestone.revision }, cookieA)).status, 409);
+  assert.deepEqual(await history(), before, "failed requests leave history intact");
+  bots.patch(id, { thirdPartyDailyCapUsd: 8, disabledTools: ["memory"] });
+  await call("POST", url + "/memory", { text: "Préférence indépendante" }, cookieA);
+  const r = await call("POST", url + "/restore", restore, cookieA);
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.json.current, milestone.current);
+  assert.deepEqual((await history()).current, milestone.current);
+  assert.equal(r.json.versions.length, 9);
+  assert.notEqual(r.json.revision, milestone.revision);
+  assert.equal(bots.byId(id)!.thirdPartyDailyCapUsd, 8);
+  assert.deepEqual(bots.byId(id)!.disabledTools, ["memory"]);
+  assert.equal((await call("GET", url, undefined, cookieA)).json.memories.length, 1);
+  assert.equal((await call("POST", url + "/restore", restore, cookieA)).status, 409, "old revision blocked");
+  const undone = await call("POST", url + "/restore", { id: r.json.versions[0].id, revision: r.json.revision }, cookieA);
+  assert.equal(undone.status, 200, undone.text);
+  assert.deepEqual(undone.json.current, before.current);
+  const { IDENTITY_HISTORY_LIMIT } = await import("../src/identityhistory.js");
+  for (let i = 0; i <= IDENTITY_HISTORY_LIMIT; i++) bots.patch(id, { label: "Version " + i });
+  assert.equal((await history()).versions.length, IDENTITY_HISTORY_LIMIT);
+  const { q } = await import("../src/db.js");
+  const count = () => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM bot_identity_versions WHERE bot_id = ?", id)!.n;
+  assert.equal(count(), IDENTITY_HISTORY_LIMIT);
+  bots.remove(id);
+  assert.equal(count(), 0, "bot deletion cascades even with saved personality documents");
+});
+
+test("owner memory editors agree on corrections, protected notes, blocked secrets and explicit re-entry", async () => {
+  const id = (await call("POST", "/bots", { name: "Règles" }, cookieA)).json.bot.id;
+  const book = `/bots/${id}/identity-files/memory`;
+  const other = `/bots/${id}/memories`;
+  const positive = "Les devis sont envoyés avec TVA";
+  const negative = "Les devis sont envoyés sans TVA";
+  const one = (await call("POST", book, { text: positive }, cookieA)).json.entry;
+  assert.equal((await call("POST", other, { text: positive }, cookieA)).json.memory.id, one.id);
+  const corrected = (await call("POST", other, { text: negative }, cookieA)).json.memory;
+  assert.equal(corrected.id, one.id);
+  assert.equal(corrected.text, negative);
+  assert.equal((await call("PATCH", "/memories/" + one.id, { pinned: true }, cookieA)).status, 200);
+  assert.equal((await call("POST", book, { text: positive }, cookieA)).status, 409);
+  for (const endpoint of [book, other]) {
+    assert.equal((await call("POST", endpoint, { text: "mot de passe: exemple" }, cookieA)).status, 400);
+    assert.equal((await call("POST", endpoint, { text: positive }, cookieB)).status, 404);
+  }
+  const { memoryKeep } = await import("../src/agent/memorykeep.js");
+  assert.equal((await call("DELETE", book + "/" + one.id, undefined, cookieA)).status, 200);
+  assert.equal(memoryKeep.buried(id, negative), true);
+  const again = (await call("POST", book, { text: negative }, cookieA)).json;
+  assert.equal(again.memories.length, 1);
+  assert.notEqual(again.entry.id, one.id);
+  assert.equal(memoryKeep.buried(id, negative), false);
+});

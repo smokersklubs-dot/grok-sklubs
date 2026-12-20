@@ -146,3 +146,33 @@ test("sites: publish from the bot library, visibility toggle, unpublish, tenant 
   assert.equal(after.json.sites.length, 0);
   void botB;
 });
+
+test("pending proposals outlive chat pagination across threads, stay owner-only and expire on reset", async () => {
+  const { rows } = await import("../src/store.js");
+  const b = bots.create(userA.id, { name: "Relecteur" });
+  const url = `/bots/${b.id}/identity-files`;
+  const root = rows.append(b, { kind: "message", role: "user", text: "Dossier" } as any);
+  const submit = async (thread: number, field: string) => {
+    const reply = await identityProposeTools[0]!.run({ field, after: "Réponse précise.", reason: "Correction" }, { bot: b, user: userA, thread } as any);
+    assert.ok(!reply.isError);
+  };
+  await submit(0, "description");
+  await submit(root.seq, "instructions");
+  for (let i = 0; i < 501; i++) rows.append(b, { kind: "notice", tone: "info", text: "Point " + i });
+  const all = (await call("GET", url, undefined, cookieA)).json;
+  assert.deepEqual(all.proposals.map((p: any) => p.thread), [root.seq, 0]);
+  const answer = `/bots/${b.id}/identity-proposals/${all.proposals[0].seq}/answer`;
+  const approval = { decision: "allow", revision: all.revision };
+  assert.equal((await call("POST", answer, approval, cookieB)).status, 404);
+  const r = await call("POST", answer, approval, cookieA);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.proposals.length, 1);
+  assert.equal(r.json.proposals[0].thread, 0);
+  assert.equal(bots.byId(b.id)!.instructions, "Réponse précise.");
+  assert.equal((await call("GET", url + "/history", undefined, cookieA)).json.versions[0].instructions, b.instructions);
+  bots.resetConversation(b.id);
+  const reset = (await call("GET", url, undefined, cookieA)).json;
+  assert.deepEqual(reset.proposals, []);
+  assert.notEqual(reset.revision, r.json.revision);
+  assert.equal((await call("POST", answer, approval, cookieA)).status, 409);
+});

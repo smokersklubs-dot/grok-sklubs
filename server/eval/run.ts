@@ -85,12 +85,20 @@ async function main() {
     return;
   }
 
+  const all = loadScenarios<import("./live.js").LiveScenario>("live");
+  const selection = flag("--cases")?.split(",").map(id => id.trim());
+  if (selection?.some(id => !all.some(s => s.id === id))) throw new Error("Unknown live scenario in --cases");
+  const liveList = selection ? all.filter(s => selection.includes(s.id)) : all;
   if (grok !== null) {
-    const list = loadScenarios<import("./live.js").LiveScenario>("live");
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-    const rows = ["id,area,lang,prompt,suite (then),grok_reply,grok_pass (1/0),grok_latency_s,notes", ...list.map((s) => [s.id, s.area, s.lang, esc(s.prompt), esc(s.then?.prompt ?? ""), "", "", "", ""].join(","))];
+    const { liveSteps } = await import("./live.js");
+    const rows = ["id,area,lang,prompt,suite (then),grok_reply,grok_pass (1/0),grok_latency_s,notes", ...liveList.map((s) => {
+      const [first, ...rest] = liveSteps(s, "[nom]");
+      const prompts = rest.map(t => `[${t.child ? "sous-fil" : "fil principal"}] ${t.prompt}`).join("\n");
+      return [s.id, s.area, s.lang, esc(first.prompt), esc(prompts), "", "", "", esc(s.note ?? "")].join(",");
+    })];
     writeFileSync(grok || "grok-sheet.csv", rows.join("\n") + "\n");
-    console.log(`Feuille Grok Bot écrite : ${grok || "grok-sheet.csv"} (${list.length} scénarios, à remplir à la main).`);
+    console.log(`Feuille Grok Bot écrite : ${grok || "grok-sheet.csv"} (${liveList.length} scénarios, à remplir à la main).`);
     return;
   }
 
@@ -102,13 +110,12 @@ async function main() {
   console.log(table("Par langue", off.byLang));
   if (args.includes("--failures")) for (const f of off.failures) console.log(`  ✗ ${f.id} [${f.probe}/${f.lang ?? "-"}] attendu ${JSON.stringify(f.expect)} obtenu ${JSON.stringify(f.got)}`);
 
-  const liveList = loadScenarios<import("./live.js").LiveScenario>("live");
   const base = process.env.SKLUBOT_EVAL_URL?.replace(/\/+$/, ""), key = process.env.SKLUBOT_EVAL_KEY;
   if (live && base && key) {
     const { runLive } = await import("./live.js");
-    const repeat = Math.max(1, Math.min(10, Number(flag("--repeat")) || 1));
+    const repeat = Math.max(1, Math.min(10, Math.floor(Number(flag("--repeat")) || 1)));
     const rounds = [];
-    for (let i = 0; i < repeat; i++) rounds.push(await runLive(liveList, base, key, (s) => console.log(repeat > 1 ? `[${i + 1}/${repeat}] ${s}` : s)));
+    for (let i = 0; i < repeat; i++) rounds.push(await runLive(liveList, base, key, (s) => console.log(repeat > 1 ? `[${i + 1}/${repeat}] ${s}` : s), args.includes("--wait-owner")));
     const res = rounds[0];
     const stable = liveList.filter((s) => rounds.every((r) => r.find((x) => x.id === s.id)?.ok)).length;
     const lat = res.map((r) => r.latencyMs).filter((x): x is number => x !== null).sort((a, b) => a - b);

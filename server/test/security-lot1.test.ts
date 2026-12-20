@@ -129,7 +129,7 @@ test("L29: fingerprint of the approved text, read back from the wire, and checke
   const raw = Buffer.from(`To: camille@client.fr\r\nSubject: =?UTF-8?B?${b64("Devis")}?=\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64("Bonjour,\nVoici le devis.")}`).toString("base64url");
   assert.deepEqual(readRaw(raw), { to: ["camille@client.fr"], subject: "Devis", body: "Bonjour,\nVoici le devis." });
   const url = (p: string) => `https://gmail.example${p}`;
-  const gmail = (labelIds: string[], text: string, o: { to?: string; cc?: string; threadId?: string } = {}) => async () => ({ status: 200, json: { labelIds, threadId: o.threadId ?? "t1", payload: { mimeType: "text/plain", headers: [{ name: "To", value: o.to ?? "Camille <camille@client.fr>" }, ...(o.cc ? [{ name: "Cc", value: o.cc }] : [])], body: { data: Buffer.from(text).toString("base64url") } } } });
+  const gmail = (labelIds: string[], text: string, o: { to?: string; cc?: string; threadId?: string; id?: string; subject?: string; parts?: unknown[] } = {}) => async () => ({ status: 200, json: { id: o.id ?? "m1", labelIds, threadId: o.threadId ?? "t1", payload: { mimeType: "text/plain", parts: o.parts, headers: [{ name: "Subject", value: o.subject ?? "Devis" }, { name: "To", value: o.to ?? "Camille <camille@client.fr>" }, ...(o.cc ? [{ name: "Cc", value: o.cc }] : [])], body: { data: Buffer.from(text).toString("base64url") } } } });
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "verified");
   // Méthode d'agent: what really left must match on every point, not only the start of the text.
   const ok = "Bonjour,\nVoici le devis.";
@@ -140,6 +140,14 @@ test("L29: fingerprint of the approved text, read back from the wire, and checke
   assert.equal((await proveGmailSent(gmail(["SENT"], `${ok}\nPS : remise de 20 %.`), url, "m1", approved)).detail, "text", "one more sentence");
   assert.equal((await proveGmailSent(gmail(["SENT"], "Bonjour, autre texte"), url, "m1", approved)).state, "differs");
   assert.equal((await proveGmailSent(gmail(["DRAFT"], "Bonjour,\nVoici le devis."), url, "m1", approved)).state, "missing");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { subject: "Nouvelle offre" }), url, "m1", approved)).detail, "subject");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok, { id: "m2" }), url, "m1", approved)).detail, "message id");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok), url, "m1", approved, { bcc: ["a@example.org"] })).state, "unchecked");
+  const file = { name: "offre.txt", data: Buffer.from("123") };
+  const attached = (s: string) => gmail(["SENT"], ok, { parts: [{ mimeType: "text/plain" }, { filename: file.name, body: { size: 3, data: Buffer.from(s).toString("base64url") } }] });
+  assert.equal((await proveGmailSent(attached("123"), url, "m1", approved, { files: [file] })).state, "verified");
+  assert.equal((await proveGmailSent(attached("321"), url, "m1", approved, { files: [file] })).detail, "attachment content");
+  assert.equal((await proveGmailSent(gmail(["SENT"], ok), url, "m1", approved, { files: [file] })).detail, "attachments");
   const outlook = (value: unknown[]) => async () => ({ status: 200, json: { value } });
   const sent = { subject: "Devis", toRecipients: [{ emailAddress: { address: "camille@client.fr" } }], body: { content: "Bonjour,\nVoici le devis.\n\n-- \nLéa" } };
   assert.equal((await proveOutlookSent(outlook([sent]), url, approved)).state, "verified");

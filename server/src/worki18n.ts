@@ -142,6 +142,8 @@ export const WORK_FR: Record<string, string> = {
   "This guest link can only read.": "Ce lien d'invité permet seulement de lire.",
   "Only one of your own messages can be marked.": "Seul un de tes propres messages peut être marqué.",
   "This proposal was already answered.": "Cette proposition a déjà reçu une réponse.",
+  "That bot no longer exists.": "Ce compagnon n’existe plus.",
+  "The rule limit has been reached.": "Tu as atteint la limite de règles.",
   "This lesson does not exist.": "Cette leçon n’existe pas.",
   "Unknown lesson status.": "Statut de leçon inconnu.",
   "This proposal is no longer offered.": "Cette proposition n'est plus proposée.",

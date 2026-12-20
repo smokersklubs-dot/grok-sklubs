@@ -1,3 +1,4 @@
+import { brandSection } from "../brand-scope.js";
 import { reachAvailable } from "../reach.js"; import { connectors } from "../connectors.js"; import { downLine } from "../connectorhealth.js";
 import { styleLine } from "../botstyle.js"; import { brandBlock } from "../brandkit.js"; import { factsBlock } from "../facts.js"; import { careBlocks } from "../botcare.js"; import { shortRepliesLine } from "../shortreplies.js"; import { noteKnowledge } from "./turnknow.js"; import { inheritedBlock } from "./helperinherit.js";
 import { config } from "../config.js";
@@ -9,7 +10,9 @@ import { rules } from "../rules.js"; import { teamMemoryBlock } from "../teammem
 import { guideIndex } from "./guides.js";
 import { apiConnectors } from "../apiconnectors.js";
 import { libraryLines } from "./recruit.js";
-import { meaningRecallIds, notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js"; import { workRecallBlocks } from "./workrecall.js";
+import { meaningRecallIds, notedOn, rankNotes, recallForTurn, recallLines, UNCERTAIN_MARK, usableCount } from "./recall.js"; import { coaching, coachingLine, situationalGuidance } from "./coaching.js";
+import { turnUserMessage } from "./recall.js";
+import { workRecallBlocks, relevantLessons } from "./workrecall.js";
 import { typedByUser } from "./grounding.js";
 import { CADENCE, CONNECTOR_FIRST, languageLine } from "./nodguidance.js";
 import "./imageocr.js"; import { DSBOT_RULES } from "./teamrules.js"; // pictures read for text-only models (llm/imagetext.ts): its cache, usage line and OCR
@@ -107,9 +110,11 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   out.push(bot.mode === "teammate"
     ? "You act as a shared teammate: several people may rely on your work, so keep things clear, neutral and easy to hand over."
     : `You act as ${user.name}'s personal assistant: adapt to their preferences and keep their matters private.`);
+  out.push(coachingLine(coaching(bot.id)));
   if (bot.instructions.trim()) out.push(`## Standing instructions from ${user.name} (they come first)\n${bot.instructions.trim()}`); // L61: the bot's own instructions at the top
   { const inherited = inheritedBlock(bot, user); if (inherited) out.push(inherited); } // L96 a helper inherits its parent's instructions (helperinherit.ts)
-  for (const s of [styleLine(bot.id), brandBlock(user.id), factsBlock(user.id), ...careBlocks(bot, user)]) if (s) out.push(s); // L161 « Style par bot » (botstyle.ts); for every bot, shared role, identity documents (botcare.ts)
+  const brandProject = brandSection(bot);
+  for (const s of [styleLine(bot.id), brandBlock(user.id, brandProject), factsBlock(user.id, brandProject), ...careBlocks(bot, user)]) if (s) out.push(s); // L161 « Style par bot » (botstyle.ts); for every bot, shared role, identity documents (botcare.ts)
 
   const method = [
     "## How you work",
@@ -266,6 +271,11 @@ export function buildSystemPrompt(bot: BotRecord, user: UserRecord, extras: Prom
   const mem = pickMemories(bot);
   // Automatic recall (recall.ts): when some notes did not fit above, the few that best match the user's new message are
   // added, by keyword and without any model call. Nothing to do (and no cost) when every note is already shown.
+  const ownMessage = turnUserMessage(bot);
+  if (ownMessage) {
+    const cue = situationalGuidance(bot.id, relevantLessons(bot, ownMessage.text), mem.lines.some(l => l.includes(UNCERTAIN_MARK)));
+    if (cue) turn.push(cue);
+  }
   const recalled = mem.omitted || mem.full ? recallForTurn(bot, { exclude: mem.shown }).notes : [];
   const hidden = Math.max(0, mem.omitted - recalled.length);
   if (mem.lines.length || recalled.length)

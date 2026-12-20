@@ -9,6 +9,8 @@ import { guideIndex, findGuide } from "./guides.js";
 import { individualMethods, designReferences, guideKey } from "./workmethods.js";
 import { briefs } from "./methodbriefs.js";
 import { contextualMethods } from "./methodcues.js";
+import { coaching } from "./coaching.js";
+import { visibleLesson, type LessonText } from "./lessonvisibility.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
 
@@ -117,13 +119,15 @@ function excerpt(entry: Entry, locale: Locale) {
 
 // Adapt the checks for this account from goal outcomes. Never repeat private objectives,
 // model-written conclusions or user data to another bot, even within the same team.
-function pastChecks(owner: string, query: string, locale: Locale) {
+function pastChecks(owner: string, botId: string, query: string, locale: Locale) {
   const words = terms(query);
   if (words.size < 2 || !q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lessons'")) return "";
-  const history = q.all<{ objective: string; outcome: string }>(
-    "SELECT objective, outcome FROM work_lessons WHERE user_id = ? ORDER BY at DESC, id DESC LIMIT 60", owner);
+  const history = q.all<LessonText & { outcome: string }>(
+    "SELECT objective, outcome, summary, next_steps, reason, lesson, proof FROM work_lessons WHERE user_id = ? AND bot_id = ? AND status != 'rejected' ORDER BY at DESC, id DESC LIMIT 60", owner, botId);
+  const visible = visibleLesson(botId);
   let failed = 0, succeeded = 0;
   for (const item of history) {
+    if (!visible(item)) continue;
     const common = [...terms(item.objective)].filter(w => words.has(w));
     if (common.length < 2) continue;
     if (item.outcome === "success") succeeded++;
@@ -141,7 +145,7 @@ function pastChecks(owner: string, query: string, locale: Locale) {
   return "";
 }
 
-export function appMethodBrief(query: string, locale: Locale, owner?: string) {
+export function appMethodBrief(query: string, locale: Locale, owner?: string, botId?: string) {
   const matches = rankMethods(query);
   const top = matches[0];
   if (!top) return "";
@@ -151,14 +155,14 @@ export function appMethodBrief(query: string, locale: Locale, owner?: string) {
     fr: "Méthodes Sklubot. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage.",
     en: "Sklubot methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.",
   });
-  return [rule, ...lines, owner ? pastChecks(owner, query, locale) : ""].filter(Boolean).join("\n");
+  return [rule, ...lines, owner && botId && coaching(botId).version === 2 ? pastChecks(owner, botId, query, locale) : ""].filter(Boolean).join("\n");
 }
 
-export function methodForTurn(trigger: Trigger | undefined, user: { id: string; locale: Locale }) {
+export function methodForTurn(trigger: Trigger | undefined, user: { id: string; locale: Locale }, botId?: string) {
   if (!trigger || trigger.kind === "resume") return "";
   if (trigger.kind === "user") {
     if (trigger.skill) return "";
-    return appMethodBrief(trigger.text, user.locale, trigger.api || trigger.member ? undefined : user.id);
+    return appMethodBrief(trigger.text, user.locale, trigger.api || trigger.member ? undefined : user.id, botId);
   }
   if (trigger.tainted || (trigger.kind !== "routine" && trigger.report)) return "";
   return appMethodBrief(trigger.text, user.locale);

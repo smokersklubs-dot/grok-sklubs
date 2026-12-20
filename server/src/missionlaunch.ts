@@ -13,21 +13,17 @@
  */
 import { q } from "./db.js";
 import { emit } from "./bus.js";
-import { config } from "./config.js";
 import { createGoal, goalRoundPrompt, goals, onGoalStatus, type GoalRecord } from "./agent/goals.js";
 import { enqueue } from "./agent/loop.js";
 import { audit, bots, clip, now, rows, users, type BotRecord, type UserRecord } from "./store.js";
 import { tr } from "./i18n.js";
-import { languageName } from "./clientshared/locales.js";
-import { workPathOf } from "./clientshared/workpaths.js";
+import { launchRef, missionBrief } from "./missionbrief.js";
+export { launchRef, missionBrief };
 import type { MissionRow } from "./missionroutes.js";
 
 export type LaunchOutcome =
   | { launched: true; botId: string; thread: number; goalId: string }
   | { launched: false; reason: "not_running" | "board" | "already" | "no_agent" | "not_owner" | "error" };
-
-/** The idempotency key of a launch: one per mission and responsible bot. */
-export const launchRef = (botId: string): string => `mission-launch:${botId}`;
 
 /** The launch already recorded for this mission and bot, if any. */
 export function launchOf(missionId: string, botId: string | null): { at: number; botId: string; generation: number; thread: number } | null {
@@ -37,27 +33,6 @@ export function launchOf(missionId: string, botId: string | null): { at: number;
     missionId, launchRef(botId),
   );
   return r ? { at: r.created_at, botId: r.target_bot_id, generation: r.target_generation ?? 0, thread: r.target_thread ?? 0 } : null;
-}
-
-/** What the bot is told in its first round (English like every brief; the owner's language is asked at the end). */
-export function missionBrief(m: MissionRow, owner: string): string {
-  const loc = users.localeOf(owner);
-  const helpers = (() => { try { return (JSON.parse(m.helpers) as unknown[]).filter((h): h is string => typeof h === "string"); } catch { return []; } })();
-  const constraints = [
-    m.deadline != null ? `- Deadline: ${new Date(m.deadline).toISOString()}` : "",
-    m.budget_usd != null ? `- Budget: at most ${m.budget_usd} USD` : "",
-    m.approvals === "ask_first" ? "- Ask the owner before every action with an effect outside (send, publish, pay, delete)." : "",
-    helpers.length ? `- Helpers: ${helpers.map((h) => bots.byId(h)?.name ?? h).join(", ")}` : "",
-  ].filter(Boolean);
-  return [
-    `[Mission “${m.title}” (id ${m.id}) — entrusted to you by the owner]`,
-    `Mission page: ${config.publicUrl}${workPathOf({ kind: "mission", missionId: m.id })}`,
-    m.goal ? `What done looks like:\n${m.goal}` : "",
-    constraints.length ? `Constraints:\n${constraints.join("\n")}` : "",
-    `Report on the mission as you go with mission_update (missionId ${m.id}): progress and its note; status "done" with what you produced and where, or "blocked" with the reason.`,
-    "When it is done, mark the goal complete with evidence (what you produced and where). If you cannot finish, mark it blocked with the reason.",
-    loc && loc !== "en" ? `Answer the owner in ${languageName(loc)}.` : "",
-  ].filter(Boolean).join("\n\n");
 }
 
 const record = (m: MissionRow, actor: { id: string; name: string; kind: string }, kind: string, text: string, data: Record<string, unknown>): void => {

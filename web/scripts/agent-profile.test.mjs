@@ -98,7 +98,7 @@ test("the profile's stable address: ?view=agents&agent=<id>, kept by a reload, d
 });
 
 test("the sections are separate, the big companion is on the profile only, BotSettings stays reachable", () => {
-  assert.deepEqual([...PROFILE_SECTIONS], ["identity", "voice", "brain", "capabilities", "limits", "activity", "memory"]);
+  assert.deepEqual([...PROFILE_SECTIONS], ["identity", "evolution", "voice", "brain", "capabilities", "limits", "activity", "memory"]);
   const profile = read("../src/components/AgentProfile.tsx");
   assert.match(profile, /BotAvatar bot=\{bot\} size=\{96\}/, "the large image on the profile header");
   assert.match(profile, /openBotSettings\(bot\.id\)/, "« Réglages avancés »");
