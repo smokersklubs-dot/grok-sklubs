@@ -15,6 +15,7 @@ import { api, enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { useStore, type BotSettingsTab } from "../store";
 import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab } from "./SecurityLot1";
+import { BotIdentity } from "./BotIdentity"; // SOUL.md / MEMORY.md / HEARTBEAT.md over the real stores
 import { DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotSpendField, ConfidenceBadge, RoutineExtras } from "./SpendSkillsFiles";
 import { RoomWhoAnswers } from "./RoomRouting"; import { RoomNotes } from "./RoomNotes"; import { RoomLimits } from "./RoomLimits"; import { RoomUsage } from "./RoomUsage"; import { SkillTry } from "./SkillTry";
@@ -1299,12 +1300,13 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
   if (!bot) return null;
 
   const isRoom = bot.kind === "room";
-  const tabs: { id: BotSettingsTab; label: string; icon: "settings" | "book" | "brain" | "clock" | "send" | "mail" | "users" | "globe" | "wrench" | "key" | "shield" | "chat"; count?: number }[] = isRoom
+  const tabs: { id: BotSettingsTab; label: string; icon: "settings" | "book" | "brain" | "clock" | "send" | "mail" | "users" | "globe" | "wrench" | "key" | "shield" | "chat" | "star"; count?: number }[] = isRoom
     ? [{ id: "general", label: t("botSettings.tab.general"), icon: "settings" }]
     : [
         { id: "general", label: t("botSettings.tab.general"), icon: "settings" },
         { id: "skills", label: t("botSettings.tab.skills"), icon: "book", count: bundle?.skills.length },
         { id: "memories", label: t("botSettings.tab.memories"), icon: "brain", count: bundle?.memories.length },
+        { id: "identity", label: t("botSettings.tab.identity"), icon: "star" },
         { id: "routines", label: t("botSettings.tab.routines"), icon: "clock", count: bundle?.routines.length },
         // Local tool servers run on the bot's computer: its owner manages them (a shared bot's members do not see the tab).
         ...(bot.access ? [] : [{ id: "localTools" as const, label: t("botSettings.tab.localTools"), icon: "wrench" as const }]),
@@ -1350,6 +1352,7 @@ export function BotSettings({ botId, tab }: { botId: string; tab: BotSettingsTab
           {active === "general" && <General key={bot.id} bot={bot} onClose={closeBotSettings} />}
           {active === "skills" && <Skills bot={bot} bundle={bundle} />}
           {active === "memories" && <Memories bot={bot} bundle={bundle} />}
+          {active === "identity" && <BotIdentity bot={bot} bundle={bundle} />}
           {active === "routines" && <Routines bot={bot} bundle={bundle} />}
           {active === "localTools" && <><LocalToolsTab key={bot.id} bot={bot} /><div className="settings-pane"><PluginsPanel bot={bot} /><RemoteAgentsPanel /></div></>}{/* L174 plugins, L172 other agents */}
           {active === "reach" && <BotReachTab key={bot.id} bot={bot} />}

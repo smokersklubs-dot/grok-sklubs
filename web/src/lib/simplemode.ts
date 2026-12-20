@@ -22,7 +22,7 @@ export function listedInSimple(id: string, simple: boolean, searching: boolean, 
 }
 
 /** A bot's settings tabs kept in Simple mode (the others: local tools, reach, channels, API keys, security). */
-export const SIMPLE_BOT_TABS = new Set(["general", "skills", "memories", "routines", "telegram", "email", "sharing"]);
+export const SIMPLE_BOT_TABS = new Set(["general", "skills", "memories", "identity", "routines", "telegram", "email", "sharing"]);
 export function tabInSimple(id: string, simple: boolean, current: string): boolean {
   return !simple || id === current || SIMPLE_BOT_TABS.has(id);
 }

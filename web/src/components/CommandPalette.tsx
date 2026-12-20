@@ -72,6 +72,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     if (current) {
       list.push({ id: "find", icon: "search", label: t("palette.cmd.find", { name: current.name }), keywords: "find search chat discussion chercher", run: () => s.openFind(current.id, "") });
       if (current.kind === "agent") {
+        list.push({ id: "identity", icon: "star", label: t("palette.cmd.identity", { name: current.name }), keywords: "soul memory heartbeat identité mémoire gardien routines", run: () => s.openBotSettings(current.id, "identity") });
         if (computer?.browser) list.push({ id: "computer", icon: "monitor", label: t("palette.cmd.computer", { name: current.name }), keywords: "computer screen ordinateur écran", run: () => s.openViewer(current.id) });
         list.push({ id: "gems", icon: "star", label: t("palette.cmd.gems", { name: current.name }), keywords: "gem hunt pépites chasse", run: async () => {
           const r = await api<{ routine: Routine }>("POST", `/bots/${enc(current.id)}/gem-hunt`, { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, time: "08:40" });

@@ -926,3 +926,23 @@ a.btn { text-decoration: none; }
 .code-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .code-row { display: flex; align-items: center; gap: 6px; }
 .code-input { width: 14ch; min-width: 0; font-size: 18px; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
+
+/* Identity files (BotIdentity.tsx): SOUL/MEMORY/HEARTBEAT over the real stores. */
+.identity-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 6px; }
+.identity-head h3 { margin: 0; font-size: 17px; }
+.identity-head-text { min-width: 0; }
+.identity-head-text p { margin: 2px 0 8px; }
+.identity-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+.bot-orb { width: 46px; height: 46px; border-radius: 999px; flex: none; background: radial-gradient(circle at 32% 30%, color-mix(in srgb, var(--orb) 35%, #fff), var(--orb) 58%, color-mix(in srgb, var(--orb) 62%, #000)); box-shadow: 0 0 22px color-mix(in srgb, var(--orb) 55%, transparent); animation: bot-orb-pulse 3.2s ease-in-out infinite alternate; }
+@keyframes bot-orb-pulse { from { transform: scale(1); filter: hue-rotate(0deg); } to { transform: scale(1.06); filter: hue-rotate(24deg); } }
+@media (prefers-reduced-motion: reduce) { .bot-orb { animation: none; } }
+.identity-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 12px; }
+.identity-tabs .btn.is-on { background: var(--active); }
+.identity-file-area { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; width: 100%; }
+.identity-actions { margin-top: 10px; }
+.identity-render { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; max-height: 340px; overflow: auto; }
+.identity-add { display: flex; gap: 8px; margin: 12px 0; }
+.identity-add .input { flex: 1; min-width: 0; }
+.identity-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.identity-entries li { display: flex; align-items: center; gap: 10px; }
+.identity-entry-text { flex: 1; min-width: 0; }
