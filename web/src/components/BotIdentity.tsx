@@ -18,7 +18,10 @@ interface IdentityView {
   memories: { id: string; text: string; date: string; pinned: boolean; status: string }[];
   routines: { id: string; name: string; enabled: boolean; describe: string }[];
   counts: { memories: number; routinesEnabled: number; routinesTotal: number };
+  proposals: { seq: number; at: number; field: string; before: string; after: string; reason: string; status: string }[];
+  phone: { configured: boolean; number: string | null };
 }
+interface SiteView { token: string; title: string; path: string; url: string; visibility: string; createdAt: number }
 
 const ORB_HEX: Record<string, string> = {
   ink: "#475569", clay: "#b45309", ember: "#dc2626", amber: "#d97706", moss: "#65a30d",
@@ -32,6 +35,8 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
   const [soulDraft, setSoulDraft] = useState("");
   const [heartDraft, setHeartDraft] = useState("");
   const [fact, setFact] = useState("");
+  const [sites, setSites] = useState<SiteView[]>([]);
+  const [slug, setSlug] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -47,6 +52,9 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
     api<IdentityView>("GET", `/bots/${enc(bot.id)}/identity-files`)
       .then((v) => { if (live) apply(v); })
       .catch((e) => { if (live) setError(errText(e)); });
+    api<{ sites: SiteView[] }>("GET", `/bots/${enc(bot.id)}/sites`)
+      .then((v) => { if (live) setSites(v.sites); })
+      .catch(() => { /* sites are an extra; the identity files still load */ });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
@@ -76,6 +84,24 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
   const dropMemory = (id: string) => run(async () => {
     const r = await api<IdentityView>("DELETE", `/bots/${enc(bot.id)}/identity-files/memory/${enc(id)}`);
     apply(r);
+  });
+  const answerProposal = (seq: number, decision: "allow" | "deny") => run(async () => {
+    const r = await api<IdentityView>("POST", `/bots/${enc(bot.id)}/identity-proposals/${seq}/answer`, { decision });
+    apply(r);
+  });
+  const refreshSites = async () => setSites((await api<{ sites: SiteView[] }>("GET", `/bots/${enc(bot.id)}/sites`)).sites);
+  const publishSite = () => run(async () => {
+    await api("POST", `/bots/${enc(bot.id)}/sites`, { slug: slug.trim().toLowerCase() });
+    setSlug("");
+    await refreshSites();
+  });
+  const setSiteVisibility = (token: string, visibility: string) => run(async () => {
+    await api("POST", `/bots/${enc(bot.id)}/sites/${enc(token)}/visibility`, { visibility });
+    await refreshSites();
+  });
+  const dropSite = (token: string) => run(async () => {
+    await api("DELETE", `/bots/${enc(bot.id)}/sites/${enc(token)}`);
+    await refreshSites();
   });
 
   if (!view) return <div className="settings-pane">{error ? <p className="error-text" role="alert">{error}</p> : <p className="muted">{t("common.loading")}</p>}</div>;
@@ -114,6 +140,20 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
           <div className="identity-actions">
             <button type="button" className="btn" disabled={busy || !soulDirty} onClick={() => void saveSoul()}>{t("identity.save")}</button>
           </div>
+          <h4 className="identity-h">{t("identity.proposals.title")}</h4>
+          {view.proposals.length === 0 ? <p className="field-hint">{t("identity.proposals.empty")}</p> : view.proposals.map((p) => (
+            <div key={p.seq} className="identity-proposal">
+              <p className="identity-proposal-head"><strong>{p.field}</strong> — {p.reason}</p>
+              <div className="identity-proposal-cols">
+                <pre className="identity-render">{p.before || "—"}</pre>
+                <pre className="identity-render">{p.after}</pre>
+              </div>
+              <div className="identity-actions">
+                <button type="button" className="btn btn-small" disabled={busy} onClick={() => void answerProposal(p.seq, "allow")}>{t("identity.proposals.allow")}</button>
+                <button type="button" className="btn btn-small" disabled={busy} onClick={() => void answerProposal(p.seq, "deny")}>{t("identity.proposals.deny")}</button>
+              </div>
+            </div>
+          ))}
         </>
       )}
 
@@ -143,8 +183,27 @@ export function BotIdentity({ bot, bundle }: { bot: Bot; bundle: BotBundle | und
           <div className="identity-actions">
             <button type="button" className="btn" disabled={busy || !heartDirty} onClick={() => void saveHeartbeat()}>{t("identity.save")}</button>
           </div>
+          <h4 className="identity-h">{t("identity.phone.title")}</h4>
+          <p className="field-hint">{view.phone.number ? t("identity.phone.configured", { number: view.phone.number }) : t("identity.phone.notConfigured")}</p>
         </>
       )}
+
+      <h4 className="identity-h">{t("botSites.title")}</h4>
+      {sites.length === 0 ? <p className="field-hint">{t("botSites.empty")}</p> : (
+        <ul className="identity-entries">
+          {sites.map((s) => (
+            <li key={s.token}>
+              <span className="identity-entry-text"><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span className="muted small">({s.path})</span></span>
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => void setSiteVisibility(s.token, s.visibility === "private" ? "link" : "private")}>{s.visibility === "private" ? t("botSites.visibility.link") : t("botSites.visibility.private")}</button>
+              <IconButton icon="close" label={t("botSites.delete")} disabled={busy} onClick={() => void dropSite(s.token)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="identity-add" onSubmit={(e) => { e.preventDefault(); if (slug.trim()) void publishSite(); }}>
+        <input className="input" value={slug} disabled={busy} placeholder={t("botSites.slugPh")} aria-label={t("botSites.slugPh")} maxLength={60} />
+        <button type="submit" className="btn" disabled={busy || !slug.trim()}>{t("botSites.publish")}</button>
+      </form>
     </div>
   );
 }

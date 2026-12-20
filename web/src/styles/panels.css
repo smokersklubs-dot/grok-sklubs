@@ -946,3 +946,10 @@ a.btn { text-decoration: none; }
 .identity-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .identity-entries li { display: flex; align-items: center; gap: 10px; }
 .identity-entry-text { flex: 1; min-width: 0; }
+
+.identity-h { margin: 18px 0 8px; font-size: 14px; }
+.identity-proposal { border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
+.identity-proposal-head { margin: 0 0 8px; }
+.identity-proposal-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.identity-proposal-cols .identity-render { margin: 0; max-height: 180px; }
+@media (max-width: 640px) { .identity-proposal-cols { grid-template-columns: 1fr; } }

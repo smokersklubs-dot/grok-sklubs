@@ -115,6 +115,8 @@ test("the owner's message is answered while a routine runs", async () => {
   await say(bot.id, "bonjour");
   await until(() => replies(bot.id, 0).includes("Echo: bonjour"), "owner answered during the routine");
   assert.ok(gates.has("R1"), "the routine is still running");
+  // The reply lands before the owner's lane leaves the live projection: wait for it to settle (same pattern as the tasks===3 wait below).
+  await until(() => getLive(bot.id).tasks?.length === undefined, "the owner's lane left the live projection");
   assert.equal(getLive(bot.id).tasks?.length, undefined, "only one task left running after the owner's reply");
   release("R1");
   await idle(bot.id);

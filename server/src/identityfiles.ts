@@ -1,6 +1,8 @@
 import type { Context, Hono } from "hono";
 import { body } from "./routeinput.js";
 import { publicRoutine, routines } from "./routines.js";
+import { decideProposal, pendingProposals } from "./agent/identity-propose.js";
+import { phoneRouteFor } from "./phoneinbound.js";
 import { audit, bots, memories, type BotRecord, type UserRecord } from "./store.js";
 
 /**
@@ -88,6 +90,8 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
       routinesEnabled: routines.forBot(b.id).filter((r) => r.enabled).length,
       routinesTotal: routines.forBot(b.id).length,
     },
+    proposals: pendingProposals(b).map(({ seq, at, proposal }) => ({ seq, at, ...proposal })),
+    phone: { configured: !!process.env.AGENTPHONE_WEBHOOK_SECRET && phoneRouteFor(b.id) !== null, number: phoneRouteFor(b.id) },
   });
 
   api.get("/bots/:id/identity-files", (c) => {
@@ -130,6 +134,21 @@ export function registerIdentityFileRoutes(api: Hono<any>) {
     if (!entry || entry.botId !== b.id) return c.json({ error: "That memory does not exist." }, 404);
     memories.removeOwned(user(c).id, entry.id);
     audit(user(c).id, "account", `Memory removed from MEMORY.md for ${b.name}`, b.id);
+    return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
+  });
+
+  // The bot proposes (identity_propose tool); only the owner answers, and an "allow" applies through
+  // the same bots.patch the settings screens use — with a conflict check against the "before" text.
+  api.post("/bots/:id/identity-proposals/:seq/answer", async (c) => {
+    const b = ownAgent(c);
+    if (!b) return missing(c);
+    const decision = String((await body(c)).decision ?? "");
+    if (decision !== "allow" && decision !== "deny") return c.json({ error: "decision must be allow or deny." }, 400);
+    const seq = Number(c.req.param("seq"));
+    if (!Number.isInteger(seq)) return c.json({ error: "Unknown proposal." }, 404);
+    const r = decideProposal(b, seq, decision);
+    if (!r.ok) return c.json({ error: r.error ?? "That proposal does not exist." }, (r.status ?? 400) as 400 | 404 | 409);
+    audit(user(c).id, "account", `Identity proposal ${decision === "allow" ? "approved" : "declined"} for ${b.name}`, b.id);
     return c.json({ ok: true, ...view(c, bots.byId(b.id)!) });
   });
 
