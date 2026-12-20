@@ -55,7 +55,7 @@ export function recordSent(userId: string, botId: string, k: SendKey, at = Date.
 }
 
 export const duplicateSendText = (k: SendKey, when: number) =>
-  `Not sent: this exact message already went to ${k.recipient} on ${new Date(when).toISOString().slice(0, 10)}. The engine never sends the same message twice to the same recipient within 30 days. Check the thread's real state; change the message only if something new needs saying, or tell the user.`;
+  `Not sent: this exact message already went to ${k.recipient} on ${new Date(when).toISOString().slice(0, 10)}. The engine never sends the same message twice to the same recipient within 30 days. Check the thread's real state. If the user really wants a new message (a reminder, a follow-up), write it as such — different words; otherwise tell the user it was already sent.`;
 
 /** Runs an outward tool only when this exact send has not already left the account; records it once it really went. */
 export async function onceOnly(bot: { id: string; userId: string }, call: ToolUseBlock, remoteName: string | undefined, run: () => Promise<ToolOutput>): Promise<ToolOutput> {
