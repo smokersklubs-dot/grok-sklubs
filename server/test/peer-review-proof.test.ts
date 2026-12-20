@@ -8,8 +8,9 @@ import type { Turn } from "../src/agent/loop.js";
 import type { ToolUseBlock, TurnRequest, TurnResult } from "../src/llm/types.js";
 
 const dir = mkdtempSync(join(tmpdir(), "peer-proof-"));
+process.env.DATA_DIR = dir;
 Object.assign(process.env, {
-  DATA_DIR: dir, DB_PATH: join(dir, "test.db"), SESSION_SECRET: "test-only-private-approval",
+  DB_PATH: join(dir, "test.db"), SESSION_SECRET: "test-only-private-approval",
   DEFAULT_MODEL: "reviewfixture:lead", NO_SCHEDULER: "1", COMPUTER: "browser", HOSTED_MODE: "0",
   MAX_BOTS: "0", EMAIL_VERIFICATION: "0", OPEN_SIGNUP: "1",
 });
@@ -61,12 +62,12 @@ test("no receipt can be manufactured by dispatch, a bare answer, a matching stri
 
 // Synthetic receipt for focused field and verb checks. A separate integration
 // below exercises the live receipt boundary and real tool calls.
-function reviewed(source: string, request: string, reply: string) {
+function reviewed(source: string, request: string, reply: string, signal: AbortSignal | null = new AbortController().signal) {
   const asking = turn();
   const ask = { id:"native", fromId:bot.id, toId:other.id };
   const askReceipt = { userId:user.id, askId:ask.id, askerId:bot.id, askerGeneration:bot.generation,
     responderId:other.id, responderGeneration:other.generation };
-  const reviewer = { ...turn(), bot:other, ask, builtin:new Map([["docs_search",{}]]) } as Turn;
+  const reviewer = { ...turn(), signal:signal ?? undefined, bot:other, ask, builtin:new Map([["docs_search",{}]]) } as Turn;
   recordPeerReview(reviewer, {type:"tool_use",name:"docs_search",id:"read",input:{}},
     {content:"From « Tarif » · passage 1/1:\n"+source,summary:"1 passages"});
   bindReviewAnswer(ask,askReceipt,reply);
@@ -74,6 +75,21 @@ function reviewed(source: string, request: string, reply: string) {
     {content:reply,askReceipt});
   return asking;
 }
+
+test("partial and aborted turns cannot establish proof or reuse a previous one",()=>{
+  const text = "Nora verified quote Q-772.";
+  const args = ["Quote Q-772.", "Check quote Q-772.", "I checked quote Q-772."] as const;
+  const partial = { bot, user } as Turn;
+  recordPeerReview(partial, {type:"tool_use", id:"p", name:"page_publish", input:{}}, {content:"Published"});
+  assert.equal(checkedPeerReply(partial,text),denied);
+  for (const signal of [null, AbortSignal.abort()]) {
+    assert.equal(checkedPeerReply(reviewed(...args,signal),text),denied);
+    const live = reviewed(...args);
+    assert.equal(checkedPeerReply(live,text),text);
+    Object.assign(live, {signal:signal ?? undefined});
+    assert.equal(checkedPeerReply(live,text),denied);
+  }
+});
 
 test("reference, quantity and currency remain associated across French and English",()=>{
   const item="Devis Q-772 de 6 389 unités, prix unitaire 1 €, total 6389 €.";

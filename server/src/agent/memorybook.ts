@@ -4,7 +4,7 @@ import { tr } from "../i18n.js";
 import type { Memory, MemoryStatus } from "../shared.js";
 import { audit, clip, memories, now, rows, settings, type BotRecord, type UserRecord } from "../store.js";
 import { rankNotes, RECALL_POOL } from "./recall.js";
-import { explicitForget, looksSecret, sensitiveCategory } from "./sensitive.js";
+import { explicitForget, looksSecret, MEMORY_SECRET_REFUSAL, sensitiveCategory } from "./sensitive.js";
 import { cleanDay, setMarks } from "./memorymarks.js";
 import { memoryKeep, proposeFreshConversation } from "./memorykeep.js"; import { cleanInvisible } from "./memorysave.js";
 
@@ -65,7 +65,7 @@ export function changeNote(user: UserRecord, memoryId: string, change: { text?: 
   if (change.status !== undefined && !["active", "archived", "contested"].includes(String(change.status))) throw new NoteError(400, "Unknown status.");
   const text = change.text === undefined ? m.text : clip(cleanInvisible(String(change.text ?? "")).replace(/\s+/g, " ").trim(), NOTE_CHARS);
   if (!text) throw new NoteError(400, "Write what to remember.");
-  if (change.text !== undefined && looksSecret(text)) throw new NoteError(400, "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.");
+  if (change.text !== undefined && looksSecret(text)) throw new NoteError(400, MEMORY_SECRET_REFUSAL);
 
   // A bad text or status must not silently commit a pin or a new deadline.
   q.tx(() => {

@@ -7,7 +7,8 @@ import type { Turn } from "../src/agent/loop.js";
 import type { ToolUseBlock, TurnRequest, TurnResult } from "../src/llm/types.js";
 
 const dir = mkdtempSync(join(tmpdir(), "verified-memory-"));
-Object.assign(process.env, { DATA_DIR: dir, DB_PATH: join(dir, "test.db"), NO_SCHEDULER: "1",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { DB_PATH: join(dir, "test.db"), NO_SCHEDULER: "1",
   SESSION_SECRET: "isolated-memory-proof-test-only", COMPUTER: "browser", HOSTED_MODE: "0", DEFAULT_MODEL: "memorytest:local" });
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS"]) delete process.env[k];
 globalThis.fetch = async () => { throw new Error("no network in this test"); };

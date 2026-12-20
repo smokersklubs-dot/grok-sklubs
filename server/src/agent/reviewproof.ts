@@ -108,9 +108,10 @@ export function bindReviewAnswer(route: AskRoute, scope: AskReceiptScope, answer
 /** Require one coherent passage. Never combine a reference from one document
  * with a price from a second result or with the model's own command arguments. */
 export function recordPeerReview(turn: Turn, call: ToolUseBlock, out: ToolOutput) {
-  if (out.isError || turn.signal.aborted) return;
-  if (["docs_search", "web_fetch", "browser_open", "browser_read", "page_read", "reach_read", "file_read"].includes(call.name)
-    && turn.builtin.has(call.name) && typeof out.content === "string" && out.summary !== "0 passages") {
+  const read = ["docs_search", "web_fetch", "browser_open", "browser_read", "page_read", "reach_read", "file_read"].includes(call.name);
+  // afterTool also serves partial contexts. Proof requires a live turn on both sides.
+  if ((!read && call.name !== "bot_message") || out.isError || turn.signal?.aborted !== false) return;
+  if (read && turn.builtin?.has(call.name) && typeof out.content === "string" && out.summary !== "0 passages") {
     const reads = sources.get(turn) ?? [];
     for (const part of out.content.slice(0, 40_000).split("\n\n---\n\n")) {
       // "passage 1/1", versions and validity dates are metadata, never quantities.
@@ -175,7 +176,7 @@ export function checkedPeerReply(turn: Turn, text: string): string {
     const claim = finished.exec(words) ?? active.exec(labeled) ?? passive.exec(labeled);
     if (!claim || doubt.test(claim.input.slice(0, claim.index))) continue;
     const asserted = factsOf(sentence);
-    const ok = asserted && !turn.signal.aborted && reviews.get(turn)?.some(({ scope, facts, approved }) => {
+    const ok = asserted && turn.signal?.aborted === false && reviews.get(turn)?.some(({ scope, facts, approved }) => {
       const live = names.find(b => b.id === scope.responderId && b.generation === scope.responderGeneration);
       return live && named.every(b => b.id === live.id) && supports(facts, asserted) &&
         (approved || !approval.test(sentence));

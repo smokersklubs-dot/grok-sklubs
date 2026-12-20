@@ -15,6 +15,7 @@ import { type Trigger, interruptedTrigger, threadOf, startsTainted, triggerMessa
 import { setRelayAsker } from "../egress.js";
 import { connectors } from "../connectors.js";
 import { startPages, purgeExpiredPages, noteResumed, readContext, forgetPages, readInstructions, checkReadReport } from "./navigation.js";
+import { MEMORY_SECRET_REFUSAL } from "./sensitive.js";
 import { memoryReceipt, prepareMemory, memoryBlock, type MemoryRequest } from "./memoryproof.js";
 import { prepareNativeCommand, cpuReceipt, takeNativeCommand } from "./cpucommand.js";
 import { defaultModelRef, modelAvailable, modelLabel, ProviderError, resolveModel, validateToolInput, type TurnResult, type Block, type ChatMessage, type Effort, type TextBlock, type ToolResultBlock, type ToolSpec, type ToolUseBlock } from "../llm/index.js";
@@ -1489,7 +1490,10 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
     }
     let out: ToolOutput;
     if (verdict.kind === "block") {
-      out = { content: verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED, isError: true };
+      // A credential is rejected by policy even with consent. Do not attribute this refusal to the owner.
+      const content = verdict.reason === MEMORY_SECRET_REFUSAL ? MEMORY_SECRET_REFUSAL
+        : verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED;
+      out = { content, isError: true };
       setStep(turn, st, call, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(user.locale, "not allowed"));
       if (verdict.reason) audit(user.id, "approval", `${bot.name} : ${call.name} — ${tr(user.locale, "refused")} (${clip(verdict.reason, 200)})`, bot.id);
       addJournal({ userId: user.id, botId: bot.id, tool: call.name, label: labelOf(turn, call.name), decision: "denied", reason: verdict.reason ?? "", status: "denied", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });

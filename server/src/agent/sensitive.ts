@@ -54,6 +54,8 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
+export const MEMORY_SECRET_REFUSAL = "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault.";
+
 /** Lines that look like a password, a key or a card number: never remembered, never imported. */
 export function looksSecret(text: string): boolean {
   // The formats a pasted message is masked for (shared.ts findSecrets): provider keys, tokens, "password: …".
@@ -108,7 +110,7 @@ export type MemoryVerdict = { ok: true; category: SensitiveCategory | null } | {
 
 /** Whether a note may be kept (`explicit`: the user asked to remember it, in their own words). Reasons for the model, in English. */
 export function memoryVerdict(userId: string, text: string, explicit: boolean): MemoryVerdict {
-  if (looksSecret(text)) return { ok: false, reason: "This looks like a secret (a password, a key or a card number): it is never kept in memory. Secrets go in the vault." };
+  if (looksSecret(text)) return { ok: false, reason: MEMORY_SECRET_REFUSAL };
   const category = sensitiveCategory(text);
   if (!category) return { ok: true, category: null };
   if (settings.memory(userId).allowSensitive[category] || explicit) return { ok: true, category };

@@ -9,7 +9,7 @@ import type { ToolOutput } from "./tools.js";
 import type { Trigger } from "./turn-request.js";
 import { contradictsRead } from "./reviewproof.js";
 import { cleanInvisible } from "./memorysave.js";
-import { looksSecret, refusesMemory } from "./sensitive.js";
+import { looksSecret, MEMORY_SECRET_REFUSAL, refusesMemory } from "./sensitive.js";
 
 /** Only data derived from the incoming message. The model cannot opt itself into a direct save. */
 export type MemoryRequest = { requested: boolean; apiKey?: string; expected?: string; brief?: boolean };
@@ -159,7 +159,7 @@ export function checkedMemoryReply(turn: Turn, text: string): string {
 export function memoryBlock(turn: Turn, call: ToolUseBlock, unseenRead = false): string | undefined {
   if (call.name !== "memory_save" && call.name !== "project_memory_save") return;
   if (!maySave(turn)) return "This request does not have permission to save notes.";
-  if (typeof call.input?.text === "string" && looksSecret(cleanInvisible(call.input.text))) return "Credentials cannot be saved in memory.";
+  if (typeof call.input?.text === "string" && looksSecret(cleanInvisible(call.input.text))) return MEMORY_SECRET_REFUSAL;
   if (turn.memoryRequest?.expected && (call.name !== "memory_save" || typeof call.input?.text !== "string" ||
       sha256(call.input.text) !== turn.memoryRequest.expected || call.input.until))
     return "Only the exact private note requested by the user may be saved.";
