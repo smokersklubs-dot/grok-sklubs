@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 import { useT, type Key } from "../../i18n";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { companionLoopSrc, companionSrc, type CompanionMood } from "../character/companion";
+import { availableMoods, companionLoopSrc, companionSrc, markCompanionLoopMissing, type CompanionMood } from "../character/companion";
 import { MODELS, NET_IDS, NET_NAMES, ROLE, logoOf } from "./data";
 import { NetworkEngine, type NetFeed, type NetTexts } from "./networkEngine";
 
@@ -51,9 +51,19 @@ export default function NetworkStage({ onFeed, register }: { onFeed: (f: NetFeed
       models: MODELS.map((m) => ({ name: m.name, maker: m.maker, logo: logoOf(m), color: m.color })),
       texts: () => texts.current!,
       onFeed: (f) => feed.current(f),
-      picture: (id, mood) => {
-        const src = (px: 96 | 256) => (still ? companionSrc(id, px) : companionLoopSrc(id, mood as CompanionMood, px));
-        return { src: src(96), srcset: `${src(96)} 96w, ${src(256)} 256w` };
+      picture: (img, id, mood) => {
+        const draw = (animate: boolean) => {
+          const src = (px: 96 | 256) => animate ? companionLoopSrc(id, mood as CompanionMood, px) : companionSrc(id, px);
+          img.onerror = animate ? () => { markCompanionLoopMissing(id, mood as CompanionMood); draw(false); } : null;
+          img.srcset = `${src(96)} 96w, ${src(256)} 256w`;
+          img.src = src(96);
+        };
+        img.dataset.mood = mood;
+        if (still || !img.src) draw(false);
+        if (!still) void availableMoods(id).then(moods => {
+          if (img.isConnected && img.dataset.mood === mood) draw(moods.includes(mood as CompanionMood));
+        });
+        return companionSrc(id, 96);
       },
       still,
     });

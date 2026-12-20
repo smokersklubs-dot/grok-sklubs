@@ -1,3 +1,4 @@
+import { memoryBlock } from "./memoryproof.js";
 import { config } from "../config.js"; import { languageName } from "../clientshared/locales.js";
 import { workUnattended } from "./unattended.js";
 import { pausedWhy, reviewerPaused } from "./reviewbreaker.js";
@@ -97,6 +98,8 @@ export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: stri
  * reviewer) is not changed here; this only makes the card say it and keeps it from becoming a standing permission.
  */
 export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decision> {
+  const reason = memoryBlock(turn, call);
+  if (reason) return { kind: "block", reason };
   return shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
 }
 

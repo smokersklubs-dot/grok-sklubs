@@ -58,6 +58,9 @@ function luhn(digits: string): boolean {
 export function looksSecret(text: string): boolean {
   // The formats a pasted message is masked for (shared.ts findSecrets): provider keys, tokens, "password: …".
   if (findSecrets(text).length) return true;
+  // Spoken dictation and chat often have no colon between the label and the credential.
+  if (/\b(?:password|passwd|passcode|mot de passe|mdp|code pin|pin code|api[_ -]?key|cl[eé] (?:d['’]?)?api|contrase[ñn]a|passwort|kennwort|senha|palavra-passe|chave (?:de )?api)\s+(?:est|is|es|ist|è|é)\s+\S+/iu.test(text) ||
+      /(?:密码|口令|密钥|秘钥|令牌|验证码)是\s*\S+/u.test(text)) return true;
   if (/\b(password|passwd|mot de passe|mdp|passcode|code pin|pin code|api[_ -]?key|cl[eé] (d'?)?api|secret|token|contrase[ñn]a|clave (de )?api|passwort|kennwort|api-schl[üu]ssel|parola d'ordine|chiave api|senha|palavra-passe|chave (de )?api)(?![\p{L}])[^\n:=：]{0,30}[:=：]\s*\S+/iu.test(text)) return true;
   if (/(?:密码|口令|密钥|秘钥|令牌|验证码)[^\n:=：]{0,10}[:=：]\s*\S+/u.test(text)) return true;
   for (const m of text.matchAll(/\b(?:\d[ -]?){13,19}\b/g)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d)) return true; }

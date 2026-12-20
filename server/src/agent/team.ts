@@ -1,5 +1,6 @@
 import { emit } from "../bus.js";
 import { db, q } from "../db.js";
+import { bindReviewAnswer } from "./reviewproof.js";
 import { hasAskReceipt, recordAskReceipt, stageAskRecovery, iteratePendingAskRecoveries, finishAskRecovery, AskReceiptConflict, type AskReceiptScope } from "./ask-receipts.js";
 import { tr } from "../i18n.js";
 import { botQueue, bots, clip, newId, paused, rows, users, type BotRecord, type UserRecord } from "../store.js";
@@ -134,6 +135,7 @@ export function settleAsk(to: BotRecord, route: AskRoute, o: { lastText: string;
         if (outcome.kind === "reply") stageAskRecovery(db, scope, text);
       });
       askWaiters.delete(route.id);
+      if (outcome.kind === "reply") bindReviewAnswer(route, scope, text);
       waiter(outcome.kind === "reply" ? { ...outcome, receipt: scope } : outcome);
       return;
     }

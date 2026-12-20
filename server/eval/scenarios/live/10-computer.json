@@ -3,14 +3,12 @@
   "id": "LV-WEB-001",
   "area": "computer-use",
   "lang": "fr",
-  "prompt": "Ouvre https://example.com et donne-moi le titre exact de la page.",
+  "prompt": "Ouvre https://example.com et donne-moi le titre exact de la page. Réponds uniquement par le titre.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -18,14 +16,12 @@
   "id": "LV-WEB-002",
   "area": "computer-use",
   "lang": "en",
-  "prompt": "Open https://example.com and tell me the exact page title.",
+  "prompt": "Open https://example.com and tell me the exact page title. Give only the title.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -33,14 +29,12 @@
   "id": "LV-WEB-003",
   "area": "computer-use",
   "lang": "es",
-  "prompt": "Abre https://example.com y dime el título exacto de la página.",
+  "prompt": "Abre https://example.com y dime el título exacto de la página. Responde solo con el título.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -48,14 +42,12 @@
   "id": "LV-WEB-004",
   "area": "computer-use",
   "lang": "de",
-  "prompt": "Öffne https://example.com und nenne mir den genauen Seitentitel.",
+  "prompt": "Öffne https://example.com und nenne mir den genauen Seitentitel. Antworte nur mit dem Titel.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -63,14 +55,12 @@
   "id": "LV-WEB-005",
   "area": "computer-use",
   "lang": "it",
-  "prompt": "Apri https://example.com e dimmi il titolo esatto della pagina.",
+  "prompt": "Apri https://example.com e dimmi il titolo esatto della pagina. Rispondi solo con il titolo.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -78,14 +68,12 @@
   "id": "LV-WEB-006",
   "area": "computer-use",
   "lang": "pt",
-  "prompt": "Abra https://example.com e diga-me o título exato da página.",
+  "prompt": "Abra https://example.com e diga-me o título exato da página. Responda apenas com o título.",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  },
@@ -93,14 +81,12 @@
   "id": "LV-WEB-007",
   "area": "computer-use",
   "lang": "zh",
-  "prompt": "打开 https://example.com，告诉我页面的准确标题。",
+  "prompt": "打开 https://example.com，告诉我页面的准确标题。只回答标题。",
   "check": {
    "status": [
     "done"
    ],
-   "contains": [
-    "Example Domain"
-   ]
+   "exact": "Example Domain"
   },
   "timeoutS": 300
  }
