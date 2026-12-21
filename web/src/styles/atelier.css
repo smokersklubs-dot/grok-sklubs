@@ -520,6 +520,262 @@
   :root .bot-settings .settings-nav { background: var(--bg); }
 }
 
+/* ======================================================================================================== */
+/* Lot 3 — the pilotage pages (P-Today, P-Inbox, P-Command, P-Surveillance, P-Announcements, P-Board, G-Board*), */
+/* the studios' chrome (S-Hub, S-Social, S-Design, S-Developer, S-Workflow; the video studio stays dark), the    */
+/* windows (F-Share, F-Confirm, F-Search, F-CreateBot, F-Catalog…), the banners (BN-*) and the phone sheets       */
+/* (M-More, C-PhoneSheet). Same rules as lots 1 and 2; nothing is added, moved or hidden that does anything.     */
+/* ======================================================================================================== */
+
+/* ---------- Accueil's tab row on every pilotage page (P-Today, P-Inbox…): the kit's segmented control ---------- */
+:root .inbox-home-tabs .final-home-tabs { padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-3); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .inbox-home-tabs .final-home-tabs button { padding-inline: 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .inbox-home-tabs .final-home-tabs button:hover:not(.is-active) { background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); }
+:root .inbox-home-tabs .final-home-tabs button.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root .inbox-home-tabs .final-home-tabs button.is-active .icon { color: var(--brand); }
+:root[data-theme="dark"] .inbox-home-tabs .final-home-tabs button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .inbox-home-tabs .final-home-tabs button { min-height: 34px; } }
+@media (min-width: 721px) { :root .inbox-home-tabs { padding-block-start: 22px; } }
+
+/* ---------- The pilotage pages' head: the title on the page (no white band, no picture), 36 px like B-Home ---------- */
+:root .main:is(.today-view, .command-view) > .tasks-head { background: transparent; background-image: none; border-block-end: 0; }
+@media (min-width: 721px) {
+  :root .main:is(.today-view, .command-view) > .tasks-head { padding-block: 18px 8px; padding-inline: var(--gutter); }
+  :root .main:is(.today-view, .command-view) > .tasks-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+  :root .main:is(.today-view, .command-view) > .tasks-body { padding-block-start: 10px; }
+}
+:root .main:is(.today-view, .command-view) :is(.today-heading, .cmd-heading) { background: none; }
+:root .today-date { margin-block-start: 4px; font-size: 15px; line-height: 22px; color: var(--text-2); }
+@media (max-width: 720px) { :root .today-date { font-size: 13.5px; line-height: 19px; } }
+/* « Hier · Aujourd'hui » and the refresh button: the kit's segmented control and a hairline icon button. */
+:root .today-head > .icon-btn { border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+
+/* ---------- Aujourd'hui, Surveillance, Annonces (P-Today, P-Surveillance) ---------- */
+:root .today-body > * { max-width: 1080px; }
+:root .main.tasks-view .today-block { padding: 20px 20px 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .today-block-head { margin-block-end: 12px; color: var(--text-3); }
+:root .today-block-head h2 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+:root .today-block-hint { color: var(--text-3); }
+:root .today-grid { gap: 18px; }
+:root .today-stats { gap: 14px; }
+:root .today-stat { padding: 18px 18px 16px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .today-stat-value { font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -0.02em; }
+:root .today-stat-label { font-size: 13.5px; color: var(--text-2); }
+/* Rows: a hairline list; the row that asks something keeps its state tile. */
+:root .today-row { border-color: var(--at-line-soft); border-radius: 12px; background: var(--surface); }
+:root .today-row:hover:not(:disabled) { border-color: var(--at-line); background: var(--surface-2); }
+:root .today-row-icon { inline-size: 34px; block-size: 34px; border-radius: 10px; }
+:root .today-row-title { font-size: 14.5px; }
+:root .today-row-meta, :root .today-row-detail { color: var(--text-3); }
+:root .today-kind { color: var(--text-2); }
+:root .today-group + .today-group { border-block-start-color: var(--at-line-soft); }
+:root .today-groups { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+:root .today-empty { border-radius: 14px; background: var(--surface-2); }
+:root .today-saved-total { font-size: 32px; line-height: 38px; font-weight: 650; }
+:root .today-formula tr + tr th, :root .today-formula tr + tr td { border-block-start-color: var(--at-line-soft); }
+/* The cost bars (P-Today): a --surface-3 track, the accent blue fill (a measure, not a companion). */
+:root .today-bar { block-size: 8px; background: var(--surface-3); }
+:root .today-bar > span { background: var(--brand); }
+:root .today-minutes-table :is(th, td) { border-block-end-color: var(--at-line-soft); }
+/* Subscriptions at their limit: the soft yellow band of the mockup, no hard rim. */
+:root .sublimit-list { border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent); }
+@media (max-width: 720px) {
+  :root .main.tasks-view .today-block { padding: 16px; border-radius: 16px; }
+  :root .today-stat { padding: 14px; border-radius: 16px; }
+  :root .today-stat-value { font-size: 24px; line-height: 30px; }
+}
+
+/* Announcement cards (P-Today, P-Announcements): a white card, the kind told by its chip and a quiet tinted rim. */
+:root .ann-card { padding: 16px 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .ann-card.is-important { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 32%, transparent), var(--at-shadow-rest); }
+:root .ann-card.is-maintenance { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent), var(--at-shadow-rest); }
+:root .ann-card-icon { inline-size: 34px; block-size: 34px; border-radius: 10px; }
+:root .ann-card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+:root .ann-card-body { font-size: 14px; }
+:root .ann-card-hint { color: var(--text-3); }
+:root .ann-more { color: var(--brand); }
+:root .ann-card.is-compact { padding: 12px 14px; border-radius: 14px; }
+/* The maintenance band at the top of the window (BN-SiteBanner): the soft yellow band, a hairline under it. */
+:root .ann-site { border-block-end-color: color-mix(in srgb, var(--warn) 18%, transparent); }
+:root .ann-pop { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-float); }
+
+/* ---------- Décisions / « À valider » (P-Inbox) ---------- */
+:root .main:is(.inbox-view, .agenda-view, .wf-studio) > .dest-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+@media (max-width: 720px) { :root .main:is(.inbox-view, .agenda-view, .wf-studio) > .dest-head h1 { font-size: 28px; line-height: 34px; } }
+:root .inbox-item.is-pixel { padding: 18px 20px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .inbox-item.is-pixel .inbox-item-title { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+:root .inbox-item.is-pixel .inbox-item-head { color: var(--text-3); font-size: 13px; }
+:root .inbox-who .inbox-bot { font-size: 13px; font-weight: 600; }
+:root .inbox-chip { border-color: var(--at-line); border-radius: 10px; }
+:root .inbox-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 14%, transparent); }
+:root .inbox-side .btn { border-radius: 10px; }
+:root .inbox-keys-list kbd { border-radius: 8px; border-color: var(--at-line); background: var(--surface-2); font-family: var(--mono); font-weight: 500; }
+:root .inbox-keys-list > div + div { padding-block-start: 8px; border-block-start: 1px solid var(--at-line-soft); }
+
+/* ---------- Centre de commandement (P-Command) ---------- */
+:root .cmd-kpis { gap: 14px; }
+:root .cmd-kpi { padding: 16px 18px; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-kpi-icon { border-radius: 12px; }
+:root .cmd-tabs { padding: 3px; border: 0; border-radius: 12px; background: var(--surface-3); }
+:root .cmd-tab { border-radius: 9px; color: var(--text-2); }
+:root .cmd-tab.is-on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .cmd-tab.is-on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+:root .cmd-card { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-card:hover { border-color: transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+:root .cmd-card.is-waiting { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent), 0 0 0 4px var(--warn-soft), var(--at-shadow-rest); }
+:root .cmd-card.is-error { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent), 0 0 0 4px var(--danger-soft), var(--at-shadow-rest); }
+:root .cmd-now { border-radius: 12px; }
+:root .cmd-canvas.is-wide { border: 0; border-radius: 22px; box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .cmd-collab { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-state-btn { border-color: var(--at-line); }
+
+/* ---------- Tableau de travail (P-Board, G-Board*) ---------- */
+:root .wb-modal > .modal-head h2 { font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -0.02em; }
+/* Its tabs: the kit's segmented control instead of a ruled row. */
+:root .wb-tabs { align-self: flex-start; gap: 2px; padding: 3px; border-block-end: 0; border-radius: 12px; background: var(--surface-3); }
+:root .wb-tab { border: 0; border-radius: 9px; font-weight: 500; }
+:root .wb-tab:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+:root .wb-tab.is-on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .wb-tab.is-on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (pointer: fine) { :root .wb-tab { min-height: 34px; } }
+/* Columns on the soft surface, cards white with a hairline; a card's state keeps its coloured edge. */
+:root .wb-col { padding: 10px; gap: 10px; border: 0; border-radius: 16px; background: var(--surface-2); }
+:root .wb-col h4 { font-size: 14px; font-weight: 600; }
+:root .wb-card { padding: 12px; border-color: var(--at-line); border-radius: 12px; background: var(--surface); box-shadow: var(--at-shadow-rest); }
+:root .wb-card-title { font-size: 14px; font-weight: 600; }
+:root .wb-meta { color: var(--text-3); }
+:root .wb-note { border-radius: 8px; }
+:root .wb-form { padding: 14px 16px; border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .wb-form .field { font-weight: 500; color: var(--text-2); }
+:root .wb-deps { border-color: var(--at-line); border-radius: 12px; }
+:root .wb-list li { border-color: var(--at-line-soft); border-radius: 12px; }
+:root .wb-run { border-block-start-color: var(--at-line-soft); }
+:root .wb-decisions { padding: 12px 16px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent); }
+
+/* ---------- Studios: their headers on the page (S-Social, S-Workflow, S-Developer, S-Hub) ---------- */
+/* Social Studio: no picture behind the title, the title at 36 px, its tiles of numbers as B-Home's. */
+:root .sx-hero { border-block-end: 0; }
+:root .sx-hero-bg { display: none; }
+:root .sx-hero-title h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .sx-pill { padding-inline: 10px; font-size: 13px; font-weight: 550; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .sx-lead { color: var(--text-2); }
+:root .sx-hero-actions .btn:not(.btn-primary) { background: var(--surface); border-color: var(--at-line); }
+:root .sx-stat { column-gap: 0; padding: 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .sx-stat .sx-xicon { display: none; }
+/* Without the picture, the number above its label in one column (and the sparkline, when there is one, beside it). */
+:root .sx-stat { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+:root .sx-stat:has(.owner-kpi-spark) { grid-template-columns: minmax(0, 1fr) auto; }
+:root .sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 1 / -1; }
+:root .sx-stat .owner-kpi-spark { grid-column: 2; }
+:root .sx-stat-n { font-family: var(--font); font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -0.02em; }
+:root .sx-stat-label { font-size: 13.5px; color: var(--text-2); }
+:root .sx-stat.is-warn .sx-stat-label { color: var(--warn); font-weight: 550; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root .sx-stat:not(:disabled):hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+}
+/* Its tabs: the segmented track; the chosen one white and lifted. */
+:root .sx-tabs { padding: 3px; gap: 2px; border: 0; border-radius: 12px; background: var(--surface-3); }
+:root .sx-studio .dest-tab { border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .sx-studio .dest-tab:hover:not(.is-active) { background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); }
+:root .sx-studio .dest-tab.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .sx-studio .dest-tab.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .sx-studio .dest-tab { min-height: 34px; padding-block: 6px; } }
+:root .sx-tabs-sep { background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root .sx-studio .home-section { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .sx-side-head { font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+:root .sx-channel, :root .sx-awaiting-list li, :root .sx-feed-list > li { border-radius: 12px; }
+@media (max-width: 720px) {
+  :root .sx-hero-title h1 { font-size: 28px; line-height: 34px; }
+  :root .sx-stat { padding: 14px; border-radius: 16px; }
+  :root .sx-stat-n { font-size: 24px; line-height: 30px; }
+  :root .sx-studio .home-section { border-radius: 16px; }
+}
+
+/* Automatisations (S-Workflow, S-WorkflowRun): cards at radius 18, the chosen draft and block in the accent blue. */
+:root .wf-card { padding: 20px; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .wf-list-item { border-color: transparent; border-radius: 12px; background: transparent; }
+:root .wf-list-item:hover { background: var(--surface-2); }
+:root .wf-list-item.is-active { border-color: color-mix(in srgb, var(--brand) 35%, transparent); background: var(--brand-soft); box-shadow: none; }
+:root .wf-step { border-color: var(--at-line-soft); border-radius: 14px; }
+:root .wf-step-index { background: var(--brand-soft); color: var(--brand); }
+:root :is(.wf-preview, .wf-history, .wf-connections, .wf-templates) { border-color: var(--at-line-soft); border-radius: 16px; }
+:root .wf-canvas-scroll { border-color: var(--at-line); border-radius: 16px; }
+:root .wf-canvas-node, :root .wf-rf-node { border-color: var(--at-line); border-radius: 12px; }
+:root .wf-rf-node[data-selected] { border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+:root .wf-rf-node[data-selected] { box-shadow: var(--at-shadow-rest), 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
+:root .wf-run-row, :root .wf-key-list li, :root .wf-approvals li, :root .wf-template, :root .wf-runtime { border-color: var(--at-line-soft); }
+@media (max-width: 720px) { :root .wf-card { padding: 16px; border-radius: 16px; } }
+
+/* Developer Studio (S-Developer): the title on the page, the entries as white cards with a grey tile. */
+:root .dev-hero { padding-block: 26px 12px; padding-inline: var(--gutter); border-block-end: 0; background: transparent; background-image: none; }
+:root .dev-hero h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .dev-hero p { font-size: 16px; line-height: 24px; }
+:root .dev-content { padding-inline: var(--gutter); }
+:root .dev-grid { gap: 12px; }
+:root .dev-grid .dev-entry { border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .dev-grid .dev-entry:not(:disabled):hover { transform: none; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+:root .dev-entry[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--brand) 9%, transparent); }
+:root .dev-icon { border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+:root .dev-entry-copy small { color: var(--text-3); }
+:root .dev-tool-surface { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .dev-tool-surface h2 { font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+@media (max-width: 720px) { :root .dev-hero h1 { font-size: 28px; line-height: 34px; } :root .dev-grid .dev-entry { border-radius: 16px; } }
+
+/* The studios' hub (S-Hub, UnifiedStudio): plain entries, no glass, no lift. */
+:root .unified-studio .us-head h2 { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; }
+:root .unified-studio .us-entry { border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .unified-studio .us-entry:not(:disabled):hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+
+/* Design Studio (S-Design): the window and its panels on the direction's surfaces; the canvas stays as drawn. */
+:root .modal.ds-modal > .modal-head h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+
+/* ---------- Windows (F-Share, F-Confirm, F-Duplicate, F-CreateBot, F-Catalog, F-TeamImport, F-Meeting) ---------- */
+/* A quieter veil (the mockups' 32 %), the window white with a hairline at radius 22. « Mon fond » keeps its own. */
+:root .backdrop:not(:has(> .xfield-wallpaper-modal)) { background: color-mix(in srgb, var(--scrim) 72%, transparent); }
+:root[data-theme="dark"] .backdrop:not(:has(> .xfield-wallpaper-modal)) { background: var(--scrim); }
+:root .modal { border-color: var(--at-line); }
+:root .modal-head { border-block-end-color: var(--at-line-soft); }
+:root .modal-head h2, :root .modal-head-title { font-size: 17px; line-height: 23px; font-weight: 650; letter-spacing: -0.01em; }
+:root .modal-head .icon-btn { border-radius: 10px; }
+:root .modal-body .field-label { font-weight: 600; }
+:root .modal-body .field-hint { color: var(--text-3); }
+:root .modal-foot { gap: 10px; }
+:root .modal .callout { border-radius: 14px; }
+/* The catalogue's cards (F-Catalog): white cards with a hairline; its primary button the kit's ink button. */
+:root .cat-card { border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cat-modal .btn-primary { background: var(--ink); border-color: transparent; color: var(--ink-fg); }
+:root .cat-modal .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; color: var(--ink-fg); }
+
+/* Recherche et commandes (F-Search): a solid white window, groups in sentence case, the footer on the soft surface. */
+:root .modal.search-modal { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--at-line), var(--e-3); }
+:root .search-modal .search-field { block-size: 60px; padding-inline: 20px; border-block-end-color: var(--at-line-soft); }
+:root .search-modal .search-input { font-size: 16px; }
+:root .search-group { padding-block: 12px 6px; padding-inline: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .search-row { border-radius: 10px; }
+:root .search-row.is-highlight { background: var(--surface-2); }
+:root .palette-icon { border-radius: 9px; background: var(--surface-2); }
+:root .palette-foot { padding: 10px 20px; border-block-start-color: var(--at-line-soft); background: var(--surface-2); }
+:root .palette-foot kbd { border-radius: 6px; }
+
+/* ---------- Phone: the « Plus » sheet (M-More, C-PhoneSheet) ---------- */
+:root .plus-heading { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+:root .plus-tile { border-radius: 16px; background: var(--surface-2); box-shadow: none; font-weight: 550; }
+:root .plus-tile:hover { background: var(--surface-3); }
+:root .plus-account { border-block-start-color: var(--at-line-soft); }
+@media (max-width: 720px) {
+  :root .modal.plus-sheet { border-radius: 24px 24px 0 0; border: 0; box-shadow: 0 -1px 0 var(--at-line), 0 -12px 32px color-mix(in srgb, var(--text) 8%, transparent); }
+  :root[data-theme="dark"] .modal.plus-sheet { box-shadow: 0 -1px 0 var(--border); }
+  :root .phone-bar-item.is-active .phone-bar-icon { background: var(--ink); color: var(--ink-fg); }
+}
+
+@media (forced-colors: active) {
+  :root .main.tasks-view .today-block, :root .today-stat, :root .ann-card, :root .inbox-item.is-pixel, :root .cmd-kpi, :root .cmd-card, :root .cmd-collab,
+  :root .wb-form, :root .sx-stat, :root .sx-studio .home-section, :root .wf-card, :root .dev-grid .dev-entry, :root .dev-tool-surface,
+  :root .unified-studio .us-entry, :root .cat-card, :root .modal.search-modal { border: 1px solid CanvasText; box-shadow: none; }
+  :root .inbox-home-tabs .final-home-tabs button.is-active, :root .wb-tab.is-on, :root .sx-studio .dest-tab.is-active, :root .cmd-tab.is-on,
+  :root .wf-list-item.is-active, :root .dev-entry[aria-pressed="true"] { outline: 2px solid Highlight; }
+}
+
 @media (forced-colors: active) {
   :root .composer, :root .xf-card, :root .page-preview { border: 1px solid CanvasText; box-shadow: none; }
   :root .work-card.xf-mcard, :root .xf-agent.team-card, :root .xf-app-card.app-card, :root .xf-memory-card, :root .dest-page .home-section,
