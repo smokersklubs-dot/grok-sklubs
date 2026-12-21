@@ -1,70 +1,90 @@
-/**
- * « Compagnons »: choose a shape (18), then a colour among those that exist for it, grouped by family (pastels, vivid,
- * contrasts), each family in its own segment. Used in the create-bot modal and in
- * bot settings → Apparence (CharacterEditor.tsx LookPicker), wherever the character type is "companion".
- */
-import { useState } from "react";
+/** Choose a colour or shape first. Only a complete, existing pair may leave the editor. */
+import { useId, useState } from "react";
 import { useT } from "../i18n";
-import { COMPANION_COLOR_FAMILIES, COMPANION_SHAPES, companionColorsOf, splitCompanion } from "../types";
+import { COMPANION_COLOR_FAMILIES, COMPANION_SHAPES, companionColorsOf, companionFor, splitCompanion } from "../types";
 import type { Character as CharacterLook, CompanionColor, CompanionShape } from "../types";
 import { CompanionImg } from "./character/companion";
 import { useReducedMotion } from "../lib/useReducedMotion";
 import { COMPANION_TINT } from "../lib/colors";
 
-/** A swatch tint per colour, taken from the art (the fur's mid tone): lib/colors.ts. */
 export { COMPANION_TINT };
 
-export function CompanionPicker({ value, onChange, size = 44 }: { value: string; onChange: (id: string) => void; size?: number }) {
+type PartialChoice = { from: string; shape: CompanionShape; color: CompanionColor; needs: "shape" | "color" };
+
+/** The form and its picker share one draft. An incomplete choice never enters character.companion. */
+export function useCompanionChoice(look: Parameters<typeof companionFor>[0]) {
+  const value = companionFor(look);
+  const [draft, setDraft] = useState<PartialChoice | null>(null);
+  if (draft && draft.from !== value) setDraft(null);
+  return { value, pending: draft, setDraft, cancel: () => setDraft(null) };
+}
+export type CompanionChoice = ReturnType<typeof useCompanionChoice>;
+
+export function CompanionPicker({ choice, onChange, size = 44 }: {
+  choice: CompanionChoice; onChange: (id: string) => void; size?: number;
+}) {
   const t = useT();
-  // Animated companions breathe and blink here too (their idle loop), unless the device asks for less motion.
+  const status = useId();
   const mood = useReducedMotion() ? undefined : "idle";
-  const cur = splitCompanion(value) ?? { shape: "boule" as CompanionShape, color: "violet" as CompanionColor };
-  // A shape without the current colour is a pending choice, not a silently recoloured bot.
-  const [pending, setPending] = useState<{ shape: CompanionShape; from: string } | null>(null);
-  const selectedShape = pending?.from === value ? pending.shape : cur.shape;
-  const colors = companionColorsOf(selectedShape);
-  const families = Object.values(COMPANION_COLOR_FAMILIES);
-  const shapeName = t(`companion.shape.${selectedShape}`);
-  const selectShape = (shape: CompanionShape) => {
-    if (companionColorsOf(shape).includes(cur.color)) {
-      setPending(null);
-      onChange(`${shape}-${cur.color}`);
-    } else {
-      setPending({ shape, from: value });
+  const { value, pending, setDraft, cancel } = choice;
+  const { shape, color } = pending ?? splitCompanion(value)!;
+  const colors = companionColorsOf(shape);
+  const shapeName = t(`companion.shape.${shape}`);
+  const colorName = t(`companion.color.${color}`);
+  const matches = COMPANION_SHAPES.filter(s => companionColorsOf(s).includes(color));
+  function choose(s: CompanionShape, c: CompanionColor, needs: PartialChoice["needs"]) {
+    if (!companionColorsOf(s).includes(c)) {
+      setDraft({ from: value, shape: s, color: c, needs });
+      return;
     }
-  };
+    cancel();
+    onChange(`${s}-${c}`);
+  }
+  const hint = pending?.needs === "shape"
+    ? t("look.chooseShape", { shape: shapeName, color: colorName, n: matches.length })
+    : pending ? t("look.chooseColor", { shape: shapeName, color: colorName }) : "";
   return (
     <div className="cmp-picker">
-      <div className="cmp-shapes" role="radiogroup" aria-label={t("look.shape")}>
-        {COMPANION_SHAPES.map((s) => {
-          const available = companionColorsOf(s);
-          // The tile is only a labelled preview; it must not write an alternative colour.
-          const previewColor = available.includes(cur.color) ? cur.color : available[0];
-          const id = `${s}-${previewColor}`;
-          const on = s === selectedShape;
+      <div className="cmp-shapes" role="radiogroup" aria-label={t("look.shape")} aria-describedby={status}>
+        {COMPANION_SHAPES.map(s => {
+          const fits = matches.includes(s);
+          // A neutral still identifies the silhouette without suggesting a different colour.
+          const id = `${s}-${fits ? color : "violet"}`;
+          const on = pending?.needs !== "shape" && s === shape;
           const name = t(`companion.shape.${s}`);
-          const previewName = `${name} · ${t(`companion.color.${previewColor}`)}`;
+          const label = `${name} · ${fits ? colorName : t("look.otherColor")}`;
           return (
-            <button key={s} type="button" role="radio" aria-checked={on} aria-label={previewName} title={previewName} className={`cmp-shape ${on ? "is-selected" : ""}`} onClick={() => selectShape(s)}>
-              <CompanionImg id={id} size={size} mood={mood} />
+            <button key={s} type="button" role="radio" aria-checked={on} aria-label={label} title={label}
+              className={`cmp-shape${on ? " is-selected" : ""}${fits ? "" : " needs-color"}`} onClick={() => choose(s, color, "color")}>
+              <CompanionImg id={id} size={size} mood={fits ? mood : undefined} />
             </button>
           );
         })}
       </div>
       <div className="cmp-colors-row">
-        <div className="look-colors cmp-colors" role="radiogroup" aria-label={t("look.companionColors", { shape: shapeName })}>
-          {families.map((group, g) => (
+        <div className="look-colors cmp-colors" role="radiogroup" aria-label={t("look.companionColors", { shape: shapeName })} aria-describedby={status}>
+          {Object.values(COMPANION_COLOR_FAMILIES).map((group, g) => (
             <span key={g} className="cmp-family">
               {group.map((c, i) => {
-                const available = colors.includes(c);
-                const on = selectedShape === cur.shape && c === cur.color;
+                const fits = colors.includes(c);
+                const on = pending?.needs !== "color" && c === color;
                 const name = t(`companion.color.${c}`);
-                return <button key={c} type="button" role="radio" aria-checked={on} aria-label={name} title={name} className={`swatch ${on ? "is-selected" : ""} ${g > 0 && i === 0 ? "is-family-start" : ""}`} disabled={!available} style={{ background: COMPANION_TINT[c], opacity: available ? 1 : 0.3, cursor: available ? undefined : "not-allowed" }} onClick={() => { if (!available) return; setPending(null); onChange(`${selectedShape}-${c}`); }} />;
+                const note = fits ? undefined : t("look.otherShape");
+                return <button key={c} type="button" role="radio" aria-checked={on} aria-label={name}
+                  aria-description={note} title={note ? `${name} · ${note}` : name}
+                  className={`swatch${on ? " is-selected" : ""}${g > 0 && i === 0 ? " is-family-start" : ""}${fits ? "" : " needs-shape"}`}
+                  style={{ backgroundColor: COMPANION_TINT[c] }} onClick={() => choose(shape, c, "shape")} />;
               })}
             </span>
           ))}
         </div>
-        <span className="cmp-name" aria-hidden="true">{shapeName}{selectedShape === cur.shape ? ` · ${t(`companion.color.${cur.color}`)}` : ""}</span>
+      </div>
+      <div className="cmp-summary">
+        <div id={status} role="status" aria-atomic="true">
+          <span className="cmp-name">{pending?.needs === "shape" ? colorName : pending ? shapeName : `${shapeName} · ${colorName}`}</span>
+          {hint && <p className="field-hint cmp-picker-hint">{hint}</p>}
+        </div>
+        {pending && <button type="button" className="btn btn-small" onClick={cancel}>{t("common.cancel")}</button>}
       </div>
     </div>
   );

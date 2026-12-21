@@ -10,7 +10,7 @@ import { EUPHORIA_MS, playShout } from "../lib/cheer";
 import { useStore } from "../store";
 import { Character, validHex } from "./Character";
 import { Toggle } from "./ui";
-import { CompanionPicker, withCompanion } from "./CompanionPicker";
+import { CompanionPicker, withCompanion, type CompanionChoice } from "./CompanionPicker";
 import { companionFor } from "../types";
 
 /** States offered on the preview, in the order shown. */
@@ -27,6 +27,7 @@ function simulatedLevel(): number {
 /* ---------- Shape and colour picker (bot settings and the create-bot modal) ---------- */
 
 export function LookPicker({
+  choice,
   name,
   shape,
   color,
@@ -35,6 +36,7 @@ export function LookPicker({
   onColor,
   onCharacter,
 }: {
+  choice: CompanionChoice;
   name: string;
   shape: AvatarShape;
   color: AvatarColor;
@@ -48,7 +50,7 @@ export function LookPicker({
   const custom = validHex(character?.customColor);
   // « Compagnons »: a shape among 18, then one of its colours.
   if (character && onCharacter) {
-    return <CompanionPicker value={companionFor({ shape, color, character })} onChange={(id) => onCharacter(withCompanion(character, id))} />;
+    return <CompanionPicker choice={choice} onChange={(id) => onCharacter(withCompanion(character, id))} />;
   }
   const showShapes = (character?.type ?? "mascot") === "mascot";
   const mascot = character ? { ...character, type: "mascot" as const } : undefined;
@@ -217,6 +219,7 @@ export function JoyToggles({ character, onChange }: { character: CharacterLook; 
 }
 
 export function CharacterEditor({
+  choice,
   name,
   shape,
   color,
@@ -225,6 +228,7 @@ export function CharacterEditor({
   onColor,
   onCharacter,
 }: {
+  choice: CompanionChoice;
   name: string;
   shape: AvatarShape;
   color: AvatarColor;
@@ -249,7 +253,7 @@ export function CharacterEditor({
         {calmSystem && <p className="field-hint">{t("look.reducedMotion")}</p>}
         <div className="field">
           <span className="field-label">{mascot || companion ? `${t("look.shape")} · ${t("look.colour")}` : t("look.colour")}</span>
-          <LookPicker name={name} shape={shape} color={color} character={character} onShape={onShape} onColor={onColor} onCharacter={onCharacter} />
+          <LookPicker choice={choice} name={name} shape={shape} color={color} character={character} onShape={onShape} onColor={onColor} onCharacter={onCharacter} />
         </div>
         {mascot && (
         <>

@@ -40,6 +40,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   // Network only: the API (data, files, the event stream) is never cached or answered from here.
   if (url.pathname === "/api" || url.pathname.startsWith("/api/") || url.pathname.startsWith("/p/") || url.pathname.startsWith("/download/")) return;
+  // An empty index can be temporary while the server opens the archive. Respect
+  // its no-store policy and let the HTTP cache revalidate the animated WebPs.
+  if (url.pathname === "/companions/animations.json" || url.pathname.startsWith("/companions/anim/")) return;
 
   // Opening the app: try the network for a fresh page, fall back to the cached shell when offline.
   if (request.mode === "navigate") {

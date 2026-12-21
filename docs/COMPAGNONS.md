@@ -91,3 +91,19 @@ Un compagnon peut avoir des boucles animées, une par humeur, pour que son visag
 - **Moins d'animations** : si l'appareil le demande, ou si la page est en arrière-plan, l'image fixe est affichée et l'arc-en-ciel s'arrête.
 - **Premier compagnon animé** : `coeur-menthe` (test). Poids : environ 5,8 Mo par compagnon pour ses 34 boucles, donc environ 1 Go pour les 177 : à servir hors du dépôt (stockage objet) avant de tout générer.
 - **Les 177 sont animés** (8 décembre 2026) : 16 boucles clés chacun (`KEY_MOODS`), 34 pour le Cœur menthe. L'ensemble pèse environ 450 Mo (96 et 256 px), trop lourd pour git : seules les boucles de `coeur-menthe`, `boule-violet`, `flamme-orange` et `etoile-jaune` sont dans `web/public/companions/anim`. Le reste va dans le bucket Cloudflare R2 `sklubot-compagnons` (même arborescence `96/` et `256/`), et la variable de build `VITE_COMPANION_ANIM_URL` (adresse publique du bucket) anime alors les 177. Sans elle, seuls les quatre compagnons du dépôt bougent. Sauvegarde des fichiers : branche `claude/compagnons-boucles`.
+
+## Volume des animations en préproduction
+
+Le service `sklubot-preprod` lit les 164 fichiers du build en priorité. Le volume Docker `sklubot_preprod_fin03`, monté en lecture seule sous `/app/web/public/companions`, apporte les 5 536 WebP des 173 autres compagnons. La route existante cherche dans ces deux répertoires avant de solliciter le coffre facultatif. La préproduction ne nécessite donc pas de clé de stockage. Ne pas supprimer ce volume lors d'une reconstruction. Il est séparé de la base applicative.
+
+Pour restaurer le volume, partir des paquets de distribution vérifiés et extraire dans un espace privé vide les deux tailles des 173 compagnons absents du build. Conserver les chemins `anim/{96,256}/<identifiant>-<humeur>.webp`. Pour cette version, la somme SHA-256 du manifeste trié est `4a9429fce55d6784fc76ee0a5b296d47d0b6f89136d79fac677253b976903725`. Chaque ligne contient la somme hexadécimale d’un fichier, deux espaces, le chemin commençant par `web/public/companions/anim/` et un saut de ligne LF. Trier les chemins par octets. Vérifier avant installation, sans modifier les dessins, les couleurs ou les quatre variantes du build.
+
+Depuis la racine du dépôt, contrôler le build et son complément avec la commande suivante.
+
+```bash
+node --experimental-strip-types scripts/companions/audit-release-inventory.mjs --release --extra-animations=/chemin/prive/anim
+```
+
+L'audit exige 177 paires de portraits, 2 832 paires de boucles et 18 paires de bonus. Le test serveur contrôle aussi la priorité du build et la revalidation HTTP. Après déploiement, vérifier le commit via `/api/health`, puis chaque groupe de 18 identifiants au plus via `/companions/animations.json?ids=…`. Télécharger les deux tailles de chaque humeur sur le service de recette. Les 5 700 chemins de cette version représentent 816 938 800 octets. Pour le manifeste calculé avec les chemins HTTP commençant par `/companions/anim/`, la somme attendue est `0c48ad57f4a6b2ebce8989ab614c9eb1e4283bf5b54621653411900fe744c1cb`.
+
+Pour tester la sélection, choisir Poire puis Pêche. La demande reste en attente, Cube et Galet sont proposés. Annuler doit rétablir le dernier compagnon validé. Sélectionner une forme compatible permet de l’enregistrer. Dans la conversation, toucher le compagnon ouvre son activité et toucher son nom ouvre le menu. Contrôler aussi les silences, les erreurs, les demandes de validation et la réduction des animations.

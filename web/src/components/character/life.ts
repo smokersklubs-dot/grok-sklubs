@@ -1,11 +1,11 @@
 /**
- * What makes a character alive between two renders, all without re-rendering React and without touching an SVG:
+ * What makes a character alive between two renders, without per-frame React updates or touching an SVG:
  * blinks (natural, irregular timing), glances where the eyes lead and the head follows, eyes following the pointer,
  * jiggles and eye squeezes, the speaking mouth following the played level (attack/release, one shared frame loop) and
  * the hand-over between two expressions. Web Animations and transforms written on HTML layers only (see Layer.tsx).
  * Everything stops while the system asks for less motion, while the page is hidden, and skips its turn off screen.
  */
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { CharacterState } from "../../lib/characterState";
 import { CARRY_MS, SPRING, blinkPlan, carryKeyframes, envelope, onFrame } from "../../lib/characterMotion";
 import { followPointer, pointerMovedAt, reducedMotion } from "../../lib/pointer";
@@ -189,13 +189,21 @@ export function useFollow(root: El, face: El, followed: RefObject<{ x: number; y
 
 export type Family = "mascot" | "dots" | "muse";
 
+// On the normalised playback meter, ignore background noise and bridge brief gaps between syllables.
+const TALK_START = 0.04;
+const TALK_HOLD = 0.02;
+const TALK_RELEASE_MS = 100;
+const safeLevel = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+
 /**
  * Speaking: the mouth (and a little the body) follow the level of the audio actually played, through an attack/release
- * follower — the mouth quick, the body slower — in one frame loop shared by every speaking character. A value is only
- * written when it changes, so a silence costs nothing. Without a live source, one static pose.
+ * follower in one shared frame loop. The plush's mouth is part of the artwork, so report only changes between
+ * audible speech and rest to React. Keep the speaking state itself for the whole turn, including pauses.
  */
-export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean }, speaking: boolean, live: (() => number) | undefined, level: number | undefined): void {
+export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family; amp: number; vu: number; small: boolean; calm: boolean }, speaking: boolean, live: (() => number) | undefined, level: number | undefined): boolean {
   const { root, mouth, squash, family, amp, vu, small, calm } = o;
+  const [audible, setAudible] = useState(false);
+  const fixed = safeLevel(level ?? 0.55);
   useEffect(() => {
     const m = mouth.current;
     const sq = squash.current;
@@ -239,24 +247,32 @@ export function useSpeaking(o: { root: El; mouth: El; squash: El; family: Family
       for (const w of waves) { w.style.transform = ""; w.style.animation = ""; }
     };
     if (!live) {
-      apply(level ?? 0.55, level ?? 0.55, -1);
+      apply(fixed, fixed, -1);
       return clear;
     }
     for (const w of waves) { w.style.animation = "none"; for (const a of w.getAnimations()) a.cancel(); }
     let v = 0, b = 0;
+    let talking = false, lastVoice = -Infinity;
     const stop = onFrame((time, dt) => {
       if (isAway(el)) return;
-      const sample = live();
-      const raw = Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0;
+      const raw = safeLevel(live());
+      if (raw >= (talking ? TALK_HOLD : TALK_START)) lastVoice = time;
+      const next = time - lastVoice < TALK_RELEASE_MS;
+      if (next !== talking) {
+        talking = next;
+        setAudible(next);
+      }
       v = envelope(v, raw, dt, 18, 80);
       b = envelope(b, raw, dt, 60, 220);
       apply(v, b, time);
     });
     return () => {
       stop();
+      if (talking) setAudible(false);
       clear();
     };
-  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, level]);
+  }, [root, mouth, squash, family, amp, vu, small, calm, speaking, live, fixed]);
+  return speaking && !calm && (live ? audible : fixed >= TALK_START);
 }
 
 /** The visual transform of nested full-size layers, outermost first, as one matrix in the character's pixels. */

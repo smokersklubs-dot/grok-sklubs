@@ -1,5 +1,5 @@
 // « Compagnons » in a real browser (Chromium, the Vite dev server, the dev gallery's create-bot modal with the real
-// CompanionPicker and Character): 18 shapes, then only the colours that exist for the chosen shape, French names, and
+// CompanionPicker and Character): 18 shapes, bidirectional colour selection, French names, and
 // the avatars drawn as the static pictures (/companions/<px>/<id>.webp, never bundled), loaded and the right size.
 //
 //   npm test -w web        (skipped, with a note, when Playwright or its Chromium is not installed)
@@ -29,7 +29,7 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close(); });
 
 async function openCreate(width = 1280, motion = "reduce", prepare) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, locale: "fr-FR", reducedMotion: motion });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width < 600, isMobile: width < 600, locale: "fr-FR", reducedMotion: motion });
   const page = await ctx.newPage();
   await prepare?.(page);
   const errors = [];
@@ -77,15 +77,16 @@ test("the picker: 18 shapes, all 16 labelled colours, explicit unavailable choic
     const names = await shapes.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     const shapeNames = ["Boule", "Poire", "Cube", "Nuage", "Capsule", "Haricot", "Cœur", "Étoile", "Lune", "Triangle", "Trèfle", "Galet", "Champignon", "Éclair", "Anneau", "Losange", "Fantôme", "Flamme"];
     assert.deepEqual(names.map(n => n.split(" · ")[0]), shapeNames);
-    assert.ok(names.every(n => n.split(" · ").length === 2), "each preview identifies its actual colour");
+    assert.ok(names.every(n => n.split(" · ").length === 2), "each preview identifies its colour or requests another one");
     const shape = name => page.locator(".cmp-shapes").getByRole("radio", { name: new RegExp("^" + name + " · ") });
-    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll(els => els.map(e => ({ name: e.getAttribute("aria-label"), disabled: e.disabled })));
+    const colours = () => page.locator(".cmp-colors [role=radio]").evaluateAll(els => els.map(e => ({ name: e.getAttribute("aria-label"), alternate: e.classList.contains("needs-shape"), disabled: e.disabled })));
     const palette = ["Violet", "Menthe", "Bleu ciel", "Rose", "Jaune", "Pêche", "Corail", "Lilas", "Rouge cerise", "Orange", "Jaune soleil", "Émeraude", "Turquoise", "Bleu nuit", "Blanc perle", "Charbon"];
     const available = async expected => {
       const actual = await colours();
       assert.deepEqual(actual.map(c => c.name), palette);
-      assert.deepEqual(actual.filter(c => !c.disabled).map(c => c.name), expected);
-      assert.deepEqual(actual.filter(c => c.disabled).map(c => c.name), palette.filter(c => !expected.includes(c)));
+      assert.ok(actual.every(c => !c.disabled), "every colour responds, including shape suggestions");
+      assert.deepEqual(actual.filter(c => !c.alternate).map(c => c.name), expected);
+      assert.deepEqual(actual.filter(c => c.alternate).map(c => c.name), palette.filter(c => !expected.includes(c)));
     };
     const preview = id => page.waitForFunction(id => [...document.querySelectorAll(".create-preview img")].some(i => i.currentSrc.endsWith("/" + id + ".webp") && i.complete && i.naturalWidth > 0), id);
     await shape("Étoile").click();
@@ -101,7 +102,7 @@ test("the picker: 18 shapes, all 16 labelled colours, explicit unavailable choic
     assert.equal(await shape("Lune").getAttribute("aria-checked"), "true");
     assert.equal((await page.locator(".cmp-name").textContent()).trim(), "Lune");
     assert.equal(await page.locator(".cmp-colors [aria-checked=true]").count(), 0);
-    assert.equal(await page.locator(".cmp-colors").getByRole("radio", { name: "Jaune", exact: true }).isDisabled(), true);
+    assert.match(await page.locator(".cmp-picker-hint").innerText(), /Lune.*Jaune/);
     await preview("etoile-jaune");
     // Only the explicit choice changes the identity.
     await page.locator(".cmp-colors").getByRole("radio", { name: "Rose", exact: true }).click();
@@ -134,5 +135,53 @@ test("only the official companion type is offered, with its shape and colour pic
     await page.getByRole("radio", { name: /Compagnon/ }).click();
     await page.waitForSelector(".cmp-picker");
     assert.ok(await page.locator(".create-preview .chr.type-companion").count() > 0);
+  } finally { await ctx.close(); }
+});
+
+test("touch: an unavailable colour proposes compatible shapes and cannot submit the previous look", { skip }, async () => {
+  const { ctx, page, errors } = await openCreate(440);
+  try {
+    const picker = page.locator(".cmp-picker");
+    const shape = name => picker.locator(".cmp-shapes").getByRole("radio", { name: new RegExp("^" + name + " · ") });
+    const color = name => picker.locator(".cmp-colors").getByRole("radio", { name, exact: true });
+    const form = page.locator("form.modal-body");
+    const create = form.locator("button[type=submit]");
+    await form.locator("input.input").first().fill("Essai");
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.attempts = [];
+      window.fetch = (url, init) => {
+        if (String(url).endsWith("/api/bots") && init?.method === "POST") {
+          window.attempts.push(JSON.parse(init.body).character.companion);
+          return Promise.resolve(new Response('{"error":"Test"}', { status: 400 }));
+        }
+        return original(url, init);
+      };
+    });
+    await color("Violet").tap();
+    await shape("Poire").tap();
+    await color("Charbon").tap();
+    assert.ok(await create.isEnabled());
+    await shape("Champignon").tap();
+    assert.equal(await picker.locator(".cmp-colors [aria-checked=true]").count(), 0);
+    assert.ok(await create.isDisabled());
+    await form.evaluate(el => el.requestSubmit());
+    assert.deepEqual(await page.evaluate(() => window.attempts), []);
+    await picker.getByRole("button", { name: "Annuler" }).tap();
+    assert.equal(await picker.locator(".cmp-name").innerText(), "Poire · Charbon");
+    assert.ok(await create.isEnabled());
+    await color("Pêche").tap();
+    assert.equal(await picker.locator(".cmp-shapes [aria-checked=true]").count(), 0);
+    assert.ok(await create.isDisabled());
+    assert.deepEqual(await picker.locator(".cmp-shape:not(.needs-color)").evaluateAll(els => els.map(el => el.getAttribute("aria-label"))), ["Cube · Pêche", "Galet · Pêche"]);
+    await form.evaluate(el => el.requestSubmit());
+    assert.deepEqual(await page.evaluate(() => window.attempts), []);
+    await shape("Galet").tap();
+    assert.equal(await picker.locator(".cmp-name").innerText(), "Galet · Pêche");
+    assert.ok(await create.isEnabled());
+    await create.tap();
+    await page.waitForFunction(() => window.attempts.length > 0);
+    assert.deepEqual(await page.evaluate(() => window.attempts), ["galet-peche"]);
+    assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });

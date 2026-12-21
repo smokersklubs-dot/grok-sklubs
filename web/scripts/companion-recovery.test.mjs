@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { mustRun } from "./require-env.mjs";
+
+test("the shell cache bypasses the availability index and loops but still handles portraits", async () => {
+  const handlers = {};
+  const origin = "https://preview.example";
+  runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
+    URL, self: { location: { origin }, addEventListener: (type, cb) => { handlers[type] = cb; } },
+    caches: { match: async () => "cached" }, fetch: async () => ({ ok: false }),
+  });
+  const dispatch = path => {
+    let response;
+    handlers.fetch({ request: { url: origin + path, method: "GET" }, respondWith: value => { response = value; } });
+    return response;
+  };
+  assert.equal(dispatch("/companions/animations.json?ids=poire-charbon"), undefined);
+  assert.equal(dispatch("/companions/anim/96/poire-charbon-idle.webp"), undefined);
+  assert.equal(dispatch("/companions/anim/256/poire-charbon-joy.webp"), undefined);
+  assert.equal(await dispatch("/companions/96/poire-charbon.webp"), "cached");
+});
+
+test("an interactive companion retries an empty index once, sharing requests and cancelling on unmount", async t => {
+  let browser;
+  try {
+    const { chromium } = await import("playwright");
+    browser = await chromium.launch();
+  } catch (e) {
+    return t.skip(mustRun("SKLUBOT_REQUIRE_BROWSER", String(e.message).split("\n")[0]));
+  }
+  t.after(() => browser.close());
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    root: fileURLToPath(new URL("../", import.meta.url)), logLevel: "error", server: { port: 0, hmr: false },
+  });
+  t.after(() => server.close());
+  await server.listen();
+  // Mount two views of the same active ID, a persistent failure, a preview and a disappearing view.
+  const html = await server.transformIndexHtml("/recovery.html", `<div id="root"></div><script type="module">
+    import { createElement } from "react";
+    import { createRoot } from "react-dom/client";
+    import { CompanionImg } from "/src/components/character/companion.tsx";
+    const root = createRoot(document.querySelector("#root"));
+    const render = ids => root.render(ids.map((id, i) => createElement(CompanionImg, {
+      id, key: i, alt: id, size: 64, mood: "idle", interactive: id !== "poire-nuit",
+    })));
+    const ids = ["coeur-menthe", "coeur-menthe", "poire-charbon", "poire-nuit"];
+    render([...ids, "poire-perle"]);
+    window.removeLast = () => render(ids);
+  </script>`);
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  const counts = {}, errors = [], loops = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("request", r => {
+    if (r.url().includes("/companions/anim/")) loops.push(new URL(r.url()).pathname);
+  });
+  await page.route("**/recovery.html", route => route.fulfill({ contentType: "text/html", body: html }));
+  await page.route("**/companions/animations.json?*", route => {
+    const ids = new URL(route.request().url()).searchParams.get("ids").split(",");
+    const json = {};
+    for (const id of ids) {
+      counts[id] = (counts[id] ?? 0) + 1;
+      json[id] = id === "coeur-menthe" && counts[id] === 2 ? ["idle"] : [];
+    }
+    return route.fulfill({ json });
+  });
+  await page.goto(server.resolvedUrls.local[0] + "recovery.html", { waitUntil: "networkidle" });
+  assert.equal(counts["poire-perle"], 1);
+  await page.evaluate(() => window.removeLast());
+  await page.waitForFunction(() => [...document.images].filter(img =>
+    img.currentSrc.endsWith("/coeur-menthe-idle.webp") && img.complete && img.naturalWidth > 0
+  ).length === 2, null, { timeout: 10_000 });
+  // Wait beyond the next retry interval to detect accidental polling.
+  await page.waitForTimeout(3_500);
+  assert.deepEqual(counts, { "coeur-menthe": 2, "poire-charbon": 2, "poire-nuit": 1, "poire-perle": 1 });
+  assert.ok(loops.length && loops.every(path => path.endsWith("/coeur-menthe-idle.webp")));
+  assert.deepEqual(errors, []);
+});

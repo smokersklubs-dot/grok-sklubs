@@ -98,10 +98,11 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
   useDrive(root, [cls, amp, size, calmSystem, bot.shape, companionId, look.eyes, look.accessory, look.cheeks, look.mouth, custom, state === "speaking" ? level : ""].join("|"));
   const { tx, ty } = EYES[eyes];
   useHandOver(state, { root, face, carry, accent, motion, jelly, squash, amp, vu }, !small && alive, calmSystem);
-  useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking", levelSource && !small && alive ? levelSource : undefined, level);
+  const talking = useSpeaking({ root, mouth, squash, family: "mascot", amp, vu, small, calm: calmSystem }, state === "speaking" && alive && onScreen, small ? undefined : levelSource, level);
   // Operational work, waiting and speech always take precedence over playful reactions.
   const plays = interactive && alive && onScreen && size >= OVERLAY_MIN && FOLLOW_STATES.includes(state) && isAnimatedCompanion(companionId);
   const playMood = useCompanionPlay(root, plays, !FOLLOW_STATES.includes(state), ANIMATED_COMPANIONS[companionId] ?? NO_MOODS);
+  const mood = state === "speaking" && !talking ? "idle" : (plays && playMood) || companionMood(state);
 
   const name = bot.name?.trim() || "";
   const aria = label === null ? undefined : label ?? (name ? t("character.aria", { name, state: t(`character.state.${state}`) }) : t(`character.state.${state}`));
@@ -113,7 +114,7 @@ function CharacterView({ bot, size = 36, state = "idle", level, levelSource, int
       {/* Euphoria's warm light behind everything (it was an animated drop-shadow filter). */}
       {euphoric && <Layer className="chr-eu-glow" />}
       <Stack refs={stack}>
-        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN ? playMood ?? companionMood(state) : undefined} /></Layer>
+        <Layer className="cmp-art"><CompanionImg id={companionId} interactive={plays} size={size} mood={alive && onScreen && size >= OVERLAY_MIN ? mood : undefined} /></Layer>
       </Stack>
       {size >= OVERLAY_MIN && <Overlay state={state} shape={shape} />}
       {badge && (
