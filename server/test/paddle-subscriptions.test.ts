@@ -667,3 +667,117 @@ test("a request cut off by a stop is marked for a check; one still being opened 
   assert.equal(auditOf(cut.user.id, "subscription-checkout-cut").length, 1);
   paddleHas([[]]); assert.equal(((await reconcile(cut.user.id)).status), 409, "five minutes is too recent to conclude");
 });
+
+// ── Refunds and disputes of subscription payments ────────────────────────────────────────────────────────────────
+const { addPrepaid, budgetEur, monthBounds, operatorBlock, planBaseEur, prepaidLeftEur, prepaidUseByMonth, stopNotice } = await import("../src/hosted.js");
+const DAY = 86_400_000;
+let adjCounter = 1;
+function adjustment(c: { txn: string }, changes: any = {}) {
+  const n = eventCounter++;
+  return { event_id: ident("evt", n), event_type: "adjustment.created", occurred_at: new Date().toISOString(),
+    data: { id: ident("adj", adjCounter++), action: "refund", type: "full", status: "approved", transaction_id: c.txn, subscription_id: ident("sub", Number(c.txn.slice(-6))),
+      customer_id: ident("ctm", Number(c.txn.slice(-6))), currency_code: "EUR", totals: { subtotal: "3250", tax: "650", total: "3900", currency_code: "EUR" }, ...changes } };
+}
+/** Paddle's payment of a renewal, and the subscription's new period. */
+function renewal(c: Awaited<ReturnType<typeof checkout>>, from: number, to: number) {
+  const txn = ident("txn", counter++), period = { starts_at: new Date(from).toISOString(), ends_at: new Date(to).toISOString() };
+  const updated = eventFor(c, { current_billing_period: period }); updated.event_type = "subscription.updated";
+  const paid = { event_id: ident("evt", eventCounter++), event_type: "transaction.completed", occurred_at: new Date().toISOString(), data: {
+    id: txn, status: "completed", origin: "subscription_recurring", subscription_id: updated.data.id, customer_id: updated.data.customer_id, currency_code: "EUR", billing_period: period, details: { totals: { total: "3900", grand_total: "3900", currency_code: "EUR" } } } };
+  return { txn, updated, paid };
+}
+const refundLines = (userId: string) => q.all<{ action: string; detail: string }>("SELECT action,detail FROM admin_audit WHERE target_id=? AND action IN ('subscription-refund','subscription-dispute','subscription-adjustment') ORDER BY id", userId);
+const spend = (userId: string, usd: number, at = Date.now()) => q.run("INSERT INTO usage (user_id, bot_id, at, model, input_tokens, output_tokens, cached_tokens, cost_usd, est_cost_usd, payer) VALUES (?, 'fixture', ?, 'fixture', 0, 0, 0, ?, 0, 'operator')", userId, at, usd);
+
+test("a total refund of the current period removes that period's AI budget, leaves the account open and is written once", async () => {
+  const c = await checkout(); await hook(eventFor(c)); spend(c.user.id, 5);
+  const spent = 5 * hostedSettings.get().usdToEur;
+  assert.equal(budgetEur(c.user.id), 20); assert.equal(operatorBlock(c.user.id), null);
+  const refund = adjustment(c);
+  assert.equal((await hook(refund)).status, 200);
+  assert.equal(subscriptions.get(c.user.id)?.status, "active", "the account is not suspended");
+  assert.ok(Math.abs(budgetEur(c.user.id) - spent) < 0.001, `what is left of the budget is gone: ${budgetEur(c.user.id)}`);
+  assert.equal(operatorBlock(c.user.id), "budget");
+  assert.equal((stopNotice(c.user.id, "budget") as any).action.resetAt, undefined, "the notice does not promise a new budget on the 1st");
+  const lines = refundLines(c.user.id);
+  assert.equal(lines.length, 1); assert.equal(lines[0]!.action, "subscription-refund");
+  for (const part of [refund.data.id, c.txn, "39.00 EUR", "total", "approved"]) assert.ok(lines[0]!.detail.includes(part), `${part}: ${lines[0]!.detail}`);
+  // Told again: the same event, then another event about the same adjustment.
+  await hook(refund); await hook({ ...refund, event_id: ident("evt", eventCounter++), event_type: "adjustment.updated" });
+  assert.equal(refundLines(c.user.id).length, 1);
+  // Credits paid apart still work, and are not eaten by what was spent before the refund.
+  addPrepaid(c.user.id, 10, { source: "manual", actor: null });
+  assert.equal(operatorBlock(c.user.id), null); assert.equal(prepaidLeftEur(c.user.id), 10);
+});
+
+test("a partial, pending or rejected refund, and a dispute, are written in the administration log and change nothing", async () => {
+  const c = await checkout(); await hook(eventFor(c)); const before = subscriptions.get(c.user.id);
+  const cases: [any, string, string[]][] = [
+    [{ type: "partial", totals: { total: "1000", currency_code: "EUR" } }, "subscription-refund", ["10.00 EUR", "partial", "approved"]],
+    [{ status: "pending_approval" }, "subscription-refund", ["39.00 EUR", "total", "pending_approval"]],
+    [{ status: "rejected" }, "subscription-refund", ["rejected"]],
+    [{ action: "chargeback_warning" }, "subscription-dispute", ["chargeback_warning"]],
+    [{ action: "chargeback" }, "subscription-dispute", ["39.00 EUR", "total", "approved"]],
+    [{ action: "chargeback_reverse" }, "subscription-dispute", ["chargeback_reverse"]],
+    [{ totals: null, type: null }, "subscription-refund", ["amount unknown"]],
+  ];
+  for (const [changes, action, parts] of cases) {
+    assert.equal((await hook(adjustment(c, changes))).json.result, "logged", JSON.stringify(changes));
+    const line = refundLines(c.user.id).at(-1)!;
+    assert.equal(line.action, action); for (const part of parts) assert.ok(line.detail.includes(part), `${part}: ${line.detail}`);
+    assert.equal(budgetEur(c.user.id), 20); assert.equal(operatorBlock(c.user.id), null); assert.deepEqual(subscriptions.get(c.user.id), before);
+  }
+  assert.equal(refundLines(c.user.id).length, cases.length);
+});
+
+test("a pending refund counts once it is approved, and partial refunds that add up to the payment are a total refund", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const pending = adjustment(c, { status: "pending_approval" });
+  await hook(pending); assert.equal(budgetEur(c.user.id), 20);
+  await hook({ ...pending, event_id: ident("evt", eventCounter++), event_type: "adjustment.updated", data: { ...pending.data, status: "approved" } });
+  assert.equal(budgetEur(c.user.id), 0); assert.equal(refundLines(c.user.id).length, 2);
+  const d = await checkout(); await hook(eventFor(d));
+  await hook(adjustment(d, { type: "partial", totals: { total: "1900", currency_code: "EUR" } })); assert.equal(budgetEur(d.user.id), 20);
+  await hook(adjustment(d, { type: "partial", totals: { total: "2000", currency_code: "EUR" } })); assert.equal(budgetEur(d.user.id), 0);
+});
+
+test("a renewal is recognised: its refund removes its budget, and the next paid period gives the budget back", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const now = Date.now(), second = renewal(c, now - DAY, now + 40 * DAY);
+  assert.equal((await hook(second.paid)).status, 200); await hook(second.updated);
+  // The first payment's period is over: its refund is written, the paid period keeps its budget.
+  assert.equal((await hook(adjustment(c))).json.result, "logged"); assert.equal(budgetEur(c.user.id), 20);
+  assert.equal((await hook(adjustment({ txn: second.txn }, { subscription_id: second.updated.data.id }))).json.result, "budget_removed");
+  assert.equal(budgetEur(c.user.id), 0);
+  await hook({ ...eventFor(c, { current_billing_period: second.updated.data.current_billing_period }), event_type: "subscription.updated" });
+  assert.equal(budgetEur(c.user.id), 0, "another notice about the same period changes nothing");
+  const third = renewal(c, now + 40 * DAY, now + 70 * DAY); await hook(third.updated); await hook(third.paid);
+  assert.equal(budgetEur(c.user.id), 20);
+});
+
+test("a refund on an unknown payment of a known subscription is written, and nothing is removed on a guess", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  const other = adjustment({ txn: ident("txn", counter++) }, { subscription_id: ident("sub", Number(c.txn.slice(-6))) });
+  assert.equal((await hook(other)).json.result, "logged"); assert.match(refundLines(c.user.id)[0]!.detail, /period unknown/);
+  assert.equal(budgetEur(c.user.id), 20);
+  const foreign = await hook(adjustment({ txn: ident("txn", counter++) }, { subscription_id: ident("sub", 888) }));
+  assert.equal(foreign.status, 200); assert.equal(foreign.json.result, "ignored", "another product's payment is not ours");
+});
+
+test("a refund received before its subscription is kept for later, then applied", async () => {
+  const c = await checkout(), refund = adjustment(c);
+  assert.equal((await hook(refund)).status, 503); assert.equal(refundLines(c.user.id).length, 0);
+  await hook(eventFor(c)); assert.equal(budgetEur(c.user.id), 20);
+  assert.equal((await hook(refund)).status, 200); assert.equal(budgetEur(c.user.id), 0);
+});
+
+test("after a refund, months are counted right: the plan paid what came before it, credits pay what comes after", async () => {
+  const c = await checkout(); await hook(eventFor(c));
+  addPrepaid(c.user.id, 30, { source: "manual", actor: null });
+  spend(c.user.id, 10); await hook(adjustment(c));
+  const next = monthBounds(monthBounds().end).start + DAY;
+  assert.equal(planBaseEur(c.user.id, next), 0, "no plan budget next month while nothing new is paid");
+  const months = prepaidUseByMonth(c.user.id, next);
+  assert.equal(months.find(m => m.month === monthBounds().label)?.fromCreditsEur, 0, "the credits did not pay what the plan covered");
+  assert.equal(prepaidLeftEur(c.user.id, next), 30);
+});

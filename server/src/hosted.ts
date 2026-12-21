@@ -390,10 +390,25 @@ export function planBudgetOf(sub: Pick<SubRecord, "status" | "periodEnd">, plan:
   const neverPaid = sub.status === "trial" || (sub.status === "past_due" && sub.periodEnd === null);
   return neverPaid ? Math.min(plan.aiBudgetEur, trialBudgetEur) : plan.aiBudgetEur;
 }
-/** The plan's own AI budget this month (planBudgetOf). */
-export function planBaseEur(userId: string, _t = now()): number {
+/** Where billing/subscription-refunds.ts records the periods refunded in full of an online subscription (billing_events). */
+export const refundedPeriodKey = (subscriptionId: string) => `paddle:refunded-period:${subscriptionId}`;
+/** The refund that took back the budget of the last paid period, until a later period is paid (one day apart at least: the
+ *  provider's notices about one period may round its end differently). */
+function refundOf(sub: SubRecord): { month: string; spentUsd: number } | null {
+  if (sub.provider !== "paddle" || !sub.externalRef) return null;
+  const last = q.all<{ event_id: string }>("SELECT event_id FROM billing_events WHERE provider = ?", refundedPeriodKey(sub.externalRef))
+    .map((r) => { const [end, month, micros] = r.event_id.split(":"); return { end: Number(end), month: month!, spentUsd: Number(micros) / 1e6 }; })
+    .sort((a, b) => b.end - a.end)[0];
+  return last && !(sub.status === "active" && (sub.periodEnd ?? 0) > last.end + DAY) ? last : null;
+}
+/** The plan's own AI budget this month (planBudgetOf). Once the period's payment is refunded in full: only what was already
+ *  spent, then nothing, until the next paid period. */
+export function planBaseEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
-  return sub ? planBudgetOf(sub, plans.get(sub.planId)) : 0;
+  if (!sub) return 0;
+  const base = planBudgetOf(sub, plans.get(sub.planId)), refund = refundOf(sub), month = monthBounds(t).label;
+  if (!refund || month < refund.month) return base;
+  return month === refund.month ? Math.min(base, refund.spentUsd * hostedSettings.get().usdToEur) : 0;
 }
 
 // ── Prepaid credits (kind 'prepaid': bought through Paddle or given by the operator; they do not end with the month) ────
@@ -416,7 +431,7 @@ export function prepaidAvailableEur(userId: string, t = now()): number {
   while (lastClosed && m.label <= lastClosed) m = monthBounds(m.end);
   for (; m.start < cur.start; m = monthBounds(m.end)) {
     const avail = Math.max(0, prepaidBought(userId, m.end) - prepaidUsedClosed(userId, m.label));
-    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId) - creditEur(userId, m.start);
+    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId, m.end - 1) - creditEur(userId, m.start);
     q.run("INSERT OR IGNORE INTO credit_months (user_id, month, consumed_eur, closed_at) VALUES (?, ?, ?, ?)", userId, m.label, round2(Math.min(avail, Math.max(0, over))), now());
   }
   return Math.max(0, prepaidBought(userId) - prepaidUsedClosed(userId));
@@ -648,7 +663,8 @@ export function stopNotice(userId: string, reason: HostedStopReason, opts: { mem
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;
-  const creditsOnly = reason === "budget" && planBaseEur(userId) === 0;
+  // No plan budget to wait for next month: none in the plan, or its payment was refunded.
+  const creditsOnly = reason === "budget" && planBaseEur(userId, resetAt) === 0;
   const forSale = hostedSettings.get().creditsForSale;
   if (creditsOnly && !forSale) body = hm(loc, "Connect your OpenRouter, ChatGPT or Claude account so your bots can think (Settings → My AI accounts). It bills you directly; nothing is paid here.");
   else if (creditsOnly) body = hm(loc, "You have no credits left on the service's AI keys ({budget} € this month). Buy credits (Settings → Credits), connect your Claude or ChatGPT subscription, or add your own API key (Settings → Models).", { budget: eur(budgetEur(userId)) });
