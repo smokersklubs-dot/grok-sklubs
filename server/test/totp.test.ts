@@ -81,7 +81,7 @@ test("set-up: a seed and an otpauth URI, confirmed by a code; 10 recovery codes;
   assert.match(secret, /^[A-Z2-7]{32}$/);
   const uri = new URL(s.json.uri);
   assert.equal(uri.protocol, "otpauth:"); assert.equal(uri.hostname, "totp");
-  assert.equal(decodeURIComponent(uri.pathname), "/Sklubot:alice@example.test");
+  assert.equal(decodeURIComponent(uri.pathname), "/Ollobu:alice@example.test");
   assert.equal(uri.searchParams.get("secret"), secret); assert.equal(uri.searchParams.get("issuer"), "Ollobu");
   assert.equal(uri.searchParams.get("digits"), "6"); assert.equal(uri.searchParams.get("period"), "30"); assert.equal(uri.searchParams.get("algorithm"), "SHA1");
   // Not on yet: signing in still needs the password only.

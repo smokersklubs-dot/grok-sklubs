@@ -65,7 +65,7 @@ test("the public deletion page: no session, no script, every language, the same 
     assert.equal(r.status, 200);
     assert.doesNotMatch(await r.text(), /<script/i);
   }
-  assert.match(await (await site.request("/suppression-compte")).text(), /Supprimer ton compte Sklubot/);
+  assert.match(await (await site.request("/suppression-compte")).text(), /Supprimer ton compte Ollobu/);
   for (const l of LOCALES) {
     const html = await (await site.request(`/account-deletion?l=${l}`)).text();
     assert.ok(html.includes(`lang="${l}"`), l);

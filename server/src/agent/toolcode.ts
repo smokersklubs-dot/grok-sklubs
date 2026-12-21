@@ -238,7 +238,7 @@ export const toolCodeTools: BuiltinTool[] = [{
       let r: Awaited<ReturnType<typeof codeHost.run>>;
       try { r = await codeHost.run(c, plan.command, timeout); }
       catch (err) { if (err instanceof JobLimitError) return { content: err.message, isError: true, summary: "too many jobs" }; throw err; }
-      const calls = run.calls ? `\n\nSklubot tool calls in this run: ${run.calls} (${[...new Set(run.names)].join(", ")}).` : "\n\nNo Ollobu tool was called.";
+      const calls = run.calls ? `\n\nOllobu tool calls in this run: ${run.calls} (${[...new Set(run.names)].join(", ")}).` : "\n\nNo Ollobu tool was called.";
       const head = r.job ? `Still running after ${timeout}s: it goes on as a background job, but its tool calls are no longer accepted.` : r.timedOut ? `Timed out after ${timeout}s and was stopped.` : `Exit code ${r.code}.`;
       return { content: `${head}\n${clip(r.output, 30_000) || "(no output)"}${calls}`, summary: `${run.calls} call(s) · ${r.timedOut || r.job ? "timed out" : `exit ${r.code}`}`, isError: r.timedOut || r.job || r.code !== 0, ...(run.tainted ? { outside: true } : {}) };
     } finally { closeRun(run); }

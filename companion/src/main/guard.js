@@ -87,7 +87,7 @@ function deniedGroup(a) {
     if (v && g) return g;
   }
   // The Ollobu web app or desktop app in front (a bot must never answer its own approval cards).
-  if (/sklubot/i.test(String(a.title ?? ''))) return 'self';
+  if (/sklubot|ollobu/i.test(String(a.title ?? ''))) return 'self';
   return null;
 }
 

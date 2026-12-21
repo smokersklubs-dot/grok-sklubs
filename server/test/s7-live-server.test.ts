@@ -335,7 +335,7 @@ test("secrets: in no API answer of the whole session and nowhere in the server's
   await kill("SIGTERM");
   const all = [...Object.entries(SECRETS), ...extraSecrets.filter(Boolean).map((s, i) => [`extra${i}`, s] as const)];
   assert.ok(all.length >= 9, "every seeded secret is checked");
-  assert.equal((log.match(/Sklubot is running at/g) ?? []).length, 2, "the log of both runs was captured");
+  assert.equal((log.match(/Ollobu is running at/g) ?? []).length, 2, "the log of both runs was captured");
   for (const [name, value] of all) {
     assert.ok(value.length >= 16, `${name} is a real secret`);
     assert.ok(!log.includes(value), `${name} is in the server's log`);

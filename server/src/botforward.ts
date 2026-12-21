@@ -22,7 +22,7 @@ const MAX_TUNNELS = 64;
 const open = new Map<string, number>();
 
 function refuse(socket: Duplex, status: number, text: string) {
-  socket.end(`HTTP/1.1 ${status} ${status === 403 ? "Forbidden" : "Bad Gateway"}\r\ncontent-type: text/plain; charset=utf-8\r\nconnection: close\r\n\r\nSklubot: ${text}\n`);
+  socket.end(`HTTP/1.1 ${status} ${status === 403 ? "Forbidden" : "Bad Gateway"}\r\ncontent-type: text/plain; charset=utf-8\r\nconnection: close\r\n\r\nOllobu: ${text}\n`);
 }
 
 export async function handleComputerConnect(key: string, req: http.IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {

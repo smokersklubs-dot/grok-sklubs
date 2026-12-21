@@ -203,7 +203,7 @@ test("with SMTP: a held account — link valid until its deadline (hashed, singl
     const res = await call(method, url, { cookie: dana.cookie, ...(method === "GET" ? {} : { body: {} }) });
     assert.equal(res.status, 403, `${method} ${url}`);
     assert.equal(res.json.code, "email_unverified");
-    assert.match(res.json.error, /Confirme ton adresse e-mail pour utiliser Sklubot/);
+    assert.match(res.json.error, /Confirme ton adresse e-mail pour utiliser Ollobu/);
   }
   assert.equal(q.get<{ n: number }>("SELECT COUNT(*) AS n FROM bots WHERE user_id = ?", id)!.n, 0);
 

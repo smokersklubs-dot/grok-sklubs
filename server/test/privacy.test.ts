@@ -29,6 +29,6 @@ test("GET /confidentialite and /privacy need no session and serve a static page"
   const en = await site.request("/privacy");
   assert.equal(en.status, 200);
   const enHtml = await en.text();
-  assert.match(enHtml, /Sklubot privacy policy/);
+  assert.match(enHtml, /Ollobu privacy policy/);
   assert.match(enHtml, /Voice calls/);
 });

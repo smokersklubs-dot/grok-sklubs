@@ -76,7 +76,7 @@ export interface OwnerGuard { keepApps: string[]; keepFolders: string[]; project
 
 export function deniedGroup(a: Active): AppGroup | null {
   for (const v of [a.app, a.bundle]) { const g = DENIED_INDEX.get(normApp(v)); if (v && g) return g; }
-  if (/sklubot/i.test(String(a.title ?? ""))) return "self";
+  if (/sklubot|ollobu/i.test(String(a.title ?? ""))) return "self";
   return null;
 }
 

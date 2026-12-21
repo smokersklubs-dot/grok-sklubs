@@ -520,7 +520,7 @@ test("Stop in the web app ends the session on the computer and holds the bot bac
   // A routine-like turn (not a message from the user) tries to look again.
   const { enqueue } = await import("../src/agent/loop.js");
   enqueue(bot.id, { kind: "system", text: "call my_screen {}" });
-  await replied(bot, /stopped your control of this computer from Sklubot/);
+  await replied(bot, /stopped your control of this computer from Ollobu/);
   await idle(bot);
   assert.equal(relay.reqs.slice(from).filter((r) => r.op === "session.start").length, 0);
   // Writing to the bot lifts the hold.

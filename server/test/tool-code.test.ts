@@ -105,7 +105,7 @@ test("L174: a script lists and calls Ollobu tools through the gated endpoint; fo
   assert.match(out, /FOUND .*green tea/);
   assert.match(out, /REFUSED run_steps run_steps cannot be called from a script/);
   assert.match(out, /REFUSED nope_tool Unknown tool/);
-  assert.match(out, /Sklubot tool calls in this run: 1 \(memory_search\)/, "refused calls are not counted");
+  assert.match(out, /Ollobu tool calls in this run: 1 \(memory_search\)/, "refused calls are not counted");
   assert.match(out, /^Exit code 0\./);
   assert.equal(openRuns(), 0, "the token is revoked after the run");
   assert.match(ran[0], /rm -f .*run-[0-9a-f]+\.json/, "config and script removed after the run");

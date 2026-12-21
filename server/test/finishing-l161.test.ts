@@ -280,7 +280,7 @@ test("failing disk: the real server entry point serves the safe-mode card, then 
     assert.equal(child.exitCode, null, "it does not stop (no restart loop)");
     // The disk comes back: the server starts on its own.
     rmSync(blocker); mkdirSync(blocker);
-    await until(() => /Sklubot is running at/.test(out), "the normal start", 90_000);
+    await until(() => /Ollobu is running at/.test(out), "the normal start", 90_000);
     assert.match(out, /The disk is fine again/);
     assert.ok(existsSync(path.join(dataDir, "sklubot.db")), "the database opens only now");
   } finally { child.kill("SIGKILL"); }

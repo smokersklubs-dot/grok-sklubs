@@ -147,7 +147,7 @@ test("each state of « Relier cet ordinateur » shows one obvious action", { ski
       const { page, box } = await open("os=windows&desk=unlinked&deskanswer=unreachable");
       await box.getByRole("button", { name: "Relier cet ordinateur" }).click();
       await box.locator(".relay-outcome").waitFor();
-      assert.match(await box.locator(".relay-outcome").innerText(), /n’arrive pas à joindre Sklubot/);
+      assert.match(await box.locator(".relay-outcome").innerText(), /n’arrive pas à joindre Ollobu/);
       assert.equal(await box.getByRole("button", { name: "Réessayer" }).count(), 1);
       await box.getByRole("button", { name: "Relier avec un code" }).click();
       assert.equal(await box.getByRole("button", { name: "Afficher le code" }).count(), 1);

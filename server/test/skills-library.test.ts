@@ -101,14 +101,14 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
     if (e.origin === "anthropic") {
       assert.match(lic, /Apache License\s+Version 2\.0/);
       assert.match(notice, /© Anthropic, PBC — Apache License 2\.0, from github\.com\/anthropics\/skills/);
-      assert.match(notice, /Modified for Sklubot/);
-      assert.match(e.text.en!.body, /^> .*© Anthropic, PBC — Apache License 2\.0.*Modified for Sklubot/);
+      assert.match(notice, /Modified for Ollobu/);
+      assert.match(e.text.en!.body, /^> .*© Anthropic, PBC — Apache License 2\.0.*Modified for Ollobu/);
       assert.equal(e.licence, "Apache-2.0");
       assert.match(e.source, /^https:\/\/github\.com\/anthropics\/skills\/tree\/[0-9a-f]{40}\/skills\//);
     } else if (e.origin === "hermes") {
       assert.equal(e.licence, "MIT");
       assert.match(lic, /Copyright \(c\) 2026 Thomas Bekkers/);
-      assert.match(notice, /Modified for Sklubot/);
+      assert.match(notice, /Modified for Ollobu/);
       assert.match(e.source, /^https:\/\/github\.com\/thomasbek3\/hermes-bot-kit\/tree\/[0-9a-f]{40}\//);
       assert.ok(e.text.fr && e.text.en);
     } else if (e.origin === "opendesign") {
@@ -121,7 +121,7 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
       assert.equal(e.licence, "Apache-2.0");
       assert.match(e.source, /^https:\/\/github\.com\/nexu-io\/open-design\/tree\/07258801b9e4ae80553816bb1606af7aa9a63dff(\/|$)/);
       assert.ok(e.text.fr && e.text.en, `${e.id} has French and English`);
-      for (const t of Object.values(e.text)) assert.match(t!.body, /^> .*© 2026 Open Design contributors.*Apache License 2\.0.*commit 0725880.*Modified for Sklubot/);
+      for (const t of Object.values(e.text)) assert.match(t!.body, /^> .*© 2026 Open Design contributors.*Apache License 2\.0.*commit 0725880.*Modified for Ollobu/);
     } else if (e.origin === "community") {
       // Adapted from another open-source repository: its licence text(s) unchanged, the holder, the source pinned to one
       // commit, the changes, and the first line of each text saying where it comes from and that it was modified.
