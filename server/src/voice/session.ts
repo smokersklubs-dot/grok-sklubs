@@ -352,7 +352,11 @@ export class VoiceSession {
     try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); this.timer.mark("stt"); }
     catch (err) {
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
-      else if (!current()) return;
+      else if (!current()) {
+        // A member's superseded segment is simply dropped: it must not stay pending and hold back every later sentence.
+        if (!owner && this.pendingFinals.delete(utterance)) this.releaseFinals();
+        return;
+      }
       this.notice("call.sttFailed", `speech-to-text: ${(err as Error).message}`);
     }
     // Mute, close and explicit Stop retire the whole group, even after unmute.
