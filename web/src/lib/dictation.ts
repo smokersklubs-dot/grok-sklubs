@@ -28,7 +28,11 @@ const statusCache = new Map<string, { at: number; status: Promise<VoiceStatus | 
 export function botVoiceStatus(botId: string): Promise<VoiceStatus | null> {
   const hit = statusCache.get(botId);
   if (hit && Date.now() - hit.at < 60_000) return hit.status;
-  const status = api<{ status: VoiceStatus }>("GET", `/bots/${enc(botId)}/voice`).then((r) => r.status, () => null);
+  // A failed request is not kept: the next tap asks again instead of saying « unavailable » for a minute.
+  const status = api<{ status: VoiceStatus }>("GET", `/bots/${enc(botId)}/voice`).then((r) => r.status, () => {
+    if (statusCache.get(botId)?.status === status) statusCache.delete(botId);
+    return null;
+  });
   statusCache.set(botId, { at: Date.now(), status });
   return status;
 }
@@ -291,12 +295,27 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
 
   const start = useCallback(() => {
     if (rec.current || clip.current || starting.current) return;
-    const way = route();
-    if (way === "browser" && startBrowser()) return;
-    if (route() === "server") { void startServer(); return; }
-    cb.current.onUnavailable();
+    const go = () => {
+      const way = route();
+      if (way === "browser" && startBrowser()) return;
+      if (route() === "server") { void startServer(); return; }
+      cb.current.onUnavailable();
+    };
+    // Tapped before the server's voice status came back: wait for it rather than say « unavailable » too soon.
+    if (status.current === null && route() === "unavailable") {
+      const pending = { stopAsked: false, cancelled: false };
+      starting.current = pending;
+      void botVoiceStatus(botId).then((s) => {
+        if (starting.current !== pending) return;
+        starting.current = null;
+        status.current = s;
+        if (!pending.cancelled && !pending.stopAsked) go();
+      });
+      return;
+    }
+    go();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startBrowser, startServer]);
+  }, [botId, startBrowser, startServer]);
 
   const stop = useCallback(() => {
     if (starting.current) { starting.current.stopAsked = true; return; }

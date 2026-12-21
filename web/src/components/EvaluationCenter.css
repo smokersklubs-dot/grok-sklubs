@@ -79,3 +79,8 @@
   .evaluation-select { width: 100%; flex-direction: column; align-items: stretch; }
   .evaluation-select select { width: 100%; }
 }
+
+/* Réglages → Consommation: the test reports and the call trace, closed by default below the spending. */
+.usage-diagnostics { margin-top: 28px; border-top: 1px solid var(--border); padding-top: 12px; }
+.usage-diagnostics > summary { cursor: pointer; font-weight: 600; padding: 8px 0; color: var(--text-2); }
+.usage-diagnostics[open] > summary { margin-bottom: 12px; }

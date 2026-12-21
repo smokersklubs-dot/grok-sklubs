@@ -65,13 +65,14 @@ test("classic owner: current Stop bypasses pending transcription and cancels any
   } finally { session.close(); }
 });
 
-test("classic owner: only the latest correction survives, and a held yes cannot approve a replacement card", async () => {
+test("classic owner: segments cut by pauses reach the bot together, in order, and a held yes cannot approve a replacement card", async () => {
   const { session, calls, decisions, stops, finish, speak } = classic(true);
   try {
     speak(); speak(); finish[1]("Prends le deuxième"); await settle();
     assert.deepEqual(calls, []);
     speak(); finish[2]("Prends le troisième"); finish[0]("N’arrête pas"); await settle();
-    assert.deepEqual(calls, ["Prends le troisième"]);
+    // A pause is not a correction: every segment is kept, in the order spoken (the model reads « le 2e, le 3e » itself).
+    assert.deepEqual(calls, ["N’arrête pas Prends le deuxième Prends le troisième"]);
     session.approvalAsked("old", "Question", true);
     speak(); speak(); finish[4]("oui"); await settle();
     assert.deepEqual(decisions, []);
@@ -104,12 +105,12 @@ test("classic owner: mute, close, explicit Stop and STT failure discard held spe
   }
 });
 
-test("classic member: a superseded final cannot activate the owner's delayed Stop path", async () => {
+test("classic member: an earlier segment joins the sentence but cannot activate the owner's delayed Stop path", async () => {
   const { session, calls, stops, finish, speak } = classic(false);
   try {
     speak(); speak(); finish[1]("Projet suivant"); finish[0]("Stop"); await settle();
     assert.deepEqual(stops, []);
-    assert.deepEqual(calls, ["Projet suivant"]);
+    assert.deepEqual(calls, ["Stop Projet suivant"]);
   } finally { session.close(); }
 });
 

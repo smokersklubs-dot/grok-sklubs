@@ -179,7 +179,7 @@ test("VoiceSession reports a provider disconnect after the first piece without r
   await session.idle();
   const messages = sent.filter((p): p is string => typeof p === "string").map((p) => JSON.parse(p));
   assert.equal(messages.filter((m) => m.type === "audio").length, 1);
-  assert.equal(messages.filter((m) => m.type === "error").length, 1);
+  assert.deepEqual(messages.filter((m) => m.type === "notice").map((m) => m.key), ["call.ttsFailed"]);
   assert.equal(sent.filter(Buffer.isBuffer).length, 1);
   assert.equal(f.requests.length, 1, "no fallback resynthesis after partial speech");
 });
