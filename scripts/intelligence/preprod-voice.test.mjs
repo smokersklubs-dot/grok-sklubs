@@ -86,8 +86,22 @@ test("Docker Compose keeps speech private and opt-in on the preprod project", t 
     assert.equal(r.status, 0, "docker compose config must resolve");
     return JSON.parse(r.stdout);
   };
-  const original = config().services["sklubot-preprod"];
-  assert.equal(original.environment.VOICE_LOCAL, "0");
+  const base = config();
+  const original = base.services["sklubot-preprod"];
+  // Voix serveur de la préproduction (21/12/2026) : Whisper et Piper propres, sur un réseau interne à part.
+  assert.equal(original.environment.VOICE_LOCAL, "1");
+  assert.equal(original.environment.VOICE_STT_URL, "http://whisper:8080");
+  assert.equal(original.environment.VOICE_TTS_URL, "http://piper:5000");
+  assert.equal(base.networks.preprod_speech.internal, true);
+  for (const [name, alias] of [["preprod-whisper", "whisper"], ["preprod-piper", "piper"]]) {
+    const s = base.services[name];
+    assert.deepEqual(Object.keys(s.networks), ["preprod_speech"]);
+    assert.deepEqual(s.networks.preprod_speech.aliases, [alias]);
+    assert.equal(s.read_only, true);
+    assert.deepEqual(s.cap_drop, ["ALL"]);
+    assert.equal(s.ports?.length ?? 0, 0);
+  }
+  assert.notEqual(base.services["preprod-piper"].image, "sklubot-piper", "never overwrite the production Piper image");
   assert.notEqual(original.environment.SKLUBOT_FAST_VOICE_STT, "1");
   assert.notEqual(original.environment.SKLUBOT_FAST_COMPUTER_OBSERVATION, "1");
   assert.notEqual(original.environment.SKLUBOT_LIVE_TEXT, "1");
