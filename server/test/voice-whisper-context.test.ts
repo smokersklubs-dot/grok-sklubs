@@ -20,15 +20,15 @@ test("a pause can suppress a duplicate preview without discarding the end of the
 });
 const ctx = (audio: Buffer) => whisperFields(audio, "fr", true, true, true).audio_ctx;
 test("short French speech retains every sample and at least a second of encoder padding", () => {
-  for (const ms of [250, 1560, 2000, 2001, 3460, 4000]) {
+  for (const ms of [250, 1560, 2000, 2001, 3460, 4000, 6500, 9000]) {
     const audio = wav(ms), copy = Buffer.from(audio);
-    assert.equal(ctx(audio), "256");
+    assert.equal(ctx(audio), "512");
     assert.ok(Number(ctx(audio)) * 20 >= ms + 1000);
     assert.deepEqual(audio, copy);
   }
 });
-test("the private server resets its context for dictation, other languages, unknown formats and long speech", () => {
-  for (const audio of [Buffer.alloc(10), wav(249), wav(4001), wav(30000), wavOf(new Int16Array(32000), 48000)]) {
+test("the private server resets its context for long dictation, other languages, unknown formats and long speech", () => {
+  for (const audio of [Buffer.alloc(10), wav(249), wav(9001), wav(30000), wavOf(new Int16Array(32000), 48000)]) {
     assert.equal(ctx(audio), "0");
   }
   for (const pos of [0,4,8,12,16,20,22,24,28,32,34,36,40]) {
@@ -36,7 +36,9 @@ test("the private server resets its context for dictation, other languages, unkn
     audio[pos] ^= 1;
     assert.equal(ctx(audio), "0");
   }
-  assert.equal(whisperFields(wav(1600), "fr", true, false, true).audio_ctx, "0");
+  // A short dictation piece (mode dictée cuts at pauses) is as fast as a call segment; a long clip is not.
+  assert.equal(whisperFields(wav(1600), "fr", true, false, true).audio_ctx, "512");
+  assert.equal(whisperFields(wav(30000), "fr", true, false, true).audio_ctx, "0");
   for (const lang of ["en", "auto", ""]) assert.equal(whisperFields(wav(1600), lang, true, true, true).audio_ctx, "0");
 });
 test("custom endpoints are untouched and private calls always reset transcription history", () => {

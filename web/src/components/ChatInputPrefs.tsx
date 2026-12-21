@@ -1,5 +1,6 @@
 import { useT } from "../i18n";
 import { ENTER_MODES, useEnterMode } from "../lib/enterkey";
+import { DICTATION_SILENCES, useDictationPrefs } from "../lib/dictationPrefs";
 
 /** Settings → Raccourcis: what Enter does in the message box (lib/enterkey.ts), on this device. */
 export function EnterKeySetting() {
@@ -17,6 +18,30 @@ export function EnterKeySetting() {
         ))}
       </div>
       <p className="muted small">{t("enter.device")}</p>
+    </section>
+  );
+}
+
+/** Settings → Raccourcis: mode dictée (lib/dictationPrefs.ts) — send by itself at the end, and the silence that ends it. */
+export function DictationSetting() {
+  const t = useT();
+  const { autoSend, silenceMs, set } = useDictationPrefs();
+  return (
+    <section className="settings-block dictation-prefs" aria-labelledby="dictation-title">
+      <h3 id="dictation-title" className="pane-heading">{t("dictation.title")}</h3>
+      <label className="check-row">
+        <input type="checkbox" checked={autoSend} onChange={(e) => set({ autoSend: e.target.checked })} />
+        <span>{t("dictation.autoSend")}</span>
+      </label>
+      <p className="muted small">{t("dictation.autoSend.hint")}</p>
+      <div className="choice-list" role="radiogroup" aria-label={t("dictation.silence")}>
+        {DICTATION_SILENCES.map((ms) => (
+          <button key={ms} type="button" role="radio" aria-checked={silenceMs === ms} className={`choice ${silenceMs === ms ? "is-selected" : ""}`} onClick={() => set({ silenceMs: ms })}>
+            <span className="choice-title">{ms ? t("dictation.silence.after", { s: (ms / 1000).toLocaleString() }) : t("dictation.silence.button")}</span>
+          </button>
+        ))}
+      </div>
+      <p className="muted small">{t("dictation.privacy")}</p>
     </section>
   );
 }
