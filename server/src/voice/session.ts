@@ -202,8 +202,8 @@ export class VoiceSession {
 
   onAudio(pcm: Int16Array) {
     if (this.closed || this.muted) return;
-    // While the bot talks, the user must speak longer to cut it off (its own echo, a cough).
-    this.vad.setStartMs(this.speaking ? this.d.bargeIn.minSpeechMs : 100);
+    // While the bot talks or works on the answer, the user must speak longer to cut it off (its own echo, a cough, a click).
+    this.vad.setStartMs(this.speaking || (this.awaitingReply && this.d.botBusy()) ? this.d.bargeIn.minSpeechMs : 100);
     for (const e of this.vad.push(pcm)) {
       if (e.type === "start") {
         this.utterance++;
