@@ -128,4 +128,12 @@ test("settings and automations survive one failing request or block", {
     } finally { await page.close(); }
   });
 
+  await context.test("the spend checkpoint says when its value could not be read", async () => {
+    const page = await newPage((path) => path === "/spend" ? { status: 503, json: { error: "Réglage de dépense indisponible." } } : null);
+    try {
+      await page.goto(`${origin}__test_resilience?view=spend`);
+      await page.getByRole("alert").filter({ hasText: "Réglage de dépense indisponible." }).waitFor();
+    } finally { await page.close(); }
+  });
+
 });
