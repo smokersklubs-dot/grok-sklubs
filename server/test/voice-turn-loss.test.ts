@@ -186,3 +186,15 @@ test("the acknowledgement of a whole-file voice is synthesized once per call, th
   const streamed = Object.assign(async () => Buffer.alloc(44), { stream: async function* () { yield Buffer.alloc(44); } });
   assert.equal(rememberAcks(streamed, phrases), streamed, "streaming voices are unchanged");
 });
+
+test("classic member: a failed earlier segment does not block every later sentence of the call", async () => {
+  const x = call({ owner: false });
+  try {
+    x.speak(); x.talk(); x.fail[0](new Error("timeout")); x.pause(); await settle();
+    x.finish[1]("Projet suivant"); await settle();
+    assert.deepEqual(x.calls, ["Projet suivant"]);
+    x.speak(); x.finish[2]("Et après ?"); await settle();
+    assert.deepEqual(x.calls, ["Projet suivant", "Et après ?"]);
+    assert.equal(x.session.speechPending, false);
+  } finally { x.session.close(); }
+});
