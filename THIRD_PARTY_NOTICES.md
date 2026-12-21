@@ -607,7 +607,23 @@ Project Authors (https://github.com/ateliertriay/bricolage). Licensed under the 
 full licence is next to the files (`web/public/fonts/OFL-Bricolage-Grotesque.txt`). Served from this server only
 (`font-src 'self'`), declared in `web/src/styles/fonts.css`: titles of the app and of the public pages.
 
-## Inter — SIL Open Font License 1.1 (interface font)
+## Geist — SIL Open Font License 1.1 (interface font)
+
+`web/public/fonts/geist-latin-wght-normal.woff2` and `geist-latin-ext-wght-normal.woff2`: the variable font (weight
+axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/geist` 5.3.1,
+files `*-wght-normal.woff2`). Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Licensed
+under the SIL Open Font License, Version 1.1; the full licence is next to the files (`web/public/fonts/OFL-Geist.txt`).
+Served from this server only (`font-src 'self'`), declared in `web/src/styles/fonts.css`: text and titles of the app.
+
+## Geist Mono — SIL Open Font License 1.1 (code font)
+
+`web/public/fonts/geist-mono-latin-wght-normal.woff2` and `geist-mono-latin-ext-wght-normal.woff2`: the variable font
+(weight axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/geist-mono`
+5.3.1). Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Licensed under the SIL Open Font
+License, Version 1.1; the full licence is next to the files (`web/public/fonts/OFL-Geist-Mono.txt`). Served from this
+server only (`font-src 'self'`), declared in `web/src/styles/fonts.css`.
+
+## Inter — SIL Open Font License 1.1 (fallback interface font)
 
 `web/public/fonts/inter-latin-wght-normal.woff2` and `inter-latin-ext-wght-normal.woff2`: the variable font (weight
 axis), Latin and Latin Extended subsets, unmodified, as packaged by Fontsource (`@fontsource-variable/inter`, files

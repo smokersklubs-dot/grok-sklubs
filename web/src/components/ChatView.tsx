@@ -70,7 +70,7 @@ export function ChatView() {
 
   return (
     <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
-      {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />}
+      {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active viewer={wallpaper.identity.viewer} quiet={(thread?.rows?.length ?? 0) > 0} />}
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">

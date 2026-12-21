@@ -1,0 +1,784 @@
+/* Direction « B · Atelier clair » (lot 1), validated by the owner: a plain warm page, a quiet pearl sidebar, white
+   cards with a hairline and a soft shadow, the conversation as one 720 px reading column, the composer as a white
+   pill. Loaded last by main.tsx (after premium.css, before rtl.css); selectors start with :root so a component
+   stylesheet loaded later (lazy chunks) does not undo them, as in signature.css. Colours only from tokens.css (both
+   themes follow the tokens); sizes below 44 px apply to a fine pointer only (touch targets stay 44 px). */
+
+:root {
+  /* The direction's card: white, a 1 px hairline, a soft warm shadow. In dark, the same shapes on charbon. */
+  --at-line: color-mix(in srgb, var(--text) 8%, transparent);
+  --at-line-soft: color-mix(in srgb, var(--text) 6%, transparent);
+  --at-shadow-rest: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+  --at-shadow-float: 0 2px 6px color-mix(in srgb, var(--text) 5%, transparent), 0 12px 32px color-mix(in srgb, var(--text) 7%, transparent);
+  --at-shadow-card: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+  --at-soft: color-mix(in srgb, var(--text) 5%, transparent);
+  --at-bubble: color-mix(in srgb, var(--surface-3) 55%, var(--surface-2));
+  /* The X-Field pages' own variables (styles/xfield.css), brought to the direction: no lavender rim, no glass. */
+  --xf-card-rim: var(--at-line);
+  --xf-card-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest);
+  --xf-card-shadow-hover: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent), var(--at-shadow-card);
+  --xf-glass: var(--surface);
+  --xf-r-card: 18px;
+  --xf-r-row: 12px;
+  --xfield-art: none;
+}
+:root[data-theme="dark"] {
+  --at-line: var(--border);
+  --at-line-soft: color-mix(in srgb, var(--border) 80%, transparent);
+  --at-shadow-rest: 0 1px 2px color-mix(in srgb, var(--canvas) 50%, transparent);
+  --at-shadow-float: 0 2px 6px color-mix(in srgb, var(--canvas) 40%, transparent), 0 12px 32px color-mix(in srgb, var(--canvas) 55%, transparent);
+  --at-shadow-card: 0 1px 2px color-mix(in srgb, var(--canvas) 40%, transparent), 0 8px 24px color-mix(in srgb, var(--canvas) 45%, transparent);
+  --at-soft: color-mix(in srgb, var(--text) 6%, transparent);
+  --at-bubble: var(--surface-2);
+  --xf-card-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest);
+  --xf-card-shadow-hover: 0 0 0 1px var(--border-strong), var(--at-shadow-card);
+  --xfield-art: none;
+}
+
+/* ---------- The page ---------- */
+/* A plain warm ground with the mockup's faint blue light at the top. */
+:root .shell { background: radial-gradient(900px 520px at 70% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 70%), var(--bg); }
+/* The main column sits on the page (no framed card around it). */
+@media (min-width: 721px) {
+  :root .shell .main { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+}
+
+/* ---------- Sidebar ---------- */
+@media (min-width: 721px) {
+  :root .shell > .sidebar { background: var(--surface-2); border-inline-end: 1px solid var(--at-line-soft); padding-block: 14px; padding-inline: 12px; }
+  :root .shell > .sidebar:not(.is-collapsed) { width: 284px; }
+  :root .shell > .sidebar.is-collapsed { padding-inline: 8px; }
+  :root[data-theme="dark"] .shell > .sidebar { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); }
+}
+:root .sidebar-brand { font-family: var(--font); font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
+:root .nav-row { border-radius: 9px; font-size: 14px; font-weight: 450; color: var(--text-2); gap: 11px; }
+:root .nav-row.is-active { background: var(--ink); color: var(--ink-fg); font-weight: 550; }
+:root .nav-row.is-active .nav-row-icon { color: var(--ink-accent); }
+@media (min-width: 721px) and (pointer: fine) {
+  :root .sidebar:not(.is-collapsed) .nav-row { height: 36px; }
+}
+:root[data-theme="dark"] .nav-row.is-active { background: var(--surface-3); color: var(--text); }
+:root[data-theme="dark"] .nav-row.is-active .nav-row-icon { color: var(--brand); }
+:root .sidebar-heading { padding: 18px 10px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .fin-dest-secondary { border-block-start-color: var(--at-line-soft); }
+/* The master bot's card and the selected teammate: a white card with a hairline, no halo. */
+:root .primary-tile.is-active, :root .bot-row.is-active { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .primary-tile.is-active::before { content: none; }
+:root .sidebar-foot { border-block-start: 1px solid var(--at-line-soft); padding-block-start: 10px; }
+/* Unread counts in the mockup's soft blue. */
+:root .nav-row .count-badge:not(.is-attention) { background: var(--brand-soft); color: var(--brand); }
+:root .nav-row.is-active .count-badge { box-shadow: none; }
+
+/* ---------- Headers: no X-Field picture ---------- */
+:root .main > .tasks-head, :root .main > .chat-head, :root .wb-modal > .modal-head, :root .ic-modal > .modal-head,
+:root .xfield-video-modal > .modal-head, :root .artifact-dock > .dock-head, :root .app-settings-main,
+:root .unified-studio .us-head, :root .final-home-header, :root .final-home-scroll { background-image: none; }
+:root .main.wf-studio > .wf-xfield { background-image: none; }
+:root .premium-xfield.is-page { display: none; }
+/* The glass plates were there to stay readable over the picture: plain controls now. */
+@media (min-width: 721px) {
+  :root .main > .chat-head .chat-head-right { gap: 2px; padding: 3px; border-radius: 12px; background: var(--at-soft); box-shadow: 0 0 0 1px var(--at-line-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+:root .xf-head-actions > .icon-btn { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; }
+:root[data-theme="dark"] .xf-head-text > p { text-shadow: none; }
+
+/* ---------- Page titles, cards, tiles ---------- */
+:root .xf-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .xf-lead { font-size: 16px; line-height: 24px; color: var(--text-2); }
+:root .xf-badge { height: 26px; padding: 0 10px; font-size: 13px; font-weight: 550; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .xf-date { padding-inline: 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 14px; font-weight: 500; color: var(--text-2); }
+:root .xf-head-actions .btn:not(.btn-primary):not(.btn-accent) { background: var(--surface); box-shadow: none; border-color: var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .xf-head-actions .btn { border-radius: 12px; font-size: 14px; font-weight: 550; }
+@media (max-width: 720px) {
+  :root .xf-head h1 { font-size: 28px; line-height: 34px; }
+  :root .xf-lead { font-size: 15px; line-height: 22px; }
+}
+
+/* Cards: radius 18, hairline, soft shadow; the glows become a quiet tinted rim. */
+:root .xf-card { border-radius: var(--xf-r-card); box-shadow: var(--xf-card-shadow); }
+:root .xf-card.is-glow-violet, :root .xf-card.is-glow-rose, :root .xf-card.is-glow-sun { box-shadow: var(--xf-card-shadow); }
+:root .xf-section { padding: 20px 20px 18px; gap: 12px; }
+:root .xf-section-head h2 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; gap: 10px; }
+:root .xf-section-icon { color: var(--text-3); }
+:root .xf-section-icon svg { width: 18px; height: 18px; }
+:root .xf-count, :root .xf-section.is-quiet .xf-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+:root .xf-section.is-danger .xf-count, :root .xf-section.is-glow-rose .xf-count { background: var(--danger-soft); color: var(--danger); }
+:root .xf-section.is-glow-violet .xf-count { background: var(--brand-soft); color: var(--brand); }
+:root .xf-more { color: var(--brand); font-size: 14px; font-weight: 500; }
+:root .xf-more:hover { color: var(--accent-hover); }
+:root[data-theme="dark"] .xf-more:hover { color: var(--text); }
+/* Rows inside a card: a hairline list, a soft surface for the row that asks something. */
+:root .xf-row { min-height: 52px; border-radius: var(--xf-r-row); background: var(--surface); box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root button.xf-row:hover, :root a.xf-row:hover { transform: none; background: var(--surface-2); box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-row-icon { inline-size: 36px; block-size: 36px; border-radius: 10px; }
+:root .xf-row-title { font-size: 14.5px; font-weight: 600; }
+:root .xf-row-meta { font-size: 13px; color: var(--text-3); }
+
+/* Tiles of numbers (B-Home): label above, a big number, a word in its state colour; no pastel disc. */
+:root .xf-stats { gap: 14px; }
+:root .xf-stat { min-height: 104px; padding: 18px 18px 16px; gap: 12px; }
+:root .xf-stat .xf-tile { display: none; }
+:root .xf-stat-label { font-size: 13.5px; line-height: 19px; font-weight: 450; color: var(--text-2); }
+:root .xf-stat-n { font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -0.02em; }
+:root .xf-stat-total { font-size: 30px; font-weight: 650; color: var(--text-3); letter-spacing: -0.02em; }
+:root .xf-stat.is-link:hover { transform: none; }
+:root .xf-spark { opacity: 0.7; }
+
+/* Pills: radius 999, the state colours. */
+:root .xf-pill { min-height: 24px; padding: 2px 10px; font-size: 12.5px; font-weight: 550; }
+:root .xf-pill.is-mint { background: var(--ok-soft); color: var(--ok); }
+:root .xf-pill.is-sun { background: var(--warn-soft); color: var(--warn); }
+:root .xf-pill.is-rose, :root .xf-pill.is-danger { background: var(--danger-soft); color: var(--danger); }
+:root .xf-pill.is-violet, :root .xf-pill.is-sky { background: var(--brand-soft); color: var(--brand); }
+:root .xf-pill.is-neutral { background: var(--surface-2); color: var(--text-2); box-shadow: none; }
+:root .xf-tile { box-shadow: none; }
+:root .xf-3d { filter: none; }
+
+/* ---------- Kit: buttons, fields, pills, tabs ---------- */
+:root .btn { border-radius: 12px; border-color: var(--at-line); background: var(--surface); font-weight: 550; }
+:root .btn:hover:not(:disabled) { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 14%, transparent); }
+:root .btn-primary, :root .btn-accent { background: var(--ink); color: var(--ink-fg); border-color: transparent; }
+:root .btn-primary:hover:not(:disabled), :root .btn-accent:hover:not(:disabled), :root .btn-accent:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; box-shadow: none; }
+:root .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+:root .btn-ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+:root .btn-danger, :root .btn.is-armed { border-color: transparent; }
+:root .btn-ghost-danger { border-color: transparent; background: transparent; }
+:root .btn-small { border-radius: 9px; }
+@media (min-width: 721px) and (pointer: fine) {
+  :root .btn:not(.btn-small) { height: 40px; padding: 0 16px; font-size: 14px; }
+}
+:root .input { border-radius: 12px; border-color: var(--at-line); background: var(--surface); }
+:root .input:hover:not(:disabled) { border-color: var(--border-strong); }
+:root .input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+:root .input-small { border-radius: 9px; }
+:root .chip, :root .pill { border-radius: var(--r-pill); }
+/* Segmented tabs (kit): a track in --surface-3, the active segment white and lifted. */
+:root .tabs, :root .segmented, :root .seg-tabs { gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-3); box-shadow: none; }
+:root .tab, :root .segmented button { height: 30px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--text-2); box-shadow: none; }
+:root .tab.is-active, :root .segmented button.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .tab.is-active, :root[data-theme="dark"] .segmented button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+/* Modals: the window radius and shadow. */
+:root .modal { border-radius: 22px; }
+
+/* ---------- Accueil (B-Home) ---------- */
+:root .xf-home-tabs .final-home-tabs { padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-3); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .xf-home-tabs .final-home-tabs button { padding-inline: 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .xf-home-tabs .final-home-tabs button.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root .xf-home-tabs .final-home-tabs button.is-active .icon { color: var(--brand); }
+:root[data-theme="dark"] .xf-home-tabs .final-home-tabs button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .xf-date, :root .xf-head-actions .btn { min-height: 40px; } }
+@media (min-width: 721px) and (pointer: fine) { :root .xf-home-tabs .final-home-tabs button { min-height: 34px; } }
+/* The Accueil column: the mockup's 1080 px content width, centred. */
+@media (min-width: 721px) {
+  :root .xf-page.home-view > :not(.premium-xfield) { max-width: 1104px; margin-inline: auto; }
+  :root .xf-page .dest-body { padding-inline-end: var(--gutter); }
+  :root .xf-page .xf-head { padding-block: 28px 12px; }
+}
+:root .xf-grid-2 { gap: 18px; }
+:root .xf-col { gap: 18px; }
+:root .home-view .xf-rows { gap: 8px; }
+/* The decision that waits: a soft surface row (B-Home « À décider »). */
+:root .home-view [data-xf-section="decisions"] .xf-row { background: var(--surface-2); box-shadow: none; }
+:root .home-view [data-xf-section="decisions"] .xf-row-icon { background: var(--surface); }
+:root .home-row { border-radius: 12px; }
+/* Quick actions: the kit's secondary button, the first one the soft blue of an accent. */
+:root .xf-quick-grid { gap: 10px; }
+:root .xf-quick-btn { min-height: 52px; padding: 10px 14px; border-radius: 12px; font-size: 14.5px; font-weight: 550; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-quick-btn.is-primary { background: var(--brand-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent); }
+:root .xf-quick-btn.is-primary > .icon:first-child { color: var(--brand); }
+:root .xf-quick-btn:hover:not(:disabled) { transform: none; background: var(--surface-2); }
+:root .xf-quick-btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 16%, var(--surface)); }
+:root .xf-quick-go { color: var(--text-3); }
+:root .xf-activity li + li { border-block-start-color: var(--at-line-soft); }
+:root .xf-activity-title { font-size: 14.5px; }
+:root .xf-activity-when { color: var(--text-3); font-size: 13px; }
+
+/* ---------- Conversation (B-Chat, C-Rich) ---------- */
+:root .main.chat .chat-head { height: 60px; border-bottom-color: var(--at-line-soft); background: transparent; }
+:root .chat-head .bot-pill { font-size: 15px; font-weight: 600; }
+:root .work-context { border-bottom-color: var(--at-line-soft); }
+/* One reading column of 720 px. */
+:root .transcript-inner { max-width: 768px; padding: 28px 24px 24px; gap: 6px; }
+:root .group { margin-top: 18px; }
+:root .msg { max-width: 100%; }
+/* My messages: a soft bubble, square bottom corner on my side. */
+:root .is-mine .msg { max-width: min(76%, 560px); }
+:root .is-mine .bubble, :root .is-mine .is-first .bubble, :root .is-mine .is-mid .bubble, :root .is-mine .is-last .bubble { padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--at-bubble); color: var(--text); font-size: 15px; line-height: 1.55; }
+:root[dir="rtl"] .is-mine .bubble { border-radius: 20px 20px 20px 6px; }
+/* The bot's reply: text on the page, no bubble, no side rule. */
+:root .is-theirs .bubble, :root .is-theirs .is-first .bubble, :root .is-theirs .is-mid .bubble, :root .is-theirs .is-last .bubble { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 16px; line-height: 1.65; color: var(--text); }
+:root .is-theirs .msg { max-width: 100%; }
+/* « A travaillé 1 min · 3 étapes »: a pill. */
+:root .steps { margin-top: 18px; }
+:root .steps-toggle { height: 30px; padding-block: 0; padding-inline: 10px 12px; border-radius: var(--r-pill); border: 1px solid var(--at-line); background: var(--at-soft); color: var(--text-3); font-size: 13px; font-weight: 450; }
+:root .steps-toggle:hover { background: var(--hover); color: var(--text); }
+@media (any-pointer: coarse) { :root .steps-toggle { min-height: 44px; height: auto; } }
+/* Result cards in a reply (page preview, cards): radius 16, hairline, floating shadow. */
+:root .page-preview, :root .msg .card { border-radius: 16px; border: 1px solid var(--at-line); background: var(--surface); box-shadow: var(--at-shadow-card); overflow: hidden; }
+:root .page-preview-head { border-bottom: 1px solid var(--at-line-soft); }
+:root .page-preview-title { font-weight: 600; }
+:root .page-preview-actions { border-top-color: var(--at-line-soft); }
+/* The actions under a message: quiet icons. */
+:root .msg-actions > .msg-action { color: var(--text-3); border-radius: 8px; }
+:root .msg-actions > .msg-action:hover { color: var(--text); background: var(--hover); }
+:root .msg-time { color: var(--text-3); }
+/* Notices and progress lines: quiet. */
+:root .event.is-progress .event-line { color: var(--text-2); font-size: 14px; }
+:root .notice span { border-radius: var(--r-pill); }
+
+/* The composer: a white pill, a hairline, a floating shadow; the send button a round ink disc. */
+:root .composer-wrap { max-width: 816px; padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right)); padding-block-end: max(22px, env(safe-area-inset-bottom)); }
+:root .composer { padding: 8px 8px 8px 10px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); border-radius: 26px; background: var(--surface); box-shadow: var(--at-shadow-float); }
+:root .composer:focus-within { border-color: color-mix(in srgb, var(--focus) 45%, var(--at-line)); box-shadow: var(--at-shadow-float), 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+:root .composer-input { font-size: 16px; line-height: 1.5; }
+:root .composer-action { background: var(--ink); color: var(--ink-fg); }
+:root .composer-action:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 86%, var(--surface)); }
+:root .composer-action.is-end { background: var(--danger); color: var(--on-strong); }
+:root .composer .icon-btn { color: var(--text-2); }
+:root .composer .composer-plus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+/* Model / reasoning: pills. */
+:root .main .composer-meta .chip-button, :root .composer-meta .chip-button { padding-inline: 12px; border: 0; border-radius: var(--r-pill); background: var(--at-soft); color: var(--text-2); font-size: 13px; font-weight: 500; }
+:root .main .composer-meta .composer-model.is-chosen, :root .main .composer-meta .composer-reason.is-chosen { background: var(--brand-soft); color: var(--brand); }
+@media (pointer: fine) { :root .composer-meta .chip-button { min-height: 32px; } }
+:root .main .composer-meta .composer-memory-chip, :root .composer-meta .composer-memory-chip { background: transparent; color: var(--text-3); }
+
+/* ---------- Phone (B-Phone, B-HomePhone) ---------- */
+@media (max-width: 720px) {
+  :root .shell .main { background: transparent; }
+  :root .main.chat .chat-head { height: 56px; border-bottom-color: transparent; }
+  :root .transcript-inner { padding: 12px 18px 18px; }
+  :root .is-mine .msg { max-width: 86%; }
+  :root .composer-wrap { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); padding-block-end: max(14px, env(safe-area-inset-bottom)); }
+  :root .composer { border-radius: 22px; }
+  :root .xf-stat { min-height: 0; padding: 16px; }
+  :root .xf-stat-n, :root .xf-stat-total { font-size: 26px; line-height: 32px; }
+  :root .xf-section { padding: 16px; }
+}
+
+/* ======================================================================================================== */
+/* Lot 2 — the owner's pages (B-Missions, B-Agents, B-Apps, B-Knowledge, B-Creations, B-Settings) and their     */
+/* pages of detail (P-Mission, P-App, P-Creation, M-Agent, R-Bot-*). Same rules: tokens only, logical sides,     */
+/* below 44 px on a fine pointer only; the companions' colours stay for the companions and the charts.           */
+/* ======================================================================================================== */
+
+/* ---------- Shared: filters, progress, charts, page heads ---------- */
+/* The filter tabs (Missions, Créations) as the kit's segmented control: a --surface-3 track, the active one lifted. */
+:root .xf-filter-pills { gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-3); box-shadow: none; }
+:root .xf-filter-pills > button { padding-inline: 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .xf-filter-pills > button:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); }
+:root .xf-filter-pills > button.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root .xf-filter-pills > button.is-active .work-group-n { color: var(--brand); }
+:root[data-theme="dark"] .xf-filter-pills > button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+:root .xf-filter-pills .work-group-n { font-size: 13px; font-weight: 600; color: var(--text-3); }
+/* The small kind (Applications) filters: separate pills, the chosen one in ink (B-Creations). */
+:root .xf-filter-pills.is-small { padding: 0; gap: 8px; background: transparent; }
+:root .xf-filter-pills.is-small > button { border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-filter-pills.is-small > button.is-active { background: var(--ink); color: var(--ink-fg); box-shadow: none; }
+:root .xf-filter-pills.is-small > button.is-active .work-group-n { color: inherit; }
+@media (pointer: fine) {
+  :root .xf-filter-pills > button { min-height: 34px; }
+  :root .xf-filter-pills.is-small > button { min-height: 34px; }
+}
+/* Soft buttons and fields of the lists: the kit's secondary button, the kit's field. */
+:root .xf-btn-soft, :root .xf-icon-soft { border-radius: 12px; background: var(--surface); box-shadow: none; border: 1px solid var(--at-line); }
+:root .xf-page .work-search .input, :root .xf-page .work-filter .input { border-radius: 12px; border: 1px solid var(--at-line); box-shadow: none; background: var(--surface); }
+:root .xf-page .work-filter-label { font-size: 13px; font-weight: 500; color: var(--text-2); }
+@media (pointer: fine) { :root .xf-page .work-search .input, :root .xf-page .work-filter .input { min-height: 40px; } }
+/* Progress: a 6 px track in --surface-3, the fill in the accent blue (P-Mission). */
+:root .work-progress-track { height: 6px; background: var(--surface-3); }
+:root .work-progress-fill { background: var(--brand); }
+:root .work-progress-n { color: var(--text); font-size: 13px; font-weight: 600; }
+:root .xf-meter { block-size: 8px; background: var(--surface-3); }
+:root .xf-meter-fill:not(.is-sky, .is-neutral, .is-mint, .is-sun, .is-rose) { background: var(--brand); }
+:root .xf-meter-fill.is-sky { background: color-mix(in srgb, var(--brand) 45%, var(--surface)); }
+:root .xf-dot:not(.is-sky, .is-neutral, .is-sun, .is-mint, .is-rose) { background: var(--brand); }
+:root .xf-dot.is-sky { background: color-mix(in srgb, var(--brand) 45%, var(--surface)); }
+:root .xf-donut-part.is-violet { stroke: var(--brand); }
+:root .xf-donut-track { stroke: var(--surface-3); }
+:root .xf-donut-n { font-size: 26px; font-weight: 650; }
+:root .xf-donut-label { font-size: 12.5px; color: var(--text-3); }
+:root .xf-section-sub { color: var(--text-3); }
+:root .xf-link { color: var(--brand); font-weight: 550; }
+/* The pages of detail: their title as a document title (P-Mission 32 px), no plates left from the picture. */
+:root .main:is(.dest-page, .tasks-view) > :is(.dest-head, .tasks-head, .work-page-head) { background-image: none; }
+:root .main:is(.dest-page, .tasks-view, .wf-studio, .sm-studio) :is(.dest-head-text, .today-heading, .cmd-heading, .work-page-title) { background: none; }
+:root .main:is(.dest-page, .tasks-view) :is(.dest-head-actions, .work-page-actions) { background-color: transparent; }
+:root .main:is(.mission-page, .creation-page, .app-page, .knowledge-source) :is(.work-page-head, .dest-head) h1,
+:root .agent-hero-text h1 { font-family: var(--font); font-size: 32px; line-height: 38px; font-weight: 650; letter-spacing: -0.03em; }
+:root .work-page-head { padding-block: 26px 12px; }
+:root .work-back, :root .agent-hero .work-back { border-radius: 12px; background: var(--surface); border: 1px solid var(--at-line); color: var(--text-2); }
+/* The cards of a page of detail (home-section): radius 18, a hairline, a soft shadow; the title at 16 px. */
+:root .dest-page .home-section { border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); padding: 20px; gap: 14px; }
+:root .dest-page .home-section-head h2 { font-family: var(--font); font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+:root .dest-page .home-section-head h2 .icon { color: var(--text-3); }
+:root .home-count { font-size: 12.5px; font-weight: 600; }
+:root .work-facts dt { color: var(--text-3); font-size: 13.5px; }
+:root .work-facts dd { font-size: 14.5px; }
+:root .work-activity li { border-bottom-color: var(--at-line-soft); }
+:root .work-activity-dot.is-bot { background: var(--brand); }
+@media (max-width: 720px) {
+  :root .main:is(.mission-page, .creation-page, .app-page, .knowledge-source) :is(.work-page-head, .dest-head) h1,
+  :root .agent-hero-text h1 { font-size: 24px; line-height: 30px; }
+  :root .dest-page .home-section { padding: 16px; border-radius: 16px; }
+}
+
+/* ---------- Missions (B-Missions, P-Mission) ---------- */
+:root .xf-mission-list { gap: 10px; }
+:root .work-card.xf-mcard { gap: 14px; padding: 18px 20px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+@media (hover: hover) { :root .work-card.xf-mcard:hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); } }
+/* The mission that waits for a decision: the mockup's blue rim and halo; a blocked one, a quiet red rim. */
+:root .work-card.xf-mcard.is-decision { box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 38%, transparent), 0 0 0 4px color-mix(in srgb, var(--brand) 7%, transparent), var(--at-shadow-card); }
+:root .work-card.xf-mcard.is-blocked, :root .work-card.xf-mcard.is-failed { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 30%, transparent), var(--at-shadow-rest); }
+:root .xf-mcard-icon { inline-size: 36px; block-size: 36px; border-radius: 10px; background: var(--surface-2); color: var(--text-2); }
+:root .xf-mcard-icon.is-warn { background: var(--warn-soft); color: var(--warn); }
+:root .xf-mcard-icon.is-danger { background: var(--danger-soft); color: var(--danger); }
+:root .xf-mcard-icon.is-ok { background: var(--ok-soft); color: var(--ok); }
+:root .xf-mcard-icon.is-info { background: var(--brand-soft); color: var(--brand); }
+:root .xf-mcard:not(.is-compact) .work-card-title { font-size: 17px; line-height: 23px; font-weight: 600; letter-spacing: -0.01em; }
+:root .xf-mcard:not(.is-compact) .work-card-meta, :root .xf-mcard:not(.is-compact) .work-meta-item { font-size: 13px; color: var(--text-3); gap: 6px 14px; }
+:root .xf-mcard:not(.is-compact) .work-bot { font-size: 13px; font-weight: 550; color: var(--text-2); }
+:root .xf-mcard .work-progress-track { height: 6px; background: var(--surface-3); }
+:root .xf-mcard .work-progress-fill { background: var(--brand); }
+:root .xf-mcard .work-progress-n { font-size: 13px; font-weight: 600; min-width: 44px; }
+:root .xf-mcard:not(.is-compact) .work-card-when, :root .xf-mcard .work-card-note { font-size: 13.5px; color: var(--text-2); }
+:root .xf-mcard-more > .icon-btn { background: transparent; box-shadow: none; color: var(--text-3); }
+:root .xf-mcard-more > .icon-btn:hover, :root .xf-mcard-more > .icon-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+@media (pointer: fine) {
+  :root .xf-mcard-more > .icon-btn { inline-size: 36px; block-size: 36px; }
+  :root .xf-mcard-more { top: 14px; inset-inline-end: 14px; }
+  :root .xf-mcard-wrap > .work-card.xf-mcard { padding-inline-end: 60px; }
+  :root .xf-mission-tools .btn { min-height: 38px; }
+}
+:root .xf-missions-aside .xf-section { padding: 18px; }
+:root .xf-overview-legend { font-size: 13.5px; gap: 8px; }
+:root .xf-ov-n { font-weight: 600; }
+:root .xf-ov-pct { color: var(--text-3); }
+:root .xf-load li { font-size: 13.5px; font-weight: 550; }
+:root .xf-deadlines li + li { border-block-start-color: var(--at-line-soft); }
+:root .xf-deadline.is-next { background: var(--surface-2); }
+:root .xf-deadline-date { border-radius: 10px; background: transparent; box-shadow: none; color: var(--text-3); font-size: 12px; }
+:root .xf-deadline-date b { font-size: 18px; font-weight: 650; }
+:root .xf-deadline-title { font-weight: 550; font-size: 14px; }
+:root .xf-deadline-meta { color: var(--text-3); }
+@media (max-width: 720px) {
+  :root .work-card.xf-mcard { padding: 16px; }
+  :root .xf-mcard:not(.is-compact) .work-card-title { font-size: 16px; line-height: 22px; }
+}
+/* A mission's page: the conversations and runs as quiet rows. */
+:root .mission-page .home-row-icon { border-radius: 9px; }
+
+/* ---------- Agents (B-Agents, M-Agent) ---------- */
+:root .team-grid.xf-agent-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 14px; }
+:root .xf-agent.team-card { gap: 10px; padding: 16px 18px 14px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+@media (hover: hover) { :root .xf-agent.team-card:hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); } }
+:root .xf-agent.team-card.is-primary, :root .xf-agent.team-card.is-waiting, :root .xf-agent.team-card.is-error { box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .xf-agent .team-card-name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+:root .xf-agent .team-card-role { font-size: 13px; color: var(--text-3); }
+:root .xf-star { inline-size: 20px; block-size: 20px; background: var(--warn-soft); color: var(--warn); }
+/* What it does now: a soft surface line (all states), red only for an error. */
+:root .xf-agent-now { min-height: 38px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); color: var(--text-2) !important; }
+:root .xf-agent-now .icon { color: var(--brand) !important; }
+:root .xf-agent-now.is-error { background: var(--danger-soft); }
+:root .xf-agent-now.is-error .icon { color: var(--danger) !important; }
+:root .xf-agent-now.is-idle .icon, :root .xf-agent-now.is-paused .icon { color: var(--text-3) !important; }
+:root .xf-agent .team-card-details summary { color: var(--text-3); font-size: 13px; }
+/* « Discuter » the ink button, « Réglages » the secondary one, both as wide as the card allows. */
+:root .xf-agent .team-card-actions { gap: 8px; }
+:root .xf-agent .team-card-actions > .btn { flex: 1 1 0; justify-content: center; border-radius: 10px; font-size: 13.5px; }
+:root .xf-agent-talk { background: var(--ink); color: var(--ink-fg); border-color: transparent; box-shadow: none; }
+:root .xf-agent-talk:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; }
+:root .xf-agent-more { margin-inline-start: 0; }
+@media (pointer: fine) { :root .xf-agent .team-card-actions .btn { min-height: 38px; } }
+:root .xf-skill-btn { border-radius: 12px; box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-skill-btn:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-rest); }
+:root .xf-skill-btn > .icon { color: var(--text-3); }
+:root .xf-skill-strip b { font-weight: 600; }
+/* An agent's profile: the companion on a soft tile, the section links as quiet pills. */
+:root .agent-hero-figure { border-radius: 28px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .agent-hero-role { color: var(--text-3); font-weight: 500; }
+:root .agent-jump { gap: 2px; }
+:root .agent-jump-link { font-size: 13.5px; font-weight: 550; }
+:root .agent-jump-link:hover { background: var(--surface-2); }
+:root .agent-decision { background: var(--surface-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 35%, transparent); }
+
+/* ---------- Applications (B-Apps, P-App) ---------- */
+:root .xf-app-card.app-card { gap: 12px; padding: 16px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+@media (hover: hover) { :root .xf-app-card.app-card:hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); } }
+:root .xf-app-card.app-card.is-needs_setup { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent), var(--at-shadow-rest); }
+:root .xf-app-card.app-card.is-temporarily_unavailable { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent), var(--at-shadow-rest); }
+:root .xf-app-card .app-card-icon, :root .app-page .app-card-icon { width: 42px; height: 42px; border-radius: 12px; background: var(--surface-2); box-shadow: none; color: var(--text-2); }
+:root .xf-app-title .app-card-name { font-size: 15px; font-weight: 600; }
+:root .app-card-who, :root .app-card-line { color: var(--text-3); }
+:root .xf-app-card > .btn { align-self: stretch; justify-content: center; border-radius: 10px; }
+:root .xf-app-more { box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .xf-cap-list .cap-row { border-radius: 12px; box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .xf-option-list .option-row { border-block-start-color: var(--at-line-soft); }
+:root .xf-opt-dot.is-not_delivered { box-shadow: inset 0 0 0 1.5px var(--brand); color: var(--brand); }
+/* An app's page: lists as hairline rows (accounts, agents), no boxed rows. */
+:root .app-rows { gap: 0; }
+:root .app-rows .app-row { padding: 12px 0; border-radius: 0; background: transparent; box-shadow: none; }
+:root .app-rows .app-row + .app-row, :root .app-rows > li + li > .app-row { border-block-start: 1px solid var(--at-line-soft); }
+:root .app-log-line { border-block-end-color: var(--at-line-soft); }
+:root .app-log-when, :root .app-row-meta { color: var(--text-3); }
+:root .app-scope code { border-radius: 8px; background: var(--surface-2); }
+:root .link-btn:hover { color: var(--brand); }
+
+/* ---------- Connaissances (B-Knowledge) ---------- */
+:root .xf-search { min-height: 56px; padding-block: 6px; padding-inline: 18px 6px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .xf-search:focus-within { box-shadow: 0 0 0 1px color-mix(in srgb, var(--focus) 45%, var(--at-line)), 0 0 0 4px color-mix(in srgb, var(--focus) 14%, transparent), var(--at-shadow-card); }
+:root .xf-search > .icon { color: var(--text-3); }
+/* The agents' memories: white cards with a hairline (no pastel picture). */
+:root .xf-memory-card, :root .xf-memory-card.is-mint { background-color: var(--surface); background-image: none; border-radius: 16px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .xf-memory-title { font-size: 16px; font-weight: 600; }
+:root .xf-memory-card .app-card-line { color: var(--text-2); font-size: 13.5px; }
+:root .xf-k-groups { gap: 14px; }
+:root .xf-k-groups .xf-section { padding: 16px; }
+:root .xf-k-groups .xf-section-head h2 { font-size: 15px; }
+:root .xf-k-card.app-card { border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .xf-k-card .app-card-name { font-size: 14.5px; font-weight: 600; }
+:root .xf-note-tag { border-radius: var(--r-pill); padding-inline: 9px; }
+:root .xf-reader { font-weight: 600; }
+:root .xf-k-later { box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .knowledge-search { border-radius: 14px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .knowledge-search.is-inline { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+
+/* ---------- Créations (B-Creations, P-Creation) ---------- */
+:root .owner-kpi { border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .owner-kpi-icon { border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+:root .owner-kpi-icon.tone-warn { background: var(--warn-soft); color: var(--warn); }
+:root .owner-kpi-icon.tone-ok { background: var(--ok-soft); color: var(--ok); }
+:root .owner-kpi-text strong { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; }
+:root .owner-badge { background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .creations-view .creation-grid:not(.is-compact) { gap: 16px; }
+:root .creations-view .creation-grid:not(.is-compact) .creation-card { border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .creations-view .creation-grid:not(.is-compact) .creation-card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+:root .creations-view .creation-grid:not(.is-compact) .creation-thumb { height: auto; aspect-ratio: 16 / 9; background: var(--surface-2); }
+:root .creations-view .creation-card .work-card-title { font-family: var(--font); font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
+:root .creation-grid.is-compact .creation-card { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .main.creations-view > .dest-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+@media (max-width: 720px) { :root .main.creations-view > .dest-head h1 { font-size: 28px; line-height: 34px; } }
+/* A création's page: the Atelier as one card, its tabs as the kit's segmented control. */
+:root .creation-page .atelier { border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .creation-page .atelier-title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+:root .creation-page .atelier-head .btn, :root .creation-page .owner-atelier-actions .btn { border-radius: 12px; font-weight: 550; }
+:root .creation-page .owner-atelier-actions .btn { background: var(--surface); border-color: var(--at-line); box-shadow: none; }
+:root .creation-page .atelier-tabs { gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-3); max-width: 420px; }
+:root .creation-page .atelier-tab { border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .creation-page .atelier-tab.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .creation-page .atelier-tab.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (pointer: fine) { :root .creation-page .atelier-tab { min-height: 36px; } :root .creation-page .atelier-head .btn, :root .creation-page .owner-atelier-actions .btn { min-height: 38px; } }
+:root .creation-page .owner-browser { border-radius: 14px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .creation-page .owner-browser-bar { border-block-end-color: var(--at-line-soft); background: var(--surface-2); }
+:root .creation-page .owner-browser-bar .is-active { background: var(--brand-soft); color: var(--brand); }
+:root .creation-page .owner-browser-path { color: var(--text-2); font-family: var(--mono); font-size: 13px; }
+/* The inspector beside the preview: soft panels (P-Creation). */
+:root .creation-page .owner-atelier-inspector .home-section { border-radius: 16px; background: var(--surface-2); box-shadow: none; }
+:root .creation-page .owner-atelier-inspector .home-section-head h2 { font-size: 15px; }
+:root .creation-page .owner-atelier-inspector .btn { border-radius: 10px; background: var(--surface); }
+:root .creation-page .owner-atelier-inspector .btn > .icon { color: var(--text-3); }
+@media (pointer: fine) { :root .creation-page .owner-atelier-inspector .btn { min-height: 40px; } }
+
+/* ---------- Réglages (B-Settings) and an agent's settings (R-Bot-*) ---------- */
+:root .toggle.is-on { background: var(--brand); }
+:root .app-settings-title h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .app-settings-head .settings-filter { border-radius: 12px; border: 1px solid var(--at-line); background: var(--surface); box-shadow: none; }
+:root .settings-nav-group h2 { margin-inline: 10px; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 500; color: var(--text-3); }
+:root .settings-nav-item { border-radius: 9px; font-size: 14px; font-weight: 450; color: var(--text-2); }
+:root .settings-nav-item:hover { background: var(--hover); color: var(--text); }
+:root .settings-nav-item.is-active, :root .app-settings .settings-nav-item.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent), 0 0 0 1px var(--at-line-soft); }
+:root[data-theme="dark"] .settings-nav-item.is-active, :root[data-theme="dark"] .app-settings .settings-nav-item.is-active { background: var(--surface-3); box-shadow: none; }
+:root .settings-nav-item .nav-count { color: var(--text-3); }
+@media (min-width: 721px) {
+  /* The sections list sits on the page (no card); the open section is the one white card. */
+  :root .app-settings { background-image: none; }
+  :root .app-settings .app-settings-nav { background: transparent; box-shadow: none; padding-inline: 0; }
+  :root .app-settings .app-settings-main { border-radius: 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+  :root .app-settings .app-settings-content { padding: 26px 28px 48px; }
+}
+@media (min-width: 721px) and (pointer: fine) { :root .app-settings .settings-nav-item { height: 34px; } :root .app-settings-head .settings-filter { min-height: 40px; } }
+:root .app-settings .app-settings-content > h2:first-of-type { font-family: var(--font); font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -0.02em; }
+/* Section headings: sentence case at 15 px (no capitals), a hairline above. */
+:root .pane-heading { margin-top: 8px; padding-top: 20px; border-top-color: var(--at-line-soft); text-transform: none; letter-spacing: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+:root .pane-heading.is-danger { color: var(--danger); }
+:root :is(.app-settings, .bot-settings, .agent-profile) .field-label { font-size: 13.5px; font-weight: 600; color: var(--text); }
+:root :is(.app-settings, .bot-settings, .agent-profile) .field-hint { color: var(--text-3); }
+/* Choices (theme, language, autonomy…): a hairline tile, the chosen one ringed in the accent blue. */
+:root :is(.app-settings, .bot-settings) .choice { border-radius: 12px; border-color: var(--at-line); background: var(--surface); }
+:root :is(.app-settings, .bot-settings) .choice:hover { background: var(--surface-2); }
+:root :is(.app-settings, .bot-settings) .choice.is-selected { border-color: transparent; box-shadow: 0 0 0 2px var(--brand); }
+:root .theme-tile { border-radius: 14px; border-color: var(--at-line); background: var(--surface); }
+:root .theme-tile.is-selected { border-color: transparent; box-shadow: 0 0 0 2px var(--brand); }
+:root .theme-art { border-radius: 9px; border-color: var(--at-line); }
+:root :is(.app-settings, .bot-settings) .status-row, :root .account-card { border-color: var(--at-line); border-radius: 12px; }
+/* An agent's settings window: the sections on a soft column, the chosen one a white card. */
+:root .bot-settings .settings-nav { background: var(--surface-2); border-inline-end-color: var(--at-line-soft); padding: 12px 10px; }
+:root .bot-settings .settings-pane h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+:root .bot-settings .modal-head { border-bottom-color: var(--at-line-soft); }
+@media (min-width: 721px) { :root .bot-settings .settings-layout { grid-template-columns: 220px minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  :root .app-settings-title h1 { font-size: 22px; line-height: 27px; }
+  :root .bot-settings .settings-nav { background: var(--bg); }
+}
+
+/* ======================================================================================================== */
+/* Lot 3 — the pilotage pages (P-Today, P-Inbox, P-Command, P-Surveillance, P-Announcements, P-Board, G-Board*), */
+/* the studios' chrome (S-Hub, S-Social, S-Design, S-Developer, S-Workflow; the video studio stays dark), the    */
+/* windows (F-Share, F-Confirm, F-Search, F-CreateBot, F-Catalog…), the banners (BN-*) and the phone sheets       */
+/* (M-More, C-PhoneSheet). Same rules as lots 1 and 2; nothing is added, moved or hidden that does anything.     */
+/* ======================================================================================================== */
+
+/* ---------- Accueil's tab row on every pilotage page (P-Today, P-Inbox…): the kit's segmented control ---------- */
+:root .inbox-home-tabs .final-home-tabs { padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-3); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .inbox-home-tabs .final-home-tabs button { padding-inline: 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .inbox-home-tabs .final-home-tabs button:hover:not(.is-active) { background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); }
+:root .inbox-home-tabs .final-home-tabs button.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root .inbox-home-tabs .final-home-tabs button.is-active .icon { color: var(--brand); }
+:root[data-theme="dark"] .inbox-home-tabs .final-home-tabs button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .inbox-home-tabs .final-home-tabs button { min-height: 34px; } }
+@media (min-width: 721px) { :root .inbox-home-tabs { padding-block-start: 22px; } }
+
+/* ---------- The pilotage pages' head: the title on the page (no white band, no picture), 36 px like B-Home ---------- */
+:root .main:is(.today-view, .command-view) > .tasks-head { background: transparent; background-image: none; border-block-end: 0; }
+@media (min-width: 721px) {
+  :root .main:is(.today-view, .command-view) > .tasks-head { padding-block: 18px 8px; padding-inline: var(--gutter); }
+  :root .main:is(.today-view, .command-view) > .tasks-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+  :root .main:is(.today-view, .command-view) > .tasks-body { padding-block-start: 10px; }
+}
+:root .main:is(.today-view, .command-view) :is(.today-heading, .cmd-heading) { background: none; }
+:root .today-date { margin-block-start: 4px; font-size: 15px; line-height: 22px; color: var(--text-2); }
+@media (max-width: 720px) { :root .today-date { font-size: 13.5px; line-height: 19px; } }
+/* « Hier · Aujourd'hui » and the refresh button: the kit's segmented control and a hairline icon button. */
+:root .today-head > .icon-btn { border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+
+/* ---------- Aujourd'hui, Surveillance, Annonces (P-Today, P-Surveillance) ---------- */
+:root .today-body > * { max-width: 1080px; }
+:root .main.tasks-view .today-block { padding: 20px 20px 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .today-block-head { margin-block-end: 12px; color: var(--text-3); }
+:root .today-block-head h2 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+:root .today-block-hint { color: var(--text-3); }
+:root .today-grid { gap: 18px; }
+:root .today-stats { gap: 14px; }
+:root .today-stat { padding: 18px 18px 16px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .today-stat-value { font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -0.02em; }
+:root .today-stat-label { font-size: 13.5px; color: var(--text-2); }
+/* Rows: a hairline list; the row that asks something keeps its state tile. */
+:root .today-row { border-color: var(--at-line-soft); border-radius: 12px; background: var(--surface); }
+:root .today-row:hover:not(:disabled) { border-color: var(--at-line); background: var(--surface-2); }
+:root .today-row-icon { inline-size: 34px; block-size: 34px; border-radius: 10px; }
+:root .today-row-title { font-size: 14.5px; }
+:root .today-row-meta, :root .today-row-detail { color: var(--text-3); }
+:root .today-kind { color: var(--text-2); }
+:root .today-group + .today-group { border-block-start-color: var(--at-line-soft); }
+:root .today-groups { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+:root .today-empty { border-radius: 14px; background: var(--surface-2); }
+:root .today-saved-total { font-size: 32px; line-height: 38px; font-weight: 650; }
+:root .today-formula tr + tr th, :root .today-formula tr + tr td { border-block-start-color: var(--at-line-soft); }
+/* The cost bars (P-Today): a --surface-3 track, the accent blue fill (a measure, not a companion). */
+:root .today-bar { block-size: 8px; background: var(--surface-3); }
+:root .today-bar > span { background: var(--brand); }
+:root .today-minutes-table :is(th, td) { border-block-end-color: var(--at-line-soft); }
+/* Subscriptions at their limit: the soft yellow band of the mockup, no hard rim. */
+:root .sublimit-list { border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent); }
+@media (max-width: 720px) {
+  :root .main.tasks-view .today-block { padding: 16px; border-radius: 16px; }
+  :root .today-stat { padding: 14px; border-radius: 16px; }
+  :root .today-stat-value { font-size: 24px; line-height: 30px; }
+}
+
+/* Announcement cards (P-Today, P-Announcements): a white card, the kind told by its chip and a quiet tinted rim. */
+:root .ann-card { padding: 16px 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .ann-card.is-important { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 32%, transparent), var(--at-shadow-rest); }
+:root .ann-card.is-maintenance { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent), var(--at-shadow-rest); }
+:root .ann-card-icon { inline-size: 34px; block-size: 34px; border-radius: 10px; }
+:root .ann-card-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+:root .ann-card-body { font-size: 14px; }
+:root .ann-card-hint { color: var(--text-3); }
+:root .ann-more { color: var(--brand); }
+:root .ann-card.is-compact { padding: 12px 14px; border-radius: 14px; }
+/* The maintenance band at the top of the window (BN-SiteBanner): the soft yellow band, a hairline under it. */
+:root .ann-site { border-block-end-color: color-mix(in srgb, var(--warn) 18%, transparent); }
+:root .ann-pop { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-float); }
+
+/* ---------- Décisions / « À valider » (P-Inbox) ---------- */
+:root .main:is(.inbox-view, .agenda-view, .wf-studio) > .dest-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+@media (max-width: 720px) { :root .main:is(.inbox-view, .agenda-view, .wf-studio) > .dest-head h1 { font-size: 28px; line-height: 34px; } }
+:root .inbox-item.is-pixel { padding: 18px 20px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .inbox-item.is-pixel .inbox-item-title { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+:root .inbox-item.is-pixel .inbox-item-head { color: var(--text-3); font-size: 13px; }
+:root .inbox-who .inbox-bot { font-size: 13px; font-weight: 600; }
+:root .inbox-chip { border-color: var(--at-line); border-radius: 10px; }
+:root .inbox-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 14%, transparent); }
+:root .inbox-side .btn { border-radius: 10px; }
+:root .inbox-keys-list kbd { border-radius: 8px; border-color: var(--at-line); background: var(--surface-2); font-family: var(--mono); font-weight: 500; }
+:root .inbox-keys-list > div + div { padding-block-start: 8px; border-block-start: 1px solid var(--at-line-soft); }
+
+/* ---------- Centre de commandement (P-Command) ---------- */
+:root .cmd-kpis { gap: 14px; }
+:root .cmd-kpi { padding: 16px 18px; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-kpi-icon { border-radius: 12px; }
+:root .cmd-tabs { padding: 3px; border: 0; border-radius: 12px; background: var(--surface-3); }
+:root .cmd-tab { border-radius: 9px; color: var(--text-2); }
+:root .cmd-tab.is-on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .cmd-tab.is-on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+:root .cmd-card { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-card:hover { border-color: transparent; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+:root .cmd-card.is-waiting { box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 45%, transparent), 0 0 0 4px var(--warn-soft), var(--at-shadow-rest); }
+:root .cmd-card.is-error { box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent), 0 0 0 4px var(--danger-soft), var(--at-shadow-rest); }
+:root .cmd-now { border-radius: 12px; }
+:root .cmd-canvas.is-wide { border: 0; border-radius: 22px; box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root .cmd-collab { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cmd-state-btn { border-color: var(--at-line); }
+
+/* ---------- Tableau de travail (P-Board, G-Board*) ---------- */
+:root .wb-modal > .modal-head h2 { font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -0.02em; }
+/* Its tabs: the kit's segmented control instead of a ruled row. */
+:root .wb-tabs { align-self: flex-start; gap: 2px; padding: 3px; border-block-end: 0; border-radius: 12px; background: var(--surface-3); }
+:root .wb-tab { border: 0; border-radius: 9px; font-weight: 500; }
+:root .wb-tab:hover { background: color-mix(in srgb, var(--surface) 55%, transparent); }
+:root .wb-tab.is-on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .wb-tab.is-on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (pointer: fine) { :root .wb-tab { min-height: 34px; } }
+/* Columns on the soft surface, cards white with a hairline; a card's state keeps its coloured edge. */
+:root .wb-col { padding: 10px; gap: 10px; border: 0; border-radius: 16px; background: var(--surface-2); }
+:root .wb-col h4 { font-size: 14px; font-weight: 600; }
+:root .wb-card { padding: 12px; border-color: var(--at-line); border-radius: 12px; background: var(--surface); box-shadow: var(--at-shadow-rest); }
+:root .wb-card-title { font-size: 14px; font-weight: 600; }
+:root .wb-meta { color: var(--text-3); }
+:root .wb-note { border-radius: 8px; }
+:root .wb-form { padding: 14px 16px; border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .wb-form .field { font-weight: 500; color: var(--text-2); }
+:root .wb-deps { border-color: var(--at-line); border-radius: 12px; }
+:root .wb-list li { border-color: var(--at-line-soft); border-radius: 12px; }
+:root .wb-run { border-block-start-color: var(--at-line-soft); }
+:root .wb-decisions { padding: 12px 16px; border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent); }
+
+/* ---------- Studios: their headers on the page (S-Social, S-Workflow, S-Developer, S-Hub) ---------- */
+/* Social Studio: no picture behind the title, the title at 36 px, its tiles of numbers as B-Home's. */
+:root .sx-hero { border-block-end: 0; }
+:root .sx-hero-bg { display: none; }
+:root .sx-hero-title h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .sx-pill { padding-inline: 10px; font-size: 13px; font-weight: 550; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .sx-lead { color: var(--text-2); }
+:root .sx-hero-actions .btn:not(.btn-primary) { background: var(--surface); border-color: var(--at-line); }
+:root .sx-stat { column-gap: 0; padding: 18px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .sx-stat .sx-xicon { display: none; }
+/* Without the picture, the number above its label in one column (and the sparkline, when there is one, beside it). */
+:root .sx-stat { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+:root .sx-stat:has(.owner-kpi-spark) { grid-template-columns: minmax(0, 1fr) auto; }
+:root .sx-stat:has(.owner-kpi-spark) .sx-stat-label { grid-column: 1 / -1; }
+:root .sx-stat .owner-kpi-spark { grid-column: 2; }
+:root .sx-stat-n { font-family: var(--font); font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -0.02em; }
+:root .sx-stat-label { font-size: 13.5px; color: var(--text-2); }
+:root .sx-stat.is-warn .sx-stat-label { color: var(--warn); font-weight: 550; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root .sx-stat:not(:disabled):hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+}
+/* Its tabs: the segmented track; the chosen one white and lifted. */
+:root .sx-tabs { padding: 3px; gap: 2px; border: 0; border-radius: 12px; background: var(--surface-3); }
+:root .sx-studio .dest-tab { border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .sx-studio .dest-tab:hover:not(.is-active) { background: color-mix(in srgb, var(--surface) 55%, transparent); color: var(--text); }
+:root .sx-studio .dest-tab.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .sx-studio .dest-tab.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .sx-studio .dest-tab { min-height: 34px; padding-block: 6px; } }
+:root .sx-tabs-sep { background: color-mix(in srgb, var(--text) 10%, transparent); }
+:root .sx-studio .home-section { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .sx-side-head { font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+:root .sx-channel, :root .sx-awaiting-list li, :root .sx-feed-list > li { border-radius: 12px; }
+@media (max-width: 720px) {
+  :root .sx-hero-title h1 { font-size: 28px; line-height: 34px; }
+  :root .sx-stat { padding: 14px; border-radius: 16px; }
+  :root .sx-stat-n { font-size: 24px; line-height: 30px; }
+  :root .sx-studio .home-section { border-radius: 16px; }
+}
+
+/* Automatisations (S-Workflow, S-WorkflowRun): cards at radius 18, the chosen draft and block in the accent blue. */
+:root .wf-card { padding: 20px; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .wf-list-item { border-color: transparent; border-radius: 12px; background: transparent; }
+:root .wf-list-item:hover { background: var(--surface-2); }
+:root .wf-list-item.is-active { border-color: color-mix(in srgb, var(--brand) 35%, transparent); background: var(--brand-soft); box-shadow: none; }
+:root .wf-step { border-color: var(--at-line-soft); border-radius: 14px; }
+:root .wf-step-index { background: var(--brand-soft); color: var(--brand); }
+:root :is(.wf-preview, .wf-history, .wf-connections, .wf-templates) { border-color: var(--at-line-soft); border-radius: 16px; }
+:root .wf-canvas-scroll { border-color: var(--at-line); border-radius: 16px; }
+:root .wf-canvas-node, :root .wf-rf-node { border-color: var(--at-line); border-radius: 12px; }
+:root .wf-rf-node[data-selected] { border-color: color-mix(in srgb, var(--brand) 55%, transparent); }
+:root .wf-rf-node[data-selected] { box-shadow: var(--at-shadow-rest), 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
+:root .wf-run-row, :root .wf-key-list li, :root .wf-approvals li, :root .wf-template, :root .wf-runtime { border-color: var(--at-line-soft); }
+@media (max-width: 720px) { :root .wf-card { padding: 16px; border-radius: 16px; } }
+
+/* Developer Studio (S-Developer): the title on the page, the entries as white cards with a grey tile. */
+:root .dev-hero { padding-block: 26px 12px; padding-inline: var(--gutter); border-block-end: 0; background: transparent; background-image: none; }
+:root .dev-hero h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .dev-hero p { font-size: 16px; line-height: 24px; }
+:root .dev-content { padding-inline: var(--gutter); }
+:root .dev-grid { gap: 12px; }
+:root .dev-grid .dev-entry { border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .dev-grid .dev-entry:not(:disabled):hover { transform: none; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+:root .dev-entry[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--brand) 9%, transparent); }
+:root .dev-icon { border-radius: 12px; background: var(--surface-2); color: var(--text-2); }
+:root .dev-entry-copy small { color: var(--text-3); }
+:root .dev-tool-surface { border: 0; border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .dev-tool-surface h2 { font-family: var(--font); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+@media (max-width: 720px) { :root .dev-hero h1 { font-size: 28px; line-height: 34px; } :root .dev-grid .dev-entry { border-radius: 16px; } }
+
+/* The studios' hub (S-Hub, UnifiedStudio): plain entries, no glass, no lift. */
+:root .unified-studio .us-head h2 { font-family: var(--font); font-weight: 650; letter-spacing: -0.02em; }
+:root .unified-studio .us-entry { border-radius: 18px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .unified-studio .us-entry:not(:disabled):hover { transform: none; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
+
+/* Design Studio (S-Design): the window and its panels on the direction's surfaces; the canvas stays as drawn. */
+:root .modal.ds-modal > .modal-head h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+
+/* ---------- Windows (F-Share, F-Confirm, F-Duplicate, F-CreateBot, F-Catalog, F-TeamImport, F-Meeting) ---------- */
+/* A quieter veil (the mockups' 32 %), the window white with a hairline at radius 22. « Mon fond » keeps its own. */
+:root .backdrop:not(:has(> .xfield-wallpaper-modal)) { background: color-mix(in srgb, var(--scrim) 72%, transparent); }
+:root[data-theme="dark"] .backdrop:not(:has(> .xfield-wallpaper-modal)) { background: var(--scrim); }
+:root .modal { border-color: var(--at-line); }
+:root .modal-head { border-block-end-color: var(--at-line-soft); }
+:root .modal-head h2, :root .modal-head-title { font-size: 17px; line-height: 23px; font-weight: 650; letter-spacing: -0.01em; }
+:root .modal-head .icon-btn { border-radius: 10px; }
+:root .modal-body .field-label { font-weight: 600; }
+:root .modal-body .field-hint { color: var(--text-3); }
+:root .modal-foot { gap: 10px; }
+:root .modal .callout { border-radius: 14px; }
+/* The catalogue's cards (F-Catalog): white cards with a hairline; its primary button the kit's ink button. */
+:root .cat-card { border: 0; border-radius: 16px; box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .cat-modal .btn-primary { background: var(--ink); border-color: transparent; color: var(--ink-fg); }
+:root .cat-modal .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; color: var(--ink-fg); }
+
+/* Recherche et commandes (F-Search): a solid white window, groups in sentence case, the footer on the soft surface. */
+:root .modal.search-modal { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 0 0 1px var(--at-line), var(--e-3); }
+:root .search-modal .search-field { block-size: 60px; padding-inline: 20px; border-block-end-color: var(--at-line-soft); }
+:root .search-modal .search-input { font-size: 16px; }
+:root .search-group { padding-block: 12px 6px; padding-inline: 12px; font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .search-row { border-radius: 10px; }
+:root .search-row.is-highlight { background: var(--surface-2); }
+:root .palette-icon { border-radius: 9px; background: var(--surface-2); }
+:root .palette-foot { padding: 10px 20px; border-block-start-color: var(--at-line-soft); background: var(--surface-2); }
+:root .palette-foot kbd { border-radius: 6px; }
+
+/* ---------- Phone: the « Plus » sheet (M-More, C-PhoneSheet) ---------- */
+:root .plus-heading { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+:root .plus-tile { border-radius: 16px; background: var(--surface-2); box-shadow: none; font-weight: 550; }
+:root .plus-tile:hover { background: var(--surface-3); }
+:root .plus-account { border-block-start-color: var(--at-line-soft); }
+@media (max-width: 720px) {
+  :root .modal.plus-sheet { border-radius: 24px 24px 0 0; border: 0; box-shadow: 0 -1px 0 var(--at-line), 0 -12px 32px color-mix(in srgb, var(--text) 8%, transparent); }
+  :root[data-theme="dark"] .modal.plus-sheet { box-shadow: 0 -1px 0 var(--border); }
+  :root .phone-bar-item.is-active .phone-bar-icon { background: var(--ink); color: var(--ink-fg); }
+}
+
+@media (forced-colors: active) {
+  :root .main.tasks-view .today-block, :root .today-stat, :root .ann-card, :root .inbox-item.is-pixel, :root .cmd-kpi, :root .cmd-card, :root .cmd-collab,
+  :root .wb-form, :root .sx-stat, :root .sx-studio .home-section, :root .wf-card, :root .dev-grid .dev-entry, :root .dev-tool-surface,
+  :root .unified-studio .us-entry, :root .cat-card, :root .modal.search-modal { border: 1px solid CanvasText; box-shadow: none; }
+  :root .inbox-home-tabs .final-home-tabs button.is-active, :root .wb-tab.is-on, :root .sx-studio .dest-tab.is-active, :root .cmd-tab.is-on,
+  :root .wf-list-item.is-active, :root .dev-entry[aria-pressed="true"] { outline: 2px solid Highlight; }
+}
+
+@media (forced-colors: active) {
+  :root .composer, :root .xf-card, :root .page-preview { border: 1px solid CanvasText; box-shadow: none; }
+  :root .work-card.xf-mcard, :root .xf-agent.team-card, :root .xf-app-card.app-card, :root .xf-memory-card, :root .dest-page .home-section,
+  :root .creation-page .atelier, :root .app-settings .app-settings-main { border: 1px solid CanvasText; box-shadow: none; }
+  :root .settings-nav-item.is-active, :root .theme-tile.is-selected, :root :is(.app-settings, .bot-settings) .choice.is-selected { outline: 2px solid Highlight; }
+}

@@ -293,6 +293,21 @@
         "fr": "Du dérushage aux Reels avec titres en profondeur, musique au tempo et contrôle audio et vidéo.",
         "en": "Cut industrial footage into short films with layered titles, beat sync and quality checks."
       }
+    },
+    {
+      "id": "refonte-design-complete",
+      "origin": "sklubot",
+      "category": "design",
+      "licence": "MIT",
+      "source": "",
+      "title": {
+        "fr": "Refonte design complète",
+        "en": "Complete design overhaul"
+      },
+      "summary": {
+        "fr": "Refaire tout un site ou un outil en premium sans oublier un écran : inventaire depuis le code, charte, deux directions, maquettes jour et nuit, contrôle de couverture, puis code par lots avec preuves.",
+        "en": "Redesign a whole site or tool to a premium level without missing a screen: inventory from the source, charter, two directions, light and dark mock-ups, coverage check, then code in batches with evidence."
+      }
     }
   ]
 }
