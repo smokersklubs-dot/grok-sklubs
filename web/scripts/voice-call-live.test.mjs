@@ -323,3 +323,18 @@ test("a lost microphone with no other one ends the call for real (socket, audio)
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
+
+test("the server's end-of-call codes are explained; a server error is shown in the user's language", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const reasons = await page.evaluate(() => { const v = window.__t.voice; return [[4029, true], [4000, true], [4403, true], [1006, true], [1006, false], [4409, true], [4999, true]].map(([c, r]) => v.closeReason(c, r)); });
+    assert.deepEqual(reasons, ["call.budgetReached", "call.tooLong", "call.accessRevoked", "call.connectionLost", "call.serverUnavailable", "call.serverUnavailable", "call.ended"]);
+    const ws = await startCall(page, "codes");
+    await serverSays(page, ws, { type: "error", message: "text-to-speech: piper exited 1" });
+    await page.evaluate((s) => window.__t.sockets[s].drop(4029), ws);
+    const r = await page.evaluate(() => { const t = window.__t; return { toasts: t.toasts, error: t.useStore.getState().call.error, want: [t.i18n.t("call.serverError"), t.i18n.t("call.budgetReached")] }; });
+    assert.deepEqual(r.toasts, [r.want[0]]);
+    assert.equal(r.error, r.want[1]);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
