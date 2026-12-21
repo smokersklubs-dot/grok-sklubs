@@ -255,7 +255,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   addSpend(botId, e.cost + e.estimate);
   noteCost(botId, e.cost);
   emit(userId, { type: "usage" });
-  if (e.status === "unknown") warnUnknown(userId, model, !!u.unavailable);
+  if (e.status === "unknown" && !u.partial) warnUnknown(userId, model, !!u.unavailable); // a cut call may only lack the price its end would have given
   if (budgetJustNeared(userId)) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "warn", text: tr(users.localeOf(userId), "You have used 80% of this month's budget.") });

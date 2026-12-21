@@ -290,7 +290,7 @@ export class OpenAiCompatProvider implements LlmProvider {
             cur.name += tc.function.name;
             if (first) req.onToolStart?.(cur.id, cur.name);
           }
-          if (tc.function?.arguments) cur.args += tc.function.arguments;
+          if (tc.function?.arguments) { cur.args += tc.function.arguments; req.onToolInput?.(String(tc.function.arguments).length); }
         }
       }
     }

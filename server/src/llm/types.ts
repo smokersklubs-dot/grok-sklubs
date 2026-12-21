@@ -88,6 +88,8 @@ export interface TurnRequest {
   onReasoning?: (delta: string) => void;
   /** Fired as soon as the model starts emitting a tool call (before arguments are complete). */
   onToolStart?: (id: string, name: string) => void;
+  /** The characters of a tool call's arguments, as they arrive: only their number matters (llm/timeouts.ts). */
+  onToolInput?: (chars: number) => void;
   /** Fired for anything at all received from the provider (headers, any byte or event): the call is alive (llm/timeouts.ts). */
   onActivity?: () => void;
   /** The token counts the provider gives before the end of the call, each time it does (cumulative). */

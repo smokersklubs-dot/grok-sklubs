@@ -192,6 +192,7 @@ export class AnthropicProvider implements LlmProvider {
         } else if (event.type === "content_block_delta") {
           if (event.delta.type === "text_delta") req.onText?.(event.delta.text);
           else if (event.delta.type === "thinking_delta") req.onReasoning?.(event.delta.thinking);
+          else if (event.delta.type === "input_json_delta") req.onToolInput?.(event.delta.partial_json.length);
         }
       }
       const msg = await stream.finalMessage();

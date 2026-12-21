@@ -91,7 +91,7 @@ export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, gi
 
 /**
  * What a call receives while it runs, for a caller that wants to know what a call ended before its result had used
- * (`onCut`): the counts the provider gave, else the request's estimated size and the text and reasoning received.
+ * (`onCut`): the counts the provider gave, else the request's estimated size and the text, reasoning and tool calls received.
  * Nothing is reported when no answer had started.
  */
 function watchReceived(providerId: string, req: TurnRequest): { req: TurnRequest; cut(durationMs: number): void } {
@@ -106,6 +106,7 @@ function watchReceived(providerId: string, req: TurnRequest): { req: TurnRequest
       onText: (d) => { answered = true; chars += d.length; req.onText?.(d); },
       onReasoning: (d) => { answered = true; chars += d.length; reasoning += d.length; req.onReasoning?.(d); },
       onToolStart: (id, name) => { answered = true; chars += name.length; req.onToolStart?.(id, name); },
+      onToolInput: (n) => { answered = true; chars += n; req.onToolInput?.(n); },
       onUsage: (u) => { answered = true; given = { ...u }; req.onUsage?.(u); },
     },
     cut(durationMs) {

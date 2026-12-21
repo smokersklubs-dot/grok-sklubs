@@ -9,7 +9,7 @@ import { defaultModelRef, listProviders, resolveModel, userProvidersOf, type Blo
 import { describeKey, MODIFIERS, type RfbEvent } from "./rfb.js";
 import type { Recording, SkillDraft } from "./shared.js";
 import { audit, bots, clip, newId, now, rows, skills, users, type BotRecord } from "./store.js";
-import { record } from "./usage.js";
+import { record } from "./usage.js"; import { recordCut } from "./agent/cutcalls.js";
 import { isEngineRef } from "./agent/engine.js"; import { asBoxes, blackOut, maskUrl, secretBoxesScript } from "./teachmask.js"; import { appSecretBoxes, scaleBoxes, screenWidth } from "./teachappmask.js";
 
 /**
@@ -230,7 +230,7 @@ async function draftSkill(r: Rec) {
       `Never include passwords or other secrets; for a sign-in, say to use the saved login from the vault. Write in ${languageName(loc)}.`,
   });
   const res = await provider.runTurn({
-    model, tools: [], effort: "low", maxTokens: 4000, signal: AbortSignal.timeout(180_000),
+    model, tools: [], effort: "low", maxTokens: 4000, signal: AbortSignal.timeout(180_000), onCut: (c) => recordCut(bot.userId, bot.id, c),
     system: `${SKILL_FROM_DEMO}. You are ${bot.name}, an AI teammate with your own computer; the user just showed you how to do a task on your screen. From the screenshots and the timeline, work out what they did and why, and write the procedure you will follow next time.`,
     messages: [{ role: "user", content }],
   });
