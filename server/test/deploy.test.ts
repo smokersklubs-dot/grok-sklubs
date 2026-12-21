@@ -109,3 +109,11 @@ test("docker-compose.vps.yml gives the server longer to stop than it takes to pa
   assert.ok(parking > 0, "restartguard.ts names its default");
   assert.ok(grace >= parking + 5, `Docker kills the server after ${grace} s, its turns may take ${parking} s to reach a safe point`);
 });
+
+test("bots-firewall.sh persist puts the rules back even when its service is already on (the Docteur gives this one command)", () => {
+  // systemd starts nothing for a unit that is already active, and this one stays active once run (RemainAfterExit=yes).
+  const persist = /^  persist\)\n([\s\S]*?)^    ;;$/m.exec(readFileSync(path.join(repo, "deploy", "bots-firewall.sh"), "utf8").replace(/\r\n/g, "\n"))?.[1] ?? "";
+  assert.match(persist, /RemainAfterExit=yes/);
+  assert.match(persist, /^    systemctl enable (--now )?sklubot-bots-firewall\.service$/m);
+  assert.match(persist, /^    systemctl restart sklubot-bots-firewall\.service$/m);
+});

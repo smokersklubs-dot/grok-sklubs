@@ -76,7 +76,9 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 UNIT
     systemctl daemon-reload
-    systemctl enable --now sklubot-bots-firewall.service
+    systemctl enable sklubot-bots-firewall.service
+    # « restart », pas « start » : le service reste actif après son passage, un simple démarrage ne remettrait pas les règles.
+    systemctl restart sklubot-bots-firewall.service
     echo "Service sklubot-bots-firewall installé : les règles reviennent à chaque démarrage."
     ;;
   *) echo "Usage : $0 [on|off|status|persist]" >&2; exit 2 ;;
