@@ -1,5 +1,5 @@
 # Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
-# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
+# Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, voix locale éteinte par défaut,
 # inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
 # pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
 # La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
@@ -39,8 +39,19 @@ services:
       PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
       PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       MAX_DESKTOPS: "0"
-      VOICE_LOCAL: "0"
-      VOICE_KOKORO: "0"
+      # Voix serveur de la préprod (services preprod-whisper, preprod-piper, preprod-kokoro ci-dessous) : ÉTEINTE par défaut.
+      # Pour l'allumer, poser dans Coolify SKLUBOT_PREPROD_VOICE_LOCAL=1 (et SKLUBOT_PREPROD_FAST_VOICE_STT=1), puis
+      # redéployer. Éteinte, les trois services dorment (quelques Mo) et les appels passent par le navigateur.
+      VOICE_LOCAL: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+      VOICE_KOKORO: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+      VOICE_STT_PROVIDER: "whisper-cpp"
+      VOICE_TTS_PROVIDER: "piper"
+      VOICE_STT_URL: "http://preprod-whisper:8080"
+      VOICE_TTS_URL: "http://preprod-piper:5000"
+      VOICE_KOKORO_URL: "http://preprod-kokoro:8880"
+      VOICE_POCKET: "0"
+      VOICE_OMNIVOICE: "0"
+      SKLUBOT_FAST_VOICE_STT: "${SKLUBOT_PREPROD_FAST_VOICE_STT:-0}"
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
       # Social Studio SO01 : application officielle de l'éditeur par réseau (connexion en un clic pour tous ; docs/SOCIAL-RESEAUX.md).
       SOCIAL_APP_FACEBOOK_CLIENT_ID: "${SKLUBOT_SOCIAL_APP_FACEBOOK_CLIENT_ID:-}"
@@ -89,12 +100,122 @@ services:
       - "127.0.0.1:13090:3000"
     networks:
       - sklubot_net
+      - preprod_voice
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 60s
+
+  # ── Voix serveur de la préprod, sur le modèle de docker-compose.coolify.yml mais entièrement séparée de la prod ──
+  # Noms de services préfixés « preprod- » (sur sklubot_net, « whisper », « piper » et « kokoro » sont ceux de la PROD),
+  # réseau interne propre (sklubot_preprod_voice, sans Internet, que seule l'application de préprod rejoint), volume de
+  # modèle propre. Aucun port publié. Priorité CPU plus basse que la prod (cpu_shares 256).
+  # Mémoire en marche (estimations) : whisper small-q8_0 ≈ 0,5 à 0,8 Go, Piper ≈ 0,2 à 0,4 Go, Kokoro ≈ 1 à 1,5 Go.
+  # Le modèle whisper (poids MIT) est téléchargé une fois par preprod-whisper-model, seul à avoir Internet.
+  preprod-whisper-model:
+    image: "ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933"
+    restart: "no"
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+      WHISPER_MODEL: "${SKLUBOT_PREPROD_WHISPER_MODEL:-small-q8_0}"
+    command: ["if [ \"$$VOICE_LOCAL\" != 1 ]; then echo 'Voix de préprod éteinte.'; exit 0; fi; f=/models/ggml-$$WHISPER_MODEL.bin; if [ -s \"$$f\" ]; then echo \"Modèle déjà présent : $$f\"; exit 0; fi; ./models/download-ggml-model.sh \"$$WHISPER_MODEL\" /models || { rm -f \"$$f\"; echo 'Téléchargement du modèle impossible : redéploie pour réessayer.'; }; exit 0"]
+    volumes:
+      - preprod_whisper_models:/models
+    mem_limit: 256m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - preprod_download
+  preprod-whisper:
+    image: "ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933"
+    restart: unless-stopped
+    depends_on:
+      preprod-whisper-model:
+        condition: service_completed_successfully
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+      WHISPER_MODEL: "${SKLUBOT_PREPROD_WHISPER_MODEL:-small-q8_0}"
+      WHISPER_THREADS: "${SKLUBOT_PREPROD_WHISPER_THREADS:-4}"
+    command: ["if [ \"$$VOICE_LOCAL\" != 1 ]; then echo 'Voix de préprod éteinte : en veille.'; exec sleep infinity; fi; f=/models/ggml-$$WHISPER_MODEL.bin; if [ ! -s \"$$f\" ]; then echo \"Modèle absent ($$f) : redéploie pour le télécharger.\"; sleep 300; exit 1; fi; exec whisper-server --host 0.0.0.0 --port 8080 -t \"$$WHISPER_THREADS\" -m \"$$f\" -l auto"]
+    healthcheck:
+      test: ["CMD-SHELL", "if [ \"$$VOICE_LOCAL\" != 1 ]; then exit 0; fi; curl -fsS -m 5 http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - preprod_whisper_models:/models:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: "${SKLUBOT_PREPROD_WHISPER_MEM_LIMIT:-1500m}"
+    cpu_shares: 256
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - preprod_voice
+  # Piper : même image construite que la prod (docker/piper ; moteur sous GPL-3.0, service à part ; voix françaises
+  # CC BY / CC BY-SA, docs/VOIX.md), sous un nom d'image propre à la préprod.
+  preprod-piper:
+    build:
+      context: docker/piper
+    image: sklubot-piper-preprod
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" != 1 ]; then exit 0; fi;
+          python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/voices', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: "${SKLUBOT_PREPROD_PIPER_MEM_LIMIT:-800m}"
+    cpu_shares: 256
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - preprod_voice
+  # Kokoro-FastAPI (Apache-2.0), modèle Kokoro-82M (Apache-2.0) inclus dans l'image : rien n'est téléchargé au démarrage.
+  preprod-kokoro:
+    image: "ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0"
+    restart: unless-stopped
+    environment:
+      VOICE_LOCAL: "${SKLUBOT_PREPROD_VOICE_LOCAL:-0}"
+      DOWNLOAD_MODEL: "false"
+      HF_HUB_OFFLINE: "1"
+    command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" != 1 ]; then echo 'Kokoro de préprod en veille.'; exec sleep infinity; fi; exec ./entrypoint.sh"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$$VOICE_LOCAL" != 1 ]; then exit 0; fi;
+          python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8880/health', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/api/temp_files:uid=1000,gid=1000
+      - /home/appuser:uid=1000,gid=1000
+    mem_limit: "${SKLUBOT_PREPROD_KOKORO_MEM_LIMIT:-2g}"
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      - preprod_voice
 
 
 volumes:
@@ -103,8 +224,17 @@ volumes:
   # Il n'est PAS supprimé : il reste sur la machine, intact, pour une conversion éventuelle (offline-quota-v50, PR #267).
   sklubot_preprod_data_v2:
     name: sklubot_preprod_data_v2
+  preprod_whisper_models:
+    name: sklubot_preprod_whisper_models
 
 networks:
   # Réseau de la production où tourne cloudflared. Seul le nom « sklubot-preprod » y est ajouté, jamais « sklubot ».
   sklubot_net:
     external: true
+  # Interne : l'application de préprod et sa voix seulement (ni Internet, ni la prod, ni les ordinateurs des bots).
+  preprod_voice:
+    name: sklubot_preprod_voice
+    internal: true
+  # Téléchargement du modèle whisper (preprod-whisper-model seul).
+  preprod_download:
+    name: sklubot_preprod_download
