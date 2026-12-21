@@ -121,6 +121,7 @@ services:
     networks:
       - sklubot_net
 
+  # 6 fils : avec 2, small mettait plus de 12 s pour 3 s de voix (mesuré le 21/12/2026), l'appel abandonnait la phrase.
   preprod-whisper:
     image: "ghcr.io/ggml-org/whisper.cpp:main@sha256:203ed2a39087406689e78ea5a664fef7ae596ee548f3323a4ffc63169da84933"
     restart: unless-stopped
@@ -129,7 +130,7 @@ services:
         condition: service_completed_successfully
     environment:
       WHISPER_MODEL: "${SKLUBOT_PREPROD_WHISPER_MODEL:-small}"
-    command: ["f=/models/ggml-$$WHISPER_MODEL.bin; if [ ! -s \"$$f\" ]; then echo \"Modèle absent ($$f) : redéploie pour le télécharger.\"; sleep 300; exit 1; fi; exec whisper-server --host 0.0.0.0 --port 8080 -t 2 -m \"$$f\" -l auto"]
+    command: ["f=/models/ggml-$$WHISPER_MODEL.bin; if [ ! -s \"$$f\" ]; then echo \"Modèle absent ($$f) : redéploie pour le télécharger.\"; sleep 300; exit 1; fi; exec whisper-server --host 0.0.0.0 --port 8080 -t 6 -m \"$$f\" -l auto"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -m 5 http://127.0.0.1:8080/health || exit 1"]
       interval: 30s
@@ -141,7 +142,7 @@ services:
     read_only: true
     tmpfs: [/tmp]
     mem_limit: 1500m
-    cpu_shares: 256
+    cpu_shares: 512
     pids_limit: 128
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
