@@ -3548,6 +3548,7 @@ export const en = {
   "usage.saved": "Saved thanks to free / private models: {amount}.",
   "usage.savedHint": "The equivalent cost is what the same work would have cost at the public API price of the same model (or the closest one).",
   "usage.noEquivalent": "{tokens} tokens of models with no known public price are not counted in it.",
+  "usage.approxEquivalent": "Including {tokens} tokens priced like a comparable model sold by another vendor: an estimate.",
   "brain.freeRelay": "When a free model stops answering, the relay tries enabled NVIDIA models, FreeLLMAPI, OpenRouter Free, then Cloudflare Workers Free when connected.",
   "providers.nvidiaFree": "Include NVIDIA Build models in the free relay for my tests.",
   "providers.cloudflareFree": "Include GLM 4.7 Flash in the free relay. My Cloudflare account is on the Workers Free plan.",

@@ -3450,6 +3450,7 @@ export const ja: PartialDict = {
   "usage.saved": "無料・プライベートモデルで節約した額：{amount}。",
   "usage.savedHint": "相当コストとは、同じ作業を同じモデル（または最も近いモデル）の公開API価格で行った場合の金額です。",
   "usage.noEquivalent": "公開価格が不明なモデルの{tokens}トークンは含まれていません。",
+  "usage.approxEquivalent": "うち {tokens} トークンは他社の同等モデルの価格で計算した推定値です。",
   "brain.freeRelay": "無料モデルが応答しなくなると、リレーは有効な NVIDIA モデル、FreeLLMAPI、OpenRouter Free、そして接続していれば Cloudflare Workers Free の順に試します。",
   "providers.nvidiaFree": "テスト用に、NVIDIA Build のモデルを無料リレーに含める。",
   "providers.cloudflareFree": "GLM 4.7 Flash を無料リレーに含める。自分の Cloudflare アカウントは Workers Free プランです。",

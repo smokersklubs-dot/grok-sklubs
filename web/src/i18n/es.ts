@@ -2339,6 +2339,7 @@ export const es: PartialDict = {
   "usage.saved": "Ahorrado gracias a los modelos gratuitos / privados: {amount}.",
   "usage.savedHint": "El coste equivalente es lo que el mismo trabajo habría costado al precio público de la API del mismo modelo (o del más parecido).",
   "usage.noEquivalent": "No se cuentan {tokens} tokens de modelos sin precio público conocido.",
+  "usage.approxEquivalent": "De ellos, {tokens} tokens valorados al precio de un modelo comparable de otro proveedor: es una estimación.",
   "brain.freeRelay": "Si un modelo gratuito deja de responder, el relevo prueba los modelos NVIDIA activados, FreeLLMAPI, OpenRouter gratuito y Cloudflare Workers Free si la cuenta está conectada.",
   "providers.nvidiaFree": "Incluir los modelos de NVIDIA Build en el relevo gratuito para mis pruebas.",
   "providers.cloudflareFree": "Incluir GLM 4.7 Flash en el relevo gratuito. Mi cuenta de Cloudflare tiene el plan Workers Free.",

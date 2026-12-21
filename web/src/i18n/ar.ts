@@ -3642,6 +3642,7 @@ export const ar: PartialDict = {
   "usage.saved": "ما وفّرته بفضل النماذج المجانية أو الخاصة: {amount}.",
   "usage.savedHint": "التكلفة المكافئة هي ما كان سيكلّفه العمل نفسه بالسعر العام لواجهة API للنموذج نفسه (أو الأقرب إليه).",
   "usage.noEquivalent": "لا تُحتسب فيها {tokens} من رموز نماذج ليس لها سعر عام معروف.",
+  "usage.approxEquivalent": "منها {tokens} رمزًا محسوبة بسعر نموذج مماثل يبيعه مزوّد آخر: هذا تقدير.",
   "brain.freeRelay": "عندما يتوقف نموذج مجاني عن الرد، يجرّب المرحّل نماذج NVIDIA المفعّلة، ثم FreeLLMAPI، ثم OpenRouter Free، ثم Cloudflare Workers Free إن كان متصلًا.",
   "providers.nvidiaFree": "ضمّن نماذج NVIDIA Build في المرحّل المجاني لاختباراتي.",
   "providers.cloudflareFree": "ضمّن GLM 4.7 Flash في المرحّل المجاني. حسابي على Cloudflare في خطة Workers Free.",
