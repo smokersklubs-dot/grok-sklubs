@@ -1096,7 +1096,7 @@ async function modelLoop(turn: Turn) {
     stream.acceptUnstreamedText(result.content);
     if (result.sources?.length) { turn.tainted = true; for (const src of result.sources) { const h = hostOf(src.url); if (h) turn.hosts.add(h); } }
     const calls = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
-    history.append(bot.id, turn.generation, { role: "assistant", content: stream.checkedHistory(result.content) }, turn.thread);
+    history.append(bot.id, turn.generation, { role: "assistant", content: result.content }, turn.thread);
 
     if (requestingReport) {
       const said = stream.finish(result.sources);

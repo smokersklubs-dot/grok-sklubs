@@ -5,12 +5,6 @@ import type { Row } from "../shared.js";
 import { bots, rows } from "../store.js";
 import type { Turn } from "./loop.js";
 import { watchOutput } from "./watch.js";
-import { peerReplyNote } from "./reviewproof.js";
-import { memoryReplyNote } from "./memoryproof.js";
-
-/** What must be said under a reply whose claims nothing supports ("" most of the time). The reply itself is never cut. */
-const cautions = (turn: Turn, text: string) => [memoryReplyNote(turn, text), peerReplyNote(turn, text)].filter(Boolean).join("\n\n");
-const under = (text: string, note: string) => (note ? `${text.trimEnd()}\n\n${note}` : text);
 
 /**
  * A one-line glimpse of what the bot is thinking, taken from its reasoning summary: the latest bold
@@ -28,7 +22,7 @@ export class Caption {
     this.last = Date.now();
     const headings = [...this.text.matchAll(/\*\*([^*\n]{3,80})\*\*/g)];
     const line = headings.length ? headings[headings.length - 1][1] : (this.text.split(/\n\s*\n/).pop() ?? "").replace(/\s+/g, " ").trim().slice(0, 110);
-    if (!line || line === this.shown || cautions(this.turn, line)) return;
+    if (!line || line === this.shown) return;
     this.shown = line;
     setLive(this.turn.user.id, this.turn.bot.id, { caption: line });
   }
@@ -70,16 +64,6 @@ export class StreamingRow {
     const returned = content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("\n");
     if (returned) this.push(returned);
   }
-  /** The model history says the same as the chat, voice and downstream handoffs: the reply as written, with the same
-   * caution under its last words. Provider state, tool calls and the other blocks are kept verbatim. */
-  checkedHistory(content: Block[]): Block[] {
-    const original = content.filter((b): b is TextBlock => b.type === "text").map(b => b.text).join("\n");
-    if (!original) return content;
-    const note = cautions(this.turn, this.buffer.trim()) || cautions(this.turn, original);
-    if (!note) return content;
-    const last = content.findLastIndex(b => b.type === "text" && !!b.text.trim());
-    return content.map((b, i) => (i === last && b.type === "text" ? { ...b, text: under(b.text, note) } : b));
-  }
   /** Keeps the row open for the continuation of a reply that was cut off; returns itself. */
   hold(): StreamingRow {
     clearTimeout(this.flushTimer); this.flushTimer = undefined;
@@ -117,9 +101,9 @@ export class StreamingRow {
   finish(sources?: { url: string; title?: string }[]): string {
     clearTimeout(this.flushTimer); this.flushTimer = undefined;
     if (!this.row) return "";
-    // Only here: while the reply is being written its text just grows, which the voice call and the live channels rely on.
-    const written = this.buffer.trim();
-    const said = under(written, cautions(this.turn, written));
+    // The reply as the bot wrote it, with nothing added: the evidence kept by reviewproof.ts and memoryproof.ts only lives
+    // for one turn, so a line built on it would call real reviews and saved notes "unconfirmed", to outside contacts too.
+    const said = this.buffer.trim();
     rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
     if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
     this.row = null;

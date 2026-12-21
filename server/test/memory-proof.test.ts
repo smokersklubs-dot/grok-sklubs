@@ -22,7 +22,7 @@ const { memoryReplyNote, recordMemoryProof, memoryBlock, hasSavedNote, quotedMem
 const { db, q } = await import("../src/db.js");
 process.once("exit", () => { db.close(); rmSync(dir, { recursive: true, force: true }); });
 const caution = "I couldn’t confirm that this note was saved. Check it in Memory.";
-/** What the chat and the history keep: the reply, always whole, then the caution if nothing confirms the save. */
+/** What the check says of a reply. The chat and the history keep the reply alone, as the bot wrote it. */
 const checkedMemoryReply = (t: Turn, text: string) => {
   const note = memoryReplyNote(t, text);
   return note ? text + "\n\n" + note : text;
@@ -105,7 +105,7 @@ test("a write-only conversation key cannot use the model's OK as a save receipt"
   const { secret } = apiKeys.create(owner, bot, "Limited", ["read", "write"]);
   const reply = await wait(secret, await send(secret));
   assert.equal(reply.status, "done");
-  assert.equal(reply.reply, "OK\n\n" + caution, "the model's words stay, the caution follows");
+  assert.equal(reply.reply, "OK", "the model's words, nothing added");
   assert.equal(memories.usable(bot.id).length, 0);
 });
 
@@ -121,7 +121,7 @@ test("a memory write proposed alongside its own source read never reaches approv
     reply = await wait(secret, seq, bot.id);
   }
   assert.equal(reply.status, "done");
-  assert.match(reply.reply, /confirm/i);
+  assert.equal(reply.reply, "OK", "the model's words, nothing added");
   assert.equal(memories.usable(bot.id).length, 0);
 });
 

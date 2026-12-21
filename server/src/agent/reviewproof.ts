@@ -2,8 +2,8 @@
  * A message handed to a teammate is not a review. Only an answer returned by the live
  * wait can support a review claim: tied to a source that teammate actually read as soon
  * as the claim cites a reference or a number, its own word that it did the check otherwise.
- * An unsupported claim never costs the user the reply: it is kept whole and one line says
- * that the check could not be confirmed.
+ * An unsupported claim never costs the user the reply, and nothing is added to it for now:
+ * the evidence only lives in one turn, too little to call a claim unconfirmed (streaming-row.ts).
  * Nothing is added to a bot's memory or persisted with a paused handoff.
  */
 import type { ToolUseBlock } from "../llm/index.js";

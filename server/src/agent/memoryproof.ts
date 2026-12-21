@@ -159,7 +159,7 @@ const short = /^(?:ok(?:ay)?|done|saved|remembered|noted|got it|c['’]est (?:bi
  * Only when the user asked to remember something: "the note is saved" in a report or about another app is not about Memory. */
 export function memoryReplyNote(turn: Turn, text: string): string {
   if (!text || !turn.user || !turn.memoryRequest?.requested) return "";
-  const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^»]*»|"[^"\n]*"|“[^”]*”/gu, " ").trim();
+  const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^«»]*»|"[^"\n]*"|“[^“”]*”/gu, " ").trim();
   const claims = words.split(/(?<=[.!?。])\s+/u).filter(sentence =>
     !/[?？]/u.test(sentence) && !/\b(?:no|not|never|if|unable|aucune?|non|jamais|si|pas)\b/iu.test(sentence) &&
     (saved.test(sentence) || short.test(sentence) || stated.test(sentence)) && !savedElsewhere(turn, sentence));

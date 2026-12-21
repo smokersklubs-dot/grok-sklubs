@@ -162,26 +162,27 @@ test("checking is not approval. Both the actual delegation and the completed ans
   }
 });
 
-test("stream, rollback, continuation and history keep the reply and end an unsupported one with the caution", () => {
+test("stream, rollback and continuation keep the reply exactly as the bot wrote it, claims included", () => {
   const stream = new StreamingRow(asked());
   const last = () => rows.all(bot.id, bot.generation).at(-1)?.body;
   stream.push(invented);
-  // While it is being written the text only grows (a voice call reads it as it comes): the caution closes it.
+  // The proof only lives for one turn: nothing is added under a claim, which may be a real review or go to a customer.
   assert.deepEqual(last(), {kind:"message",role:"assistant",text:invented,streaming:true});
   stream.hold();
   stream.push(" More.");
   stream.rollback("ignored");
   assert.deepEqual(last(), {kind:"message",role:"assistant",text:invented,streaming:true});
-  assert.equal(stream.finish(),flagged(invented));
-  assert.deepEqual(last(), {kind:"message",role:"assistant",text:flagged(invented)});
+  assert.equal(stream.finish(),invented);
+  assert.deepEqual(last(), {kind:"message",role:"assistant",text:invented});
   const next = new StreamingRow(asked());
   next.push("The reviewer has ");
   next.hold();
   next.push("verified the quote.");
-  const call: ToolUseBlock = {type:"tool_use",id:"check",name:"docs_search",input:{query:"quote"}};
-  assert.deepEqual(next.checkedHistory([{type:"text",text:"verified "},{type:"text",text:"the quote."},call]),
-    [{type:"text",text:"verified "},{type:"text",text:flagged("the quote.")},call]);
-  assert.equal(next.finish(),flagged("The reviewer has verified the quote."));
+  assert.equal(next.finish(),"The reviewer has verified the quote.");
+  // A program connected to a bot parses what it says: the reply must stay the JSON the model returned.
+  const json = new StreamingRow(asked());
+  json.push('{"statut":"validé par Nora","montant":300}');
+  assert.deepEqual(JSON.parse(json.finish()),{statut:"validé par Nora",montant:300});
 });
 
 // Script model decisions only. The queue, the second companion, document access,
@@ -251,7 +252,7 @@ test("actual wait plus matching reviewer source is admitted once. No recycling o
       if(Date.now()>deadline)assert.fail(name+" timed out "+trace);
       await sleep(20);
     }
-    const expected=name==="valid"?said():flagged(said());
+    const expected=said();
     const result=answers().at(-1)!.body;
     assert.equal(result.kind==="message"&&result.text,expected,name+" "+trace);
     const reply=history.load(lead.id,lead.generation).filter(m=>m.role==="assistant").at(-1)?.content;
