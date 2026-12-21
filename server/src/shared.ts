@@ -1189,7 +1189,7 @@ export interface HostedPlan {
   public: boolean; position: number; archived: boolean; /** V1-002 switches */ sharedAgents: boolean; meetings: boolean;
 }
 /** The operator's estimates for paid services without a price per call (USD). They are estimates, not provider prices. */
-export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number }
+export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number; /** One search on X, one web search (Brave). */ xSearchUsd: number; webSearchUsd: number }
 /** Details printed in the legal templates; empty fields show as [À COMPLÉTER]. */
 export interface HostedLegal { company: string; legalForm: string; capital: string; address: string; siret: string; vat: string; director: string; email: string; phone: string; host: string; mediator: string }
 export interface HostedSettings {

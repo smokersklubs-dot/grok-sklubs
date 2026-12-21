@@ -71,8 +71,8 @@ const TEXT = {
     sMoney: "Argent", rate: "Taux USD → EUR (1 $ = … €)", rateHint: "Les prix des modèles sont en dollars ; ce taux convertit en euros. Mets-le à jour toi-même.",
     trialDays: "Jours d'essai (offres payantes)", graceDays: "Jours de grâce après un impayé", trialBudget: "Budget IA maximal pendant l'essai (€)", contactUrl: "Contact pour changer d'offre / recharger (https:// ou mailto:)", defaultPlan: "Offre par défaut à l'inscription",
     engines: "Autoriser les abonnements personnels Claude Code et Codex", enginesHint: "Chaque client se connecte avec son compte. Ton abonnement reste privé.",
-    sEstimates: "Estimations pour les services sans prix par appel (USD)", estHint: "Ce sont tes estimations, pas des prix de fournisseur : elles servent à compter les images, vidéos et la voix faites avec les clés du service.",
-    imageUsd: "Image", videoUsd: "Vidéo (si le service ne donne pas son prix)", sttUsd: "Voix → texte, par minute", ttsUsd: "Texte → voix, pour 1000 caractères",
+    sEstimates: "Estimations pour les services sans prix par appel (USD)", estHint: "Ce sont tes estimations, pas des prix de fournisseur : elles servent à compter les images, vidéos, voix et recherches faites avec les clés du service.",
+    imageUsd: "Image", videoUsd: "Vidéo (si le service ne donne pas son prix)", sttUsd: "Voix → texte, par minute", ttsUsd: "Texte → voix, pour 1000 caractères", xSearchUsd: "Recherche sur X", webSearchUsd: "Recherche web (Brave)",
     sLegal: "Informations légales (pages CGU et mentions légales)", legalHint: "Les champs vides apparaissent comme [À COMPLÉTER]. Ces pages sont des modèles à faire valider par un professionnel.",
     lCompany: "Raison sociale ou nom", lLegalForm: "Forme juridique", lCapital: "Capital social", lAddress: "Adresse du siège", lSiret: "SIREN / SIRET, RCS", lVat: "N° de TVA", lDirector: "Directeur·rice de la publication", lEmail: "E-mail de contact", lPhone: "Téléphone", lHost: "Hébergeur (nom, adresse, téléphone)", lMediator: "Médiateur de la consommation",
     saveSettings: "Enregistrer les réglages",
@@ -137,8 +137,8 @@ const TEXT = {
     sMoney: "Money", rate: "USD → EUR rate ($1 = … €)", rateHint: "Model prices are in dollars; this rate converts them to euros. Keep it up to date yourself.",
     trialDays: "Trial days (paid plans)", graceDays: "Grace days after a missed payment", trialBudget: "Maximum AI budget during the trial (€)", contactUrl: "Contact to change plan / top up (https:// or mailto:)", defaultPlan: "Default plan at sign-up",
     engines: "Allow personal Claude Code and Codex subscriptions", enginesHint: "Your own subscription is never used by other accounts' bots, whatever happens.",
-    sEstimates: "Estimates for services without a price per call (USD)", estHint: "These are your estimates, not provider prices: they count the pictures, videos and voice made with the service's keys.",
-    imageUsd: "Picture", videoUsd: "Video (when the service gives no price)", sttUsd: "Speech → text, per minute", ttsUsd: "Text → speech, per 1000 characters",
+    sEstimates: "Estimates for services without a price per call (USD)", estHint: "These are your estimates, not provider prices: they count the pictures, videos, voice and searches made with the service's keys.",
+    imageUsd: "Picture", videoUsd: "Video (when the service gives no price)", sttUsd: "Speech → text, per minute", ttsUsd: "Text → speech, per 1000 characters", xSearchUsd: "Search on X", webSearchUsd: "Web search (Brave)",
     sLegal: "Legal details (terms and legal notice pages)", legalHint: "Empty fields show as [À COMPLÉTER]. These pages are templates to be checked by a professional.",
     lCompany: "Company or name", lLegalForm: "Legal form", lCapital: "Share capital", lAddress: "Registered address", lSiret: "Registration (SIREN / SIRET, RCS)", lVat: "VAT number", lDirector: "Publication director", lEmail: "Contact e-mail", lPhone: "Phone", lHost: "Host (name, address, phone)", lMediator: "Consumer mediator",
     saveSettings: "Save the settings",
@@ -818,6 +818,8 @@ function SettingsTab({ data, onChange, onError }: { data: Overview; onChange: (s
         {num("videoUsd", s.estimates.videoUsd, (n) => upd({ estimates: { ...s.estimates, videoUsd: n } }))}
         {num("sttUsd", s.estimates.sttUsdPerMinute, (n) => upd({ estimates: { ...s.estimates, sttUsdPerMinute: n } }))}
         {num("ttsUsd", s.estimates.ttsUsdPer1kChars, (n) => upd({ estimates: { ...s.estimates, ttsUsdPer1kChars: n } }))}
+        {num("xSearchUsd", s.estimates.xSearchUsd, (n) => upd({ estimates: { ...s.estimates, xSearchUsd: n } }))}
+        {num("webSearchUsd", s.estimates.webSearchUsd, (n) => upd({ estimates: { ...s.estimates, webSearchUsd: n } }))}
       </div>
       <h3 className="pane-heading">{h("sLegal")}</h3>
       <p className="field-hint">{h("legalHint")}</p>

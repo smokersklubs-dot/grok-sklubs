@@ -3,6 +3,8 @@ import { guardedFetch } from "./net.js";
 import { q } from "./db.js";
 import { sealValue, unsealValue } from "./datakey.js";
 import type { XSearchProvider } from "./shared.js";
+import { hostedMode, operatorBlock, operatorKeysAllowed, runningUsd, toolRefusal, unitEstimate } from "./hosted.js";
+import { idemKeyOf, release, reserve, settle, unknownSpend } from "./thirdparty.js";
 
 /**
  * Recent posts on X, through an official API. Two routes, chosen by the keys the server has:
@@ -22,6 +24,10 @@ import type { XSearchProvider } from "./shared.js";
  *    Docs: https://docs.x.ai/developers/tools/x-search and https://docs.x.ai/developers/tools/citations
  *
  * Whatever comes back is outside content (the tool is marked `outside`).
+ *
+ * Hosted mode: a search on the server's key is a paid tool like any other (thirdparty.ts) — reserved, counted at the
+ * operator's estimate, stopped with the plan's budget — and a "bring your own key" plan has none. The account's own X
+ * token is never counted.
  */
 export function hasPersonalX(owner: string): boolean {
   return !!q.get("SELECT 1 FROM research_x_accounts WHERE owner=?",owner);
@@ -33,6 +39,7 @@ export function setPersonalX(owner: string, token: string | null) {
 }
 export function xSearchProvider(owner?: string): XSearchProvider {
   if (owner && hasPersonalX(owner)) return "x";
+  if (owner && !operatorKeysAllowed(owner)) return null;
   if (process.env.X_BEARER_TOKEN) return "x";
   if (process.env.XAI_API_KEY) return "xai";
   return null;
@@ -46,7 +53,24 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 export const cleanHandles = (list: unknown): string[] => (Array.isArray(list) ? list : []).map((h) => String(h).trim().replace(/^@/, "")).filter((h) => HANDLE.test(h)).slice(0, 20);
 
-export async function xSearch(input: XSearchInput, signal: AbortSignal, owner?: string): Promise<XSearchResult> {
+/** `owner`, `botId`: the account and the bot the search is for (hosted mode counts it for them). */
+export async function xSearch(input: XSearchInput, signal: AbortSignal, owner?: string, botId = ""): Promise<XSearchResult> {
+  if (!hostedMode() || !owner || hasPersonalX(owner)) return searchX(input, signal, owner);
+  const held = operatorBlock(owner, runningUsd(owner));
+  if (held) throw new Error(toolRefusal(held));
+  const provider = xSearchProvider(owner) ?? "x", usd = unitEstimate("xSearchUsd");
+  const r = reserve({ userId: owner, botId, tool: "x_search", provider, maxUsd: usd, idemKey: idemKeyOf(botId, "x_search", provider, input) });
+  if (r.kind === "refused") throw new Error(r.message);
+  if (r.kind === "busy") throw new Error("This same search is still running. Wait for it; do not start another.");
+  if (r.kind === "replay") return JSON.parse(r.result) as XSearchResult;
+  let found: XSearchResult;
+  try { found = await searchX(input, signal, owner); }
+  catch (err) { if (!unknownSpend(r.id, err, signal.aborted)) release(r.id); throw err; }
+  settle(r.id, usd, JSON.stringify(found));
+  return found;
+}
+
+async function searchX(input: XSearchInput, signal: AbortSignal, owner?: string): Promise<XSearchResult> {
   const provider = xSearchProvider(owner);
   if (!provider) throw new Error("No X search is set up on this server (X_BEARER_TOKEN for the X API, or XAI_API_KEY for xAI).");
   const query = input.query.trim().slice(0, 4096);

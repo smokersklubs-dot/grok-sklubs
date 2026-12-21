@@ -1,6 +1,7 @@
 import { connectors } from "./connectors.js";
 import { computerKind, workspaceOf } from "./computer.js";
 import { q } from "./db.js";
+import { meterOperatorUse, operatorBlock, operatorKeysAllowed, runningUsd, unitEstimate } from "./hosted.js";
 import { tr } from "./i18n.js";
 import { linuxExec } from "./linux.js";
 import { nativeRoute, nativeSearch } from "./nativesearch.js";
@@ -161,7 +162,12 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
   const hits = (r: WebHit[]) => r.length === 0;
   return [
     { id: "brave-mine", label: "Brave (ta clé)", tier: "owned", estimateUsd: () => 0, available: (c) => !!braveVaultKey(c.bot.userId), run: (a, c) => brave(a.query, braveVaultKey(c.bot.userId)!, c.signal), empty: hits },
-    { id: "brave", label: "Brave", tier: "owned", estimateUsd: () => 0, available: () => !!process.env.BRAVE_API_KEY, run: (a, c) => brave(a.query, process.env.BRAVE_API_KEY!, c.signal), empty: hits },
+    // The server's own key. Hosted mode: counted for the account at the operator's estimate; once its plan stops the service's
+    // keys, this one is passed over and the free ones answer.
+    {
+      id: "brave", label: "Brave", tier: "owned", estimateUsd: () => 0, empty: hits, available: (c) => !!process.env.BRAVE_API_KEY && !operatorBlock(c.bot.userId, runningUsd(c.bot.userId)),
+      run: async (a, c) => { const found = await brave(a.query, process.env.BRAVE_API_KEY!, c.signal); meterOperatorUse(c.bot.userId, c.bot.id, "search:brave", unitEstimate("webSearchUsd")); return found; },
+    },
     // Audit DS-Bot #146: the documented search of the bot's own model provider, with its own key (nativesearch.ts).
     { id: "model-search", label: "Recherche du modèle du bot", tier: "owned", estimateUsd: () => 0, available: (c) => !!nativeRoute(c.bot) && !c.bot.disabledTools.includes("web"), run: (a, c) => nativeSearch(c.bot, a.query, c.signal), empty: hits },
     {
@@ -187,7 +193,7 @@ export function searchProviders(): Provider<SearchArgs, WebHit[]>[] {
     },
   ];
 }
-export const searchChainAvailable = () => !!(process.env.BRAVE_API_KEY || process.env.SEARXNG_URL) || reachAvailable();
+export const searchChainAvailable = (owner?: string) => !!((process.env.BRAVE_API_KEY && (!owner || operatorKeysAllowed(owner))) || process.env.SEARXNG_URL) || reachAvailable();
 
 // ── Transcription ───────────────────────────────────────────────────────────
 interface TranscribeArgs { url: string; lang?: string }

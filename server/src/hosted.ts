@@ -138,7 +138,7 @@ const LEGAL_KEYS: (keyof HostedLegal)[] = ["company", "legalForm", "capital", "a
  */
 export const DEFAULT_SETTINGS: HostedSettings = {
   usdToEur: 0.92, trialDays: 14, graceDays: 7, trialBudgetEur: 2, contactUrl: "", signupDefaultPlan: "free", subscriptionEngines: true, creditPacksEur: [5, 10, 20], creditsForSale: false,
-  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03 },
+  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03, xSearchUsd: 0.05, webSearchUsd: 0.005 },
   legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, ""])) as unknown as HostedLegal,
 };
 const num = (v: unknown, min: number, max: number, dflt: number) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : dflt; };
@@ -160,6 +160,7 @@ export function cleanSettings(raw: any, base: HostedSettings = DEFAULT_SETTINGS)
     estimates: {
       imageUsd: num(e.imageUsd, 0, 1000, base.estimates.imageUsd), videoUsd: num(e.videoUsd, 0, 1000, base.estimates.videoUsd),
       sttUsdPerMinute: num(e.sttUsdPerMinute, 0, 1000, base.estimates.sttUsdPerMinute), ttsUsdPer1kChars: num(e.ttsUsdPer1kChars, 0, 1000, base.estimates.ttsUsdPer1kChars),
+      xSearchUsd: num(e.xSearchUsd, 0, 1000, base.estimates.xSearchUsd), webSearchUsd: num(e.webSearchUsd, 0, 1000, base.estimates.webSearchUsd),
     } satisfies HostedEstimates,
     legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, l[k] === undefined ? base.legal[k] : text(l[k], 400)])) as unknown as HostedLegal,
     creditPacksEur: cleanPacks(r.creditPacksEur, base.creditPacksEur),
