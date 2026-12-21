@@ -3307,6 +3307,7 @@ export const ja: PartialDict = {
   "team.badFile": "このファイルはチームのエクスポートではありません。",
   "team.created_other": "{n}体のボットを作成しました",
   "usage.csv": "CSV をダウンロード",
+  "usage.diagnostics": "診断ツールとテストレポート（詳細）",
   "usage.nearBudget": "今月の予算{budget}の80%以上を使いました。",
   "account.passwordHeading": "パスワード",
   "account.currentPassword": "現在のパスワード",

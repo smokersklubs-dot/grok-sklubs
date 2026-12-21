@@ -3499,6 +3499,7 @@ export const ar: PartialDict = {
   "team.created_few": "تم إنشاء {n} بوتات",
   "team.created_many": "تم إنشاء {n} بوتًا",
   "usage.csv": "تنزيل CSV",
+  "usage.diagnostics": "أدوات التشخيص وتقارير الاختبار (متقدم)",
   "usage.nearBudget": "لقد استخدمت أكثر من 80% من ميزانيتك البالغة {budget} هذا الشهر.",
   "account.passwordHeading": "كلمة المرور",
   "account.currentPassword": "كلمة المرور الحالية",

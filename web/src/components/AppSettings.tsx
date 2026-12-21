@@ -577,7 +577,6 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
-      <EvaluationCenter />
       <ErrorNote>{error}</ErrorNote>
       {!usage && !error && <Loading />}
       {usage && (
@@ -669,6 +668,11 @@ function UsageSection() {
           </div>
         </>
       )}
+      {/* Test reports and the voice call trace: tools for checking, kept below the spending and closed by default. */}
+      <details className="usage-diagnostics">
+        <summary>{t("usage.diagnostics")}</summary>
+        <EvaluationCenter />
+      </details>
     </>
   );
 }

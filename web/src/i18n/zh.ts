@@ -2174,6 +2174,7 @@ export const zh: PartialDict = {
   "team.badFile": "这个文件不是团队导出文件。",
   "team.created_other": "已创建 {n} 个机器人",
   "usage.csv": "下载 CSV",
+  "usage.diagnostics": "诊断工具和测试报告（高级）",
   "usage.nearBudget": "本月你已经用了 {budget} 预算的 80% 以上。",
   "account.passwordHeading": "密码",
   "account.currentPassword": "当前密码",
