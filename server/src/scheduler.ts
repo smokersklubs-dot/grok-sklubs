@@ -23,7 +23,7 @@ import { mailConfigured, sendSystemMail } from "./accountmail.js";
 import { audit } from "./store.js";
 import { checkNative, setFire, syncSlackSockets } from "./native/triggers.js";
 import { tr } from "./i18n.js";
-import { blockingCap, caps, capHolds, noteSkip, skipText } from "./usagecaps.js";
+import { blockingCap, caps, capHolds, checkinTimezone, noteSkip, skipText } from "./usagecaps.js";
 import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users } from "./store.js";
 import { CATCHUP_STAGGER_MS, clearPacing, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
@@ -120,7 +120,7 @@ export function fireRoutine(r: RoutineRecord, payload?: unknown, opts: { outside
   if (skipForDemoModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   if (skipForFailingModel(r, bot, !!opts.byHand)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // Night shift: a heavy routine of a chosen bot waits, quietly, for the night window (manual runs bypass it).
-  if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), settings.checkins(bot.userId).timezone)) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
+  if (!opts.byHand && routineOptions(r.id).heavy && nightHolds(settings.nightShift(bot.userId), bot.id, new Date(), checkinTimezone(bot.userId))) { emit(bot.userId, { type: "routines", botId: bot.id }); return "busy"; }
   // One run at a time (spec 07 A7): a due time that comes while a run is still under way is skipped (a one-off
   // routine is tried again a minute later).
   if (runs.active(r.id) || missionOutstanding(r.id)) {

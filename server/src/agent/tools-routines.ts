@@ -14,6 +14,7 @@ import { describeRoutine, routines, type RoutineInput } from "../routines.js";
 import { stripeFromTool } from "../stripetrigger.js";
 import { schedule, unschedule, fireRoutine } from "../scheduler.js";
 import { bots, rows, settings } from "../store.js";
+import { checkinTimezone } from "../usagecaps.js";
 import type { BuiltinTool, ToolContext } from "./tools.js";
 import { offerUndo, undoText } from "./undoable.js";
 
@@ -168,7 +169,7 @@ export const routineTools: BuiltinTool[] = [
       const cur = settings.checkins(c.user.id);
       if (a.timezone && !isValidTimezone(String(a.timezone))) return { content: `Unknown timezone "${a.timezone}".`, isError: true };
       const times = Array.isArray(a.times) ? a.times.filter((t: unknown) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).slice(0, 6) : cur.times;
-      const next = { ...cur, enabled: !!a.enabled, times: times.length ? times : cur.times, timezone: a.timezone ? String(a.timezone) : cur.timezone };
+      const next = { ...cur, enabled: !!a.enabled, times: times.length ? times : cur.times, timezone: a.timezone ? String(a.timezone) : checkinTimezone(c.user.id) };
       settings.saveCheckins(c.user.id, next);
       const text = next.enabled ? `Check-ins at ${next.times.join(", ")} (${next.timezone})` : "Check-ins off";
       return { content: text, summary: text };

@@ -48,6 +48,7 @@ import { freeComputerMode } from "./freecomputers.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users, type BotRecord, type UserRecord } from "./store.js";
+import { noteBrowserTimezone } from "./agent/turnstamp.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { commitTeamFile, previewTeamFile, templateList } from "./teamfile.js";
 
@@ -440,6 +441,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
 
   api.post("/onboarding/skip", (c) => {
     const user = c.get("user") as UserRecord;
+    noteBrowserTimezone(user.id, c.req.header("x-time-zone")); // the daily summary and the caps follow it from the first day
     q.run("UPDATE users SET onboarding_pending = 0 WHERE id = ?", user.id);
     return c.json({ ok: true });
   });
@@ -451,6 +453,7 @@ export function registerPublicSignupPrivate(api: Hono<any>) {
    */
   api.post("/onboarding/commit", async (c) => {
     const user = c.get("user") as UserRecord;
+    noteBrowserTimezone(user.id, c.req.header("x-time-zone"));
     const b = await bodyOf(c);
     try {
       if (flagsOf(user.id)?.onboarding_pending !== 1) throw new PublicSignupError(409, "The first run is already done.", "done");

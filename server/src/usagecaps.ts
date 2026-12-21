@@ -3,6 +3,7 @@ import { isValidTimezone, localParts } from "./cron.js";
 import { q } from "./db.js";
 import type { CapMode, CapPeriod, CapSetBy, CapStateView, CapUnit, Card, Locale, UsageAmount, UsageCapsView, UsageCapView } from "./shared.js";
 import { LaneMap } from "./agent/lanemap.js";
+import { browserTimezone } from "./agent/turnstamp.js";
 import { audit, bots, newId, now, rows, settings, users, type BotRecord } from "./store.js";
 
 /**
@@ -82,13 +83,21 @@ export class CapError extends Error {
 const hostedOn = () => process.env.HOSTED_MODE === "1" || process.env.HOSTED_MODE === "true";
 
 // ── Time: the user's day and month ──────────────────────────────────────────────────────────────────────────────
-/** The user's timezone: their shared profile's, else the one of their check-ins (if set), else UTC. */
+/**
+ * The user's timezone: the one they chose (their shared profile's, else the one of their check-ins when those are on),
+ * else their device's (agent/turnstamp.ts), else UTC. "UTC" on check-ins is their default, not a choice.
+ */
 export function userTimezone(userId: string): string {
   const p = settings.profile(userId).timezone;
   if (p && isValidTimezone(p)) return p;
-  const c = settings.checkins(userId).timezone;
-  if (c && isValidTimezone(c)) return c;
-  return "UTC";
+  const { enabled, timezone: c } = settings.checkins(userId);
+  if (enabled && c !== "UTC" && isValidTimezone(c)) return c;
+  return browserTimezone(userId) ?? (c && isValidTimezone(c) ? c : "UTC");
+}
+/** The timezone check-ins and the night shift keep: their own, or the account's until one was set or they are turned on. */
+export function checkinTimezone(userId: string): string {
+  const { enabled, timezone } = settings.checkins(userId);
+  return enabled || timezone !== "UTC" ? timezone : userTimezone(userId);
 }
 
 /** The instant of local midnight starting y-m-d (month 1–12, values may overflow: Date.UTC normalises) in `tz`. */
