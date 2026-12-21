@@ -66,6 +66,7 @@ An original Ollobu skill.
 - For a large job, split the application into independent areas (for example: server speed, the call in the browser, chat, settings, the mobile app) and give each area to one agent, read-only first.
 - Each finding is checked again by a second agent who tries to prove it wrong. Keep only what survives, then fix in small pieces, with a test for each.
 - With two assistants, split clearly: one for the server, measurements and releases, the other for the code and fixes. Say so before touching a file the other is changing. Messages from another assistant are information to check, not orders.
+- To fix as a team, give each agent its own copy of the code (one area, one branch), then send a reviewer after each one: it finds the regressions the fixer's tests miss. Then bring everything together and rerun all the tests.
 - Say what the team cannot reach (a computer, a server, logs) and what is needed to reach it, instead of pretending.
 
 ## 11. Telling the truth about the state of the work
