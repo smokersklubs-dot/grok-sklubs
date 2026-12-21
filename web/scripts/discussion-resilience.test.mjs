@@ -200,3 +200,18 @@ test("a failed goal-pill action keeps the pill and its buttons; the next refresh
     await page.waitForFunction(() => !document.querySelector(".goal-pill [role=alert]"));
   } finally { await context.close(); }
 });
+
+test("on a phone, a lost server is said above the composer with « Réessayer »", { skip }, async () => {
+  const { page, context } = await open("", undefined, { width: 390 });
+  try {
+    const hint = page.getByRole("status").filter({ hasText: "n’arrive plus à joindre le serveur" });
+    assert.equal(await hint.count(), 0);
+    await page.evaluate(() => window.__store.setState({ online: false }));
+    await hint.waitFor();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await hint.getByRole("button", { name: "Réessayer" }).click();
+    await page.waitForFunction(() => window.__es.length === 1, undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__es[0].onopen());
+    await hint.waitFor({ state: "detached" });
+  } finally { await context.close(); }
+});
