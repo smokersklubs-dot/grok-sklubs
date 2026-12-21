@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Sklubot Relais — protocol constants and validation helpers.
+ * Ollobu Relais — protocol constants and validation helpers.
  * Pure Node module (no Electron) so it can be unit-tested and reused by the fake server.
  * The normative description lives in docs/RELAIS-PROTOCOLE.md.
  */
@@ -100,7 +100,7 @@ const OPS = Object.freeze({
   'fs.read': { session: false, input: false },
   'fs.write': { session: false, input: true },
   'fs.trash': { session: false, input: true },
-  // Safety rules (1.3): the window in front, a script shown on the command card, the owner's rules from Sklubot.
+  // Safety rules (1.3): the window in front, a script shown on the command card, the owner's rules from Ollobu.
   'window.active': { session: true, input: false },
   'script.peek': { session: true, input: false },
   'guard.set': { session: false, input: false },
@@ -491,7 +491,7 @@ function parseWindowId(v) {
   return id;
 }
 
-/** `scripts` on shell.run (1.3): the scripts the owner saw on Sklubot's card, by SHA-256. @param {unknown} v */
+/** `scripts` on shell.run (1.3): the scripts the owner saw on Ollobu's card, by SHA-256. @param {unknown} v */
 function parseScripts(v) {
   if (v === undefined || v === null) return [];
   if (!Array.isArray(v) || v.length > 3) throw new ProtocolError(ERR.INVALID_ARGS, 'scripts must be a list of 3 at most');

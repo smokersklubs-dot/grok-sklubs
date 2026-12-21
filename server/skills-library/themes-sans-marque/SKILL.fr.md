@@ -3,7 +3,7 @@ name: Thèmes sans marque
 description: Choisir un thème prêt pour une page quand le patron n'a pas de charte - dix matières complètes gardées en fichiers (jetons en OKLCH, polices, surfaces, contrôles, mouvement, ton, ce qu'il faut éviter), choisies selon les mots du sujet, deux ou trois proposées avec une raison, puis appliquées seulement par les jetons de la page.
 ---
 
-> Adaptée de Hallmark (github.com/Nutlope/hallmark, commit 04977e1 ; © 2026 Hallmark contributors, MIT) : dix de ses fichiers de thèmes et sa règle « un thème est une matière, jamais un contenu ». Modifiée pour Sklubot (22/11/2026) : dix thèmes gardés en fichiers de cette compétence (lignes d'image et renvois aux scripts d'origine retirés), choix et vérifications écrits pour un bot Sklubot, traduite en français.
+> Adaptée de Hallmark (github.com/Nutlope/hallmark, commit 04977e1 ; © 2026 Hallmark contributors, MIT) : dix de ses fichiers de thèmes et sa règle « un thème est une matière, jamais un contenu ». Modifiée pour Ollobu (22/11/2026) : dix thèmes gardés en fichiers de cette compétence (lignes d'image et renvois aux scripts d'origine retirés), choix et vérifications écrits pour un bot Ollobu, traduite en français.
 
 # Thèmes sans marque
 

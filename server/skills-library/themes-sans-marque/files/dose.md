@@ -1,4 +1,4 @@
-<!-- Theme "Dose" from Hallmark (github.com/Nutlope/hallmark, commit 04977e1, © 2026 Hallmark contributors, MIT); modified for Sklubot (2026-11-22): picture line removed, references to the original scripts and files replaced. -->
+<!-- Theme "Dose" from Hallmark (github.com/Nutlope/hallmark, commit 04977e1, © 2026 Hallmark contributors, MIT); modified for Ollobu (2026-11-22): picture line removed, references to the original scripts and files replaced. -->
 ---
 name: Dose
 slug: dose

@@ -6,7 +6,7 @@ import { config } from "./config.js";
 import { personalAccountIdentity } from "./subscriptionaccounts.js";
 import type { ActiveSubscriptionAccount } from "./shared.js";
 
-// An operator enables a single personal installation by placing its Sklubot user ID
+// An operator enables a single personal installation by placing its Ollobu user ID
 // in this server-only directory. None of these files is mounted in a bot desktop.
 const dir = path.join(config.dataDir, "personal-chatgpt");
 const registration = path.join(dir, "registration.json");
@@ -67,7 +67,7 @@ export function beginPersonal(owner: string, redirect: string) {
   const state = nonce(), verifier = nonce(), oidcNonce = nonce();
   const url = new URL(issuer + "/api/accounts/authorize");
   url.search = new URLSearchParams({ client_id: saved?.client ?? "dynamic_agent_client",
-    ...(saved ? {} : { agent_name_hint: "Sklubot" }), ext_agent_host_id: hostId(), redirect_uri: redirect,
+    ...(saved ? {} : { agent_name_hint: "Ollobu" }), ext_agent_host_id: hostId(), redirect_uri: redirect,
     response_type: "code", scope, resource, state, nonce: oidcNonce, code_challenge_method: "S256",
     code_challenge: createHash("sha256").update(verifier).digest("base64url") }).toString();
   return { owner, url: url.href, state, verifier, nonce: oidcNonce, redirect, client: saved?.client, sub: saved?.sub };

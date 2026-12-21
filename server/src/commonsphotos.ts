@@ -25,7 +25,7 @@ import { now, type BotRecord } from "./store.js";
  *
  * AUTOMATIC CREDIT. Every photo a bot found is remembered for its account (its credit included). When a page is published
  * or edited with a Commons image (upload.wikimedia.org or thumb.wikimedia.org), the credits it lacks are added at the
- * end of the page, in a block Sklubot owns (<aside data-sklubot-credits>), rewritten on each save; a Commons image the
+ * end of the page, in a block Ollobu owns (<aside data-sklubot-credits>), rewritten on each save; a Commons image the
  * bot never looked up is looked up by name first. An image whose licence is not free, or whose credit cannot be found,
  * is reported to the bot, which must replace or remove it.
  */

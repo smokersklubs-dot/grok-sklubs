@@ -11,7 +11,7 @@ import "./GrokImport.css";
 import "./TeamTemplates.css";
 import "./TeamMarkdown.css";
 
-/* « Équipe Sklubot (.md) » (server/src/teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md): import a whole team from one
+/* « Équipe Ollobu (.md) » (server/src/teammd.ts, teammdimport.ts, docs/FORMAT-EQUIPE.md): import a whole team from one
    Markdown file (a file, a pasted text or an https address) through a review screen — nothing is created before
    « Créer l'équipe » — and share a section or a bot as such a file (never a secret, a chat, a memory or a permission). */
 
@@ -23,7 +23,7 @@ function initialPicks(p: TeamMdPreview): Pick[] {
   return p.bots.map((b, i) => ({
     include: p.room.bots === null || i < p.room.bots || !!b.existingId,
     name: b.existingId ? b.name : b.suggestedName,
-    // A skill that looks like it holds a key, or that this Sklubot does not have, starts unticked.
+    // A skill that looks like it holds a key, or that this Ollobu does not have, starts unticked.
     skills: b.skills.map((s) => s.known && !s.mentionsKey && s.scan?.worst !== "danger"),
     routines: b.routines.map(() => true),
     useModel: false,

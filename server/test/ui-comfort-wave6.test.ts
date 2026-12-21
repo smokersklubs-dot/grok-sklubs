@@ -77,7 +77,7 @@ test("doctor: the owner gets the installation lines, another account only its ow
 });
 
 test("doctor paste text and permission rules (adapted from OpenClaw)", () => {
-  const text = pasteText([{ checkId: "x.y", severity: "warn", title: "t", detail: "", scope: "account" }], { app: "Sklubot", node: "v22.13.0", words: (k) => (k === "t" ? "Voir /home/ana/sklubot/data et https://moi.example.com ana@example.com sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" : k) });
+  const text = pasteText([{ checkId: "x.y", severity: "warn", title: "t", detail: "", scope: "account" }], { app: "Ollobu", node: "v22.13.0", words: (k) => (k === "t" ? "Voir /home/ana/sklubot/data et https://moi.example.com ana@example.com sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD" : k) });
   assert.doesNotMatch(text, /\/home\/ana|example\.com|sk-proj/);
   assert.match(text, /\[WARN\] x\.y/);
   assert.equal(scrub("C:\\Users\\ana\\AppData\\x"), "<chemin>");

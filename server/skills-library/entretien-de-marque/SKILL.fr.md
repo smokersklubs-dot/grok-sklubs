@@ -3,7 +3,7 @@ name: Entretien de marque
 description: Construire l'identité de marque d'une petite entreprise avec son patron en plusieurs courtes séances - pourquoi elle existe, positionnement, clients, personnalité, voix, histoire -, une question à la fois, réponses enregistrées au fur et à mesure, puis un profil de voix tiré de cinq vrais textes et une fiche de charte d'une page (charte.md) que chaque bot lit avant d'écrire ou de dessiner.
 ---
 
-> Adaptée de ECC « brand-discovery » et « brand-voice » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : modules raccourcis pour les petites entreprises, enregistrés en fichiers Sklubot dans le dossier d'équipe, profil de voix sans aspiration des réseaux sociaux, une seule fiche de charte lue par « Design de marque », traduite en français.
+> Adaptée de ECC « brand-discovery » et « brand-voice » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : modules raccourcis pour les petites entreprises, enregistrés en fichiers Ollobu dans le dossier d'équipe, profil de voix sans aspiration des réseaux sociaux, une seule fiche de charte lue par « Design de marque », traduite en français.
 
 # Entretien de marque
 

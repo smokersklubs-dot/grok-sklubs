@@ -126,7 +126,7 @@ export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 
 export class NewerDatabaseError extends Error {
   constructor(public found: number, public supported: number) {
-    super(`The database is at version ${found}, newer than this Sklubot understands (${supported}). It was opened by a more recent version: update Sklubot again, or restore the backup taken before that update (deploy/restore.sh). Nothing was changed.`);
+    super(`The database is at version ${found}, newer than this Ollobu understands (${supported}). It was opened by a more recent version: update Ollobu again, or restore the backup taken before that update (deploy/restore.sh). Nothing was changed.`);
   }
 }
 

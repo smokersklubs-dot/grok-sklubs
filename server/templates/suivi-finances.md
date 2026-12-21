@@ -7,7 +7,7 @@ icon: chart
 category: finance
 tags: ["trésorerie", "dépenses", "impayés", "comptabilité"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Suivi des finances

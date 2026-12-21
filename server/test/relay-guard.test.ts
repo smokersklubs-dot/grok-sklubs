@@ -97,7 +97,7 @@ const GUARD_CAPS = ["window.active", "script.peek", "guard.set", "shell.start", 
 type Active = { app: string; bundle?: string; pid?: number; windowId?: string; title?: string; passwordField?: boolean | null; url?: string | null };
 const EDITOR: Active = { app: "gedit", bundle: "gedit", pid: 10, windowId: "0x1", title: "facture.txt - gedit", passwordField: false };
 
-/** A relay that answers like the Sklubot app; `active` is the window in front, changed by each test. */
+/** A relay that answers like the Ollobu app; `active` is the window in front, changed by each test. */
 class TestRelay {
   ws!: WebSocket;
   msgs: any[] = [];
@@ -180,7 +180,7 @@ test("the server and the relay hold the same lists and parse commands the same w
       assert.deepEqual(G.shortcutVerdict(G.parseKeys(keys), pf, { app: "explorer" }), C.shortcutVerdict(k, pf, { app: "explorer" }), `${keys} on ${pf}`);
     }
   }
-  for (const a of [{ app: "Terminal" }, { app: "1Password" }, { app: "firefox", title: "Sklubot" }, { app: "gedit" }]) assert.equal(G.deniedGroup(a), C.deniedGroup(a));
+  for (const a of [{ app: "Terminal" }, { app: "1Password" }, { app: "firefox", title: "Ollobu" }, { app: "gedit" }]) assert.equal(G.deniedGroup(a), C.deniedGroup(a));
   // The command floor (irreversible.ts list reused + the relay's additions), the "Always" prefix, the vault checks.
   assert.deepEqual(G.DESTRUCTIVE_COMMAND.map((r) => r.source), C.DESTRUCTIVE_COMMAND.map((r: RegExp) => r.source));
   assert.deepEqual(G.FLOOR_EXTRA.map((f) => [f.kind, f.re.source, f.re.flags]), C.FLOOR_EXTRA.map((f: { kind: string; re: RegExp }) => [f.kind, f.re.source, f.re.flags]));
@@ -270,12 +270,12 @@ test("another window came to the front since the screenshot: nothing is sent", a
   await run("call my_screen {}");
 });
 
-test("refused apps in front (password manager, settings, Sklubot itself): nothing typed, the user sees a line", async () => {
-  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Sklubot — Léa" }]) {
+test("refused apps in front (password manager, settings, Ollobu itself): nothing typed, the user sees a line", async () => {
+  for (const a of [{ app: "KeePassXC", title: "KeePassXC" }, { app: "gnome-control-center", title: "Réglages" }, { app: "firefox", title: "Ollobu — Léa" }]) {
     relay.active = { ...a, pid: 20 };
     await run("call my_screen {}");
     const r = await run('call my_type {"text":"x"}');
-    assert.match(r.reply, /refused on the user's computer by Sklubot's safety rules/, a.app);
+    assert.match(r.reply, /refused on the user's computer by Ollobu's safety rules/, a.app);
     assert.ok(!r.ops.includes("keyboard.type"));
   }
   assert.ok((await relayLines(bot)).some((l) => /interdit/.test(l)));

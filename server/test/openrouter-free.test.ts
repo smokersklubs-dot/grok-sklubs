@@ -79,7 +79,7 @@ const fake = http.createServer((req, res) => {
     }
     if (auth !== `Bearer ${SERVER_KEY}` && auth !== `Bearer ${OWN_KEY}`) return json(401, { error: { code: 401, message: "No auth" } });
     if (req.method === "GET" && url === "/api/v1/key") {
-      if (auth === `Bearer ${OWN_KEY}`) return json(200, { data: { label: "Sklubot", limit: 5, limit_remaining: 3.25, usage: 1.75, is_free_tier: false, free_model_daily_requests: { used: 5, limit: 50, remaining: 45 } } });
+      if (auth === `Bearer ${OWN_KEY}`) return json(200, { data: { label: "Ollobu", limit: 5, limit_remaining: 3.25, usage: 1.75, is_free_tier: false, free_model_daily_requests: { used: 5, limit: 50, remaining: 45 } } });
       return json(200, { data: { label: "server", limit: null, limit_remaining: null, usage: 0, is_free_tier: false, free_model_daily_requests: { used: 1000 - poolRemaining, limit: 1000, remaining: poolRemaining } } });
     }
     if (req.method === "POST" && url === "/api/v1/chat/completions") {
@@ -300,7 +300,7 @@ test("« Se connecter avec OpenRouter »: the documented PKCE redirect, nothing 
   assert.equal(u.origin + u.pathname, "https://openrouter.ai/auth");
   assert.equal(u.searchParams.get("callback_url"), "https://bots.example.test/api/openrouter/oauth/callback");
   assert.equal(u.searchParams.get("code_challenge_method"), "S256");
-  assert.equal(u.searchParams.get("key_label"), "Sklubot");
+  assert.equal(u.searchParams.get("key_label"), "Ollobu");
   assert.match(challenge, /^[A-Za-z0-9_-]{43}$/);
   assert.match(state, /^[A-Za-z0-9_-]{20,}$/);
   assert.equal([...u.searchParams.keys()].some((k) => /verifier/i.test(k)), false);

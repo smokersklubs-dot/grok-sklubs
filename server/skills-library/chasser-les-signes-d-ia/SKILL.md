@@ -3,7 +3,7 @@ name: Remove the signs of AI
 description: Review a text that is already written (post, email, web page, video script, product sheet) and remove everything that gives a machine away - staged phrasing, rhythm in threes, inflated words, decorative bold, chat leftovers - then score the result out of 50 before handing it back.
 ---
 
-> Adapted from "humanizer" (© 2025 Siqi Chen, MIT) and "stop-slop" (© 2025 Hardik Pandya, MIT). Modified for Sklubot (2026-12-07): merged into one review pass, list condensed into six families, French equivalents added, translated into French.
+> Adapted from "humanizer" (© 2025 Siqi Chen, MIT) and "stop-slop" (© 2025 Hardik Pandya, MIT). Modified for Ollobu (2026-12-07): merged into one review pass, list condensed into six families, French equivalents added, translated into French.
 
 # Remove the signs of AI
 

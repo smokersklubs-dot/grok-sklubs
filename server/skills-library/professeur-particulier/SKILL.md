@@ -3,7 +3,7 @@ name: Private tutor
 description: Teach the person a subject over several sessions (accounting basics, a software, a language, a trade skill) - start from why they want it, find trustworthy sources, make short interactive lessons as private pages with a quiz, keep a record of what they learned, and come back to it at spaced intervals.
 ---
 
-> Adapted from mattpocock/skills "teach" and its formats (© 2026 Matt Pocock, MIT). Modified for Sklubot (2026-11-22): the learning folder lives in the bot's file library, lessons are private Sklubot pages or artifacts, reminders use routines with the person's approval, condensed and translated into French.
+> Adapted from mattpocock/skills "teach" and its formats (© 2026 Matt Pocock, MIT). Modified for Ollobu (2026-11-22): the learning folder lives in the bot's file library, lessons are private Ollobu pages or artifacts, reminders use routines with the person's approval, condensed and translated into French.
 
 # Private tutor
 

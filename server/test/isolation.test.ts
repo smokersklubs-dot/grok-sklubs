@@ -482,7 +482,7 @@ const NOT_REVEALING: Record<string, { status: number; body?: RegExp; why: string
   "PUT /native/clients/:vendor": { status: 400, body: /client ID/, why: "the caller's own OAuth client for that vendor (validated first)" },
   "DELETE /native/clients/:vendor": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own client for that vendor" },
   "DELETE /policies/:tool": { status: 200, body: /^\{"ok":true\}$/, why: "removes the caller's own policy for that tool" },
-  // The parameter is the id of a skill bundled with Sklubot (the same for everyone): it is added to the caller's own bots.
+  // The parameter is the id of a skill bundled with Ollobu (the same for everyone): it is added to the caller's own bots.
   "POST /skills-library/:id/add": { status: 200, body: /^\{"report":\{"added":\[.*\],"already":\[.*\]\}\}$/, why: "addFromLibrary(user, id): only the caller's own bots" },
   // L153 « pas à pas » (stepguide.ts): the parameter is a Docteur line of the caller's own account; the card goes to the caller's own main bot.
   "POST /doctor/guides/:checkId": { status: 200, body: /^\{"botId":"bot_[0-9a-f]+","seq":\d+\}$/, why: "doctorGuide(user, line): the caller's own Docteur, shown in the caller's own main bot" },

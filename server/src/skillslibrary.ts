@@ -9,10 +9,10 @@ import { skillMeta } from "./skillhealth.js"; import { keepCompanions, skillFile
 import { audit, bots, sha256, skills, type BotRecord } from "./store.js";
 
 /**
- * « Bibliothèque de compétences » (docs/COMPETENCES.md): skills bundled with Sklubot, in server/skills-library/.
+ * « Bibliothèque de compétences » (docs/COMPETENCES.md): skills bundled with Ollobu, in server/skills-library/.
  *
  * Each skill is a folder with SKILL.md (English), optionally SKILL.fr.md (French), LICENSE.txt and NOTICE, listed in
- * catalog.json. Origins: Sklubot's own skills (MIT, the project's licence), skills adapted from the public repositories
+ * catalog.json. Origins: Ollobu's own skills (MIT, the project's licence), skills adapted from the public repositories
  * github.com/anthropics/skills ("anthropic") and github.com/nexu-io/open-design ("opendesign"), Apache-2.0 only (their
  * LICENSE.txt is kept unchanged and their NOTICE and the first line of their text say what was changed, as Apache-2.0 §4
  * asks), the Hermes Bot Kit ("hermes", MIT), and skills adapted from other open-source repositories ("community"): MIT,
@@ -57,12 +57,12 @@ const LICENCE_TEXT: Record<string, RegExp> = {
 };
 /**
  * A "community" skill: its licence is one of MIT, Apache-2.0, CC-BY-4.0, or several joined by " AND " (a skill made from
- * several sources), each found in LICENSE.txt; its NOTICE states the changes ("Modified for Sklubot") and its source is
+ * several sources), each found in LICENSE.txt; its NOTICE states the changes ("Modified for Ollobu") and its source is
  * pinned to a 40-character commit.
  */
 export function licenceOk(licence: string, licenceText: string, notice: string, source: string): boolean {
   const parts = licence.split(" AND ").map((x) => x.trim());
-  return parts.length > 0 && parts.every((x) => LICENCE_TEXT[x]?.test(licenceText)) && /Modified for Sklubot \(\d{4}-\d{2}-\d{2}\)/.test(notice)
+  return parts.length > 0 && parts.every((x) => LICENCE_TEXT[x]?.test(licenceText)) && /Modified for Ollobu \(\d{4}-\d{2}-\d{2}\)/.test(notice)
     && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/tree\/[0-9a-f]{40}(\/|$)/.test(source) && /[0-9a-f]{40}/.test(notice);
 }
 

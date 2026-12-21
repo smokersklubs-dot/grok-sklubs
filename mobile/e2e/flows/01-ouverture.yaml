@@ -15,5 +15,5 @@ appId: ${APP_ID}
 - takeScreenshot: 01-premier-ecran
 # Interface en français, quelle que soit la langue de l'émulateur.
 - tapOn: "Français"
-- assertVisible: "Ton serveur Sklubot"
+- assertVisible: "Ton serveur Ollobu"
 - takeScreenshot: 02-premier-ecran-francais

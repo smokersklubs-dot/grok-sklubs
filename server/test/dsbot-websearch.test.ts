@@ -49,7 +49,7 @@ test("only documented search features, by host; none for an unknown host", () =>
 
 test("a DeepSeek bot searches through the DeepSeek Search API with its own key, and the line says who served", async () => {
   calls.length = 0; resetNativeSkips();
-  answer = () => Response.json({ results: [{ title: "Sklubot", url: "https://example.com/a", snippet: "short", summary: "longer summary" }, { title: "dup", url: "https://example.com/a" }] });
+  answer = () => Response.json({ results: [{ title: "Ollobu", url: "https://example.com/a", snippet: "short", summary: "longer summary" }, { title: "dup", url: "https://example.com/a" }] });
   const o = await runChain("web search", searchProviders(), { query: "météo Lyon" }, { bot: botFor("ds:m") });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.deepseek.com/v1/tools/search");

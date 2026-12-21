@@ -3,7 +3,7 @@
  * "connected" only after a check — the real page, no password field any more — and goes back to "to reconnect" when the
  * sign-in page comes back. Our own code.)
  *
- *  - Entry: a bot typed a saved password (vault_type, agent/tools.ts) into the password field of a site — Sklubot itself
+ *  - Entry: a bot typed a saved password (vault_type, agent/tools.ts) into the password field of a site — Ollobu itself
  *    checked that field (tools-browser.ts typeSecret). The site is « à vérifier ».
  *  - Check: the next pages the bot reads on that site (element snapshots, agent/elements.ts). No password field → the
  *    site is « connecté » (verified at that time). A password field again, later than 2 minutes after the typing or once

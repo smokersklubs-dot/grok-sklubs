@@ -3,7 +3,7 @@ name: Page d'un commerce par métier
 description: Construire la page d'un petit commerce pour qu'elle fonctionne comme les bons sites de son métier - nommer ce que vient faire le visiteur (réserver, venir, acheter, assister, faire appel…), suivre l'anatomie du métier, choisir une structure de page, faire le premier écran d'abord, demander une fois la vraie matière (photos, chiffres, citations), ne jamais inventer un fait, et la relire à froid avant de la remettre.
 ---
 
-> Adaptée de Hallmark (© 2026 Hallmark contributors, MIT) : son « plancher », l'anatomie par mission du visiteur, les structures de page et les étapes « premier écran d'abord » et « relecture à froid ». Modifiée pour Sklubot (22/11/2026) : condensée pour les pages de petits commerces publiées avec page_publish, ses scripts, son tirage de thèmes et son vérificateur remplacés par une courte feuille de style de base et des contrôles dans le navigateur du bot, ligne de sponsor et nom du produit retirés de la méthode, traduite en français.
+> Adaptée de Hallmark (© 2026 Hallmark contributors, MIT) : son « plancher », l'anatomie par mission du visiteur, les structures de page et les étapes « premier écran d'abord » et « relecture à froid ». Modifiée pour Ollobu (22/11/2026) : condensée pour les pages de petits commerces publiées avec page_publish, ses scripts, son tirage de thèmes et son vérificateur remplacés par une courte feuille de style de base et des contrôles dans le navigateur du bot, ligne de sponsor et nom du produit retirés de la méthode, traduite en français.
 
 # Page d'un commerce par métier
 

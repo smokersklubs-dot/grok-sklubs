@@ -1,6 +1,6 @@
 /**
  * "Phone control is off": the phone is paired and the relay left on, but the accessibility service is off. One tap opens
- * Sklubot's page in the accessibility settings; the user turns it on there (the app never does, and never bypasses the
+ * Ollobu's page in the accessibility settings; the user turns it on there (the app never does, and never bypasses the
  * consent of each control session). Checked when the app comes to the front.
  */
 import { useEffect, useState } from "react";

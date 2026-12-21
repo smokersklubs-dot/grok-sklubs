@@ -656,7 +656,7 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       <StudioTopBar title={model.title} editable={editable} save={autosave.state} saveError={autosave.error}
         canUndo={history.past.length > 0} canRedo={history.future.length > 0}
         onRename={title => update({ ...model, title })} onUndo={() => step(undo)} onRedo={() => step(redo)} onRetry={autosave.retry} menu={menu}
-        crumbs={phone ? undefined : ["Sklubot", tr("studio.crumb")]} phone={phone}
+        crumbs={phone ? undefined : ["Ollobu", tr("studio.crumb")]} phone={phone}
         detail={Math.min(...(model.platform ? [platformSpecs[model.platform].width, platformSpecs[model.platform].height] : [1080])) + "p"}>
         {beforeCut && <button className="btn btn-small" type="button" disabled={busy} onClick={() => { commit(beforeCut, model); previewAt(0); }}>{tr("studio.roughUndo")}</button>}
         {!phone && mp4 && editable && <StudioShare name={name} />}

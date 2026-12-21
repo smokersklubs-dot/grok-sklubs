@@ -7,7 +7,7 @@ icon: search
 category: marketing
 tags: ["SEO", "mots-clés", "blog", "Google"]
 language: fr
-author: Sklubot
+author: Ollobu
 categories: [research]
 ---
 

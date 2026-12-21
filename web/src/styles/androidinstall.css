@@ -1,4 +1,4 @@
-/* « Installer Sklubot sur ton téléphone » (AndroidInstall.tsx): the web app's install, its drawn steps, and the APK folded
+/* « Installer Ollobu sur ton téléphone » (AndroidInstall.tsx): the web app's install, its drawn steps, and the APK folded
    under « Fichier APK (avancé) ». App tokens only (tokens.css), light and dark; 390 px first. */
 .pwi { display: grid; gap: 10px; text-align: start; }
 .pwi > .btn-primary { min-height: 48px; }

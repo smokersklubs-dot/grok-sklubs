@@ -138,7 +138,7 @@ function CharacterReview() {
 }
 
 export function mountCharacterReview(root: HTMLElement): void {
-  document.title = "Vérification du personnage — Sklubot";
+  document.title = "Vérification du personnage — Ollobu";
   setLocale("fr");
   if (new URLSearchParams(location.search).get("frame") === "390") {
     createRoot(root).render(<main className="character-review-phone"><a href="?dev=characters">Revenir à la vue bureau</a><iframe title="Personnage à 390 pixels" src="?dev=characters" width={390} height={844} /></main>);

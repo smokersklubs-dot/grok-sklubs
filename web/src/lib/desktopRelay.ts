@@ -1,5 +1,5 @@
 /**
- * « Relier cet ordinateur » from inside the Sklubot desktop app (companion/src/main/auto-link.js).
+ * « Relier cet ordinateur » from inside the Ollobu desktop app (companion/src/main/auto-link.js).
  *
  * The app adds `window.sklubotDesktop.relay` to this page when it shows it in its own window. `link()` makes the app
  * ask the person at the computer, in a native dialog of the app that this page cannot answer: « Laisser tes bots
@@ -21,7 +21,7 @@ export interface DesktopRelayStatus {
   /** Linked to the server shown in the window. */
   linked: boolean;
   sameServer: boolean;
-  /** Linked to another Sklubot server. */
+  /** Linked to another Ollobu server. */
   elsewhere: boolean;
   /** This computer's device id on this server, when linked: absent from this account's list = another account. */
   deviceId: string | null;

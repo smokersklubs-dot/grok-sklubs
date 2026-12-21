@@ -3,7 +3,7 @@ name: Starter design systems
 description: Two ready, brand-free styles (Neutral Modern for tools and dashboards, Warm Editorial for long reads and brand-led pages) as CSS variables for light and dark, and how to write a one-page design system card so every page and deck of a project looks like the same family.
 ---
 
-> styles-de-base — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Sklubot: the two starter systems (design-systems/default and design-systems/warm-editorial) were condensed, commercial fonts replaced by free ones, dark variants added, and the DESIGN.md structure turned into a design system card for Sklubot; translated into French.
+> styles-de-base — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu: the two starter systems (design-systems/default and design-systems/warm-editorial) were condensed, commercial fonts replaced by free ones, dark variants added, and the DESIGN.md structure turned into a design system card for Ollobu; translated into French.
 
 # Starter design systems
 

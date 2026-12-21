@@ -1,5 +1,5 @@
 /**
- * The Sklubot desktop app (companion/) shows this web app in its own window and adds `window.sklubotDesktop`
+ * The Ollobu desktop app (companion/) shows this web app in its own window and adds `window.sklubotDesktop`
  * (companion/src/preload/web-preload.js). Everything here is optional: in a browser the bridge is absent and
  * these calls do nothing.
  */

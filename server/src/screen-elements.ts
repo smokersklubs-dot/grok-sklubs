@@ -1,6 +1,6 @@
 // Portions adapted from vercel-labs/agent-browser (https://github.com/vercel-labs/agent-browser, commit
 // d2dfc782ccdd79d25a9b4f0acced9321789cecb8), Copyright 2025 Vercel Inc., Apache License 2.0: HINT (its HINT_FUNCTION,
-// cli/src/native/snapshot.rs, unchanged) and HREF; modified for Sklubot: called from our Python helper, shown in our own
+// cli/src/native/snapshot.rs, unchanged) and HREF; modified for Ollobu: called from our Python helper, shown in our own
 // snapshot lines. See THIRD_PARTY_NOTICES.md.
 /**
  * The interactive elements of the page in front of a bot's browser, by reference (wave 8, item 6), and actions on one of

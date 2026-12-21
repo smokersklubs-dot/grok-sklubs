@@ -165,12 +165,12 @@ test("reminder call: only the owner's own number, the documented Twilio call, 10
   const form = new URLSearchParams(req.body);
   assert.equal(form.get("To"), "+33600000000");
   assert.equal(form.get("From"), "+33100000000");
-  assert.match(form.get("Twiml")!, /<Say language="fr-FR">Bonjour, ici Juno, de Sklubot\. Petit rappel : Appeler le comptable avant midi\.<\/Say>/);
+  assert.match(form.get("Twiml")!, /<Say language="fr-FR">Bonjour, ici Juno, de Ollobu\. Petit rappel : Appeler le comptable avant midi\.<\/Say>/);
   const again = await tool.run({ message: "Encore" }, ctx());
   assert.equal(again.isError, true);
   assert.match(String(again.content), /10 minutes/);
   assert.equal((await call("GET", "/reminder-call")).json.callsToday, 1);
-  assert.equal(reminderTwiml("A<b>", "x & y", "en"), `<Response><Say language="en-US">Hello, this is A&lt;b&gt; from Sklubot. A reminder: x &amp; y</Say><Pause length="1"/><Say language="en-US">Once more: x &amp; y</Say></Response>`);
+  assert.equal(reminderTwiml("A<b>", "x & y", "en"), `<Response><Say language="en-US">Hello, this is A&lt;b&gt; from Ollobu. A reminder: x &amp; y</Say><Pause length="1"/><Say language="en-US">Once more: x &amp; y</Say></Response>`);
   // The other account has nothing set up: its bot cannot call anyone.
   const maxBot = (await call("POST", "/bots", { name: "Vox" }, maxCookie)).json.bot.id;
   const none = await tool.run({ message: "x" }, { bot: bots.byId(maxBot)!, user: users.byId(max.id)!, depth: 0, signal: new AbortController().signal } as any);

@@ -4,5 +4,5 @@ Sources (each pinned to one commit):
 - stop-slop — © 2025 Hardik Pandya — MIT — https://github.com/hardikpandya/stop-slop/tree/8da1f030185bdfe8471220585162991eaeb970e9
 Licence: MIT — the upstream licence texts are in LICENSE.txt, unchanged.
 
-Modified for Sklubot (2026-12-07): merged into one review pass for a text that is already written; the pattern list condensed into six families; French equivalents of each tic added; scoring table kept; translated into French.
+Modified for Ollobu (2026-12-07): merged into one review pass for a text that is already written; the pattern list condensed into six families; French equivalents of each tic added; scoring table kept; translated into French.
 Only text is included; no script, agent file or other file of the original repositories is bundled.

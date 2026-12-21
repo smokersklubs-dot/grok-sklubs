@@ -7,7 +7,7 @@ class GithubResponseError extends Error {
   constructor(readonly status: number) { super(`GitHub HTTP ${status}`); }
 }
 function githubRequest(url: URL, signal: AbortSignal, accept = "application/vnd.github+json") {
-  return fetch(url, { headers: { accept, "user-agent": "Sklubot" }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
+  return fetch(url, { headers: { accept, "user-agent": "Ollobu" }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
 }
 export async function searchPublicRepositories(query: string, signal: AbortSignal): Promise<PublicRepository[]> {
   const url = new URL("https://api.github.com/search/repositories");

@@ -22,7 +22,7 @@ import { linuxMachines, setAwakeLimit } from "./linux.js";
  * operator's keys pay for, the hard stop at the end of a plan's AI budget, plan limits, and the operator's administration.
  *
  * Everything here is behind HOSTED_MODE=1. With it off, every hook below answers "nothing to say" and the server behaves
- * exactly as a self-hosted Sklubot (server/test/hosted-off.test.ts proves it).
+ * exactly as a self-hosted Ollobu (server/test/hosted-off.test.ts proves it).
  *
  * Who is who:
  *  - Operators: the instance owner (the oldest account, as in googlelogin.ts) and accounts the owner made operators
@@ -34,7 +34,7 @@ import { linuxMachines, setAwakeLimit } from "./linux.js";
  * provider lent to hosted accounts, the image / video / voice services and paid third-party tools on the server's keys —
  * count against the plan's monthly AI budget, converted from USD with the operator's rate. "own" lines (the customer's
  * own keys) and "subscription" lines (their own Claude / ChatGPT sign-in) never do. Unknown prices count at their
- * conservative estimate (est_cost_usd), as everywhere else in Sklubot.
+ * conservative estimate (est_cost_usd), as everywhere else in Ollobu.
  */
 
 export const hostedMode = () => process.env.HOSTED_MODE === "1" || process.env.HOSTED_MODE === "true";

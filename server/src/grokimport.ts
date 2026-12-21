@@ -15,7 +15,7 @@ import { IMPORTED_BOT_AUTONOMY } from "./botdefaults.js";
 import { q } from "./db.js";
 
 /**
- * "Importer depuis Grok Bot": the user asks the assistant they use elsewhere to describe its bots with Sklubot's own
+ * "Importer depuis Grok Bot": the user asks the assistant they use elsewhere to describe its bots with Ollobu's own
  * prompt (GROK_EXPORT_PROMPT_FR / _EN in shared.ts), then pastes the reply here. Format: docs/IMPORT-GROK.md.
  *
  * 1. Parse: the ```json block is found in the reply (prose around it, several blocks, a missing closing fence, no fence

@@ -3,7 +3,7 @@ name: Étude de marché et de concurrence
 description: Étudier un marché ou des concurrents pour aider à décider - chaque affirmation sourcée, les faits séparés des déductions, une estimation TAM/SAM/SOM montrée avec son calcul, un groupe de concurrents délimité et noté sur les mêmes critères avec preuves, une revue de littérature quand la question est scientifique, et un rapport qui se termine par une décision.
 ---
 
-> Adaptée de ECC « market-research », « competitive-platform-analysis », « benchmark-methodology », « competitive-report-structure » et « scientific-thinking-literature-review » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Sklubot (22/11/2026) : réunies en une méthode pour les petites entreprises, critères de notation élargis au-delà des studios de design, services d'aspiration payants retirés, recherches avec search_web, deep_research_start et le navigateur du bot, traduite en français.
+> Adaptée de ECC « market-research », « competitive-platform-analysis », « benchmark-methodology », « competitive-report-structure » et « scientific-thinking-literature-review » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT). Modifiée pour Ollobu (22/11/2026) : réunies en une méthode pour les petites entreprises, critères de notation élargis au-delà des studios de design, services d'aspiration payants retirés, recherches avec search_web, deep_research_start et le navigateur du bot, traduite en français.
 
 # Étude de marché et de concurrence
 

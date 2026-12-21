@@ -1,6 +1,6 @@
 /**
  * L158 « Créations » (backlog A-FAIRE L158; idea from CLI-Anything's preview trajectory — docs/audits/AUDIT-CLI-ANYTHING.md
- * #3, « À faire » 7 — written for Sklubot, no code reused): the bot records each render of a long creative work with
+ * #3, « À faire » 7 — written for Ollobu, no code reused): the bot records each render of a long creative work with
  * `creation_render` (a page it published, an image, a video or another file of its library) under a named stage
  * (study / build / check / ready). The server keeps a copy of each render (so a later overwrite never changes what an
  * earlier step showed: « never show a stale preview as current »), fingerprints it, and keeps ONE "trajectory" card per

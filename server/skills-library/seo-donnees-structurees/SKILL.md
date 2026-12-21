@@ -3,7 +3,7 @@ name: Structured data and sitemap
 description: The technical layers search engines read on a small business site - JSON-LD structured data of the right type (business, product, article, event, recipe…), checked and never claiming what the page does not show; an XML sitemap and robots.txt; language versions with hreflang; and images optimised (text alternatives, size, format, lazy loading).
 ---
 
-> Adapted from claude-seo "seo-schema", "seo-sitemap", "seo-hreflang" and "seo-images" with their schema-type references (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): the plugin's scripts replaced by curl and Pillow on the bot's computer and checks with the official validators opened in the browser; condensed; translated into French.
+> Adapted from claude-seo "seo-schema", "seo-sitemap", "seo-hreflang" and "seo-images" with their schema-type references (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): the plugin's scripts replaced by curl and Pillow on the bot's computer and checks with the official validators opened in the browser; condensed; translated into French.
 
 # Structured data and sitemap
 
@@ -16,7 +16,7 @@ Search engine rules for these change: before relying on a type or a rich result,
 - **Rules**: one JSON-LD block per entity, linked with `@id`; values identical to what the page shows (name, price, hours, address); real absolute addresses for images; dates in ISO format. Never mark up reviews or ratings that are not shown on the page or were copied from elsewhere.
 - **Retired or restricted rich results** (check the current list before advising): FAQ rich results are no longer shown in Google results (FAQPage markup can stay but brings no visual benefit); several older types were retired (e.g. SpecialAnnouncement, CourseInfo, EstimatedSalary, VehicleListing). Never recommend a retired type as if it would show.
 - **Check**: open Google's Rich Results Test and the schema.org validator in your browser with the address or the code; fix every error; warnings are listed for the owner.
-- On Sklubot pages, add or fix the block yourself (page_edit); on the owner's site, give the ready-to-paste code and where to put it.
+- On Ollobu pages, add or fix the block yourself (page_edit); on the owner's site, give the ready-to-paste code and where to put it.
 
 ## 2. Sitemap and robots.txt
 

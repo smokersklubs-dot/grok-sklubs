@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { WebSocket } from "ws";
 
 /**
- * Sklubot Relais, server side (docs/RELAIS-PROTOCOLE.md), driven through the real protocol: a small relay written
+ * Ollobu Relais, server side (docs/RELAIS-PROTOCOLE.md), driven through the real protocol: a small relay written
  * here (the inverse of companion/test/fake-server.js) connects to a real HTTP server running the real API and the
  * real upgrade handler, and plays the user's computer. A scripted model plays the bot.
  */
@@ -208,7 +208,7 @@ test("pairing: the relay gets a code, the user types it in the web app, the rela
   const paired = await relay.waitFor((m) => m.type === "paired", "paired");
   assert.match(paired.deviceId, /^[A-Za-z0-9_.:-]{1,64}$/);
   assert.match(paired.token, /^[A-Za-z0-9._~-]{16,512}$/);
-  assert.equal(paired.serverName, "Sklubot de Léa");
+  assert.equal(paired.serverName, "Ollobu de Léa");
   const welcome = await relay.waitFor((m) => m.type === "welcome", "welcome");
   assert.deepEqual([welcome.v, welcome.deviceId], [1, paired.deviceId]);
   assert.ok(!relay.msgs.some((m) => m.type === "token.rotate"), "a fresh token is not rotated straight away");
@@ -520,7 +520,7 @@ test("Stop in the web app ends the session on the computer and holds the bot bac
   // A routine-like turn (not a message from the user) tries to look again.
   const { enqueue } = await import("../src/agent/loop.js");
   enqueue(bot.id, { kind: "system", text: "call my_screen {}" });
-  await replied(bot, /stopped your control of this computer from Sklubot/);
+  await replied(bot, /stopped your control of this computer from Ollobu/);
   await idle(bot);
   assert.equal(relay.reqs.slice(from).filter((r) => r.op === "session.start").length, 0);
   // Writing to the bot lifts the hold.

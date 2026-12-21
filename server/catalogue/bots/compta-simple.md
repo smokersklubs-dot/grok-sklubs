@@ -7,7 +7,7 @@ icon: tasks
 category: finance
 tags: ["dépenses", "recettes", "TVA"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Compta simple

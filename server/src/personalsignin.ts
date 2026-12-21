@@ -17,7 +17,7 @@ class Callback(http.server.BaseHTTPRequestHandler):
   if p.path!='/auth/callback' or q.get('state')!=[state]:
    self.send_error(404); return
   self.send_response(200); self.send_header('Content-Type','text/plain; charset=utf-8'); self.send_header('Cache-Control','no-store'); self.end_headers()
-  self.wfile.write('Retourne dans Sklubot pour vérifier la connexion.'.encode())
+  self.wfile.write('Retourne dans Ollobu pour vérifier la connexion.'.encode())
   self.server.result=p.query
 with http.server.HTTPServer(('127.0.0.1',port),Callback) as s:
  s.timeout=1; s.result=None

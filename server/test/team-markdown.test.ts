@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-// « Équipe Sklubot (.md) » (teammd.ts, teammdimport.ts, teammdyaml.ts, docs/FORMAT-EQUIPE.md): a whole team in one
+// « Équipe Ollobu (.md) » (teammd.ts, teammdimport.ts, teammdyaml.ts, docs/FORMAT-EQUIPE.md): a whole team in one
 // Markdown file. What is written reads back the same; a preview creates nothing; secrets and forbidden fields are
 // stripped and reported; routines arrive paused; the hosted plan's limits refuse before anything is written; an address
 // is fetched over https through the network guard with a 512 KB cap; re-importing offers update or copy; a file never

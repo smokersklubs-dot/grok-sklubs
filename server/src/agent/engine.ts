@@ -37,7 +37,7 @@ import { callSignal, EngineGone, setEngineSampler, SwitchModel, watchExec, watch
  * Bots that run on their owner's own subscription. Each turn is handed to the provider's official
  * command-line tool (Claude Code for a Claude plan, Codex for a ChatGPT plan) inside the bot's own Linux
  * computer, where the owner signed in once. The tool runs its own agent loop with its own shell, file and
- * web tools; Sklubot's tools (memory, routines, apps, vault, team, screen…) reach it through an MCP
+ * web tools; Ollobu's tools (memory, routines, apps, vault, team, screen…) reach it through an MCP
  * endpoint of this server, with the usual approvals.
  *
  * Command-line options used here were checked against each tool's --help (Claude Code 2.1.325,
@@ -120,7 +120,7 @@ export function parseCodexCatalog(raw: string): string[] {
  */
 type CatalogRunner = () => Promise<string | null>;
 const bundledCatalog: CatalogRunner = async () => {
-  // Labelled and unprivileged like every container of Sklubot: the Docker proxy (dockerproxy.ts) refuses any other.
+  // Labelled and unprivileged like every container of Ollobu: the Docker proxy (dockerproxy.ts) refuses any other.
   const r = await docker(["run", "--rm", "--network", "none", "--memory", "512m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--label", "sklubot=catalog", "--entrypoint", "codex", config.desktopImage, "debug", "models", "--bundled"], { timeoutMs: CATALOG_TIMEOUT_MS, maxBytes: 8_000_000 });
   return r.code === 0 && !r.timedOut ? r.stdout.toString("utf8") : null;
 };
@@ -187,7 +187,7 @@ export async function subscriptionChoices(userId: string, prefer?: string) {
  *   `codex exec -c model_reasoning_effort="high"` prints "reasoning effort: high". The levels each model takes are its
  *   supported_reasoning_levels in `codex debug models`: low, medium, high and xhigh for every listed model. SuperBot:
  *   superbot server/src/adapters/codex.rs:25-26.
- * Sklubot's four levels exist in both tools under the same names, so they pass through unchanged.
+ * Ollobu's four levels exist in both tools under the same names, so they pass through unchanged.
  */
 const ENGINE_EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 export function effortArgs(engine: Engine, effort: string | null | undefined): string[] {
@@ -491,7 +491,7 @@ export function guessOutcome(raw: string, ok: boolean): { status: StepStatus; su
 /**
  * Tool-internal warnings that mean nothing to the person chatting, logged instead of shown. "Exceeded skills context budget.
  * All skill descriptions were removed…": Codex lists the skills it finds on the computer (its own bundled ones and any
- * installed there) within a small share of the context, and drops their descriptions when there are too many. Sklubot
+ * installed there) within a small share of the context, and drops their descriptions when there are too many. Ollobu
  * gives Codex no skills of its own (the bot's skills are in its instructions, AGENTS.md), so there is nothing to fix here.
  */
 const TOOL_NOISE: RegExp[] = [/skills? context budget/i, /^falling back from websockets to https transport\b/i];
@@ -603,7 +603,7 @@ class Transcript {
   fatal = false;
   /** What the failure is, from the stream's structured fields (engine-failure.ts); null: only its words are known. */
   failureClass: FailureClass | null = null;
-  /** Set by watchedExec while the tool runs: stops it at once (Sklubot's tools did not join, L24). */
+  /** Set by watchedExec while the tool runs: stops it at once (Ollobu's tools did not join, L24). */
   stopRun: (() => void) | null = null;
   /** The user moved this message to the next model before the tool said anything ("Switch AI", watch.ts). */
   switched = false;
@@ -728,9 +728,9 @@ export class EngineTimeout extends Error {
 export class EngineFinished extends Error {
   constructor() { super("the tool reported the end of its turn but did not exit"); this.name = "EngineFinished"; }
 }
-/** Why a tool's process is stopped before it did anything: Sklubot's own tool server did not join it (L24). */
+/** Why a tool's process is stopped before it did anything: Ollobu's own tool server did not join it (L24). */
 export class EngineToolsMissing extends Error {
-  constructor() { super("Sklubot's tools did not join the engine"); this.name = "EngineToolsMissing"; }
+  constructor() { super("Ollobu's tools did not join the engine"); this.name = "EngineToolsMissing"; }
 }
 export const isEngineTimeout = (reason: unknown): reason is EngineTimeout => reason instanceof EngineTimeout;
 
@@ -940,7 +940,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
   const model = modelOf(bot.model);
   const args = [
     "claude", "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-    // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
+    // The computer is the bot's own sandbox: tools run without per-call prompts there. Ollobu's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
     "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
@@ -957,7 +957,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
   const before = await claudeIdentityForTurn(bot);
   const latest: { value: SubscriptionUsage | null } = { value: null };
   const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, "/root/files", prompt, (line) => {
-    // Sklubot's tools did not join (L24): the run is being stopped and nothing more it prints is shown or counted.
+    // Ollobu's tools did not join (L24): the run is being stopped and nothing more it prints is shown or counted.
     if (toolsMissing) return;
     let e: any;
     try { e = JSON.parse(line); } catch { return; }
@@ -965,13 +965,13 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     if (e.type === "stream_event" || e.type === "assistant" || e.type === "user") watchOutput(bot.id);
     if (e.type === "system" && e.subtype === "init") {
       sawInit = true;
-      // L24: without Sklubot's own tool server the bot would work with no memory, vault or approvals and answer as if
+      // L24: without Ollobu's own tool server the bot would work with no memory, vault or approvals and answer as if
       // nothing were wrong. Stop the tool at once, before any step, and say so (a server fault, never retried on its own).
       const status = sklubotToolsMissing(e);
       if (status) {
         toolsMissing = true;
         t.failureClass = "server_fault";
-        failure = tr(turn.user.locale, "My Sklubot tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.", { engine: "Claude Code", status });
+        failure = tr(turn.user.locale, "My Ollobu tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.", { engine: "Claude Code", status });
         t.stopRun?.();
         return;
       }
@@ -1137,7 +1137,7 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
   // L24: Codex did not start because our tool server did not answer (nothing was done): a server fault, said plainly.
   if (!produced && CODEX_TOOLS_MISSING.test(res.stderr)) {
     t.failureClass = "server_fault";
-    t.notice(tr(turn.user.locale, "My Sklubot tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.", { engine: "Codex", status: "failed" }));
+    t.notice(tr(turn.user.locale, "My Ollobu tools (memory, vault, approvals) did not join {engine} (status: {status}), so I stopped before doing anything without them. Try again in a moment; if it happens again, restart my computer from the engine panel.", { engine: "Codex", status: "failed" }));
     t.fatal = true;
     return;
   }

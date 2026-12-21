@@ -1,6 +1,6 @@
 # Répertoire OpenDesign
 
-Ce répertoire classe les 169 entrées du dossier skills de la révision 07258801. Il comprend des méthodes, des modèles et des guides pour des outils tiers. Dans Sklubot, demande une entrée par son identifiant, par exemple `opendesign/motion-design`. Ouvre la source pour consulter la procédure et ses prérequis. L’accès aux services mentionnés dépend des outils et comptes connectés au bot.
+Ce répertoire classe les 169 entrées du dossier skills de la révision 07258801. Il comprend des méthodes, des modèles et des guides pour des outils tiers. Dans Ollobu, demande une entrée par son identifiant, par exemple `opendesign/motion-design`. Ouvre la source pour consulter la procédure et ses prérequis. L’accès aux services mentionnés dépend des outils et comptes connectés au bot.
 
 ## Direction artistique et identité
 

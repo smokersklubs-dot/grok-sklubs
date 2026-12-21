@@ -3,7 +3,7 @@ name: Écrire un article avec toi
 description: Écrire un article, une lettre d'info ou un long post avec la personne en trois temps - recueillir ses fragments bruts, les mettre dans l'ordre qu'un lecteur peut suivre (chaque idée expliquée avant d'être utilisée), puis rédiger paragraphe par paragraphe après qu'elle a choisi un début parmi deux ou trois - en enregistrant au fur et à mesure.
 ---
 
-> Adaptée de mattpocock/skills « writing-fragments », « writing-beats » et « writing-shape » (© 2026 Matt Pocock, MIT). Modifiée pour Sklubot (22/11/2026) : les trois compétences d'écriture réunies en une méthode en trois temps, fichiers enregistrés avec file_save dans la bibliothèque du bot, exemples pour des patrons, traduite en français.
+> Adaptée de mattpocock/skills « writing-fragments », « writing-beats » et « writing-shape » (© 2026 Matt Pocock, MIT). Modifiée pour Ollobu (22/11/2026) : les trois compétences d'écriture réunies en une méthode en trois temps, fichiers enregistrés avec file_save dans la bibliothèque du bot, exemples pour des patrons, traduite en français.
 
 # Écrire un article avec toi
 

@@ -3,7 +3,7 @@ name: Brand sheet (design)
 description: Describe an existing look in words plus exact values - from a page or screenshot the owner shows, or from the source files of their site - mood, colours with a descriptive name, hex code and role, type, shapes, depth, layout - and save it as the "Look" part of the brand sheet so every later page follows it.
 ---
 
-> Adapted from google-labs-code/stitch-skills "design-md" and "extract-design-md" (© 2026 Google LLC, Apache License 2.0). Modified for Sklubot (2026-11-22): the original design tool's server, project lookups and generation notes removed; the analysis works from a page opened in the bot's browser, a screenshot or a site's source files (read, never run); the result is written into the Sklubot brand sheet; translated into French. 2026-12-07: reads a DESIGN.md as a source and can write the sheet as one.
+> Adapted from google-labs-code/stitch-skills "design-md" and "extract-design-md" (© 2026 Google LLC, Apache License 2.0). Modified for Ollobu (2026-11-22): the original design tool's server, project lookups and generation notes removed; the analysis works from a page opened in the bot's browser, a screenshot or a site's source files (read, never run); the result is written into the Ollobu brand sheet; translated into French. 2026-12-07: reads a DESIGN.md as a source and can write the sheet as one.
 
 # Brand sheet (design)
 

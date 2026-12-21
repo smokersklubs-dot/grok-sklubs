@@ -3,7 +3,7 @@ name: Customs and shipping abroad
 description: For a small shop selling or buying outside its customs area - classify each product (HS code, the rules in order), prepare a correct commercial invoice and customs papers, choose who pays what (Incoterms 2020), check preferential origin and sanctions lists before shipping, and answer a customs letter calmly, with the official sources each time.
 ---
 
-> Adapted from ECC "customs-trade-compliance" (© 2026 Affaan Mustafa and ECC contributors; this skill is licensed Apache License 2.0 in its front matter). Modified for Sklubot (2026-11-22): condensed for a small online shop (parcels and small B2B shipments) instead of a multinational's trade department, the official sources named for each step, what needs the owner's decision made explicit, translated into French. Not legal advice: a customs broker or the customs service decides.
+> Adapted from ECC "customs-trade-compliance" (© 2026 Affaan Mustafa and ECC contributors; this skill is licensed Apache License 2.0 in its front matter). Modified for Ollobu (2026-11-22): condensed for a small online shop (parcels and small B2B shipments) instead of a multinational's trade department, the official sources named for each step, what needs the owner's decision made explicit, translated into French. Not legal advice: a customs broker or the customs service decides.
 
 # Customs and shipping abroad
 

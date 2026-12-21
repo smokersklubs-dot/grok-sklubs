@@ -16,7 +16,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
 /**
  * The bot's own browser, the rest of the sweep of agent-browser and chrome-devtools-mcp ("Ce qui manque encore").
- * Sklubot's own code; the browser part is browser-extra.ts (CDP, documented there). Linux computers only.
+ * Ollobu's own code; the browser part is browser-extra.ts (CDP, documented there). Linux computers only.
  *  - browser_screenshot: the whole page, or one element by reference, of any site; dark mode and / or a phone-sized
  *    screen for that one look (reset right after); kept in the bot's files when asked (`save`).
  *  - browser_pdf: the page saved as a PDF into the bot's library (files/pages).

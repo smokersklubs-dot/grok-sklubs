@@ -3,7 +3,7 @@ name: Parcels and returns
 description: Handle delivery problems and product returns for a small online shop - sort the incident (delay, damage, loss, wrong address), gather the evidence and claim from the carrier in time, decide when to absorb the cost, grade returned items and choose what to do with them, spot abuse without punishing honest customers, and answer customers clearly.
 ---
 
-> Adapted from ECC "logistics-exception-management" and "returns-reverse-logistics" (© 2026 Affaan Mustafa and ECC contributors; these skills are licensed Apache License 2.0 in their front matter, and the repository is under the MIT License). Modified for Sklubot (2026-11-22): condensed for small shops and parcels instead of freight, US legal deadlines replaced by "check the rule in force" with French and EU pointers, translated into French.
+> Adapted from ECC "logistics-exception-management" and "returns-reverse-logistics" (© 2026 Affaan Mustafa and ECC contributors; these skills are licensed Apache License 2.0 in their front matter, and the repository is under the MIT License). Modified for Ollobu (2026-11-22): condensed for small shops and parcels instead of freight, US legal deadlines replaced by "check the rule in force" with French and EU pointers, translated into French.
 
 # Parcels and returns
 

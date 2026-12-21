@@ -11,7 +11,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 
 /**
- * `onChunk`: each piece of output as it comes (streamed to Sklubot as `shell.output` events by RelayCore).
+ * `onChunk`: each piece of output as it comes (streamed to Ollobu as `shell.output` events by RelayCore).
  * @param {{ command: string, timeoutMs: number, maxOutputBytes: number, cwd: string|null, signal?: AbortSignal, onChunk?: (stream: 'stdout'|'stderr', text: string) => void }} a
  * @returns {Promise<{ exitCode: number|null, signal: string|null, stdout: string, stderr: string, truncated: boolean, timedOut: boolean, cancelled: boolean, durationMs: number }>}
  */

@@ -3,18 +3,18 @@ import { announce, devices, labelOf, liveDevice, relayRequest, whenRelayEvent, t
 import { audit, bots, clip, rows, users } from "./store.js";
 
 /**
- * L177 « Android par USB » — the server's side of Sklubot Relais protocol 1.9 (docs/RELAIS-PROTOCOLE.md §20). An
+ * L177 « Android par USB » — the server's side of Ollobu Relais protocol 1.9 (docs/RELAIS-PROTOCOLE.md §20). An
  * Android phone plugged by USB into one of the owner's computers is driven by the Relais with Google's own `adb`
  * (companion/src/main/capabilities/adb.js, rules in companion/src/main/phone-usb.js). Here:
- *  - which phones each computer sees (`android.devices`, asked by Sklubot itself: bot "sklubot", never a bot's id);
+ *  - which phones each computer sees (`android.devices`, asked by Ollobu itself: bot "sklubot", never a bot's id);
  *  - who uses which phone, from the Relais' own events (`phone.started` / `phone.ended`), for « utilisé par … »;
- *  - « Arrêter » in Settings → My linked devices: `android.release` by Sklubot (the Relais forgets every yes for that phone)
+ *  - « Arrêter » in Settings → My linked devices: `android.release` by Ollobu (the Relais forgets every yes for that phone)
  *    and the bot is held back 10 minutes (it may not take the phone again on its own).
  * Only devices of the caller's own account: every entry point checks `devices.owned` / `liveDevice(userId, …)`.
  */
 
 export const ANDROID_CAP = "android.devices";
-const SKLUBOT = { id: "sklubot", name: "Sklubot" };
+const SKLUBOT = { id: "sklubot", name: "Ollobu" };
 const HOLD_MS = 10 * 60_000;
 const LIST_TTL_MS = 15_000;
 
@@ -72,7 +72,7 @@ export function phonesView(deviceId: string, listing: PhoneListing) {
   return { adb: listing.adb, devices: listing.devices.map((d) => ({ ...d, inUse: using.get(d.serial) ? { botId: using.get(d.serial)!.botId, botName: using.get(d.serial)!.botName, since: using.get(d.serial)!.since } : null })), checkedAt: listing.at };
 }
 
-/** « Arrêter » from Sklubot: the Relais releases the phone and forgets its yes; the bot is held back for 10 minutes. */
+/** « Arrêter » from Ollobu: the Relais releases the phone and forgets its yes; the bot is held back for 10 minutes. */
 export async function stopPhone(userId: string, deviceId: string, serial: string | null): Promise<boolean> {
   if (!devices.owned(userId, deviceId) || !liveDevice(userId, deviceId)) return false;
   for (const [s, u] of uses.get(deviceId) ?? []) if (!serial || s === serial) holds.set(holdKey(u.botId, deviceId, s), Date.now() + HOLD_MS);
@@ -99,7 +99,7 @@ const botOf = (v: unknown): { id: string; name: string } | null => {
 
 const REASONS: Record<string, string> = {
   bot: "the bot released it", user_stop: "you pressed Stop on the computer", hotkey: "you pressed the Stop shortcut on the computer",
-  idle: "nothing happened for 2 minutes", stopped: "you stopped it from Sklubot", unplugged: "the phone was unplugged", handover: "another bot took over",
+  idle: "nothing happened for 2 minutes", stopped: "you stopped it from Ollobu", unplugged: "the phone was unplugged", handover: "another bot took over",
   disconnected: "the connection was lost", paused: "the relay was paused on the computer",
 };
 

@@ -12,7 +12,7 @@ import type { Effort } from "./types.js";
  *  - prompt cache: "We highly recommend setting a prompt_cache_key (Responses API; x-grok-conv-id header on Chat
  *    Completions)" so that cache hits are reliable. https://docs.grok.com/developers/grok-4-7
  *
- * Sklubot's own default effort is "medium" (a new bot): it sends nothing then, so the model keeps xAI's default, as before
+ * Ollobu's own default effort is "medium" (a new bot): it sends nothing then, so the model keeps xAI's default, as before
  * this change. "low" answers faster; "high" / "xhigh" think longer.
  */
 export function isXaiBaseUrl(baseUrl: string): boolean {
@@ -21,7 +21,7 @@ export function isXaiBaseUrl(baseUrl: string): boolean {
 
 const bare = (model: string) => model.replace(/^x-ai\//, "").toLowerCase();
 
-/** The `reasoning_effort` to send for this xAI model and Sklubot effort, or undefined to send none. */
+/** The `reasoning_effort` to send for this xAI model and Ollobu effort, or undefined to send none. */
 export function xaiEffort(model: string, effort: Effort | undefined): string | undefined {
   if (!effort || effort === "medium") return undefined;
   const m = bare(model);

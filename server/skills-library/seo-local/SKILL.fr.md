@@ -3,7 +3,7 @@ name: SEO local
 description: Rendre une activité locale (boutique, restaurant, artisan, cabinet) facile à trouver près de chez soi - sa fiche d'établissement Google, le même nom, la même adresse et le même téléphone partout, des avis et des réponses honnêtes, des pages locales et des données structurées, des liens locaux - avec une liste priorisée de gains rapides, d'efforts moyens et de grands chantiers.
 ---
 
-> Adaptée de claude-seo « seo-local » et de ses fiches sur les données locales et la fiche d'établissement (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : services de données payants, API de cartes et statistiques de tiers retirés ; modifications de la fiche laissées au patron ou faites seulement avec son accord ; règles sur les avis gardées ; condensée et traduite en français.
+> Adaptée de claude-seo « seo-local » et de ses fiches sur les données locales et la fiche d'établissement (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : services de données payants, API de cartes et statistiques de tiers retirés ; modifications de la fiche laissées au patron ou faites seulement avec son accord ; règles sur les avis gardées ; condensée et traduite en français.
 
 # SEO local
 

@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   s.summary        = package['description']
   s.description    = package['description']
   s.license        = package['license']
-  s.author         = 'Sklubot'
+  s.author         = 'Ollobu'
   s.homepage       = 'https://sklubot.sklubs.fr'
   s.platforms      = {
     :ios => '16.4'

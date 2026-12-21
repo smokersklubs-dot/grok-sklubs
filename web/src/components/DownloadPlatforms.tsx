@@ -1,7 +1,7 @@
 /**
  * The download page's shared parts (DownloadPage.tsx, components/download/*): a command to copy, release links, the
  * iPhone home-screen steps, the other ways to install, and every file in one table with how to check a file.
- * All from GET /api/downloads (lib/downloads.ts): a system without a file says so and offers Sklubot online instead,
+ * All from GET /api/downloads (lib/downloads.ts): a system without a file says so and offers Ollobu online instead,
  * never a button that leads nowhere. iPhone and iPad have no app: the card says so and gives the home-screen steps.
  */
 import { useState } from "react";

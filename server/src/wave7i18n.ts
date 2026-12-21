@@ -16,7 +16,7 @@ export const WAVE7_FR: Record<string, string> = {
   "The agent's address must start with https://.": "L'adresse de l'agent doit commencer par https://.",
   "Give the agent's address (https://…).": "Donne l'adresse de l'agent (https://…).",
   "This address gives no Agent Card.": "Cette adresse ne donne pas de fiche d'agent (Agent Card).",
-  "This agent offers no JSON-RPC interface (the only one Sklubot speaks).": "Cet agent n'offre pas d'accès JSON-RPC (le seul que Sklubot parle).",
+  "This agent offers no JSON-RPC interface (the only one Ollobu speaks).": "Cet agent n'offre pas d'accès JSON-RPC (le seul que Ollobu parle).",
   "At most 20 other agents.": "20 autres agents au plus.",
   // L174
   "No such plugin.": "Ce greffon n'existe pas.", "No such bot.": "Ce bot n'existe pas.",

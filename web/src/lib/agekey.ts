@@ -52,5 +52,5 @@ export async function makeAgeKey(now = new Date()): Promise<AgeKeyPair> {
   const recipient = bech32("age", pub);
   const identity = bech32("AGE-SECRET-KEY-", priv).toUpperCase();
   priv.fill(0);
-  return { recipient, identity, file: `# Sklubot — clé de sauvegarde / backup key\n# created: ${now.toISOString()}\n# public key: ${recipient}\n${identity}\n` };
+  return { recipient, identity, file: `# Ollobu — clé de sauvegarde / backup key\n# created: ${now.toISOString()}\n# public key: ${recipient}\n${identity}\n` };
 }

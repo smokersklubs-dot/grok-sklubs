@@ -3,7 +3,7 @@ name: Local SEO
 description: Make a local business (shop, restaurant, craftsman, practice) easy to find nearby - its Google Business Profile, identical name, address and phone everywhere, reviews and honest replies, local pages and structured data, local links - with a prioritised list of quick wins, medium efforts and big moves.
 ---
 
-> Adapted from claude-seo "seo-local" and its local schema and Business Profile references (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): paid data services, maps APIs and third-party statistics removed; profile changes left to the owner or done only with their approval; review rules kept; condensed and translated into French.
+> Adapted from claude-seo "seo-local" and its local schema and Business Profile references (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): paid data services, maps APIs and third-party statistics removed; profile changes left to the owner or done only with their approval; review rules kept; condensed and translated into French.
 
 # Local SEO
 

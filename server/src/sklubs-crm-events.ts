@@ -6,7 +6,7 @@ import type { UserRecord } from "./store.js";
 /**
  * Fil des nouvelles du CRM (contrat v1 du 7 décembre 2026, ADR-044 côté CRM) : `GET /api/ai/events?after=&limit=`.
  *
- * Sklubot garde, par compte autorisé, le dernier numéro déjà lu et le renvoie en `after`. Les numéros ne font que monter
+ * Ollobu garde, par compte autorisé, le dernier numéro déjà lu et le renvoie en `after`. Les numéros ne font que monter
  * et il peut en manquer. Un type inconnu est ignoré sans erreur. Le fil ne porte qu'un titre court : le détail se lit
  * avec les autres actions du même compte. Rien ici n'écrit dans le CRM.
  */

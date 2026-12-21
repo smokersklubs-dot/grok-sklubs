@@ -18,7 +18,7 @@ import { noteWindows, retryLine, titleOfWindow, windowIdArg } from "./mywindows.
 import { mkdirSync, writeFileSync } from "node:fs"; import path from "node:path"; import { resolveInWorkspace } from "../computer.js"; // platform item 11 (mediaResult)
 
 /**
- * "mycomputer": the bot uses one of the user's own computers through Sklubot Relais (relay.ts, protocol in
+ * "mycomputer": the bot uses one of the user's own computers through Ollobu Relais (relay.ts, protocol in
  * docs/RELAIS-PROTOCOLE.md). Two locks, both required:
  *  - on the computer, the relay asks the user itself (control session, then each command) and enforces Stop;
  *  - here, the app's approval cards (the gates below): taking control, and every command, the first time; always
@@ -54,20 +54,20 @@ export interface Target { id: string; name: string; label: string; kind: DeviceK
 /** The device a call is about: the one named, else the bot's own choice (computershare.ts), else the only one connected. */
 export function pick(userId: string, wanted: unknown, botId?: string): { target?: Target; error?: string } {
   const all = devices.list(userId);
-  if (!all.length) return { error: "The user has no computer or phone linked to Sklubot. They can link one in Settings → My linked devices (with the Sklubot Relais app, or the Sklubot Android app for a phone)." };
+  if (!all.length) return { error: "The user has no computer or phone linked to Ollobu. They can link one in Settings → My linked devices (with the Ollobu Relais app, or the Ollobu Android app for a phone)." };
   const w = typeof wanted === "string" ? wanted.trim().toLowerCase() : "";
   let row = w ? all.find((d) => d.id.toLowerCase() === w) ?? all.find((d) => d.name.toLowerCase() === w) ?? all.find((d) => d.name.toLowerCase().startsWith(w)) : undefined;
   if (w && !row) return { error: `No linked computer is called "${clip(String(wanted), 60)}". Linked: ${all.map((d) => d.name).join(", ")}.` };
   const chosen = !row && botId ? botDevice.get(userId, botId) : null;
   if (chosen) {
     row = all.find((d) => d.id === chosen)!;
-    if (!liveDevice(userId, row.id)) return { error: `This bot is set to use the computer "${row.name}" (its settings: Computer of this bot), and it is not connected right now. Ask the user to open Sklubot Relais on it, or to pick another computer for you in your settings. Do not use another computer on your own.` };
+    if (!liveDevice(userId, row.id)) return { error: `This bot is set to use the computer "${row.name}" (its settings: Computer of this bot), and it is not connected right now. Ask the user to open Ollobu Relais on it, or to pick another computer for you in your settings. Do not use another computer on your own.` };
   }
   if (!row) {
     const up = all.filter((d) => liveDevice(userId, d.id));
     if (up.length > 1) return { error: `Several computers are connected (${up.map((d) => d.name).join(", ")}). Say which one with "device".` };
     row = up[0] ?? (all.length === 1 ? all[0] : undefined);
-    if (!row) return { error: `None of the user's devices is connected right now (${all.map((d) => d.name).join(", ")}). The Sklubot Relais app must be running on the computer, or the relay turned on in the Sklubot Android app on the phone.` };
+    if (!row) return { error: `None of the user's devices is connected right now (${all.map((d) => d.name).join(", ")}). The Ollobu Relais app must be running on the computer, or the relay turned on in the Ollobu Android app on the phone.` };
   }
   return { target: { id: row.id, name: row.name, label: labelOf(row), kind: deviceKindOf(row), platform: row.platform } };
 }
@@ -185,20 +185,20 @@ const REFUSALS: Record<string, { model: string; user?: string; summary: string }
   locked: { model: "The user pressed Stop on their computer: everything is refused until they allow control again there, themselves. Do not retry. Tell them what you were doing and wait.", user: "{device} is locked (Stop was pressed there): {bot} cannot use it until you allow control again on that computer.", summary: "locked (Stop)" },
   rate_limited: { model: "Too many requests or permission questions on that computer. Do not retry on your own; wait {wait} at least, or ask the user.", user: "{device} is limiting {bot}'s requests.", summary: "too many requests" },
   busy: { model: "Another bot has the control session on that computer right now. Do not retry in a loop: tell the user, or wait until it is free.", user: "{device} is busy with another bot.", summary: "another bot has control" },
-  permission_missing: { model: "The computer lacks a system permission the relay needs (on macOS: Screen Recording and Accessibility for Sklubot Relais). Ask the user to grant it in the system settings, then to tell you.", user: "{device} needs a system permission for Sklubot Relais (macOS: Screen Recording / Accessibility).", summary: "system permission missing" },
-  offline: { model: "That computer is not connected right now (the Sklubot Relais app is closed, paused, or the computer is off). Do not retry in a loop: tell the user.", summary: "computer offline" },
+  permission_missing: { model: "The computer lacks a system permission the relay needs (on macOS: Screen Recording and Accessibility for Ollobu Relais). Ask the user to grant it in the system settings, then to tell you.", user: "{device} needs a system permission for Ollobu Relais (macOS: Screen Recording / Accessibility).", summary: "system permission missing" },
+  offline: { model: "That computer is not connected right now (the Ollobu Relais app is closed, paused, or the computer is off). Do not retry in a loop: tell the user.", summary: "computer offline" },
   timeout: { model: "The computer did not answer in time. Check its state (look again) before doing anything else; do not repeat an action that may have gone through.", summary: "no answer in time" },
   stopped: { model: "Stopped.", summary: "stopped" },
   voice_pending: { model: "The owner is speaking. No action was sent. Wait for the confirmed words, then recheck the screen. Do not retry this request.", summary: "waiting for voice" },
   fresh_screenshot_required: { model: "Take a full my_screen before pointing or clicking. The previous picture is read-only. No pointer input was sent.", summary: "full screenshot required" },
   // Files (protocol 1.1): refusals decided by the relay on the computer, from the folders the user shared there.
-  forbidden: { model: "The relay refused: that file or folder is not in a folder the user shared with Sklubot, or it is hidden, a system or backup folder, a file that typically holds secrets, or a program. Do not try another path to it.", summary: "refused by the computer" },
+  forbidden: { model: "The relay refused: that file or folder is not in a folder the user shared with Ollobu, or it is hidden, a system or backup folder, a file that typically holds secrets, or a program. Do not try another path to it.", summary: "refused by the computer" },
   read_only: { model: "The user shared that folder for reading only, on their computer. Do not try to write there: tell them, or save the file in your own library instead.", summary: "read-only folder" },
   not_found: { model: "No such file or folder there.", summary: "not found" },
   exists: { model: "A file of that name already exists: nothing was written. Pick another name, or use mode \"replace\" if the user asked to change that file (its old version goes to the trash).", summary: "already exists" },
   too_large: { model: "Too large for the relay (reading: 256 KiB of text at most; writing: 200 KiB).", summary: "too large" },
   // Phones (protocol 1.2): refusals decided on the phone itself.
-  blocked_app: { model: "The app on the phone's screen is one the user blocked (banking, payment or another app they chose), or it is Sklubot itself (which you may look at but never tap or type in). Nothing was done. Do not try to reach it another way: ask the user to do that part themselves.", user: "{bot} was refused on {device}: the app on screen is blocked there.", summary: "blocked app on the phone" },
+  blocked_app: { model: "The app on the phone's screen is one the user blocked (banking, payment or another app they chose), or it is Ollobu itself (which you may look at but never tap or type in). Nothing was done. Do not try to reach it another way: ask the user to do that part themselves.", user: "{bot} was refused on {device}: the app on screen is blocked there.", summary: "blocked app on the phone" },
   screen_locked: { model: "The phone is locked (its lock screen is showing). Do not try to unlock it: ask the user to unlock their phone, then to tell you.", user: "{bot} is waiting: {device} is locked.", summary: "phone locked" },
   binary: { model: "That file is not text: it cannot be read this way.", summary: "not text" },
 };
@@ -206,7 +206,7 @@ const REFUSALS: Record<string, { model: string; user?: string; summary: string }
 const seconds = (ms?: number) => (ms && ms > 0 ? `${Math.ceil(ms / 1000)} s` : "a minute");
 
 /** On a phone, the system permission is the accessibility service, turned on by the user in Android's settings. */
-const PHONE_PERMISSION = { model: "The Sklubot accessibility service is off on the phone: without it the phone cannot be seen or used. Ask the user to turn it on (Sklubot app → Phone control → Open accessibility settings), then to tell you.", user: "{device} needs the Sklubot accessibility service (Android settings → Accessibility).", summary: "accessibility service off" };
+const PHONE_PERMISSION = { model: "The Ollobu accessibility service is off on the phone: without it the phone cannot be seen or used. Ask the user to turn it on (Ollobu app → Phone control → Open accessibility settings), then to tell you.", user: "{device} needs the Ollobu accessibility service (Android settings → Accessibility).", summary: "accessibility service off" };
 
 function refusal(c: ToolContext, t: Target, r: Extract<RelayResult, { ok: false }>): ToolOutput {
   if (t.kind === "computer" && GUARD_REFUSALS[r.code]) return guardRefusal(c, t.label, r.code, COMPUTER_GUARD_VARS[r.code]);
@@ -248,7 +248,7 @@ export async function inSession(c: ToolContext, a: Record<string, any>, need: Ne
   const t = p.target;
   const live = liveDevice(c.user.id, t.id);
   if (!live) return refusal(c, t, { ok: false, code: "offline", message: "" });
-  if (heldBack(c.bot.id, t.id)) return { content: "The user stopped your control of this computer from Sklubot. Do not take control again unless they ask you to.", isError: true, summary: tr(c.user.locale, "stopped by you") };
+  if (heldBack(c.bot.id, t.id)) return { content: "The user stopped your control of this computer from Ollobu. Do not take control again unless they ask you to.", isError: true, summary: tr(c.user.locale, "stopped by you") };
   if (live.locked) return refusal(c, t, { ok: false, code: "locked", message: "" });
   const hadSession = live.session?.botId === c.bot.id;
   if (!hadSession) {
@@ -462,8 +462,8 @@ function filesTarget(c: ToolContext, a: Record<string, any>): { target: Target }
   const live = liveDevice(c.user.id, p.target.id);
   if (!live) return { out: refusal(c, p.target, { ok: false, code: "offline", message: "" }) };
   if (live.locked) return { out: refusal(c, p.target, { ok: false, code: "locked", message: "" }) };
-  if (p.target.kind === "phone") return { out: { content: `${p.target.label} is a phone: shared folders exist only on computers (Sklubot Relais).`, isError: true, summary: tr(c.user.locale, "not on a phone") } };
-  if (!FILE_OPS.every((op) => live.capabilities.includes(op))) return { out: { content: `The Sklubot Relais app on ${p.target.label} is too old for files (it needs protocol 1.1). Ask the user to update it.`, isError: true, summary: tr(c.user.locale, "relay too old") } };
+  if (p.target.kind === "phone") return { out: { content: `${p.target.label} is a phone: shared folders exist only on computers (Ollobu Relais).`, isError: true, summary: tr(c.user.locale, "not on a phone") } };
+  if (!FILE_OPS.every((op) => live.capabilities.includes(op))) return { out: { content: `The Ollobu Relais app on ${p.target.label} is too old for files (it needs protocol 1.1). Ask the user to update it.`, isError: true, summary: tr(c.user.locale, "relay too old") } };
   const keep = a.folder ? keepOutInText(`${a.folder}/${a.path ?? ""}`, guards.get(c.user.id, p.target.id).keepFolders) : null;
   if (keep) return { out: guardRefusal(c, p.target.label, "keep_out", { what: keep }) };
   // nod 9: the switch was off, so this call ran only after the owner allowed the card that turns it back on.
@@ -475,7 +475,7 @@ function filesTarget(c: ToolContext, a: Record<string, any>): { target: Target }
 }
 
 const fileTools: BuiltinTool[] = [
-  tool("my_files", "List the folders the user shared with Sklubot on their own computer (in the Sklubot Relais app), or the content of one of them. Hidden, system and secret files are never shown.",
+  tool("my_files", "List the folders the user shared with Ollobu on their own computer (in the Ollobu Relais app), or the content of one of them. Hidden, system and secret files are never shown.",
     obj({ folder: str("Optional: a shared folder to list (by name); without it, the shared folders themselves"), path: str("Optional: a subfolder inside it"), device: DEVICE }), {
     activity: "reading", label: "Listing your files", outside: true, audited: true, gate: filesReadGate, detail: (a) => clip(String(a.folder ?? ""), 40),
     run: async (a, c) => {
@@ -486,7 +486,7 @@ const fileTools: BuiltinTool[] = [
         const r = await call(c, t, "fs.roots", {});
         if (!r.ok) return failed(c, t, r);
         const roots = Array.isArray(r.result.roots) ? (r.result.roots as { name?: unknown; write?: unknown }[]).slice(0, 50) : [];
-        return { content: roots.length ? `Folders the user shared on ${t.label}:\n${roots.map((x) => `- ${clip(String(x.name ?? ""), 80)}${x.write ? " (read and write)" : " (read only)"}`).join("\n")}` : `The user has not shared any folder on ${t.label}. They can add one in the Sklubot Relais app (Shared folders).`, summary: `${roots.length}` };
+        return { content: roots.length ? `Folders the user shared on ${t.label}:\n${roots.map((x) => `- ${clip(String(x.name ?? ""), 80)}${x.write ? " (read and write)" : " (read only)"}`).join("\n")}` : `The user has not shared any folder on ${t.label}. They can add one in the Ollobu Relais app (Shared folders).`, summary: `${roots.length}` };
       }
       const r = await call(c, t, "fs.list", { root: clip(String(a.folder), 80), path: clip(String(a.path ?? ""), 1000) });
       if (!r.ok) return failed(c, t, r);
@@ -534,21 +534,21 @@ const fileTools: BuiltinTool[] = [
       return { content: `Moved ${a.folder}/${a.path} to the trash on ${f.target.label}.`, summary: clip(String(a.path), 60) };
     },
   }),
-  tool("my_file_access", "Turn access to the user's own files on one of their computers off or back on, when the user asks in the chat (\"coupe l'accès à mes fichiers\", \"rallume mes fichiers\"). Off: no file tool works there until it is turned on again. On: the user confirms on a card. The shared folders themselves are chosen only in the Sklubot Relais app.",
+  tool("my_file_access", "Turn access to the user's own files on one of their computers off or back on, when the user asks in the chat (\"coupe l'accès à mes fichiers\", \"rallume mes fichiers\"). Off: no file tool works there until it is turned on again. On: the user confirms on a card. The shared folders themselves are chosen only in the Ollobu Relais app.",
     obj({ on: { type: "boolean", description: "true to turn it back on, false to turn it off" }, device: DEVICE }, ["on"]), {
     activity: "computer", label: "Switching access to your files", audited: true,
     gate: (a, ctx) => (a.on === true ? filesReadGate(a, ctx) : null),
     run: async (a, c) => {
       const p = pick(c.user.id, a.device, c.bot.id);
       if (!p.target) return { content: p.error!, isError: true, summary: tr(c.user.locale, "no computer") };
-      if (p.target.kind === "phone") return { content: `${p.target.label} is a phone: shared folders exist only on computers (Sklubot Relais).`, isError: true, summary: tr(c.user.locale, "not on a phone") };
+      if (p.target.kind === "phone") return { content: `${p.target.label} is a phone: shared folders exist only on computers (Ollobu Relais).`, isError: true, summary: tr(c.user.locale, "not on a phone") };
       const on = a.on === true;
       // Turning it ON only in work the owner started in this chat (a routine or another bot cannot open the owner's files).
       if (on && (c.origin !== "user" || c.bot.parentId)) return { content: "Only the user can turn their file access back on, in a message of theirs in this chat.", isError: true, summary: tr(c.user.locale, "not from background work") };
       const was = fileAccess.on(c.user.id, p.target.id);
       fileAccess.set(c.user.id, p.target.id, on);
       if (was !== on) audit(c.user.id, "computer", tr(c.user.locale, on ? "Access to your files turned back on for {device} from the chat" : "Access to your files turned off for {device} from the chat", { device: p.target.label }), c.bot.id);
-      return { content: on ? `Access to the user's files on ${p.target.label} is on (the folders shared in Sklubot Relais).` : `Access to the user's files on ${p.target.label} is now off. No file tool works there until the user turns it back on.`, summary: tr(c.user.locale, on ? "files on" : "files off") };
+      return { content: on ? `Access to the user's files on ${p.target.label} is on (the folders shared in Ollobu Relais).` : `Access to the user's files on ${p.target.label} is now off. No file tool works there until the user turns it back on.`, summary: tr(c.user.locale, on ? "files on" : "files off") };
     },
   }),
 ];
@@ -686,16 +686,16 @@ async function commandScripts(c: ToolContext, t: Target, command: string, cwd: s
 
 export const myComputerTools: BuiltinTool[] = guardVault([ // L41 (vaultaccess.ts)
   ...fileTools,
-  tool("my_computers", "List the user's own computers and phones linked through Sklubot Relais or the Sklubot Android app (not your own computer): whether each is connected, locked by the user, or controlled by a bot right now.", obj({}), {
+  tool("my_computers", "List the user's own computers and phones linked through Ollobu Relais or the Ollobu Android app (not your own computer): whether each is connected, locked by the user, or controlled by a bot right now.", obj({}), {
     activity: "computer", label: "Checking your computers",
     run: async (_a, c) => {
       const list = listDevices(c.user.id);
-      if (!list.length) return { content: "The user has no computer or phone linked. They can link one in Settings → My linked devices, with the Sklubot Relais app (computer) or the Sklubot Android app (phone).", summary: tr(c.user.locale, "none linked") };
+      if (!list.length) return { content: "The user has no computer or phone linked. They can link one in Settings → My linked devices, with the Ollobu Relais app (computer) or the Ollobu Android app (phone).", summary: tr(c.user.locale, "none linked") };
       const lines = list.map((d) => `- ${d.name} (${d.kind === "phone" ? "phone, " : ""}${d.platform || "?"}): ${d.status}${d.locked ? ", locked by the user (Stop)" : ""}${d.session ? `, controlled by ${d.session.botId === c.bot.id ? "you" : d.session.botName}` : ""}${d.screen ? `, screen ${d.screen.width}×${d.screen.height}` : ""}`);
       return { content: `The user's devices:\n${lines.join("\n")}\nUse my_screen to look at one: that asks the user for control (on the device and here). On a phone there are no commands.`, summary: `${list.length}` };
     },
   }),
-  tool("my_screen", "Take a screenshot of the USER'S OWN computer or phone (through Sklubot Relais or the Sklubot Android app), to see what is on it. The first time, this asks the user for control of the device. It is their real device: act only as they asked, carefully.",
+  tool("my_screen", "Take a screenshot of the USER'S OWN computer or phone (through Ollobu Relais or the Ollobu Android app), to see what is on it. The first time, this asks the user for control of the device. It is their real device: act only as they asked, carefully.",
     obj({ device: DEVICE, reason: str("Why you need their computer, in one sentence: shown to the user in the permission question"), window: { type: "boolean", description: "true: only the window in front (a lighter picture, to read it; not for click coordinates). Computers only." }, live: { type: "boolean", description: "true: inspect a fresh frame from the owner’s current live view for reading only. Never use its coordinates for clicks; take normal my_screen first. Does not start a stream." } }), {
     activity: "computer", label: "Looking at your computer", outside: true, audited: true, gate: (a, ctx) => a.live === true ? null : controlGate(a, ctx), detail: (a) => (typeof a.device === "string" ? a.device : undefined),
     run: async (a, c) => inSession(c, a, a.live === true ? "session-only" : "control", String(a.reason ?? ""), async (t) => {

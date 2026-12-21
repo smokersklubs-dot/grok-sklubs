@@ -3,11 +3,11 @@ name: OpenDesign (outil complet)
 description: Ce que l'espace de design libre OpenDesign apporte en plus des compétences de design incluses, et comment le récupérer à la demande sur ton ordinateur - une copie figée et en lecture seule de ses textes pour Claude Code ou Codex, ou l'application complète depuis les sources - avec ses licences, ses réglages de confidentialité et ce qu'il ne faut pas utiliser.
 ---
 
-> opendesign-outil — about github.com/nexu-io/open-design (© 2026 Open Design contributors, Apache License 2.0, commit 0725880). Modified for Sklubot (modifié pour Sklubot) : un guide original écrit pour Sklubot à partir des fichiers README.md, QUICKSTART.md, PRIVACY.md et des licences du dépôt ; il n'inclut aucun code d'OpenDesign.
+> opendesign-outil — about github.com/nexu-io/open-design (© 2026 Open Design contributors, Apache License 2.0, commit 0725880). Modified for Ollobu (modifié pour Ollobu) : un guide original écrit pour Ollobu à partir des fichiers README.md, QUICKSTART.md, PRIVACY.md et des licences du dépôt ; il n'inclut aucun code d'OpenDesign.
 
 # OpenDesign (outil complet)
 
-OpenDesign est un espace de design libre (Apache-2.0) : un serveur local et une application web qui pilotent un agent de code (Claude Code, Codex…) pour faire des maquettes, tableaux de bord, présentations, images et vidéos animées à partir d'une demande, en suivant un système de design. Ses parties les plus utiles sont déjà dans cette bibliothèque, adaptées à Sklubot : **Présentations (diapositives)**, **Règles de métier du design**, **Styles de base** et **Modèles de pages**. Commence par elles : elles marchent avec page_publish et ne demandent aucune installation.
+OpenDesign est un espace de design libre (Apache-2.0) : un serveur local et une application web qui pilotent un agent de code (Claude Code, Codex…) pour faire des maquettes, tableaux de bord, présentations, images et vidéos animées à partir d'une demande, en suivant un système de design. Ses parties les plus utiles sont déjà dans cette bibliothèque, adaptées à Ollobu : **Présentations (diapositives)**, **Règles de métier du design**, **Styles de base** et **Modèles de pages**. Commence par elles : elles marchent avec page_publish et ne demandent aucune installation.
 
 Ne récupère OpenDesign lui-même que si l'utilisateur le demande, ou si une tâche a besoin d'une de ses autres recettes (un thème de présentation précis, une maquette d'application mobile, des recettes d'animation) et que tu travailles avec Claude Code ou Codex sur ton ordinateur.
 

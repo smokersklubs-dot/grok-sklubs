@@ -18,7 +18,7 @@ import { canSign, directoryUrl, keyId, signRequest } from "./webbotauth.js";
  *   direct     from this server (the default);
  *   proxy      through an HTTP(S) or SOCKS5 proxy the owner gave (proxyconnect.ts); user name and password sealed with the
  *              server's data key like the vault, never sent back to the web page, never written on the bot's computer;
- *   relay      through the owner's own home connection, by their Sklubot Relais (net.fetch, docs/RELAIS-PROTOCOLE.md §19):
+ *   relay      through the owner's own home connection, by their Ollobu Relais (net.fetch, docs/RELAIS-PROTOCOLE.md §19):
  *              the Relais asks on the computer before the first use by each bot, refuses the home network, can be stopped;
  *   tailscale  through the owner's home connection by a Tailscale exit node: the operator runs the official tailscale
  *              container with its SOCKS5 server and `--exit-node` (docs/ORDINATEUR.md « Sortir par la maison »), and sets
@@ -60,8 +60,8 @@ const FR: Record<string, string> = {
   "The proxy refused to open the site.": "Le proxy a refusé d'ouvrir le site.",
   "That address does not answer like a proxy of this kind: check http, https or socks5.": "Cette adresse ne répond pas comme un proxy de ce type : vérifie http, https ou socks5.",
   "The proxy's certificate is not valid.": "Le certificat du proxy n'est pas valide.",
-  "Your computer's Relais is not connected: open Sklubot on it (the computer must stay on).": "Le Relais de ton ordinateur n'est pas connecté : ouvre Sklubot dessus (l'ordinateur doit rester allumé).",
-  "Your Relais is too old for this: update Sklubot on your computer.": "Ton Relais est trop ancien pour ça : mets Sklubot à jour sur ton ordinateur.",
+  "Your computer's Relais is not connected: open Ollobu on it (the computer must stay on).": "Le Relais de ton ordinateur n'est pas connecté : ouvre Ollobu dessus (l'ordinateur doit rester allumé).",
+  "Your Relais is too old for this: update Ollobu on your computer.": "Ton Relais est trop ancien pour ça : mets Ollobu à jour sur ton ordinateur.",
   "You said no on your computer.": "Tu as dit non sur ton ordinateur.",
   "The Relais is stopped on your computer: press Resume there.": "Le Relais est arrêté sur ton ordinateur : appuie sur Reprendre là-bas.",
   "Too many requests through your computer: wait a little.": "Trop de demandes par ton ordinateur : attends un peu.",
@@ -257,7 +257,7 @@ export function exitProblem(err: unknown, locale?: string): string | null {
     return say(locale, en);
   }
   if (err instanceof HomeExitError) {
-    const en: Record<string, string> = { offline: "Your computer's Relais is not connected: open Sklubot on it (the computer must stay on).", unknown_op: "Your Relais is too old for this: update Sklubot on your computer.", unsupported: "Your Relais is too old for this: update Sklubot on your computer.", consent_refused: "You said no on your computer.", locked: "The Relais is stopped on your computer: press Resume there.", rate_limited: "Too many requests through your computer: wait a little.", blocked_address: "The Relais refused: that address is on your home network.", timeout: "Your computer did not answer in time.", unavailable: "The chosen exit is not available any more: choose it again in the bot's settings, or switch to direct." };
+    const en: Record<string, string> = { offline: "Your computer's Relais is not connected: open Ollobu on it (the computer must stay on).", unknown_op: "Your Relais is too old for this: update Ollobu on your computer.", unsupported: "Your Relais is too old for this: update Ollobu on your computer.", consent_refused: "You said no on your computer.", locked: "The Relais is stopped on your computer: press Resume there.", rate_limited: "Too many requests through your computer: wait a little.", blocked_address: "The Relais refused: that address is on your home network.", timeout: "Your computer did not answer in time.", unavailable: "The chosen exit is not available any more: choose it again in the bot's settings, or switch to direct." };
     if (err.code === "policy") return err.message;
     return en[err.code] ? say(locale, en[err.code]) : `${err.message}`;
   }

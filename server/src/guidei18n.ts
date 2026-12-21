@@ -40,8 +40,8 @@ export const GUIDE_FR: Record<string, string> = {
   "« Vérifier » sends a tiny test message to your main bot's model (or looks at its engine's warm-up).":
     "« Vérifier » envoie un tout petit message d'essai au modèle de ton bot principal (ou regarde le préchauffage de son moteur).",
   "Prepare the bots' computers": "Préparer les ordinateurs des bots",
-  "On the machine that runs Sklubot, in the Sklubot folder, type this command once (it is free; it takes a few minutes).":
-    "Sur la machine qui fait tourner Sklubot, dans le dossier de Sklubot, tape cette commande une fois (c'est gratuit ; ça prend quelques minutes).",
+  "On the machine that runs Ollobu, in the Ollobu folder, type this command once (it is free; it takes a few minutes).":
+    "Sur la machine qui fait tourner Ollobu, dans le dossier de Ollobu, tape cette commande une fois (c'est gratuit ; ça prend quelques minutes).",
   "Turn on two-factor sign-in": "Activer la double vérification",
   "In Settings → Account: scan the code with an authenticator app on your phone, then type the 6 digits it shows.":
     "Dans Réglages → Compte : scanne le code avec une appli d'authentification sur ton téléphone, puis tape les 6 chiffres qu'elle affiche.",
@@ -50,15 +50,15 @@ export const GUIDE_FR: Record<string, string> = {
   "Fix it step by step": "Réparer pas à pas",
   "Follow the steps in order; « Vérifier » tells you when it is fixed.": "Suis les étapes dans l'ordre ; « Vérifier » te dit quand c'est réparé.",
   "Do what the Docteur says": "Faire ce que dit le Docteur",
-  "Type this on the machine that runs Sklubot:": "Tape ça sur la machine qui fait tourner Sklubot :",
-  "Restart Sklubot": "Redémarrer Sklubot",
-  "Stop Sklubot and start it again so it reads the change.": "Arrête Sklubot et relance-le pour qu'il lise le changement.",
+  "Type this on the machine that runs Ollobu:": "Tape ça sur la machine qui fait tourner Ollobu :",
+  "Restart Ollobu": "Redémarrer Ollobu",
+  "Stop Ollobu and start it again so it reads the change.": "Arrête Ollobu et relance-le pour qu'il lise le changement.",
   "Check with the Docteur": "Vérifier avec le Docteur",
   "« Vérifier » runs this Docteur line again.": "« Vérifier » relance cette ligne du Docteur.",
   "Make a strong secret": "Créer un secret solide",
   "Put it in the .env file as SESSION_SECRET": "Le mettre dans le fichier .env comme SESSION_SECRET",
-  "Open the .env file of Sklubot and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.":
-    "Ouvre le fichier .env de Sklubot et remplace la ligne SESSION_SECRET=… par le secret que tu viens de créer. Ne le colle pas dans la discussion.",
+  "Open the .env file of Ollobu and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.":
+    "Ouvre le fichier .env de Ollobu et remplace la ligne SESSION_SECRET=… par le secret que tu viens de créer. Ne le colle pas dans la discussion.",
   "Free some disk space": "Libérer de la place sur le disque",
   "Delete old files you no longer need, or empty the bots' trash in Settings.": "Supprime de vieux fichiers dont tu n'as plus besoin, ou vide la corbeille des bots dans Réglages.",
   "Install an authenticator app": "Installer une appli d'authentification",

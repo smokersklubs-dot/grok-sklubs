@@ -3,7 +3,7 @@ name: Mon idée tient-elle ?
 description: Aider un patron à affiner une idée brute (un produit, un service, une boutique, une campagne) et à l'éprouver avant d'investir - la reformuler, ouvrir cinq à huit variantes, garder deux ou trois pistes, les mettre à l'épreuve, et donner un verdict argumenté go / à préciser / stop, sur une fiche d'une page.
 ---
 
-> Adaptée de agent-skills « idea-refine » (© 2025 Addy Osmani, MIT), ECC « product-lens » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT) et Spec Kit « assess » (© GitHub, Inc., MIT). Modifiée pour Sklubot (22/11/2026) : réunies en une méthode pour patrons de petites entreprises, étapes de code et de dépôt retirées, grille de verdict gardée, résultat en page ou fichier Sklubot, traduites en français.
+> Adaptée de agent-skills « idea-refine » (© 2025 Addy Osmani, MIT), ECC « product-lens » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT) et Spec Kit « assess » (© GitHub, Inc., MIT). Modifiée pour Ollobu (22/11/2026) : réunies en une méthode pour patrons de petites entreprises, étapes de code et de dépôt retirées, grille de verdict gardée, résultat en page ou fichier Ollobu, traduites en français.
 
 # Mon idée tient-elle ?
 

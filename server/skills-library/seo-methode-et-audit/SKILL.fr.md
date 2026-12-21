@@ -3,7 +3,7 @@ name: Référencement : méthode et audit
 description: Auditer la visibilité dans les moteurs de recherche du site d'une petite entreprise ou d'une page - reconnaître le type d'activité, vérifier exploration, indexation, sécurité, adresses, affichage sur téléphone, vitesse, données structurées et contenu, puis donner un plan par priorités où chaque correction dit sur quoi elle repose et comment vérifier qu'elle a marché. Pas de note sans données.
 ---
 
-> Adaptée de claude-seo « seo », « seo-audit », « seo-page » et « seo-technical » avec leurs seuils de qualité et leur fiche Core Web Vitals (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : scripts de l'extension, services de données payants et rapports PDF retirés ; contrôles faits avec web_fetch, le navigateur du bot et curl sur l'ordinateur du bot ; statistiques de tiers écartées ; règle « pas de note sans données » ajoutée ; condensée et traduite en français.
+> Adaptée de claude-seo « seo », « seo-audit », « seo-page » et « seo-technical » avec leurs seuils de qualité et leur fiche Core Web Vitals (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : scripts de l'extension, services de données payants et rapports PDF retirés ; contrôles faits avec web_fetch, le navigateur du bot et curl sur l'ordinateur du bot ; statistiques de tiers écartées ; règle « pas de note sans données » ajoutée ; condensée et traduite en français.
 
 # Référencement : méthode et audit
 
@@ -43,4 +43,4 @@ Titre (unique, environ 50 à 60 caractères, les mots principaux d'abord, la vil
 
 ## 5. Le plan
 
-Classe les constats : **critique** (bloque l'indexation ou casse une page : maintenant) · **élevé** (nuit nettement : cette semaine) · **moyen** (occasion : ce mois-ci) · **bas** (plus tard). Pour chacun : le constat, la preuve (code, extrait, capture), la correction en mots simples, qui la fait (toi sur les pages Sklubot avec page_edit ; sinon le patron ou son prestataire web), la vérification. Livre-le en page privée ou en fichier, les gains rapides d'abord. Propose « Surveillance SEO » pour garder une référence et repérer les reculs.
+Classe les constats : **critique** (bloque l'indexation ou casse une page : maintenant) · **élevé** (nuit nettement : cette semaine) · **moyen** (occasion : ce mois-ci) · **bas** (plus tard). Pour chacun : le constat, la preuve (code, extrait, capture), la correction en mots simples, qui la fait (toi sur les pages Ollobu avec page_edit ; sinon le patron ou son prestataire web), la vérification. Livre-le en page privée ou en fichier, les gains rapides d'abord. Propose « Surveillance SEO » pour garder une référence et repérer les reculs.

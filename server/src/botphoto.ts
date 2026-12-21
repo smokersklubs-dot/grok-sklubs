@@ -6,7 +6,7 @@ import { now } from "./store.js";
  * L161 « Avatar photo » (Timon T54, Hermes row 12, OpenMausBot « avatar en image »; our own code): the owner gives a bot a
  * photo or a picture instead of its drawn character. The picture is decoded, turned upright, cropped to a square and
  * resized to 256 × 256 WebP with sharp (node_modules/sharp/lib/index.d.ts: rotate(), resize({ fit: "cover" }), webp());
- * re-encoding drops every metadata (place, camera, date). It is served by Sklubot itself (never an outside address) to
+ * re-encoding drops every metadata (place, camera, date). It is served by Ollobu itself (never an outside address) to
  * the bot's owner only. It is a picture and nothing else: it is never sent to a model, never used to make a face, a voice
  * or a video, and removing it brings the drawn character back.
  */
@@ -22,11 +22,11 @@ export async function photoFrom(bytes: Buffer): Promise<Buffer> {
   if (!bytes.length) throw new PhotoError(400, "Choose a picture.");
   if (bytes.length > PHOTO_MAX_BYTES) throw new PhotoError(413, "This picture is too large (8 MB at most).");
   let meta: { format?: string };
-  try { meta = await sharp(bytes, { failOn: "error", limitInputPixels: 50_000_000 }).metadata(); } catch { throw new PhotoError(400, "This file is not a picture Sklubot can read (JPEG, PNG or WebP)."); }
-  if (!meta.format || !FORMATS.has(meta.format)) throw new PhotoError(400, "This file is not a picture Sklubot can read (JPEG, PNG or WebP).");
+  try { meta = await sharp(bytes, { failOn: "error", limitInputPixels: 50_000_000 }).metadata(); } catch { throw new PhotoError(400, "This file is not a picture Ollobu can read (JPEG, PNG or WebP)."); }
+  if (!meta.format || !FORMATS.has(meta.format)) throw new PhotoError(400, "This file is not a picture Ollobu can read (JPEG, PNG or WebP).");
   try {
     return await sharp(bytes, { failOn: "error", limitInputPixels: 50_000_000, animated: false }).rotate().resize(PHOTO_SIZE, PHOTO_SIZE, { fit: "cover", position: "attention" }).webp({ quality: 85 }).toBuffer();
-  } catch { throw new PhotoError(400, "This file is not a picture Sklubot can read (JPEG, PNG or WebP)."); }
+  } catch { throw new PhotoError(400, "This file is not a picture Ollobu can read (JPEG, PNG or WebP)."); }
 }
 
 export const botPhotos = {

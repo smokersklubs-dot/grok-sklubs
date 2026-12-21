@@ -13,7 +13,7 @@ import { idemKeyOf, release, reserve, settle } from "./thirdparty.js";
 import { sttFor, voiceSettings } from "./voice/providers.js";
 
 /**
- * Wave 7 (spec 08 A3) — one task, several ways to do it. For a capability with several providers, Sklubot tries them in
+ * Wave 7 (spec 08 A3) — one task, several ways to do it. For a capability with several providers, Ollobu tries them in
  * an announced order — what the user already owns (their keys and subscriptions, never billed on top), then the free
  * ones, then the paid ones from the cheapest — moves on when one fails (provider error, outage) or finds nothing, stops
  * when the request itself is wrong (the next would fail too), tries at most two more after the first, never goes past

@@ -1,8 +1,8 @@
 /*
  * Portions adapted from n8n-io/nod (https://github.com/n8n-io/nod, commit 0f9de28af967ad6f7be12a3181edcef860216328),
- * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Sklubot: the prompt sentences of
+ * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Ollobu: the prompt sentences of
  * src/shared/conversation-style.ts (conversationLanguage, conversationCadence), src/runtime/tools.ts (computer-use
- * preference order) and src/runtime/skills/nod/SKILL.md (act on a clear yes) were shortened, renamed for Sklubot ("the
+ * preference order) and src/runtime/skills/nod/SKILL.md (act on a clear yes) were shortened, renamed for Ollobu ("the
  * user", Relais, connected apps) and combined with a local language guess so the prompt names the language to use.
  *
  * nod audit items 12 (language follows the user's latest message), 15 (connector first, local app next), 39 (balance

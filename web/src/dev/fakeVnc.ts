@@ -130,7 +130,7 @@ export function createFakeVnc(): object {
       } else if (state === "init") {
         if (buf.length < 1) return;
         take(1); state = "normal";
-        const name = [..."Sklubot test"].map((c) => c.charCodeAt(0));
+        const name = [..."Ollobu test"].map((c) => c.charCodeAt(0));
         push([...u16(W), ...u16(H), ...PIXEL_FORMAT, ...u32(name.length), ...name]);
       } else {
         if (buf.length < 1) return;

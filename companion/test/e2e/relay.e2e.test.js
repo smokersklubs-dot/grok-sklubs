@@ -1,6 +1,6 @@
 'use strict';
 /*
- * End-to-end tests under Xvfb (see test/run-e2e.sh). A fake Sklubot server pairs with the real relay
+ * End-to-end tests under Xvfb (see test/run-e2e.sh). A fake Ollobu server pairs with the real relay
  * (Electron, dev or packaged build), then drives it like a bot would. The test also plays the human:
  * it looks at the screen and clicks the consent dialog / Stop button.
  *
@@ -96,7 +96,7 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
   }
 
   await t.test('screen.info and screen.capture', async () => {
-    // Safety rules (guard.js): the window in front is read for real (xprop). While Sklubot's own window is in front,
+    // Safety rules (guard.js): the window in front is read for real (xprop). While Ollobu's own window is in front,
     // nothing is clicked; the target window is brought forward first.
     const active = await server.request('window.active', {}, ALICE);
     assert.equal(active.ok, true, JSON.stringify(active));
@@ -125,8 +125,8 @@ test(`relay end-to-end (${MODE})`, { timeout: 240_000 }, async (t) => {
     await until(() => h.readTarget(targetLog).some((e) => e.type === 'mousedown' && e.button === 0), 5000, 'click received');
     const down = h.readTarget(targetLog).find((e) => e.type === 'mousedown');
     assert.ok(Math.abs(down.screenX - 200) <= 2 && Math.abs(down.screenY - 380) <= 2, JSON.stringify(down));
-    assert.equal((await server.request('keyboard.type', { text: 'Bonjour Sklubot' }, ALICE)).ok, true);
-    await until(() => h.readTarget(targetLog).some((e) => e.type === 'value' && e.value.includes('Bonjour Sklubot')), 5000, 'typed text');
+    assert.equal((await server.request('keyboard.type', { text: 'Bonjour Ollobu' }, ALICE)).ok, true);
+    await until(() => h.readTarget(targetLog).some((e) => e.type === 'value' && e.value.includes('Bonjour Ollobu')), 5000, 'typed text');
     assert.equal((await server.request('keyboard.press', { key: 'ctrl+a' }, ALICE)).ok, true);
     assert.equal((await server.request('keyboard.type', { text: 'X' }, ALICE)).ok, true);
     await until(() => { const v = h.readTarget(targetLog).filter((e) => e.type === 'value').pop(); return v && v.value === 'X'; }, 5000, 'ctrl+a replaced text');

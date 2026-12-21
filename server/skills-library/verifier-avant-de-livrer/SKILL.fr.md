@@ -3,7 +3,7 @@ name: Vérifier avant de livrer
 description: Avant que quelque chose parte chez des clients ou le public (une page, un e-mail de masse, un devis, un post, un lancement), le contrôler avec une liste faite pour ce livrable, le faire relire par deux relecteurs indépendants qui doivent être d'accord, noter son propre travail sur cinq points, et prouver qu'un message est vraiment parti. Aussi : réparer un livrable qui ne marche pas.
 ---
 
-> Adaptée de ECC « santa-method », « agent-self-evaluation » et « email-ops » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT), Spec Kit « checklist » (© GitHub, Inc., MIT) et agent-skills « shipping-and-launch » (© 2025 Addy Osmani, MIT). Modifiée pour Sklubot (22/11/2026) : réunies et réécrites pour des livrables non techniques, relecteurs lancés comme aides Sklubot, contrôles de code remplacés par des contrôles de page, d'e-mail et de boutique, traduites en français.
+> Adaptée de ECC « santa-method », « agent-self-evaluation » et « email-ops » (© 2026 Affaan Mustafa et contributeurs d'ECC, MIT), Spec Kit « checklist » (© GitHub, Inc., MIT) et agent-skills « shipping-and-launch » (© 2025 Addy Osmani, MIT). Modifiée pour Ollobu (22/11/2026) : réunies et réécrites pour des livrables non techniques, relecteurs lancés comme aides Ollobu, contrôles de code remplacés par des contrôles de page, d'e-mail et de boutique, traduites en français.
 
 # Vérifier avant de livrer
 

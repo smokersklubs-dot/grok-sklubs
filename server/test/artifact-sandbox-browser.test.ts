@@ -137,7 +137,7 @@ test("S5: in Chromium, an artifact's code reaches nothing of the app or of the a
       assert.match(a.result.fetchApi, /^blocked:TypeError$/, `${where} fetch /api: ${a.result.fetchApi}`);
       assert.equal(a.result.cdnScript, "blocked", `${where} CDN`);
       assert.equal(a.result.outsideImage, "blocked", `${where} outside picture`);
-      assert.equal(a.result.runtimeMermaid, "loaded", `${where} Sklubot's own Mermaid`);
+      assert.equal(a.result.runtimeMermaid, "loaded", `${where} Ollobu's own Mermaid`);
       assert.ok(a.result.violations.includes("form-action"), `${where} form: ${JSON.stringify(a.result)}`);
       // A classic page (link): strict policy too; its popup to /api is refused even though the browser sends the cookie.
       const p = await run(`${APP}/p/${classic.token}`, "page");

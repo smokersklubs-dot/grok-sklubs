@@ -3,7 +3,7 @@
   android:id="@+id/sk_widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
   android:background="@drawable/sk_widget_background" android:orientation="vertical" android:padding="10dp">
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="SKLUBOT" android:textColor="@color/sk_widget_text" android:textStyle="bold" android:textSize="12sp" />
+    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="OLLOBU" android:textColor="@color/sk_widget_text" android:textStyle="bold" android:textSize="12sp" />
     <ImageView android:id="@+id/sk_face1" android:layout_width="32dp" android:layout_height="32dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
     <ImageView android:id="@+id/sk_face2" android:layout_width="32dp" android:layout_height="32dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />
     <ImageView android:id="@+id/sk_face3" android:layout_width="32dp" android:layout_height="32dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no" />

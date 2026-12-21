@@ -33,7 +33,7 @@ async function main() {
     add('consent.always', '', 'always');
     add('consent.once', 'primary', 'once');
   } else if (['terminal', 'shortcut', 'gpu', 'net', 'phone', 'phone_password', 'close', 'clipboard'].includes(p.kind)) {
-    // guard.js: a terminal for this session, or a protected shortcut the owner approved in Sklubot; gpu: Wan2GP on 127.0.0.1.
+    // guard.js: a terminal for this session, or a protected shortcut the owner approved in Ollobu; gpu: Wan2GP on 127.0.0.1.
     $('title').textContent = t(`consent.${p.kind}.title`, { bot });
     $('text').textContent = t(`consent.${p.kind}.text`);
     $('command').textContent = p.data.detail;

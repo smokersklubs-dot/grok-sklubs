@@ -5,7 +5,7 @@ description: What changed at your competitors, in ten lines, with sources.
 
 # Competitor watch
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

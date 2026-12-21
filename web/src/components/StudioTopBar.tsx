@@ -13,7 +13,7 @@ export function StudioTopBar({ title, editable, save, saveError, canUndo, canRed
   /** The phone of the maquette: the name with « Enregistré · 1080p » under it, then « Exporter »; undo sits under the picture. */
   phone?: boolean; detail?: string;
   title: string; editable: boolean; save: SaveState; saveError: string; canUndo: boolean; canRedo: boolean;
-  /** Where the film sits (« Sklubot / Studio / »), shown before its name on a computer. */
+  /** Where the film sits (« Ollobu / Studio / »), shown before its name on a computer. */
   crumbs?: string[];
   onRename: (title: string) => void; onUndo: () => void; onRedo: () => void; onRetry: () => void; menu: MenuItem[]; children?: ReactNode;
 }) {

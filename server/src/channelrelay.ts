@@ -1,7 +1,7 @@
 /**
  * L162: what Slack, Discord and Telegram share once a message is in — kept here so each channel only speaks its service.
  *
- *  - The owner (the one account linked with the code from the Sklubot screen) talks to the bot as in the app: their words
+ *  - The owner (the one account linked with the code from the Ollobu screen) talks to the bot as in the app: their words
  *    are the owner's (submitUserMessage), and the bot's replies in the main chat go back to the channel until the owner
  *    types in the app again (an "owner window").
  *  - An approved person (channelaccess.ts) talks in a thread of the bot's chat of their own. Their message is a workspace
@@ -71,7 +71,7 @@ export async function strangerMessage(bot: BotRecord, channel: ContactChannel, w
   if (k.state === "blocked") return;
   if (k.state === "full") { await reply(chText(loc, "🔒 Too many requests are waiting for the owner. Try again in an hour.")); return; }
   if (k.state === "pending") {
-    await reply(k.fresh ? chText(loc, "🔒 {bot} only talks to people its owner approved. Your request code: {code} (valid 1 hour). Give it to the owner so they can approve you in Sklubot.", { bot: bot.name, code: k.code }) : chText(loc, "🔒 Your request is waiting for the owner. Your code: {code}.", { code: k.code }));
+    await reply(k.fresh ? chText(loc, "🔒 {bot} only talks to people its owner approved. Your request code: {code} (valid 1 hour). Give it to the owner so they can approve you in Ollobu.", { bot: bot.name, code: k.code }) : chText(loc, "🔒 Your request is waiting for the owner. Your code: {code}.", { code: k.code }));
     return;
   }
   // The bot's library is its owner's: a file from someone else is not stored.

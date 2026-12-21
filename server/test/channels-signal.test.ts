@@ -141,7 +141,7 @@ test("connect: the number and the service are checked; a private service only fo
   const unknown = await call("PUT", `/bots/${botId}/channels/signal`, { service: SERVICE, number: "+33600000099" });
   assert.equal(unknown.status, 400);
   assert.match(unknown.json.error, /n'est pas enregistré dans ce service Signal/);
-  // Another account of the same server may not point Sklubot at a private address.
+  // Another account of the same server may not point Ollobu at a private address.
   await call("POST", "/auth/signup", { email: "other@example.com", name: "Other", password: "password-2", locale: "fr" }, "b");
   const otherBot = (await call("GET", "/bots", undefined, "b")).json.bots[0].id;
   const before = calls.length;

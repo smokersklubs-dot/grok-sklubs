@@ -11,7 +11,7 @@ import { Loading } from "./ui";
  * ART-08 — a creation opened as an application: `/?app=<token>`, shown alone in its own window by the desktop app
  * (companion/src/main/installed-apps.js) or in a browser tab. It is the same signed-in app and the same preview as in
  * the Atelier (ArtifactFrame: its window.sklubot data, chat and connector requests, approvals and limits unchanged),
- * without the rest of Sklubot around it. The server decides who may open it: the owner (GET /pages/:token/versions),
+ * without the rest of Ollobu around it. The server decides who may open it: the owner (GET /pages/:token/versions),
  * or — ART-14 — a person the owner invited (GET /pages/:token/collaboration, artifact_grants), who gets the same guest
  * preview as in « Shared with me » (ArtifactFrame guest: no chat or connector requests). Revoking the invitation makes
  * the server refuse both, so the next opening shows « not available ». The latest saved version is always the one

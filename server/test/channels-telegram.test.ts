@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 
 // L162 + OpenClaw I8 (channelaccess.ts, channelrelay.ts, telegram.ts): someone other than the owner who writes to a bot
 // gets an 8-character code valid 1 hour (at most 3 waiting per channel), the owner approves / refuses / revokes in
-// Sklubot, an approved person talks to the bot as a member (never the owner's words) in a thread of their own, and the
+// Ollobu, an approved person talks to the bot as a member (never the owner's words) in a thread of their own, and the
 // bot's reply goes back to their own chat. Approvals stay the owner's.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-channels-tg-"));
 process.env.SESSION_SECRET = "channels-tg-secret-channels-tg-secret";
@@ -102,7 +102,7 @@ test("pairing rules: 8-character code without ambiguous letters, same code when 
   assert.equal(access.list(bot.id).filter((c) => c.channel === "slack").length, 1);
 });
 
-test("a stranger on Telegram gets a code; the owner approves it in Sklubot; the stranger is told", async () => {
+test("a stranger on Telegram gets a code; the owner approves it in Ollobu; the stranger is told", async () => {
   push({ message: { message_id: 10, text: "Salut, tu es qui ?", chat: { id: 77, type: "private" }, from: { id: 77, first_name: "Camille", last_name: "Durand" } } });
   const m = await said(77, /code de demande : [A-Z2-9]{8}/);
   const code = /([A-Z2-9]{8})/.exec(m.body.text)![1];

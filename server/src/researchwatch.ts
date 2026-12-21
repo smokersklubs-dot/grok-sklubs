@@ -6,7 +6,7 @@ import type { ResearchBrief, ResearchSection } from "./researchevidence.js";
 import { relevance } from "./researchsignals.js";
 
 /**
- * L87, the rest of « Recherche approfondie fiable » (Sklubot's own code):
+ * L87, the rest of « Recherche approfondie fiable » (Ollobu's own code):
  *  - « Ce qui a changé »: a report on a subject already researched by the same bot ends with what is new since the last
  *    one (sources never cited before) and what is no longer cited — the owner sees the change, not the whole report again.
  *  - « Veille »: a report can be run again by itself every week or month (the same plan; nothing is spent between runs).
@@ -116,7 +116,7 @@ export function atomFor(token: string, message: (brief: ResearchBrief, sections:
       return [`<entry><id>urn:sklubot:research:${xml(r.id)}</id><title>${xml(brief.subject.slice(0, 200))}</title><updated>${new Date(r.updated).toISOString()}</updated><content type="text">${xml(message(brief, sections).slice(0, 20_000))}</content></entry>`];
     } catch { return []; }
   });
-  return `<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><id>urn:sklubot:research-feed:${hash(owner).slice(0, 16)}</id><title>Sklubot — rapports de recherche</title><updated>${updated}</updated>${base ? `<link rel="self" href="${xml(base)}"/>` : ""}${entries.join("")}</feed>`;
+  return `<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"><id>urn:sklubot:research-feed:${hash(owner).slice(0, 16)}</id><title>Ollobu — rapports de recherche</title><updated>${updated}</updated>${base ? `<link rel="self" href="${xml(base)}"/>` : ""}${entries.join("")}</feed>`;
 }
 
 /** Public (before the session check): the feed address works without signing in, with its secret token only. */

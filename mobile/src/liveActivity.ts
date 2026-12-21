@@ -86,7 +86,7 @@ export function planGrouped(shown: Map<string, Shown>, bots: Record<string, Acti
   for (const [k,s] of shown) if (k!==key || !state) out.push({kind:"end",key:k,id:s.id,state:endedActivityState(s.state)});
   if (!state) return out;
   const current=shown.get(key);
-  if (!current) out.push({kind:"start",key,botId:TEAM_ACTIVITY_ID,thread:0,botName:"SKLUBOT",state});
+  if (!current) out.push({kind:"start",key,botId:TEAM_ACTIVITY_ID,thread:0,botName:"OLLOBU",state});
   else if (!sameState(current.state,state)) out.push({kind:"update",key,id:current.id,state});
   return out;
 }

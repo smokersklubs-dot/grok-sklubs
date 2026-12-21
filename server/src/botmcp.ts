@@ -42,7 +42,7 @@ interface ToolDef { name: string; scope: BotApiScope | null; description: string
 export const MCP_TOOLS: ToolDef[] = [
   {
     name: "list_bots", scope: null, annotations: READ_ONLY,
-    description: "List the Sklubot bots this key can reach (one: the bot the key belongs to), with whether it is paused or busy, and what the key may do.",
+    description: "List the Ollobu bots this key can reach (one: the bot the key belongs to), with whether it is paused or busy, and what the key may do.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {

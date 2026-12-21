@@ -5,7 +5,7 @@ description: Before changing code in a repository the bot does not know - read i
 
 # Map of a code repository
 
-Original Sklubot skill. A few minutes of reading saves hours of wrong changes.
+Original Ollobu skill. A few minutes of reading saves hours of wrong changes.
 
 ## Read, in this order
 

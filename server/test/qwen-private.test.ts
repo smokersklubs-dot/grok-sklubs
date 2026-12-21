@@ -15,7 +15,7 @@ const qp = await import("../src/qwen-private.js");
 const { users } = await import("../src/store.js");
 const { modelAvailable, resolveModel, defaultModelRef, ProviderError } = await import("../src/llm/index.js");
 const { operatorPaid } = await import("../src/hosted.js");
-const { equivalentRate, equivalentUsd, equivalentOf } = await import("../src/equivcost.js");
+const { equivalentRate, equivalentUsd, equivalentOf, pricedRate } = await import("../src/equivcost.js");
 
 const TOKEN = "t".repeat(40);
 type Seen = { path: string; auth: string; body: any };
@@ -220,6 +220,14 @@ test("equivalent cost: Qwen at its public price; subscriptions and free variants
   assert.equal(equivalentRate("my-local-model"), null);
   assert.equal(equivalentOf("gpt-5", { inputTokens: 10, outputTokens: 10, cachedTokens: 0 }, 0.5), 0.5, "a paid call's equivalent is its real cost");
   assert.equal(equivalentOf("my-local-model", { inputTokens: 10, outputTokens: 10, cachedTokens: 0 }, 0), null);
+  // The owner's rule « tout doit être chiffré »: the usage page prices those at a comparable vendor model, marked approximate.
+  const near = pricedRate("my-local-model")!;
+  assert.equal(near.approximate, true);
+  assert.deepEqual(near.prices, [0.15, 0.47, 0.016]);
+  assert.match(near.source, /openrouter\.ai/);
+  assert.equal(pricedRate("kilo-auto/free")!.approximate, true);
+  assert.equal(pricedRate("qwen4-35b-a3b")!.basis, qwen.basis, "a model's own public price wins over the comparable one");
+  assert.equal(pricedRate(""), null);
 });
 
 test("usage line and summary: real cost 0, equivalent cost, saved total, reasoning tokens and time", async () => {
@@ -230,11 +238,13 @@ test("usage line and summary: real cost 0, equivalent cost, saved total, reasoni
   record(owner.id, bot.id, "my-local-model", { inputTokens: 500, outputTokens: 500, cachedTokens: 0, costUsd: 0 });
   const s = summary(owner.id);
   assert.equal(s.totals.costUsd, 0);
-  assert.equal(Number(s.totals.equivalentUsd.toFixed(6)), 0.42);
-  assert.equal(Number(s.totals.savedUsd.toFixed(6)), 0.42);
+  // my-local-model has no public price: priced like Qwen3.8 Flash (500 × 0.15 + 500 × 0.47 per million = 0.00031 $).
+  assert.equal(Number(s.totals.equivalentUsd.toFixed(6)), 0.42031);
+  assert.equal(Number(s.totals.savedUsd.toFixed(6)), 0.42031);
   assert.equal(s.totals.reasoningTokens, 400_000);
   assert.equal(s.totals.durationMs, 90_000);
-  assert.equal(s.totals.noEquivalentTokens, 1000);
+  assert.equal(s.totals.noEquivalentTokens, 0, "every free line is priced");
+  assert.equal(s.totals.approxEquivalentTokens, 2_001_000, "the quantised Qwen and the local model are estimates");
 });
 
 test("the private CPU reads only an explicit owner's command, never replay, mail, an API or a file", async () => {
@@ -251,7 +261,7 @@ test("the private CPU reads only an explicit owner's command, never replay, mail
     assert.equal(directCpuCommand({ kind: "user", text }), undefined);
 });
 
-test("in a real turn Sklubot queues one explicit CPU research job through the built-in tool", async () => {
+test("in a real turn Ollobu queues one explicit CPU research job through the built-in tool", async () => {
   const g = await fakeGateway();
   const { rows, bots } = await import("../src/store.js");
   const { submitUserMessage, inQueue } = await import("../src/agent/loop.js");

@@ -1,10 +1,10 @@
 /**
- * Model Intelligence Center: what the central intelligence (Contabo orchestrator) offers and has measured. Sklubot builds
+ * Model Intelligence Center: what the central intelligence (Contabo orchestrator) offers and has measured. Ollobu builds
  * the screen only; the intelligence, the benchmarks and the learning live on the central server
  * (docs/intelligence/CARTOGRAPHIE-AI-OS.md). Nothing is measured, scored or learnt here. Owner and operators only.
  *
  * Read with the bots' own client key, server side (contabo-orchestrator.ts), the orchestrator's read API for the
- * Sklubot screens (contabo docs/INTELLIGENCE-CENTER.md, orchestrator 0.9.1):
+ * Ollobu screens (contabo docs/INTELLIGENCE-CENTER.md, orchestrator 0.9.1):
  *   GET /v1/capabilities            state, modes, queue, tokens used over 24 h and the daily cap, memory enabled
  *   GET /v1/bench/summary           the central benchmark registry, per suite, model, method and level
  *   GET /v1/memory/procedures       L2 procedures (proposed / active / retired), when this client's memory is enabled
@@ -154,10 +154,10 @@ export async function decideProcedure(env: Record<string, string | undefined>, s
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug) || !Number.isInteger(version) || version < 1 || version > 999_999) fail(400, "This procedure does not exist.");
   let config: OrchestratorConfig | null = null;
   try { config = readOrchestratorConfig(env); } catch { /* reported below */ }
-  if (!config) fail(409, "Sklubot is not connected to the central brain.");
+  if (!config) fail(409, "Ollobu is not connected to the central brain.");
   try { await probe.post(config!, `/v1/memory/procedures/${slug}/${version}/${decision}`); } catch (e) {
     if (e instanceof OrchestratorError && e.detail === "not_found") fail(404, "This procedure does not exist.");
-    if (e instanceof OrchestratorError && e.detail === "memory_not_enabled") fail(409, "The central brain has not enabled its memory for Sklubot.");
+    if (e instanceof OrchestratorError && e.detail === "memory_not_enabled") fail(409, "The central brain has not enabled its memory for Ollobu.");
     fail(502, "The central brain did not take the decision. Try again in a moment.");
   } finally { _resetIntelCenter(); }
 }

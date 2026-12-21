@@ -3,7 +3,7 @@ name: Guides des composants web
 description: Comment construire les éléments courants d'une page pour qu'ils soient légers, accessibles et marchent aussi sur Safari - fenêtre de dialogue, menu, onglets, accordéon, info-bulle, notification, carrousel, menu latéral, interrupteur, formulaires et validation, remplissage automatique, tableaux sur téléphone, mode sombre et son bouton, priorité des images - le HTML natif d'abord, puis la solution de repli quand une fonction récente n'est pas prise en charge partout.
 ---
 
-> Adaptée des guides de GoogleChrome/modern-web-guidance-src (© 2026 Google LLC ; textes des guides sous CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ ; code sous Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : une vingtaine de guides condensés en règles courtes pour les pages Sklubot, une étape de vérification de la prise en charge ajoutée, exemples raccourcis, traduite en français. Des modifications ont été faites ; ce n'est pas un texte officiel des auteurs des guides.
+> Adaptée des guides de GoogleChrome/modern-web-guidance-src (© 2026 Google LLC ; textes des guides sous CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ ; code sous Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : une vingtaine de guides condensés en règles courtes pour les pages Ollobu, une étape de vérification de la prise en charge ajoutée, exemples raccourcis, traduite en français. Des modifications ont été faites ; ce n'est pas un texte officiel des auteurs des guides.
 
 # Guides des composants web
 
@@ -40,7 +40,7 @@ description: Comment construire les éléments courants d'une page pour qu'ils s
 ## Thème et performance
 
 - **Mode sombre** : `<meta name="color-scheme" content="light dark">` dans l'en-tête, `:root{color-scheme:light dark}`, les couleurs en variables (ou `light-dark()` *(récent ; repli : un bloc `prefers-color-scheme`)*). Vérifie le contraste dans les deux.
-- **Bouton du mode sombre** : trois choix (clair, sombre, comme le système) est le plus clair ; quand on suit le système, garde `color-scheme: light dark` ; applique le choix enregistré avant l'affichage pour éviter un flash. Les pages Sklubot ne peuvent rien enregistrer : suis le système.
+- **Bouton du mode sombre** : trois choix (clair, sombre, comme le système) est le plus clair ; quand on suit le système, garde `color-scheme: light dark` ; applique le choix enregistré avant l'affichage pour éviter un flash. Les pages Ollobu ne peuvent rien enregistrer : suis le système.
 - **Images** : `fetchpriority="high"` sur la seule image principale du premier écran (une ou deux au plus), jamais avec `loading="lazy"` ; `loading="lazy"` sur les images plus bas ; toujours `width` et `height` pour que la page ne saute pas ; formats modernes (WebP, AVIF) avec un texte de remplacement.
 - **Polices** : une police de repli aux proportions proches pour que le texte ne saute pas quand la police web arrive.
 

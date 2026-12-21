@@ -261,7 +261,7 @@ registerPageSite(site);
 site.get("/confidentialite", (c) => c.html(privacyPage("fr"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
 site.get("/privacy", (c) => c.html(privacyPage("en"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
 
-/** Sklubot's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
+/** Ollobu's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
 const mcpRoute = async (c: Context) => {
   // Only the bots' computers call this, directly (their own socket, or the internal network). A request that went
   // through a reverse proxy came from the internet: it is refused (Caddy also blocks /mcp/ itself).
@@ -307,7 +307,7 @@ site.on(["GET", "HEAD"], "/l/:token", (c) => servePublicLink(c));
 
 // ── Public routes ────────────────────────────────────────────────────────────
 // Monitoring (monitor.ts): fast and public, so it says only ok / degraded / down and the first problem's short code.
-// `ok: true` means "a Sklubot answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
+// `ok: true` means "an Ollobu answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
 // the database cannot be written or the disk is full ("down": 503), so Docker's / Coolify's healthcheck (curl -f) only
 // fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep. Plus the build (buildinfo.ts).
 api.get("/health", async (c) => {
@@ -442,7 +442,7 @@ api.get("/auth/link", (c) => {
   if (!row || row.expires_at < Date.now() || !users.byId(row.user_id)) {
     const loc = pickLocale(undefined, c.req.header("accept-language"));
     const text = tr(loc, "This sign-in link has expired or was already used. Ask for a new one (it is valid 15 minutes and works once).");
-    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Sklubot"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    return c.html(`<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:420px;text-align:center;line-height:1.5}a{color:#4f46e5}</style></head><body><main><p>${escHtml(text)}</p><p><a href="/?link=expired">${escHtml(tr(loc, "Back to Ollobu"))}</a></p></main></body></html>`, 410, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
   }
   if (startSession(c, row.user_id, "one-time link")) return c.redirect("/?second=1");
   audit(row.user_id, "account", "Signed in with a one-time link");
@@ -491,10 +491,10 @@ api.get("/connectors/oauth/callback", async (c) => {
 
 /** The page the browser lands on after an app's sign-in: says how it went, tells the app's other tabs, then closes. */
 function signInPage(c: Context, locale: Locale, ok: boolean, message: string) {
-  const back = tr(locale, "Back to Sklubot");
+  const back = tr(locale, "Back to Ollobu");
   // Tell the app (any open tab, via BroadcastChannel; the opener when it still exists), then close or go back to the app.
   const script = `try{new BroadcastChannel("sklubot-oauth").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-oauth",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
-  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:420px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08);text-align:center}p{line-height:1.5}.ok{color:#137a3f}.ko{color:#b3261e}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><p class="${ok ? "ok" : "ko"}">${escHtml(message)}</p><p><a href="/">${escHtml(back)}</a></p></main><script>${script}</script></body></html>`;
   // Its own policy (M3): the app's CSP allows only the app's inline script; this page's one is allowed by its hash.
@@ -1399,7 +1399,7 @@ registerAnnouncementRoutes(api); registerModelHealthRoutes(api); registerEngineW
 registerNoticeRoutes(api); registerRoomRoutingRoutes(api); // « Qui répond » in group chats (agent/roomrouting.ts)
 registerFailureRoutes(api); registerConversationGrantRoutes(api); registerComputerShareRoutes(api); registerAndroidUsbRoutes(api); // « Coordinateur d'échecs » (agent/failures.ts) ; « Autoriser pour cette conversation »
 registerRecruitRoutes(api); registerHookSettingsRoutes(api); registerReportRoutes(api); registerModerationRoutes(api); registerAccountDeletionRoutes(api); registerAccountDeletionPages(site, { throttle, clientIp }); // « Bot recruteur » ; webhook settings (L20) ; « Signaler cette réponse » (L31)
-registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Sklubot (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
+registerTeamMdRoutes(api); registerRoutinePlusRoutes(api); registerConnectorPlusRoutes(api); // « Équipe Ollobu (.md) » (teammdroutes.ts): import with review, share ; routines nod 2/8/13 (routineplusroutes.ts)
 registerCommandRoutes(api); registerRelayGuardRoutes(api); registerComfortRoutes(api); registerBotCareRoutes(api); registerSecretMaskRoutes(api); startPriceRefresh(); registerChantierRoutes(api); registerWorkRoutes(api); // « Chantier » (chantierroutes.ts) ; wave 7 board, flows, automations, team memory (workroutes.ts) ; « Centre de commandement » (command.ts); « Règles de sécurité » of a linked computer (relayguardroutes.ts)
 registerSkillsLibraryRoutes(api); registerSecurityRoutes(api); registerMediaRoutes(api); // « Bibliothèque de compétences » (skillsroutes.ts) ; Lot 1 security (securityroutes.ts)
 registerOpenRouterRoutes(api); registerOpenRouterOAuthRoutes(api); registerSubscriptionConnectRoutes(api); registerExtensionRoutes(api); registerMeetingBotRoutes(api); /* wave 7 (extroutes.ts); L177 meeting bot (meetingbot/routes.ts) */ // OpenRouter, « Connecter mon compte ChatGPT / Claude »
@@ -1468,7 +1468,7 @@ api.get("/export/team", (c) => {
 api.post("/import/team", async (c) => {
   const user = c.get("user");
   const b = await body(c);
-  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not a Sklubot team file.");
+  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not an Ollobu team file.");
   let created = 0;
   for (const t of b.bots.slice(0, 30)) {
     if (!t || typeof t.name !== "string" || !t.name.trim()) continue;
@@ -1531,7 +1531,7 @@ api.post("/templates/export", async (c) => {
 
 api.get("/usage.csv", (c) => download(c, "sklubot-usage.csv", "text/csv; charset=utf-8", usageCsv(c.get("user").id)));
 
-// ── The user's own computers (Sklubot Relais, docs/RELAIS-PROTOCOLE.md) ──────
+// ── The user's own computers (Ollobu Relais, docs/RELAIS-PROTOCOLE.md) ──────
 api.get("/relay/devices", (c) => c.json({ devices: listDevices(c.get("user").id), downloads: relayDownloads(undefined, releasedDesktopFiles()) }));
 /** Pairing: the user types the code their computer shows. A few tries per account and per address, then a pause. */
 const pairTries = new Map<string, number[]>();

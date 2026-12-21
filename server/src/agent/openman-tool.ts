@@ -9,7 +9,7 @@ const createProject = readFileSync(new URL("../../templates/openman/create-proje
 export const openmanWorkspace: BuiltinTool = {
   spec: {
     name: "openman_workspace",
-    description: "Start a new OpenMan-compatible project on this bot's own Sklubot Linux desktop. For a requested slide deck, supply the slide titles and points to produce an editable Impress document and a private HTML preview. Other kinds prepare folders for the bot's existing tools; they do not generate or deliver media. For revisions, read and edit the existing files.",
+    description: "Start a new OpenMan-compatible project on this bot's own Ollobu Linux desktop. For a requested slide deck, supply the slide titles and points to produce an editable Impress document and a private HTML preview. Other kinds prepare folders for the bot's existing tools; they do not generate or deliver media. For revisions, read and edit the existing files.",
     inputSchema: projectSchema,
   },
   group: "shell", activity: "saving", audited: true, label: "Creating a project on the bot’s desktop",

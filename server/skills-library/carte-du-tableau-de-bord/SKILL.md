@@ -5,7 +5,7 @@ description: A key figure always up to date on your dashboard, with its trend an
 
 # Keep a dashboard card
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

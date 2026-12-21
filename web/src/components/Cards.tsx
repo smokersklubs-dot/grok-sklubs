@@ -65,7 +65,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
   const source = card.source || card.tool;
   // Saved logins: the server sends source "Vault" and tool "vault: <item name>".
   const vault = card.source === "Vault";
-  // The user's own computer (Sklubot Relais): tool "mycomputer: control|command|url: <bot>".
+  // The user's own computer (Ollobu Relais): tool "mycomputer: control|command|url: <bot>".
   const relay = card.tool.startsWith("mycomputer:");
   // « Autoriser pour cette conversation » (server agent/conversationgrants.ts): offered by the server, to the owner only.
   const scoped = !!card.conversation && !card.once && !access;

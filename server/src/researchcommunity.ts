@@ -7,7 +7,7 @@ import type { BotRecord } from "./store.js";
  * What people actually say, read in the deep research (sweep LAST30DAYS-SKILL S1 and S5; our own code):
  *
  *  - YouTube: the transcript of the best videos (at most VIDEOS), not only their title and description. Through the
- *    path Sklubot already has: Agent Reach's `youtube subtitle` on the bot's own computer (reach.ts reachSubtitles,
+ *    path Ollobu already has: Agent Reach's `youtube subtitle` on the bot's own computer (reach.ts reachSubtitles,
  *    read-only, the video's published subtitles). The official YouTube Data API is NOT used for this: its captions.download
  *    needs OAuth authorization by the video's owner (https://developers.google.com/youtube/v3/docs/captions/download),
  *    so it cannot read other people's videos; nothing is scraped against YouTube's terms.

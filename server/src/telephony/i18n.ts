@@ -6,7 +6,7 @@ export const TELEPHONY_FR: Record<string, string> = {
   "6 approval calls were already placed in the last 24 hours: no more today.": "6 appels d'accord ont déjà été passés ces dernières 24 heures : plus aujourd'hui.",
   "A template name has lower-case letters, digits and _ only.": "Un nom de modèle ne contient que des minuscules, des chiffres et _.",
   "Connect Twilio and set your own number first (Settings → Telephony).": "Connecte d'abord Twilio et indique ton propre numéro (Réglages → Téléphonie).",
-  "Hello, this is {bot} from Sklubot. I need your approval: {title}. Say yes or press 1. Say no or press 2.": "Bonjour, ici {bot}, de Sklubot. J'ai besoin de ton accord : {title}. Dis oui ou appuie sur 1. Dis non ou appuie sur 2.",
+  "Hello, this is {bot} from Ollobu. I need your approval: {title}. Say yes or press 1. Say no or press 2.": "Bonjour, ici {bot}, de Ollobu. J'ai besoin de ton accord : {title}. Dis oui ou appuie sur 1. Dis non ou appuie sur 2.",
   "How can I help you?": "Que puis-je faire pour vous ?",
   "I am transferring you now. Please hold.": "Je vous transfère. Merci de patienter.",
   "I did not get that. {title}: say yes or press 1, say no or press 2.": "Je n'ai pas compris. {title} : dis oui ou appuie sur 1, dis non ou appuie sur 2.",

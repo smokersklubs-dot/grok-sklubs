@@ -3,7 +3,7 @@ name: Subtitles
 description: Add subtitles to a video for social networks - get a transcript (the video's own subtitles, a speech-to-text service the owner chose, or an approved script), correct and time it into an SRT file, translate if asked, burn it into the picture or keep it as a separate file with ffmpeg, and check a preview frame before the final render.
 ---
 
-> Adapted from CLI-Anything "cli-anything-videocaptioner" (© 2026 HKUDS CLI-Anything Team, Apache License 2.0): its transcribe, correct, translate, burn and review-before-burning workflow. Modified for Sklubot (2026-11-22): the Python harness and its free third-party speech and translation services removed; transcripts come from Sklubot's transcribe and meeting tools or an approved script; subtitles burned with ffmpeg on the bot's computer; translated into French.
+> Adapted from CLI-Anything "cli-anything-videocaptioner" (© 2026 HKUDS CLI-Anything Team, Apache License 2.0): its transcribe, correct, translate, burn and review-before-burning workflow. Modified for Ollobu (2026-11-22): the Python harness and its free third-party speech and translation services removed; transcripts come from Ollobu's transcribe and meeting tools or an approved script; subtitles burned with ffmpeg on the bot's computer; translated into French.
 
 # Subtitles
 

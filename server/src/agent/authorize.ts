@@ -48,7 +48,7 @@ import type { RedactionOffer } from "../sharechecktypes.js";
 
 /** Built-in tools whose effect lasts or reaches others, beyond those judge already treats as sensitive. */
 const EXTRA_GROUNDABLE = new Set(["rule_propose", "routine_delete", "self_update", "bot_create", "profile_update", "checkins_set", "page_publish", "page_edit", "video_generate", "email_code_type", "screen_click", "element_click", "card_fill", "api_send", "my_file_write", "my_file_trash"]);
-/** Built-in tools that act outside Sklubot (or type something private): each run gets a reservation (executions.ts). */
+/** Built-in tools that act outside Ollobu (or type something private): each run gets a reservation (executions.ts). */
 const EXTERNAL_BUILTINS = new Set(["my_vault_fill", "bot_email_send", "page_publish", "page_edit", "vault_type", "email_code_type", "video_generate", "image_generate", "secret_use", "card_fill", "api_send", "my_command", "my_click", "my_type", "my_key", "my_open", "my_drag", "my_scroll", "my_file_write", "my_file_trash", "my_ui_act", "agent_ask", "phone_tap", "phone_swipe", "phone_type", "phone_key", "phone_open", "phone_vault_fill", "phone_call", "sms_send", "whatsapp_send"]); // wave 7: L164 act by reference, L172 another agent
 
 /** Tools that change something: they get the `user_quote` argument. */
@@ -146,7 +146,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
   if (irr && workUnattended(turn.bot.id) && (d.kind === "ask" || (d.kind === "allow" && d.grant?.by !== "retry")) && settings.review(turn.user.id).unattended === "ask") {
     const loc = turn.user.locale;
     const why = tr(loc, "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.");
-    const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this while you were away?", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: "Sklubot", fixed: true };
+    const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this while you were away?", { bot: turn.bot.name }), reason: tr(loc, irr.reason), source: "Ollobu", fixed: true };
     return { ...base, once: true, fixed: true, irreversible: tr(loc, irr.reason), why: base.why ? `${why} ${base.why}` : why };
   }
   if (d.kind !== "ask") return d;
@@ -167,7 +167,7 @@ async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
     const found = !!String(call.input.seen_quote ?? "").trim();
     const why = [
       turn.tainted ? tr(loc, "Outside content was read in this turn: accept only if you asked for this rule yourself.") : "",
-      found ? "" : tr(loc, cited ? "Sklubot did not find these words in your recent messages: read the rule before you accept." : "The bot did not cite any words of yours asking for this."),
+      found ? "" : tr(loc, cited ? "Ollobu did not find these words in your recent messages: read the rule before you accept." : "The bot did not cite any words of yours asking for this."),
     ].filter(Boolean).join(" ");
     return { ...verdict, ...(cited ? { quote: cited } : {}), ...(why ? { why } : {}) };
   }
@@ -268,7 +268,7 @@ function floorAsk(turn: Turn, call: ToolUseBlock): Ask {
   }
   if (b?.appWrite) return { kind: "ask", policyKey: call.name, title: tr(loc, b.appWrite.title, { bot }), reason: tr(loc, b.appWrite.reason), source: tr(loc, b.appWrite.source) };
   const what = tr(loc, b?.label ?? call.name);
-  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot, action: what }), reason: what, source: "Sklubot" };
+  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot, action: what }), reason: what, source: "Ollobu" };
 }
 
 // ── The reviewer ────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 /**
- * « Équipe Sklubot (.md) » (docs/FORMAT-EQUIPE.md): the small, safe YAML subset of a team file's front matter.
+ * « Équipe Ollobu (.md) » (docs/FORMAT-EQUIPE.md): the small, safe YAML subset of a team file's front matter.
  *
  * Read: block mappings (`key: value`), block sequences (`- item`, `- key: value`), double-quoted (JSON escapes),
  * single-quoted and plain scalars, literal (`|`, `|-`, `|+`) and folded (`>`, `>-`) blocks, flow lists of scalars

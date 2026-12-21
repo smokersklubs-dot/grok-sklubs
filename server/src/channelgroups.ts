@@ -3,15 +3,15 @@
  * Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0; the group gating of
  * ds-bot/src/host/im/index.js (onMessage: "a group message is only taken when the bot is mentioned", an unbound group
  * answered once with "this group is not bound yet, pick it in Settings", a paired sender required) — itself following
- * dsh-im (https://github.com/xmanrui/dsh-im), Copyright (c) 2026 xmanrui, MIT License. Modified for Sklubot: rewritten
- * in TypeScript on a SQLite table per bot, channel and group chat; the owner turns a group on from the Sklubot screen
+ * dsh-im (https://github.com/xmanrui/dsh-im), Copyright (c) 2026 xmanrui, MIT License. Modified for Ollobu: rewritten
+ * in TypeScript on a SQLite table per bot, channel and group chat; the owner turns a group on from the Ollobu screen
  * (never from the group itself); a trigger setting (mention or reply / every message) and a "who may make the bot
  * speak" setting per group; rate limits; every message of a group is a workspace member's (a careful turn, every action
  * asks the owner, privately), in a thread of the bot's chat of its own.
  *
  * DS-Bot item 4 (docs/audits/AUDIT-DS-BOT.md #124) — Slack channels, Discord server channels and Telegram groups:
  *  - a group the bot was added to is "pending" the first time someone mentions it there: nothing reaches the bot, the
- *    group is told once (at most once an hour) that the owner must turn it on in Sklubot, and the owner sees the request;
+ *    group is told once (at most once an hour) that the owner must turn it on in Ollobu, and the owner sees the request;
  *  - the owner turns it on ("allowed"), refuses it ("blocked": silence) or removes it; at most 10 requests wait per bot
  *    and service;
  *  - trigger: "mention" (default) — the bot answers only when it is @mentioned or someone replies to one of its
@@ -90,7 +90,7 @@ export interface GroupSink {
   handle?: string;
   /**
    * Posts `text` with the first occurrence of each `plain` swapped for the service's own mention syntax (`raw`, built by
-   * Sklubot, never from the model's words: Slack escapes « < » in what the bot writes), notifying only `who` (Discord).
+   * Ollobu, never from the model's words: Slack escapes « < » in what the bot writes), notifying only `who` (Discord).
    */
   mention?(text: string, swaps: { plain: string; raw: string }[], who: { users: string[]; roles: string[] }): Promise<void>;
 }
@@ -141,16 +141,16 @@ export async function groupMessage(bot: BotRecord, channel: ContactChannel, m: G
     if (waiting >= GROUP_LIMITS.maxPending) return "ignored";
     q.run("INSERT INTO channel_groups (id, bot_id, channel, chat_id, name, status, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)", newId("grp"), bot.id, channel, m.chatId, name, t, t, t);
     audit(bot.userId, "channel", `${bot.name}: ${CHANNEL_LABEL[channel]} group "${name}" (${m.chatId}) asks to be turned on`, bot.id);
-    pushLater(bot.userId, { kind: "needs", title: bot.name, body: chText(loc, "{bot} was called in the group “{group}” on {channel}: turn it on in Sklubot if you want it to answer there.", { bot: bot.name, group: name, channel: CHANNEL_LABEL[channel] }), botId: bot.id });
+    pushLater(bot.userId, { kind: "needs", title: bot.name, body: chText(loc, "{bot} was called in the group “{group}” on {channel}: turn it on in Ollobu if you want it to answer there.", { bot: bot.name, group: name, channel: CHANNEL_LABEL[channel] }), botId: bot.id });
     bots.announce(bot);
     sayOnce(`${bot.id}:${channel}:${m.chatId}:off`);
-    await reply(chText(loc, "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Sklubot.", { bot: bot.name }));
+    await reply(chText(loc, "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Ollobu.", { bot: bot.name }));
     return "told";
   }
   q.run("UPDATE channel_groups SET last_seen_at = ?, name = CASE WHEN ? != '' THEN ? ELSE name END WHERE id = ?", t, m.chatName.trim() ? name : "", name, g.id);
   if (g.status === "blocked") return "ignored";
   if (g.status === "pending") {
-    if (m.addressed && sayOnce(`${bot.id}:${channel}:${m.chatId}:off`)) { await reply(chText(loc, "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Sklubot.", { bot: bot.name })); return "told"; }
+    if (m.addressed && sayOnce(`${bot.id}:${channel}:${m.chatId}:off`)) { await reply(chText(loc, "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Ollobu.", { bot: bot.name })); return "told"; }
     return "ignored";
   }
   if (g.trigger === "mention" && !m.addressed) return "ignored";

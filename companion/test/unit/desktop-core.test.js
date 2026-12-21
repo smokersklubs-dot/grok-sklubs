@@ -89,10 +89,10 @@ test('window rectangle kept only when still on a screen', () => {
   assert.equal(d.visibleBounds(null, screens), null);
 });
 
-test('migration from the former "Sklubot Relais" folder: copied once, never overwrites, old folder untouched', () => {
+test('migration from the former "Ollobu Relais" folder: copied once, never overwrites, old folder untouched', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sklubot-mig-'));
-  const oldDir = path.join(root, 'Sklubot Relais');
-  const newDir = path.join(root, 'Sklubot');
+  const oldDir = path.join(root, 'Ollobu Relais');
+  const newDir = path.join(root, 'Ollobu');
   fs.mkdirSync(path.join(oldDir, 'logs'), { recursive: true });
   const settings = JSON.stringify({ version: 1, server: 'https://x.fr', bots: { b1: { name: 'Alice', control: 'always' } }, folders: [] });
   fs.writeFileSync(path.join(oldDir, 'relais.json'), settings);

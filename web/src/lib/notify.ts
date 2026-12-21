@@ -67,7 +67,7 @@ export function notifyBot(botId: string, title: string, body: string, onClick: (
   if (now - (lastAt.get(botId) ?? 0) < GAP_MS) return;
   lastAt.set(botId, now);
   try {
-    const n = new Notification(title, { body, tag: `sklubot-${botId}`, icon: "/icon-192.png" });
+    const n = new Notification(title, { body, tag: `sklubot-${botId}`, icon: "/icon-192.png?v=ollobu" });
     n.onclick = () => {
       window.focus();
       // In the desktop app the window may be hidden in the tray: ask the app to show it.

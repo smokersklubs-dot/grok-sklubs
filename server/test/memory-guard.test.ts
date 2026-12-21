@@ -136,7 +136,7 @@ test("earlyoom: settings the administrator wrote are kept; ours are refreshed; a
   assert.match(r.stdout, /indisponible/);
 });
 
-test("install.sh runs the memory guard after fetching Sklubot, never as a blocking step", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
+test("install.sh runs the memory guard after fetching Ollobu, never as a blocking step", { skip: process.platform === "win32" ? "Windows host: a Linux server install script, run with fake system commands on PATH" : false }, () => {
   const install = readFileSync(path.join(repo, "deploy", "install.sh"), "utf8");
   assert.match(install, /bash deploy\/memory-guard\.sh \|\| info/);
   assert.ok(install.indexOf("memory-guard.sh") > install.indexOf('cd "$DIR"'));

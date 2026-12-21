@@ -12,7 +12,7 @@ import type { Trigger } from "./turn-request.js";
 
 /**
  * L18 — after a restart, a turn that was in the middle of an action with no reservation of its own is not replayed
- * blindly. Actions that reach outside Sklubot through an app already get a reservation (executions.ts: cut off, they
+ * blindly. Actions that reach outside Ollobu through an app already get a reservation (executions.ts: cut off, they
  * become "uncertain" with a card and are never replayed). What had no such protection: acting on a screen (a click that
  * buys or publishes, typing into a form, a key press, a browser dialog), a command, a message sent to another bot or a
  * group. Once a turn starts one of those, a marker is on disk until the bot's next turn starts (the action may have gone

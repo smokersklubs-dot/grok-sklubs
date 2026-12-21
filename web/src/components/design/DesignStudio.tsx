@@ -1,5 +1,5 @@
 /**
- * « Design Studio » (DS02, `?view=design`): the native creative studio of Sklubot, in the Premium Light X-Field set.
+ * « Design Studio » (DS02, `?view=design`): the native creative studio of Ollobu, in the Premium Light X-Field set.
  * Header (Higgsfield art + its loop, title + pill, the assisting companion), real counters, the gallery of studios
  * (graphic design, UI/UX, web, presentations, motion, image, brand, wallpaper — each opens « Nouveau design » with its
  * templates and a working editor), the owner's designs, and the design-systems library (brand kit, house look and

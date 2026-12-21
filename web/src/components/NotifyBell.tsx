@@ -11,7 +11,7 @@ import "./Comfort7.css";
 interface BellItem { id: number; kind: string; title: string; body: string; botId: string | null; sent: boolean; reason: string; at: number; read: boolean }
 
 /**
- * L151 « La cloche »: every notification Sklubot decided about — sent to the phone, or kept here with why it was not
+ * L151 « La cloche »: every notification Ollobu decided about — sent to the phone, or kept here with why it was not
  * (you were at your computer, it was quick, quiet hours, chat on mute…). Opening it marks everything read.
  */
 export function NotifyBell() {

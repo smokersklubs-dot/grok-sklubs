@@ -5,7 +5,7 @@ description: Everyday sound work on the bot's computer with ffmpeg (installed) -
 
 # Work on sound (ffmpeg)
 
-Original Sklubot skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
+Original Ollobu skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
 
 ## Read first
 

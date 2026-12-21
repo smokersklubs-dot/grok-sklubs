@@ -5,7 +5,7 @@ description: Le bon graphique dans la réponse (courbe, barres, camembert, plann
 
 # Expliquer avec un graphique
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

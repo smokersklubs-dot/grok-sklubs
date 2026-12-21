@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { WebSocket } from "ws";
 
 /**
- * The user's own files through Sklubot Relais (spec 07 A15, relay protocol 1.1): a relay written here plays the user's
+ * The user's own files through Ollobu Relais (spec 07 A15, relay protocol 1.1): a relay written here plays the user's
  * computer over the real protocol and answers the fs.* operations; a scripted model plays the bot.
  */
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-w5b-files-"));

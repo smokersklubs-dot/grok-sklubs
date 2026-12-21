@@ -73,6 +73,7 @@ app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the p
 app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
 import { scoreWorker } from "./scoreworker.js";
+import { openRouterCatalog } from "./openrouter.js";
 app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
@@ -155,11 +156,14 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
+// « Coût équivalent » (equivcost.ts): the public OpenRouter catalog (no account, no user data sent) gives the paid price
+// of the free and open models used here; read once at start, kept in memory (openrouter.ts).
+if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
 if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
-  console.log(`Sklubot is running at ${config.publicUrl}`);
+  console.log(`Ollobu is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
   // From here on the server is up: one bad request or a stray failure in the background is logged, never

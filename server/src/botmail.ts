@@ -289,7 +289,7 @@ export function startMailReceiver(opts: { port?: number; host?: string } = {}): 
   const port = opts.port ?? config.mailSmtpPort;
   const tls = config.mailTlsCert && config.mailTlsKey ? { key: readFileSync(config.mailTlsKey), cert: readFileSync(config.mailTlsCert) } : null;
   server = new SMTPServer({
-    name: config.mailHostname || "sklubot", banner: "Sklubot mail receiver",
+    name: config.mailHostname || "sklubot", banner: "Ollobu mail receiver",
     // Receive only: no AUTH (it can never relay), STARTTLS only with a real certificate.
     disabledCommands: tls ? ["AUTH"] : ["AUTH", "STARTTLS"], authOptional: true, ...(tls ?? {}),
     size: config.mailMaxBytes, rejectOversized: true, maxClients: 50, socketTimeout: 60_000, disableReverseLookup: true, logger: false,

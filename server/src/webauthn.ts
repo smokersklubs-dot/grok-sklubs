@@ -6,7 +6,7 @@
  * of the checks of verifyRegistrationResponse / verifyAuthenticationResponse, parseAuthenticatorData, the COSE constants;
  * and from levischuck/tiny-cbor (https://github.com/levischuck/tiny-cbor, 0.2.11, commit
  * 3dfd6c890abf450966fc0349dd2ebb94a30144bb), Copyright (c) 2025 Levi, MIT License — the CBOR decoder.
- * Modified for Sklubot: TypeScript with no dependency (keys imported as JWK and signatures checked by node:crypto, which
+ * Modified for Ollobu: TypeScript with no dependency (keys imported as JWK and signatures checked by node:crypto, which
  * reads DER ECDSA signatures itself); decoding only, with a depth limit and offsets kept right for sliced buffers; user
  * presence AND user verification always required; one algorithm list (ES256, EdDSA, RS256); attestation statements other
  * than "none" and self "packed" are not checked (see below); no metadata service, no network. Notices: THIRD_PARTY_NOTICES.md.
@@ -19,7 +19,7 @@
  *    "Attested Credential Data" (16-byte AAGUID, 2-byte length, credential id, COSE_Key).
  *  - §6.1.1 "Signature Counter Considerations": a counter that does not grow (when either side is non-zero) may be a
  *    cloned authenticator; the assertion is refused.
- *  - §8.7 "None Attestation Statement Format": attStmt is an empty map. Sklubot asks for attestation "none" (§5.4.7):
+ *  - §8.7 "None Attestation Statement Format": attStmt is an empty map. Ollobu asks for attestation "none" (§5.4.7):
  *    it never decides anything from the authenticator's make; any other format is accepted as unattested (§7.1 step 21:
  *    "None" attestation acceptable under this Relying Party's policy), except self "packed", whose signature is checked.
  *  - COSE keys and algorithms: RFC 9052/9053 and the IANA COSE registry (https://www.iana.org/assignments/cose/cose.xhtml).
@@ -132,7 +132,7 @@ export function parseAuthData(data: Buffer): AuthData {
 }
 
 // ── COSE keys ────────────────────────────────────────────────────────────────────────────────────────────────────────
-/** COSE algorithm ids (IANA): the ones Sklubot offers, in its order of preference. */
+/** COSE algorithm ids (IANA): the ones Ollobu offers, in its order of preference. */
 export const COSE_ALG = { ES256: -7, EdDSA: -8, RS256: -257 } as const;
 export const SUPPORTED_ALGS: number[] = [COSE_ALG.ES256, COSE_ALG.EdDSA, COSE_ALG.RS256];
 
@@ -171,7 +171,7 @@ function checkClientData(raw: unknown, type: "webauthn.create" | "webauthn.get",
   const a = Buffer.from(String(cd.challenge ?? "")), b = Buffer.from(e.challenge);
   if (a.length !== b.length || !timingSafeEqual(a, b)) fail("challenge", "The challenge does not match");
   if (typeof cd.origin !== "string" || !e.origins.includes(cd.origin)) fail("origin", `Unexpected origin ${String(cd.origin)}`);
-  // Sklubot is never embedded in another site's frame (frame-ancestors 'none'): a cross-origin ceremony is refused.
+  // Ollobu is never embedded in another site's frame (frame-ancestors 'none'): a cross-origin ceremony is refused.
   if (cd.crossOrigin === true || cd.topOrigin !== undefined) fail("origin", "Cross-origin ceremony refused");
   return bytes;
 }
@@ -186,7 +186,7 @@ function checkCredentialShape(r: any): void {
 function checkRp(auth: AuthData, rpId: string) {
   if (!auth.rpIdHash.equals(sha256(Buffer.from(rpId, "utf8")))) fail("rp_id", "The credential is for another site");
   if (!auth.flags.up) fail("user_presence", "The user was not present");
-  // Sklubot always asks userVerification "required" (§5.4.6) and checks it here: the passkey is two factors on its own.
+  // Ollobu always asks userVerification "required" (§5.4.6) and checks it here: the passkey is two factors on its own.
   if (!auth.flags.uv) fail("user_verification", "The user was not verified (PIN, fingerprint or face)");
   // §6.1: BS (backed up) without BE (backup eligible) is not a valid state.
   if (auth.flags.bs && !auth.flags.be) fail("auth_data", "Impossible backup flags");

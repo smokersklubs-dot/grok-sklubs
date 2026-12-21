@@ -5,7 +5,7 @@ description: Transformer une demande en devis complet et juste : lignes, TVA, to
 
 # Monter un devis
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

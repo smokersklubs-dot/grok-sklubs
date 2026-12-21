@@ -3,11 +3,11 @@ name: OpenDesign (full tool)
 description: What the open-source OpenDesign workspace offers beyond the bundled design skills, and how to fetch it on demand on your computer - a pinned, read-only copy of its text knowledge for Claude Code or Codex, or the full app from source - with its licences, privacy settings and what not to use.
 ---
 
-> opendesign-outil — about github.com/nexu-io/open-design (© 2026 Open Design contributors, Apache License 2.0, commit 0725880). Modified for Sklubot: an original guide written for Sklubot from the repository's README.md, QUICKSTART.md, PRIVACY.md and licence files; it bundles no OpenDesign code.
+> opendesign-outil — about github.com/nexu-io/open-design (© 2026 Open Design contributors, Apache License 2.0, commit 0725880). Modified for Ollobu: an original guide written for Ollobu from the repository's README.md, QUICKSTART.md, PRIVACY.md and licence files; it bundles no OpenDesign code.
 
 # OpenDesign (full tool)
 
-OpenDesign is an open-source design workspace (Apache-2.0): a local server and web app that drives a coding agent (Claude Code, Codex…) to make prototypes, dashboards, slide decks, images and motion videos from a brief, following a design system. Its most useful parts are already in this library, adapted to Sklubot: **Slide decks**, **Design craft rules**, **Starter design systems** and **Page recipes**. Use those first: they work with page_publish and need nothing installed.
+OpenDesign is an open-source design workspace (Apache-2.0): a local server and web app that drives a coding agent (Claude Code, Codex…) to make prototypes, dashboards, slide decks, images and motion videos from a brief, following a design system. Its most useful parts are already in this library, adapted to Ollobu: **Slide decks**, **Design craft rules**, **Starter design systems** and **Page recipes**. Use those first: they work with page_publish and need nothing installed.
 
 Fetch OpenDesign itself only when the user asks for it, or when a task needs one of its other recipes (a specific deck theme, a mobile-app mock-up, motion-graphics recipes) and you work with Claude Code or Codex on your computer.
 

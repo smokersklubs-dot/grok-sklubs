@@ -2,7 +2,7 @@
  * iMessage as a channel to talk to a bot — self-hosted like Signal (signal.ts), but the side service is
  * BlueBubbles on the owner's own Mac: Apple only lets official apps talk iMessage, so the Mac the owner
  * dedicates (signed into a dedicated Apple ID, Messages.app working) runs the free BlueBubbles server,
- * which Sklubot drives over its REST API (https://docs.bluebubbles.app/server/developer-guides/rest-api-and-webhooks):
+ * which Ollobu drives over its REST API (https://docs.bluebubbles.app/server/developer-guides/rest-api-and-webhooks):
  *  - GET  /api/v1/ping?password=… → { status: 200, message, data: "pong" } (checked at connect)
  *  - POST /api/v1/message/text?password=… { chatGuid, tempGuid, message } → { status, data: { guid, … } }
  *  - POST /api/v1/message/attachment?password=… (multipart: chatGuid, tempGuid, message, attachment file)
@@ -18,7 +18,7 @@
  * access code (1 hour) and talks as a member once approved; files from the owner reach the bot's library and
  * files the bot attaches go back; approvals are answered « oui » / « non » (never a payment, a vault value or
  * the owner's computer: telegram.ts privateApproval); a group answers only once the owner turned it on in
- * Sklubot. No structured mentions exist here, so in a group the bot feels called when it is named in the text
+ * Ollobu. No structured mentions exist here, so in a group the bot feels called when it is named in the text
  * or when the owner writes — said plainly in the settings.
  *
  * The service's address is usually the Mac at home (a private/LAN address or a Cloudflare tunnel URL).
@@ -249,7 +249,7 @@ export async function handleMessage(botId: string, data: BbMessage) {
       patchInfo(botId, { ownerAddress: sender, ownerChatGuid: chatGuid, linkCode: null });
       audit(bot.userId, "channel", `${bot.name}: iMessage linked`, bot.id);
       await reply(chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (!isOwner) {

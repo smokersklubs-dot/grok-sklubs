@@ -3,7 +3,7 @@
  * assumptions, open questions), the requirements with their acceptance check, the graph of tasks and each task's contract.
  * Nothing runs from it: the plan is a proposal the owner edits and approves on the chantier page (principle 3 and 4).
  *
- * The planner reconstructs BEHAVIOUR only (principle 1, Sklubot's clean-room rules): observable, testable requirements,
+ * The planner reconstructs BEHAVIOUR only (principle 1, Ollobu's clean-room rules): observable, testable requirements,
  * never another product's source code, prompts, texts, names or assets.
  *
  * It is one side request without tools (memory.ts ask, like the peer reviewer), counted in the chantier's cost; a bot that

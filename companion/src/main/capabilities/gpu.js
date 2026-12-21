@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * gpu.http (protocol 1.6, docs/RELAIS-PROTOCOLE.md §17): lets Sklubot reach the owner's own Wan2GP (free video and
+ * gpu.http (protocol 1.6, docs/RELAIS-PROTOCOLE.md §17): lets Ollobu reach the owner's own Wan2GP (free video and
  * pictures on their GPU) running on THIS computer. Rules, enforced here whatever the server asks:
  *  - only http://127.0.0.1:<port> — never another host, never another computer on the network;
  *  - GET, POST and PUT only; a path, never a full address; no cookies, no Authorization header sent;

@@ -23,7 +23,7 @@ export const END = 54;
 const fr = {
   intro1: ["L'IA", "qui", "répond,", "tu", "connais."],
   intro2: ["Voici", "l'IA", "qui", "travaille."],
-  teamTitle: "Sklubot",
+  teamTitle: "Ollobu",
   teamSub: "Ton équipe de bots IA.",
   chatTitle: ["Tu", "écris.", "Ils", "s'y", "mettent."],
   chatAsk: "Fais-moi une page sur mes ventes de novembre",
@@ -52,7 +52,7 @@ const fr = {
   endWhere: "Web · Android · Ordinateur",
   url: "sklubot.sklubs.fr",
   captions: [
-    [0.3, 5.0, "Les assistants IA répondent à tes questions. Sklubot, lui, passe à l'action."],
+    [0.3, 5.0, "Les assistants IA répondent à tes questions. Ollobu, lui, passe à l'action."],
     [5.4, 11.0, "Une équipe de bots, chacun avec son métier, sa mémoire et sa voix."],
     [11.4, 18.0, "Tu leur parles comme à un collègue : ils comprennent, puis ils s'y mettent."],
     [18.4, 26.0, "Chaque bot a son propre ordinateur : il navigue, cherche, et construit des pages et des applis."],
@@ -60,14 +60,14 @@ const fr = {
     [32.4, 38.0, "Avant un paiement ou un envoi, il te demande. Tu gardes toujours la main."],
     [38.4, 44.0, "Routines, réunions, tableau de travail : toute ton équipe, au même endroit."],
     [44.4, 48.6, "Compte gratuit, modèle IA gratuit via OpenRouter : de quoi démarrer sans rien payer."],
-    [49.0, 53.8, "Sklubot. Sur le web, sur Android et sur ton ordinateur."],
+    [49.0, 53.8, "Ollobu. Sur le web, sur Android et sur ton ordinateur."],
   ] as [number, number, string][],
 };
 
 const en: typeof fr = {
   intro1: ["AI", "that", "answers?", "You", "know", "it."],
   intro2: ["Meet", "AI", "that", "works."],
-  teamTitle: "Sklubot",
+  teamTitle: "Ollobu",
   teamSub: "Your team of AI bots.",
   chatTitle: ["You", "write.", "They", "get", "to", "work."],
   chatAsk: "Make me a page about my November sales",
@@ -96,7 +96,7 @@ const en: typeof fr = {
   endWhere: "Web · Android · Desktop",
   url: "sklubot.sklubs.fr",
   captions: [
-    [0.3, 5.0, "AI assistants answer your questions. Sklubot takes action."],
+    [0.3, 5.0, "AI assistants answer your questions. Ollobu takes action."],
     [5.4, 11.0, "A team of bots, each with its own job, memory and voice."],
     [11.4, 18.0, "Talk to them like a colleague: they understand, then they get to work."],
     [18.4, 26.0, "Every bot has its own computer: it browses, searches, and builds pages and apps."],
@@ -104,7 +104,7 @@ const en: typeof fr = {
     [32.4, 38.0, "Before a payment or a send, it asks you. You always stay in control."],
     [38.4, 44.0, "Routines, meetings, a work board: your whole team, in one place."],
     [44.4, 48.6, "Free account, free AI model via OpenRouter: enough to start without paying."],
-    [49.0, 53.8, "Sklubot. On the web, on Android and on your computer."],
+    [49.0, 53.8, "Ollobu. On the web, on Android and on your computer."],
   ],
 };
 

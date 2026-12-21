@@ -13,7 +13,7 @@ import { now, policies } from "./store.js";
  *  - which computer a bot uses when it names none: « Ordinateur de ce bot » (bot settings, shown when the account has
  *    two computers or more). Unset = « Celui qui est connecté » (the only one online), as before.
  *
- * The computer's own question (Sklubot Relais) has its own « Autoriser tous mes bots de ce compte » (protocol 1.7,
+ * The computer's own question (Ollobu Relais) has its own « Autoriser tous mes bots de ce compte » (protocol 1.7,
  * companion/src/main/relay-core.js); the hand-over between bots is in agent/computerqueue.ts.
  */
 

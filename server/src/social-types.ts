@@ -27,7 +27,7 @@ export interface Capabilities {
   text: boolean; image: boolean; video: boolean; carousel: boolean; link: boolean;
   /** A first comment posted right after the post (same API, same token). */
   firstComment: boolean;
-  /** The network schedules itself (we still hold the approval); otherwise Sklubot's scheduler publishes at the time. */
+  /** The network schedules itself (we still hold the approval); otherwise Ollobu's scheduler publishes at the time. */
   nativeSchedule: boolean;
   delete: boolean;
   /** Metrics the API grants with the scopes asked; false = « indisponible » in the UI, never a made-up number. */

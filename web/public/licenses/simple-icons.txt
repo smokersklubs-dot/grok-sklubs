@@ -10,6 +10,6 @@ mistralai, deepseek, meta, qwen, kimi, nvidia, perplexity, openrouter, ollama, l
 Trademarks
 ----------
 CC0 covers the collection, not the brands. Each mark is a trademark of its owner (Anthropic, Google, Mistral AI,
-DeepSeek, Meta, Alibaba Cloud / Qwen, Moonshot AI, NVIDIA, Perplexity, OpenRouter, Ollama, LM Studio). Sklubot shows
+DeepSeek, Meta, Alibaba Cloud / Qwen, Moonshot AI, NVIDIA, Perplexity, OpenRouter, Ollama, LM Studio). Ollobu shows
 them small, only to say which model a bot uses (nominative use). Their use implies no endorsement, sponsorship or
 affiliation. OpenAI and xAI marks are not in the collection: a neutral monogram stands for them.

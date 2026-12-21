@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * « Laisser tes bots utiliser cet ordinateur ? » — linking this computer from the Sklubot window, without typing a
+ * « Laisser tes bots utiliser cet ordinateur ? » — linking this computer from the Ollobu window, without typing a
  * server address or a code.
  *
  * The web app, signed in inside the app window, asks (window.sklubotDesktop.relay.link()). This module then:

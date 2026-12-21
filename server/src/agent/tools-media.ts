@@ -108,7 +108,7 @@ const IN_TURN_MS = () => Number(process.env.WAN2GP_IN_TURN_MS) || 20 * 60_000;
 async function runWan2gp(c: ToolContext, t: Wan2gpTarget, kind: "video" | "image", model: Wan2gpModel, f: { prompt: string; aspect?: string; seconds?: number; image?: { mime: string; data: Buffer; name: string }; filename: string }): Promise<ToolOutput> {
   const loc = c.user.locale;
   const free = tr(loc, "free, runs on your GPU");
-  if (!wan2gpReachable(c.user.id, t)) return { content: `The user's computer ${t.label} is not connected (its Sklubot Relais must be running, version with "gpu.http"), so Wan2GP cannot be reached. Ask them to open the Relais, or use engine "paid" if they agree to pay.`, isError: true, summary: tr(loc, "computer not connected") };
+  if (!wan2gpReachable(c.user.id, t)) return { content: `The user's computer ${t.label} is not connected (its Ollobu Relais must be running, version with "gpu.http"), so Wan2GP cannot be reached. Ask them to open the Relais, or use engine "paid" if they agree to pay.`, isError: true, summary: tr(loc, "computer not connected") };
   const client = wan2gpClient(c.user.id, t, { id: c.bot.id, name: c.bot.name });
   const jobRow = mediaJobs.start({ userId: c.user.id, botId: c.bot.id, kind, filename: f.filename });
   follow(jobRow, true);

@@ -20,7 +20,7 @@ function desktopInput(item: any): boolean {
 }
 
 /** Only registered on a bot's private Unix socket. The grant stays in the owner's
- * Sklubot process. The desktop presents the same revocable, per-turn proof as MCP. */
+ * Ollobu process. The desktop presents the same revocable, per-turn proof as MCP. */
 export async function personalResponses(c: Context) {
   const id = c.req.param("botId");
   const proof = c.req.header("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
@@ -59,7 +59,7 @@ export async function personalResponses(c: Context) {
   try {
     const upstream = await fetch(resource + "/responses", { method: "POST", redirect: "error",
       headers: { "content-type": "application/json", authorization: "Bearer " + grant.access, accept: "text/event-stream",
-        originator: "Sklubot", "user-agent": "Sklubot/0.1.0" },
+        originator: "Ollobu", "user-agent": "Sklubot/0.1.0" },
       body: payload, signal: c.req.raw.signal });
     if (!upstream.ok) {
       await upstream.body?.cancel();

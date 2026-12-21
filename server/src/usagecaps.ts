@@ -7,7 +7,7 @@ import { audit, bots, newId, now, rows, settings, users, type BotRecord } from "
 
 /**
  * Usage caps: limits on what an account, or one bot, uses in a day and in a month — in money (USD, as everywhere in
- * Sklubot) and/or in tokens — set by the account's owner, and in hosted mode also by the service's operator on a
+ * Ollobu) and/or in tokens — set by the account's owner, and in hosted mode also by the service's operator on a
  * customer's account. Days and months are the USER's (their profile's timezone, else their check-ins', else UTC).
  *
  * What is counted (the `usage` table, the same lines as the usage page):

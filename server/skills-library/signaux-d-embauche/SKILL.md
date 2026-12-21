@@ -5,7 +5,7 @@ description: To understand what a company, a competitor or a sector is preparing
 
 # Hiring signals
 
-Original Sklubot skill. Job offers are public and say a lot: a company hiring three salespeople in Germany is opening that market.
+Original Ollobu skill. Job offers are public and say a lot: a company hiring three salespeople in Germany is opening that market.
 
 ## Collect
 

@@ -19,7 +19,7 @@ import { audit, bots, clip, now, randomToken, rows, sha256, users, type UserReco
 import { emailGateBlocks } from "./publicsignup.js";
 
 /**
- * Server side of Sklubot Relais, protocol v1 (docs/RELAIS-PROTOCOLE.md). The relay is a small desktop app on the
+ * Server side of Ollobu Relais, protocol v1 (docs/RELAIS-PROTOCOLE.md). The relay is a small desktop app on the
  * user's own computer that opens one outgoing WebSocket to GET /api/relay/connect. Everything the server can ask of
  * it goes through `req` messages; consent is decided on the computer, never here (§1, §10). The server adds its own
  * approval cards on top (agent/mycomputer.ts).
@@ -128,7 +128,7 @@ class Conn {
   lastCapture: { width: number; height: number; screenWidth: number; screenHeight: number } | null = null;
   /** The user pressed "Stop" in the web app: the next session.ended is theirs. */
   stoppedFromWeb = false;
-  /** Sklubot ended this session to hand the computer to another bot (an older relay without "session.handover"). */
+  /** Ollobu ended this session to hand the computer to another bot (an older relay without "session.handover"). */
   handingTo: RelayBot | null = null;
   lastBotId = "";
   alive = true;
@@ -309,7 +309,7 @@ function onlineHooks(): OnlineHook[] { const f = whenOnline as unknown as { hook
 
 function serverName(userId: string): string {
   const u = users.byId(userId);
-  return clip(u ? tr(u.locale, "{name}'s Sklubot", { name: u.name }) : "Sklubot", 80);
+  return clip(u ? tr(u.locale, "{name}'s Ollobu", { name: u.name }) : "Ollobu", 80);
 }
 
 function startPairing(conn: Conn) {
@@ -367,7 +367,7 @@ export function confirmPairing(user: UserRecord, typed: string): RelayDevice | n
   const label = deviceLabel(found.info.name, found.info.platform);
   const linked = found.info.kind === "phone" ? "Phone linked" : "Computer linked";
   audit(user.id, "computer", `${tr(user.locale, linked)}: ${label}`);
-  pushLater(user.id, { kind: "computer", title: tr(user.locale, linked), body: tr(user.locale, "{device} is now linked to your Sklubot. Remove it in Settings → My linked devices if it wasn't you.", { device: label }), tag: `relay-${id}` });
+  pushLater(user.id, { kind: "computer", title: tr(user.locale, linked), body: tr(user.locale, "{device} is now linked to your Ollobu. Remove it in Settings → My linked devices if it wasn't you.", { device: label }), tag: `relay-${id}` });
   announce(user.id);
   return listDevices(user.id).find((d) => d.id === id) ?? null;
 }
@@ -475,7 +475,7 @@ export function relayRequest(deviceId: string, bot: RelayBot, op: string, args: 
     lastFrames.delete(deviceId);
   }
   const id = `r${++reqSeq}`;
-  // Sklubot's own requests (the owner's safety rules) are not a bot's.
+  // Ollobu's own requests (the owner's safety rules) are not a bot's.
   if (bot.id !== "sklubot") conn.lastBotId = bot.id;
   const active = () => { if (conn.session?.botId === bot.id) conn.session.activeAt = now(); };
   active();
@@ -571,7 +571,7 @@ function onEvent(conn: Conn, msg: Json) {
         audit(user.id, "computer", line, ownBotId(user.id, who.id));
         return;
       }
-      const text = fromWeb ? tr(loc, "You stopped {bot}'s control of {device} from Sklubot.", { bot: who.name, device: label })
+      const text = fromWeb ? tr(loc, "You stopped {bot}'s control of {device} from Ollobu.", { bot: who.name, device: label })
         : tr(loc, "{bot}'s control of {device} ended: {reason}.", { bot: who.name, device: label, reason: tr(loc, REASONS[reason] ?? "it ended") });
       chatLine(user.id, who.id, text, reason === "user_stop" || reason === "hotkey" ? "warn" : "info");
       audit(user.id, "computer", text, ownBotId(user.id, who.id));
@@ -712,7 +712,7 @@ function stopView(conn: Conn) {
   lastFrames.delete(conn.deviceId);
   clearFrameWaits(conn);
   const s = conn.session;
-  void relayRequest(conn.deviceId, s ? { id: s.botId, name: s.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", viewId ? { viewId } : {}, { timeoutMs: 10_000 });
+  void relayRequest(conn.deviceId, s ? { id: s.botId, name: s.botName } : { id: "sklubot", name: "Ollobu" }, "view.stop", viewId ? { viewId } : {}, { timeoutMs: 10_000 });
 }
 
 function clearFrameWaits(conn: Conn) {
@@ -727,7 +727,7 @@ function onFrame(conn: Conn, msg: Json) {
   if (!watching?.size) {
     // Nobody looks any more: stop the view instead of acknowledging frames for no one.
     if (conn.view) stopView(conn);
-    else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Sklubot" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
+    else void relayRequest(conn.deviceId, conn.session ? { id: conn.session.botId, name: conn.session.botName } : { id: "sklubot", name: "Ollobu" }, "view.stop", { viewId }, { timeoutMs: 10_000 });
     return;
   }
   // Late or pre-admission frames must never be shown or cached. Return credit while a new view starts.
@@ -904,7 +904,7 @@ export function stopSession(userId: string, deviceId: string): boolean {
     }
   });
   const loc = users.localeOf(userId);
-  audit(userId, "computer", tr(loc, "You stopped {bot}'s control of {device} from Sklubot.", { bot: s.botName, device: deviceLabel(devices.byId(deviceId)?.name ?? c.info.name, c.info.platform) }), ownBotId(userId, s.botId));
+  audit(userId, "computer", tr(loc, "You stopped {bot}'s control of {device} from Ollobu.", { bot: s.botName, device: deviceLabel(devices.byId(deviceId)?.name ?? c.info.name, c.info.platform) }), ownBotId(userId, s.botId));
   return true;
 }
 
@@ -925,7 +925,7 @@ export function holderIdleMs(deviceId: string): number | null {
 }
 
 /**
- * Hand-over through an older relay (no "session.handover" capability): Sklubot ends the idle holder's session itself
+ * Hand-over through an older relay (no "session.handover" capability): Ollobu ends the idle holder's session itself
  * (session.end, as that bot) so that the next bot can ask for it; that relay then asks on its screen as before, per bot.
  */
 export async function endForHandover(deviceId: string, to: RelayBot): Promise<boolean> {
@@ -964,7 +964,7 @@ export function liveFrameForBot(userId: string, botId: string, deviceId: string,
 export const lastFrame = (deviceId: string) => lastFrames.get(deviceId) ?? null;
 
 /**
- * Built relay files this server offers under /download/, and the releases page in any case. The Sklubot desktop app
+ * Built relay files this server offers under /download/, and the releases page in any case. The Ollobu desktop app
  * (Sklubot-<version>-<os>.<ext>) has the relay built in, so it is offered here too, next to the older
  * Sklubot-Relais-* files.
  */

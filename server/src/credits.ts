@@ -105,7 +105,7 @@ export const CUSTOM = { user: "sklubot_user", pack: "sklubot_pack" } as const;
 
 export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ url: string }> {
   if (isOperator(user.id)) throw new CreditsError(409, "Your account runs this service: it has no credits to buy.", "operator");
-  // Credits are sold only when the owner turned it on (Administration → Settings → "Sell Sklubot credits", off by default).
+  // Credits are sold only when the owner turned it on (Administration → Settings → "Sell Ollobu credits", off by default).
   if (!hostedSettings.get().creditsForSale) throw new CreditsError(404, "Credits are not sold on this service.", "payments_off");
   const keys = paddleKeys();
   if (!keys) throw paymentsOff();
@@ -122,7 +122,7 @@ export async function startCheckout(user: UserRecord, pack: unknown): Promise<{ 
         quantity: 1,
         price: {
           product_id: keys.productId,
-          description: `Sklubot prepaid AI credits ${chosen.id}`,
+          description: `Ollobu prepaid AI credits ${chosen.id}`,
           name: tr(user.locale, "AI credits — €{amount}", { amount: chosen.amountEur }),
           unit_price: { amount: String(cents), currency_code: "EUR" },
           // The pack's price is what the person pays, tax included (Paddle works out the tax inside it).

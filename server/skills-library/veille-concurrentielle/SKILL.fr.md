@@ -5,7 +5,7 @@ description: L'essentiel de ce qui a changé chez tes concurrents, en dix lignes
 
 # Veille concurrentielle
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

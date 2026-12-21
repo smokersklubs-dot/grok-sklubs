@@ -22,7 +22,7 @@ function libraryCopy(page: Pick<PageRef, "botId" | "path">): string | null {
 }
 /**
  * The HTML to serve. A page published before versions existed has none yet: its library copy is taken once, as a
- * version made by Sklubot ("upgrade"), and from then on the database is the reference.
+ * version made by Ollobu ("upgrade"), and from then on the database is the reference.
  */
 export function currentHtml(page: PageRef): string | null {
   const stored = pageVersions.latestHtml(page.botId, page.path);

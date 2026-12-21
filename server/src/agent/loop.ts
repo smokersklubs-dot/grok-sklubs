@@ -452,7 +452,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
   // Videos go through the user's Higgsfield app when it is connected (and apps are on for this bot), else a video API.
   const video = bot.disabledTools.includes("video") ? null : bot.disabledTools.includes("apps") ? (videoService() ? "api" : null) : videoRoute(user.id);
   const builtins = builtinTools({ owner: bot.userId, nativeSearch: nativeSearch || forEngine, modelSearch: !!nativeRoute({ model: modelRef, userId: user.id }), disabled: effectiveDisabledGroups({ disabledTools: bot.disabledTools, permissionPreset: bot.character.permissionPreset }), video }).filter((t) => !forEngine || !["shell_run", "web_fetch", "search_web", "job_output", "job_stop", "job_list"].includes(t.spec.name))
-    // The user's own computers: only for users who linked one with Sklubot Relais.
+    // The user's own computers: only for users who linked one with Ollobu Relais.
     .filter((t) => t.group !== "mycomputer" || relayDevices.count(user.id) > 0)
     // Phones only (protocol 1.2): no commands, shared files or windows to offer.
     .filter((t) => !PHONE_LESS.has(t.spec.name) || !onlyPhones(user.id))
@@ -1585,7 +1585,7 @@ async function runParallel(turn: Turn, st: PausedTurn, verdicts: Map<string, Dec
 }
 
 /**
- * Runs one allowed call. An action that reaches outside Sklubot gets a reservation first (executions.ts): closed as
+ * Runs one allowed call. An action that reaches outside Ollobu gets a reservation first (executions.ts): closed as
  * done or failed, or "uncertain" when the outcome cannot be known (timeout, dropped connection, the turn stopped while it
  * ran) — then it is never replayed, and the user gets a card. The words or reason that allowed it go into the activity log.
  */

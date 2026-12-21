@@ -3,7 +3,7 @@ import { q } from "./db.js";
 /**
  * nod audit item 9 (row 15) — local file access switchable from the chat.
  *
- * Per linked computer, a switch « Accès à mes fichiers » on top of the folders the owner shared in the Sklubot Relais
+ * Per linked computer, a switch « Accès à mes fichiers » on top of the folders the owner shared in the Ollobu Relais
  * app (those stay chosen on the computer, never by the server). ON when no row exists: sharing a folder on the computer
  * is already an explicit opt-in, and turning it off by default would break the file access owners already use.
  *
@@ -31,7 +31,7 @@ export const fileAccessKey = (botName: string) => `myfiles: turn on: ${botName}`
 export const FILE_ACCESS_CARD = {
   title: "Access to your files on {device} is off. Turn it back on so {bot} can use the folders you shared there?",
   reason: "turn your file access back on for {device}",
-  note: "Only the folders you shared in the Sklubot Relais app. You can turn it off again in the chat (\"turn off my files\") or in Settings → My linked devices.",
+  note: "Only the folders you shared in the Ollobu Relais app. You can turn it off again in the chat (\"turn off my files\") or in Settings → My linked devices.",
 };
 /** Extra line on the write / trash card when the same click also turns the access back on. */
 export const FILE_ACCESS_ALSO = " Access to your files on {device} is off: allowing also turns it back on.";

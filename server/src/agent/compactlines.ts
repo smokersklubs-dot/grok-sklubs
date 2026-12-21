@@ -16,7 +16,7 @@ import { typedByUser } from "./grounding.js";
  *
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/steward.js (linesFor, DEFAULT_CHECK_TOKENS, shorten, checkpointText), Copyright 2026 Fei2411 and the
- * DS Bot contributors, Apache License 2.0; modified for Sklubot: TypeScript, Sklubot's COMPACT_RATIO and window lookup,
+ * DS Bot contributors, Apache License 2.0; modified for Ollobu: TypeScript, Ollobu's COMPACT_RATIO and window lookup,
  * the user's words read from the visible chat (only what the user typed, never a bot's, a routine's or a page's).
  */
 export const DEFAULT_WINDOW = 200_000;

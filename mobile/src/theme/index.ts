@@ -4,7 +4,7 @@ import { usePrefs } from "../state/prefs";
 import { withBotTheme } from "../../shared/botTheme";
 import { useBotTheme } from "./botTheme";
 
-/** Sklubot's design tokens (web/src/styles/tokens.css, « La DA des compagnons »: every colour comes from the bots),
+/** Ollobu's design tokens (web/src/styles/tokens.css, « La DA des compagnons »: every colour comes from the bots),
  * light and dark. Blanc perle surfaces and charbon text in light; charbon surfaces and blanc perle text in dark; bleu
  * nuit (light) / blanc perle with charbon text (dark) for ink, the accent button and my messages (the DA boards);
  * the bots' colours for states and accents. */

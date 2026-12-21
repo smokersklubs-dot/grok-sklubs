@@ -3,7 +3,7 @@ name: Write like a human
 description: Write or clean up emails, posts, articles, newsletters and web texts so they do not sound machine-made - start with the concrete thing, use proof instead of adjectives, remove the usual AI tics in English and French, add a real voice, and never invent a fact.
 ---
 
-> Adapted from Noodle "unslop" (© 2026 Lauren Tan, MIT) and ECC "article-writing" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): merged, French tics added, rules for a business owner's texts (emails, posts, web pages), translated into French.
+> Adapted from Noodle "unslop" (© 2026 Lauren Tan, MIT) and ECC "article-writing" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): merged, French tics added, rules for a business owner's texts (emails, posts, web pages), translated into French.
 
 # Write like a human
 

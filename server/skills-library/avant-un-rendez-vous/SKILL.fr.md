@@ -5,7 +5,7 @@ description: Avant un appel ou un rendez-vous avec un client, un fournisseur, un
 
 # Avant un rendez-vous
 
-Compétence originale de Sklubot. Le patron donne un nom, une entreprise et la date (ou un événement de son agenda).
+Compétence originale de Ollobu. Le patron donne un nom, une entreprise et la date (ou un événement de son agenda).
 
 ## Où chercher
 

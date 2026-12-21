@@ -39,7 +39,7 @@ const CHALLENGE_MS = 5 * 60_000;
 const CHALLENGE_ATTEMPTS = 5;
 const PENDING_SETUP_MS = 30 * 60_000;
 const RECOVERY_COUNT = 10;
-const ISSUER = "Sklubot";
+const ISSUER = "Ollobu";
 
 // ── Words ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const FR: Record<string, string> = {

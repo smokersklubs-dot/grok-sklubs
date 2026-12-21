@@ -3,4 +3,4 @@
  * (texts that need it carry a `{brand}` placeholder, filled at render: components/landing/kit.tsx `useLt`), so renaming
  * is a one-line change here (plus the page title in index.html and the app-wide texts that still say it).
  */
-export const BRAND = "Sklubot";
+export const BRAND = "Ollobu";

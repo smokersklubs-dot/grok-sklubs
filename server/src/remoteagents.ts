@@ -9,7 +9,7 @@ import { fetchProblem, guardedFetch } from "./net.js";
 import { audit, clip, newId, now } from "./store.js";
 
 /**
- * L172 — other agents working with Sklubot's bots, as connectors (Settings → the bot → « Autres agents »), each call on
+ * L172 — other agents working with Ollobu's bots, as connectors (Settings → the bot → « Autres agents »), each call on
  * the usual approval card (agent/remoteagenttools.ts). Implemented only from the published specifications:
  *
  *  A2A, Agent2Agent Protocol 1.0 (https://a2a-protocol.org/latest/specification/): the Agent Card at
@@ -21,7 +21,7 @@ import { audit, clip, newId, now } from "./store.js";
  *  parts with `kind: "text"`, role "user") is spoken to in that form.
  *
  *  ACP, Agent Client Protocol v1 (https://agentclientprotocol.com/protocol/v1/): an agent program (for example a
- *  coding agent's ACP adapter) started IN THE BOT'S OWN COMPUTER — never on the Sklubot server — with the same launcher as
+ *  coding agent's ACP adapter) started IN THE BOT'S OWN COMPUTER — never on the Ollobu server — with the same launcher as
  *  local tool servers (localtools.ts: docker exec, no shell, no host variables); newline-delimited JSON-RPC 2.0 on its
  *  standard input / output (transports: "Messages are delimited by newlines and MUST NOT contain embedded newlines");
  *  `initialize` { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false },
@@ -58,7 +58,7 @@ export function parseCard(card: any): { name: string; description: string; skill
   const ifaces: any[] = Array.isArray(card.supportedInterfaces) ? card.supportedInterfaces : [];
   const rpc = ifaces.find((i) => String(i?.protocolBinding ?? "").toUpperCase() === "JSONRPC" && typeof i?.url === "string");
   const endpoint = rpc?.url ?? (typeof card.url === "string" && (!card.preferredTransport || String(card.preferredTransport).toUpperCase() === "JSONRPC") ? card.url : "");
-  if (!endpoint) throw new RemoteAgentError("This agent offers no JSON-RPC interface (the only one Sklubot speaks).");
+  if (!endpoint) throw new RemoteAgentError("This agent offers no JSON-RPC interface (the only one Ollobu speaks).");
   const version = String(rpc?.protocolVersion ?? card.protocolVersion ?? "0.3");
   const schemes = card.securitySchemes && typeof card.securitySchemes === "object" ? Object.values(card.securitySchemes) as any[] : [];
   const bearer = schemes.some((s) => /bearer/i.test(String(s?.httpAuthSecurityScheme?.scheme ?? s?.scheme ?? "")) || s?.type === "http");
@@ -87,7 +87,7 @@ async function rpc(endpoint: string, version: string, token: string | null, meth
     headers: { "content-type": "application/json", accept: "application/json", "a2a-version": legacy(version) ? "0.3" : "1.0", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ jsonrpc: "2.0", id: randomUUID(), method, params }),
   });
-  if (res.status === 401 || res.status === 403) throw new RemoteAgentError("The agent refused Sklubot's access (a token is missing or wrong).");
+  if (res.status === 401 || res.status === 403) throw new RemoteAgentError("The agent refused Ollobu's access (a token is missing or wrong).");
   const body = await res.text();
   if (!res.ok) throw new RemoteAgentError(`The agent answered with an error (HTTP ${res.status}).`);
   let json: any;
@@ -174,7 +174,7 @@ export async function acpPrompt(io: { write(line: string): void; onLine(fn: (lin
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    const init = await request("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "sklubot", title: "Sklubot", version: "1.0.0" } });
+    const init = await request("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "sklubot", title: "Ollobu", version: "1.0.0" } });
     if (Number(init?.protocolVersion) !== 1) throw new RemoteAgentError("This agent speaks another version of ACP.");
     sessionId = String((await request("session/new", { cwd: "/root", mcpServers: [] }))?.sessionId ?? "");
     if (!sessionId) throw new RemoteAgentError("The agent did not open a session.");

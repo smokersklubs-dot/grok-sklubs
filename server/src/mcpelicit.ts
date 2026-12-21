@@ -161,7 +161,7 @@ export function registerElicitationRoutes(api: Hono<any>) {
     if (b.action === "decline") { settle(id, { action: "decline" }, "declined"); return c.json({ ok: true }); }
     if (b.action === "cancel") { settle(id, { action: "cancel" }, "cancelled"); return c.json({ ok: true }); }
     if (b.action !== "accept") return c.json({ error: "action must be accept, decline or cancel." }, 400);
-    if (p.sensitive) return c.json({ error: tr(user.locale, "This app asks for a password or a secret: Sklubot does not send that. Refuse, then sign in to the app in Settings → Apps.") }, 400);
+    if (p.sensitive) return c.json({ error: tr(user.locale, "This app asks for a password or a secret: Ollobu does not send that. Refuse, then sign in to the app in Settings → Apps.") }, 400);
     const checked = checkContent(p.fields, b.content);
     if (!checked.ok) return c.json({ error: tr(user.locale, "Check the field « {field} ».", { field: p.fields.find((f) => f.name === checked.field)?.title ?? checked.field }), field: checked.field }, 400);
     settle(id, { action: "accept", content: checked.content }, "accepted");

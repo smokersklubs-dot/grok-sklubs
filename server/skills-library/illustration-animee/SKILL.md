@@ -3,7 +3,7 @@ name: Animated page illustration
 description: Make a small hand-drawn animated scene for a page - a stick figure working a machine or a prop that shows what the business or product does (pull a lever, stamp a parcel, pin a note) - from two or three proposed ideas, with an open-source drawing library fetched at a pinned version, checked frame by frame before it goes on the page.
 ---
 
-> Adapted from stick-scene (© 2026 Kamran Ahmed, MIT): its workflow, element options and style rules. Modified for Sklubot (2026-11-22): the runtime is fetched on demand on the bot's computer at one pinned commit instead of being bundled; the scene is published with page_publish; the frame check uses the bot's browser; the Playwright scripts and the original author's personal style name removed; translated into French.
+> Adapted from stick-scene (© 2026 Kamran Ahmed, MIT): its workflow, element options and style rules. Modified for Ollobu (2026-11-22): the runtime is fetched on demand on the bot's computer at one pinned commit instead of being bundled; the scene is published with page_publish; the frame check uses the bot's browser; the Playwright scripts and the original author's personal style name removed; translated into French.
 
 # Animated page illustration
 
@@ -42,7 +42,7 @@ Publish the page with page_publish and give `stick.js` and the scene file as fil
 <script src="<id>.js" defer></script>
 ```
 
-`stick.js` comes before every scene script. `play`: `view` (plays once when half visible, then on click; the best default), `click`, `hover`, `loop` (sparingly), `idle`. Use `no-font` (Sklubot pages load fonts from Google Fonts only through a stylesheet link you add yourself, if you want the hand-written face). Reduced motion shows one still frame, which is right.
+`stick.js` comes before every scene script. `play`: `view` (plays once when half visible, then on click; the best default), `click`, `hover`, `loop` (sparingly), `idle`. Use `no-font` (Ollobu pages load fonts from Google Fonts only through a stylesheet link you add yourself, if you want the hand-written face). Reduced motion shows one still frame, which is right.
 
 ## 5. Check it frame by frame
 

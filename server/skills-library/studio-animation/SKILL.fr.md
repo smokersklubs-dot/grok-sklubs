@@ -1,6 +1,6 @@
 ---
 name: studio-animation
-description: Créer ou réviser un film animé dans le Studio vidéo de Sklubot en choisissant la technique de chaque plan.
+description: Créer ou réviser un film animé dans le Studio vidéo de Ollobu en choisissant la technique de chaque plan.
 ---
 
 Pour une demande de création, utilise `video_studio_create`. Pour une explication ou un avis sur une vidéo, réponds dans la discussion. Dans un projet existant, lis `studio.json` avec `page_source` puis envoie à `video_studio_update` le nom et la version lus. Si tu modifies les plans, envoie la liste ordonnée complète et conserve les médias, les prises de voix et les repères des plans que la personne veut garder.

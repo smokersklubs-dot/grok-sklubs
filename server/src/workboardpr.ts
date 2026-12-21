@@ -213,12 +213,12 @@ export function deliveryBrief(taskId: string): string {
   const d = prRow(taskId);
   if (!d) return "";
   const ident = d.ident_name ? ` with the identity “${d.ident_name} <${d.ident_email}>” (git config user.name / user.email in that clone)` : " with that clone's own git identity (user.name / user.email)";
-  return `Delivery: this task goes out as a pull request on GitHub (${d.repo}). Work in your folder ${botPathOf(d.folder)} (a clone of ${d.repo}, origin = that repository) and commit your changes there${ident}. Do not push and do not open the pull request yourself: Sklubot pushes one branch and opens it after the owner's go-ahead. Never write task or idea numbers, nor attribution lines (Co-Authored-By, "Generated with…"), in commit messages.`;
+  return `Delivery: this task goes out as a pull request on GitHub (${d.repo}). Work in your folder ${botPathOf(d.folder)} (a clone of ${d.repo}, origin = that repository) and commit your changes there${ident}. Do not push and do not open the pull request yourself: Ollobu pushes one branch and opens it after the owner's go-ahead. Never write task or idea numbers, nor attribution lines (Co-Authored-By, "Generated with…"), in commit messages.`;
 }
 
 // ── Internal references (T16): never in commit messages, PR title or body ─────────────────────────────────────────
 const INTERNAL: RegExp[] = [
-  /\b[a-z]{1,8}_[0-9a-f]{20}\b/i, // Sklubot ids (newId: task, idea, bot…)
+  /\b[a-z]{1,8}_[0-9a-f]{20}\b/i, // Ollobu ids (newId: task, idea, bot…)
   /\b(?:t[âa]che|task|id[ée]e|idea|carte|card)\s*(?:n[°o]\s*\.?|#|no\.|num[ée]ro|number)\s*\d+/iu,
   /^\s*co-authored-by\s*:.*$/gim,
   /^\s*(?:claude-session|signed-off-by-bot)\s*:.*$/gim,
@@ -233,7 +233,7 @@ export function internalRef(text: string): string {
   for (const re of INTERNAL) { re.lastIndex = 0; const m = re.exec(text); if (m) return clip(m[0].trim(), 60); }
   return "";
 }
-/** The text without its internal references (PR title and body, written by Sklubot). */
+/** The text without its internal references (PR title and body, written by Ollobu). */
 export function withoutInternalRefs(text: string): string {
   let s = text;
   for (const re of INTERNAL) s = s.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "");
@@ -286,7 +286,7 @@ export async function localConfig(dir: string): Promise<Record<string, string>> 
   for (const item of out.split("\0").filter(Boolean)) {
     const nl = item.indexOf("\n");
     const key = (nl < 0 ? item : item.slice(0, nl)).toLowerCase();
-    if (!SAFE_KEYS.some((re) => re.test(key))) throw new DeliveryError(400, "The project folder's git settings contain “{key}”, which Sklubot does not run for safety. Remove it, then retry.", { key: clip(key, 80) });
+    if (!SAFE_KEYS.some((re) => re.test(key))) throw new DeliveryError(400, "The project folder's git settings contain “{key}”, which Ollobu does not run for safety. Remove it, then retry.", { key: clip(key, 80) });
     cfg[key] = nl < 0 ? "" : item.slice(nl + 1);
   }
   return cfg;
@@ -308,7 +308,7 @@ async function gh(token: string, method: "GET" | "POST", p: string, body?: objec
   if (url.origin !== base.origin) throw new Error("bad GitHub address");
   const res = await fetch(url, {
     method, redirect: "error", signal: AbortSignal.timeout(20_000), body: body ? JSON.stringify(body) : undefined,
-    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "Sklubot", ...(body ? { "content-type": "application/json" } : {}) },
+    headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "Ollobu", ...(body ? { "content-type": "application/json" } : {}) },
   });
   const text = await res.text();
   if (text.length > 4_000_000) throw new Error("GitHub answer too large");
@@ -425,7 +425,7 @@ async function step(taskId: string) {
   await git(dir, ["fetch", "--no-tags", "--no-write-fetch-head", remote, `+refs/heads/${base}:${baseRef}`], token, remote);
   const remoteSha = await lsRemote(dir, remote, branch, token);
   // The same commit as ours is not a move (a restart between the push and its record).
-  if (remoteSha && remoteSha !== d.pushed_sha && remoteSha !== head) throw new DeliveryError(409, "The branch “{branch}” on GitHub moved without Sklubot (now {sha}): nothing was overwritten. Look at it on GitHub, then retry or choose another branch.", { branch, sha: remoteSha.slice(0, 8) });
+  if (remoteSha && remoteSha !== d.pushed_sha && remoteSha !== head) throw new DeliveryError(409, "The branch “{branch}” on GitHub moved without Ollobu (now {sha}): nothing was overwritten. Look at it on GitHub, then retry or choose another branch.", { branch, sha: remoteSha.slice(0, 8) });
 
   // 5. Every commit sent: the repository identity, no internal reference.
   const excl = [`^${baseRef}`, ...(remoteSha ? [`^${remoteSha}`] : [])];

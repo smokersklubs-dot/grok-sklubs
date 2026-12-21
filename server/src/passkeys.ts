@@ -100,7 +100,7 @@ export function relyingParty(publicUrl = config.publicUrl): RelyingParty {
   const ip = /^[\d.]+$/.test(host) || host.includes(":") || host.startsWith("[");
   const available = !!u && !ip && (u.protocol === "https:" || (local && u.protocol === "http:"));
   return {
-    available, rpId: host, name: "Sklubot",
+    available, rpId: host, name: "Ollobu",
     origins: (requestOrigin) => {
       const list = u ? [u.origin] : [];
       if (local && requestOrigin && /^http:\/\/localhost(:\d{1,5})?$/.test(requestOrigin) && !list.includes(requestOrigin)) list.push(requestOrigin);

@@ -115,7 +115,7 @@ export async function startSubscriptionCheckout(user: UserRecord, input: Record<
   try {
     const txn = await createTransaction({
       items: [{ quantity: 1, price: {
-        product_id: productId, description: `Sklubot monthly plan ${plan.id}`, name: planName(plan, user.locale),
+        product_id: productId, description: `Ollobu monthly plan ${plan.id}`, name: planName(plan, user.locale),
         unit_price: { amount: String(amount), currency_code: "EUR" }, tax_mode: "internal",
         billing_cycle: { interval: "month", frequency: 1 }, trial_period: null, quantity: { minimum: 1, maximum: 1 },
       } }],

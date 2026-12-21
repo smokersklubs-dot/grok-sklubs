@@ -56,7 +56,7 @@ export const Character = memo(CharacterImpl);
 /** The brand mark: a bleu nuit → turquoise rounded square with the white "S" (web/public/icon.svg). */
 export function Logo({ size = 56 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Sklubot">
+    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Ollobu">
       <Defs><LinearGradient id="sk-logo-g" x1="0.08" y1="0" x2="0.92" y2="1"><Stop offset="0" stopColor="#1b2f5c" /><Stop offset="1" stopColor="#1cafa8" /></LinearGradient></Defs>
       <Rect x="24" y="24" width="464" height="464" rx="132" fill="url(#sk-logo-g)" />
       <Path fill="none" stroke="#fff" strokeWidth={46} strokeLinecap="round" strokeLinejoin="round" d="M330 186c-14-30-40-46-76-46-46 0-78 24-78 58 0 36 30 48 80 58 52 10 84 24 84 62 0 36-34 62-84 62-40 0-70-18-84-50" />

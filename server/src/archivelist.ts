@@ -10,7 +10,7 @@ import { crc32 } from "node:zlib";
  *    is checked; a bad one stops the list ("damaged"). Encrypted headers (type 4) cannot be read without the password:
  *    said so. Older RAR (1.5–4.x, signature … 1A 07 00) is not listed.
  *  - 7z: refused clearly — its list of files is itself compressed in nearly every archive, so it cannot be read without
- *    unpacking. The owner is asked for a .zip (which Sklubot can list and, in the bot's files, extract with guards).
+ *    unpacking. The owner is asked for a .zip (which Ollobu can list and, in the bot's files, extract with guards).
  * At most 300 entries and 4 MB of headers are read; names are cleaned of control characters.
  */
 export interface ArchiveEntry { name: string; size: number; dir: boolean }
@@ -77,7 +77,7 @@ function listRar5(buf: Buffer): ArchiveListing {
 const bytes = (n: number) => (n < 1024 ? `${n} bytes` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 /** The line given to the bot next to the attachment (English, like the other attachment notes). */
 export function archiveNote(l: ArchiveListing): string {
-  if (l.kind === "7z") return "7z archive: Sklubot does not open 7z files (no safe unpacker here). Ask the user for a .zip instead; do not try to unpack it.";
+  if (l.kind === "7z") return "7z archive: Ollobu does not open 7z files (no safe unpacker here). Ask the user for a .zip instead; do not try to unpack it.";
   if (l.kind !== "rar") return "";
   if (l.problem === "old_rar") return "RAR archive in an old format: its list cannot be read here and it is not unpacked. Ask the user for a .zip.";
   if (l.problem === "encrypted") return "RAR archive with a password: its list cannot be read and it is not unpacked. Ask the user for a .zip.";

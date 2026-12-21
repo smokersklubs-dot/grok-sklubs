@@ -1,10 +1,10 @@
 /*
  * Portions adapted from n8n-io/nod (https://github.com/n8n-io/nod, commit 0f9de28af967ad6f7be12a3181edcef860216328),
- * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Sklubot: connectRemoteMcp of
+ * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Ollobu: connectRemoteMcp of
  * src/providers/discovered/remote.ts (try the Streamable HTTP transport, fall back to the older HTTP+SSE transport on a
  * 4xx answer other than 401/403, keep the first error when the fallback fails too, no redirects) and the "owner address"
  * idea of the same file (a private address only when the owner typed it, the token sent only there) rewritten for
- * Sklubot's connector records, guarded fetch, OAuth provider and hosted mode.
+ * Ollobu's connector records, guarded fetch, OAuth provider and hosted mode.
  *
  * nod audit items 10 (HTTP+SSE fallback) and 17 / row 64 (a private MCP address the user typed, self-hosted only).
  * MCP transports: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports (Streamable HTTP; "Backwards
@@ -69,7 +69,7 @@ export function looksPrivateHost(hostname: string): boolean {
  * this). Refused in hosted mode (the server's own network belongs to the operator). Returns the origin it is bound to.
  */
 export function checkPrivateConnectorUrl(raw: string): string {
-  if (hostedMode()) throw new PrivateAddressError("A private network address is only possible on a Sklubot you host yourself.");
+  if (hostedMode()) throw new PrivateAddressError("A private network address is only possible on an Ollobu you host yourself.");
   let url: URL;
   try { url = new URL(raw); } catch { throw new PrivateAddressError("That does not look like a valid URL."); }
   if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new PrivateAddressError("Use an http:// or https:// address without a name or password in it.");

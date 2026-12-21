@@ -81,5 +81,5 @@ export function cleanMathMl(markup: string): string {
   return markup.replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/g, "").replace(/<\/?semantics>/g, "");
 }
 
-/** The KaTeX options Sklubot uses: no \href / \url / \html… (trust off), bounded sizes and macro expansion, no throw. */
+/** The KaTeX options Ollobu uses: no \href / \url / \html… (trust off), bounded sizes and macro expansion, no throw. */
 export const KATEX_OPTIONS = { output: "mathml", throwOnError: false, trust: false, strict: "ignore", maxSize: 20, maxExpand: 300 } as const;

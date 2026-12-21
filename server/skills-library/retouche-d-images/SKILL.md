@@ -5,7 +5,7 @@ description: Everyday picture work on the bot's computer with ImageMagick and Py
 
 # Retouch pictures (Pillow, ImageMagick)
 
-Original Sklubot skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
+Original Ollobu skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
 
 ## ImageMagick (command line: `magick`, or `convert` on older versions)
 

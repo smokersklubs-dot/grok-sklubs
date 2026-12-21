@@ -5,11 +5,11 @@ description: Quand le patron veut une copie de sa propre voix ou de son visage (
 
 # Jumeau numérique (voix ou avatar)
 
-Compétence originale de Sklubot. Elle marche avec un service de voix ou d'avatar que le patron a connecté avec son propre compte (sa clé ou sa connexion) ; elle n'utilise jamais un service que le patron n'a pas choisi.
+Compétence originale de Ollobu. Elle marche avec un service de voix ou d'avatar que le patron a connecté avec son propre compte (sa clé ou sa connexion) ; elle n'utilise jamais un service que le patron n'a pas choisi.
 
 ## 0. L'accord, toujours d'abord
 
-Une copie n'est faite que de la voix ou du visage du patron, ou d'une personne qui a donné son accord **écrit**. Sklubot le demande lui-même : toute action qui copie une voix ou un visage s'arrête sur une carte qui demande au patron « c'est toi, ou la personne a donné son accord écrit ? » — on y répond une fois par copie, jamais « toujours ». Si le patron refuse ou ne sait pas : arrête, rien n'est copié, et n'essaie pas un autre outil.
+Une copie n'est faite que de la voix ou du visage du patron, ou d'une personne qui a donné son accord **écrit**. Ollobu le demande lui-même : toute action qui copie une voix ou un visage s'arrête sur une carte qui demande au patron « c'est toi, ou la personne a donné son accord écrit ? » — on y répond une fois par copie, jamais « toujours ». Si le patron refuse ou ne sait pas : arrête, rien n'est copié, et n'essaie pas un autre outil.
 
 ## 1. L'enregistrement
 
@@ -45,7 +45,7 @@ Sur ton ordinateur Linux, avec ffmpeg :
 
 ## 6. Marqué comme IA
 
-Chaque image et chaque vidéo que Sklubot génère est marquée « générée par IA » dans ses métadonnées ; pour un montage du Studio, coche « Généré par IA » avant l'export. Quand le résultat est publié, dis aussi dans le texte qu'il est généré par IA, comme le demande le réseau. Ne présente jamais un jumeau comme un vrai enregistrement.
+Chaque image et chaque vidéo que Ollobu génère est marquée « générée par IA » dans ses métadonnées ; pour un montage du Studio, coche « Généré par IA » avant l'export. Quand le résultat est publié, dis aussi dans le texte qu'il est généré par IA, comme le demande le réseau. Ne présente jamais un jumeau comme un vrai enregistrement.
 
 ## Ce que tu rends
 

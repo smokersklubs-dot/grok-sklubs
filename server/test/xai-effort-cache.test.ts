@@ -19,7 +19,7 @@ async function send(baseUrl: string, model: string, effort: Effort, conversation
   return { body, headers };
 }
 
-test("xAI effort per model: the levels xAI documents, nothing for Sklubot's default medium", () => {
+test("xAI effort per model: the levels xAI documents, nothing for Ollobu's default medium", () => {
   assert.equal(xaiEffort("grok-4.7", "medium"), undefined);
   assert.equal(xaiEffort("grok-4.7", "low"), "low");
   assert.equal(xaiEffort("grok-4.7", "high"), "high");

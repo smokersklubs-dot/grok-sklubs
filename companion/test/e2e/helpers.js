@@ -23,7 +23,7 @@ function packagedBin() {
 }
 
 /**
- * Launches the Sklubot desktop app (relay built in). `server` pre-fills the relay's server (the relay then starts
+ * Launches the Ollobu desktop app (relay built in). `server` pre-fills the relay's server (the relay then starts
  * pairing at once); leave it out to start with the relay off. `env` / `args` add variables / command-line switches.
  * @param {{ packaged?: boolean, dataDir: string, server?: string, autoconfirm?: boolean, env?: Record<string,string>, args?: string[] }} o
  */

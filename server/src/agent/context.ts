@@ -12,7 +12,7 @@ import { freeModelFamily } from "../free-model-relay.js";
 import { NVIDIA_FREE_MODEL_SPECS } from "../nvidia-build-config.js";
 
 /**
- * Keeping long API turns inside the model's context window (Sklubot's own loop only; Claude Code and Codex manage their
+ * Keeping long API turns inside the model's context window (Ollobu's own loop only; Claude Code and Codex manage their
  * own). Techniques ported from deepseek-harness (MIT, Copyright (c) 2026 DeepSeek), rewritten here:
  *  - tool-result pruning: packages/compaction/compaction-tool-result-pruner (config.ts thresholds 8192 / 4096 / 1024,
  *    index.ts pruneContent: keep the head and the tail, one fixed marker in the middle);

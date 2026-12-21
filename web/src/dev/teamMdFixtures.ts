@@ -1,5 +1,5 @@
 /**
- * Fake data for « Équipe Sklubot (.md) » in the dev gallery (GalleryTeamMd.tsx): the review screen of a team file (a
+ * Fake data for « Équipe Ollobu (.md) » in the dev gallery (GalleryTeamMd.tsx): the review screen of a team file (a
  * name conflict, a team lead, a suggested brain, Bibliothèque and draft skills, a key-like skill, paused routines, a
  * routine without a schedule, a group, apps to connect later, removed and masked fields), the same file re-imported
  * (« Mettre à jour » / « Créer une copie »), and the share window's file. Never shipped: the gallery is development only.

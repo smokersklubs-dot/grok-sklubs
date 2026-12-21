@@ -76,7 +76,7 @@ function compose(userId: string, loc: Locale, items: Item[], base: string): { ti
     if (i.kind === "resolved") return `✓ ${word("now_ok", loc)} ${v.title}`;
     return `[${severityWord(i.row.severity, loc)}] ${v.title}\n${v.explanation}\n${word("mail_fix", loc)} ${v.fix}`;
   });
-  const text = `${word("mail_intro", loc)}\n\n${blocks.join("\n\n")}\n\n${word("mail_open", loc)} ${link}\n\n— Sklubot\n${word("mail_footer", loc)}\n`;
+  const text = `${word("mail_intro", loc)}\n\n${blocks.join("\n\n")}\n\n${word("mail_open", loc)} ${link}\n\n— Ollobu\n${word("mail_footer", loc)}\n`;
   return { title, body, text };
 }
 
@@ -84,7 +84,7 @@ async function deliver(userId: string, s: ReturnType<typeof sentinelSettings.get
   const channels: string[] = [];
   if (s.push) { try { if ((await send.push(userId, msg.title, msg.body)) > 0) channels.push("push"); } catch (err) { console.error("[sentinel push]", (err as Error).message); } }
   const email = users.byId(userId)?.email;
-  if (s.email && email && send.mailReady()) { try { await send.mail(email, `[Sklubot] ${msg.title}`, msg.text); channels.push("email"); } catch (err) { console.error("[sentinel mail]", (err as Error).message); } }
+  if (s.email && email && send.mailReady()) { try { await send.mail(email, `[Ollobu] ${msg.title}`, msg.text); channels.push("email"); } catch (err) { console.error("[sentinel mail]", (err as Error).message); } }
   return channels;
 }
 
@@ -115,7 +115,7 @@ export async function dispatchAlerts(t: number, send: AlertSender, base: string)
         const views = rows.slice(0, 12).map((r) => toView(r, userId, loc, undefined));
         const lines = views.map((v) => `• ${v.title} — ${v.explanation}`);
         const title = word("digest_title", loc);
-        const text = `${word("digest_intro", loc)}\n\n${lines.join("\n")}\n\n${word("mail_open", loc)} ${base}/?view=surveillance\n\n— Sklubot\n${word("mail_footer", loc)}\n`;
+        const text = `${word("digest_intro", loc)}\n\n${lines.join("\n")}\n\n${word("mail_open", loc)} ${base}/?view=surveillance\n\n— Ollobu\n${word("mail_footer", loc)}\n`;
         const channels = await deliver(userId, s, send, { title, body: views.map((v) => v.title).join(" · "), text });
         record(userId, [{ ref, kind: "digest" }], channels, t);
         out.push({ userId, kind: "digest", items: rows.map((r) => ({ ref: r.id, kind: "digest" })), channels, title });

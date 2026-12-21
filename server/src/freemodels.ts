@@ -17,7 +17,7 @@ import { users } from "./store.js";
  *    account when hosted mode is off) that have not connected their own OpenRouter. It is used ONLY with
  *    `openrouter/free` or a configured list of ":free" models (env FREE_MODELS). OpenRouter governs free capacity per
  *    account, "Making additional accounts or API keys will not affect your rate limits"
- *    (https://openrouter.ai/docs/api-reference/limits): every Sklubot account shares ONE pool — 20 requests a minute, 50
+ *    (https://openrouter.ai/docs/api-reference/limits): every Ollobu account shares ONE pool — 20 requests a minute, 50
  *    a day until the operator's OpenRouter account has bought 10 credits once, then 1000 a day. So each account gets a
  *    daily share (env FREE_DAILY_REQUESTS_PER_ACCOUNT, default 30 model calls), and the whole server stops at the pool's
  *    `free_model_daily_requests.remaining` read from GET /api/v1/key (re-read every FREE_POOL_REFRESH_MS, 10 minutes,

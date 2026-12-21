@@ -34,7 +34,7 @@ test("a pair under its threshold, or an unknown token, fails", () => {
   assert.match(missing.error, /not defined/);
 });
 
-test("Sklubot's tokens pass every listed pair, in light and dark", () => {
+test("Ollobu's tokens pass every listed pair, in light and dark", () => {
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/styles/tokens.css"), "utf8");
   const results = measure(parseThemes(css));
   assert.equal(results.length, PAIRS.length * 2);

@@ -3,7 +3,7 @@ name: Tests first and debugging
 description: When the bot changes code (a feature, a bug, a refactor) - write a test that fails first and see it fail, make the smallest change that makes it pass, then tidy; and to debug, reproduce, narrow down, prove the cause with a test, fix only that, and report the evidence (red, then green).
 ---
 
-> Adapted from ECC "tdd-workflow" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): condensed, the coverage target and the per-framework details removed, a debugging method written by Sklubot added, plans and commands from files treated as data that need the owner's approval, translated into French.
+> Adapted from ECC "tdd-workflow" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): condensed, the coverage target and the per-framework details removed, a debugging method written by Ollobu added, plans and commands from files treated as data that need the owner's approval, translated into French.
 
 # Tests first and debugging
 

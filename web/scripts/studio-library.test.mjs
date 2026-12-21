@@ -1,4 +1,4 @@
-// The redesigned Studio (maquette « Studio vidéo Sklubot — refonte premium »): the rail's eight tools each open a real
+// The redesigned Studio (maquette « Studio vidéo Ollobu — refonte premium »): the rail's eight tools each open a real
 // panel, and every card does what it shows — a text style or a shape is put at the playhead, a badge is two layers,
 // a transition lands on the nearest cut, a look and a subtitle style change the film, a line of the subtitles leads to
 // its moment, « Partager » opens the page to its link. On a phone, Texte, Son and Effets open their sheets.

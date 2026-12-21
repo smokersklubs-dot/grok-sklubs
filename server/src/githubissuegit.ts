@@ -47,7 +47,7 @@ async function githubJSON(url: URL, token: string | null, body?: object) {
     headers: {
       ...(token ? { authorization: "Bearer " + token } : {}),
       accept: "application/vnd.github+json",
-      "user-agent": "Sklubot",
+      "user-agent": "Ollobu",
       "content-type": "application/json",
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -331,7 +331,7 @@ export async function makeCommit(get: GitRequest, ctx: Context, issue: number, p
       await get("/git/commits", {
         parents: [ctx.sha],
         tree: sha(tree.sha),
-        message: "Resolve issue #" + issue + " with Sklubot",
+        message: "Resolve issue #" + issue + " with Ollobu",
       })
     ).sha,
   );
@@ -377,7 +377,7 @@ export async function openDraft(
         base: ctx.base,
         draft: true,
         title: ("Issue #" + issue + " · " + ctx.title).slice(0, 200),
-        body: "Refs #" + issue + "\n\nCorrectif relu dans Sklubot et autorisé pour publication en brouillon.",
+        body: "Refs #" + issue + "\n\nCorrectif relu dans Ollobu et autorisé pour publication en brouillon.",
       });
     } catch (e) {
       if (!(e instanceof GitHubError && e.status === 422)) throw e;

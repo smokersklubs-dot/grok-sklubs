@@ -35,8 +35,8 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export function AuthBrand() {
   return (
     <div className="signin-brand">
-      <img className="signin-logo" src="/icon.svg" width={48} height={48} alt="" />
-      <span className="signin-wordmark">Sklubot</span>
+      <img className="signin-logo" src="/icon.svg?v=ollobu" width={48} height={48} alt="" />
+      <span className="signin-wordmark">Ollobu</span>
     </div>
   );
 }

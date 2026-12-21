@@ -1,5 +1,5 @@
 /**
- * "Continuer avec Google": signing in to Sklubot with a Google account (OpenID Connect, authorization code flow).
+ * "Continuer avec Google": signing in to Ollobu with a Google account (OpenID Connect, authorization code flow).
  *
  * Sources (Google's official documentation):
  *  - OpenID Connect: https://developers.google.com/identity/openid-connect/openid-connect
@@ -68,7 +68,7 @@ export const NO_PASSWORD_PREFIX = "google$";
 export const hasPassword = (u: UserRecord) => u.passHash.startsWith("scrypt$");
 export const callbackUrl = () => `${config.publicUrl}/api/auth/google/callback`;
 
-/** The server's owner: the earliest account (Sklubot has no separate admin role). */
+/** The server's owner: the earliest account (Ollobu has no separate admin role). */
 export function ownerId(): string | null {
   return q.get<{ id: string }>("SELECT id FROM users ORDER BY created_at ASC, rowid ASC LIMIT 1")?.id ?? null;
 }
@@ -102,12 +102,12 @@ const FR: Record<string, string> = {
   "This address is not allowed to create an account on this server.": "Cette adresse n'a pas le droit de créer un compte sur ce serveur.",
   "The setup code is missing or wrong. It was shown at the end of the installation, and is in the server's .env file (SKLUBOT_SETUP_CODE).": "Le code d'installation manque ou est faux. Il a été affiché à la fin de l'installation et se trouve dans le fichier .env du serveur (SKLUBOT_SETUP_CODE).",
   "The very first account of this server must be created on the website, with the setup code.": "Le tout premier compte de ce serveur doit être créé sur le site, avec le code d'installation.",
-  "This Google account is already linked to another Sklubot account.": "Ce compte Google est déjà lié à un autre compte Sklubot.",
-  "Your Sklubot account with this address is linked to another Google account.": "Ton compte Sklubot avec cette adresse est lié à un autre compte Google.",
+  "This Google account is already linked to another Ollobu account.": "Ce compte Google est déjà lié à un autre compte Ollobu.",
+  "Your Ollobu account with this address is linked to another Google account.": "Ton compte Ollobu avec cette adresse est lié à un autre compte Google.",
   "The team is full on this server: no new account can be created.": "L'équipe est complète sur ce serveur : aucun nouveau compte ne peut être créé.",
   "Too many attempts. Wait a few minutes and try again.": "Trop d'essais. Attends quelques minutes puis réessaie.",
   "Google sign-in did not finish": "La connexion avec Google n'a pas abouti",
-  "Back to Sklubot": "Retour à Sklubot",
+  "Back to Ollobu": "Retour à Ollobu",
   "Only the owner of this server can change this.": "Seule la personne qui gère ce serveur peut changer ça.",
   "Enter the client ID from Google Cloud Console (it ends in .apps.googleusercontent.com).": "Colle l'ID client de Google Cloud Console (il se termine par .apps.googleusercontent.com).",
   "Enter the client secret from Google Cloud Console.": "Colle le code secret du client de Google Cloud Console.",
@@ -244,7 +244,7 @@ function escHtml(s: string) { return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp
 
 function errorPage(c: Context, locale: Locale, message: string, status: 400 | 403 | 404 | 409 | 502, back = "/") {
   const title = m(locale, "Google sign-in did not finish");
-  return c.html(`<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Sklubot"))}</a></p></main></body></html>`,
+  return c.html(`<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:#f6f6f8;color:#1d1d24}main{max-width:440px;text-align:center;line-height:1.5}h1{font-size:1.15rem}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151b;color:#ececf1}a{color:#a5b4fc}}</style></head><body><main><h1>${escHtml(title)}</h1><p>${escHtml(m(locale, message))}</p><p><a href="${escHtml(back)}">${escHtml(m(locale, "Back to Ollobu"))}</a></p></main></body></html>`,
     status, { "cache-control": "no-store", "referrer-policy": "no-referrer" });
 }
 
@@ -285,14 +285,14 @@ async function exchange(code: string, flow: Flow): Promise<GoogleClaims> {
   return verifyIdToken(res.json.id_token, cred.clientId, flow.nonce);
 }
 
-/** Finds (or, when sign-ups allow it, creates) the Sklubot account for these Google claims. */
+/** Finds (or, when sign-ups allow it, creates) the Ollobu account for these Google claims. */
 function resolveAccount(c: Context, deps: GoogleDeps, flow: Flow, claims: GoogleClaims): { user: UserRecord; created: boolean } {
   const bySub = userOfSub(claims.sub);
   if (bySub) { const u = users.byId(bySub); if (u) return { user: u, created: false }; }
   const existing = users.byEmail(claims.email);
   if (existing) {
     const linked = identityOf(existing.id);
-    if (linked && linked.sub !== claims.sub) throw new GoogleError(409, "Your Sklubot account with this address is linked to another Google account.");
+    if (linked && linked.sub !== claims.sub) throw new GoogleError(409, "Your Ollobu account with this address is linked to another Google account.");
     linkIdentity(existing.id, claims);
     // Google says the address is verified (checked above): an account still waiting for its link is verified now.
     markVerified(existing.id);
@@ -396,7 +396,7 @@ export function registerGooglePublic(api: Hono<any>, deps: GoogleDeps) {
         if (!user) throw new GoogleError(400, "This Google sign-in has expired or was started in another browser. Try again.");
         locale = user.locale;
         const other = userOfSub(claims.sub);
-        if (other && other !== user.id) throw new GoogleError(409, "This Google account is already linked to another Sklubot account.");
+        if (other && other !== user.id) throw new GoogleError(409, "This Google account is already linked to another Ollobu account.");
         linkIdentity(user.id, claims);
         audit(user.id, "account", `Google account linked (${claims.email})`);
         return c.redirect("/?google=linked", 302);

@@ -7,7 +7,7 @@ icon: shield
 category: marketing
 tags: ["qualité", "test", "pages", "accessibilité", "SEO"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Contrôle qualité des pages

@@ -56,7 +56,7 @@ export function cloneConsent(turn: Turn, call: ToolUseBlock, d: Decision): Ask |
   const loc = turn.user.locale;
   const remote = turn.remote.get(call.name);
   const what = remote ? `${remote.connectorName}: ${remote.remoteName.replace(/[_-]+/g, " ")}` : action.replace(/_/g, " ");
-  const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: `consent: ${remote ? `${remote.connectorName}: ${remote.remoteName}` : call.name}`, title: "", reason: tr(loc, "copy a voice or a face ({what})", { what }), source: remote?.connectorName ?? "Sklubot" };
+  const base: Ask = d.kind === "ask" ? d : { kind: "ask", policyKey: `consent: ${remote ? `${remote.connectorName}: ${remote.remoteName}` : call.name}`, title: "", reason: tr(loc, "copy a voice or a face ({what})", { what }), source: remote?.connectorName ?? "Ollobu" };
   return {
     ...base,
     title: tr(loc, "{bot} wants to copy a voice or a face ({what}). Is it you, or did the person give their written consent?", { bot: turn.bot.name, what }),

@@ -13,7 +13,7 @@ import type { Locale, LocalToolServer, LocalToolsState } from "./shared.js";
 
 /**
  * Local tool servers: an MCP server that a bot's owner starts with a command (`npx -y some-mcp-server`, `uvx …`) on
- * that bot's OWN Linux computer — never on the Sklubot server — and that Sklubot speaks to over the process's standard
+ * that bot's OWN Linux computer — never on the Ollobu server — and that Ollobu speaks to over the process's standard
  * input and output (the MCP stdio transport, https://modelcontextprotocol.io/specification/2025-06-18/basic/transports#stdio:
  * newline-delimited JSON-RPC on stdin/stdout, logs on stderr).
  *
@@ -64,7 +64,7 @@ export interface Launcher {
   hold(botId: string): () => void;
 }
 
-const NO_COMPUTER = "Local tool servers run on the bot's own Linux computer, and this Sklubot server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
+const NO_COMPUTER = "Local tool servers run on the bot's own Linux computer, and this Ollobu server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
 const pidFile = (serverId: string) => `/tmp/sklubot-tools/${serverId.replace(/[^a-zA-Z0-9_-]/g, "_")}.pid`;
 /** What the docker CLI itself needs from this host's environment to reach Docker; nothing else goes to it. */
 const DOCKER_ENV = ["PATH", "HOME", "DOCKER_HOST", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY"];

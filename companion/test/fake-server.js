@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Minimal fake Sklubot server implementing the server side of docs/RELAIS-PROTOCOLE.md (v1).
+ * Minimal fake Ollobu server implementing the server side of docs/RELAIS-PROTOCOLE.md (v1).
  * Used by the end-to-end tests; also a reference for the real implementation.
  * Run standalone: node test/fake-server.js [port]  (prints the pairing code; type "ok" to confirm)
  */
@@ -80,7 +80,7 @@ class FakeServer extends EventEmitter {
           if (!tok || !timingSafeEqual(tok, msg.auth.token)) { ws.close(4001, 'unauthorized'); return; }
           this.deviceId = msg.auth.deviceId;
           this.authed = true;
-          this.send({ type: 'welcome', v: 1, deviceId: this.deviceId, serverName: 'Sklubot (test)' });
+          this.send({ type: 'welcome', v: 1, deviceId: this.deviceId, serverName: 'Ollobu (test)' });
         } else {
           this.pairCode = pairingCode();
           this.send({ type: 'pair.code', code: this.pairCode, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
@@ -91,7 +91,7 @@ class FakeServer extends EventEmitter {
         if (this.pendingPairing && msg.deviceId === this.pendingPairing) {
           this.pendingPairing = null;
           this.authed = true;
-          this.send({ type: 'welcome', v: 1, deviceId: this.deviceId, serverName: 'Sklubot (test)' });
+          this.send({ type: 'welcome', v: 1, deviceId: this.deviceId, serverName: 'Ollobu (test)' });
         } else if (this.pendingRotation) {
           this.tokens.set(/** @type {string} */ (this.deviceId), this.pendingRotation); // old token invalid from now on
           this.pendingRotation = null;
@@ -117,7 +117,7 @@ class FakeServer extends EventEmitter {
     this.emit('message', msg);
   }
 
-  /** Simulates the user typing the code in the Sklubot web app. @param {string} code */
+  /** Simulates the user typing the code in the Ollobu web app. @param {string} code */
   confirmPairing(code) {
     if (!this.pairCode || code !== this.pairCode) return false;
     this.deviceId = `dev_${crypto.randomBytes(6).toString('hex')}`;
@@ -125,7 +125,7 @@ class FakeServer extends EventEmitter {
     this.tokens.set(this.deviceId, token);
     this.pendingPairing = this.deviceId;
     this.pairCode = null;
-    this.send({ type: 'paired', deviceId: this.deviceId, token, serverName: 'Sklubot (test)' });
+    this.send({ type: 'paired', deviceId: this.deviceId, token, serverName: 'Ollobu (test)' });
     return true;
   }
 
@@ -181,7 +181,7 @@ module.exports = { FakeServer, pairingCode };
 if (require.main === module) {
   const s = new FakeServer();
   s.start(Number(process.argv[2] || 8787)).then((port) => {
-    console.log(`Fake Sklubot server on http://127.0.0.1:${port} — enter this address in the Relais.`);
+    console.log(`Fake Ollobu server on http://127.0.0.1:${port} — enter this address in the Relais.`);
     s.on('message', (m) => { if (m.type !== 'frame') console.log('<-', JSON.stringify(m).slice(0, 300)); });
     s.on('message', (m) => { if (m.type === 'hello' && !m.auth) setTimeout(() => console.log(`Pairing code: ${s.pairCode} (type "ok" + Enter to confirm)`), 50); });
     process.stdin.on('data', async (d) => {

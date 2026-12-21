@@ -3,7 +3,7 @@ name: Modèles statiques de pages
 description: Construire un tableau de bord, un tableau filtrable, un formulaire en étapes ou un kanban à partir d'un fichier HTML prêt et vérifié, gardé avec cette compétence - partir du modèle, jamais d'une page blanche, relire chaque ligne et remplacer chaque valeur d'exemple, puis vérifier sur téléphone et ordinateur. Et comment faire la même chose en petite appli React.
 ---
 
-> Adaptée d'Astryx (github.com/meta/astryx, commit fa22c93 ; © Meta Platforms, Inc., MIT) : ses modèles de pages « dashboard-scorecard », « table-filter », « form-wizard » et « kanban-board » et sa règle « toujours partir d'un modèle ». Modifiée pour Sklubot (22/11/2026) : réécrits en quatre fichiers HTML sans bibliothèque (gardés avec cette compétence), méthode écrite pour un bot Sklubot (skill_read avec file, page_publish, screen_view), traduite en français.
+> Adaptée d'Astryx (github.com/meta/astryx, commit fa22c93 ; © Meta Platforms, Inc., MIT) : ses modèles de pages « dashboard-scorecard », « table-filter », « form-wizard » et « kanban-board » et sa règle « toujours partir d'un modèle ». Modifiée pour Ollobu (22/11/2026) : réécrits en quatre fichiers HTML sans bibliothèque (gardés avec cette compétence), méthode écrite pour un bot Ollobu (skill_read avec file, page_publish, screen_view), traduite en français.
 
 # Modèles statiques de pages
 

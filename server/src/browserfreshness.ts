@@ -18,7 +18,7 @@ import { guardedFetch } from "./net.js";
  * with what to do: rebuild the image (`npm run computer:build`), which installs the distribution's current Chromium.
  *
  * Sandbox (L48, browsersandbox.ts): the browser runs as the user "browser" with Chromium's own sandbox, in computers
- * created with Sklubot's seccomp profile. The owner also sees when that is not the case yet: an image built before
+ * created with Ollobu's seccomp profile. The owner also sees when that is not the case yet: an image built before
  * (rebuild it), a server without the profile file, computers still made from the older image (made again by themselves
  * when idle), or running browsers that had to start without their sandbox (open-browser.sh's state file).
  */

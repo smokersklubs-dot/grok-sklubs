@@ -385,8 +385,8 @@ const KIND_WORD: LocaleTexts<Record<AnnounceKind, string>> = {
 export function mailFor(r: AnnRow, loc: Locale, base: string): { subject: string; text: string } {
   const open = `${base.replace(/\/$/, "")}/?view=today`;
   const link = r.link_url ? `\n\n${r.link_label || tr(loc, "Link")}${colon(loc)}${r.link_url}` : "";
-  const foot = tr(loc, "Open Sklubot: {open}\n\n— Sklubot\nYou get this announcement because you have an account on this server. To stop getting announcements by e-mail: Settings → Notifications.", { open });
-  return { subject: `[Sklubot] ${byLocale(loc, KIND_WORD)[r.kind]} · ${r.title}`, text: `${r.title}\n\n${r.body}${link}\n\n${foot}\n` };
+  const foot = tr(loc, "Open Ollobu: {open}\n\n— Ollobu\nYou get this announcement because you have an account on this server. To stop getting announcements by e-mail: Settings → Notifications.", { open });
+  return { subject: `[Ollobu] ${byLocale(loc, KIND_WORD)[r.kind]} · ${r.title}`, text: `${r.title}\n\n${r.body}${link}\n\n${foot}\n` };
 }
 
 /** One send per announcement, reader and channel: the row is written first, so a crash or a second pass never resends. */

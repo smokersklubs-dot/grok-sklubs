@@ -3,7 +3,7 @@ name: Council of three voices
 description: For a hard decision with several credible paths (hire or not, launch now or wait, raise prices, choose a supplier), gather three independent opinions with fixed roles - sceptic, pragmatist, critic - that do not see each other, then give one decision with its risks and the strongest dissent.
 ---
 
-> Adapted from ECC "council" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): the three voices run as Sklubot helpers (helper_start) with only the question, the result is a short decision card for a business owner, code examples removed, translated into French.
+> Adapted from ECC "council" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): the three voices run as Ollobu helpers (helper_start) with only the question, the result is a short decision card for a business owner, code examples removed, translated into French.
 
 # Council of three voices
 

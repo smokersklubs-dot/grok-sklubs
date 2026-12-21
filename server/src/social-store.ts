@@ -564,7 +564,7 @@ export function createSocialStore(db: Db) {
   // Networks removed from the product (Postiz, 16 Dec 2026: Social Studio publishes only through each network's own API).
   // An account left from before is disconnected once, like a manual disconnect: credentials erased, pending posts cancelled.
   for (const r of all<{ id: string; owner_id: string }>("SELECT id, owner_id FROM social_accounts WHERE network IN ('postiz') AND status != 'revoked'")) {
-    accounts.revoke(r.owner_id, r.id, "system: network removed from Sklubot");
+    accounts.revoke(r.owner_id, r.id, "system: network removed from Ollobu");
   }
 
   return { apps, accounts, oauth, media, posts, campaigns, pub, metrics, audit, auditLog, stats, setPublicUrl, mediaRefs, mediaUrl: (m: MediaRow) => publicUrl(m) };

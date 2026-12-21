@@ -49,6 +49,8 @@ function BotSideChat({ botId }: { botId: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
+  // Its own thread: never loaded elsewhere for a bot shown only beside, and dropped by resync() after a reconnection.
+  useEffect(() => { void useStore.getState().loadRows(botId); }, [botId, !!thread]);
   if (!bot) return null;
   const send = async () => {
     const sent = text;

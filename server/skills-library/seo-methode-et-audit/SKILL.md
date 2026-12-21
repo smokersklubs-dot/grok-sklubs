@@ -3,7 +3,7 @@ name: SEO method and audit
 description: Audit the search visibility of a small business site or one page - detect the kind of business, check crawling, indexing, security, addresses, phone display, speed, structured data and content, then give a prioritised plan where every fix says what it rests on and how to check it worked. No score without data.
 ---
 
-> Adapted from claude-seo "seo", "seo-audit", "seo-page" and "seo-technical" with their quality gates and Core Web Vitals reference (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): the plugin's scripts, paid data services and PDF reports removed; checks done with web_fetch, the bot's browser and curl on the bot's computer; third-party statistics left out; a "no score without data" rule added; condensed and translated into French.
+> Adapted from claude-seo "seo", "seo-audit", "seo-page" and "seo-technical" with their quality gates and Core Web Vitals reference (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): the plugin's scripts, paid data services and PDF reports removed; checks done with web_fetch, the bot's browser and curl on the bot's computer; third-party statistics left out; a "no score without data" rule added; condensed and translated into French.
 
 # SEO method and audit
 
@@ -43,4 +43,4 @@ Title (unique, about 50-60 characters, the main words first, the town for a loca
 
 ## 5. The plan
 
-Group findings: **critical** (blocks indexing or breaks a page: fix now) · **high** (clearly hurts: this week) · **medium** (opportunity: this month) · **low** (backlog). For each: the finding, the evidence (status, extract, screenshot), the fix in plain words, who does it (you on Sklubot pages with page_edit; the owner or their web provider otherwise), the check. Deliver it as a private page or a file, with quick wins first. Offer "SEO monitoring" to keep a reference and catch regressions.
+Group findings: **critical** (blocks indexing or breaks a page: fix now) · **high** (clearly hurts: this week) · **medium** (opportunity: this month) · **low** (backlog). For each: the finding, the evidence (status, extract, screenshot), the fix in plain words, who does it (you on Ollobu pages with page_edit; the owner or their web provider otherwise), the check. Deliver it as a private page or a file, with quick wins first. Offer "SEO monitoring" to keep a reference and catch regressions.

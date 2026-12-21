@@ -10,9 +10,9 @@ import { createMcpClient, DEFAULT_WAN2GP_PORT, type FetchLike, type Wan2gpClient
  * Where the owner's Wan2GP runs (audit Open Generative AI §1.3, §5 item 7) — always a machine with a GPU the owner
  * controls, never one of ours, and free for them:
  *
- *  - "relay": their own PC, through their Sklubot Relais (protocol §17, op `gpu.http`). The Relais only ever talks to
+ *  - "relay": their own PC, through their Ollobu Relais (protocol §17, op `gpu.http`). The Relais only ever talks to
  *    127.0.0.1 on that PC, asks on its own screen the first time a bot uses it, and Stop locks it like everything else.
- *  - "url": a Wan2GP server address the owner typed. Self-hosted Sklubot only: a hosted server never reaches into a
+ *  - "url": a Wan2GP server address the owner typed. Self-hosted Ollobu only: a hosted server never reaches into a
  *    private network on behalf of an account (that would let one account probe the operator's network). On a
  *    self-hosted server, only the instance's owner (or an operator) may give a private (LAN, loopback) address; another
  *    account may give a public address only. Link-local and cloud-metadata addresses (169.254.0.0/16, fe80::/10) are
@@ -32,7 +32,7 @@ const refusedAddress = (ip: string) => { const f = net.isIP(ip); return f === 4 
 
 /** Checks a Wan2GP server address the owner typed (throws a sentence for them). */
 export async function checkWan2gpUrl(raw: string, userId: string): Promise<string> {
-  if (hostedMode()) throw new Wan2gpSetupError(400, "On this hosted service, Wan2GP runs on your own computer through the Sklubot Relais: choose your computer instead of an address.");
+  if (hostedMode()) throw new Wan2gpSetupError(400, "On this hosted service, Wan2GP runs on your own computer through the Ollobu Relais: choose your computer instead of an address.");
   let u: URL;
   try { u = new URL(raw); } catch { throw new Wan2gpSetupError(400, "Give the full address (https://…)."); }
   if (u.protocol !== "http:" && u.protocol !== "https:") throw new Wan2gpSetupError(400, "Give the full address (https://…).");
@@ -40,7 +40,7 @@ export async function checkWan2gpUrl(raw: string, userId: string): Promise<strin
   const ips = net.isIP(host) ? [host] : (await dns.promises.lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
   if (!ips.length) throw new Wan2gpSetupError(400, "This address cannot be found.");
   if (ips.some(refusedAddress)) throw new Wan2gpSetupError(400, "This address is refused (link-local or cloud metadata).");
-  if (!isOperator(userId)) await assertPublicUrl(u.toString()).catch(() => { throw new Wan2gpSetupError(400, "Only the owner of this server can use a Wan2GP address on a private network. Use a public address, or your own computer through the Sklubot Relais."); });
+  if (!isOperator(userId)) await assertPublicUrl(u.toString()).catch(() => { throw new Wan2gpSetupError(400, "Only the owner of this server can use a Wan2GP address on a private network. Use a public address, or your own computer through the Ollobu Relais."); });
   return u.toString().replace(/\/+$/, "");
 }
 

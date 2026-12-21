@@ -15,7 +15,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 /**
- * The bridge between the Sklubot app (React Native) and the phone relay. It only opens the relay's own screen and
+ * The bridge between the Ollobu app (React Native) and the phone relay. It only opens the relay's own screen and
  * tells it the server address; turning the relay on, pairing, enabling accessibility and every consent stay taps of
  * the user in the native screens. https://docs.expo.dev/modules/module-api/
  */
@@ -54,7 +54,7 @@ class SklubotRelayModule : Module() {
     Function("resume") { RelayService.resume(context) }
 
     /**
-     * Opens Sklubot's own page in the accessibility settings (Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS, Android 11+,
+     * Opens Ollobu's own page in the accessibility settings (Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS, Android 11+,
      * with the service's component — https://developer.android.com/reference/android/provider/Settings#ACTION_ACCESSIBILITY_DETAILS_SETTINGS),
      * or the accessibility list when that page is not available. The user turns it on there; the app never does.
      */

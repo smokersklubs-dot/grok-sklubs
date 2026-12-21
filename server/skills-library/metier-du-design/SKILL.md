@@ -3,7 +3,7 @@ name: Design craft rules
 description: The universal rules a seasoned designer applies on top of any brand - type scale, tracking, colour and accent discipline, the signs of "AI-made" design, the five states of every interactive block, accessibility floor, motion and the laws of UX - to check every page, deck or visual before showing it.
 ---
 
-> metier-du-design — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880); the typography, colour and anti-AI-slop parts were adapted by OpenDesign from refero_skill (© Refero Design, MIT License). Modified for Sklubot: the craft/ rulebooks were condensed into one skill, rewritten for Sklubot pages and decks, and translated into French.
+> metier-du-design — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880); the typography, colour and anti-AI-slop parts were adapted by OpenDesign from refero_skill (© Refero Design, MIT License). Modified for Ollobu: the craft/ rulebooks were condensed into one skill, rewritten for Ollobu pages and decks, and translated into French.
 
 # Design craft rules
 

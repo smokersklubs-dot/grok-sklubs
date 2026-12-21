@@ -123,7 +123,7 @@ private struct SummaryView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text("SKLUBOT").font(.caption.weight(.bold)).tracking(1)
+      Text("OLLOBU").font(.caption.weight(.bold)).tracking(1)
       if let summary = entry.summary {
         HStack(spacing: 3) {
           ForEach(Array(summary.portraits.enumerated()), id: \.offset) { _, id in portrait(id) }

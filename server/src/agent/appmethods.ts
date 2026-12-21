@@ -14,7 +14,7 @@ import { visibleLesson, type LessonText } from "./lessonvisibility.js";
 import { tokenize } from "./recall.js";
 import type { Trigger } from "./turn-request.js";
 
-const noise = new Set(tokenize("fais faire mets mettre faut veux voudrais aide peux peut besoin utilise créer crée ajoute donne écris make want need help create use please merci bonjour salut hello hi continue ok suite reprends reprend tout travail travaux travaille petit nouveau autre outil méthode méthodes compétences skill skills Sklubot bot"));
+const noise = new Set(tokenize("fais faire mets mettre faut veux voudrais aide peux peut besoin utilise créer crée ajoute donne écris make want need help create use please merci bonjour salut hello hi continue ok suite reprends reprend tout travail travaux travaille petit nouveau autre outil méthode méthodes compétences skill skills Ollobu bot"));
 const terms = (s: string) => new Set(tokenize(s.slice(0, 2400)).filter(w => !noise.has(w) && !/^\d+$/.test(w)));
 type Entry = {
   id: string;
@@ -74,7 +74,7 @@ export function readAppMethod(name: string, locale: Locale, args: Record<string,
   if (name === "sklubot") {
     const results = typeof args.query === "string" ? rankMethods(args.query, true).slice(0, 8) : [];
     const lines = results.map(({ entry }) => tool(entry) + " · " + methodName(entry) + " · " + byLocale(locale, entry.title));
-    return { content: lines.join("\n") || "Search Sklubot methods with a specific query.", summary: "Sklubot" };
+    return { content: lines.join("\n") || "Search Ollobu methods with a specific query.", summary: "Ollobu" };
   }
   const key = name.replace(/^sklubot\//, "");
   if (!key || key.length > 200 || /[\\/]/.test(key)) return null;
@@ -87,13 +87,13 @@ export function readAppMethod(name: string, locale: Locale, args: Record<string,
   if (!skill) return null;
   if (args.file !== undefined) {
     const file = skill.files.find(f => f.path === args.file);
-    return file ? { content: file.content, summary: file.path } : { content: "Unknown Sklubot file.", isError: true };
+    return file ? { content: file.content, summary: file.path } : { content: "Unknown Ollobu file.", isError: true };
   }
   if (args.section !== undefined) {
     const sections = sectionsOf(skill.body);
     const key = String(args.section).trim();
     const part = /^\d+$/.test(key) ? sections[Number(key) - 1] : sections.find(s => guideKey(s.title) === guideKey(key));
-    return part ? { content: part.text, summary: part.title } : { content: "Unknown Sklubot section.", isError: true };
+    return part ? { content: part.text, summary: part.title } : { content: "Unknown Ollobu section.", isError: true };
   }
   const files = skill.files.map(f => "- " + f.path);
   return { summary: skill.title, content: [skill.body, ...files].join("\n") };
@@ -152,8 +152,8 @@ export function appMethodBrief(query: string, locale: Locale, owner?: string, bo
   const selected = matches.filter(m => m.score >= top.score * 0.6).slice(0, 2);
   const lines = selected.map(({ entry }) => tool(entry) + " " + methodName(entry) + " — " + excerpt(entry, locale));
   const rule = byLocale(locale, {
-    fr: "Méthodes Sklubot. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage.",
-    en: "Sklubot methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.",
+    fr: "Méthodes Ollobu. Adapte les étapes à la demande et aux accès accordés. Vérifie le résultat et signale tout blocage.",
+    en: "Ollobu methods. Adapt steps to the request and existing permissions. Verify the result and report blockers.",
   });
   return [rule, ...lines, owner && botId && coaching(botId).version === 2 ? pastChecks(owner, botId, query, locale) : ""].filter(Boolean).join("\n");
 }

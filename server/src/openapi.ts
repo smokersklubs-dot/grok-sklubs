@@ -1,5 +1,5 @@
 /**
- * L170 — the OpenAPI 3.1 description of Sklubot's public API (https://spec.openapis.org/oas/v3.1.0), served at
+ * L170 — the OpenAPI 3.1 description of Ollobu's public API (https://spec.openapis.org/oas/v3.1.0), served at
  * GET /api/v1/openapi.json and printed by the headless command (`node scripts/sklubot.mjs openapi`).
  *
  * It is generated from PUBLIC_ROUTES below, and test/open-api.test.ts checks that this table and the routes actually
@@ -36,7 +36,7 @@ export const PUBLIC_ROUTES: PublicRoute[] = [
   { method: "GET", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
   { method: "DELETE", path: "/v1/team/mcp", summary: "Not allowed (405): POST only", scopes: [] },
   // SKLUBS CRM MCP server (sklubs-crm-mcp.ts): authenticated by the CRM connector token (sks_…) of the owner's or Charley's
-  // CRM account, not by a bot key; a browser Origin other than Sklubot's is refused (403). GET and DELETE are checked for
+  // CRM account, not by a bot key; a browser Origin other than Ollobu's is refused (403). GET and DELETE are checked for
   // the credential first, then answered 405 (stateless Streamable HTTP, https://modelcontextprotocol.io/specification/2025-06-18/basic/transports).
   { method: "POST", path: "/v1/sklubs-crm/mcp", summary: "SKLUBS CRM MCP server (Streamable HTTP, stateless; CRM connector token sks_…)", scopes: [] },
   { method: "GET", path: "/v1/sklubs-crm/mcp", summary: "Not allowed (405) once the CRM token is valid: POST only", scopes: [] },
@@ -71,9 +71,9 @@ export function openApiDocument(routes: PublicRoute[] = PUBLIC_ROUTES) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Sklubot Bot API", version: "1", description: "One bot per key. Guide: docs/API-BOT.md and docs/API.md. Deprecated routes carry Deprecation and Sunset headers." },
+    info: { title: "Ollobu Bot API", version: "1", description: "One bot per key. Guide: docs/API-BOT.md and docs/API.md. Deprecated routes carry Deprecation and Sunset headers." },
     servers: [{ url: "/api" }],
-    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." }, crmKey: { type: "http", scheme: "bearer", description: "A SKLUBS CRM connector token (sks_…), added by Sklubot when the owner connects the CRM MCP." } } },
+    components: { securitySchemes: { botKey: { type: "http", scheme: "bearer", description: "A bot API key (sk_bot_…), made in the bot's settings → Accès API." }, teamKey: { type: "http", scheme: "bearer", description: "A team MCP key (sk-team-…), docs/API-BOT.md." }, crmKey: { type: "http", scheme: "bearer", description: "A SKLUBS CRM connector token (sks_…), added by Ollobu when the owner connects the CRM MCP." } } },
     paths,
   };
 }

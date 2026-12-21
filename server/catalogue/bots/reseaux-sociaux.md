@@ -7,7 +7,7 @@ icon: image
 category: marketing
 tags: ["Instagram", "LinkedIn", "calendrier"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Réseaux sociaux

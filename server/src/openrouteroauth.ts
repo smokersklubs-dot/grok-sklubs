@@ -20,7 +20,7 @@ import { textDir } from "./clientshared/locales.js";
  *   1. POST /openrouter/oauth/start (session): a random code_verifier, sealed and kept here with a random `state`, bound
  *      to the caller's session, for 10 minutes; the answer is the documented address
  *      https://openrouter.ai/auth?callback_url=…&code_challenge=<base64url(sha256(verifier))>&code_challenge_method=S256
- *      &state=…&key_label=Sklubot ("Never put [the verifier] in a URL").
+ *      &state=…&key_label=Ollobu ("Never put [the verifier] in a URL").
  *   2. GET /openrouter/oauth/callback?code=…&state=… (PUBLIC: OpenRouter sends the browser back here): the state must be
  *      known, unused, under 10 minutes old and opened in the same session; it is spent at once (single use). Then
  *      POST https://openrouter.ai/api/v1/auth/keys { code, code_verifier, code_challenge_method: "S256" } → { key }.
@@ -55,113 +55,113 @@ type Msg = "ok" | "state" | "denied" | "code" | "network" | "save" | "https" | "
 const TEXT: LocaleTexts<Record<Msg | "back", string>> = {
   fr: {
     ok: "C'est fait : ton compte OpenRouter est connecté. Tu peux fermer cette fenêtre.",
-    state: "Cette connexion n'est plus valable (lien déjà utilisé, trop ancien, ou ouvert dans un autre navigateur). Recommence depuis Sklubot.",
+    state: "Cette connexion n'est plus valable (lien déjà utilisé, trop ancien, ou ouvert dans un autre navigateur). Recommence depuis Ollobu.",
     denied: "La connexion a été annulée sur OpenRouter. Rien n'a changé.",
-    code: "OpenRouter a refusé ce code : il a expiré (10 minutes) ou a déjà servi. Recommence depuis Sklubot.",
+    code: "OpenRouter a refusé ce code : il a expiré (10 minutes) ou a déjà servi. Recommence depuis Ollobu.",
     network: "OpenRouter ne répond pas. Réessaie dans un moment.",
     save: "La clé n'a pas pu être enregistrée. Réessaie.",
     https: "La connexion à OpenRouter demande une adresse https pour ce serveur (PUBLIC_URL).",
     busy: "Trop d'essais. Attends un peu et réessaie.",
-    back: "Retour à Sklubot",
+    back: "Retour à Ollobu",
   },
   en: {
     ok: "Done: your OpenRouter account is connected. You can close this window.",
-    state: "This sign-in is no longer valid (link already used, too old, or opened in another browser). Start again from Sklubot.",
+    state: "This sign-in is no longer valid (link already used, too old, or opened in another browser). Start again from Ollobu.",
     denied: "The sign-in was cancelled on OpenRouter. Nothing changed.",
-    code: "OpenRouter refused this code: it expired (10 minutes) or was already used. Start again from Sklubot.",
+    code: "OpenRouter refused this code: it expired (10 minutes) or was already used. Start again from Ollobu.",
     network: "OpenRouter is not answering. Try again in a moment.",
     save: "The key could not be saved. Try again.",
     https: "Signing in with OpenRouter needs an https address for this server (PUBLIC_URL).",
     busy: "Too many tries. Wait a little and try again.",
-    back: "Back to Sklubot",
+    back: "Back to Ollobu",
   },
   es: {
     ok: "Listo: tu cuenta de OpenRouter está conectada. Puedes cerrar esta ventana.",
-    state: "Esta conexión ya no es válida (enlace ya usado, demasiado antiguo o abierto en otro navegador). Empieza de nuevo desde Sklubot.",
+    state: "Esta conexión ya no es válida (enlace ya usado, demasiado antiguo o abierto en otro navegador). Empieza de nuevo desde Ollobu.",
     denied: "La conexión se canceló en OpenRouter. No ha cambiado nada.",
-    code: "OpenRouter rechazó este código: caducó (10 minutos) o ya se usó. Empieza de nuevo desde Sklubot.",
+    code: "OpenRouter rechazó este código: caducó (10 minutos) o ya se usó. Empieza de nuevo desde Ollobu.",
     network: "OpenRouter no responde. Inténtalo de nuevo en un momento.",
     save: "No se pudo guardar la clave. Inténtalo de nuevo.",
     https: "Conectarse con OpenRouter necesita una dirección https para este servidor (PUBLIC_URL).",
     busy: "Demasiados intentos. Espera un poco y vuelve a intentarlo.",
-    back: "Volver a Sklubot",
+    back: "Volver an Ollobu",
   },
   de: {
     ok: "Fertig: Dein OpenRouter-Konto ist verbunden. Du kannst dieses Fenster schließen.",
-    state: "Diese Anmeldung ist nicht mehr gültig (Link schon benutzt, zu alt oder in einem anderen Browser geöffnet). Fang in Sklubot neu an.",
+    state: "Diese Anmeldung ist nicht mehr gültig (Link schon benutzt, zu alt oder in einem anderen Browser geöffnet). Fang in Ollobu neu an.",
     denied: "Die Anmeldung wurde bei OpenRouter abgebrochen. Nichts wurde geändert.",
-    code: "OpenRouter hat diesen Code abgelehnt: Er ist abgelaufen (10 Minuten) oder wurde schon benutzt. Fang in Sklubot neu an.",
+    code: "OpenRouter hat diesen Code abgelehnt: Er ist abgelaufen (10 Minuten) oder wurde schon benutzt. Fang in Ollobu neu an.",
     network: "OpenRouter antwortet nicht. Versuch es gleich noch einmal.",
     save: "Der Schlüssel konnte nicht gespeichert werden. Versuch es noch einmal.",
     https: "Die Anmeldung mit OpenRouter braucht eine https-Adresse für diesen Server (PUBLIC_URL).",
     busy: "Zu viele Versuche. Warte kurz und versuch es noch einmal.",
-    back: "Zurück zu Sklubot",
+    back: "Zurück zu Ollobu",
   },
   it: {
     ok: "Fatto: il tuo account OpenRouter è collegato. Puoi chiudere questa finestra.",
-    state: "Questo accesso non è più valido (link già usato, troppo vecchio o aperto in un altro browser). Ricomincia da Sklubot.",
+    state: "Questo accesso non è più valido (link già usato, troppo vecchio o aperto in un altro browser). Ricomincia da Ollobu.",
     denied: "L'accesso è stato annullato su OpenRouter. Non è cambiato nulla.",
-    code: "OpenRouter ha rifiutato questo codice: è scaduto (10 minuti) o è già stato usato. Ricomincia da Sklubot.",
+    code: "OpenRouter ha rifiutato questo codice: è scaduto (10 minuti) o è già stato usato. Ricomincia da Ollobu.",
     network: "OpenRouter non risponde. Riprova tra un momento.",
     save: "Non è stato possibile salvare la chiave. Riprova.",
     https: "L'accesso con OpenRouter richiede un indirizzo https per questo server (PUBLIC_URL).",
     busy: "Troppi tentativi. Aspetta un po' e riprova.",
-    back: "Torna a Sklubot",
+    back: "Torna an Ollobu",
   },
   pt: {
     ok: "Pronto: sua conta do OpenRouter está conectada. Você pode fechar esta janela.",
-    state: "Esta conexão não é mais válida (link já usado, antigo demais ou aberto em outro navegador). Comece de novo pelo Sklubot.",
+    state: "Esta conexão não é mais válida (link já usado, antigo demais ou aberto em outro navegador). Comece de novo pelo Ollobu.",
     denied: "A conexão foi cancelada no OpenRouter. Nada mudou.",
-    code: "O OpenRouter recusou este código: ele expirou (10 minutos) ou já foi usado. Comece de novo pelo Sklubot.",
+    code: "O OpenRouter recusou este código: ele expirou (10 minutos) ou já foi usado. Comece de novo pelo Ollobu.",
     network: "O OpenRouter não está respondendo. Tente de novo daqui a pouco.",
     save: "Não foi possível salvar a chave. Tente de novo.",
     https: "Entrar com o OpenRouter precisa de um endereço https para este servidor (PUBLIC_URL).",
     busy: "Tentativas demais. Espere um pouco e tente de novo.",
-    back: "Voltar ao Sklubot",
+    back: "Voltar ao Ollobu",
   },
   zh: {
     ok: "完成：你的 OpenRouter 账户已连接。你可以关闭此窗口。",
-    state: "此次登录已失效（链接已用过、太久，或在另一个浏览器中打开）。请从 Sklubot 重新开始。",
+    state: "此次登录已失效（链接已用过、太久，或在另一个浏览器中打开）。请从 Ollobu 重新开始。",
     denied: "已在 OpenRouter 上取消登录。没有任何改动。",
-    code: "OpenRouter 拒绝了此代码：它已过期（10 分钟）或已被使用。请从 Sklubot 重新开始。",
+    code: "OpenRouter 拒绝了此代码：它已过期（10 分钟）或已被使用。请从 Ollobu 重新开始。",
     network: "OpenRouter 没有响应。请稍后再试。",
     save: "无法保存密钥。请重试。",
     https: "使用 OpenRouter 登录需要此服务器有一个 https 地址（PUBLIC_URL）。",
     busy: "尝试次数太多。请稍等后再试。",
-    back: "返回 Sklubot",
+    back: "返回 Ollobu",
   },
   ja: {
     ok: "完了：OpenRouter アカウントがつながりました。このウィンドウは閉じてかまいません。",
-    state: "このログインはもう有効ではありません（リンクが使用済み、古すぎる、または別のブラウザーで開かれた）。Sklubot からやり直してください。",
+    state: "このログインはもう有効ではありません（リンクが使用済み、古すぎる、または別のブラウザーで開かれた）。Ollobu からやり直してください。",
     denied: "OpenRouter でログインがキャンセルされました。何も変わっていません。",
-    code: "OpenRouter がこのコードを拒否しました：期限切れ（10分）か、すでに使われています。Sklubot からやり直してください。",
+    code: "OpenRouter がこのコードを拒否しました：期限切れ（10分）か、すでに使われています。Ollobu からやり直してください。",
     network: "OpenRouter が応答しません。少ししてからもう一度試してください。",
     save: "キーを保存できませんでした。もう一度試してください。",
     https: "OpenRouter でのログインには、このサーバーの https アドレス（PUBLIC_URL）が必要です。",
     busy: "試行回数が多すぎます。少し待ってからもう一度試してください。",
-    back: "Sklubot に戻る",
+    back: "Ollobu に戻る",
   },
   ar: {
     ok: "تم: حسابك على OpenRouter متصل الآن. يمكنك إغلاق هذه النافذة.",
-    state: "تسجيل الدخول هذا لم يعد صالحًا (رابط مستخدم من قبل، أو قديم جدًا، أو فُتح في متصفح آخر). ابدأ من جديد من Sklubot.",
+    state: "تسجيل الدخول هذا لم يعد صالحًا (رابط مستخدم من قبل، أو قديم جدًا، أو فُتح في متصفح آخر). ابدأ من جديد من Ollobu.",
     denied: "تم إلغاء تسجيل الدخول على OpenRouter. لم يتغير شيء.",
-    code: "رفض OpenRouter هذا الرمز: انتهت صلاحيته (10 دقائق) أو استُخدم من قبل. ابدأ من جديد من Sklubot.",
+    code: "رفض OpenRouter هذا الرمز: انتهت صلاحيته (10 دقائق) أو استُخدم من قبل. ابدأ من جديد من Ollobu.",
     network: "OpenRouter لا يستجيب. حاول مرة أخرى بعد قليل.",
     save: "تعذّر حفظ المفتاح. حاول مرة أخرى.",
     https: "يحتاج تسجيل الدخول عبر OpenRouter إلى عنوان https لهذا الخادم (PUBLIC_URL).",
     busy: "محاولات كثيرة جدًا. انتظر قليلًا ثم حاول مرة أخرى.",
-    back: "العودة إلى Sklubot",
+    back: "العودة إلى Ollobu",
   },
   hi: {
     ok: "हो गया: आपका OpenRouter अकाउंट जुड़ गया है। आप यह विंडो बंद कर सकते हैं।",
-    state: "यह लॉग इन अब मान्य नहीं है (लिंक पहले ही इस्तेमाल हो चुका है, बहुत पुराना है, या किसी दूसरे ब्राउज़र में खोला गया)। Sklubot से फिर से शुरू करें।",
+    state: "यह लॉग इन अब मान्य नहीं है (लिंक पहले ही इस्तेमाल हो चुका है, बहुत पुराना है, या किसी दूसरे ब्राउज़र में खोला गया)। Ollobu से फिर से शुरू करें।",
     denied: "OpenRouter पर लॉग इन रद्द कर दिया गया। कुछ नहीं बदला।",
-    code: "OpenRouter ने यह कोड नहीं माना: इसकी समय सीमा (10 मिनट) खत्म हो गई या यह पहले ही इस्तेमाल हो चुका है। Sklubot से फिर से शुरू करें।",
+    code: "OpenRouter ने यह कोड नहीं माना: इसकी समय सीमा (10 मिनट) खत्म हो गई या यह पहले ही इस्तेमाल हो चुका है। Ollobu से फिर से शुरू करें।",
     network: "OpenRouter जवाब नहीं दे रहा। थोड़ी देर में फिर कोशिश करें।",
     save: "key सेव नहीं हो सकी। फिर कोशिश करें।",
     https: "OpenRouter से लॉग इन करने के लिए इस सर्वर का https पता (PUBLIC_URL) चाहिए।",
     busy: "बहुत ज़्यादा कोशिशें। थोड़ा रुककर फिर कोशिश करें।",
-    back: "Sklubot पर वापस जाएँ",
+    back: "Ollobu पर वापस जाएँ",
   },
 };
 const say = (loc: Locale | undefined, k: Msg | "back") => byLocale(loc, TEXT)[k];
@@ -170,7 +170,7 @@ const escHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<
 /** The page the browser lands on: says how it went, tells the app's tabs (BroadcastChannel), closes itself when it worked. */
 function resultPage(c: Context, locale: Locale, ok: boolean, msg: Msg) {
   const script = `try{new BroadcastChannel("sklubot-openrouter").postMessage({ok:${ok}})}catch(e){}try{window.opener&&window.opener.postMessage({type:"sklubot-openrouter",ok:${ok}},${JSON.stringify(config.publicUrl)})}catch(e){}${ok ? 'setTimeout(function(){window.close();setTimeout(function(){location.replace("/")},400)},1200)' : ""}`;
-  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
+  const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ollobu</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:420px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08);text-align:center}p{line-height:1.5}.ok{color:#137a3f}.ko{color:#b3261e}a{color:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><p class="${ok ? "ok" : "ko"}">${escHtml(say(locale, msg))}</p><p><a href="/">${escHtml(say(locale, "back"))}</a></p></main><script>${script}</script></body></html>`;
   const csp = `default-src 'none'; script-src 'sha256-${createHash("sha256").update(script, "utf8").digest("base64")}'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'`;
@@ -257,7 +257,7 @@ export function registerOpenRouterOAuthRoutes(api: Hono<any>) {
     url.searchParams.set("code_challenge", challengeOf(verifier));
     url.searchParams.set("code_challenge_method", "S256");
     url.searchParams.set("state", state);
-    url.searchParams.set("key_label", "Sklubot");
+    url.searchParams.set("key_label", "Ollobu");
     return c.json({ url: url.toString(), expiresIn: TTL_MS / 1000 });
   });
 

@@ -92,7 +92,7 @@ test("setup: everyone signs up on the free plan (0 € budget of its own)", asyn
   assert.deepEqual(v.packs.map((p: any) => p.id), ["pack-500", "pack-1000", "pack-2000"]);
 });
 
-test("by default no Sklubot credits are sold: hidden in the view, checkout 404, the card says to connect an own account", async () => {
+test("by default no Ollobu credits are sold: hidden in the view, checkout 404, the card says to connect an own account", async () => {
   assert.equal(hosted.hostedSettings.get().creditsForSale, false);
   assert.equal((await alice("GET", "/billing/credits")).json.creditsForSale, false);
   assert.equal((await alice("GET", "/me")).json.hosted.creditsForSale, false);

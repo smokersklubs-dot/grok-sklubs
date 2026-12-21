@@ -3,7 +3,7 @@ name: Douane et envois à l'étranger
 description: Pour une petite boutique qui vend ou achète hors de son territoire douanier - classer chaque produit (code SH, les règles dans l'ordre), préparer une facture commerciale et des documents corrects, choisir qui paie quoi (Incoterms 2020), vérifier l'origine préférentielle et les listes de sanctions avant d'envoyer, et répondre calmement à un courrier de la douane, avec les sources officielles à chaque fois.
 ---
 
-> Adaptée de ECC « customs-trade-compliance » (© 2026 Affaan Mustafa et contributeurs d'ECC ; cette compétence est sous Apache License 2.0 dans son en-tête). Modifiée pour Sklubot (22/11/2026) : condensée pour une petite boutique en ligne (colis et petits envois professionnels) au lieu du service commerce international d'une multinationale, sources officielles nommées à chaque étape, décisions du patron rendues explicites, traduite en français. Ce n'est pas un avis juridique : un commissionnaire en douane ou la douane décident.
+> Adaptée de ECC « customs-trade-compliance » (© 2026 Affaan Mustafa et contributeurs d'ECC ; cette compétence est sous Apache License 2.0 dans son en-tête). Modifiée pour Ollobu (22/11/2026) : condensée pour une petite boutique en ligne (colis et petits envois professionnels) au lieu du service commerce international d'une multinationale, sources officielles nommées à chaque étape, décisions du patron rendues explicites, traduite en français. Ce n'est pas un avis juridique : un commissionnaire en douane ou la douane décident.
 
 # Douane et envois à l'étranger
 

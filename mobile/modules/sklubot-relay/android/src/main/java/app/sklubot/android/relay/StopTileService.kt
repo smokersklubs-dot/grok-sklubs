@@ -5,7 +5,7 @@ import android.service.quicksettings.TileService
 import app.sklubot.android.R
 
 /**
- * Quick-settings tile "Stop Sklubot" (https://developer.android.com/develop/ui/views/quicksettings-tiles):
+ * Quick-settings tile "Stop Ollobu" (https://developer.android.com/develop/ui/views/quicksettings-tiles):
  * one tap ends any bot's control and locks the relay, as Stop in the notification. Active while the relay is on.
  */
 class StopTileService : TileService() {

@@ -93,7 +93,7 @@ export const PATHS = {
   magnet: <><path d="M6 4.5h4V12a2 2 0 004 0V4.5h4V12a6 6 0 01-12 0z" /><path d="M6 8.5h4M14 8.5h4" /></>,
   terminal: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4" /></>,
   image: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="9" cy="10" r="1.7" /><path d="M4.5 17l4.5-4.2 3.5 3.2 2.5-2.2 4.5 4" /></>,
-  // Video editor (StudioTimeline, StudioPlayback): drawn for Sklubot on the same 24×24 grid.
+  // Video editor (StudioTimeline, StudioPlayback): drawn for Ollobu on the same 24×24 grid.
   razor: <><path d="M12 3.5v4M12 16.5v4" /><path d="M8 9.5l4-2 4 2v5l-4 2-4-2z" /><path d="M12 7.5v9" /></>,
   ripple: <><path d="M4 7.5h6M14 7.5h6" /><path d="M4 16.5h16" /><path d="M10 12h4M12.5 10.5L14 12l-1.5 1.5" /></>,
   marker: <><path d="M7 20.5V4.5" /><path d="M7 5h10l-2.5 3.5L17 12H7" /></>,

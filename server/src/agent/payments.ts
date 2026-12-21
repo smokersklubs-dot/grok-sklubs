@@ -143,7 +143,7 @@ export const cardTools: BuiltinTool[] = guardVault([{ // L41 (vaultaccess.ts)
     key: `card: ${String(a.card ?? "").trim()}`, strict: true, once: true, source: "Vault",
     title: "Allow {bot} to pay {amount} {currency} to {merchant} with {card}?", reason: "pay {amount} {currency} to {merchant}",
     vars: { amount: String(a.amount ?? "?"), currency: clip(String(a.currency ?? ""), 8), merchant: clip(String(a.merchant ?? "?"), 80), card: clip(String(a.card ?? "?"), 80), host: String(a.seen_host || "—") },
-    note: "Page: {host}. This approval is for this payment only: same amount, shop, card and page. Sklubot types the card itself; the bot never sees it.",
+    note: "Page: {host}. This approval is for this payment only: same amount, shop, card and page. Ollobu types the card itself; the bot never sees it.",
   }),
   run: async (a, c) => {
     const item = vault.byName(c.user.id, String(a.card));

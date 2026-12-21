@@ -1,12 +1,12 @@
 import { tr } from "./i18n.js"; import { isLocale, LOCALE_INTL, type Locale } from "./clientshared/locales.js";
 /*
  * Portions adapted from mvanhorn/last30days-skill (https://github.com/mvanhorn/last30days-skill, commit
- * 64b1f006f800640022ce07f51de5ce56aad34b76), Copyright (c) 2026 Matt Van Horn, MIT License; modified for Sklubot:
+ * 64b1f006f800640022ce07f51de5ce56aad34b76), Copyright (c) 2026 Matt Van Horn, MIT License; modified for Ollobu:
  * skills/last30days/scripts/lib/relevance.py (token_overlap_relevance: coverage, informative-token coverage, precision,
  * phrase bonus, generic-words-only cap, RELEVANCE_FLOOR) ported to TypeScript with French stop words and accent
  * folding; dates.py (window from N days, in-window check, recency_score) ported; the engagement boost and rank blend of
  * hackernews.py (parse_hackernews_response) generalised to every source. Publication-date reading from HTML metadata
- * and the « ce mois-ci » window words are Sklubot's. Nothing here reads cookies, sessions or browser data.
+ * and the « ce mois-ci » window words are Ollobu's. Nothing here reads cookies, sessions or browser data.
  */
 
 export type ResearchExtra = "hn" | "polymarket" | "reddit" | "youtube" | "openalex" | "pubmed";
