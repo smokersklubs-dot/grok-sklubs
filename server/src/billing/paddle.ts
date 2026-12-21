@@ -71,6 +71,10 @@ export function paddleKeys(): PaddleKeys | null {
   return { env: env("PADDLE_ENV") as PaddleEnv, apiKey: env("PADDLE_API_KEY"), webhookSecret: env("PADDLE_WEBHOOK_SECRET"), clientToken: env("PADDLE_CLIENT_TOKEN"), productId: env("PADDLE_PRODUCT_ID") };
 }
 
+/** Monthly plans (subscriptions.ts): their own Paddle product, and whether they can be paid online on this server. */
+export const subscriptionProductId = () => /^pro_[a-z\d]{26}$/.test(process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID ?? "") ? process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID! : "";
+export const subscriptionsOn = () => process.env.PADDLE_SUBSCRIPTIONS === "1" && !!paddleKeys() && !!subscriptionProductId();
+
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 let fetcher: Fetch = (url, init) => fetch(url, init);
 /** Tests: a fake Paddle (null puts the real fetch back). */

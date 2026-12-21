@@ -1099,6 +1099,7 @@ export const ja: Record<string, string> = {
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).": "アカウントが停止されています：読み取り専用です。ログインして、データの閲覧やエクスポート、アカウントの削除はできます。再開するには、サブスクリプションの支払いを済ませてください（設定 → クレジット）。",
   "You must accept the terms of service (CGU) to create an account.": "アカウントを作るには利用規約（CGU）に同意する必要があります。",
   "This plan does not exist or is no longer offered.": "このプランは存在しないか、もう提供されていません。",
+  "This plan is not open yet. Choose another plan to create your account.": "このプランはまだ受け付けていません。別のプランを選んでアカウントを作成してください。",
   "This invitation is for another e-mail address.": "この招待は別のメールアドレス宛てです。",
   "Only an operator of this server can do this.": "これができるのはこのサーバーの運営者だけです。",
   "Only the owner of this server can do this.": "これができるのはこのサーバーのオーナーだけです。",

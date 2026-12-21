@@ -8,7 +8,7 @@ import { q } from "../db.js";
 import { adminLog, hostedMode, HostedError, isOperator, planName, plans, subscriptions, subscriptionOperatorHeld } from "../hosted.js";
 import { localize } from "../lang/index.js";
 import { newId, now, type UserRecord } from "../store.js";
-import { cancelUnpaidTransaction, subscriptionManagementLink, createTransaction, paddleKeys, PaddleError } from "./paddle.js";
+import { cancelUnpaidTransaction, subscriptionManagementLink, createTransaction, paddleKeys, PaddleError, subscriptionProductId, subscriptionsOn } from "./paddle.js";
 import type { Locale } from "../shared.js";
 import type { PaddleSubscriptionRecord, SubscriptionCheckout, SubscriptionPaymentsView } from "./subscription-types.js";
 
@@ -29,8 +29,6 @@ export class SubscriptionError extends HostedError {
   constructor(status: 400 | 403 | 404 | 409 | 502 | 503, english: string, code: string) { super(status, english, {}, code); }
   override text(locale: Locale | undefined) { return localize(locale, this.english, FR); }
 }
-const subscriptionProductId = () => /^pro_[a-z\d]{26}$/.test(process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID ?? "") ? process.env.PADDLE_SUBSCRIPTION_PRODUCT_ID! : "";
-export const subscriptionsOn = () => process.env.PADDLE_SUBSCRIPTIONS === "1" && !!paddleKeys() && !!subscriptionProductId();
 export function assertSubscriptionDeletionSafe(userId: string): void {
   if (pending(userId)) throw new SubscriptionError(409, "Cancel or reconcile your online subscription before deleting this account. Contact support if a checkout is still pending.", "subscription_open");
 }

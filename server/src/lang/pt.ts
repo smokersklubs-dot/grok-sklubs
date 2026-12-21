@@ -808,6 +808,7 @@ export const pt: Record<string, string> = {
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).": "Sua conta está suspensa: está em modo somente leitura. Você pode entrar, ver e exportar seus dados, ou excluir sua conta. Para reativá-la, regularize sua assinatura (Configurações → Créditos).",
   "You must accept the terms of service (CGU) to create an account.": "Você precisa aceitar os termos de uso (CGU) para criar uma conta.",
   "This plan does not exist or is no longer offered.": "Este plano não existe ou não é mais oferecido.",
+  "This plan is not open yet. Choose another plan to create your account.": "Este plano ainda não está aberto. Escolha outro plano para criar sua conta.",
   "This invitation has expired or was already used. Ask for a new one.": "Este convite expirou ou já foi usado. Peça um novo.",
   "This invitation is for another e-mail address.": "Este convite é para outro endereço de e-mail.",
   "Only an operator of this server can do this.": "Só um operador deste servidor pode fazer isso.",

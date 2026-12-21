@@ -1,6 +1,7 @@
 import type { HostedLegal, HostedPlan, HostedSettings } from "./shared.js"; import { intlOf } from "./lang/index.js"; import { hm } from "./hosted.js";
 import { freeComputerMode } from "./freecomputers.js";
-import { isFreeOffer, planComputer } from "./clientshared/publicPlans.js";
+import { isFreeOffer, planComputer, planOpen, trialPart, type OfferFacts } from "./clientshared/publicPlans.js";
+import { offerFacts } from "./publicoffer.js";
 import { textDir } from "./clientshared/locales.js";
 
 /**
@@ -25,10 +26,10 @@ mark{background:#ffe9a8;color:#5a4300;padding:0 3px;border-radius:3px}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:20px 0}
 .plan{border:1px solid #e0e3e7;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
 .price{font-size:1.8rem;font-weight:700}.price small{font-size:.9rem;font-weight:500;color:#5a5f67}
-.plan ul{margin:4px 0 8px;padding-left:18px}.plan li{margin:2px 0}.cta{margin-top:auto;display:inline-block;text-align:center;background:#1f6feb;color:#fff;text-decoration:none;border-radius:8px;padding:9px 12px;font-weight:600}
+.plan ul{margin:4px 0 8px;padding-left:18px}.plan li{margin:2px 0}.cta{margin-top:auto;display:inline-block;text-align:center;background:#1f6feb;color:#fff;text-decoration:none;border-radius:8px;padding:9px 12px;font-weight:600}.cta.is-off{background:#eef0f3;color:#5a5f67}
 .tag{display:inline-block;font-size:.8rem;background:#eef3fb;color:#2a5ea8;border-radius:999px;padding:1px 9px;align-self:flex-start}
 footer{max-width:860px;margin:14px auto 0;text-align:center;font-size:.9rem}footer a{margin:0 8px}
-@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.plan{border-color:#2b2e32}.muted,.price small{color:#a7adb5}a{color:#79b0ee}.draft{background:#3a3214;border-color:#7a6620;color:#f3e2a6}mark{background:#5a4a12;color:#ffe9a8}.tag{background:#1f2a3a;color:#9cc1f2}.cta{background:#2f7cf6}}`;
+@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}.plan{border-color:#2b2e32}.muted,.price small{color:#a7adb5}a{color:#79b0ee}.draft{background:#3a3214;border-color:#7a6620;color:#f3e2a6}mark{background:#5a4a12;color:#ffe9a8}.tag{background:#1f2a3a;color:#9cc1f2}.cta{background:#2f7cf6}.cta.is-off{background:#26292d;color:#a7adb5}}`;
 
 function footer(loc: Loc): string {
   const l = loc === "fr"
@@ -47,15 +48,41 @@ const money = (n: number, loc: Loc) => n.toLocaleString(intlOf(loc), { minimumFr
 const limitLine = (n: number | null, loc: Loc, one: [string, string], many: [string, string], none: [string, string]) =>
   n === null ? (loc === "fr" ? none[0] : none[1]) : `${n} ${n === 1 ? (loc === "fr" ? one[0] : one[1]) : (loc === "fr" ? many[0] : many[1])}`;
 
-export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): string {
+/** What the pricing page says according to what this server really has (publicoffer.ts), in its two languages. */
+const OFFER = {
+  fr: {
+    trialPart: (n: string) => `, dont ${n} € pendant l'essai`, freeModels: "Modèles d'IA gratuits via OpenRouter, avec une part chaque jour", ownAi: "Avec ta propre clé d'IA ou ton abonnement",
+    media: "Images et vidéos par IA : avec ta propre clé", soon: "Bientôt disponible", contact: "Nous contacter",
+    leadFree: "Gratuit — des modèles d'IA gratuits via OpenRouter, avec une part chaque jour. Pour aller plus loin, branche ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
+    leadOwn: "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
+    paid: `Prix TTC. Paiement en ligne par Paddle, chaque mois, avec renouvellement automatique ; tu peux résilier à tout moment dans tes Réglages. Conditions : <a href="/cgu">CGU / CGV</a>.`,
+    unpaid: `Les offres payantes ne sont pas encore ouvertes : aucun paiement n'est demandé aujourd'hui. Conditions : <a href="/cgu">CGU / CGV</a>.`, terms: `Conditions : <a href="/cgu">CGU / CGV</a>.`,
+  },
+  en: {
+    trialPart: (n: string) => `, €${n} of it during the trial`, freeModels: "Free AI models through OpenRouter, with a share every day", ownAi: "With your own AI key or your subscription",
+    media: "AI images and videos: with your own key", soon: "Coming soon", contact: "Contact us",
+    leadFree: "Free — free AI models through OpenRouter, with a share every day. To go further, connect your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
+    leadOwn: "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
+    paid: `Prices include VAT. Paid online through Paddle, every month, renewed automatically; you can cancel at any time in your Settings. Terms: <a href="/terms">terms of service</a>.`,
+    unpaid: `Paid plans are not open yet: no payment is asked for today. Terms: <a href="/terms">terms of service</a>.`, terms: `Terms: <a href="/terms">terms of service</a>.`,
+  },
+};
+
+export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings, o: OfferFacts = offerFacts()): string {
   const fr = loc === "fr";
+  const w = OFFER[loc];
   const mode = freeComputerMode();
   const cards = plans.map((p) => {
     const pc = planComputer(p, mode);
+    const open = planOpen(p, o.payable);
+    const part = open ? trialPart(p, s.trialDays, o.trialBudgetEur) : null;
+    const more = part === null ? "" : w.trialPart(money(part, loc));
     const lines = [
       p.kind === "byok"
         ? (fr ? "Tes propres clés d'API : tu paies ton fournisseur d'IA directement" : "Your own API keys: you pay your AI provider directly")
-        : (fr ? `Budget IA inclus : ${money(p.aiBudgetEur, loc)} € par mois (clés d'IA du service)` : `AI budget included: €${money(p.aiBudgetEur, loc)} per month (the service's AI keys)`),
+        : p.aiBudgetEur <= 0 ? (o.freeModels && p.kind === "free" ? w.freeModels : w.ownAi)
+        : (fr ? `Budget IA inclus : ${money(p.aiBudgetEur, loc)} € par mois (clés d'IA du service)${more}` : `AI budget included: €${money(p.aiBudgetEur, loc)} per month (the service's AI keys)${more}`),
+      ...(p.kind === "included" && !o.media ? [w.media] : []),
       limitLine(p.maxBots, loc, ["bot", "bot"], ["bots", "bots"], ["Bots illimités", "Unlimited bots"]),
       pc === "none" ? hm(loc, "No computer (web tools)")
         : pc === "pool" ? hm(loc, "A computer lent for each task")
@@ -65,17 +92,18 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): s
       ...(p.sharedAgents ? [hm(loc, "Bots shared with your team")] : []),
       ...(p.meetings ? [hm(loc, "Your bots join your video meetings")] : []),
     ];
-    const trial = p.kind !== "free" && s.trialDays > 0 ? `<span class="tag">${fr ? `${s.trialDays} jours d'essai` : `${s.trialDays}-day trial`}</span>` : "";
+    const trial = p.kind !== "free" && open && s.trialDays > 0 ? `<span class="tag">${fr ? `${s.trialDays} jours d'essai` : `${s.trialDays}-day trial`}</span>` : "";
     return `<section class="plan"><h3>${esc(fr ? p.nameFr : p.nameEn)}</h3>${trial}<div class="price">${fr ? `${money(p.priceEur, loc)} €` : `€${money(p.priceEur, loc)}`} <small>${fr ? "/ mois" : "/ month"}</small></div>
 <p class="muted">${esc(fr ? p.descriptionFr : p.descriptionEn)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a></section>`;
+${open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
+      : o.contactUrl ? `<a class="cta" href="${esc(o.contactUrl)}">${w.contact}</a>` : `<span class="cta is-off">${w.soon}</span>`}</section>`;
   }).join("");
   // No Sklubot credits for sale (the default): every account brings its own AI account.
-  const own = s.creditsForSale || !plans.some(isFreeOffer) ? "" : `<p class="lead">${fr ? "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement." : "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly."}</p>\n`;
+  const own = s.creditsForSale || !plans.some(isFreeOffer) ? "" : `<p class="lead">${o.freeModels ? w.leadFree : w.leadOwn}</p>\n`;
   const body = `<h1>${fr ? "Tarifs" : "Pricing"}</h1>
-${own}<p class="muted">${fr ? "Prix par mois. Le budget IA est compté en euros pour chaque mois civil ; une fois épuisé, les bots s'arrêtent sur les clés du service (tu peux recharger, utiliser ta propre clé ou attendre le mois suivant). Rien n'est facturé au-delà de ton offre sans ton accord." : "Prices per month. The AI budget is counted in euros for each calendar month; once it is used up, bots stop on the service's keys (you can top up, use your own key, or wait for the next month). Nothing beyond your plan is billed without your agreement."}</p>
+${own}<p class="muted">${fr ? `Prix par mois. Le budget IA est compté en euros pour chaque mois civil ; une fois épuisé, les bots s'arrêtent sur les clés du service (tu peux ${s.creditsForSale ? "recharger, " : ""}utiliser ta propre clé ou attendre le mois suivant). Rien n'est facturé au-delà de ton offre sans ton accord.` : `Prices per month. The AI budget is counted in euros for each calendar month; once it is used up, bots stop on the service's keys (you can ${s.creditsForSale ? "top up, " : ""}use your own key or wait for the next month). Nothing beyond your plan is billed without your agreement.`}</p>
 <div class="plans">${cards || `<p>${fr ? "Aucune offre n'est proposée pour l'instant." : "No plan is offered right now."}</p>`}</div>
-<p class="muted">${fr ? `Prix ${TODO} (TTC ou HT, TVA applicable). Paiement : ${TODO}. Conditions : <a href="/cgu">CGU / CGV</a>.` : `Prices ${TODO} (including or excluding VAT). Payment: ${TODO}. Terms: <a href="/terms">terms of service</a>.`}</p>
+<p class="muted">${!plans.some((p) => p.kind !== "free" && p.priceEur > 0) ? w.terms : o.payable ? w.paid : w.unpaid}</p>
 ${s.contactUrl ? `<p class="muted">${fr ? "Une question ?" : "A question?"} <a href="${esc(s.contactUrl)}">${fr ? "Nous contacter" : "Contact us"}</a></p>` : ""}`;
   return page(loc, fr ? "Tarifs" : "Pricing", body, fr ? ["/pricing", "English version"] : ["/tarifs", "Version française"]);
 }

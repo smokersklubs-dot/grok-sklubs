@@ -1099,6 +1099,7 @@ export const hi: Record<string, string> = {
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).": "आपका अकाउंट सस्पेंड है: यह सिर्फ़ पढ़ने के लिए है। आप लॉग इन कर सकते हैं, अपना डेटा देख और एक्सपोर्ट कर सकते हैं, या अपना अकाउंट डिलीट कर सकते हैं। इसे फिर से चालू करने के लिए अपना सब्सक्रिप्शन चुकाएं (सेटिंग्स → क्रेडिट)।",
   "You must accept the terms of service (CGU) to create an account.": "अकाउंट बनाने के लिए आपको सेवा की शर्तें (CGU) माननी होंगी।",
   "This plan does not exist or is no longer offered.": "यह प्लान मौजूद नहीं है या अब उपलब्ध नहीं है।",
+  "This plan is not open yet. Choose another plan to create your account.": "यह प्लान अभी खुला नहीं है। अपना खाता बनाने के लिए दूसरा प्लान चुनें।",
   "This invitation is for another e-mail address.": "यह इनविटेशन किसी दूसरे ईमेल पते के लिए है।",
   "Only an operator of this server can do this.": "सिर्फ़ इस सर्वर का कोई ऑपरेटर यह कर सकता है।",
   "Only the owner of this server can do this.": "सिर्फ़ इस सर्वर का मालिक यह कर सकता है।",

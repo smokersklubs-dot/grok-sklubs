@@ -1099,6 +1099,7 @@ export const ar: Record<string, string> = {
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).": "حسابك موقوف: إنه للقراءة فقط. يمكنك تسجيل الدخول، والاطلاع على بياناتك وتصديرها، أو حذف حسابك. لإعادة تفعيله، سدّد اشتراكك (الإعدادات ← الرصيد).",
   "You must accept the terms of service (CGU) to create an account.": "يجب أن توافق على شروط الخدمة (CGU) لإنشاء حساب.",
   "This plan does not exist or is no longer offered.": "هذه الخطة غير موجودة أو لم تعد معروضة.",
+  "This plan is not open yet. Choose another plan to create your account.": "هذه الخطة غير متاحة بعد. اختر خطة أخرى لإنشاء حسابك.",
   "This invitation is for another e-mail address.": "هذه الدعوة لعنوان بريد إلكتروني آخر.",
   "Only an operator of this server can do this.": "مشغّل هذا الخادم فقط يمكنه فعل هذا.",
   "Only the owner of this server can do this.": "مالك هذا الخادم فقط يمكنه فعل هذا.",

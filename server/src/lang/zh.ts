@@ -808,6 +808,7 @@ export const zh: Record<string, string> = {
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).": "你的账号已被暂停：处于只读状态。你可以登录、查看和导出数据，或删除账号。要重新启用，请付清订阅（设置 → 额度）。",
   "You must accept the terms of service (CGU) to create an account.": "创建账号必须接受服务条款（CGU）。",
   "This plan does not exist or is no longer offered.": "这个套餐不存在或已不再提供。",
+  "This plan is not open yet. Choose another plan to create your account.": "这个套餐还没有开放。请选择其他套餐来创建账户。",
   "This invitation has expired or was already used. Ask for a new one.": "此邀请已过期或已被使用。请重新索取。",
   "This invitation is for another e-mail address.": "这个邀请是给另一个邮箱地址的。",
   "Only an operator of this server can do this.": "只有这台服务器的运营者才能这样做。",

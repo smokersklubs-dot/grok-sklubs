@@ -44,6 +44,7 @@ import { q } from "./db.js";
 import { HostedError, hostedMode, hostedSettings, isPlanLimit, planLimitError, planRoom, plans } from "./hosted.js";
 import { pickLocale, tr } from "./i18n.js";
 import { ideasFromSubjects } from "./ideas.js";
+import { offerFacts } from "./publicoffer.js";
 import { freeComputerMode } from "./freecomputers.js";
 import { guardedFetch } from "./net.js";
 import type { Locale } from "./shared.js";
@@ -386,7 +387,7 @@ export function registerPublicSignupPublic(api: Hono<any>, d: PublicSignupDeps) 
     const loc = pickLocale(c.req.query("locale"), c.req.header("accept-language"));
     const templates = templateList().filter((t) => !t.fromServer).map((t) => ({ id: t.id, title: t.title, description: t.description, icon: t.icon, category: t.category, bots: t.bots.map((b) => ({ name: b.name, role: b.role, look: b.look })) }));
     const hosted = hostedMode()
-      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, freeComputers: freeComputerMode(), links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
+      ? { plans: plans.offered(), credits: { packs: creditPacks(), payments: paymentsOn(), forSale: hostedSettings.get().creditsForSale }, trialDays: hostedSettings.get().trialDays, ...offerFacts(), freeComputers: freeComputerMode(), links: loc === "fr" ? { pricing: "/tarifs", terms: "/cgu", legal: "/mentions-legales", privacy: "/confidentialite" } : { pricing: "/pricing", terms: "/terms", legal: "/legal-notice", privacy: "/privacy" } }
       : null;
     return c.json({ templates, hosted, verification: verificationActive(), turnstile: !!turnstileKeys() }, 200, { "cache-control": "public, max-age=300" });
   });

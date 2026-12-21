@@ -11,6 +11,7 @@ import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
   planInvites, plans,
 } from "./hosted.js";
+import { offerFacts } from "./publicoffer.js";
 import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
 import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
@@ -55,7 +56,7 @@ export function registerHostedPublic(api: Hono<any>) {
   api.get("/plans", handle((c) => {
     const s = hostedSettings.get();
     const loc = pickLocale(c.req.query("locale"), c.req.header("accept-language"));
-    return c.json({ plans: plans.offered(), trialDays: s.trialDays, defaultPlan: s.signupDefaultPlan, contactUrl: s.contactUrl, links: publicLinks(loc), credits: { packs: creditPacks(), payments: paymentsOn() } });
+    return c.json({ plans: plans.offered(), trialDays: s.trialDays, defaultPlan: s.signupDefaultPlan, ...offerFacts(), links: publicLinks(loc), credits: { packs: creditPacks(), payments: paymentsOn() } });
   }));
   api.get("/plan-invites/:token", handle((c) => {
     const inv = planInvites.peek(c.req.param("token") ?? "");

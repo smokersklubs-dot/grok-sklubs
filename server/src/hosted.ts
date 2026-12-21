@@ -16,6 +16,8 @@ import { setBotGuard } from "./store.js";
 import { setRoutineGuard } from "./routines.js";
 import { setLibraryWriteGuard } from "./computer.js";
 import { linuxMachines, setAwakeLimit } from "./linux.js";
+import { subscriptionsOn } from "./billing/paddle.js";
+import { planOpen } from "./clientshared/publicPlans.js";
 
 /**
  * The commercial "hosted mode" (docs/MODE-HEBERGE.md): plans, customer accounts and their statuses, metering of what the
@@ -73,6 +75,7 @@ const FR: Record<string, string> = {
     "Ton compte est suspendu : il est en lecture seule. Tu peux te connecter, consulter et exporter tes données, ou supprimer ton compte. Pour le réactiver, règle ton abonnement (Réglages → Crédits).",
   "You must accept the terms of service (CGU) to create an account.": "Tu dois accepter les conditions générales (CGU) pour créer un compte.",
   "This plan does not exist or is no longer offered.": "Cette offre n'existe pas ou n'est plus proposée.",
+  "This plan is not open yet. Choose another plan to create your account.": "Cette offre n'est pas encore ouverte. Choisis une autre offre pour créer ton compte.",
   "This invitation has expired or was already used. Ask for a new one.": "Cette invitation a expiré ou a déjà servi. Demandes-en une nouvelle.",
   "This invitation is for another e-mail address.": "Cette invitation est pour une autre adresse e-mail.",
   "Only an operator of this server can do this.": "Seul un opérateur de ce serveur peut faire ça.",
@@ -307,7 +310,8 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
   switch (sub.status) {
     case "trial":
       if (sub.trialEndsAt === null || t < sub.trialEndsAt) return null;
-      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: sub.trialEndsAt + graceDays * DAY };
+      // A trial that ran on past its date (nothing could be paid, or the server was off) still gets its days of grace.
+      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: Math.max(sub.trialEndsAt, t - DAY) + graceDays * DAY };
     case "active":
       if (sub.periodEnd === null || t < sub.periodEnd) return null;
       return { status: "past_due", graceEndsAt: sub.periodEnd + graceDays * DAY };
@@ -323,13 +327,22 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
 /** One pass of the scheduler (every 10 minutes): moves statuses by date, with a line in both logs and a notice. */
 export const subscriptionOperatorHeld = (userId: string) => q.get<{ operator_hold: number }>("SELECT operator_hold FROM subscriptions WHERE user_id=?", userId)?.operator_hold === 1;
 
+/**
+ * Whether this customer has a way to settle a paid plan: online, by hand with the operator (a contact address), or they
+ * have paid before. Without one, nobody is asked for money or suspended: the trial goes on, on the trial's AI budget.
+ */
+export const canSettle = (sub: Pick<SubRecord, "periodEnd" | "provider">, plan: Pick<HostedPlan, "kind" | "priceEur"> | null) =>
+  plan?.kind === "free" || sub.periodEnd !== null || sub.provider === "paddle" || ((plan?.priceEur ?? 1) > 0 && (subscriptionsOn() || !!hostedSettings.get().contactUrl));
+
 export function hostedTick(t = now()): number {
   if (!hostedMode()) return 0;
   const s = hostedSettings.get();
   let changed = 0;
   for (const sub of subscriptions.all()) {
     if (isOperator(sub.userId) || subscriptionOperatorHeld(sub.userId)) continue;
-    const next = nextState(sub, plans.get(sub.planId), t, s.graceDays);
+    const plan = plans.get(sub.planId);
+    const next = canSettle(sub, plan) ? nextState(sub, plan, t, s.graceDays)
+      : sub.status === "past_due" || sub.status === "suspended" ? { status: "trial" as const, graceEndsAt: null } : null;
     if (!next || next.status === sub.status) continue;
     subscriptions.update(sub.userId, { status: next.status, ...(next.graceEndsAt !== undefined ? { graceEndsAt: next.graceEndsAt } : {}) });
     statusChanged(sub.userId, sub.status, next.status, null);
@@ -768,9 +781,12 @@ export function signupChoice(f: { plan?: unknown; planInvite?: unknown; acceptTe
     if (inv.email && inv.email !== f.email.trim().toLowerCase()) throw new HostedError(403, "This invitation is for another e-mail address.");
     return { planId: inv.plan.id, inviteId: inv.id };
   }
-  const wanted = typeof f.plan === "string" && f.plan ? f.plan : hostedSettings.get().signupDefaultPlan;
-  const plan = plans.offered().find((p) => p.id === wanted) ?? (typeof f.plan === "string" && f.plan ? null : plans.offered()[0] ?? null);
+  // Only an invitation (above) opens a plan that cannot be paid yet: the operator knows how that customer will settle it.
+  const offered = plans.offered(), open = offered.filter((p) => planOpen(p, subscriptionsOn()));
+  const asked = typeof f.plan === "string" && f.plan ? f.plan : null;
+  const plan = asked ? offered.find((p) => p.id === asked) : open.find((p) => p.id === hostedSettings.get().signupDefaultPlan) ?? open[0] ?? offered[0];
   if (!plan) throw new HostedError(400, "This plan does not exist or is no longer offered.");
+  if (!open.includes(plan)) throw new HostedError(409, "This plan is not open yet. Choose another plan to create your account.", {}, "plan_closed");
   return { planId: plan.id, inviteId: null };
 }
 /** A valid plan invitation lets its addressee create an account even when sign-ups are closed (like a workspace one). */
@@ -785,7 +801,7 @@ export function accountCreated(userId: string, choice: SignupChoice | null) {
   const sub = subscriptions.start(userId, choice.planId);
   adminLog({ id: userId, label: users.byId(userId)?.email ?? userId }, userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
   audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted`);
-  if (sub.status === "trial" && sub.trialEndsAt) {
+  if (sub.status === "trial" && sub.trialEndsAt && canSettle(sub, plans.get(sub.planId))) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "info", text: hm(users.localeOf(userId), "Your free trial ends on {date}.", { date: dateText(users.localeOf(userId), sub.trialEndsAt) }), action: { kind: "plan", reason: "payment", contactUrl: hostedSettings.get().contactUrl || undefined } });
   }
@@ -805,7 +821,7 @@ export function accountView(userId: string): HostedAccountView {
   const plan = a.plan;
   return {
     operator: a.operator, plan, status: a.sub?.status ?? null,
-    trialEndsAt: a.sub?.trialEndsAt ?? null, periodEnd: a.sub?.periodEnd ?? null, graceEndsAt: a.sub?.graceEndsAt ?? null,
+    trialEndsAt: a.sub && canSettle(a.sub, plan) ? a.sub.trialEndsAt : null, periodEnd: a.sub?.periodEnd ?? null, graceEndsAt: a.sub?.graceEndsAt ?? null,
     month: label, resetAt: end, spentEur: round2(spentEur(userId)), budgetEur: a.operator ? 0 : round2(budgetEur(userId)), creditEur: round2(creditEur(userId)),
     operatorKeys: operatorKeysAllowed(userId),
     usage: {

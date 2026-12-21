@@ -96,6 +96,13 @@ Cerveau ; mets `FREE_PLAN_COMPUTER=personal` pour que la connexion reste), **sa 
 ### Statuts (le planificateur les fait avancer toutes les 10 minutes)
 `trial` → fin de l'essai : `active` si un paiement couvre la suite, sinon `past_due` → après `graceDays` (7 par défaut)
 sans paiement : `suspended`. `active` avec une date de fin payée → `past_due` à cette date. « Gratuit » n'expire jamais.
+
+**Tant que rien ne peut être payé** (abonnement Paddle non branché) : les offres payantes restent affichées, sans essai ni
+bouton d'inscription (« Nous contacter » si l'adresse de contact est remplie, sinon « Bientôt disponible »), l'inscription
+sur ces offres est refusée, et « Gratuit » reste ouvert. Une invitation d'offre faite par un opérateur marche toujours.
+Un client en essai qui n'a aucun moyen de régler (ni paiement en ligne, ni adresse de contact, ni paiement passé) n'est ni
+relancé ni suspendu : son essai continue, avec le budget IA de l'essai. Quand le paiement ouvre, il reçoit d'abord ses
+`graceDays` jours de délai. Une suspension faite par un opérateur n'est jamais levée toute seule.
 Chaque changement : une ligne au journal d'administration, une au journal du compte, une notice dans son chat.
 
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
