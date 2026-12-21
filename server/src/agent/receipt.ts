@@ -8,7 +8,7 @@ import { recordMemoryProof } from "./memoryproof.js";
  * Audit DS-Bot #63: the same line also carries the claim marks of claims.ts (code adapted from DS-Bot, Apache-2.0):
  * a Markdown link to a file that is not on the bot's computer, and work announced while nothing runs.
  */
-import { claimsReminder, hasReminder, noteReminder } from "./reminderproof.js";
+import { noteReminder } from "./reminderproof.js";
 import { rows, type BotRecord, type UserRecord } from "../store.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
@@ -93,7 +93,7 @@ export interface Receipt { saidNotDone: ActKind[]; doneNotSaid: { kind: ActKind;
 export function compareReceipt(reply: string, ran: { name: string; ok: boolean }[]): Receipt {
   const done = new Map<ActKind, string[]>();
   for (const t of ran) { const k = t.ok ? kindOfTool(t.name) : null; if (k) done.set(k, [...(done.get(k) ?? []), t.name]); }
-  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => (CLAIMS[k].test(reply) || CLAIMS_MORE[k].test(reply) || (k === "scheduled" && claimsReminder(reply))) && !done.has(k));
+  const saidNotDone = (Object.keys(CLAIMS) as ActKind[]).filter((k) => (CLAIMS[k].test(reply) || CLAIMS_MORE[k].test(reply)) && !done.has(k));
   const doneNotSaid = MUST_SAY.filter((k) => done.has(k) && !MENTIONS[k].test(reply) && !MENTIONS_MORE[k].test(reply)).map((k) => ({ kind: k, tools: [...new Set(done.get(k))] }));
   return { saidNotDone, doneNotSaid };
 }
@@ -218,10 +218,6 @@ export function postReceipt(turn: { bot: BotRecord; user: UserRecord; lastText: 
   const ran = ranIn.get(turn) ?? [];
   if (!turn.lastText) return "";
   const r = compareReceipt(turn.lastText, ran);
-  if (claimsReminder(turn.lastText)) {
-    r.saidNotDone = r.saidNotDone.filter(k => k !== "scheduled");
-    if (!hasReminder(turn, turn.lastText)) r.saidNotDone.push("scheduled");
-  }
   const inProgress = !ran.length && !stillRunning(turn.bot.id) && announcesWork(turn.lastText);
   const write = (claims?: Claims) => {
     const text = receiptText(turn.user.locale, r, claims);

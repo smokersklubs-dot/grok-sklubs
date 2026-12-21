@@ -197,19 +197,22 @@ test("outward sends: a reply with no explicit to is protected, pre-send cancella
   assert.equal((await onceOnly(botA, call, "mail_send", async () => assert.fail())).isError, true);
 });
 
-test("promising a reminder needs its active record, own bot, date, time and time zone", async () => {
+// The record is checked, but a reply is not asked again nor marked « not done » on that check: it only knows the reminders
+// written in this turn, so « merci » after a reminder planned the day before lost the whole reply (reply-said-once.test.ts).
+test("a reminder's record is read for its own bot, date, time and time zone, and never costs the reply", async () => {
   const { promiseNudge, endsOnPromise } = await import("../src/agent/promises.js");
   const { compareReceipt, noteToolForReceipt, postReceipt } = await import("../src/agent/receipt.js");
   const { hasReminder } = await import("../src/agent/reminderproof.js");
   const { routineTools } = await import("../src/agent/tools-routines.js");
   const { routines } = await import("../src/routines.js");
   const text = "Je te rappellerai demain à 9 h.";
-  assert.ok(endsOnPromise(text));
-  assert.ok(endsOnPromise("I'll remind you tomorrow at 9 am."));
+  assert.ok(!endsOnPromise(text));
+  assert.ok(!endsOnPromise("I'll remind you tomorrow at 9 am."));
   assert.ok(!endsOnPromise("Exemple cité « Je te rappellerai demain à 9 h. »"));
-  assert.deepEqual(compareReceipt(text, [{ name: "routine_list", ok: true }, { name: "reminder_call_owner", ok: true }]).saidNotDone, ["scheduled"]);
+  assert.deepEqual(compareReceipt(text, [{ name: "routine_list", ok: true }, { name: "reminder_call_owner", ok: true }]).saidNotDone, []);
+  assert.deepEqual(compareReceipt("J'ai programmé la routine.", [{ name: "reminder_call_owner", ok: true }]).saidNotDone, ["scheduled"], "a call placed now is not a timer");
   const turn = { ...fakeTurn(botA, A, []), lastText: text, toolsRun: 1 };
-  assert.match(promiseNudge(turn, text)!, /reminder/);
+  assert.equal(promiseNudge(turn, text), null);
   const time = new Date();
   time.setUTCDate(time.getUTCDate() + 1);
   time.setUTCHours(9, 0, 0, 0);
@@ -232,9 +235,9 @@ test("promising a reminder needs its active record, own bot, date, time and time
   assert.equal(postReceipt(turn), "");
   routines.update(id, { enabled: false });
   assert.equal(hasReminder(turn, text), false);
-  assert.match(postReceipt(turn), /dit mais pas fait/);
+  assert.equal(postReceipt(turn), "");
   routines.remove(id);
-  assert.ok(promiseNudge(turn, text));
+  assert.equal(promiseNudge(turn, text), null);
 });
 
 test("outward sends: two bots sending the same message at the same moment — only one leaves", async () => {

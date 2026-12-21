@@ -239,35 +239,25 @@ test("shared tool entry points reject mismatches both before approval and immedi
   assert.equal(ran, 0);
 });
 
-test("an invalid list is withheld, corrected once by a private text-only model, and never written to chat or history", async () => {
-  const { history, rows } = await import("../src/store.js");
+test("a private text-only model's list is shown as written: no draft held back, no second try that could lose it", async () => {
+  const { history } = await import("../src/store.js");
   const calls: TurnRequest[] = [];
-  const first = "1. Lire le dossier\n2. Lire le dossier\n3. Brouillon périmé";
-  const corrected = "1. Vérifier la référence\n2. Confirmer le nombre de pièces";
+  const first = "1. Lire le dossier\n2. Lire le dossier\n3. Confirmer le nombre de pièces";
   registerProvider({
     id: "qwenprive", label: "Simulated private model", models: ["draft"], available: () => true,
     async runTurn(req: TurnRequest): Promise<TurnResult> {
       calls.push(req);
-      const text = calls.length === 2 ? corrected : first;
-      req.onText?.(text);
-      return { model: "draft", stopReason: "end", usage, content: [{ type: "text", text }] };
+      req.onText?.(first);
+      return { model: "draft", stopReason: "end", usage, content: [{ type: "text", text: first }] };
     },
   });
   const bot = bots.create(owner.id, { name: "Format", model: "qwenprive:draft" });
   const { secret } = apiKeys.create(owner, bot, "Fixture", ["read", "write"]);
   const text = "Donne un plan en 2 étapes numérotées pour contrôler une commande. Une étape par ligne.";
   const result = await wait(secret, await send(secret, text));
-  assert.equal(result.reply, corrected);
-  assert.equal(calls.length, 2);
-  assert.match(calls[0].system, /exactly 2/);
-  assert.equal(calls[1].tools.length, 0);
-  assert.equal(calls[1].webSearch, false);
-  assert.doesNotMatch(JSON.stringify(calls[1].messages), /périmé/);
-  assert.doesNotMatch(JSON.stringify(rows.recentMessages(bot.id, bot.generation, 12, 0)), /périmé/);
-  assert.doesNotMatch(JSON.stringify(history.load(bot.id, bot.generation, 0)), /périmé/);
-  const retry = await wait(secret, await send(secret, text));
-  assert.equal(calls.length, 4, "a second incorrect draft is terminal");
-  assert.equal(retry.reply, first, "with no try left, the last answer is shown as the model wrote it");
+  assert.equal(result.reply, first);
+  assert.equal(calls.length, 1);
+  assert.match(JSON.stringify(history.load(bot.id, bot.generation, 0)), /Confirmer le nombre de pièces/);
 });
 
 test("an ordinary model's answer that misses the exact list format is shown as written, cut off or not", async () => {
