@@ -85,6 +85,18 @@ export interface MissionDetail extends MissionSummary {
   access: WorkAccess;
   /** When the mission was entrusted to its responsible bot, and the conversation where it works; null while not. */
   launch: { at: number; botId: string; target: ConversationTarget } | null;
+  /** Promesses prouvées: what must be true at the end, each with the proof that backs it (re-checked when read). */
+  promises: MissionPromise[];
+}
+
+/** One promise of a mission: kept only while its proof still exists and belongs to the mission. */
+export interface MissionPromise {
+  id: number;
+  text: string;
+  author: "user" | "bot";
+  kept: boolean;
+  proof: { kind: string; ref: string; label: string; at: number | null } | null;
+  createdAt: number;
 }
 
 /** A file of a version: a reference to existing storage (never a copy). `available`: still there when read. */

@@ -11,6 +11,7 @@ import type { MissionDetail, WorkEvent, WorkLink } from "../types";
 import { CreationCard } from "./CreationsView";
 import { Icon, type IconName } from "./Icon";
 import { MissionEdit } from "./MissionEdit";
+import { MissionPromises } from "./MissionPromises";
 import { BotName, MissionStateChip, ProgressBar, WorkPageHead, WorkSection } from "./WorkParts";
 import { Empty, ErrorNote, Loading, useTick } from "./ui";
 import { StatusChip } from "./Capability";
@@ -61,6 +62,7 @@ export function MissionPage({ id, embedded = false }: { id: string; embedded?: b
             <MissionEdit mission={mission} onSaved={(next) => { m.set(next); setEditing(false); }} onCancel={() => setEditing(false)} />
           </WorkSection>
         ) : <MissionSummaryBlock mission={mission} />}
+        <MissionPromises mission={mission} onChange={m.set} />
         <MissionDecisions mission={mission} />
         <MissionCreations mission={mission} />
         <MissionLinks mission={mission} />
