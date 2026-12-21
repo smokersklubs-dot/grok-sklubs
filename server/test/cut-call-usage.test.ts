@@ -8,7 +8,8 @@ import { after, test } from "node:test";
 // A model call that ends before its result (stopped by the person, cut midway) is on the usage page too: one line, with
 // the tokens sent and received so far, for whoever's key it ran on (server/src/llm/timeouts.ts, server/src/agent/cutcalls.ts).
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-cut-calls-"));
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
   EMAIL_VERIFICATION: "0", ALLOW_PRIVATE_FETCH: "1", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", DEFAULT_MODEL: "talker:talk-1" });
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) delete process.env[k];
 

@@ -8,7 +8,8 @@ import { after, test } from "node:test";
 // What bounds the spending on the service's keys (server/src/hosted.ts): the trial budget holds until a first payment,
 // and the calls still running count until they are written to the usage table.
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-plan-budget-"));
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
   OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", ALLOW_PRIVATE_FETCH: "1", DEFAULT_MODEL: "opscript:op-1",
   // A paid plan is only offered at sign-up when it can be paid (hosted.ts): fictitious sandbox keys, nothing is ever called.
   PADDLE_SUBSCRIPTIONS: "1", PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret",

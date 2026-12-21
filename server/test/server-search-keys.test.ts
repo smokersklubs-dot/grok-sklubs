@@ -23,7 +23,8 @@ const fake = http.createServer((req, res) => {
 });
 await new Promise<void>((r) => fake.listen(0, "127.0.0.1", () => r()));
 const BASE = `http://127.0.0.1:${(fake.address() as { port: number }).port}`;
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", ALLOW_PRIVATE_FETCH: "1",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", ALLOW_PRIVATE_FETCH: "1",
   HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", X_BEARER_TOKEN: "server-x-token-0123456789", X_API_BASE_URL: BASE, BRAVE_API_KEY: "server-brave", BRAVE_API_URL: BASE, SEARXNG_URL: BASE });
 for (const k of ["OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) delete process.env[k];
 

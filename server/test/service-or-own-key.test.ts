@@ -7,7 +7,8 @@ import { after, test } from "node:test";
 // Hosted mode: a search or an embeddings call says whose key it ran on, like any model call — the customer's own key
 // never eats the plan's budget, and a provider lent by the operator does (nativesearch.ts, agent/semantic.ts).
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-whose-key-"));
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
   HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test" });
 for (const k of ["OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "BRAVE_API_KEY"]) delete process.env[k];
 

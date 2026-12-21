@@ -8,7 +8,8 @@ import { after, test } from "node:test";
 // an honest line while the publisher's details are missing, the list of what is missing for the operator, and a privacy
 // policy that says what THIS service does with the data, from its real settings.
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-legal-pages-"));
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
   HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test" });
 const PADDLE = { PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret", PADDLE_CLIENT_TOKEN: "test_fixture",
   PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002", PADDLE_SUBSCRIPTIONS: "1" };

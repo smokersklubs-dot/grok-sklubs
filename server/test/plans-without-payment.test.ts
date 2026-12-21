@@ -9,7 +9,8 @@ import { after, test } from "node:test";
 // nobody is suspended for a bill they have no way to pay. Also: the trial's real AI budget, the free models and the image /
 // video services are announced only as this server really has them.
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-no-payment-"));
-Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
+process.env.DATA_DIR = dir;
+Object.assign(process.env, { SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
   EMAIL_VERIFICATION: "0", SIGNUP_PER_IP: "100", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test" });
 const PADDLE = { PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret", PADDLE_CLIENT_TOKEN: "test_fixture",
   PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002", PADDLE_SUBSCRIPTIONS: "1" };
