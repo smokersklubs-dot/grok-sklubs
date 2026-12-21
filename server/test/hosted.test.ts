@@ -495,7 +495,7 @@ test("public pages: prices from the plans, legal templates marked as drafts, str
   assert.match(await (await site.request("/pricing")).text(), /All included/);
   const cgu = await (await site.request("/cgu")).text();
   assert.match(cgu, /Brouillon — à faire valider par un professionnel/);
-  assert.match(cgu, /\[À COMPLÉTER\]/);
+  assert.doesNotMatch(cgu, /COMPLÉTER/); // a missing detail is left out and listed for the operator (legal-pages-truth.test.ts)
   assert.match(cgu, /quatorze \(14\) jours/);
   assert.match(cgu, /article 50/);
   assert.match(cgu, /\/confidentialite/);

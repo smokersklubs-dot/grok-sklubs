@@ -1190,7 +1190,7 @@ export interface HostedPlan {
 }
 /** The operator's estimates for paid services without a price per call (USD). They are estimates, not provider prices. */
 export interface HostedEstimates { imageUsd: number; videoUsd: number; sttUsdPerMinute: number; ttsUsdPer1kChars: number }
-/** Details printed in the legal templates; empty fields show as [À COMPLÉTER]. */
+/** Details printed in the legal pages; an empty one is left out and listed for the operator (clientshared/legalDetails.ts). */
 export interface HostedLegal { company: string; legalForm: string; capital: string; address: string; siret: string; vat: string; director: string; email: string; phone: string; host: string; mediator: string }
 export interface HostedSettings {
   usdToEur: number; trialDays: number; graceDays: number; trialBudgetEur: number; contactUrl: string; signupDefaultPlan: string;
