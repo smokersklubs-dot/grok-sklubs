@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -44,7 +44,10 @@ await new Promise<void>((r) => app.listen(0, "127.0.0.1", () => r()));
 const origin = `http://127.0.0.1:${(app.address() as { port: number }).port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
-const { api } = await import("../src/routes.js");
+const { api, site } = await import("../src/routes.js");
+const { setEngineHost, engineTurnOf } = await import("../src/agent/engine.js");
+const { config } = await import("../src/config.js");
+const { serve } = await import("@hono/node-server");
 const loop = await import("../src/agent/loop.js");
 const { dueRoutine, tickRoutines } = await import("../src/scheduler.js");
 const { routines, runs } = await import("../src/routines.js");
@@ -56,7 +59,9 @@ const { onceOnly, sendKey, sentBefore } = await import("../src/agent/sendguard.j
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Row } from "../src/shared.js";
 
-after(() => { app.closeAllConnections(); app.close(); rmSync(dir, { recursive: true, force: true }); });
+const web = serve({ fetch: site.fetch, port: 0 }) as unknown as Server; // where a subscription tool reaches agent/mcp.ts
+await new Promise((r) => setTimeout(r, 50));
+after(() => { for (const s of [app, web]) { s.closeAllConnections(); s.close(); } setEngineHost(null); rmSync(dir, { recursive: true, force: true }); });
 
 const TO = "+33600000001";
 const DAY = 86_400_000;
@@ -285,4 +290,68 @@ test("a yes given on a card that did not say it, or that spoke of an earlier cop
   ran.n = 0;
   assert.match(String((await loop.runReserved(alone, c, undefined, "", hash, () => {})).content), /already went to/);
   assert.equal(ran.n, 0);
+});
+
+// ── A bot on a subscription (Claude Code here): its tool calls come through agent/mcp.ts ──
+/** What the subscription tool does during its turn: `send` calls the app's tool as the real one would. */
+let tool: (send: (text: string) => Promise<string>) => Promise<void> = async () => {};
+const answers: string[] = [];
+async function engineBot(name: string, autonomy: string) {
+  let token = "";
+  setEngineHost({
+    ensure: async () => {}, ready: async () => {}, awake: () => false, kill: async () => {},
+    writeFile: async (_id, file, content) => { if (file.endsWith("mcp.json")) token = /Bearer ([0-9a-f]+)/.exec(content)![1]; },
+    async exec(b, _args, _env, _cwd, _input, _signal, onLine) {
+      const sending = [...engineTurnOf(b.id)!.remote.keys()].find((n) => n.endsWith("sms_send"))!;
+      await tool(async (text) => {
+        const res = await fetch(`http://127.0.0.1:${(web.address() as { port: number }).port}/mcp/${b.id}`, {
+          method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: sending, arguments: { to: TO, text } } }),
+        });
+        const said = await res.text();
+        answers.push(said);
+        return said;
+      });
+      onLine(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "Fait." }] } }));
+      onLine(JSON.stringify({ type: "result", result: "Fait.", usage: {} }));
+      return { code: 0, stderr: "" };
+    },
+  });
+  const id = (await call("POST", "/bots", { name })).json.bot.id as string;
+  assert.equal((await call("PATCH", `/bots/${id}`, { model: "claude-code:sonnet", fallbackModels: [], autonomy })).status, 200);
+  return id;
+}
+test("a subscription bot's routine always asks before such a send: the owner's yes lets the reminder leave each week, in time or once the call stopped waiting", async () => {
+  const text = "La piscine ferme à 18 h.";
+  const id = await engineBot("Rappel abonné", "trusted");
+  const r = routines.create(id, { name: "Rappel", prompt: "Chaque lundi, envoie le rappel.", schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" }).id;
+  const cardsOf = async () => ((await call("GET", `/bots/${id}/rows?limit=500`)).json.rows as Row[]).flatMap((x) => (x.body.kind === "card" && x.body.card.type === "approval" ? [x.body.card] : []));
+  const waits = config.approvalExpireMs;
+  tool = async (send) => { await send(text); };
+  /** One due time: the call asks; the owner says yes at once, or after it stopped waiting. `meanwhile` runs before the yes. */
+  async function week(late: boolean, meanwhile = () => {}) {
+    (config as { approvalExpireMs: number }).approvalExpireMs = late ? 150 : waits;
+    const n = (await cardsOf()).length;
+    try {
+      assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+      await until(async () => (await cardsOf()).length > n && (!late || !loop.isBusy(id)), "the card");
+    } finally { (config as { approvalExpireMs: number }).approvalExpireMs = waits; }
+    const card = (await cardsOf()).at(-1)!;
+    assert.equal(card.status, "pending");
+    assert.deepEqual(left, []);
+    meanwhile();
+    assert.equal((await call("POST", `/approvals/${card.approvalId}`, { decision: "allow" })).status, 200);
+    await until(() => !loop.isBusy(id), "the end of the turn");
+    return left.splice(0);
+  }
+  assert.deepEqual(await week(false), [`${TO}:${text}`], answers.at(-1));
+  for (const late of [false, true]) {
+    weekLater(r);
+    assert.deepEqual(await week(late), [`${TO}:${text}`], `${late ? "late" : "in time"}: ${answers.at(-1)}`);
+  }
+  // Another copy left while the card waited: that yes was not about it.
+  weekLater(r);
+  const other = () => { q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) SELECT user_id, bot_id, fp, tool, recipient, at + 1000 FROM sent_guard ORDER BY at DESC LIMIT 1"); };
+  assert.deepEqual(await week(true, other), []);
+  assert.match(answers.at(-1)!, /already went to/);
 });
