@@ -5,7 +5,7 @@ import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
-import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
+import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js"; import { readsImages } from "./llm/imagetext.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
@@ -512,9 +512,10 @@ setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
   wrap(userId, p) {
     if (!hostedMode()) return p;
-    const tagged: LlmProvider = {
+    // `readsImages`: without it a text-only model passed for one that reads pictures, and was asked to read them for itself.
+    const tagged: LlmProvider & { readsImages(model: string): boolean } = {
       get id() { return p.id; }, get label() { return p.label; }, get models() { return p.models; },
-      available: () => p.available(),
+      available: () => p.available(), readsImages: (model) => readsImages(p, model),
       async runTurn(req): Promise<TurnResult> {
         if (suspended(userId)) throw new HostedStopError("suspended", userId);
         if (operatorPaid(userId, p.id)) { const why = operatorBlock(userId); if (why) throw new HostedStopError(why, userId); }
