@@ -1,0 +1,260 @@
+/* Direction « B · Atelier clair » (lot 1), validated by the owner: a plain warm page, a quiet pearl sidebar, white
+   cards with a hairline and a soft shadow, the conversation as one 720 px reading column, the composer as a white
+   pill. Loaded last by main.tsx (after premium.css, before rtl.css); selectors start with :root so a component
+   stylesheet loaded later (lazy chunks) does not undo them, as in signature.css. Colours only from tokens.css (both
+   themes follow the tokens); sizes below 44 px apply to a fine pointer only (touch targets stay 44 px). */
+
+:root {
+  /* The direction's card: white, a 1 px hairline, a soft warm shadow. In dark, the same shapes on charbon. */
+  --at-line: color-mix(in srgb, var(--text) 8%, transparent);
+  --at-line-soft: color-mix(in srgb, var(--text) 6%, transparent);
+  --at-shadow-rest: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+  --at-shadow-float: 0 2px 6px color-mix(in srgb, var(--text) 5%, transparent), 0 12px 32px color-mix(in srgb, var(--text) 7%, transparent);
+  --at-shadow-card: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 8px 24px color-mix(in srgb, var(--text) 5%, transparent);
+  --at-soft: color-mix(in srgb, var(--text) 5%, transparent);
+  --at-bubble: color-mix(in srgb, var(--surface-3) 55%, var(--surface-2));
+  /* The X-Field pages' own variables (styles/xfield.css), brought to the direction: no lavender rim, no glass. */
+  --xf-card-rim: var(--at-line);
+  --xf-card-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest);
+  --xf-card-shadow-hover: 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent), var(--at-shadow-card);
+  --xf-glass: var(--surface);
+  --xf-r-card: 18px;
+  --xf-r-row: 12px;
+  --xfield-art: none;
+}
+:root[data-theme="dark"] {
+  --at-line: var(--border);
+  --at-line-soft: color-mix(in srgb, var(--border) 80%, transparent);
+  --at-shadow-rest: 0 1px 2px color-mix(in srgb, var(--canvas) 50%, transparent);
+  --at-shadow-float: 0 2px 6px color-mix(in srgb, var(--canvas) 40%, transparent), 0 12px 32px color-mix(in srgb, var(--canvas) 55%, transparent);
+  --at-shadow-card: 0 1px 2px color-mix(in srgb, var(--canvas) 40%, transparent), 0 8px 24px color-mix(in srgb, var(--canvas) 45%, transparent);
+  --at-soft: color-mix(in srgb, var(--text) 6%, transparent);
+  --at-bubble: var(--surface-2);
+  --xf-card-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest);
+  --xf-card-shadow-hover: 0 0 0 1px var(--border-strong), var(--at-shadow-card);
+  --xfield-art: none;
+}
+
+/* ---------- The page ---------- */
+/* A plain warm ground with the mockup's faint blue light at the top. */
+:root .shell { background: radial-gradient(900px 520px at 70% -10%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 70%), var(--bg); }
+/* The main column sits on the page (no framed card around it). */
+@media (min-width: 721px) {
+  :root .shell .main { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+}
+
+/* ---------- Sidebar ---------- */
+@media (min-width: 721px) {
+  :root .shell > .sidebar { background: var(--surface-2); border-inline-end: 1px solid var(--at-line-soft); padding-block: 14px; padding-inline: 12px; }
+  :root .shell > .sidebar:not(.is-collapsed) { width: 284px; }
+  :root .shell > .sidebar.is-collapsed { padding-inline: 8px; }
+  :root[data-theme="dark"] .shell > .sidebar { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); }
+}
+:root .sidebar-brand { font-family: var(--font); font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
+:root .nav-row { border-radius: 9px; font-size: 14px; font-weight: 450; color: var(--text-2); gap: 11px; }
+:root .nav-row.is-active { background: var(--ink); color: var(--ink-fg); font-weight: 550; }
+:root .nav-row.is-active .nav-row-icon { color: var(--ink-accent); }
+@media (min-width: 721px) and (pointer: fine) {
+  :root .sidebar:not(.is-collapsed) .nav-row { height: 36px; }
+}
+:root[data-theme="dark"] .nav-row.is-active { background: var(--surface-3); color: var(--text); }
+:root[data-theme="dark"] .nav-row.is-active .nav-row-icon { color: var(--brand); }
+:root .sidebar-heading { padding: 18px 10px 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .fin-dest-secondary { border-block-start-color: var(--at-line-soft); }
+/* The master bot's card and the selected teammate: a white card with a hairline, no halo. */
+:root .primary-tile.is-active, :root .bot-row.is-active { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .primary-tile.is-active::before { content: none; }
+:root .sidebar-foot { border-block-start: 1px solid var(--at-line-soft); padding-block-start: 10px; }
+/* Unread counts in the mockup's soft blue. */
+:root .nav-row .count-badge:not(.is-attention) { background: var(--brand-soft); color: var(--brand); }
+:root .nav-row.is-active .count-badge { box-shadow: none; }
+
+/* ---------- Headers: no X-Field picture ---------- */
+:root .main > .tasks-head, :root .main > .chat-head, :root .wb-modal > .modal-head, :root .ic-modal > .modal-head,
+:root .xfield-video-modal > .modal-head, :root .artifact-dock > .dock-head, :root .app-settings-main,
+:root .unified-studio .us-head, :root .final-home-header, :root .final-home-scroll { background-image: none; }
+:root .main.wf-studio > .wf-xfield { background-image: none; }
+:root .premium-xfield.is-page { display: none; }
+/* The glass plates were there to stay readable over the picture: plain controls now. */
+@media (min-width: 721px) {
+  :root .main > .chat-head .chat-head-right { gap: 2px; padding: 3px; border-radius: 12px; background: var(--at-soft); box-shadow: 0 0 0 1px var(--at-line-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+:root .xf-head-actions > .icon-btn { background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 12px; }
+:root[data-theme="dark"] .xf-head-text > p { text-shadow: none; }
+
+/* ---------- Page titles, cards, tiles ---------- */
+:root .xf-head h1 { font-family: var(--font); font-size: 36px; line-height: 42px; font-weight: 650; letter-spacing: -0.03em; }
+:root .xf-lead { font-size: 16px; line-height: 24px; color: var(--text-2); }
+:root .xf-badge { height: 26px; padding: 0 10px; font-size: 13px; font-weight: 550; background: var(--surface-2); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--at-line); }
+:root .xf-date { padding-inline: 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 14px; font-weight: 500; color: var(--text-2); }
+:root .xf-head-actions .btn:not(.btn-primary):not(.btn-accent) { background: var(--surface); box-shadow: none; border-color: var(--at-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .xf-head-actions .btn { border-radius: 12px; font-size: 14px; font-weight: 550; }
+@media (max-width: 720px) {
+  :root .xf-head h1 { font-size: 28px; line-height: 34px; }
+  :root .xf-lead { font-size: 15px; line-height: 22px; }
+}
+
+/* Cards: radius 18, hairline, soft shadow; the glows become a quiet tinted rim. */
+:root .xf-card { border-radius: var(--xf-r-card); box-shadow: var(--xf-card-shadow); }
+:root .xf-card.is-glow-violet, :root .xf-card.is-glow-rose, :root .xf-card.is-glow-sun { box-shadow: var(--xf-card-shadow); }
+:root .xf-section { padding: 20px 20px 18px; gap: 12px; }
+:root .xf-section-head h2 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; gap: 10px; }
+:root .xf-section-icon { color: var(--text-3); }
+:root .xf-section-icon svg { width: 18px; height: 18px; }
+:root .xf-count, :root .xf-section.is-quiet .xf-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--r-pill); font-size: 12.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+:root .xf-section.is-danger .xf-count, :root .xf-section.is-glow-rose .xf-count { background: var(--danger-soft); color: var(--danger); }
+:root .xf-section.is-glow-violet .xf-count { background: var(--brand-soft); color: var(--brand); }
+:root .xf-more { color: var(--brand); font-size: 14px; font-weight: 500; }
+:root .xf-more:hover { color: var(--accent-hover); }
+:root[data-theme="dark"] .xf-more:hover { color: var(--text); }
+/* Rows inside a card: a hairline list, a soft surface for the row that asks something. */
+:root .xf-row { min-height: 52px; border-radius: var(--xf-r-row); background: var(--surface); box-shadow: 0 0 0 1px var(--at-line-soft); }
+:root button.xf-row:hover, :root a.xf-row:hover { transform: none; background: var(--surface-2); box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-row-icon { inline-size: 36px; block-size: 36px; border-radius: 10px; }
+:root .xf-row-title { font-size: 14.5px; font-weight: 600; }
+:root .xf-row-meta { font-size: 13px; color: var(--text-3); }
+
+/* Tiles of numbers (B-Home): label above, a big number, a word in its state colour; no pastel disc. */
+:root .xf-stats { gap: 14px; }
+:root .xf-stat { min-height: 104px; padding: 18px 18px 16px; gap: 12px; }
+:root .xf-stat .xf-tile { display: none; }
+:root .xf-stat-label { font-size: 13.5px; line-height: 19px; font-weight: 450; color: var(--text-2); }
+:root .xf-stat-n { font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -0.02em; }
+:root .xf-stat-total { font-size: 30px; font-weight: 650; color: var(--text-3); letter-spacing: -0.02em; }
+:root .xf-stat.is-link:hover { transform: none; }
+:root .xf-spark { opacity: 0.7; }
+
+/* Pills: radius 999, the state colours. */
+:root .xf-pill { min-height: 24px; padding: 2px 10px; font-size: 12.5px; font-weight: 550; }
+:root .xf-pill.is-mint { background: var(--ok-soft); color: var(--ok); }
+:root .xf-pill.is-sun { background: var(--warn-soft); color: var(--warn); }
+:root .xf-pill.is-rose, :root .xf-pill.is-danger { background: var(--danger-soft); color: var(--danger); }
+:root .xf-pill.is-violet, :root .xf-pill.is-sky { background: var(--brand-soft); color: var(--brand); }
+:root .xf-pill.is-neutral { background: var(--surface-2); color: var(--text-2); box-shadow: none; }
+:root .xf-tile { box-shadow: none; }
+:root .xf-3d { filter: none; }
+
+/* ---------- Kit: buttons, fields, pills, tabs ---------- */
+:root .btn { border-radius: 12px; border-color: var(--at-line); background: var(--surface); font-weight: 550; }
+:root .btn:hover:not(:disabled) { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 14%, transparent); }
+:root .btn-primary, :root .btn-accent { background: var(--ink); color: var(--ink-fg); border-color: transparent; }
+:root .btn-primary:hover:not(:disabled), :root .btn-accent:hover:not(:disabled), :root .btn-accent:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; box-shadow: none; }
+:root .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+:root .btn-ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
+:root .btn-danger, :root .btn.is-armed { border-color: transparent; }
+:root .btn-ghost-danger { border-color: transparent; background: transparent; }
+:root .btn-small { border-radius: 9px; }
+@media (min-width: 721px) and (pointer: fine) {
+  :root .btn:not(.btn-small) { height: 40px; padding: 0 16px; font-size: 14px; }
+}
+:root .input { border-radius: 12px; border-color: var(--at-line); background: var(--surface); }
+:root .input:hover:not(:disabled) { border-color: var(--border-strong); }
+:root .input:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+:root .input-small { border-radius: 9px; }
+:root .chip, :root .pill { border-radius: var(--r-pill); }
+/* Segmented tabs (kit): a track in --surface-3, the active segment white and lifted. */
+:root .tabs, :root .segmented, :root .seg-tabs { gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-3); box-shadow: none; }
+:root .tab, :root .segmented button { height: 30px; border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--text-2); box-shadow: none; }
+:root .tab.is-active, :root .segmented button.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root[data-theme="dark"] .tab.is-active, :root[data-theme="dark"] .segmented button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+/* Modals: the window radius and shadow. */
+:root .modal { border-radius: 22px; }
+
+/* ---------- Accueil (B-Home) ---------- */
+:root .xf-home-tabs .final-home-tabs { padding: 3px; gap: 2px; border-radius: 12px; background: var(--surface-3); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .xf-home-tabs .final-home-tabs button { padding-inline: 12px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: var(--text-2); }
+:root .xf-home-tabs .final-home-tabs button.is-active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 8%, transparent); }
+:root .xf-home-tabs .final-home-tabs button.is-active .icon { color: var(--brand); }
+:root[data-theme="dark"] .xf-home-tabs .final-home-tabs button.is-active { background: var(--surface-2); box-shadow: 0 0 0 1px var(--border-strong); }
+@media (min-width: 721px) and (pointer: fine) { :root .xf-date, :root .xf-head-actions .btn { min-height: 40px; } }
+@media (min-width: 721px) and (pointer: fine) { :root .xf-home-tabs .final-home-tabs button { min-height: 34px; } }
+/* The Accueil column: the mockup's 1080 px content width, centred. */
+@media (min-width: 721px) {
+  :root .xf-page.home-view > :not(.premium-xfield) { max-width: 1104px; margin-inline: auto; }
+  :root .xf-page .dest-body { padding-inline-end: var(--gutter); }
+  :root .xf-page .xf-head { padding-block: 28px 12px; }
+}
+:root .xf-grid-2 { gap: 18px; }
+:root .xf-col { gap: 18px; }
+:root .home-view .xf-rows { gap: 8px; }
+/* The decision that waits: a soft surface row (B-Home « À décider »). */
+:root .home-view [data-xf-section="decisions"] .xf-row { background: var(--surface-2); box-shadow: none; }
+:root .home-view [data-xf-section="decisions"] .xf-row-icon { background: var(--surface); }
+:root .home-row { border-radius: 12px; }
+/* Quick actions: the kit's secondary button, the first one the soft blue of an accent. */
+:root .xf-quick-grid { gap: 10px; }
+:root .xf-quick-btn { min-height: 52px; padding: 10px 14px; border-radius: 12px; font-size: 14.5px; font-weight: 550; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line); }
+:root .xf-quick-btn.is-primary { background: var(--brand-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent); }
+:root .xf-quick-btn.is-primary > .icon:first-child { color: var(--brand); }
+:root .xf-quick-btn:hover:not(:disabled) { transform: none; background: var(--surface-2); }
+:root .xf-quick-btn.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 16%, var(--surface)); }
+:root .xf-quick-go { color: var(--text-3); }
+:root .xf-activity li + li { border-block-start-color: var(--at-line-soft); }
+:root .xf-activity-title { font-size: 14.5px; }
+:root .xf-activity-when { color: var(--text-3); font-size: 13px; }
+
+/* ---------- Conversation (B-Chat, C-Rich) ---------- */
+:root .main.chat .chat-head { height: 60px; border-bottom-color: var(--at-line-soft); background: transparent; }
+:root .chat-head .bot-pill { font-size: 15px; font-weight: 600; }
+:root .work-context { border-bottom-color: var(--at-line-soft); }
+/* One reading column of 720 px. */
+:root .transcript-inner { max-width: 768px; padding: 28px 24px 24px; gap: 6px; }
+:root .group { margin-top: 18px; }
+:root .msg { max-width: 100%; }
+/* My messages: a soft bubble, square bottom corner on my side. */
+:root .is-mine .msg { max-width: min(76%, 560px); }
+:root .is-mine .bubble, :root .is-mine .is-first .bubble, :root .is-mine .is-mid .bubble, :root .is-mine .is-last .bubble { padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--at-bubble); color: var(--text); font-size: 15px; line-height: 1.55; }
+:root[dir="rtl"] .is-mine .bubble { border-radius: 20px 20px 20px 6px; }
+/* The bot's reply: text on the page, no bubble, no side rule. */
+:root .is-theirs .bubble, :root .is-theirs .is-first .bubble, :root .is-theirs .is-mid .bubble, :root .is-theirs .is-last .bubble { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 16px; line-height: 1.65; color: var(--text); }
+:root .is-theirs .msg { max-width: 100%; }
+/* « A travaillé 1 min · 3 étapes »: a pill. */
+:root .steps { margin-top: 18px; }
+:root .steps-toggle { height: 30px; padding-block: 0; padding-inline: 10px 12px; border-radius: var(--r-pill); border: 1px solid var(--at-line); background: var(--at-soft); color: var(--text-3); font-size: 13px; font-weight: 450; }
+:root .steps-toggle:hover { background: var(--hover); color: var(--text); }
+@media (any-pointer: coarse) { :root .steps-toggle { min-height: 44px; height: auto; } }
+/* Result cards in a reply (page preview, cards): radius 16, hairline, floating shadow. */
+:root .page-preview, :root .msg .card { border-radius: 16px; border: 1px solid var(--at-line); background: var(--surface); box-shadow: var(--at-shadow-card); overflow: hidden; }
+:root .page-preview-head { border-bottom: 1px solid var(--at-line-soft); }
+:root .page-preview-title { font-weight: 600; }
+:root .page-preview-actions { border-top-color: var(--at-line-soft); }
+/* The actions under a message: quiet icons. */
+:root .msg-actions > .msg-action { color: var(--text-3); border-radius: 8px; }
+:root .msg-actions > .msg-action:hover { color: var(--text); background: var(--hover); }
+:root .msg-time { color: var(--text-3); }
+/* Notices and progress lines: quiet. */
+:root .event.is-progress .event-line { color: var(--text-2); font-size: 14px; }
+:root .notice span { border-radius: var(--r-pill); }
+
+/* The composer: a white pill, a hairline, a floating shadow; the send button a round ink disc. */
+:root .composer-wrap { max-width: 816px; padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right)); padding-block-end: max(22px, env(safe-area-inset-bottom)); }
+:root .composer { padding: 8px 8px 8px 10px; border: 1px solid color-mix(in srgb, var(--text) 9%, transparent); border-radius: 26px; background: var(--surface); box-shadow: var(--at-shadow-float); }
+:root .composer:focus-within { border-color: color-mix(in srgb, var(--focus) 45%, var(--at-line)); box-shadow: var(--at-shadow-float), 0 0 0 3px color-mix(in srgb, var(--focus) 14%, transparent); }
+:root .composer-input { font-size: 16px; line-height: 1.5; }
+:root .composer-action { background: var(--ink); color: var(--ink-fg); }
+:root .composer-action:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 86%, var(--surface)); }
+:root .composer-action.is-end { background: var(--danger); color: var(--on-strong); }
+:root .composer .icon-btn { color: var(--text-2); }
+:root .composer .composer-plus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+/* Model / reasoning: pills. */
+:root .main .composer-meta .chip-button, :root .composer-meta .chip-button { padding-inline: 12px; border: 0; border-radius: var(--r-pill); background: var(--at-soft); color: var(--text-2); font-size: 13px; font-weight: 500; }
+:root .main .composer-meta .composer-model.is-chosen, :root .main .composer-meta .composer-reason.is-chosen { background: var(--brand-soft); color: var(--brand); }
+@media (pointer: fine) { :root .composer-meta .chip-button { min-height: 32px; } }
+:root .main .composer-meta .composer-memory-chip, :root .composer-meta .composer-memory-chip { background: transparent; color: var(--text-3); }
+
+/* ---------- Phone (B-Phone, B-HomePhone) ---------- */
+@media (max-width: 720px) {
+  :root .shell .main { background: transparent; }
+  :root .main.chat .chat-head { height: 56px; border-bottom-color: transparent; }
+  :root .transcript-inner { padding: 12px 18px 18px; }
+  :root .is-mine .msg { max-width: 86%; }
+  :root .composer-wrap { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); padding-block-end: max(14px, env(safe-area-inset-bottom)); }
+  :root .composer { border-radius: 22px; }
+  :root .xf-stat { min-height: 0; padding: 16px; }
+  :root .xf-stat-n, :root .xf-stat-total { font-size: 26px; line-height: 32px; }
+  :root .xf-section { padding: 16px; }
+}
+
+@media (forced-colors: active) {
+  :root .composer, :root .xf-card, :root .page-preview { border: 1px solid CanvasText; box-shadow: none; }
+}
