@@ -3550,6 +3550,7 @@ export const fr: Dict = {
   "usage.saved": "Économisé grâce aux modèles gratuits / privés : {amount}.",
   "usage.savedHint": "Le coût équivalent est ce que le même travail aurait coûté au prix public de l’API du même modèle (ou du plus proche).",
   "usage.noEquivalent": "{tokens} jetons de modèles sans prix public connu n’y sont pas comptés.",
+  "usage.approxEquivalent": "Dont {tokens} jetons chiffrés au prix d’un modèle comparable vendu par un autre fournisseur : c’est une estimation.",
   "brain.freeRelay": "Si un modèle gratuit ne répond plus, le relais essaie les modèles NVIDIA activés, FreeLLMAPI, OpenRouter gratuit, puis Cloudflare Workers Free si le compte est connecté.",
   "providers.nvidiaFree": "Inclure les modèles NVIDIA Build dans le relais gratuit pour mes essais.",
   "providers.cloudflareFree": "Inclure GLM 4.7 Flash dans le relais gratuit. Mon compte Cloudflare est sur l’offre Workers Free.",

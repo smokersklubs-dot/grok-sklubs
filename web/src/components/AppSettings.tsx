@@ -606,6 +606,7 @@ function UsageSection() {
           <p className="muted small" role="status">
             {t("usage.saved", { amount: money(usage.totals.savedUsd ?? 0) })} {t("usage.savedHint")}
             {(usage.totals.noEquivalentTokens ?? 0) > 0 && <> {t("usage.noEquivalent", { tokens: compactNumber(usage.totals.noEquivalentTokens) })}</>}
+            {(usage.totals.approxEquivalentTokens ?? 0) > 0 && <> {t("usage.approxEquivalent", { tokens: compactNumber(usage.totals.approxEquivalentTokens ?? 0) })}</>}
           </p>
           {(usage.totals.unknownTokens ?? 0) > 0 && (
             <div className="callout is-warn" role="status">

@@ -2317,6 +2317,7 @@ export const zh: PartialDict = {
   "usage.saved": "免费 / 私有模型为你节省：{amount}。",
   "usage.savedHint": "等值成本是同样的工作按同一模型（或最接近的模型）公开 API 价格计算的费用。",
   "usage.noEquivalent": "{tokens} 个来自无公开价格模型的 token 未计入。",
+  "usage.approxEquivalent": "其中 {tokens} 个令牌按其他供应商同类模型的价格计算：这是估算。",
   "brain.freeRelay": "免费模型不再响应时，会依次尝试已启用的 NVIDIA 模型、FreeLLMAPI、OpenRouter 免费模型以及已连接的 Cloudflare Workers Free。",
   "providers.nvidiaFree": "在我的测试中将 NVIDIA Build 模型纳入免费模型切换。",
   "providers.cloudflareFree": "将 GLM 4.7 Flash 加入免费模型切换。我的 Cloudflare 账户使用 Workers Free 套餐。",

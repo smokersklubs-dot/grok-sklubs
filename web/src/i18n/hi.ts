@@ -3498,6 +3498,7 @@ export const hi: PartialDict = {
   "usage.saved": "मुफ़्त / निजी मॉडल की वजह से बचत: {amount}।",
   "usage.savedHint": "समतुल्य लागत वह है जो यही काम उसी मॉडल (या सबसे नज़दीकी मॉडल) की सार्वजनिक API कीमत पर लगता।",
   "usage.noEquivalent": "जिन मॉडल की कोई सार्वजनिक कीमत ज्ञात नहीं, उनके {tokens} टोकन इसमें नहीं गिने गए।",
+  "usage.approxEquivalent": "इनमें से {tokens} टोकन किसी दूसरे विक्रेता के मिलते-जुलते मॉडल की कीमत पर गिने गए: यह एक अनुमान है।",
   "brain.freeRelay": "जब कोई मुफ़्त मॉडल जवाब देना बंद कर दे, तो रिले चालू NVIDIA मॉडल, FreeLLMAPI, OpenRouter Free, फिर कनेक्ट होने पर Cloudflare Workers Free आज़माता है।",
   "providers.nvidiaFree": "मेरे टेस्ट के लिए मुफ़्त रिले में NVIDIA Build मॉडल शामिल करें।",
   "providers.cloudflareFree": "मुफ़्त रिले में GLM 4.7 Flash शामिल करें। मेरा Cloudflare अकाउंट Workers Free प्लान पर है।",
