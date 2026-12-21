@@ -658,7 +658,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         turn = await newTurn(bot, user, depth, controller.signal, true, trigger);
         turn.thread = thread;
         if (goalRound) turn.goalId = goalRound.id;
-        turn.origin = originOf(trigger);
+        turn.origin = originOf(trigger); turn.spendKey = spendKeyOf(bot, trigger, thread); // which routine run it is: its due time (sendguard.ts), « read and prepare only »
         if (trigger.kind === "user" && trigger.api) turn.engineCaller = "api/" + trigger.api.keyId;
         if (trigger.kind === "user" && trigger.member) turn.engineCaller = "member/" + trigger.member.id;
         if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;

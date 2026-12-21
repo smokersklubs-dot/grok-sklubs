@@ -106,6 +106,12 @@ export function sentBefore(userId: string, call: ToolUseBlock, remoteName: strin
   return at == null ? null : { at, to: String(call.input.to ?? call.input.channel ?? "").replace(/\s+/g, " ").trim() || k!.recipient };
 }
 
+/** When this exact send last went, whether or not it stands in the way (authorize.ts keeps it on the card). */
+export function lastCopy(userId: string, call: ToolUseBlock, remoteName: string | undefined): number | null {
+  const k = sendKey(call, remoteName);
+  return k && alreadySent(userId, k);
+}
+
 /** The owner said yes, for this very execution, on a card that named the copy sent at `when`. */
 function toldAndAllowed(bot: Sender, executionId: string, when: number): boolean {
   const e = executionId ? q.get<{ approval_id: string | null }>("SELECT approval_id FROM executions WHERE id = ? AND bot_id = ? AND user_id = ? AND status = 'running' AND grant_by = 'approval'", executionId, bot.id, bot.userId) : null;

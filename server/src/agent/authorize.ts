@@ -21,7 +21,7 @@ import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
-import { sentBefore } from "./sendguard.js";
+import { lastCopy, sentBefore } from "./sendguard.js";
 import { intlOf } from "../lang/index.js";
 import { userTimezone } from "../usagecaps.js";
 import type { RedactionOffer } from "../sharechecktypes.js";
@@ -114,7 +114,12 @@ export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decisio
 function resendGate(turn: Turn, call: ToolUseBlock, d: Decision): Decision {
   if (d.kind === "block" || (d.kind === "allow" && (d.grant?.by === "retry" || turn.origin !== "user" || workUnattended(turn.bot.id)))) return d;
   const sent = sentBefore(turn.bot.userId, call, turn.remote.get(call.name)?.remoteName, turn.spendKey);
-  if (!sent) return d;
+  if (!sent) {
+    // A new due time's own send: the card says nothing of the earlier copy, but keeps its date. Answered once the call has
+    // stopped waiting (approval-wait.ts), it runs in another turn, which has no due time: that yes covers this copy only.
+    const earlier = d.kind === "ask" ? lastCopy(turn.bot.userId, call, turn.remote.get(call.name)?.remoteName) : null;
+    return earlier != null && d.kind === "ask" ? { ...d, resend: { at: earlier } } : d;
+  }
   const loc = turn.user.locale;
   const irr = irreversibility(turn, call.name, call.input);
   const date = new Date(sent.at).toLocaleString(intlOf(loc), { timeZone: userTimezone(turn.user.id), dateStyle: "short", timeStyle: "short" });

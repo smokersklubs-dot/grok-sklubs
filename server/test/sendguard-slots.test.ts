@@ -52,6 +52,7 @@ const loop = await import("../src/agent/loop.js");
 const { dueRoutine, tickRoutines } = await import("../src/scheduler.js");
 const { routines, runs } = await import("../src/routines.js");
 const { trackRun } = await import("../src/routineplus.js");
+const { setRoutineOptions } = await import("../src/routineoptions.js");
 const { bots, settings, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { actionHash, executions, markUncertain } = await import("../src/agent/executions.js");
@@ -294,7 +295,7 @@ test("a yes given on a card that did not say it, or that spoke of an earlier cop
 
 // ── A bot on a subscription (Claude Code here): its tool calls come through agent/mcp.ts ──
 /** What the subscription tool does during its turn: `send` calls the app's tool as the real one would. */
-let tool: (send: (text: string) => Promise<string>) => Promise<void> = async () => {};
+let tool: (send: (text: string, quote?: string) => Promise<string>) => Promise<void> = async () => {};
 const answers: string[] = [];
 async function engineBot(name: string, autonomy: string) {
   let token = "";
@@ -303,10 +304,10 @@ async function engineBot(name: string, autonomy: string) {
     writeFile: async (_id, file, content) => { if (file.endsWith("mcp.json")) token = /Bearer ([0-9a-f]+)/.exec(content)![1]; },
     async exec(b, _args, _env, _cwd, _input, _signal, onLine) {
       const sending = [...engineTurnOf(b.id)!.remote.keys()].find((n) => n.endsWith("sms_send"))!;
-      await tool(async (text) => {
+      await tool(async (text, quote) => {
         const res = await fetch(`http://127.0.0.1:${(web.address() as { port: number }).port}/mcp/${b.id}`, {
           method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: sending, arguments: { to: TO, text } } }),
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: sending, arguments: { to: TO, text, ...(quote ? { user_quote: quote } : {}) } } }),
         });
         const said = await res.text();
         answers.push(said);
@@ -338,6 +339,7 @@ test("a subscription bot's routine always asks before such a send: the owner's y
     } finally { (config as { approvalExpireMs: number }).approvalExpireMs = waits; }
     const card = (await cardsOf()).at(-1)!;
     assert.equal(card.status, "pending");
+    assert.doesNotMatch(card.title, /Déjà envoyé|Already sent/, "this due time's own reminder is not a second copy");
     assert.deepEqual(left, []);
     meanwhile();
     assert.equal((await call("POST", `/approvals/${card.approvalId}`, { decision: "allow" })).status, 200);
@@ -354,4 +356,29 @@ test("a subscription bot's routine always asks before such a send: the owner's y
   const other = () => { q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) SELECT user_id, bot_id, fp, tool, recipient, at + 1000 FROM sent_guard ORDER BY at DESC LIMIT 1"); };
   assert.deepEqual(await week(true, other), []);
   assert.match(answers.at(-1)!, /already went to/);
+});
+
+test("a subscription bot whose send needs no card (the owner's own words name it, in the chat) sends it at the next due time too", async () => {
+  const text = "Le portail ferme à 20 h.";
+  const id = await engineBot("Portail abonné", "trusted");
+  const asked = `Chaque lundi, envoie au ${TO} : ${text}`;
+  const r = routines.create(id, { name: "Portail", prompt: asked, schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" }).id;
+  setRoutineOptions(r, { announce: "chat" });
+  tool = async () => {};
+  assert.equal((await call("POST", `/bots/${id}/messages`, { text: asked })).status, 200);
+  await until(() => !loop.isBusy(id), "the owner's message");
+  tool = async (send) => { await send(text, asked); };
+  for (const due of ["first", "next"]) {
+    if (due === "next") weekLater(r);
+    assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+    await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), `the ${due} run`);
+    assert.deepEqual(left.splice(0), [`${TO}:${text}`], `${due}: ${answers.at(-1)}`);
+  }
+  // Set to « read and prepare only », its runs send nothing, whatever the owner's words allowed.
+  assert.equal((await call("PUT", `/routines/${r}/delivery`, { readOnly: true })).status, 200);
+  weekLater(r);
+  assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+  await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), "the prepared run");
+  assert.deepEqual(left, []);
+  assert.match(answers.at(-1)!, /lire et préparer/);
 });
