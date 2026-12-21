@@ -537,6 +537,7 @@ function UsageSection() {
   const touched = useRef(false);
   const id = useId();
   const [retry, setRetry] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null); // the read's own error: a later read clears it, not a budget save's
 
   useEffect(() => {
     let dead = false;
@@ -544,10 +545,10 @@ function UsageSection() {
       (u) => {
         if (dead) return;
         setUsage(u);
-        setError(null);
+        setLoadError(null);
         if (!touched.current) setBudget(u.budgetUsd === null ? "" : String(u.budgetUsd));
       },
-      (e: unknown) => !dead && setError(errText(e)),
+      (e: unknown) => !dead && setLoadError(errText(e)),
     );
     return () => {
       dead = true;
@@ -579,9 +580,9 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
-      <ErrorNote>{error}</ErrorNote>
-      {error && !usage && <button type="button" className="btn btn-small" onClick={() => { setError(null); setRetry((n) => n + 1); }}>{t("common.tryAgain")}</button>}
-      {!usage && !error && <Loading />}
+      <ErrorNote>{error ?? loadError}</ErrorNote>
+      {loadError && !usage && <button type="button" className="btn btn-small" onClick={() => { setLoadError(null); setRetry((n) => n + 1); }}>{t("common.tryAgain")}</button>}
+      {!usage && !loadError && <Loading />}
       {usage && (
         <>
           {usage.nearBudget && (
