@@ -8992,6 +8992,9 @@ export const es: PartialDict = {
   "doctorx.undone": "Todo como antes.",
   // Bot behaviour and media (29/11/2026)
   "call.silenceWarn": "Nadie ha hablado desde hace un rato: la llamada termina en 30 segundos si no dices nada.",
+  "call.sttFailed": "No he podido oír lo que dijiste: repítelo, por favor.",
+  "call.sttOverlap": "No se ha podido verificar una parte de lo que dijiste: repite tu petición.",
+  "call.ttsFailed": "La voz no ha podido leer una frase: la respuesta completa está en el chat.",
   "call.silenceEnded": "La llamada terminó tras un largo silencio.",
   "call.noAudio": "La llamada terminó: ningún sonido de tu micrófono llegó al servidor. Comprueba que está permitido y no silenciado, y vuelve a llamar.",
   "view.source": "Fuente: {source}",
