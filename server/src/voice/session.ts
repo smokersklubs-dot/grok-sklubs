@@ -97,6 +97,26 @@ export function firstClause(buf: string, min = 40): { piece: string; rest: strin
   return null;
 }
 
+/**
+ * The call's acknowledgements are always the same few words: with a whole-file voice (Piper…) each is synthesized once per
+ * call, then replayed, so it no longer takes the voice's CPU from the answer's first sentence. Streaming voices are unchanged.
+ */
+export function rememberAcks(tts: Tts, phrases?: CallPhrases): Tts {
+  const acks = new Set(phrases ? [0, 1, 2, 3, 4, 5].map((n) => phrases.ack(n)) : []);
+  if (!acks.size || tts.stream) return tts;
+  const memo = new Map<string, Promise<Buffer>>();
+  return (text, signal) => {
+    if (!acks.has(text)) return tts(text, signal);
+    let wav = memo.get(text);
+    if (!wav) {
+      wav = tts(text, signal);
+      memo.set(text, wav);
+      wav.catch(() => { if (memo.get(text) === wav) memo.delete(text); });
+    }
+    return wav;
+  };
+}
+
 export interface SessionDeps {
   send(data: string | Buffer): void;
   /** A measured turn (voice/latency.ts): logged by the transport. */
@@ -174,7 +194,7 @@ export class VoiceSession {
 
   constructor(private d: SessionDeps) {
     this.timer = new TurnTimer((t) => { this.json({ type: "latency", ...t }); d.latency?.(t); });
-    this.speech = new SpeechQueue(d.tts, {
+    this.speech = new SpeechQueue(rememberAcks(d.tts, d.phrases), {
       audio: (id, wav, text) => {
         const epoch = this.epoch;
         // A streamed sentence carries its caption only once. Subsequent WAVs retain the existing audio/id protocol.
