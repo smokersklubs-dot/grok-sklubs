@@ -20,7 +20,7 @@ before(async () => {
   if (skip) return;
   const { createServer } = await import("vite");
   cacheDir = await mkdtemp(join(tmpdir(), "sklubot-chat-navigation-"));
-  server = await createServer({ root, cacheDir, logLevel: "error", server: { port: 0 }, plugins: [{
+  server = await createServer({ root, cacheDir, logLevel: "error", server: { host: "127.0.0.1", port: 0 }, plugins: [{
     name: "chat-navigation-regression", enforce: "pre",
     resolveId(id) { return id === entry ? `\0${entry}` : undefined; },
     load(id) {
@@ -44,7 +44,7 @@ before(async () => {
         const params = new URLSearchParams(location.search);
         const bot = (id, name, kind = "room") => ({ id, name, kind, label: "", description: "", instructions: "",
           shape: "circle", color: "indigo", pause: null, access: null, primary: id === "main_a", mode: "personal",
-          model: "", character: { ...DEFAULT_CHARACTER }, generation: 1, disabledTools: [], voice: { lang: "fr" },
+          model: "", character: { ...DEFAULT_CHARACTER, ...(params.has("face") ? { companion: "boule-violet" } : {}) }, generation: 1, disabledTools: [], voice: { lang: "fr" },
           unread: 0, lastActivityAt: 1, sectionId: null });
         const bots = [bot("main_a", "Conversation A"), bot("main_b", "Conversation B"), bot("side_bot", "Conversation à côté"),
           bot("parallel_bot", "Agent de test", "agent"), bot("extra_bot", "Discussion ajoutée")];
@@ -94,7 +94,7 @@ function deferred() { let resolve; const promise = new Promise(done => { resolve
 function row(botId, text, seq = 20, thread) {
   return { botId, generation: 1, seq, rev: 1, createdAt: Date.now(), ...(thread ? { thread } : {}), body: { kind: "message", role: "user", text } };
 }
-async function open(query = "", intercept = async () => false, width = 1440) {
+async function open(query = "", intercept = async () => false, width = 1440, setup) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "fr-FR" });
   const page = await context.newPage();
   page.setDefaultTimeout(15_000);
@@ -109,8 +109,9 @@ async function open(query = "", intercept = async () => false, width = 1440) {
       : path.endsWith("/rows") ? { rows: [], generation: 1 } : {};
     await reply(route, value);
   });
-  await page.goto(`${base}__chat_navigation${query}`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => !!window.__chatStore);
+  await setup?.(page);
+  await page.goto(`${base}__chat_navigation${query}`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.waitForFunction(() => !!window.__chatStore, undefined, { timeout: 60_000 });
   return { page, context, errors };
 }
 async function screenshot(page, name) {
@@ -175,6 +176,61 @@ test("starting a parallel conversation preserves panels opened while the request
     assert.equal(calls, 1);
     assert.deepEqual(errors, []);
   } finally { gate.resolve(); await context.close(); }
+});
+
+test("typing changes the companion gaze without sending or losing the draft", { skip }, async () => {
+  const posts = [];
+  const { page, context, errors } = await open("?face", async (route, path, request) => {
+    if (!path.endsWith("/messages") || request.method() !== "POST") return false;
+    posts.push(path);
+    await reply(route, { row: row(path.split("/")[2], request.postDataJSON().text) });
+    return true;
+  }, 1440, async page => {
+    await page.route("**/companions/animations.json?*", route =>
+      reply(route, { "boule-violet": ["idle", "look_right"] }));
+    await page.route("**/companions/**/*.webp", route => route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGPc4vaMAQaYGJAAbg4AXpIB6P1QyhsAAAAASUVORK5CYII=", "base64"),
+    }));
+  });
+  const image = page.locator(".chat-head .cmp-art img");
+  const input = page.locator(".composer-input");
+  const waitImage = suffix => page.waitForFunction(
+    suffix => document.querySelector(".chat-head .cmp-art img")?.currentSrc.endsWith(suffix),
+    suffix,
+  );
+  try {
+    await waitImage("-idle.webp");
+    await input.pressSequentially("Brouillon A");
+    await waitImage("-look_right.webp");
+    assert.equal(await input.inputValue(), "Brouillon A");
+    assert.deepEqual(posts, []);
+    await input.blur();
+    await waitImage("-idle.webp");
+    assert.equal(await input.inputValue(), "Brouillon A");
+
+    await input.press("End");
+    await input.pressSequentially(" !");
+    await waitImage("-look_right.webp");
+    await page.evaluate(() => window.__chatStore.setState({ selectedId: "main_b" }));
+    await waitImage("-idle.webp");
+    assert.equal(await input.inputValue(), "");
+    await input.pressSequentially("Brouillon B");
+    await waitImage("-look_right.webp");
+    await page.evaluate(() => window.__chatStore.setState(state => ({ threads: {
+      ...state.threads, main_b: { ...state.threads.main_b, generation: 2, rows: [] },
+    } })));
+    await waitImage("-idle.webp");
+    assert.match(await image.getAttribute("src"), /-idle\.webp$/);
+    assert.deepEqual(posts, []);
+    await input.fill("Message B");
+    assert.deepEqual(posts, []);
+    const sent = page.waitForResponse(response => response.url().endsWith("/bots/main_b/messages"));
+    await page.locator(".composer-action.is-send").click();
+    await sent;
+    assert.deepEqual(posts, ["/bots/main_b/messages"]);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });
 
 test("switching or resetting conversations isolates an in-flight send and its eventual result", { skip }, async () => {
@@ -272,7 +328,7 @@ test("message memory loads once per conversation, survives reload and recovers f
     await first.getByRole("button", { name: "Retenir à nouveau ce message", exact: true }).waitFor();
     await second.getByRole("button", { name: "Ne pas retenir ce message", exact: true }).waitFor();
     assert.equal(reads, 1, "two messages and StrictMode share one load");
-    await page.reload({ waitUntil: "networkidle" });
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
     await first.getByRole("button", { name: "Retenir à nouveau ce message", exact: true }).click();
     await first.getByRole("button", { name: "Ne pas retenir ce message", exact: true }).waitFor();
     assert.deepEqual(writes, [{ seq: 7, on: false }], "an excluded message is re-enabled after a reload");

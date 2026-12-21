@@ -33,8 +33,10 @@ test("a missing eye loop cannot disable the mouth or the same loop in another si
 test("each chat uses real input events and has a visible local face consumer", async () => {
   const { readFile } = await import("node:fs/promises");
   const w = await readFile(new URL("../src/components/ChatView.tsx", import.meta.url), "utf8");
+  const c = await readFile(new URL("../src/components/Composer.tsx", import.meta.url), "utf8");
   const a = await readFile(new URL("../../mobile/src/screens/Chat.tsx", import.meta.url), "utf8");
-  assert.match(w, /onInputCapture/); assert.match(w, /onBlurCapture/);
+  assert.match(w, /onTextInput=\{noteTyping\}/); assert.match(w, /onBlurCapture/);
+  assert.match(c, /onChange=\{[^\n]*setDraft\(bot\.id, e\.target\.value\)[^\n]*onTextInput\?\.\(\)/);
   assert.match(w, /JSON\.stringify\(\[accountId, bot\.id, thread\?\.generation/);
   assert.match(w, /liveFace typing=\{typingScope === draftScope\}/);
   assert.match(a, /AppState\.addEventListener/); assert.match(a, /onTyping=\{setTyping\}/);
