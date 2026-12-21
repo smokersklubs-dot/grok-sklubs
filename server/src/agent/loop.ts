@@ -52,7 +52,7 @@ const PHONE_LESS = new Set(["my_command", "my_command_output", "my_command_stop"
 import { errorDetail, LoopGuard, loopStopText, modelChain, repeatLimit, retryBudget, retryWait, sleep, type LoopStop } from "./reliability.js"; import { backupVerdict, nextBackupIndex, nextFreeBackupIndex, promoteBackup, rememberToolMismatch, turnHasImages, warmBackups } from "./backupmodels.js"; import { answered, restAndTell, skipRetries, startOnBackup } from "./primaryrest.js"; // L60
 import { forgetCall, isParked, noteMessageBehindApproval, parkApproval, parkedOf, parkedResume, rememberCall } from "./approval-wait.js"; import { crashOf, guardTurn } from "./crashguard.js";
 import { authorize, external, groundable, withoutQuote, type Decision } from "./authorize.js";
-import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint } from "./restartguard.js";
+import { actionHash, executions, markUncertain, outcomeUnknown, noteOutcome } from "./executions.js"; import { rememberAction, repeatedAction } from "./sameaction.js"; import { promiseNudge } from "./promises.js"; import { gt } from "./guardtext.js"; import { withWorkModel } from "./workmodel.js"; import { closeRoutineThread, openRoutineThread } from "./routinethread.js"; import { beginUnprotected, clearUnprotected, clearUnprotectedMarkers, closeInterruptedSteps, endUnprotected, holdAfterRestart, RESTART_CHECK_TEXT, safePoint, settleCutApprovals } from "./restartguard.js";
 import { QUOTE_ARG, QUOTE_SCHEMA } from "./grounding.js";
 import { bgTaskHooks, bgTasks } from "./bgtasks.js";
 import type { Grant } from "../shared.js";
@@ -99,7 +99,7 @@ export const actorOf = (botId: string): string | null => actors.get(botId) ?? nu
 setActorHook(actorOf);
 
 /** Everything needed to continue a turn that stopped to ask the user for permission. */
-interface PausedTurn {
+export interface PausedTurn {
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
   memoryRequest?: MemoryRequest;
@@ -1682,7 +1682,7 @@ export function recoverInterruptedTurns() {
   purgeExpiredPages(); // navigation checkpoints past their lifetime go before any recovery looks at them
   // Queue rows this process does not hold: what was queued or running when the server stopped.
   const left = botQueue.unfinished().filter((r) => !liveJobs.has(r.id));
-  const cutOff = new Set<string>(); migratePausedLanes();
+  const cutOff = new Set<string>(); migratePausedLanes(); settleCutApprovals(left, storeBatchHistory);
   // Lanes (lanes.ts): each turn under way is "bot" (the main chat) or "bot~thread"; each is recovered on its own.
   const marks = activeTurns.leftover();
   for (const { bot_id: lane, acted } of marks) {

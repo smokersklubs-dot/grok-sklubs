@@ -1,13 +1,15 @@
 import { tr } from "../i18n.js";
 import { q } from "../db.js";
-import type { ToolUseBlock } from "../llm/index.js";
+import type { Block, ToolResultBlock, ToolUseBlock } from "../llm/index.js";
 import { pushLater } from "../push.js";
 import { runs } from "../routines.js";
-import { activeTurns, audit, clip, laneDbKey, now, rows, turnKey, users, type BotRecord, type QueuedWork } from "../store.js";
+import { activeTurns, approvals, audit, botQueue, bots, clip, history, laneDbKey, laneKey, now, paused, rows, turnKey, users, type BotRecord, type QueuedWork } from "../store.js";
 import { external } from "./authorize.js";
+import { noteOutcome } from "./executions.js";
 import { gt } from "./guardtext.js";
 import { forgetPagesFor } from "./navigation.js";
-import type { Turn } from "./loop.js";
+import { rowThread } from "./lanes.js";
+import type { PausedTurn, Turn } from "./loop.js";
 import type { Trigger } from "./turn-request.js";
 
 /**
@@ -65,10 +67,12 @@ export const RESTART_CHECK_TEXT = "Your last turn was cut off by a server restar
 /**
  * At start-up, for a bot whose turn the restart cut off: when it was in the middle of an unprotected action, the turn is
  * not replayed — the chat gets a notice with "Continue", the owner a push, a routine run is closed as an error — and true
- * is returned (the caller then drops the queued turn). Otherwise false: the usual recovery applies.
+ * is returned (the caller then drops the queued turn). Otherwise false: the usual recovery applies. `cut`: the action the
+ * caller already knows was cut off, when no marker says so (settleCutApprovals).
  */
-export function holdAfterRestart(bot: BotRecord | null | undefined, botId: string, row: QueuedWork | undefined): boolean {
+export function holdAfterRestart(bot: BotRecord | null | undefined, botId: string, row: QueuedWork | undefined, cut?: { tool: string; label: string; thread: number; done: number }): boolean {
   const marks = unprotectedOf(botId);
+  if (!marks.length && cut) marks.push(cut);
   const [id, t] = botId.split("~");
   if (marks.length) forgetPagesFor(botId); // held for the owner: its navigation is not resumed on its own (navigation.ts)
   if (t === undefined) q.run("DELETE FROM turn_unprotected WHERE bot_id = ?", id); else q.run("DELETE FROM turn_unprotected WHERE bot_id = ? AND thread = ?", id, Number(t) || 0);
@@ -87,6 +91,68 @@ export function holdAfterRestart(bot: BotRecord | null | undefined, botId: strin
   audit(bot.userId, "system", `${bot.name}: cut off by a restart during ${m.tool} (${m.label}) — not replayed, waiting for the owner`, bot.id);
   activeTurns.end(botId);
   return true;
+}
+
+/**
+ * At start-up, before the usual recovery: the turns whose approval was answered and that were back at work when the server
+ * stopped (their paused state is cleared only at the end of the batch, so nothing would ever pick them up again, and
+ * every later message would wait behind a card that is already answered).
+ *  - The answer was still in the queue: nothing to do here, it runs as usual (replayQueue).
+ *  - The turn had come back but nothing had run: the same row goes back in the queue. The approval was not used yet, and it
+ *    is single-use and bound to its exact action.
+ *  - Anything may have run: it is not replayed. The calls left without a result are closed as unknown, the paused state is
+ *    let go (the messages kept behind it run again), and the chat offers "Continue" (holdAfterRestart).
+ * `left`: the queue rows of before the stop; a row settled here is taken out of it. `store`: writes the batch's results.
+ */
+export function settleCutApprovals(left: QueuedWork[], store: StoreBatch) {
+  for (const { k } of q.all<{ k: string }>("SELECT bot_id AS k FROM paused UNION ALL SELECT lane AS k FROM lane_paused"))
+    try { settleCutLane(k, left, store); } catch (err) { console.error(`[restart ${k}]`, err); } // one bad lane never keeps the others from starting
+}
+type StoreBatch = (bot: BotRecord, st: PausedTurn, content: Block[]) => void;
+/** `k`: the lane as it is kept on disk ("bot" for the main chat, else "bot~thread"). */
+function settleCutLane(k: string, left: QueuedWork[], store: StoreBatch) {
+  const [id, t] = k.split("~"); const thread = Number(t) || 0; const lane = laneKey(id, thread);
+  const bot = bots.byId(id);
+  const st = paused.get<PausedTurn>(lane);
+  const answered = st ? approvals.byId(st.approvalId) : null;
+  if (!bot || !st || !answered || answered.status === "pending") return;
+  const resumes = left.filter((r) => r.bot_id === id && rowThread(r) === thread && isResume(r));
+  if (resumes.some((r) => r.status !== "running")) return;
+  const mark = q.get<{ at: number; acted: number }>(t ? "SELECT started_at AS at, acted FROM lane_active_turns WHERE lane = ?" : "SELECT started_at AS at, acted FROM active_turns WHERE bot_id = ?", k);
+  if (!mark && !answered.consumedAt) return; // never picked up: a running row runs again, one held elsewhere stays there
+  const began = !!answered.consumedAt || !!mark?.acted || unprotectedOf(lane).length > 0
+    || !!q.get("SELECT 1 FROM executions WHERE bot_id = ? AND thread = ? AND started_at >= ?", id, thread, mark?.at ?? 0);
+  const row = resumes[0];
+  if (!began) {
+    if (row) { botQueue.replace(row.id, JSON.parse(row.trigger)); row.status = "pending"; }
+    return;
+  }
+  const loc = users.localeOf(bot.userId);
+  const ran = q.get<{ label: string }>("SELECT label FROM executions WHERE approval_id = ?", answered.id)?.label; // says which action of the app
+  let cut: { tool: string; label: string; thread: number; done: number } | undefined;
+  const results = st.pending.map((call, i): ToolResultBlock => {
+    const seq = st.stepSeq[call.id];
+    const body = seq ? rows.get(id, st.generation, seq)?.body : undefined;
+    const step = body?.kind === "step" ? body : null;
+    const over = !!step && step.status !== "running" && step.status !== "waiting";
+    if (!over && step) rows.rewrite(bot, st.generation, seq, { ...step, status: "error", summary: tr(loc, cut && !cut.done ? "did not finish" : "outcome unknown") });
+    if (!cut || cut.done) cut = { tool: call.name, label: (i === 0 && ran) || step?.label || call.name, thread, done: over ? 1 : 0 };
+    return { type: "tool_result", toolUseId: call.id, isError: true, content: [{ type: "text", text: over
+      ? `This call was over (${step.status}${step.summary ? `: ${clip(step.summary, 200)}` : ""}) when the server restarted; its full result is lost. Do not make it again without checking the current state.`
+      : "This call was interrupted by a server restart before it finished. Its result is unknown — check the current state before trying again." }] };
+  });
+  // Already written when the stop came between the results and the end of the batch.
+  if (st.generation === bot.generation && history.load(id, st.generation, thread).at(-1)?.role === "assistant") store(bot, st, [...st.results, ...results]);
+  paused.clear(lane);
+  if (row) { botQueue.done(row.id); left.splice(left.indexOf(row), 1); }
+  if (answered.consumedAt) noteUnknown(bot, answered);
+  holdAfterRestart(bot, lane, row, cut);
+}
+const isResume = (r: QueuedWork) => { try { return (JSON.parse(r.trigger) as Trigger).kind === "resume"; } catch { return false; } };
+/** The card of an approval whose action was cut off says so, unless its outcome is already known. */
+function noteUnknown(bot: BotRecord, a: { id: string; generation: number; seq: number }) {
+  const body = rows.get(bot.id, a.generation, a.seq)?.body;
+  if (body?.kind === "card" && body.card.type === "approval" && !body.card.outcome) noteOutcome(bot, a.id, "uncertain");
 }
 
 /** Markers no turn owns any more (their bot's turn was not cut off, or was handled): cleared after the recovery. */
