@@ -29,6 +29,7 @@ const { q } = await import("../src/db.js");
 const f = await import("../src/agent/failures.js");
 const { goals } = await import("../src/agent/goals.js");
 const { runningThreads } = await import("../src/agent/loop.js");
+const { commandAnswer } = await import("../src/telegram.js");
 const { reconcileChantierGoals } = await import("../src/chantierrunner.js");
 const { PLANNER_MARK } = await import("../src/chantierplanner.js");
 const { REVIEW_MARK } = await import("../src/chantierchecks.js");
@@ -143,6 +144,46 @@ test("the owner pauses or stops the goal while the new try is planned: it stays 
     assert.equal(goals.byId(goal)!.status, status);
     assert.equal(goals.byId(goal)!.rounds, at);
   }
+});
+
+test("the owner stops the bot while the new try is planned (« Tout arrêter », Stop, « stop » typed, /stop of a phone channel): the goal stops too", async () => {
+  const ways: [string, (bot: string) => Promise<unknown>][] = [
+    ["stop-all", (bot) => call("POST", `/bots/${bot}/stop-all`, {})],
+    ["stop", (bot) => call("POST", `/bots/${bot}/stop`, {})],
+    ["typed", (bot) => call("POST", `/bots/${bot}/messages`, { text: "stop" })],
+    ["channel", async (bot) => { commandAnswer(bots.byId(bot)!, "stop"); }],
+  ];
+  for (const [way, stop] of ways) {
+    f.setFailureTiming({ retryBaseMs: 700, retryMaxMs: 900 });
+    const { bot, goal } = await start(`Panne et ${way}`);
+    await outage(bot);
+    await until(() => !busy(bot), "the failed turn to end");
+    assert.equal(goals.byId(goal)!.status, "active", way);
+    await stop(bot);
+    down = false;
+    f.setFailureTiming(RETRY);
+    const g = goals.byId(goal)!;
+    assert.equal(g.status, "paused", way);
+    await sleep(1000);
+    await until(() => !busy(bot), "idle");
+    assert.equal(goals.byId(goal)!.rounds, g.rounds, `${way}: nothing goes on behind the owner's back`);
+    assert.equal(goals.byId(goal)!.status, "paused", way);
+  }
+});
+
+test("the owner sets the incident aside while the new try is planned: the goal does not stay « active » with nobody behind it", async () => {
+  f.setFailureTiming({ retryBaseMs: 30_000, retryMaxMs: 30_000 });
+  const { bot, goal } = await start("Incident ignoré");
+  await outage(bot);
+  await until(() => !busy(bot), "the failed turn to end");
+  const id = q.get<{ id: string }>("SELECT id FROM bot_failures WHERE bot_id = ?", bot)!.id;
+  assert.equal((await call("POST", `/bots/${bot}/failures/${id}`, { action: "dismiss" })).status, 200);
+  f.setFailureTiming(RETRY);
+  down = false;
+  await reconcileChantierGoals();
+  assert.equal(goals.byId(goal)!.status, "paused");
+  assert.match(goals.byId(goal)!.reason, /503/);
+  assert.equal(busy(bot), false);
 });
 
 test("an action of the failed round has an unknown outcome: no new try, the goal stops for the owner", async () => {

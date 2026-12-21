@@ -8,6 +8,7 @@ import { answerSide, sideCommand } from "./agent/sidequestion.js";
 import { detachNote, editNote, moveNote, removeNote, takeNote, waitingNotes } from "./agent/steering.js"; import { branchAt } from "./agent/editmessage.js";
 import { askMode, setAskMode, setSectionLead } from "./agent/askrules.js"; import { askMatrix } from "./agent/askmatrix.js";
 import { hasWork, isStopEmoji, stopCommand, stopText, stopWork, type StopReport } from "./agent/stopcommand.js"; import { planTyped } from "./turnplusroutes.js";
+import { retriedGoals, stopRetriedGoals } from "./agent/goals.js";
 import { dropWake, plannedWakes } from "./agent/waitlater.js";
 import { tr } from "./i18n.js";
 import { fail } from "./routeinput.js";
@@ -21,8 +22,10 @@ const ctl = { interrupt, runningThreads };
 
 /** Stops and writes the report in the chat (the conversation the stop came from). */
 export async function stopAndReport(bot: BotRecord, opts: { dropQueue: boolean; thread?: number }): Promise<StopReport> {
+  const loc = users.localeOf(bot.userId);
+  const goalsStopped = stopRetriedGoals(bot, opts.dropQueue ? undefined : opts.thread);
   const report = await stopWork(bot, opts, ctl);
-  const text = stopText(users.localeOf(bot.userId), report, opts.dropQueue);
+  const text = stopText(loc, report, opts.dropQueue) || (goalsStopped && !report.turns ? tr(loc, "Stopped.") : "");
   if (text) rows.append(bot, { kind: "notice", tone: "info", text }, opts.thread || undefined);
   emit(bot.userId, { type: "tasks", botId: bot.id });
   return report;
@@ -36,7 +39,7 @@ export async function typedControl(bot: BotRecord, _user: UserRecord, text: stri
   if (bot.kind !== "agent") return false;
   const stop = isStopEmoji(text) ? "stop" : stopCommand(text);
   if (stop === "all") { await stopAndReport(bot, { dropQueue: true }); return true; }
-  if (stop === "stop" && hasWork(bot)) { await stopAndReport(bot, { dropQueue: false, thread }); return true; }
+  if (stop === "stop" && (hasWork(bot) || retriedGoals(bot, thread).length)) { await stopAndReport(bot, { dropQueue: false, thread }); return true; }
   const compact = compactCommand(text); // L80 `/compact <consigne>`: summarised now, in this conversation's queue (compactplus.ts)
   if (compact) { void inQueue(bot.id, () => compactIfNeeded(bots.byId(bot.id) ?? bot, true, { thread, instruction: compact.instruction }), threadLane(bot.id, thread)).then((r) => noticeIn(bot, thread, compactDoneText(localeOfBot(bot), r)), (e) => noticeIn(bot, thread, compactDoneText(localeOfBot(bot), { changed: false, before: 0, after: 0 }, (e as Error).message))); return true; }
   if (planTyped(bot, text, thread)) return true; // L79 « /plan <demande> », « /plan off » (turnplusroutes.ts)

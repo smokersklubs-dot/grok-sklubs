@@ -16,7 +16,7 @@ import { fileRefs } from "./claims.js";
 import { missionBrief } from "../missionbrief.js";
 import { currentMission, decisionContext, decisionVersion } from "./decision-context.js";
 import { memoryKeep } from "./memorykeep.js";
-import { failures, TRANSIENT } from "./failures.js";
+import { TRANSIENT, type failures } from "./failures.js";
 
 /**
  * Goal mode ("Objectif" in the composer, "/objectif …", a routine whose text starts with "/objectif", or a goal the bot
@@ -263,20 +263,26 @@ export const pausedByFailure = (g: GoalRecord): boolean => g.status === "paused"
 const RETRY_LOST_MS = 15 * 60_000;
 /** A failure is noted just before its turn ends; the goal's record moves in that instant at most, then with the new try. */
 const SAME_TURN_MS = 5000;
-/** The passing problem that stopped this goal's last round, still open: is a new try on its way (`planned`), or was it lost? */
+type Incident = ReturnType<typeof failures.open>[number];
+/**
+ * The passing problem that stopped this goal's last round (one still open first): is a new try on its way (`planned`), or
+ * was it lost (a restart, or the incident was settled by other work of the bot)? Neither: it waits for the owner, who may
+ * also have set it aside or given it to a teammate.
+ */
 function retryOf(bot: BotRecord, g: GoalRecord) {
-  const r = failures.open(bot.id).find((x) => x.thread === g.thread && x.last_at >= g.updatedAt - SAME_TURN_MS && TRANSIENT.has(x.class));
+  const r = q.all<Incident>("SELECT * FROM bot_failures WHERE bot_id = ? AND thread = ? AND last_at >= ? ORDER BY status IN ('auto', 'waiting', 'retrying') DESC, last_at DESC", bot.id, g.thread, g.updatedAt - SAME_TURN_MS).find((x) => TRANSIENT.has(x.class));
   if (!r) return null;
   let last: { action?: string; ok?: boolean | null } | undefined;
   try { last = (JSON.parse(r.tried) as { action?: string; ok?: boolean | null }[]).at(-1); } catch { /* unreadable: no try planned */ }
   const waits = r.status === "auto" && (last?.action === "retry" || last?.action === "provider_wait") && last.ok === null;
-  return { planned: waits && now() - r.last_at < RETRY_LOST_MS, lost: waits && now() - r.last_at >= RETRY_LOST_MS, incident: r };
+  return { planned: waits && now() - r.last_at < RETRY_LOST_MS, lost: r.status === "resolved" || (waits && now() - r.last_at >= RETRY_LOST_MS), incident: r };
 }
 
 /**
  * Active goals whose planned try never came: a restart lost it. Looked at every minute with the missions' goals
  * (chantierrunner.ts reconcileChantierGoals). The goal goes on with its next round, counted as any other; when the incident
- * now waits for the owner instead, the goal stops and says why. A bot at work, or with work queued, is left alone.
+ * now waits for the owner instead, or was set aside by them, the goal stops and says why. A bot at work, or with work
+ * queued, is left alone.
  */
 export function reviveGoals(): number {
   let n = 0;
@@ -289,6 +295,16 @@ export function reviveGoals(): number {
     n++;
   }
   return n;
+}
+
+/** The goals whose next round is such a planned try (in one conversation, or all): nothing runs, yet there is work to stop. */
+export const retriedGoals = (bot: BotRecord, thread?: number): GoalRecord[] =>
+  goals.activeOf(bot.id).filter((g) => (thread === undefined || g.thread === thread) && !!retryOf(bot, g)?.planned);
+/** The owner's Stop reaches them as it reaches a round under way (goalAfterTurn). How many it stopped. */
+export function stopRetriedGoals(bot: BotRecord, thread?: number): number {
+  const list = retriedGoals(bot, thread);
+  for (const g of list) pauseGoal(bot, g, tr(users.localeOf(bot.userId), "stopped"));
+  return list.length;
 }
 
 /** Starts the next round of an active goal when nothing holds it. */
