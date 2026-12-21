@@ -36,6 +36,8 @@ export interface MissionPatchInput {
 export const updateMission = async (id: string, patch: MissionPatchInput) => (await api<{ mission: MissionDetail }>("PATCH", `/missions/${enc(id)}`, patch)).mission;
 export const addMissionLink = async (id: string, link: { kind: LinkKind; ref: string; label?: string }) => (await api<{ mission: MissionDetail }>("POST", `/missions/${enc(id)}/links`, link)).mission;
 export const removeMissionLink = async (id: string, linkId: number) => (await api<{ mission: MissionDetail }>("DELETE", `/missions/${enc(id)}/links/${linkId}`)).mission;
+export const addMissionPromise = async (id: string, text: string) => (await api<{ mission: MissionDetail }>("POST", `/missions/${enc(id)}/promises`, { text })).mission;
+export const removeMissionPromise = async (id: string, promiseId: number) => (await api<{ mission: MissionDetail }>("DELETE", `/missions/${enc(id)}/promises/${promiseId}`)).mission;
 export const missionActivity = async (id: string, before?: number, limit?: number) => (await api<{ events: WorkEvent[] }>("GET", `/missions/${enc(id)}/activity${query({ before, limit })}`)).events;
 
 // ── Créations ────────────────────────────────────────────────────────────────────────────────────────────────────────

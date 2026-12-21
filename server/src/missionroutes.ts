@@ -20,6 +20,8 @@ import { botAccess, sharedBotsFor } from "./workspaces.js";
 import { pickCoordinatorBot } from "./workboardroles.js";
 import { hookMissionGoals, launchMission, launchOf } from "./missionlaunch.js";
 import { creations, slugOf } from "./agent/creations.js";
+import { addPromises, listPromises, removePromise } from "./missionpromises.js";
+import { missionResultExists } from "./agent/missionproof.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "./computer.js";
 import { textAtDigest } from "./botfileops.js";
 import {
@@ -308,7 +310,8 @@ export function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
     .map((c) => creationSummary(ensureCreationVersions(c), user.id));
   const l = launchOf(m.id, m.bot_id);
   const launch = l ? { at: l.at, botId: l.botId, target: { botId: l.botId, generation: l.generation, thread: l.thread, seq: l.thread } } : null;
-  return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner }, launch };
+  const promises = listPromises(m.id, (p) => missionResultExists(m, m.bot_id ?? "", jsonArr<string>(m.helpers), p));
+  return { ...missionSummary(m), links, decisions, creations: creationsList, activity: eventsOf("mission", m.id), access: { canEdit: access.edit, owner: access.owner }, launch, promises };
 }
 export function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
   const c = ensureCreationVersions(cIn);
@@ -508,6 +511,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
       rev: 1, created_at: at, updated_at: at, ended_at: TERMINAL.includes(status) ? at : null,
     };
     insertMissionRow(m);
+    if (b.promises !== undefined) addPromises(m.id, b.promises, { kind: "user", id: user.id });
     recordEvent("mission", m.id, 1, user, "created", title, {}, missionReaders(m));
     launchMission(user, m, true); // created « en cours »: entrusted to its bot now; a draft starts nothing
     return c.json({ mission: missionDetail(user, m) }, 201);
@@ -588,6 +592,31 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const rev = m.rev + 1;
     q.run("UPDATE missions SET rev = ?, updated_at = ? WHERE id = ?", rev, now(), m.id);
     recordEvent("mission", m.id, rev, user, "linked", "", {}, missionReaders(m));
+    return c.json({ mission: missionDetail(user, missionRow(m.id)!) });
+  });
+
+  // Promesses prouvées (missionpromises.ts): the owner writes what must be true at the end; the bot proves each one.
+  api.post("/missions/:missionId/promises", async (c) => {
+    const user = userOf(c);
+    const m = editableMission(user, c.req.param("missionId"));
+    const b = await body(c);
+    const r = addPromises(m.id, b.texts ?? b.text, { kind: "user", id: user.id });
+    if (!r.added) fail(r.full ? 409 : 400, tr(user.locale, r.full ? "This mission already has the maximum number of promises." : "Write the promise."));
+    const rev = m.rev + 1;
+    q.run("UPDATE missions SET rev = ?, updated_at = ? WHERE id = ?", rev, now(), m.id);
+    recordEvent("mission", m.id, rev, user, "updated", "", { promises: r.added }, missionReaders(m));
+    return c.json({ mission: missionDetail(user, missionRow(m.id)!) });
+  });
+
+  api.delete("/missions/:missionId/promises/:promiseId", (c) => {
+    const user = userOf(c);
+    const m = editableMission(user, c.req.param("missionId"));
+    const r = removePromise(m.id, Number(c.req.param("promiseId")));
+    if (r === "missing") fail(404, tr(user.locale, "That promise does not exist."));
+    if (r === "kept") fail(409, tr(user.locale, "That promise is kept: its proof stays with the mission."));
+    const rev = m.rev + 1;
+    q.run("UPDATE missions SET rev = ?, updated_at = ? WHERE id = ?", rev, now(), m.id);
+    recordEvent("mission", m.id, rev, user, "updated", "", {}, missionReaders(m));
     return c.json({ mission: missionDetail(user, missionRow(m.id)!) });
   });
 

@@ -94,3 +94,44 @@ export function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array
   }
   return bytes;
 }
+
+/**
+ * Mode dictée: where to cut a recording and when to stop, from the microphone level read about every 100 ms.
+ *  - « cut »: a short pause (PAUSE_MS) after enough speech (MIN_SEGMENT_MS): that piece is transcribed right away and
+ *    its words appear in the message box while the user goes on talking (each piece is transcribed once, never twice);
+ *  - « stop »: a long silence after some speech (the user's setting, ~2 s by default; 0 = only the button stops);
+ *  - nothing before the user has said anything, so a slow start is never cut off.
+ */
+export const DICTATION_PAUSE_MS = 700;
+export const DICTATION_MIN_SEGMENT_MS = 2500;
+export const DICTATION_SPEECH_LEVEL = 0.02;
+export type SilenceStep = "none" | "cut" | "stop";
+export class DictationSilence {
+  heard = false;
+  segmentHeard = false;
+  segmentMs = 0;
+  quietMs = 0;
+  stopMs: number;
+  constructor(stopMs: number) { this.stopMs = stopMs; }
+  /** One level reading (0–1 RMS) covering `ms` of audio. */
+  push(level: number, ms: number): SilenceStep {
+    this.segmentMs += ms;
+    if (level >= DICTATION_SPEECH_LEVEL) { this.heard = true; this.segmentHeard = true; this.quietMs = 0; return "none"; }
+    this.quietMs += ms;
+    if (this.heard && this.stopMs > 0 && this.quietMs >= this.stopMs) return "stop";
+    if (this.segmentHeard && this.quietMs >= DICTATION_PAUSE_MS && this.segmentMs >= DICTATION_MIN_SEGMENT_MS) return "cut";
+    return "none";
+  }
+  /** A new piece starts (after a cut). */
+  cut(): void { this.segmentHeard = false; this.segmentMs = 0; }
+}
+
+/** An imported audio file is cut in pieces the server accepts (60 s at most each). */
+export const IMPORT_PIECE_SECONDS = 55;
+export const IMPORT_MAX_SECONDS = 10 * 60;
+export function importPieces(samples: number, rate = TARGET_RATE, piece = IMPORT_PIECE_SECONDS): [number, number][] {
+  const out: [number, number][] = [];
+  const step = Math.max(1, Math.floor(piece * rate));
+  for (let at = 0; at < samples; at += step) out.push([at, Math.min(samples, at + step)]);
+  return out;
+}

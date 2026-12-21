@@ -130,6 +130,10 @@ test("setup: A owns one of everything, V is a viewer of A's workspace with bot1 
   const mlink = await A("POST", `/missions/${ids.workMission}/links`, { kind: "file", ref: "ALPHA.txt", label: "ALPHASECRET link" });
   assert.equal(mlink.status, 201, mlink.text);
   ids.missionLink = String(mlink.json.mission.links.find((l: any) => l.kind === "file").id);
+  // Promesses prouvées (missionpromises.ts): one promise of A's mission.
+  const mprom = await A("POST", `/missions/${ids.workMission}/promises`, { text: "ALPHASECRET promise" });
+  assert.equal(mprom.status, 200, mprom.text);
+  ids.missionPromise = String(mprom.json.mission.promises[0].id);
   // Chantier 7 (identityfiles.ts): a kept version of bot1's settings (restoring one is the owner's alone).
   assert.equal((await A("PATCH", `/bots/${ids.bot1}`, { instructions: "ALPHASECRET instructions" })).status, 200);
   ids.botRevision = (await A("GET", `/bots/${ids.bot1}/revisions`)).json.revisions[0].id;
@@ -399,7 +403,7 @@ function resolve(routePath: string, param: string, bot: "bot1" | "bot2"): string
     "universal-capabilities:id": ids.capability, "workflow-drafts:id": ids.workflow, "workflow-runs:id": ids.workflowRun, "workflow-credentials:id": ids.workflowKey, "workflow-approvals:id": ids.writeApproval, "tool-results:receipt": ids.receipt,
     // Missions et Créations (missionroutes.ts): A's mission on the shared bot1, its file link, creation and version.
     "revisions:rid": ids.botRevision, "work-lessons:id": ids.workLesson,
-    "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
+    "missions:missionId": ids.workMission, "links:linkId": ids.missionLink, "promises:promiseId": ids.missionPromise, "creations:creationId": ids.workCreation, "versions:versionId": ids.workVersion,
   };
   if(routePath.startsWith("/social-media/")) return param==="token" ? ids.socialMediaToken : "fixture.png";
   if(routePath.startsWith("/social/")){

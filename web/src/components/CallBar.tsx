@@ -7,6 +7,9 @@ import { callClock } from "../lib/format";
 import { BotAvatar } from "./Avatar";
 import { activityPhrase } from "./Transcript";
 import { IconButton, useTick } from "./ui";
+import { CallStage } from "./CallStage";
+import type { CallState } from "../store";
+import type { Live, Row } from "../types";
 
 /** Shown above the composer while a voice call with this bot is connecting, live, or has just failed. */
 export function CallBar({ botId }: { botId: string }) {
@@ -16,6 +19,7 @@ export function CallBar({ botId }: { botId: string }) {
   const controlling = useStore((s) => relayCanInterrupt(s.relay, botId));
   const rows = useStore((s) => s.threads[botId]?.rows);
   const [expanded, setExpanded] = useState(false);
+  const [stage, setStage] = useState(false);
   const t = useT();
   const now = useTick(call?.bargedAt ? 250 : 1000, !!call && call.status === "live");
   const log = useRef<HTMLDivElement>(null);
@@ -28,22 +32,11 @@ export function CallBar({ botId }: { botId: string }) {
   if (!call || call.botId !== botId || !bot) return null;
 
   const isLive = call.status === "live";
-  let status: string;
-  let shimmer = false;
-  if (call.status === "connecting") status = t("common.connecting");
-  else if (call.status === "error") status = call.error ?? t("call.ended");
-  else if (call.speaking) status = t("call.speaking");
-  else if (live.running) {
-    status = `${activityPhrase(live, rows ?? [], now)}…`;
-    shimmer = true;
-  } else if (call.muted) status = t("call.muted");
-  else status = t("call.listening");
-
-  // Wave 6: the user just cut the bot off (barge-in) — shown for a few seconds.
-  const barged = !!call.bargedAt && now - call.bargedAt < 3000;
-  if (isLive && barged) status = t("call.bargedIn", { name: bot.name });
-  else if (isLive && call.hearing && !call.speaking) status = t("call.hearing");
-  const halo = call.status === "error" ? "is-error" : barged ? "is-barge" : call.speaking ? "is-speaking" : live.running ? "is-working" : call.muted ? "" : isLive ? "is-listening" : "";
+  const { status, shimmer, barged, halo } = callView(call, live, rows ?? [], now, t, bot.name);
+  if (stage && call.status !== "error") {
+    return <CallStage bot={bot} status={status} shimmer={shimmer} halo={halo} barged={barged} now={now}
+      canInterrupt={call.speaking || (isLive && call.pipeline === "server" && (live.running || controlling))} onClose={() => setStage(false)} />;
+  }
   const finals = call.lines;
   const tail = finals.slice(-2);
 
@@ -78,6 +71,7 @@ export function CallBar({ botId }: { botId: string }) {
             )}
             <IconButton icon={call.muted ? "micOff" : "mic"} label={t(call.muted ? "call.unmute" : "call.mute")} active={call.muted} onClick={() => setMuted(!call.muted)} />
             {call.pipeline === "server" && <MicPicker />}
+            {isLive && <IconButton icon="fullscreen" label={t("call.stage.open")} onClick={() => setStage(true)} />}
             <IconButton icon="phoneOff" label={t("call.hangUp")} className="is-hangup" onClick={endCall} />
           </div>
         )}
@@ -93,6 +87,7 @@ export function CallBar({ botId }: { botId: string }) {
                 </p>
               ))}
             </div>
+            <p className="call-privacy">{t("call.privacy")}</p>
             <button type="button" className="link" onClick={() => setExpanded(false)}>{t("event.hideTranscript")}</button>
           </div>
         ) : (
@@ -110,4 +105,26 @@ export function CallBar({ botId }: { botId: string }) {
         ))}
     </section>
   );
+}
+
+/** What the call is doing now, in words, and the avatar's halo: shared by the bar and the full-screen call (CallStage). */
+export function callView(call: CallState, live: Live, rows: Row[], now: number, t: ReturnType<typeof useT>, name: string) {
+  const isLive = call.status === "live";
+  let status: string;
+  let shimmer = false;
+  if (call.status === "connecting") status = t("common.connecting");
+  else if (call.status === "error") status = call.error ?? t("call.ended");
+  else if (call.speaking) status = t("call.speaking");
+  else if (live.running) {
+    status = `${activityPhrase(live, rows, now)}…`;
+    shimmer = true;
+  } else if (call.muted) status = t("call.muted");
+  else status = t("call.listening");
+
+  // Wave 6: the user just cut the bot off (barge-in) — shown for a few seconds.
+  const barged = !!call.bargedAt && now - call.bargedAt < 3000;
+  if (isLive && barged) status = t("call.bargedIn", { name: name });
+  else if (isLive && call.hearing && !call.speaking) status = t("call.hearing");
+  const halo = call.status === "error" ? "is-error" : barged ? "is-barge" : call.speaking ? "is-speaking" : live.running ? "is-working" : call.muted ? "" : isLive ? "is-listening" : "";
+  return { status, shimmer, barged, halo };
 }
