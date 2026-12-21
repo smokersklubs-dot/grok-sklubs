@@ -33,7 +33,7 @@ type Tab = "all" | "drafts" | "exported";
 const duration = (s: number) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
 
 /** The Studio's home: start a film from a format, or reopen one of « Mes montages ». */
-export function StudioHome({ onStart, onOpen }: { onStart: (start: StudioStart) => void; onOpen: (project: StudioProjectCard) => void }) {
+export function StudioHome({ onStart, onOpen, busy, error: startError }: { onStart: (start: StudioStart) => void; onOpen: (project: StudioProjectCard) => void; busy?: boolean; error?: string }) {
   const [projects, setProjects] = useState<StudioProjectCard[] | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all");
@@ -55,16 +55,17 @@ export function StudioHome({ onStart, onOpen }: { onStart: (start: StudioStart) 
         <Icon name="search" size={15} />
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={tr("studio.home.search")} aria-label={tr("studio.home.search")} />
       </label>
-      <button type="button" className="btn btn-primary" onClick={() => onStart({})}><Icon name="plus" size={15} />{tr("studio.home.new")}</button>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onStart({})}><Icon name="plus" size={15} />{tr("studio.home.new")}</button>
     </div>
 
-    <section className="studio-home-section" aria-labelledby="studio-home-start">
+    {startError && <p className="studio-home-note" role="alert">{startError}</p>}
+    <section className="studio-home-section" aria-labelledby="studio-home-start" aria-busy={busy || undefined}>
       <div className="studio-home-head">
         <h2 id="studio-home-start">{tr("studio.home.start")}</h2>
         <span>{tr("studio.home.startLead")}</span>
       </div>
       <div className="studio-home-starts">
-        {STARTS.map(s => <button type="button" key={s.id} className="studio-home-start" onClick={() => onStart(s.start)}>
+        {STARTS.map(s => <button type="button" key={s.id} className="studio-home-start" disabled={busy} onClick={() => onStart(s.start)}>
           <img className="studio-home-art" src={`/media/studio-start-${s.id}.webp`} alt="" width={640} height={480} />
           <span>
             <strong>{tr(`studio.home.${s.id}` as const)}</strong>

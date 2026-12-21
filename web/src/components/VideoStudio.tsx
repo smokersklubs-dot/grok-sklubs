@@ -97,21 +97,25 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
     uploaded.current.set(f, { bot, path: r.attachment.path });
     return r.attachment.path;
   }
-  async function create() {
-    if (!title.trim() || !bot || pending.current) return;
+  // `quick` = a card of the home was clicked: the editor opens at once on an empty film in that format (no form).
+  async function create(quick?: { aspect: Story["aspect"] }) {
+    const name = quick ? tr("studio.home.new") : title.trim();
+    const shape = quick ? quick.aspect : aspect;
+    if (!name || !bot || pending.current) return;
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      if (files.length > 60 || [...files, ...(song ? [song] : [])].some((f) => f.size > MAX_UPLOAD_BYTES))
+      const picked = quick ? [] : files, sung = quick ? null : song;
+      if (picked.length > 60 || [...picked, ...(sung ? [sung] : [])].some((f) => f.size > MAX_UPLOAD_BYTES))
         throw Error(tr("studio.upShotsGbPer"));
       const paths: string[] = [];
-      for (const f of files) paths.push(await upload(f));
-      const story: Story | undefined = usingRush ? undefined : {
-        title: title.trim(),
-        aspect,
-        scenes: (() => { try { return scenesFrom(lines, paths, title.trim()); } catch { throw Error(tr("studio.timedLines")); } })(),
-        audio: song ? await upload(song) : libraryAudio,
+      for (const f of picked) paths.push(await upload(f));
+      const story: Story | undefined = !quick && usingRush ? undefined : {
+        title: name,
+        aspect: shape,
+        scenes: (() => { try { return scenesFrom(quick ? "" : lines, paths, name); } catch { throw Error(tr("studio.timedLines")); } })(),
+        audio: sung ? await upload(sung) : quick ? "" : libraryAudio,
         offset: 0,
         muted: false,
       };
@@ -121,7 +125,7 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         );
       const result = await rush.start<Opened>("/bots/" + bot + "/video-studio", {
         key: key.current,
-        ...(story ? { story } : { rush: { file: paths[0], title: title.trim(), aspect, rough_cut: true } }),
+        ...(story ? { story } : { rush: { file: paths[0], title: name, aspect: shape, rough_cut: true } }),
       });
       if (result) open(bot, result);
     } catch (e) {
@@ -134,7 +138,15 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
   if (stage === "home") return (
     <Modal title={tr("studio.videoStudio")} className="xfield-video-modal is-home" onClose={onClose} size="xl">
       <StudioHome
-        onStart={start => { if (start.aspect) setAspect(start.aspect); setStage("form"); }}
+        busy={busy}
+        error={error}
+        onStart={start => {
+          // A rush needs its file first (form); every other start opens the editor straight away.
+          if (start.rush) { setStage("form"); return; }
+          const shape = start.aspect ?? "vertical";
+          setAspect(shape);
+          void create({ aspect: shape });
+        }}
         onOpen={project => open(project.botId, { token: project.token, title: project.title, botId: project.botId })} />
     </Modal>
   );

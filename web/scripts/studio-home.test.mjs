@@ -1,5 +1,5 @@
 // The Studio's home (StudioHome.tsx): « Commencer » with a card per format, « Mes montages » with thumbnails, tabs and
-// search; a format card opens the new-film form with that format chosen, and « Tous les montages » comes back.
+// search; a format card creates an empty film in that format and opens the editor at once (no form).
 // Real Chromium, desktop and phone, dev gallery `home=1` (sample projects) and `home=empty`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -28,7 +28,7 @@ async function open(t, query, device) {
   return { page, errors };
 }
 
-test("home: formats, my edits with tabs and search, a format opens the form", { skip, timeout: 120_000 }, async t => {
+test("home: formats, my edits with tabs and search, a format opens the editor at once", { skip, timeout: 120_000 }, async t => {
   const { page, errors } = await open(t, "home=1");
   const names = () => page.locator(".studio-home-card .studio-home-name").allInnerTexts();
   await page.locator(".studio-home-card").first().waitFor();
@@ -50,13 +50,12 @@ test("home: formats, my edits with tabs and search, a format opens the form", { 
   await page.getByRole("searchbox", { name: "Rechercher un montage" }).fill("zzz");
   assert.match(await page.locator(".studio-home-note").innerText(), /Aucun montage ne correspond/);
 
+  // A format opens the editor at once: the film is created empty in that format, no form in between.
   await page.locator(".studio-home-start", { hasText: "Publication carrée" }).click();
-  const format = page.locator(".studio-form select").nth(1);
-  await format.waitFor();
-  assert.equal(await format.inputValue(), "square", "the chosen format is preselected");
-  assert.doesNotMatch(await page.locator(".studio-form").innerText(), /Indisponible|4:5/, "no notice for a format the studio does not make");
-  await page.getByRole("button", { name: "Tous les montages" }).click();
-  await page.locator(".studio-home").waitFor();
+  // The gallery's fake server answers the creation; the home stays only because the gallery has no editor to show.
+  await page.waitForFunction(() => ![...document.querySelectorAll(".studio-home-start")].some(b => b.disabled));
+  assert.equal(await page.locator(".studio-form").count(), 0, "no form to fill in before the editor");
+  assert.equal(await page.locator(".studio-home-note[role=alert]").count(), 0, "the film was created without error");
   assert.deepEqual(errors, []);
 });
 
