@@ -144,6 +144,16 @@ test("a change of address is confirmed by its own account only (session or passw
   assert.equal(ps.emailGateBlocks(one.id), false, "the new address answered");
 });
 
+test("a password being checked while the address is proven opens nothing: the answer is about the password in force", async () => {
+  const early = await signUp("zoe@example.org");
+  const during = call("POST", "/auth/login", { body: { email: "zoe@example.org", password: PASS } });
+  await new Promise((r) => setTimeout(r, 5)); // the password is hashed off the main thread meanwhile
+  assert.equal(ps.claimAddress(early.id, "test"), true);
+  const r = await during;
+  assert.equal(r.status, 401, r.text);
+  assert.equal(count("sessions", early.id), 0);
+});
+
 test("an account already confirmed keeps its password and its sessions when a sign-in link is used", async () => {
   const kept = await signUp("ines@example.org");
   assert.equal((await call("POST", "/auth/verify-email", { body: { token: await linkTo("ines@example.org", "verify_email") }, cookie: kept.cookie })).status, 200);

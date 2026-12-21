@@ -428,7 +428,7 @@ api.post("/auth/login", async (c) => {
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
   if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
+  if (!(await verifyPasswordAsync(password, user!.passHash)) || users.byId(user!.id)?.passHash !== user!.passHash) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   attempts.delete(`login:${clientIp(c)}:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
