@@ -38,11 +38,14 @@ services:
       PADDLE_SUBSCRIPTIONS: "${SKLUBOT_PADDLE_SUBSCRIPTIONS:-0}"
       PADDLE_SUBSCRIPTION_PRODUCT_ID: "${SKLUBOT_PADDLE_SUBSCRIPTION_PRODUCT_ID:-}"
       MAX_DESKTOPS: "0"
-      # Voix serveur de la préproduction (services ci-dessous) ; Kokoro, Pocket et OmniVoice restent éteints (mémoire).
+      # Voix serveur de la préproduction (services ci-dessous) ; Kokoro allumé, Pocket et OmniVoice éteints.
       VOICE_LOCAL: "1"
       VOICE_STT_URL: "http://whisper:8080"
       VOICE_TTS_URL: "http://piper:5000"
-      VOICE_KOKORO: "0"
+      VOICE_KOKORO: "1"
+      VOICE_KOKORO_URL: "http://kokoro:8880"
+      # Dictée plus rapide (audio_ctx 512) : ≈ 1,6 s par phrase au lieu de ≈ 3,6 s, même précision (banc de la session voix).
+      SKLUBOT_FAST_VOICE_STT: "1"
       VOICE_POCKET: "0"
       VOICE_OMNIVOICE: "0"
       SOCIAL_REMOTE_NETWORKS: "${SKLUBOT_SOCIAL_REMOTE_NETWORKS:-}"
@@ -174,6 +177,37 @@ services:
       preprod_speech:
         aliases: [piper]
 
+
+  # Kokoro-FastAPI (Apache-2.0), modèle Kokoro-82M (Apache-2.0) inclus dans l'image : rien n'est téléchargé au démarrage.
+  # Même définition que la production (docker-compose.coolify.yml), sur le réseau interne de la préproduction.
+  preprod-kokoro:
+    image: "ghcr.io/remsky/kokoro-fastapi-cpu:v0.10.0"
+    restart: unless-stopped
+    environment:
+      DOWNLOAD_MODEL: "false"
+      HF_HUB_OFFLINE: "1"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8880/health', timeout=5).status == 200 else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/api/temp_files:uid=1000,gid=1000
+      - /home/appuser:uid=1000,gid=1000
+    mem_limit: 2g
+    cpu_shares: 256
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      preprod_speech:
+        aliases: [kokoro]
 
 volumes:
   # V2 (16/12/2026) : base vide, à la demande du propriétaire. L'ancien volume « sklubot_preprod_data » avait été migré

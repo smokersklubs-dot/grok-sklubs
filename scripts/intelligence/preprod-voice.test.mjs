@@ -93,7 +93,7 @@ test("Docker Compose keeps speech private and opt-in on the preprod project", t 
   assert.equal(original.environment.VOICE_STT_URL, "http://whisper:8080");
   assert.equal(original.environment.VOICE_TTS_URL, "http://piper:5000");
   assert.equal(base.networks.preprod_speech.internal, true);
-  for (const [name, alias] of [["preprod-whisper", "whisper"], ["preprod-piper", "piper"]]) {
+  for (const [name, alias] of [["preprod-whisper", "whisper"], ["preprod-piper", "piper"], ["preprod-kokoro", "kokoro"]]) {
     const s = base.services[name];
     assert.deepEqual(Object.keys(s.networks), ["preprod_speech"]);
     assert.deepEqual(s.networks.preprod_speech.aliases, [alias]);
@@ -102,7 +102,8 @@ test("Docker Compose keeps speech private and opt-in on the preprod project", t 
     assert.equal(s.ports?.length ?? 0, 0);
   }
   assert.notEqual(base.services["preprod-piper"].image, "sklubot-piper", "never overwrite the production Piper image");
-  assert.notEqual(original.environment.SKLUBOT_FAST_VOICE_STT, "1");
+  assert.equal(original.environment.SKLUBOT_FAST_VOICE_STT, "1");
+  assert.equal(original.environment.VOICE_KOKORO_URL, "http://kokoro:8880");
   assert.notEqual(original.environment.SKLUBOT_FAST_COMPUTER_OBSERVATION, "1");
   assert.notEqual(original.environment.SKLUBOT_LIVE_TEXT, "1");
   compose.push("-f", "docker-compose.preprod.voice.yml");
