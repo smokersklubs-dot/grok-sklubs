@@ -295,9 +295,16 @@ export class VoiceSession {
     this.finalDeadline = undefined;
   }
 
+  /**
+   * An earlier segment could not be checked (empty, late or too many): the words held with it are not released, since it
+   * may have been a Stop. Only that group is dropped. The microphone keeps listening (the sentence in progress is not
+   * cut) and nothing is sent as a barge-in: the user did not talk over the bot.
+   */
   private invalidOverlap() {
-    this.stopTurn();
-    this.notice("call.sttOverlap", "speech-to-text: overlapping speech could not be verified");
+    const lost = this.pendingFinals.size > 0 || !!this.heldFinal;
+    this.discardFinals();
+    this.stopPartials();
+    if (lost) this.notice("call.sttOverlap", "speech-to-text: overlapping speech could not be verified");
   }
 
   private async transcribe(audio: Int16Array, approval: PendingApproval | null) {
@@ -319,6 +326,11 @@ export class VoiceSession {
     }
     // Mute, close and explicit Stop retire the whole group, even after unmute.
     if (owner && !this.pendingFinals.delete(utterance)) return;
+    // whisper.cpp decodes one segment at a time: the deadline covers the next decode, not the whole queue.
+    if (owner) {
+      clearTimeout(this.finalDeadline);
+      this.finalDeadline = this.pendingFinals.size ? setTimeout(() => this.invalidOverlap(), 12_000) : undefined;
+    }
     // Whisper's usual hallucinations on silence or noise are not words.
     if (/^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) text = "";
     if (!owner) {
