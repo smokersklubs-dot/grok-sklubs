@@ -5,7 +5,7 @@ import { defaultModelRef, resolveModel, type ChatMessage, type ToolResultBlock, 
 import { nativeToolsFor, runNativeTool } from "../native/tools.js";
 import { inQuietHours, pushLater, pushSettings } from "../push.js";
 import { audit, bots, clip, memories, newId, now, paused, rows, users, type BotRecord } from "../store.js";
-import { costEstimate, record } from "../usage.js";
+import { costEstimate, record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { hostedMode, operatorBlock, operatorPaid, suspended } from "../hosted.js";
 import { isEngineRef } from "./engine.js";
 import { enqueue, isBusy, isPaused } from "./loop.js";
@@ -126,7 +126,7 @@ export async function preparationPass(botId: string, force = false): Promise<Pas
   const messages: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `[${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC] Quiet preparation pass. Check the sources and decide.` }] }];
   try { for (let i = 0; i < MAX_CALLS; i++) {
     if (stats(bot.id).spent >= bot.nudges.budgetUsd) return { status: "skipped", reason: "daily budget" };
-    const res = await resolved.provider.runTurn({ model: resolved.model, system, tools, effort: "low", maxTokens: 2000, messages, signal: AbortSignal.timeout(120_000) });
+    const res = await resolved.provider.runTurn({ model: resolved.model, system, tools, effort: "low", maxTokens: 2000, messages, signal: AbortSignal.timeout(120_000), onCut: (c) => recordCut(user.id, bot.id, c) });
     record(user.id, bot.id, res.model, res.usage);
     bump(bot.id, { spent: ((e) => e.cost + e.estimate)(costEstimate(res.model, res.usage, user.id)) }); // unknown price: its conservative estimate
     messages.push({ role: "assistant", content: res.content });

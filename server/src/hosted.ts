@@ -4,14 +4,15 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { freeModelFamily } from "./free-model-relay.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
 } from "./shared.js";
 import { audit, bots, clip, newId, now, rows, sha256, users, type BotRecord } from "./store.js";
-import { recordEstimate, setPayerHook } from "./usage.js";
+import { costEstimate, recordEstimate, setPayerHook } from "./usage.js";
+import { requestTokens } from "./llm/estimate.js";
 import { setBotGuard } from "./store.js";
 import { setRoutineGuard } from "./routines.js";
 import { setLibraryWriteGuard } from "./computer.js";
@@ -137,7 +138,7 @@ const LEGAL_KEYS: (keyof HostedLegal)[] = ["company", "legalForm", "capital", "a
  */
 export const DEFAULT_SETTINGS: HostedSettings = {
   usdToEur: 0.92, trialDays: 14, graceDays: 7, trialBudgetEur: 2, contactUrl: "", signupDefaultPlan: "free", subscriptionEngines: true, creditPacksEur: [5, 10, 20], creditsForSale: false,
-  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03 },
+  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03, xSearchUsd: 0.05, webSearchUsd: 0.005 },
   legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, ""])) as unknown as HostedLegal,
 };
 const num = (v: unknown, min: number, max: number, dflt: number) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : dflt; };
@@ -159,6 +160,7 @@ export function cleanSettings(raw: any, base: HostedSettings = DEFAULT_SETTINGS)
     estimates: {
       imageUsd: num(e.imageUsd, 0, 1000, base.estimates.imageUsd), videoUsd: num(e.videoUsd, 0, 1000, base.estimates.videoUsd),
       sttUsdPerMinute: num(e.sttUsdPerMinute, 0, 1000, base.estimates.sttUsdPerMinute), ttsUsdPer1kChars: num(e.ttsUsdPer1kChars, 0, 1000, base.estimates.ttsUsdPer1kChars),
+      xSearchUsd: num(e.xSearchUsd, 0, 1000, base.estimates.xSearchUsd), webSearchUsd: num(e.webSearchUsd, 0, 1000, base.estimates.webSearchUsd),
     } satisfies HostedEstimates,
     legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, l[k] === undefined ? base.legal[k] : text(l[k], 400)])) as unknown as HostedLegal,
     creditPacksEur: cleanPacks(r.creditPacksEur, base.creditPacksEur),
@@ -373,18 +375,43 @@ export function operatorSpendUsd(userId: string, t = now()): number {
 /** The operator's top-ups for this calendar month only (they end with the month). */
 export const creditEur = (userId: string, t = now()) => q.get<{ s: number | null }>("SELECT SUM(amount_eur) AS s FROM credit_topups WHERE user_id = ? AND month = ? AND kind = 'month'", userId, monthBounds(t).label)?.s ?? 0;
 export function spentEur(userId: string, t = now()): number { return operatorSpendUsd(userId, t) * hostedSettings.get().usdToEur; }
-/** The month's AI budget on operator keys: the plan's (capped at the trial budget during a trial) plus top-ups. */
+/** The month's AI budget on operator keys: the plan's (capped at the trial budget until a first payment) plus top-ups. */
 export function budgetEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
   if (!sub) return Infinity;
   return planBaseEur(userId, t) + creditEur(userId, t) + prepaidAvailableEur(userId, t);
 }
-/** The plan's own AI budget this month (capped at the trial budget during a trial; none on "bring your own key"). */
-export function planBaseEur(userId: string, _t = now()): number {
+/**
+ * What a subscription's plan gives per month: none on "bring your own key"; at most the trial budget during a trial, and
+ * after it for as long as nothing was paid (past due without any paid period recorded). Also read by sentinel/detectors.ts.
+ */
+export function planBudgetOf(sub: Pick<SubRecord, "status" | "periodEnd">, plan: Pick<HostedPlan, "kind" | "aiBudgetEur"> | null, trialBudgetEur = hostedSettings.get().trialBudgetEur): number {
+  if (!plan || plan.kind === "byok") return 0;
+  const neverPaid = sub.status === "trial" || (sub.status === "past_due" && sub.periodEnd === null);
+  return neverPaid ? Math.min(plan.aiBudgetEur, trialBudgetEur) : plan.aiBudgetEur;
+}
+/** Where billing/subscription-refunds.ts records the periods refunded in full of an online subscription (billing_events). */
+export const refundedPeriodKey = (subscriptionId: string) => `paddle:refunded-period:${subscriptionId}`;
+/** The refund that took back the budget of the last paid period, until a later period is paid (one day apart at least: the
+ *  provider's notices about one period may round its end differently), or until the operator opens the account again by hand
+ *  once that subscription is canceled (its cancellation had suspended the account). */
+function refundOf(sub: SubRecord): { month: string; spentUsd: number } | null {
+  if (sub.provider !== "paddle" || !sub.externalRef) return null;
+  const last = q.all<{ event_id: string }>("SELECT event_id FROM billing_events WHERE provider = ?", refundedPeriodKey(sub.externalRef))
+    .map((r) => { const [end, month, micros] = r.event_id.split(":"); return { end: Number(end), month: month!, spentUsd: Number(micros) / 1e6 }; })
+    .sort((a, b) => b.end - a.end)[0];
+  if (!last || (sub.status === "active" && (sub.periodEnd ?? 0) > last.end + DAY)) return null;
+  const openedAgain = (sub.status === "active" || sub.status === "trial") && q.get("SELECT 1 FROM paddle_subscriptions WHERE id = ? AND status = 'canceled'", sub.externalRef);
+  return openedAgain ? null : last;
+}
+/** The plan's own AI budget this month (planBudgetOf). Once the period's payment is refunded in full: only what was already
+ *  spent, then nothing, until the next paid period. */
+export function planBaseEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
-  const plan = sub ? plans.get(sub.planId) : null;
-  if (!sub || !plan || plan.kind === "byok") return 0;
-  return sub.status === "trial" ? Math.min(plan.aiBudgetEur, hostedSettings.get().trialBudgetEur) : plan.aiBudgetEur;
+  if (!sub) return 0;
+  const base = planBudgetOf(sub, plans.get(sub.planId)), refund = refundOf(sub), month = monthBounds(t).label;
+  if (!refund || month < refund.month) return base;
+  return month === refund.month ? Math.min(base, refund.spentUsd * hostedSettings.get().usdToEur) : 0;
 }
 
 // ── Prepaid credits (kind 'prepaid': bought through Paddle or given by the operator; they do not end with the month) ────
@@ -407,7 +434,7 @@ export function prepaidAvailableEur(userId: string, t = now()): number {
   while (lastClosed && m.label <= lastClosed) m = monthBounds(m.end);
   for (; m.start < cur.start; m = monthBounds(m.end)) {
     const avail = Math.max(0, prepaidBought(userId, m.end) - prepaidUsedClosed(userId, m.label));
-    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId) - creditEur(userId, m.start);
+    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId, m.end - 1) - creditEur(userId, m.start);
     q.run("INSERT OR IGNORE INTO credit_months (user_id, month, consumed_eur, closed_at) VALUES (?, ?, ?, ?)", userId, m.label, round2(Math.min(avail, Math.max(0, over))), now());
   }
   return Math.max(0, prepaidBought(userId) - prepaidUsedClosed(userId));
@@ -508,6 +535,24 @@ const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id
 // The owner's own Qwen server (qwen-private.ts) costs nothing per message: never counted against a customer's budget.
 export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== QWEN_PRIVATE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
+/**
+ * What an account's model calls still running on the service's keys are likely to cost, in USD: their usage lines are
+ * written only once they end, so the next call counts them on top of what is spent. Each is counted at its request's
+ * size and an ordinary reply, not at the most the model could write, which would refuse calls the budget covers.
+ */
+const ORDINARY_REPLY_TOKENS = 1000;
+const running = new Map<string, Set<{ usd: number }>>();
+export const runningUsd = (userId: string): number => [...(running.get(userId) ?? [])].reduce((sum, c) => sum + c.usd, 0);
+/** Counts one call as running until the function returned is called. */
+function holdRunning(userId: string, req: TurnRequest): () => void {
+  const e = costEstimate(req.model, { inputTokens: requestTokens(req), outputTokens: Math.min(req.maxTokens ?? ORDINARY_REPLY_TOKENS, ORDINARY_REPLY_TOKENS), cachedTokens: 0 }, userId);
+  const call = { usd: e.cost + e.estimate }, calls = running.get(userId) ?? new Set();
+  running.set(userId, calls.add(call));
+  return () => { calls.delete(call); if (!calls.size && running.get(userId) === calls) running.delete(userId); };
+}
+/** The answers whose usage line is still to be written: their call stops being counted as running with that line. */
+const unwritten = new WeakMap<TurnUsage, () => void>();
+
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
   wrap(userId, p) {
@@ -517,9 +562,18 @@ setProviderGate({
       available: () => p.available(),
       async runTurn(req): Promise<TurnResult> {
         if (suspended(userId)) throw new HostedStopError("suspended", userId);
-        if (operatorPaid(userId, p.id)) { const why = operatorBlock(userId); if (why) throw new HostedStopError(why, userId); }
-        const res = await p.runTurn(req);
-        return { ...res, usage: { ...res.usage, via: p.id } };
+        let done: (() => void) | null = null;
+        if (operatorPaid(userId, p.id)) {
+          const why = operatorBlock(userId, runningUsd(userId));
+          if (why) throw new HostedStopError(why, userId);
+          if (!isOperator(userId) && !freeModelFamily(`${p.id}:${req.model}`, userId)) done = holdRunning(userId, req);
+        }
+        try {
+          const res = await p.runTurn(req);
+          const usage: TurnUsage = { ...res.usage, via: p.id };
+          if (done) { unwritten.set(usage, done); setImmediate(done); } // a caller that writes no line keeps nothing held
+          return { ...res, usage };
+        } catch (err) { done?.(); throw err; }
       },
     };
     return tagged;
@@ -532,6 +586,7 @@ setProviderGate({
 });
 
 setPayerHook((userId, _model, u, status) => {
+  unwritten.get(u)?.();
   if (!hostedMode()) return "";
   if (status === "subscription") return "subscription";
   if (u.via) return operatorPaid(userId, u.via) ? "operator" : "own";
@@ -611,7 +666,8 @@ export function stopNotice(userId: string, reason: HostedStopReason, opts: { mem
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;
-  const creditsOnly = reason === "budget" && planBaseEur(userId) === 0;
+  // No plan budget to wait for next month: none in the plan, or its payment was refunded.
+  const creditsOnly = reason === "budget" && planBaseEur(userId, resetAt) === 0;
   const forSale = hostedSettings.get().creditsForSale;
   if (creditsOnly && !forSale) body = hm(loc, "Connect your OpenRouter, ChatGPT or Claude account so your bots can think (Settings → My AI accounts). It bills you directly; nothing is paid here.");
   else if (creditsOnly) body = hm(loc, "You have no credits left on the service's AI keys ({budget} € this month). Buy credits (Settings → Credits), connect your Claude or ChatGPT subscription, or add your own API key (Settings → Models).", { budget: eur(budgetEur(userId)) });

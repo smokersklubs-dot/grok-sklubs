@@ -15,7 +15,7 @@ import { fold } from "./recall.js";
 import { opposite, similar } from "./memorycompare.js";
 export { mentions, similar } from "./memorycompare.js";
 import { noteHistory } from "./memorybook.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { hostedHoldsBot, inQueue, isBusy, isPaused } from "./loop.js";
 import { capHolds } from "../usagecaps.js";
 import { isHostedStop } from "../hosted.js";
@@ -34,7 +34,7 @@ export async function ask(bot: BotRecord, system: string, prompt: string, select
   try {
     const { provider, model } = resolveModel((selectedBot ? bot.model : config.auxModel || bot.model) || defaultModelRef(), bot.userId);
     if (selectedBot && (provider.id === "demo" || (bot.model && ![model, provider.id+":"+model].includes(bot.model)))) throw Error("Connecte un modèle au bot relecteur.");
-    res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal: AbortSignal.timeout(180_000) });
+    res = await provider.runTurn({ model, system, tools: [], effort: "low", maxTokens: 8000, messages: [{ role: "user", content: [{ type: "text", text: prompt }] }], signal: AbortSignal.timeout(180_000), onCut: (c) => recordCut(bot.userId, bot.id, c) });
   } catch (err) {
     // Hosted mode: the plan does not let the service's keys pay for this side request; a bot on its own subscription
     // does it there instead (never for a suspended account).

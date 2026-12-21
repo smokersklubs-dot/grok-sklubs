@@ -7,6 +7,7 @@ import { q, db } from "./db.js";
 import { purgeAskRecoveryText } from "./agent/ask-recovery-retention.js";
 import { enqueue, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { hostedTick, postStopNotice } from "./hosted.js";
+import { sweepCutCheckouts } from "./billing/subscriptions.js";
 import { sweepUnverified } from "./publicsignup.js";
 import { consolidationSweep } from "./agent/memory.js";
 import { nudgeSweep } from "./agent/nudges.js";
@@ -561,8 +562,9 @@ export function startScheduler() {
   // Proactive nudges: quiet read-only preparation passes for the bots that have them on, and snoozed nudges coming back.
   setInterval(guard(nudgeSweep), 5 * 60_000).unref();
   // Hosted mode: subscription statuses move by date (trial → active / past_due → suspended); nothing when it is off.
-  guard(() => hostedTick())();
-  setInterval(guard(() => hostedTick()), 10 * 60_000).unref();
+  // Payment requests cut off by a stop of the server are marked for a check at the same time.
+  guard(() => hostedTick())(); guard(() => sweepCutCheckouts())();
+  setInterval(guard(() => { hostedTick(); sweepCutCheckouts(); }), 10 * 60_000).unref();
   // Mandatory e-mail verification: accounts unconfirmed past UNVERIFIED_ACCOUNT_TTL_HOURS are deleted (publicsignup.ts).
   guard(() => sweepUnverified())();
   setInterval(guard(() => sweepUnverified()), 10 * 60_000).unref();

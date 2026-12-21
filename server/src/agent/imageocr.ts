@@ -3,7 +3,7 @@ import { q } from "../db.js";
 import { setCurrentBot, setImageOcr, setReadingStore, setReadingUsage, CACHE_MAX } from "../llm/imagetext.js";
 import { linuxExec } from "../linux.js";
 import { now, rowScope } from "../store.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 
 /**
  * The server side of llm/imagetext.ts (pictures read for text-only models): where readings are kept (one table, per
@@ -24,7 +24,7 @@ setReadingStore({
   },
 });
 setCurrentBot(() => rowScope.getStore()?.botId ?? null);
-setReadingUsage((userId, botId, model, usage) => record(userId, botId, model, usage));
+setReadingUsage((userId, botId, model, usage) => record(userId, botId, model, usage), recordCut);
 
 /** The picture goes in on standard input (base64), never on a command line; Tesseract reads French and English. */
 const OCR_STDIN = `set -u

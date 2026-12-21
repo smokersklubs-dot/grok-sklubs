@@ -261,6 +261,7 @@ export class OpenAiCompatProvider implements LlmProvider {
             usage.cachedTokens = validTokens(cached) && cached <= usage.inputTokens ? cached : 0;
             hasTokenUsage ||= complete;
           }
+          if (complete) req.onUsage?.(usage);
           // OpenRouter: `usage.cost`, "Cost of the completion" in USD (openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion).
           if (this.opts.reportsCost && typeof evt.usage.cost === "number" && Number.isFinite(evt.usage.cost) && evt.usage.cost >= 0) usage.costUsd = evt.usage.cost;
         }
@@ -289,7 +290,7 @@ export class OpenAiCompatProvider implements LlmProvider {
             cur.name += tc.function.name;
             if (first) req.onToolStart?.(cur.id, cur.name);
           }
-          if (tc.function?.arguments) cur.args += tc.function.arguments;
+          if (tc.function?.arguments) { cur.args += tc.function.arguments; req.onToolInput?.(String(tc.function.arguments).length); }
         }
       }
     }

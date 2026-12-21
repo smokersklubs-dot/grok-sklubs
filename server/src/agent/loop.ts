@@ -31,7 +31,7 @@ import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, h
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
 import { runs } from "../routines.js"; import { takenOverAt } from "../routinepacing.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js"; import { managedRunNeedsGuardedModel, missionRunFenced, staleEndReview, tagMissionRun } from "./mission-turn-fence.js";
-import { overBudget, record, setActorHook } from "../usage.js";
+import { overBudget, record, setActorHook } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
@@ -1000,7 +1000,7 @@ async function modelLoop(turn: Turn) {
       onText: (delta) => { if (!stream.started) activity(turn, "writing"); stream.push(delta); },
       onReasoning: (delta) => caption.push(delta),
       // The provider's own web search brings outside content into the turn just like ours.
-      onToolStart: (_id, name) => { watchOutput(bot.id); if (name === "web_search") { turn.tainted = true; activity(turn, "searching"); } },
+      onToolStart: (_id, name) => { watchOutput(bot.id); if (name === "web_search") { turn.tainted = true; activity(turn, "searching"); } }, onCut: (c) => recordCut(turn.user.id, bot.id, c),
     });
     // A native command on a text-only provider still goes through processCalls.
     // No model output is interpreted as a tool call and no token usage is billed for the command.

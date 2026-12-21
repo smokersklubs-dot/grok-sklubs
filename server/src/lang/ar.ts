@@ -1,6 +1,9 @@
 /** نصوص باللغة العربية الفصحى (بأسلوب ودود وبسيط). Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ar: Record<string, string> = {
   "Too many attempts. Wait a few minutes and try again.": "محاولات كثيرة جدًا. انتظر بضع دقائق وحاول مجددًا.",
+  "This account has no payment request waiting for a check.": "لا يوجد في هذا الحساب طلب دفع يحتاج إلى تحقق.",
+  "This payment request is too recent to conclude. Check again in ten minutes.": "طلب الدفع هذا حديث جدًا ولا يمكن الاستنتاج. تحقق مرة أخرى بعد عشر دقائق.",
+  "The payment service did not confirm this request: nothing is closed. Check again later.": "لم تؤكد خدمة الدفع هذا الطلب: لم يُغلق شيء. تحقق مرة أخرى لاحقًا.",
   "Cross-site request refused.": "رُفض طلب من موقع آخر.",
   "Enter a valid email address.": "أدخل بريدًا إلكترونيًا صالحًا.",
   "Choose a password of at least 8 characters.": "اختر كلمة مرور من 8 أحرف على الأقل.",

@@ -18,7 +18,7 @@
  * readings labelled as information, no DSH session events.
  */
 import { createHash } from "node:crypto";
-import type { Block, ChatMessage, ImageBlock, LlmProvider, TextBlock, TurnRequest } from "./types.js";
+import type { Block, ChatMessage, CutCall, ImageBlock, LlmProvider, TextBlock, TurnRequest } from "./types.js";
 
 // DS-Bot constants.js OCR_PROMPT / OCR_TIMEOUT_MS / OCR_RETRY_MS / OCR_CACHE_MAX (kept as written).
 export const OCR_PROMPT = [
@@ -93,9 +93,10 @@ export const setImageOcr = (f: Ocr | null) => { ocr = f; };
 /** The bot whose turn is running (store.ts rowScope), for the usage line and the OCR. */
 let currentBot: () => string | null = () => null;
 export const setCurrentBot = (f: () => string | null) => { currentBot = f; };
-/** Where the reading call's cost goes (usage.ts record); set at load by agent/imageocr.ts. */
+/** Where the reading call's cost goes (usage.ts record, agent/cutcalls.ts recordCut); set at load by agent/imageocr.ts. */
 let recordUsage: (userId: string, botId: string, model: string, usage: import("./types.js").TurnUsage) => void = () => {};
-export const setReadingUsage = (f: typeof recordUsage) => { recordUsage = f; };
+let recordCut: (userId: string, botId: string, cut: CutCall) => void = () => {};
+export const setReadingUsage = (f: typeof recordUsage, cut: typeof recordCut) => { recordUsage = f; recordCut = cut; };
 
 // ── Cache (per account) ──
 type Store = { get(userId: string, digest: string): Reading | null; put(userId: string, digest: string, r: Reading): void };
@@ -113,7 +114,7 @@ async function readOnce(userId: string, current: LlmProvider, img: ImageBlock): 
     const r = source!.resolve(ref, userId);
     if (!r || !readsImages(r.provider, r.model)) continue;
     try {
-      const res = await r.provider.runTurn({ model: r.model, system: "You read pictures for an assistant that cannot see them.", tools: [], effort: "low", maxTokens: 4000, signal, messages: [{ role: "user", content: [img, { type: "text", text: OCR_PROMPT }] }] });
+      const res = await r.provider.runTurn({ model: r.model, system: "You read pictures for an assistant that cannot see them.", tools: [], effort: "low", maxTokens: 4000, signal, onCut: (c) => { if (botId) recordCut(userId, botId, c); }, messages: [{ role: "user", content: [img, { type: "text", text: OCR_PROMPT }] }] });
       if (botId) recordUsage(userId, botId, res.model, res.usage);
       const text = res.content.filter((b): b is TextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
       if (text) return { text: text.slice(0, READING_MAX), by: ref.includes(":") ? ref.slice(ref.indexOf(":") + 1) : ref };

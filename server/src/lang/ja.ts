@@ -1,6 +1,9 @@
 /** 日本語のテキスト（親しみやすく短い、です・ます調）。 Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const ja: Record<string, string> = {
   "Too many attempts. Wait a few minutes and try again.": "試行回数が多すぎます。数分待ってからもう一度お試しください。",
+  "This account has no payment request waiting for a check.": "このアカウントには確認が必要な支払いリクエストはありません。",
+  "This payment request is too recent to conclude. Check again in ten minutes.": "この支払いリクエストは新しすぎて結論を出せません。10分後にもう一度確認してください。",
+  "The payment service did not confirm this request: nothing is closed. Check again later.": "決済サービスがこのリクエストを確認できませんでした。何も閉じていません。後でもう一度確認してください。",
   "Cross-site request refused.": "クロスサイトリクエストを拒否しました。",
   "Enter a valid email address.": "有効なメールアドレスを入力してください。",
   "Choose a password of at least 8 characters.": "8文字以上のパスワードを選んでください。",
