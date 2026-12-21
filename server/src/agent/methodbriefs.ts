@@ -453,6 +453,11 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     fr: "Définis chaque indicateur par sa formule, sa source, sa période et ses filtres. Recalcule un échantillon et vérifie les cas sans données ou à dénominateur nul.",
     en: "Define each metric by formula, source, period and filters. Recompute a sample and test missing data and zero denominators.",
   },
+  "refonte-design-complete": {
+    keywords: "refonte complète redesign premium toutes pages tous écrans inventaire overhaul",
+    fr: "Inventorie chaque page, fenêtre, réglage et état depuis la source avant de dessiner. Fixe la charte en jetons, fais choisir une direction, dessine jour et nuit, recompte la couverture puis code par lots avec captures.",
+    en: "Inventory every page, dialog, setting and state from the source before drawing. Fix the charter as tokens, get a direction chosen, draw light and dark, recount coverage, then code in batches with screenshots.",
+  },
 };
 
 /** Text-only runtimes cannot follow tool references. Keep the actual procedure. */
