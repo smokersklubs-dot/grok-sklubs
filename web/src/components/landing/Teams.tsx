@@ -1,4 +1,4 @@
-/** « Pour les équipes »: the product for a company — always on, shared or personal, your tools, set up with you. */
+/** « Pour les équipes »: the product for a company — always on, shared or personal, your tools, a guided start; the operator's contact when there is one. */
 import { useT, type Key } from "../../i18n";
 import type { CompanionMood } from "../character/companion";
 import { CAST, type CastKey } from "./data";
@@ -6,7 +6,7 @@ import { Companion, Heading, useLt } from "./kit";
 
 const CARDS: [CastKey, CompanionMood][] = [["nimbus", "joy"], ["mint", "love"], ["bento", "wink"], ["lumo", "peace"]];
 
-export function Teams({ onContact }: { onContact: () => void }) {
+export function Teams({ onSignup, contactUrl }: { onSignup: () => void; contactUrl?: string }) {
   const t = useT();
   const lt = useLt();
   return (
@@ -21,7 +21,7 @@ export function Teams({ onContact }: { onContact: () => void }) {
             </article>
           ))}
         </div>
-        <div className="lx-ctas"><button type="button" className="lx-btn" onClick={onContact}>{t("lx.teams.cta")}</button></div>
+        <div className="lx-ctas"><button type="button" className="lx-btn" onClick={onSignup}>{t("lx.teams.cta")}</button>{contactUrl && <a className="lx-btn is-o" href={contactUrl}>{t("lp.contact")}</a>}</div>
       </div>
     </section>
   );

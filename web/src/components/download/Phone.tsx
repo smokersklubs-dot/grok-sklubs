@@ -1,6 +1,6 @@
 /**
  * « Sur ton téléphone »: the promise of approving from anywhere, a decorative code beside this page's real address
- * (open it on the phone), the store buttons (they lead to the iPhone and Android cards, with what really exists there),
+ * (open it on the phone), two buttons to the iPhone and Android cards (Safari, the APK: no store has the app yet),
  * and a phone where Juno asks to send four follow-ups (an illustrated example, its « Approuver » works).
  */
 import { useMemo, useRef, useState } from "react";
@@ -40,7 +40,7 @@ export function Phone() {
         <div>
           <Heading id="dl-phone-t" eyebrow={t("dlx.phone.eyebrow")} title={t("dlx.phone.title")} grad={t("dlx.phone.grad")} lead={t("dlx.phone.lead")} center={false} />
           <div className="dlx-qr"><Pattern /><p>{lt("dlx.phone.open")} <b translate="no">{here}</b></p></div>
-          <div className="lx-ctas is-left"><a className="lx-btn" href="#os-ios">App Store</a><a className="lx-btn is-o" href="#os-android">Google Play</a></div>
+          <div className="lx-ctas is-left"><a className="lx-btn" href="#os-ios">iPhone (Safari)</a><a className="lx-btn is-o" href="#os-android">Android (APK)</a></div>
         </div>
         <div ref={box} className="lx-phone ln-reveal" aria-label={t("dlx.phone.mock")} role="group">
           <div>
