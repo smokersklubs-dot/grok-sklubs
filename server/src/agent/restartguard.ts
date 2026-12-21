@@ -119,8 +119,9 @@ function settleCutLane(k: string, left: QueuedWork[], store: StoreBatch) {
   const resumes = left.filter((r) => r.bot_id === id && rowThread(r) === thread && isResume(r));
   if (resumes.some((r) => r.status !== "running")) return;
   const mark = q.get<{ at: number; acted: number }>(t ? "SELECT started_at AS at, acted FROM lane_active_turns WHERE lane = ?" : "SELECT started_at AS at, acted FROM active_turns WHERE bot_id = ?", k);
-  if (!mark && !answered.consumedAt) return; // never picked up: a running row runs again, one held elsewhere stays there
-  const began = !!answered.consumedAt || !!mark?.acted || unprotectedOf(lane).length > 0
+  if (!mark && !answered.consumedAt && resumeKept(id, thread)) return; // never picked up: its row runs, or it waits elsewhere
+  // Nothing would pick it up any more (an earlier restart dropped it): not redone on an old answer either, but offered.
+  const began = !mark || !!answered.consumedAt || !!mark?.acted || unprotectedOf(lane).length > 0
     || !!q.get("SELECT 1 FROM executions WHERE bot_id = ? AND thread = ? AND started_at >= ?", id, thread, mark?.at ?? 0);
   const row = resumes[0];
   if (!began) {
@@ -148,7 +149,11 @@ function settleCutLane(k: string, left: QueuedWork[], store: StoreBatch) {
   if (answered.consumedAt) noteUnknown(bot, answered);
   holdAfterRestart(bot, lane, row, cut);
 }
-const isResume = (r: QueuedWork) => { try { return (JSON.parse(r.trigger) as Trigger).kind === "resume"; } catch { return false; } };
+/** Whether the turn's return is still kept somewhere: in the bot's queue, or set aside on the card of a usage cap (usagecaps.ts). */
+const resumeKept = (id: string, thread: number): boolean =>
+  q.all<QueuedWork>("SELECT id, bot_id, trigger, status FROM bot_queue WHERE bot_id = ? AND status != 'done'", id).some((r) => rowThread(r) === thread && isResume(r))
+  || !!q.get("SELECT 1 FROM usage_cap_stops s, json_each(s.held) h WHERE s.status = 'pending' AND json_extract(h.value, '$.botId') = ? AND json_extract(h.value, '$.trigger.kind') = 'resume' AND COALESCE(json_extract(h.value, '$.trigger.thread'), 0) = ?", id, thread);
+const isResume = (r: Pick<QueuedWork, "trigger">) => { try { return (JSON.parse(r.trigger) as Trigger).kind === "resume"; } catch { return false; } };
 /** The card of an approval whose action was cut off says so, unless its outcome is already known. */
 function noteUnknown(bot: BotRecord, a: { id: string; generation: number; seq: number }) {
   const body = rows.get(bot.id, a.generation, a.seq)?.body;

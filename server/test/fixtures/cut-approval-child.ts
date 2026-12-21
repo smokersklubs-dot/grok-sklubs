@@ -99,10 +99,12 @@ if (phase === "cut-during") { // … or while the approved action runs
   await die();
 }
 
-if (phase === "as-before") { // the state an earlier version left after its own restart: no turn under way, nothing in the queue
+if (phase === "as-before" || phase === "on-a-cap") { // the state an earlier version left after its own restart: no turn under way, nothing in the queue
   q.run("DELETE FROM active_turns WHERE bot_id = ?", botId);
   q.run("UPDATE bot_queue SET status = 'done' WHERE bot_id = ? AND status = 'running'", botId);
 }
+if (phase === "on-a-cap") // … or the work is set aside on the card of a usage cap (usagecaps.ts capCard)
+  q.run("INSERT INTO usage_cap_stops (id, user_id, card_bot_id, cap_key, period_key, generation, held, created_at) VALUES ('cap_1', ?, ?, 'all', 'x', ?, ?, 1)", user.id, botId, bots.byId(botId)!.generation, JSON.stringify([{ botId, trigger: { kind: "resume" } }]));
 
 // The next life: what index.ts does at start, then what the owner sees.
 if (phase === "restart") {
