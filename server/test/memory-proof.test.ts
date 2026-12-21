@@ -172,6 +172,43 @@ test("a save in another app, or a note nobody asked to remember, is not a claim 
     assert.equal(memoryReplyNote(asked, text), caution, text);
 });
 
+test("a request to remember is recognised wherever it stands in the message, and the line goes away once the save is confirmed", async () => {
+  const { rows, history } = await import("../src/store.js");
+  const { enqueue, isRunning } = await import("../src/agent/loop.js");
+  let steps: TurnResult["content"][] = [];
+  registerProvider({
+    id: "savefixture", label: "Local", models: ["local"], available: () => true,
+    async runTurn(req: TurnRequest): Promise<TurnResult> {
+      const content = steps.shift() ?? [{ type: "text", text: "Voilà." }];
+      for (const b of content) if (b.type === "text") req.onText?.(b.text);
+      return { model: "local", stopReason: content.some(b => b.type === "tool_use") ? "tool_use" : "end", usage, content };
+    },
+  });
+  const replies = async (text: string, ...answers: TurnResult["content"][]) => {
+    const bot = bots.create(owner.id, { name: "Demande", model: "savefixture:local" });
+    steps = answers;
+    rows.append(bot, { kind: "message", role: "user", text });
+    await enqueue(bot.id, { kind: "user", text });
+    for (let i = 0; i < 500 && (isRunning(bot.id) || steps.length); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    return { bot, said: rows.recentMessages(bot.id, bot.generation, 12, 0).flatMap(r => r.body.kind === "message" && r.body.role === "assistant" ? [r.body.text] : []) };
+  };
+  const claim = "C’est fait, j’ai mémorisé que tu es végétarien.";
+  const say = (text: string) => [{ type: "text" as const, text }];
+  for (const text of ["Peux-tu retenir que je suis végétarien ?", "Je suis végétarien, n’oublie pas.", "Can you remember that I am vegetarian?"])
+    assert.deepEqual((await replies(text, say(claim))).said, [claim + "\n\n" + caution], text);
+  assert.deepEqual((await replies("Que manger ce soir ?", say(claim))).said, [claim], "nobody asked to remember anything");
+  // The words often come in the same message as the save itself, before its result.
+  const together = [...say("J’ai bien retenu l’heure de ta réunion."), { ...save, input: { text: "La réunion du lundi commence à 9 h" } }];
+  const ask = "Retiens que ma réunion du lundi commence à 9 h et dis-moi bonjour";
+  const { bot, said } = await replies(ask, together, say("Bonjour !"));
+  assert.equal(memories.usable(bot.id).length, 1);
+  assert.deepEqual(said, ["J’ai bien retenu l’heure de ta réunion.", "Bonjour !"]);
+  assert.match(JSON.stringify(history.load(bot.id, bot.generation, 0)), /bien retenu/);
+  const refused = await replies(ask, [together[0], { ...save, input: { text: "x".repeat(501) } }], say("Bonjour !"));
+  assert.equal(memories.usable(refused.bot.id).length, 0);
+  assert.deepEqual(refused.said, ["J’ai bien retenu l’heure de ta réunion.\n\n" + caution, "Bonjour !"], "not saved: the line stays");
+});
+
 test("a confirmed note stays confirmed whatever numbers the rest of the reply holds", () => {
   const bot = bots.create(owner.id, { name: "Nombres" });
   const turn = { bot, user: owner, origin: "user", generation: bot.generation, memoryRequest: { requested: true } } as Turn;

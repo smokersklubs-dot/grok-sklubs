@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sha256 } from "../store.js";
+import { rows, sha256 } from "../store.js";
 import { q } from "../db.js";
 import { byLocale } from "../lang/index.js";
 import type { ToolResultBlock, ToolUseBlock } from "../llm/index.js";
@@ -9,7 +9,7 @@ import type { ToolOutput } from "./tools.js";
 import type { Trigger } from "./turn-request.js";
 import { contradictsRead } from "./reviewproof.js";
 import { cleanInvisible } from "./memorysave.js";
-import { looksSecret, MEMORY_SECRET_REFUSAL, refusesMemory } from "./sensitive.js";
+import { explicitRemember, looksSecret, MEMORY_SECRET_REFUSAL, refusesMemory } from "./sensitive.js";
 
 /** Only data derived from the incoming message. The model cannot opt itself into a direct save. */
 export type MemoryRequest = { requested: boolean; apiKey?: string; expected?: string; brief?: boolean };
@@ -96,13 +96,29 @@ export function recordMemoryProof(scope: object, call: ToolUseBlock, out: ToolOu
   if (call.name === "project_memory_save") {
     if (!out.projectNoteId || !turn.bot.sectionId) return;
     const project = { id: out.projectNoteId, project: turn.bot.sectionId, call: call.id, text, until: null };
-    if (currentProjectNote(turn, project)) proofs.set(scope, [...saved, project]);
+    if (currentProjectNote(turn, project)) { proofs.set(scope, [...saved, project]); settleCautions(turn); }
     return;
   }
   const row = read(turn, text);
   if (!row || (call.input.until || null) !== row.until_day) return;
   saved.push({ id: row.id, call: call.id, text, until: row.until_day });
   proofs.set(scope, saved);
+  settleCautions(turn);
+}
+
+/** The replies of a turn shown with the "not confirmed" line. */
+const cautioned = new WeakMap<object, { generation: number; seq: number }[]>();
+export function cautionShown(turn: Turn, at: { generation: number; seq: number }) { cautioned.set(turn, [...(cautioned.get(turn) ?? []), { generation: at.generation, seq: at.seq }]); }
+/** "Saved" is often written in the very message that asks for the save: the line under it goes away once the save is confirmed. */
+function settleCautions(turn: Turn) {
+  for (const at of cautioned.get(turn) ?? []) {
+    const body = rows.get(turn.bot.id, at.generation, at.seq)?.body;
+    if (body?.kind !== "message") continue;
+    const text = body.text.replace("\n\n" + unconfirmed(turn.user.locale), "");
+    if (text === body.text || memoryReplyNote(turn, text)) continue;
+    rows.rewrite(turn.bot, at.generation, at.seq, { ...body, text });
+    if (turn.lastText === body.text) turn.lastText = text;
+  }
 }
 
 const values = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]+(?:[-.,][\p{L}\p{N}]+)*/gu) ?? []).filter(v => /\p{N}/u.test(v));
@@ -156,13 +172,16 @@ function savedElsewhere(turn: Turn, sentence: string): boolean {
 }
 const short = /^(?:ok(?:ay)?|done|saved|remembered|noted|got it|c['’]est (?:bien )?(?:not[ée]|fait|enregistr[ée])|not[ée]|je m['’]en souviendrai|bien re[çc]u|hecho|guardado|gespeichert|fatto|salvato|salvo|已保存|记住了)[.!\s。✅]*$/iu;
 /** The line to add under a reply that claims a save nothing confirms, or "". The reply itself is always kept.
- * Only when the user asked to remember something: "the note is saved" in a report or about another app is not about Memory. */
+ * Only when the user asked to remember something: "the note is saved" in a report or about another app is not about Memory.
+ * Asked in passing ("peux-tu retenir…", "n'oublie pas"), only words that can mean nothing else count, not a mere "OK". */
 export function memoryReplyNote(turn: Turn, text: string): string {
-  if (!text || !turn.user || !turn.memoryRequest?.requested) return "";
+  if (!text || !turn.user) return "";
+  const requested = !!turn.memoryRequest?.requested;
   const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^»]*»|"[^"\n]*"|“[^”]*”/gu, " ").trim();
   const claims = words.split(/(?<=[.!?。])\s+/u).filter(sentence =>
     !/[?？]/u.test(sentence) && !/\b(?:no|not|never|if|unable|aucune?|non|jamais|si|pas)\b/iu.test(sentence) &&
-    (saved.test(sentence) || short.test(sentence) || stated.test(sentence)) && !savedElsewhere(turn, sentence));
+    (saved.test(sentence) || (requested && (short.test(sentence) || stated.test(sentence)))) && !savedElsewhere(turn, sentence));
+  if (claims.length && !requested && !(turn.origin === "user" && explicitRemember(turn.bot, turn.thread))) return "";
   // The rest of the answer may hold any number: only what is said about the note is compared with it.
   return !claims.length || hasSavedNote(turn, undefined, claims.join(" ")) ? "" : unconfirmed(turn.user.locale);
 }

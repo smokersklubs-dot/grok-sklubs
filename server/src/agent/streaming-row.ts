@@ -6,7 +6,7 @@ import { bots, rows } from "../store.js";
 import type { Turn } from "./loop.js";
 import { watchOutput } from "./watch.js";
 import { peerReplyNote } from "./reviewproof.js";
-import { memoryReplyNote } from "./memoryproof.js";
+import { cautionShown, memoryReplyNote } from "./memoryproof.js";
 
 /** What must be said under a reply whose claims nothing supports ("" most of the time). The reply itself is never cut. */
 const cautions = (turn: Turn, text: string) => [memoryReplyNote(turn, text), peerReplyNote(turn, text)].filter(Boolean).join("\n\n");
@@ -122,6 +122,7 @@ export class StreamingRow {
     const said = under(written, cautions(this.turn, written));
     rows.rewrite(this.turn.bot, this.row.generation, this.row.seq, { kind: "message", role: "assistant", text: said, sources: sources?.length ? sources.slice(0, 12) : undefined });
     if (!this.turn.thread) bots.bumpUnread(this.turn.bot.id); // OBT-087: the count is the main chat's; a thread shows a dot (threadseen.ts)
+    if (said !== written) cautionShown(this.turn, this.row);
     this.row = null;
     this.buffer = "";
     this.kept = "";
