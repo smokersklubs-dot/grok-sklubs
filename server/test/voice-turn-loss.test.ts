@@ -116,3 +116,16 @@ for (const owner of [true, false]) {
     } finally { x.session.close(); }
   });
 }
+
+test("classic owner: a short noise while the bot prepares its answer is not a barge-in", async () => {
+  const x = call();
+  try {
+    x.speak(); x.finish[0]("Cherche le devis"); await settle();
+    assert.deepEqual(x.calls, ["Cherche le devis"]);
+    x.session.onAudio(new Int16Array(2560).fill(4000)); x.pause(); // a 160 ms click or « hm »
+    assert.ok(!x.types().includes("barge_in"));
+    assert.equal(x.finish.length, 1, "no utterance was started");
+    x.talk(); // a real sentence still cuts in
+    assert.ok(x.types().includes("barge_in"));
+  } finally { x.session.close(); }
+});
