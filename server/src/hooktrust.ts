@@ -20,7 +20,9 @@
  *      Standard Webhooks webhook-id, webhook-timestamp, webhook-signature: v1,<base64 HMAC of "id.timestamp.body">  (±5 min)
  *                        key = base64 after "whsec_" — https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md
  *  - Burst grouping (optional, 10 s to 10 min): calls that come close together start one run with all of them.
- *    Waiting calls are kept in the database (`hook_pending`) so a restart does not lose them.
+ *    Waiting calls are kept in the database (`hook_pending`) so a restart does not lose them. The same line holds what
+ *    starts a routine of any kind (a call, an e-mail, a message, a new file…) while its previous run is still under way:
+ *    scheduler.ts releaseEvents starts it afterwards.
  *  - A log of refused calls per webhook (the last REFUSALS_KEPT): paused routine, too large, missing or wrong signature,
  *    out-of-window timestamp, too many calls, already received. The client address is stored masked.
  *  - « Envoyer un exemple »: a dry run of the whole check with a sample call signed with the stored secret; nothing runs.
@@ -53,6 +55,9 @@ export const PREVIOUS_SECRET_MS = 24 * 3600_000;
 export const REFUSALS_KEPT = 50;
 export const GROUP_CHOICES = [0, 10, 30, 60, 300, 600] as const;
 export const GROUP_MAX_CALLS = 50;
+/** At most this many items (and characters) wait for one routine; past it a call is answered 429 and an app's items stay for its next check. */
+export const WAITING_MAX = 200;
+const WAITING_MAX_CHARS = 5_000_000;
 
 export type RefusalReason = "paused" | "too_large" | "no_signature" | "bad_signature" | "stale_timestamp" | "secret_unreadable" | "rate_limited" | "duplicate" | "filtered";
 export interface HookRefusal { at: number; reason: RefusalReason; detail: string; ip: string }
@@ -111,20 +116,35 @@ export const hookTrust = {
       return true;
     });
   },
-  /** Burst grouping: keeps a call until its window closes. Returns how many calls now wait. */
-  hold(routineId: string, payload: unknown): number {
-    q.run("INSERT INTO hook_pending (routine_id, payload, at) VALUES (?, ?, ?)", routineId, payload === undefined ? null : JSON.stringify(payload), now());
-    return q.get<{ n: number }>("SELECT COUNT(*) AS n FROM hook_pending WHERE routine_id = ?", routineId)?.n ?? 0;
+  /**
+   * Keeps a call until its window closes, or an item until the routine is free. Returns its place in the line. `once`: not
+   * when the same one already waits (0). `place`: put back where it was.
+   */
+  hold(routineId: string, payload: unknown, o: { once?: boolean; place?: number } = {}): number {
+    const body = payload === undefined ? null : JSON.stringify(payload);
+    if (o.once && q.get("SELECT 1 FROM hook_pending WHERE routine_id = ? AND payload IS ?", routineId, body)) return 0;
+    return Number(q.run("INSERT INTO hook_pending (id, routine_id, payload, at) VALUES (?, ?, ?, ?)", o.place ?? null, routineId, body, now()).lastInsertRowid);
   },
-  /** Takes every waiting call of a routine (in order), removing them. */
-  takePending(routineId: string): unknown[] {
+  /** Takes one item out of the line; false when it is no longer there. */
+  drop: (id: number): boolean => q.run("DELETE FROM hook_pending WHERE id = ?", id).changes > 0,
+  /** How many items wait for a routine, and since when. */
+  waiting: (routineId: string): { n: number; since: number } => { const r = q.get<{ n: number; since: number | null }>("SELECT COUNT(*) AS n, MIN(at) AS since FROM hook_pending WHERE routine_id = ?", routineId); return { n: r?.n ?? 0, since: r?.since ?? 0 }; },
+  /** Their places in the line, oldest first. */
+  places: (routineId: string): number[] => q.all<{ id: number }>("SELECT id FROM hook_pending WHERE routine_id = ? ORDER BY id", routineId).map((r) => r.id),
+  /** How many items wait for a bot's routines (stopcommand.ts). */
+  waitingOf: (botId: string): number => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM hook_pending WHERE routine_id IN (SELECT id FROM routines WHERE bot_id = ?)", botId)?.n ?? 0,
+  full: (routineId: string): boolean => { const r = q.get<{ n: number; size: number | null }>("SELECT COUNT(*) AS n, SUM(LENGTH(payload)) AS size FROM hook_pending WHERE routine_id = ?", routineId); return (r?.n ?? 0) >= WAITING_MAX || (r?.size ?? 0) >= WAITING_MAX_CHARS; },
+  /** "Tout arrêter" (stopcommand.ts): what waited for the bot's routines is dropped. Returns how many items. */
+  dropWaiting: (botId: string): number => Number(q.run("DELETE FROM hook_pending WHERE routine_id IN (SELECT id FROM routines WHERE bot_id = ?)", botId).changes),
+  /** Takes the routine's oldest waiting items (in order, at most `max`, not those in `except`), removing them. */
+  takePending(routineId: string, max = GROUP_MAX_CALLS, except: ReadonlySet<number> = new Set()): unknown[] {
     return q.tx(() => {
-      const list = q.all<{ payload: string | null }>("SELECT payload FROM hook_pending WHERE routine_id = ? ORDER BY id", routineId);
-      q.run("DELETE FROM hook_pending WHERE routine_id = ?", routineId);
+      const list = q.all<{ id: number; payload: string | null }>("SELECT id, payload FROM hook_pending WHERE routine_id = ? ORDER BY id", routineId).filter((r) => !except.has(r.id)).slice(0, max);
+      for (const r of list) q.run("DELETE FROM hook_pending WHERE id = ?", r.id);
       return list.map((r) => { if (r.payload === null) return null; try { return JSON.parse(r.payload); } catch { return r.payload; } });
     });
   },
-  /** Routines with calls still waiting (after a restart). */
+  /** Routines with calls or items still waiting. */
   pendingRoutines: () => q.all<{ routine_id: string }>("SELECT DISTINCT routine_id FROM hook_pending").map((r) => r.routine_id),
 };
 

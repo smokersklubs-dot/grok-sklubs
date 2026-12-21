@@ -20,7 +20,7 @@ import type { Trigger } from "./turn-request.js";
  * group. Once a turn starts one of those, a marker is on disk until the bot's next turn starts (the action may have gone
  * through even when the restart came a few steps later); a restart that finds one does not put the turn back in the queue:
  * the chat says which action was cut off, with "Continue", and the continuation tells the bot to check before redoing
- * anything. A routine run cut off that way is recorded as an error ("not replayed"). Idea from the Timon / Superbot /
+ * anything. A routine run cut off that way is recorded as an error ("not replayed"), and the scheduler does not try it again either. Idea from the Timon / Superbot /
  * Rakazo audits (behaviour only, our own code).
  *
  * Graceful stop: on SIGTERM / SIGINT (index.ts), turns finish the step they are in and wait at the next step boundary
@@ -86,7 +86,7 @@ export function holdAfterRestart(bot: BotRecord | null | undefined, botId: strin
   rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "restart" } }, m.thread);
   let trigger: Trigger | null = null;
   try { trigger = row ? (JSON.parse(row.trigger) as Trigger) : null; } catch { trigger = null; }
-  if (trigger?.kind === "routine" && trigger.runId) runs.finish(trigger.runId, "error", gt(loc, "Interrupted by a server restart during “{action}”: not replayed.", { action: m.label }));
+  if (trigger?.kind === "routine" && trigger.runId) runs.finish(trigger.runId, "error", gt(loc, "Interrupted by a server restart during “{action}”: not replayed.", { action: m.label }), undefined, { leftToOwner: true });
   pushLater(bot.userId, { kind: "needs", title: bot.name, body: text, botId: bot.id });
   audit(bot.userId, "system", `${bot.name}: cut off by a restart during ${m.tool} (${m.label}) — not replayed, waiting for the owner`, bot.id);
   activeTurns.end(botId);

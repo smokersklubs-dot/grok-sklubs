@@ -5,16 +5,16 @@ import { isContentFiltered } from "../llm/types.js"; import { isPrivateBot } fro
 import { isHostedStop } from "../hosted.js";
 import { pushLater, type PushMessage } from "../push.js";
 import { maskSecrets, type Card, type Engine, type FailureAuto, type FailureClass, type FailureRemedy, type FailureStatus, type FailureSummary, type FailureTry, type FailureView, type Locale } from "../shared.js";
-import { audit, bots, clip, newId, now, redactSecrets, rows, settings, users, type BotRecord } from "../store.js";
+import { audit, botQueue, bots, clip, newId, now, redactSecrets, rows, settings, users, type BotRecord } from "../store.js";
 import { engineOf, isEngineRef } from "./engine.js";
 import { enqueue, isPaused, hostedHoldsBot, type Trigger } from "./loop.js";
 import { laneCap, lanesRunning, laneWaiting } from "./lanes.js";
 import { capHolds } from "../usagecaps.js";
 import { keywordPick } from "./roomrouting.js";
 import { backoffDelay, type LoopStop } from "./reliability.js";
-import { failureCode } from "../sentinel/signals.js";
+import { failureCode } from "../sentinel/signals.js"; import { runScopeOf } from "./turnscope.js";
 import { CODEX_LIMIT_TEXT, claudeLimitFromText, subLimitFor } from "./sublimit.js";
-import { deliverBotMessage } from "./team.js"; import { noteModelSwitch, switchReasonOf } from "../modelswitches.js";
+import { pendingTry, scheduledTryIn, takenOver } from "../routinepacing.js"; import { routines, runs } from "../routines.js"; import { deliverBotMessage } from "./team.js"; import { noteModelSwitch, switchReasonOf } from "../modelswitches.js";
 
 /**
  * « Coordinateur d'échecs » — what happens when a bot's work fails, built ON TOP of what already handles failures:
@@ -34,6 +34,8 @@ import { deliverBotMessage } from "./team.js"; import { noteModelSwitch, switchR
  *  5. Anti-storm: the same class for the same bot within 10 minutes updates one card (a counter); a provider failing for
  *     many bots at once opens a circuit breaker: one notice per account (push + Aujourd'hui), not one card per bot, and
  *     the bots' work is tried again when the breaker closes.
+ *  6. One owner per new try: a scheduled routine run is tried again by the scheduler alone (routinepacing.ts); here only
+ *     its card is kept. Every other new try is planned here, and written with its incident so a restart keeps it.
  * Isolation: everything is keyed by the bot's own account; a teammate is always a bot of the same account.
  */
 
@@ -127,6 +129,8 @@ export interface DecideInput {
   teammate?: { id: string; name: string } | null;
   /** The provider's circuit breaker is open (it fails for many bots right now). */
   breakerOpen?: boolean;
+  /** The scheduler tries this run again itself in this long (routinepacing.ts): no other new try, and no teammate. */
+  scheduledInMs?: number | null;
   /** The bot runs on a subscription engine (Claude Code / Codex). */
   engine?: Engine | null;
   rand?: number;
@@ -170,19 +174,24 @@ export function decideFailure(d: DecideInput): Decision {
   // A fault of Sklubot itself (L27): never tried again, handed over or retried behind a breaker — one card for the owner.
   if (d.cls === "server_fault") return { auto: null, remedies, card: true, notify: true };
   if (d.fallback && !TASK_LEVEL.has(d.cls) && d.cls !== "computer_down") return { auto: "fallback", remedies, card: false, notify: false };
-  const safe = !d.uncertain;
+  const safe = !d.uncertain, scheduled = d.scheduledInMs ?? null;
+  if (scheduled !== null && TRANSIENT.has(d.cls) && safe) return { auto: d.breakerOpen ? "provider_wait" : "retry", delayMs: scheduled, remedies, card: !d.breakerOpen, notify: false };
   if (TRANSIENT.has(d.cls) && safe && d.breakerOpen) return { auto: "provider_wait", delayMs: timing.breakerOpenMs, remedies, card: false, notify: false };
   if (TRANSIENT.has(d.cls) && safe && d.retries < MAX_AUTO_RETRIES) {
     const delayMs = backoffDelay(d.retries, null, d.rand ?? Math.random(), timing.retryBaseMs, timing.retryMaxMs) ?? timing.retryMaxMs;
     return { auto: "retry", delayMs, remedies, card: true, notify: false };
   }
-  if (safe && d.teammate && HANDOFF_CLASSES.has(d.cls)) return { auto: "handoff", remedies, card: true, notify: false };
+  if (safe && d.teammate && scheduled === null && HANDOFF_CLASSES.has(d.cls)) return { auto: "handoff", remedies, card: true, notify: false };
   return { auto: null, remedies, card: true, notify: true };
 }
 
 // ── The log (bot_failures) ──────────────────────────────────────────────────────────────────────────────────────
 interface FailureRow { id: string; user_id: string; bot_id: string; class: FailureClass; tool: string; provider: string; detail: string; tried: string; status: FailureStatus; resolved_by: string; count: number; retries: number; generation: number | null; seq: number | null; thread: number; first_at: number; last_at: number; resolved_at: number | null }
-const triedOf = (r: FailureRow): FailureTry[] => { try { const v = JSON.parse(r.tried); return Array.isArray(v) ? v : []; } catch { return []; } };
+/** What a planned new try needs to be made, also by another process: kept with the incident's last try, never shown. `due` null: made already, or the scheduler's (`scheduled`). */
+interface Plan extends Resume { due: number | null; scheduled?: true }
+type StoredTry = FailureTry & { plan?: Plan };
+const storedOf = (r: FailureRow): StoredTry[] => { try { const v = JSON.parse(r.tried); return Array.isArray(v) ? v : []; } catch { return []; } };
+const triedOf = (r: FailureRow): FailureTry[] => storedOf(r).map(({ plan: _plan, ...x }) => x);
 const toView = (r: FailureRow): FailureView => ({ id: r.id, botId: r.bot_id, cls: r.class, tool: r.tool, provider: r.provider, detail: r.detail, tried: triedOf(r), status: r.status, resolvedBy: (r.resolved_by as FailureView["resolvedBy"]) || "", count: r.count, firstAt: r.first_at, lastAt: r.last_at, resolvedAt: r.resolved_at });
 const OPEN = "('auto', 'waiting', 'retrying')";
 
@@ -233,8 +242,8 @@ function refreshCard(r: FailureRow) {
 // ── Circuit breaker per provider ────────────────────────────────────────────────────────────────────────────────
 interface Breaker { hits: Map<string, { at: number; userId: string }>; openUntil: number; since: number; told: Set<string> }
 const breakers = new Map<string, Breaker>();
-/** Tests: forget the breakers and the planned new tries. */
-export function resetFailureState() { breakers.clear(); for (const t of timers.values()) clearTimeout(t); timers.clear(); }
+/** Tests: forget the breakers and the planned new tries, as a stopped server does. */
+export function resetFailureState() { breakers.clear(); for (const t of timers.values()) clearTimeout(t); timers.clear(); resumes.clear(); }
 
 /** A transient failure of `provider` for `bot`. Returns whether the provider's breaker is open now. */
 export function noteProviderFailure(provider: string, bot: Pick<BotRecord, "id" | "userId">, t = now()): boolean {
@@ -265,14 +274,17 @@ const RETRY_TEXT = "Your last turn stopped on a temporary problem ({why}). This 
 const CONTINUE_WITHOUT_TEXT = "The step {tool} failed. Your owner asks you to carry on without it: do not try that step again, finish what you can, and say plainly what was left undone.";
 const LOOP_TEXT = "You were going round in circles ({why}). Your owner asks you to try a different way: do not repeat the same call, step back, and finish the work another way, or say plainly what blocks you.";
 
-interface Resume { thread: number; tainted?: boolean; origin?: string; task?: string }
+interface Resume { thread: number; tainted?: boolean; origin?: string; task?: string; /** The routine run the work belongs to: its rules, its bill. */ spendScope?: string }
+/** The owner takes a routine's failed run over: the scheduler does not try it again. */
+const takeOver = (res: Resume) => { if (res.spendScope?.startsWith("routine:")) takenOver(res.spendScope.slice("routine:".length)); };
 /** The work goes on in a new turn (the queue keeps it across a restart once it is enqueued). */
 function resumeWork(r: FailureRow, text: string, res: Resume, byPerson: boolean) {
   const bot = bots.byId(r.bot_id);
   if (!bot) return;
   // A subscription engine keeps its own session, which may not hold the message it was answering: it rides along.
+  if (byPerson) takeOver(res);
   const task = res.task && isEngineRef(bot.model) ? `\n\nThe message you were answering:\n${res.task}` : "";
-  enqueue(bot.id, { kind: "system", text: text + task, thread: res.thread || undefined, tainted: res.tainted || undefined, origin: res.origin, ...(byPerson ? { byPerson: true } : { unattended: res.origin !== "user" ? true : undefined }) });
+  enqueue(bot.id, { kind: "system", text: text + task, thread: res.thread || undefined, tainted: res.tainted || undefined, origin: res.origin, spendScope: res.spendScope, ...(byPerson ? { byPerson: true } : { unattended: res.origin !== "user" ? true : undefined }) });
 }
 const resumes = new Map<string, Resume>();
 function planRetry(r: FailureRow, delayMs: number, why: string) {
@@ -283,9 +295,85 @@ function planRetry(r: FailureRow, delayMs: number, why: string) {
     const cur = failures.byId(r.id);
     if (!cur || (cur.status !== "auto" && cur.status !== "retrying")) return;
     resumeWork(cur, RETRY_TEXT.replace("{why}", why), resumes.get(r.id) ?? { thread: cur.thread }, false);
+    // Made: from here the queue keeps it (bot_queue), a restart must not plan it a second time.
+    save({ ...cur, tried: JSON.stringify(storedOf(cur).map((x) => (x.plan ? { ...x, plan: { ...x.plan, due: null } } : x))) });
   }, Math.max(0, delayMs));
   timer.unref?.();
   timers.set(r.id, timer);
+}
+
+/** No new try will be made: the incident waits for its owner, with its card (an old one gets no new card in the chat). */
+function leaveToOwner(bot: BotRecord, r: FailureRow, recent: boolean) {
+  const tried = triedOf(r);
+  if (tried.length) tried[tried.length - 1].ok = false;
+  const next: FailureRow = { ...r, tried: JSON.stringify(tried), status: "waiting" };
+  if (recent) showCard(bot, next, { remedies: remediesFor(r.class, { engine: isEngineRef(bot.model) ? engineOf(bot.model) : null }) });
+  else refreshCard(next);
+  save(next);
+}
+
+/** « Stop »: the new tries planned for a bot's work (one conversation's, or all) will not be made; each incident waits for its owner. Returns how many were a routine's. */
+export function endRetriesOf(bot: BotRecord, thread?: number): number {
+  let n = 0;
+  for (const r of failures.open(bot.id)) {
+    const timer = timers.get(r.id);
+    if (!timer || (thread !== undefined && r.thread !== thread)) continue;
+    clearTimeout(timer);
+    timers.delete(r.id);
+    if (resumes.get(r.id)?.spendScope) n++;
+    leaveToOwner(bot, r, true);
+  }
+  return n;
+}
+/** Whether a new try is planned here for this bot. */
+export const hasRetries = (botId: string): boolean => failures.open(botId).some((r) => timers.has(r.id));
+
+/**
+ * The incidents whose new try was the scheduler's (a scheduled routine run), once that try is over or will not come: its
+ * run went through (settled), failed again (the newer incident goes on), or was dropped — stopped, paused… (the owner's).
+ */
+export function settleScheduled(t = now()) {
+  for (const r of q.all<FailureRow>("SELECT * FROM bot_failures WHERE status = 'auto' AND tried LIKE '%\"scheduled\":true%'")) {
+    try {
+      const run = storedOf(r).at(-1)?.plan, runId = run?.scheduled ? run.spendScope?.slice("routine:".length) : undefined, bot = bots.byId(r.bot_id);
+      if (!runId || !bot) continue;
+      const mine = q.get<{ routine_id: string; at: number }>("SELECT routine_id, at FROM routine_runs WHERE id = ?", runId);
+      if (mine && (runs.active(mine.routine_id) || pendingTry(mine.routine_id))) continue;
+      const later = mine && routines.byId(mine.routine_id) ? runs.list(mine.routine_id).find((x) => x.status !== "skipped" && x.at >= mine.at && x.id !== runId) : undefined;
+      if (!later) { leaveToOwner(bot, r, r.last_at > t - RECOVER_MAX_MS); continue; }
+      const ok = later.status !== "error", tried = triedOf(r);
+      tried[tried.length - 1].ok = ok;
+      const next: FailureRow = { ...r, tried: JSON.stringify(tried), status: ok ? "resolved" : "dismissed", resolved_by: ok ? "auto" : "", resolved_at: t };
+      resumes.delete(r.id);
+      save(next);
+      refreshCard(next);
+    } catch (err) { console.error("[failures] scheduled", (err as Error)?.message ?? err); }
+  }
+}
+
+/** A planned try older than this when the server comes back is the owner's to decide. */
+const RECOVER_MAX_MS = 24 * 3600_000;
+/**
+ * At start-up (scheduler.ts): the new tries planned before the server stopped are planned again from their incidents. One
+ * whose work may have gone through since, that waited too long, or that the previous version left without its context goes
+ * to the owner with its card instead. A subscription's wait (sublimit.ts), a try already in the queue (bot_queue) and the
+ * scheduler's own (routinepacing.ts) are kept by those.
+ */
+export function recoverRetries(t = now()) {
+  for (const r of q.all<FailureRow>("SELECT * FROM bot_failures WHERE status = 'auto' ORDER BY first_at")) {
+    try {
+      const last = storedOf(r).at(-1), bot = bots.byId(r.bot_id);
+      if (!bot || timers.has(r.id) || !last || last.ok !== null || (last.action !== "retry" && last.action !== "provider_wait")) continue;
+      const recent = r.last_at > t - RECOVER_MAX_MS;
+      if (last.plan) {
+        const { due, scheduled, ...res } = last.plan;
+        resumes.set(r.id, res);
+        if (due === null && (scheduled || botQueue.unfinished().some((w) => w.bot_id === bot.id))) continue;
+        if (due !== null && recent && !uncertainSince(bot.id, r.first_at)) { planRetry(r, Math.max(due - t, timing.retryBaseMs / 10), tr(undefined, CLASS_TITLES[r.class])); continue; }
+      }
+      leaveToOwner(bot, r, recent);
+    } catch (err) { console.error("[failures] recover", (err as Error)?.message ?? err); }
+  }
 }
 
 // ── Teammates (« Entraide entre bots ») ─────────────────────────────────────────────────────────────────────────
@@ -387,8 +475,10 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   const uncertain = !!ctx.didSomething || uncertainSince(bot.id, ctx.since);
   const prev = sameOpen(bot.id, c.cls, c.tool, t, provider, ctx.thread);
   const mayHand = ctx.trigger.kind === "user" ? !ctx.trigger.member && !ctx.trigger.api : ctx.trigger.kind === "routine";
+  // A scheduled run: the scheduler tries it again by itself, unless its tries are used up (or it is never replayed).
+  const scheduledInMs = ctx.trigger.kind === "routine" && ctx.trigger.runId ? scheduledTryIn(ctx.trigger.runId) : null;
   const mate = mayHand && (HANDOFF_CLASSES.has(c.cls) || c.cls === "unknown" || c.cls === "subscription_limit") ? findTeammate(bot, provider, taskOf(ctx.trigger)) : null;
-  const decision = decideFailure({ cls: c.cls, retries: prev?.retries ?? 0, uncertain, existingRemedy: ctx.existingRemedy, fallback: ctx.fallbackUsed ?? null, teammate: mate ? { id: mate.id, name: mate.name } : null, breakerOpen: open, engine });
+  const decision = decideFailure({ cls: c.cls, retries: prev?.retries ?? 0, uncertain, existingRemedy: ctx.existingRemedy, fallback: ctx.fallbackUsed ?? null, teammate: mate ? { id: mate.id, name: mate.name } : null, breakerOpen: open, scheduledInMs, engine });
   const detail = clip(redactSecrets(bot.userId, String(ctx.text || (ctx.err as Error)?.message || ctx.err || "").replace(/\s+/g, " ").trim()), 400);
   const r: FailureRow = prev ? { ...prev, count: prev.count + 1, last_at: t, detail: detail || prev.detail, provider } : {
     id: newId("fail"), user_id: bot.userId, bot_id: bot.id, class: c.cls, tool: c.tool, provider, detail, tried: "[]", status: "waiting", resolved_by: "",
@@ -398,18 +488,21 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   // The previous automatic try, if any, did not work.
   for (const x of tried) if (x.ok === null) x.ok = false;
   let retryAt: number | undefined;
+  const run = runScopeOf(ctx.trigger);
+  const res: Resume = { thread: ctx.thread, tainted: ctx.tainted, origin: ctx.origin, task: taskOf(ctx.trigger), ...(run ? { spendScope: run } : {}) };
+  /** Plans the new try and writes what it needs with it. The scheduler's own is only written down. */
+  const plan = (x: FailureTry, delayMs: number) => {
+    tried.push({ ...x, plan: { ...res, task: res.task && clip(redactSecrets(bot.userId, res.task), 4000), ...(scheduledInMs === null ? { due: t + delayMs } : { due: null, scheduled: true }) } } as StoredTry);
+    r.status = "auto";
+    if (scheduledInMs === null) { r.retries += 1; planRetry(r, delayMs, tr(undefined, CLASS_TITLES[c.cls])); }
+  };
   switch (decision.auto) {
     case "retry":
-      tried.push({ action: "retry", at: t, ok: null });
-      r.status = "auto"; r.retries += 1; retryAt = t + (decision.delayMs ?? 0);
-      resumes.set(r.id, { thread: ctx.thread, tainted: ctx.tainted, origin: ctx.origin, task: taskOf(ctx.trigger) });
-      planRetry(r, decision.delayMs ?? 0, tr(undefined, CLASS_TITLES[c.cls]));
+      plan({ action: "retry", at: t, ok: null }, decision.delayMs ?? 0);
+      retryAt = t + (decision.delayMs ?? 0);
       break;
     case "provider_wait":
-      tried.push({ action: "provider_wait", at: t, ok: null, note: provider });
-      r.status = "auto"; r.retries += 1;
-      resumes.set(r.id, { thread: ctx.thread, tainted: ctx.tainted, origin: ctx.origin, task: taskOf(ctx.trigger) });
-      planRetry(r, Math.max(0, (breakers.get(provider)?.openUntil ?? t) - t), tr(undefined, CLASS_TITLES[c.cls]));
+      plan({ action: "provider_wait", at: t, ok: null, note: provider }, Math.max(0, (breakers.get(provider)?.openUntil ?? t) - t));
       tellOutage(provider, bot.userId, loc);
       break;
     case "fallback":
@@ -428,6 +521,7 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
     default:
       r.status = "waiting";
   }
+  if (r.status === "auto" || r.status === "waiting") resumes.set(r.id, res);
   r.tried = JSON.stringify(tried.slice(-12));
   if (decision.card) showCard(bot, r, { remedies: decision.remedies, engine, teammate: mate ? { id: mate.id, name: mate.name } : null, retryAt });
   save(r);
@@ -460,7 +554,8 @@ export function noteFallback(bot: BotRecord, err: unknown, from: string, to: str
 /**
  * A turn of the bot went through: its open brain-level incidents are settled (fixed automatically when the coordinator
  * was handling them, by the owner otherwise), and the automatic try that led here worked. Task-level ones (a step, a loop,
- * the request) stay until the owner settles them, unless they were being retried.
+ * the request) stay until the owner settles them, unless they were being retried. So does one whose new try is still to
+ * come for other work (another thread, or a routine's run in the main chat): that work is not done yet.
  */
 export function noteTurnOk(bot: Pick<BotRecord, "id">, model: string, thread: number) {
   try {
@@ -468,12 +563,13 @@ export function noteTurnOk(bot: Pick<BotRecord, "id">, model: string, thread: nu
     for (const r of failures.open(bot.id)) {
       if (TASK_LEVEL.has(r.class)) {
         if (r.status === "waiting" || r.thread !== thread) continue;
-      } else if (r.provider !== brainOf(model)) continue;
+      } else if (r.provider !== brainOf(model) || (timers.has(r.id) && (r.thread !== thread || (!thread && resumes.get(r.id)?.spendScope)))) continue;
       const tried = triedOf(r);
       for (const x of tried) if (x.ok === null) x.ok = true;
       const next: FailureRow = { ...r, tried: JSON.stringify(tried), status: "resolved", resolved_by: r.status === "auto" ? "auto" : "user", resolved_at: t };
       const timer = timers.get(r.id);
       if (timer) { clearTimeout(timer); timers.delete(r.id); }
+      resumes.delete(r.id);
       save(next);
       refreshCard(next);
     }
@@ -516,7 +612,7 @@ export async function actOnFailure(bot: BotRecord, id: string, action: FailureAc
   if (timer && action !== "reconnect" && action !== "connect_account" && action !== "switch_model") { clearTimeout(timer); timers.delete(r.id); }
   const next: FailureRow = { ...r };
   switch (action) {
-    case "dismiss": next.status = "dismissed"; next.resolved_at = now(); break;
+    case "dismiss": next.status = "dismissed"; next.resolved_at = now(); next.tried = JSON.stringify(triedOf(r)); resumes.delete(r.id); break;
     case "retry": next.status = "retrying"; resumeWork(r, (r.class === "loop_detected" ? LOOP_TEXT : RETRY_TEXT).replace("{why}", tr(undefined, CLASS_TITLES[r.class])), res, true); break;
     case "continue_without": next.status = "retrying"; resumeWork(r, r.class === "loop_detected" ? LOOP_TEXT.replace("{why}", r.tool) : CONTINUE_WITHOUT_TEXT.replace("{tool}", r.tool || "that failed"), res, true); break;
     case "restart_computer":
@@ -525,6 +621,7 @@ export async function actOnFailure(bot: BotRecord, id: string, action: FailureAc
     case "handoff": {
       const mate = findTeammate(bot, r.provider || brainOf(bot.model));
       if (!mate) throw new FailureActionRefused(tr(loc, "No other bot of yours has a working brain right now."));
+      takeOver(res);
       handTo(bot, mate, r.class, res.task ?? "", loc);
       const tried = triedOf(r);
       tried.push({ action: "handoff", at: now(), ok: true, note: mate.name });
