@@ -38,7 +38,8 @@ async function requestMoods(ids: string[]) {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12_000);
   try {
-    const response = await fetch("/companions/animations.json?ids=" + ids.join(","), {
+    // On the first visit after an upgrade an older worker may still control this page.
+    const response = await fetch("/companions/animations.json?ids=" + ids.join(",") + "&v=" + COMPANION_LOOP_VERSION, {
       signal: controller.signal, credentials: "omit", cache: "no-store",
     });
     // Older static web builds and the standalone development server have no media route.

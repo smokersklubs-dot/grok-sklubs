@@ -6,6 +6,7 @@
  * (iOS / iPadOS 16.4 or later: https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/).
  */
 import { api } from "../api";
+import { SERVICE_WORKER_URL } from "./serviceWorker";
 import type { PushDevice, PushState } from "../types";
 
 const FLAG = "sklubot.push";
@@ -53,7 +54,7 @@ function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration();
   if (existing) return existing;
-  await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.register(SERVICE_WORKER_URL);
   return navigator.serviceWorker.ready;
 }
 

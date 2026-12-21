@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { mustRun } from "./require-env.mjs";
+import { SERVICE_WORKER_URL } from "../src/lib/serviceWorker.ts";
+
+test("the service worker URL changes with the actual script, including on an existing installation", () => {
+  const digest = createHash("sha256").update(readFileSync(new URL("../public/sw.js", import.meta.url))).digest("hex");
+  assert.equal(SERVICE_WORKER_URL, "/sw.js?v=" + digest.slice(0, 12));
+});
 
 test("the shell cache bypasses the availability index and loops but still handles portraits", async () => {
   const handlers = {};
@@ -53,14 +60,16 @@ test("an interactive companion retries an empty index once, sharing requests and
     window.removeLast = () => render(ids);
   </script>`);
   const page = await browser.newPage({ reducedMotion: "no-preference" });
-  const counts = {}, errors = [], loops = [];
+  const counts = {}, errors = [], loops = [], versions = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", r => {
     if (r.url().includes("/companions/anim/")) loops.push(new URL(r.url()));
   });
   await page.route("**/recovery.html", route => route.fulfill({ contentType: "text/html", body: html }));
   await page.route("**/companions/animations.json?*", route => {
-    const ids = new URL(route.request().url()).searchParams.get("ids").split(",");
+    const params = new URL(route.request().url()).searchParams;
+    versions.push(params.get("v"));
+    const ids = params.get("ids").split(",");
     const json = {};
     for (const id of ids) {
       counts[id] = (counts[id] ?? 0) + 1;
@@ -77,6 +86,7 @@ test("an interactive companion retries an empty index once, sharing requests and
   // Wait beyond the next retry interval to detect accidental polling.
   await page.waitForTimeout(3_500);
   assert.deepEqual(counts, { "coeur-menthe": 2, "poire-charbon": 2, "poire-nuit": 1, "poire-perle": 1 });
+  assert.ok(versions.length && versions.every(v => v === "0c48ad57f4a6"));
   assert.ok(loops.length && loops.every(url => url.pathname.endsWith("/coeur-menthe-idle.webp") && url.search === "?v=0c48ad57f4a6"));
   assert.deepEqual(errors, []);
 });
