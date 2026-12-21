@@ -384,7 +384,6 @@ api.post("/auth/signup", async (c) => {
   const password = String(b.password ?? "");
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) fail(400, "Enter a valid email address.");
   if (password.length < 8) fail(400, "Choose a password of at least 8 characters.");
-  if (users.byEmail(email)) fail(409, "An account with this email already exists.");
   if (config.allowedEmails.length && !config.allowedEmails.includes(email.toLowerCase()) && !invited) fail(403, "This address is not allowed to create an account on this server.");
   const locale = pickLocale(b.locale, c.req.header("accept-language"));
   const firstAccount = users.count() === 0;
@@ -393,6 +392,7 @@ api.post("/auth/signup", async (c) => {
   try { assertEmailSignupPossible(firstAccount); } catch (err) { if (err instanceof PublicSignupError) return c.json({ error: err.text(locale), code: err.code }, err.status); throw err; }
   // OPEN_SIGNUP (publicsignup.ts): rate limits, disposable addresses and Turnstile on open sign-ups, before anything is created.
   await publicSignupGate(c, { email, token: b.turnstileToken, first: firstAccount, invited: invited || planInviteOpens(b.planInvite, email) });
+  if (users.byEmail(email)) fail(409, "An account with this email already exists."); // after the protections above, like any address
   // Hosted mode: the plan the account starts on and the terms of service, checked before anything is created.
   const choice: SignupChoice | null = signupChoice({ plan: b.plan, planInvite: b.planInvite, acceptTerms: b.acceptTerms, email, first: users.count() === 0 });
   // The account's first bot needs a place in the team (MAX_BOTS): checked before anything is created.
