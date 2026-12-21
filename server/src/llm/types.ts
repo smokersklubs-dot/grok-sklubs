@@ -42,6 +42,8 @@ export interface TurnUsage { inputTokens: number; outputTokens: number; cachedTo
   reasoningTokens?: number;
   /** How long the call took, in ms (llm/timeouts.ts measures every API call). */
   durationMs?: number;
+  /** Counts of a call that ended before its result: what the provider had already reported, else an estimate (llm/timeouts.ts). */
+  partial?: true;
   /** This call used an endpoint whose published trial has no token charge. */
   freeTrial?: boolean;
   /** The NAME of the key that paid for the call (providerkeys.ts key ring, freemodels.ts), never its value: the usage page's « Clé utilisée ». */
@@ -88,7 +90,14 @@ export interface TurnRequest {
   onToolStart?: (id: string, name: string) => void;
   /** Fired for anything at all received from the provider (headers, any byte or event): the call is alive (llm/timeouts.ts). */
   onActivity?: () => void;
+  /** The token counts the provider gives before the end of the call, each time it does (cumulative). */
+  onUsage?: (usage: Pick<TurnUsage, "inputTokens" | "outputTokens" | "cachedTokens">) => void;
+  /** Fired once when the call ends without its result although an answer had started: what it had used by then (llm/timeouts.ts). */
+  onCut?: (cut: CutCall) => void;
 }
+
+/** A call that ended without its result after its answer had started. */
+export interface CutCall { providerId: string; model: string; usage: TurnUsage }
 
 export interface LlmProvider {
   readonly id: string;

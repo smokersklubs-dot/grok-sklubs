@@ -106,6 +106,9 @@ compte restent possibles ; tout le reste est refusé (403 clair) ; aucun bot ne 
 - Chaque ligne de consommation dit qui paie (`usage.payer`) : `operator` (clés du service, fournisseurs prêtés,
   images, vidéos, voix et outils tiers payants faits avec les clés du serveur), `own` (clé du client), `subscription`
   (abonnement Claude / ChatGPT du client).
+- Une réponse interrompue avant la fin (arrêt, changement d'IA, coupure) laisse aussi une ligne, dès qu'un morceau en a
+  été reçu : le compte donné par le fournisseur s'il est déjà connu, sinon une estimation (contexte envoyé, texte et
+  réflexion reçus) au prix du modèle, marquée `estimated`. Un modèle gratuit reste à 0.
 - Le budget du mois civil (UTC) = budget de l'offre + recharges du mois. Les dépenses `operator` sont converties avec
   le taux USD → EUR ; un prix inconnu compte à son estimation prudente (`est_cost_usd`), comme partout dans Sklubot.
   Images, vidéos sans prix annoncé et voix comptent aux **estimations de l'opérateur** (Réglages), qui ne sont pas des
