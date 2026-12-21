@@ -96,3 +96,8 @@ test("meetings are shown as coming while no public plan includes them", () => {
   assert.match(read("components/Landing.tsx"), /meetings && planOpen\(/, "a plan nobody can take yet does not count");
   each((l, t) => assert.notEqual(t("lx.bento.b5s"), t("lx.bento.b5"), l));
 });
+
+test("the link preview says only what is true on every server: no free model promised there", () => {
+  const html = read("../index.html");
+  for (const name of ["description", "og:description"]) assert.doesNotMatch(html.match(new RegExp(`(?:name|property)="${name}" content="([^"]*)"`))[1], /OpenRouter|modèle IA gratuit/, name);
+});
