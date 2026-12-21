@@ -126,6 +126,7 @@ export function bindReviewAnswer(route: AskRoute, scope: AskReceiptScope, answer
  * with a price from a second result or with the model's own command arguments. */
 export function recordPeerReview(turn: Turn, call: ToolUseBlock, out: ToolOutput) {
   const read = ["docs_search", "web_fetch", "browser_open", "browser_read", "page_read", "reach_read", "file_read"].includes(call.name);
+  if (call.name === "bot_message") turn.askedPeer = true; // answered or not: "the reviewer" may then mean that teammate
   // afterTool also serves partial contexts. Proof requires a live turn on both sides.
   if ((!read && call.name !== "bot_message") || out.isError || turn.signal?.aborted !== false) return;
   if (read && turn.builtin?.has(call.name) && typeof out.content === "string" && out.summary !== "0 passages") {
@@ -146,7 +147,6 @@ export function recordPeerReview(turn: Turn, call: ToolUseBlock, out: ToolOutput
     sources.set(turn, recent);
     if (turn.ask) sources.set(turn.ask, recent);
   }
-  if (call.name === "bot_message") turn.askedPeer = true;
   const scope = out.askReceipt;
   if (call.name !== "bot_message" || call.input.wait !== true || !scope || scope.userId !== turn.user.id ||
       scope.askerId !== turn.bot.id || scope.askerGeneration !== turn.generation || scope.responderId === turn.bot.id) return;

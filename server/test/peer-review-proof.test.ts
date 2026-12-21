@@ -79,6 +79,18 @@ test("a teammate's real check of a text without any document number is accepted,
   assert.equal(checkedPeerReply(approved,"Nora a validé le texte."),"Nora a validé le texte.");
 });
 
+test("a teammate that was asked but did not answer, failed or could not be reached still counts as asked", () => {
+  const claim = "Le relecteur a validé le devis.";
+  for (const content of ["Nora ended its turn without an answer.", "Nora's turn failed.", "Stopped while waiting for the answer."]) {
+    const t = turn();
+    recordPeerReview(t, {type:"tool_use",id:"ask",name:"bot_message",input:{bot:"Nora",message:"Vérifie le devis",wait:true}}, {content,isError:true});
+    assert.equal(checkedPeerReply(t, claim), flagged(claim), content);
+  }
+  const read = turn();
+  recordPeerReview(read, {type:"tool_use",id:"read",name:"docs_search",input:{query:"devis"}}, {content:"no",isError:true});
+  assert.equal(checkedPeerReply(read, claim), claim, "nobody was asked");
+});
+
 test("no receipt can be manufactured by dispatch, a bare answer, a matching string or a copied scope", () => {
   const t = turn();
   const askReceipt = { userId:user.id, askId:"no-such-request", askerId:bot.id, askerGeneration:bot.generation,
