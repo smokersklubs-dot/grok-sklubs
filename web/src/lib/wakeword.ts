@@ -19,7 +19,7 @@ export const loose = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").t
 /** The phrases that wake this bot: a greeting with its name, or « Ok Ollobu ». */
 export function wakePhrases(botName: string): string[] {
   const name = loose(botName);
-  const out = ["ok sklubot", "okay sklubot", "hey sklubot", "salut sklubot"];
+  const out = ["ok ollobu", "okay ollobu", "hey ollobu", "salut ollobu", "ok sklubot", "okay sklubot", "hey sklubot", "salut sklubot"];
   if (name.length >= 2) for (const g of ["salut", "hey", "he", "ok", "okay", "dis", "bonjour", "hello", "hi"]) out.push(`${g} ${name}`);
   return out;
 }

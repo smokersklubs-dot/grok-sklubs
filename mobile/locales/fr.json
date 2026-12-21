@@ -1,7 +1,7 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Sklubot utilise l’appareil photo seulement quand tu prends une photo pour un bot.",
-    "NSPhotoLibraryUsageDescription": "Sklubot accède à tes photos seulement quand tu en joins une à un message.",
-    "NSMicrophoneUsageDescription": "Sklubot utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot."
+    "NSCameraUsageDescription": "Ollobu utilise l’appareil photo seulement quand tu prends une photo pour un bot.",
+    "NSPhotoLibraryUsageDescription": "Ollobu accède à tes photos seulement quand tu en joins une à un message.",
+    "NSMicrophoneUsageDescription": "Ollobu utilise le micro seulement quand tu lances toi-même une fonction vocale avec un bot."
   }
 }

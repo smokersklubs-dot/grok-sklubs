@@ -162,7 +162,7 @@ struct LockScreenView: View {
       HStack(spacing: 12) {
         TeamFacesView(context: context, compact: false)
         VStack(alignment: .leading, spacing: 5) {
-          Text("SKLUBOT").font(.headline)
+          Text("OLLOBU").font(.headline)
           TeamMetrics(context: context)
         }
         Spacer(minLength: 0)
@@ -202,7 +202,7 @@ struct SklubotTaskLiveActivity: Widget {
           } }
         }
         DynamicIslandExpandedRegion(.trailing) {
-          if isTeam(context) { Text("SKLUBOT").font(.caption.weight(.semibold)) }
+          if isTeam(context) { Text("OLLOBU").font(.caption.weight(.semibold)) }
           else { Text(started(context.state), style: .timer).font(.body.monospacedDigit()).frame(maxWidth: 70) }
         }
         DynamicIslandExpandedRegion(.bottom) {
