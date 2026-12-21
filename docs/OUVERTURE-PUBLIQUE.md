@@ -162,6 +162,9 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
       [MODE-HEBERGE.md](MODE-HEBERGE.md)) ; adresse de contact remplie.
 - [ ] `MAX_DESKTOPS` et `FREE_COMPUTERS_MAX` tiennent dans la mémoire du serveur (chaque ordinateur payant : 2 Go ;
       gratuit : 1 Go), avec de la marge pour Sklubot lui-même.
+- [ ] **Pare-feu des ordinateurs des bots en place sur le serveur** (obligatoire ; Coolify ne le pose pas) :
+      [DEPLOIEMENT.md](DEPLOIEMENT.md), « Isoler les ordinateurs des bots du serveur ». Allume l'ordinateur d'un bot, puis
+      Réglages → **Docteur** : la ligne doit être « OK », pas « pas vérifié ».
 - [ ] Sauvegarde automatique active et testée ([SAUVEGARDE.md](SAUVEGARDE.md)).
 - [ ] Les alertes de la Surveillance t'arrivent (Réglages → Surveillance).
 

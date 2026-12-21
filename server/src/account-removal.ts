@@ -4,11 +4,13 @@ import { assertSubscriptionDeletionSafe } from "./billing/subscriptions.js";
 import { account, bots } from "./store.js";
 import { telegram } from "./telegram.js";
 import { retireBot } from "./agent/retire.js";
-import { removeTeamFolder, removeWorkspace } from "./computer.js";
+import { closeBotLink } from "./botlink.js";
+import { removeTeamFolder, removeWorkspace, screen } from "./computer.js";
+import { sharedComputers } from "./sharedcomputers.js";
 import { connectors as connectorStore } from "./connectors.js";
 import { removeVoiceClones } from "./voice/routes.js";
 
-/** Removes an account and everything it owns (its bots and their computers, connectors, team folder, voice clones). */
+/** Removes an account and everything it owns (its bots and their computers, its shared computers, connectors, team folder, voice clones). */
 export async function removeAccountData(userId: string) {
   assertSubscriptionDeletionSafe(userId);
   // CPT-10: what the account owns is read first; the append-only trails of its missions and creations would otherwise
@@ -16,6 +18,13 @@ export async function removeAccountData(userId: string) {
   const owned = collectAccountIds(userId);
   purgeImmutableTrails(owned);
   for (const bot of bots.list(userId, true)) { if (bots.byId(bot.id)) { telegram.disconnect(bot); await retireBot(bot); removeWorkspace(bot.id); } }
+  // The account's shared computers belong to no single bot, so retireBot leaves them: container, home volume and socket go
+  // here. The record goes first: a computer that is no longer shared is wiped even if a stopped turn has not let go of it.
+  for (const { id } of sharedComputers.list(userId)) {
+    closeBotLink(id);
+    sharedComputers.remove(id);
+    await screen.resetShared(id).catch((err) => console.error(`[delete ${id}] shared computer:`, (err as Error).message)); // never stops the deletion
+  }
   for (const con of connectorStore.list(userId)) await connectorStore.remove(userId, con.id);
   for (const p of LIVE_PROVIDERS) removeLiveConfig(userId, p); // also forgets the unlocked vault-CLI session in memory
   removeTeamFolder(userId);

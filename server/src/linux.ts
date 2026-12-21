@@ -688,6 +688,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
         // The server's limit (awake: running and not being put to sleep, plus the others already allowed to start), customers first (serverRoom).
         await serverRoom(key, userId);
       }
+      if (wipedStarting.has(key)) throw new ComputerWipedError();
       if (power === "asleep") {
         const r = await docker(["start", nameOf(key)], { timeoutMs: 60_000 });
         if (r.code !== 0) throw new Error(`could not wake the computer: ${r.stderr.trim().slice(0, 300)}`);
@@ -707,6 +708,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
           r = await docker(computerRunArgs(key, { libraries, team, quota: [] }), { timeoutMs: 120_000 });
         }
         if (r.code !== 0) throw new Error(`could not create the computer: ${r.stderr.trim().slice(0, 300)}`);
+        if (wipedStarting.has(key)) { await eraseComputer(key); throw new ComputerWipedError(); }
         madeWith.set(key, spec);
         // Made without the team folder after having had it: the empty folder its mount left in the home volume goes
         // (rmdir only removes an empty one), so the bot does not mistake it for the shared folder.
@@ -727,7 +729,7 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
       throw new Error("the computer started but its screen did not come up");
     })();
     starting.set(key, pending);
-    pending.finally(() => { starting.delete(key); reserved.delete(key); accountReserved.delete(key); }).catch(() => {});
+    pending.finally(() => { starting.delete(key); wipedStarting.delete(key); reserved.delete(key); accountReserved.delete(key); }).catch(() => {});
   }
   await pending;
   const m = note(key, userId, "running");
@@ -1119,12 +1121,27 @@ export class SharedComputerInUseError extends Error {
   constructor() { super("This shared computer is being used by another bot right now. Try again when it has finished."); this.name = "SharedComputerInUseError"; }
 }
 
+/** Computers wiped while their start was still under way (waiting for room, or being made): that start gives up. */
+const wipedStarting = new Set<string>();
+class ComputerWipedError extends Error {
+  constructor() { super("This computer was wiped while it was starting. Try again: a fresh one is made."); this.name = "ComputerWipedError"; }
+}
+
+/** Deletes a computer's container and home volume. */
+async function eraseComputer(key: string) {
+  await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
+  const gone = await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  // Said in the server's log, so that a home volume Docker did not delete can still be found and removed by hand.
+  if (gone.code !== 0) console.error(`[computers] the volume ${volumeOf(key)} was not deleted: ${gone.stderr.trim().slice(0, 200) || "no answer from Docker"}`);
+}
+
 async function destroyKey(key: string) {
   const m = machines.get(key);
   if (allocator.isShared(key) && (m?.busy ?? 0) > 0) throw new SharedComputerInUseError();
+  // A start under way would otherwise make the computer again behind this, for a bot or an account that may be gone.
+  if (starting.has(key)) wipedStarting.add(key);
   tellStopping(key);
-  await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
-  await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  await eraseComputer(key);
   machines.delete(key);
   powerSeen.delete(key);
   dressedWith.delete(key);

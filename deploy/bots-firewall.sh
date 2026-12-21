@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Pare-feu facultatif des ordinateurs des bots (revue de sécurité, H2). À lancer sur l'hôte, en root :
+# Pare-feu des ordinateurs des bots (revue de sécurité, H2) : obligatoire dès que des inconnus peuvent avoir un compte
+# (inscriptions ouvertes, mode hébergé), recommandé sinon. Coolify ne le pose pas : docs/DEPLOIEMENT.md, « Isoler les
+# ordinateurs des bots du serveur ». Réglages → Docteur dit s'il est en place. À lancer sur l'hôte, en root :
 #   sudo bash deploy/bots-firewall.sh          met les règles (sans doublon : on peut le relancer)
 #   sudo bash deploy/bots-firewall.sh off      les retire
 #   sudo bash deploy/bots-firewall.sh status   les affiche
@@ -16,6 +18,7 @@
 # règle existe, -I l'insère en tête, -D la retire ; -m conntrack --ctstate ESTABLISHED,RELATED laisse passer les réponses).
 # Les règles ne survivent pas à un redémarrage de la machine : le service systemd installé avec « persist » les remet.
 #   sudo bash deploy/bots-firewall.sh persist  installe /etc/systemd/system/sklubot-bots-firewall.service
+# Le service relit ce fichier là où il se trouve : garde-le dans un dossier qui reste (/opt/sklubot-firewall, par exemple).
 set -euo pipefail
 IF="${SKLUBOT_BOTS_INTERFACE:-sklubot-bots}"
 PRIVATE=(169.254.0.0/16 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 127.0.0.0/8)
@@ -73,7 +76,9 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 UNIT
     systemctl daemon-reload
-    systemctl enable --now sklubot-bots-firewall.service
+    systemctl enable sklubot-bots-firewall.service
+    # « restart », pas « start » : le service reste actif après son passage, un simple démarrage ne remettrait pas les règles.
+    systemctl restart sklubot-bots-firewall.service
     echo "Service sklubot-bots-firewall installé : les règles reviennent à chaque démarrage."
     ;;
   *) echo "Usage : $0 [on|off|status|persist]" >&2; exit 2 ;;

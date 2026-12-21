@@ -21,6 +21,9 @@ services:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     image: sklubot-server
     restart: unless-stopped
+    # À l'arrêt, le serveur laisse jusqu'à 20 s aux tours en cours pour finir leur étape (GRACEFUL_STOP_SEC) ; sans cette
+    # ligne, Docker Compose le coupe au bout de 10 s. (Coolify applique son propre délai, 30 s par défaut.)
+    stop_grace_period: 30s
     # L95 : plafond de mémoire du serveur (les ordinateurs des bots ont le leur : DESKTOP_MEMORY). Assez large pour ne
     # jamais gêner un usage normal ; il empêche seulement Sklubot d'emporter toute la machine. Voir docs/DEPLOIEMENT.md.
     mem_limit: "${SKLUBOT_MEM_LIMIT:-3g}"

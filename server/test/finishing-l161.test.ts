@@ -238,6 +238,10 @@ test("failing disk: the probe names the problem; the server waits in safe mode (
   assert.match(html, /Le disque des données est plein/);
   assert.match(html, /The data disk is full/);
   assert.match(html, /rien n'est effacé/);
+  // A guide named on the card exists in the repository (both languages).
+  const named = safeModePage(p3, 30).match(/docs\/[\w./-]+\.md/g) ?? [];
+  assert.equal(named.length, 2, "French and English");
+  for (const doc of named) assert.ok(existsSync(path.join(import.meta.dirname, "..", "..", doc)), `${doc} does not exist`);
   // In-process: the card answers while the problem lasts; one line, however many looks; then it lets the start go on.
   let looks = 0;
   const lines: string[] = [];
