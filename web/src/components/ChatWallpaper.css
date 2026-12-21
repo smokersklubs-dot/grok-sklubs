@@ -10,6 +10,15 @@
 }
 .chat-wallpaper-layer { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .chat-wallpaper-layer > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: var(--wallpaper-opacity, .7); filter: blur(var(--wallpaper-blur, 0px)); }
+/* Like a welcome screen: the backdrop is at full strength while the conversation is empty, then steps back once
+   messages arrive so they stay easy to read. */
+.chat-wallpaper-layer > :is(img, video) { transition: opacity .6s var(--ease-out, ease); }
+.chat-wallpaper-layer.is-quiet > :is(img, video) { opacity: calc(var(--wallpaper-opacity, .7) * .45); }
+/* A moving backdrop can always be paused (WCAG 2.2.2); the choice is remembered on this device. */
+.chat-wallpaper-pause { position: absolute; z-index: 3; inset-inline-end: 14px; bottom: calc(var(--composer-h, 120px) + 14px); display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--wp-line, var(--border)); border-radius: 50%; background: var(--wp-glass-strong, var(--surface)); color: var(--text-2); -webkit-backdrop-filter: var(--wp-blur); backdrop-filter: var(--wp-blur); }
+.chat-wallpaper-pause:hover { color: var(--text); }
+.chat-wallpaper-pause:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (pointer: coarse) { .chat-wallpaper-pause { width: 44px; height: 44px; } }
 .chat-wallpaper-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 120px, transparent calc(100% - 200px), color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
 
 .main.chat.has-wallpaper .chat-head { margin: 10px 12px 0; border: 1px solid var(--wp-line); border-radius: 16px; background: var(--wp-glass); -webkit-backdrop-filter: var(--wp-blur); backdrop-filter: var(--wp-blur); }
@@ -42,7 +51,17 @@
 }
 
 .wallpaper-settings { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-5) var(--sp-6) var(--sp-6); overflow: auto; }
-.wallpaper-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.wallpaper-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 420px) { .wallpaper-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.wallpaper-tile.is-add .wallpaper-tile-pic { display: grid; place-items: center; color: var(--text-2); background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--border-strong); border: 0; }
+.wallpaper-tile.is-add:hover .wallpaper-tile-pic { color: var(--text); }
+.wallpaper-own { display: flex; flex-direction: column; gap: 6px; }
+.wallpaper-own-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wallpaper-own .muted { margin: 0; }
+.wallpaper-error { margin: 0; color: var(--danger, var(--text)); font-size: 13.5px; }
+.wallpaper-busy { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wallpaper-busy-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.wallpaper-busy-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s linear; }
 .wallpaper-tile { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 12.5px; text-align: center; }
 .wallpaper-tile-pic { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: center bottom; border-radius: 14px; background: var(--surface-2); box-shadow: 0 0 0 1px var(--border); }
 .wallpaper-tile.is-none .wallpaper-tile-pic { background: repeating-linear-gradient(135deg, var(--surface-2) 0 8px, var(--surface) 8px 16px); }
@@ -71,6 +90,6 @@
   .xfield-wallpaper-modal .wallpaper-settings { padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom)); }
 }
 @media (pointer: coarse) {
-  .wallpaper-scope > button, .wallpaper-segment > button { min-height: 44px; }
+  .wallpaper-scope > button, .wallpaper-segment > button, .wallpaper-own-actions > .btn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .modal.xfield-wallpaper-modal { animation: none; } }
