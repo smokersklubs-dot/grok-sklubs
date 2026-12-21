@@ -136,4 +136,23 @@ test("settings and automations survive one failing request or block", {
     } finally { await page.close(); }
   });
 
+  await context.test("Automatisations: one bot's failing routines keep the flows and the other routines", async () => {
+    const page = await newPage((path) => {
+      if (path === "/triggers") return { json: { triggers: [
+        { id: "t1", event: "board.task_done", botId: "b1", action: "flow", target: "f1" },
+        { id: "t2", event: "board.task_done", botId: "b1", action: "routine", target: "r1" },
+      ] } };
+      if (path === "/flows") return { json: { flows: [{ id: "f1", name: "Parcours du matin", steps: [] }] } };
+      if (path === "/bots/b1/routines") return { json: { routines: [{ id: "r1", name: "Routine du soir" }] } };
+      if (path === "/bots/b2/routines") return { status: 500, json: { error: "Bot introuvable." } };
+      if (path === "/bots/b3/routines") return { json: { routines: [] } };
+      return null;
+    });
+    try {
+      await page.goto(`${origin}__test_resilience?view=automations`);
+      await page.getByText("« Parcours du matin »").waitFor();
+      await page.getByText("« Routine du soir »").waitFor();
+      assert.equal(await page.getByText("« ? »").count(), 0);
+    } finally { await page.close(); }
+  });
 });
