@@ -3,8 +3,8 @@
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
-const CACHE = "sklubot-shell-v3";
-const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const CACHE = "sklubot-shell-v4";
+const SHELL = ["/", "/manifest.webmanifest", "/icon.svg?v=ollobu", "/icon-192.png?v=ollobu", "/icon-512.png?v=ollobu", "/apple-touch-icon.png?v=ollobu"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -87,8 +87,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       tag: data.tag || undefined,
       renotify: !!data.tag,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/icon-192.png?v=ollobu",
+      badge: "/icon-192.png?v=ollobu",
       requireInteraction: data.kind === "needs",
       data: { botId: data.botId || null, url: data.url || "/" },
     }),
