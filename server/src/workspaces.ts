@@ -159,6 +159,8 @@ export const workspaces = {
       }
       // Resources they shared stop being shared.
       q.run("DELETE FROM workspace_resources WHERE workspace_id = ? AND shared_by = ?", ws.id, targetId);
+      // Their own bots leave with them: private again, in the workspace's log too.
+      dropSharesOf(ws.id, targetId, actorId);
       // V1-040: what the workspace's bots kept about them (memberprefs.ts) goes with them.
       memberPrefs.forgetInWorkspace(ws.id, targetId);
     });
@@ -230,7 +232,10 @@ export const invites = {
     if (r.email.toLowerCase() !== user.email.toLowerCase()) refuse("This invitation was sent to another email address. Sign in with that address to accept it.");
     const claimed = q.run("UPDATE workspace_invites SET used_at = ? WHERE id = ? AND used_at IS NULL", now(), r.id);
     if (!claimed.changes) throw new WorkspaceError(404, "This invitation has expired or was already used. Ask for a new one.");
-    if (!roleOf(r.workspace_id, userId)) q.run("INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)", r.workspace_id, userId, r.role, now());
+    if (!roleOf(r.workspace_id, userId)) {
+      dropSharesOf(r.workspace_id, userId, userId); // joining (or coming back) shares none of their bots by itself
+      q.run("INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, ?, ?)", r.workspace_id, userId, r.role, now());
+    }
     wsAudit(r.workspace_id, userId, "member", `${user.email} joined as ${r.role}`);
     return toWorkspace(wsRow(r.workspace_id)!, roleOf(r.workspace_id, userId)!);
   },
@@ -238,7 +243,16 @@ export const invites = {
 
 // ── Shared bots ─────────────────────────────────────────────────────────────
 interface ShareRow { bot_id: string; workspace_id: string; access: string; members: string; approvals: string }
-const shareRow = (botId: string) => q.get<ShareRow>("SELECT * FROM bot_shares WHERE bot_id = ?", botId);
+/** The bot's share, while its owner is a member of that workspace: a share does not outlive the owner's membership. */
+const shareRow = (botId: string) => q.get<ShareRow>("SELECT s.* FROM bot_shares s JOIN bots b ON b.id = s.bot_id JOIN workspace_members m ON m.workspace_id = s.workspace_id AND m.user_id = b.user_id WHERE s.bot_id = ?", botId);
+/** Someone's own bots stop being shared to this workspace (they leave it, or are removed). */
+function dropSharesOf(workspaceId: string, userId: string, actorId: string) {
+  for (const b of q.all<{ id: string; name: string }>("SELECT b.id, b.name FROM bot_shares s JOIN bots b ON b.id = s.bot_id WHERE s.workspace_id = ? AND b.user_id = ?", workspaceId, userId)) {
+    q.run("DELETE FROM bot_shares WHERE bot_id = ? AND workspace_id = ?", b.id, workspaceId);
+    memberPrefs.forgetBotOutside(b.id, null); // V1-040: no one of a workspace uses it any more
+    wsAudit(workspaceId, actorId, "share", `${b.name} is private again`);
+  }
+}
 function toShare(r: ShareRow): BotShare {
   return { workspaceId: r.workspace_id, workspaceName: wsRow(r.workspace_id)?.name ?? "?", access: r.access === "list" ? "list" : "all", memberIds: JSON.parse(r.members || "[]"), approvals: r.approvals === "owner_or_admins" ? "owner_or_admins" : "owner" };
 }
@@ -392,7 +406,7 @@ export function adminView(workspaceId: string, userId: string): WorkspaceAdmin {
   const since = now() - 30 * 24 * 3600_000;
   const shared = q.all<ShareRow>("SELECT * FROM bot_shares WHERE workspace_id = ?", ws.id).map((r) => {
     const bot = bots.byId(r.bot_id);
-    return bot ? { id: bot.id, name: bot.name, ownerName: users.byId(bot.userId)?.name ?? "?", share: toShare(r) } : null;
+    return bot && roleOf(ws.id, bot.userId) ? { id: bot.id, name: bot.name, ownerName: users.byId(bot.userId)?.name ?? "?", share: toShare(r) } : null;
   }).filter((x): x is NonNullable<typeof x> => !!x);
   const audit = q.all<any>("SELECT * FROM workspace_audit WHERE workspace_id = ? ORDER BY id DESC LIMIT 200", ws.id)
     .map((r): WorkspaceAuditEntry => ({ id: r.id, at: r.at, actorId: r.actor_id, actorName: r.actor_name, kind: r.kind, text: r.text }));

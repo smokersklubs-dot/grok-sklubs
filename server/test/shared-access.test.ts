@@ -103,3 +103,39 @@ test("a mission links only to a decision of a bot the person can see", async () 
   assert.equal((await link(alice, bot.id, "apr_private")).status, 201);
   assert.equal((await link(bob, bot.id, "apr_shared")).status, 201);
 });
+
+test("a bot stops being shared when its owner leaves the workspace or is removed from it", async () => {
+  const seen = async (who: { cookie: string }) => ((await call(who.cookie, "GET", "/bots")).json.bots as any[]).map((b) => b.id);
+  const fay = person("fay@example.com", "Fay"), gus = person("gus@example.com", "Gus");
+  await join(fay, "member"); await join(gus, "member");
+  for (const [who, by, words] of [[fay, fay, "left"], [gus, alice, "removed"]] as const) {
+    const mine = bots.create(who.id, { name: `Bot of ${who.id}` }), kept = bots.create(who.id, { name: "Never shared" });
+    const other = (await call(who.cookie, "POST", "/workspaces", { name: "Elsewhere" })).json.workspace.id;
+    const elsewhere = bots.create(who.id, { name: "Shared elsewhere" });
+    assert.equal((await call(who.cookie, "PUT", `/bots/${mine.id}/share`, { workspaceId: wsId, access: "all", approvals: "owner_or_admins" })).status, 200);
+    assert.equal((await call(who.cookie, "PUT", `/bots/${elsewhere.id}/share`, { workspaceId: other, access: "all" })).status, 200);
+    q.run("INSERT INTO member_prefs (id, bot_id, user_id, workspace_id, text, source, created_at, updated_at) VALUES (?, ?, ?, ?, 'short answers', 'member', 1, 1)", `pref_${who.id}`, mine.id, bob.id, wsId);
+    assert.ok((await seen(bob)).includes(mine.id));
+    assert.equal((await call(by.cookie, "DELETE", `/workspaces/${wsId}/members/${who.id}`)).status, 200);
+    for (const p of [bob, dave, alice]) {
+      assert.ok(!(await seen(p)).includes(mine.id), "out of their list");
+      assert.equal((await call(p.cookie, "GET", `/bots/${mine.id}/rows`)).status, 404);
+      assert.equal((await call(p.cookie, "POST", `/bots/${mine.id}/messages`, { text: "hello" })).status, 404);
+    }
+    const own = ((await call(who.cookie, "GET", "/bots")).json.bots as any[]).find((b) => b.id === mine.id);
+    assert.equal(own.sharing, null, "their owner keeps it, private");
+    assert.equal(((await call(who.cookie, "GET", "/bots")).json.bots as any[]).find((b) => b.id === elsewhere.id).sharing.workspaceId, other, "a share in another workspace stays");
+    assert.equal(q.get("SELECT 1 FROM member_prefs WHERE bot_id = ?", mine.id), undefined, "what the bot kept about the others goes");
+    const log = (await call(alice.cookie, "GET", `/workspaces/${wsId}/admin`)).json;
+    assert.ok(log.audit.some((e: any) => e.kind === "share" && e.text.includes(mine.name)), `in the workspace's log (${words})`);
+    assert.ok(!JSON.stringify(log.audit).includes(kept.name));
+    // A share left by an earlier departure gives nothing either, and does not come back with the person.
+    q.run("INSERT INTO bot_shares (bot_id, workspace_id, access, members, approvals, created_at) VALUES (?, ?, 'all', '[]', 'owner_or_admins', 1)", mine.id, wsId);
+    assert.ok(!(await seen(bob)).includes(mine.id));
+    assert.equal((await call(dave.cookie, "GET", `/bots/${mine.id}/rows`)).status, 404);
+    await join(who, "member");
+    assert.ok(!(await seen(bob)).includes(mine.id), "coming back shares nothing by itself");
+    assert.equal((await call(who.cookie, "PUT", `/bots/${mine.id}/share`, { workspaceId: wsId, access: "all" })).status, 200);
+    assert.ok((await seen(bob)).includes(mine.id), "sharing it again works");
+  }
+});

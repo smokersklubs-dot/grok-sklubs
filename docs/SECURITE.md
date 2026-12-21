@@ -149,6 +149,8 @@ Quand tu partages un bot avec un espace de travail, **chaque personne a sa propr
 - les **fichiers** du bot restent les tiens : une personne de l'espace ne lit, dans une création, que les fichiers que le bot (ou toi) y a mis ;
 - « Communes » (ton choix) : tout le monde lit la même conversation, comme avant.
 
+Quand une personne quitte l'espace ou en est retirée, **ses propres bots redeviennent privés** (c'est noté au journal de l'espace) : l'équipe ne les utilise plus, et elle ne lit plus ce que l'équipe leur écrit.
+
 En mode privé, le membre peut envoyer des messages par la reconnaissance vocale du navigateur dans sa propre conversation. L’enregistrement d’appel et la voix gérée par le serveur utilisent le chat principal. Ils sont réservés au propriétaire en mode privé. Ce qu’un membre demande au bot de retenir va dans la mémoire du bot. Voir `server/src/memberchats.ts` et `server/test/member-private-chats.test.ts`.
 
 ## Préférences par personne avec un bot partagé (09/12/2026)
