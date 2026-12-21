@@ -53,6 +53,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         import React from "react";
         import { createRoot } from "react-dom/client";
         import { AccountEmailBlock, EmailConfirmPage, ForgotPassword, ResetPasswordPage, ServerMailSettings } from "/src/components/AccountRecovery.tsx";
+        import { GoogleAccountBlock } from "/src/components/GoogleLogin.tsx";
         import { VerifyEmailPage } from "/src/components/VerifyEmail.tsx";
         import { OpenRouterSignInButton } from "/src/components/OpenRouterConnect.tsx";
         import { ApiProvidersSection } from "/src/components/SecretsFilesProviders.tsx";
@@ -75,6 +76,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
           reset: [ResetPasswordPage, { token: "synthetic-test-token", onDone() {} }],
           confirm: [EmailConfirmPage, { token: "synthetic-confirmation-token" }],
           verify: [VerifyEmailPage, { token: "synthetic-confirmation-token", onDone() {} }],
+          password: [GoogleAccountBlock, { children: "Formulaire habituel" }],
           security: [AppSettings, { section: "account" }],
           oauth: [OpenRouterSignInButton, {}], providers: [ApiProvidersSection, { onChanged() {} }],
           models: [ModelsSection, {}], health: [ModelHealthLine, { botId: "audit-bot", model: "audit-model" }],
@@ -323,6 +325,39 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       await page.getByRole("status").filter({ hasText: done }).waitFor();
       assert.deepEqual(sent, ["synthetic-wrong", "synthetic-right"]);
       assert.equal(await page.getByLabel("Ton mot de passe").count(), 0);
+      await page.close();
+    }
+  });
+
+  await context.test("a first password is chosen from an e-mailed link when the server sends e-mail, else in the page", async () => {
+    for (const mail of [true, false]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+      page.setDefaultTimeout(15_000);
+      const sent = [];
+      let hasPassword = false;
+      await page.route("**/api/**", async (route) => {
+        const request = route.request(), url = new URL(request.url()).pathname;
+        if (url === "/api/account/google") return route.fulfill({ json: { enabled: true, linked: true, email: "google@example.invalid", hasPassword, mail } });
+        assert.equal(url, "/api/account/google/password");
+        sent.push(request.postDataJSON());
+        if (!mail) hasPassword = true;
+        return route.fulfill({ json: mail ? { ok: true, sent: true } : { ok: true } });
+      });
+      await open(page, "password");
+      if (mail) {
+        await page.getByText("ouvre le lien que nous envoyons à audit@example.invalid").waitFor();
+        assert.equal(await page.locator("input[type=password]").count(), 0);
+        await page.getByRole("button", { name: "Envoyer le lien" }).click();
+        await page.getByRole("status").filter({ hasText: "Lien envoyé à audit@example.invalid." }).waitFor();
+        await photo(page, "first-password-link-390.png");
+        assert.deepEqual(sent, [{}]);
+      } else {
+        for (const n of [0, 1]) await page.locator("input[type=password]").nth(n).fill("synthetic-password");
+        await page.getByRole("button", { name: "Choisir ce mot de passe" }).click();
+        await page.getByText("Formulaire habituel").waitFor();
+        assert.deepEqual(sent, [{ next: "synthetic-password" }]);
+      }
+      await fits(page);
       await page.close();
     }
   });

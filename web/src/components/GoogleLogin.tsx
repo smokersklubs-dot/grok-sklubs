@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, errText } from "../api";
-import { useStore } from "../store"; import { sideText } from "../i18n";
+import { useStore } from "../store"; import { sideText, useT } from "../i18n";
 import { CopyButton, ErrorNote } from "./ui";
 import "./GoogleLogin.css";
 
@@ -49,6 +49,8 @@ const TEXT = {
     mismatch: "Les deux mots de passe ne sont pas identiques.",
     setPassword: "Choisir ce mot de passe",
     passwordSet: "Mot de passe enregistré.",
+    passwordLinkIntro: "Pour le choisir, ouvre le lien que nous envoyons à {email} (valable 30 minutes). Tes autres appareils seront déconnectés.",
+    passwordLinkSent: "Lien envoyé à {email}. Regarde ta boîte de réception (et les indésirables).",
   },
   en: {
     or: "or",
@@ -89,6 +91,8 @@ const TEXT = {
     mismatch: "The two passwords are not the same.",
     setPassword: "Use this password",
     passwordSet: "Password saved.",
+    passwordLinkIntro: "To choose it, open the link we send to {email} (valid 30 minutes). Your other devices will be signed out.",
+    passwordLinkSent: "Link sent to {email}. Check your inbox (and the spam folder).",
   },
 };
 type Key = keyof typeof TEXT.fr;
@@ -235,7 +239,8 @@ export function GoogleLoginSettings() {
   );
 }
 
-interface AccountGoogle { enabled: boolean; linked: boolean; email: string | null; hasPassword: boolean }
+/** `mail`: the server sends e-mail, so a first password is chosen from a link sent to the account's address. */
+interface AccountGoogle { enabled: boolean; linked: boolean; email: string | null; hasPassword: boolean; mail?: boolean }
 
 /**
  * Settings → Account: an account created with Google has no password yet, so it chooses one here instead of the usual
@@ -243,6 +248,8 @@ interface AccountGoogle { enabled: boolean; linked: boolean; email: string | nul
  */
 export function GoogleAccountBlock({ children }: { children: ReactNode }) {
   const g = useG();
+  const t = useT();
+  const address = useStore((s) => s.user?.email ?? "");
   const uid = useId();
   const [info, setInfo] = useState<AccountGoogle | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -250,6 +257,7 @@ export function GoogleAccountBlock({ children }: { children: ReactNode }) {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState(false);
+  const [sent, setSent] = useState(false);
   const load = () => api<AccountGoogle>("GET", "/account/google").then(setInfo, () => setInfo(null));
   useEffect(() => { void load(); }, []);
   if (!info) return <>{children}</>;
@@ -260,6 +268,11 @@ export function GoogleAccountBlock({ children }: { children: ReactNode }) {
     e.preventDefault();
     setBusy(true); setError(null);
     try { await api("POST", "/account/google/password", { next }); setDone(true); setNext(""); setConfirm(""); await load(); } catch (err) { setError(errText(err)); }
+    setBusy(false);
+  };
+  const sendLink = async () => {
+    setBusy(true); setError(null);
+    try { await api("POST", "/account/google/password", {}); setSent(true); } catch (err) { setError(errText(err)); }
     setBusy(false);
   };
   const link = async () => {
@@ -274,7 +287,15 @@ export function GoogleAccountBlock({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {info.hasPassword ? children : (
+      {info.hasPassword ? children : info.mail ? (
+        <div className="google-form">
+          <p className="muted small">{g("setPasswordIntro")} {g("passwordLinkIntro", { email: address })}</p>
+          <div className="google-actions">
+            <button type="button" className="btn btn-primary btn-small" onClick={() => void sendLink()} disabled={busy}>{t(busy ? "recovery.sending" : "recovery.send")}</button>
+          </div>
+          {sent && <p className="muted small" role="status">{g("passwordLinkSent", { email: address })}</p>}
+        </div>
+      ) : (
         <form className="google-form" onSubmit={setPassword}>
           <p className="muted small">{g("setPasswordIntro")}</p>
           <div className="field">

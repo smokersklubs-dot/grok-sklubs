@@ -12584,6 +12584,8 @@ export const side: SideTexts = {
     "mismatch": "Le due password non sono uguali.",
     "setPassword": "Usa questa password",
     "passwordSet": "Password salvata.",
+    "passwordLinkIntro": "Per sceglierla, apri il link che inviamo a {email} (valido 30 minuti). Gli altri tuoi dispositivi verranno disconnessi.",
+    "passwordLinkSent": "Link inviato a {email}. Controlla la posta in arrivo (e la cartella spam).",
   },
   hosted: {
     "loading": "Caricamento…",

@@ -12582,6 +12582,8 @@ export const side: SideTexts = {
     "mismatch": "两次输入的密码不一致。",
     "setPassword": "使用这个密码",
     "passwordSet": "密码已保存。",
+    "passwordLinkIntro": "要设置密码，请打开我们发送到 {email} 的链接（30 分钟内有效）。你的其他设备将退出登录。",
+    "passwordLinkSent": "链接已发送到 {email}。请查看收件箱（以及垃圾邮件文件夹）。",
   },
   hosted: {
     "loading": "加载中…",

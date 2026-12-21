@@ -12891,6 +12891,8 @@ export const side: SideTexts = {
     "mismatch": "2つのパスワードが一致しません。",
     "setPassword": "このパスワードを使う",
     "passwordSet": "パスワードを保存しました。",
+    "passwordLinkIntro": "設定するには、{email} に送るリンクを開いてください（30 分間有効）。ほかのデバイスはログアウトされます。",
+    "passwordLinkSent": "{email} にリンクを送信しました。受信トレイ（と迷惑メールフォルダー）を確認してください。",
   },
   hosted: {
     "loading": "読み込み中…",

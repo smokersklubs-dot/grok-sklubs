@@ -41,7 +41,7 @@ import { audit, bots, now, sha256, users, type UserRecord } from "./store.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { invites } from "./workspaces.js";
 import { dropAllSessions, type SecondStep } from "./twofactor.js";
-import { sendNoticeMail } from "./accountmail.js";
+import { mailConfigured, sendNoticeMail, sendPasswordLink } from "./accountmail.js";
 import { accountOpened, claimAddress, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
@@ -546,7 +546,7 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
   api.get("/account/google", (c) => {
     const user = c.get("user") as UserRecord;
     const id = identityOf(user.id);
-    return c.json({ enabled: googleEnabled(), linked: !!id, email: id?.email ?? null, hasPassword: hasPassword(user) });
+    return c.json({ enabled: googleEnabled(), linked: !!id, email: id?.email ?? null, hasPassword: hasPassword(user), mail: mailConfigured() });
   });
   api.post("/account/google/link", handle(async (c) => {
     const user = c.get("user") as UserRecord;
@@ -561,11 +561,18 @@ export function registerGooglePrivate(api: Hono<any>, deps: GoogleDeps) {
     audit(user.id, "account", "Google account unlinked");
     return c.json({ ok: true });
   }));
-  // An account created with Google has no password: it can choose one here (no current password to give).
+  // An account created with Google has no password, so nothing to type here to show who is asking: where the server sends
+  // e-mail, the password is chosen from a link sent to the account's address; without e-mail, it is chosen here.
   api.post("/account/google/password", handle(async (c) => {
     const user = c.get("user") as UserRecord;
     deps.throttle(`pw:${user.id}`);
     if (hasPassword(user)) throw new GoogleError(409, "Your account already has a password. Change it with your current password.");
+    if (mailConfigured()) {
+      deps.throttle(`forgot:${user.email.toLowerCase()}`, 3);
+      sendPasswordLink(user);
+      audit(user.id, "account", "Link to choose a first password requested");
+      return c.json({ ok: true, sent: true });
+    }
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const next = String(b.next ?? "");
     if (next.length < 8) throw new GoogleError(400, "Choose a password of at least 8 characters.");
