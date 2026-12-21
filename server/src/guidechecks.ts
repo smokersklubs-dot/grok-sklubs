@@ -18,6 +18,7 @@ import { backupView } from "./autobackup.js";
 import { computerKind } from "./computer.js";
 import { doctorFindings } from "./doctor.js";
 import { doctorFacts } from "./doctorroutes.js";
+import { lookAtBotsWall } from "./botswall.js";
 import { isEngineRef } from "./agent/engine.js";
 import { warmupOf } from "./enginewarmup.js";
 import { gt } from "./guidei18n.js";
@@ -79,6 +80,7 @@ export async function runCheck(user: UserRecord, key: string): Promise<CheckResu
   if (m) {
     // The models line is not in doctor.ts's facts (the web adds it): the same question as models.available.
     if (m[1] === "models.available") return CHECKS["models.available"](user);
+    if (m[1] === "net.bots_wall" && isOperator(user.id)) await lookAtBotsWall();
     const bad = doctorFindings(doctorFacts(user)).filter((f) => f.checkId === m[1] && f.severity !== "ok");
     return say(user, bad.length === 0, "The Docteur line is fine now.", "The Docteur still says: to fix.");
   }

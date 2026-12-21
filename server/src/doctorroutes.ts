@@ -6,11 +6,12 @@ import { config, ROOT } from "./config.js";
 import { q } from "./db.js";
 import { keyring } from "./datakey.js";
 import { healthList } from "./health.js";
-import { isOperator } from "./hosted.js";
+import { hostedMode, isOperator } from "./hosted.js";
 import { pauses } from "./pauses.js";
 import { twoFactorOn } from "./twofactor.js";
 import { backupView } from "./autobackup.js";
 import { backupStatus } from "./monitor.js";
+import { botsWall, lookAtBotsWall } from "./botswall.js";
 import { bots, type UserRecord } from "./store.js";
 import { modelAvailable, resolveModel } from "./llm/index.js";
 import { botModelRef, cachedHealth } from "./modelhealth.js";
@@ -25,6 +26,7 @@ import { registerDoctorFixRoutes } from "./doctorfix.js";
  * L153 « Docteur », registered after the session check (routes.ts):
  *   GET /doctor   { findings, summary, install: boolean, node } — read-only. The installation lines (secret, https,
  *   permissions, disk, backups) are only for the instance owner or an operator; everyone gets their own account's lines.
+ *   One of them asks the awake computers whether the host's firewall is in place (botswall.ts), read-only as well.
  * Nothing is written, fixed or sent anywhere — except by « Corriger » on a safe line (doctorfix.ts, its own routes).
  */
 function perms(p: string): PathPerms {
@@ -61,11 +63,13 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
       publicUrl: config.publicUrl,
       trustProxy: config.trustProxy,
       openSignup: config.openSignup,
+      hosted: hostedMode(),
       allowedEmails: config.allowedEmails.length,
       setupCode: !!config.setupCode,
       users: q.get<{ n: number }>("SELECT COUNT(*) AS n FROM users")?.n ?? 0,
       dataKey: keyring().current.source,
       hostShell: config.hostShell,
+      botsWall: botsWall(),
       freeBytes: freeBytes(config.dataDir),
       dataDir: perms(config.dataDir),
       database: perms(config.dbPath),
@@ -91,8 +95,9 @@ export function doctorFacts(user: UserRecord, now = Date.now()): DoctorFacts {
 export function registerDoctorRoutes(api: Hono<any>) {
   registerStepGuideRoutes(api); // L153 / L145 « pas à pas » and « ce qui reste à installer » (stepguide.ts)
   registerDoctorFixRoutes(api); // « Corriger »: the safe, reversible fixes only (doctorfix.ts)
-  api.get("/doctor", (c) => {
+  api.get("/doctor", async (c) => {
     const user = c.get("user") as UserRecord;
+    if (isOperator(user.id)) await lookAtBotsWall(); // a few seconds at most, from computers already awake (botswall.ts)
     const facts = doctorFacts(user);
     const findings = doctorFindings(facts);
     return c.json({ findings, summary: doctorSummary(findings), install: !!facts.install, node: facts.install ? process.version : null, build: buildInfo(), composition: facts.composition ?? null }); // build: the same as /api/health
