@@ -148,3 +148,18 @@ test("the event stream: the first connection reloads the open chat, a silent str
     assert.equal(await page.evaluate(() => window.__store.getState().online), true);
   } finally { await context.close(); }
 });
+
+test("a request past its deadline ends in a readable error, and the send and the chat load have one", { skip }, async () => {
+  const { page, context } = await open("", async (_route, path) => path === "/hang");
+  try {
+    const result = await page.evaluate(() => window.__api.api("GET", "/hang", undefined, AbortSignal.timeout(100))
+      .then(() => null, (e) => ({ name: e.name, status: e.status, message: e.message })));
+    assert.deepEqual(result, { name: "ApiError", status: 0, message: "Impossible de joindre le serveur. Vérifie ta connexion et réessaie." });
+    const aborted = await page.evaluate(() => { const c = new AbortController(); const p = window.__api.api("GET", "/hang", undefined, c.signal).then(() => null, (e) => e.name); c.abort(); return p; });
+    assert.equal(aborted, "AbortError", "a cancel asked by the app stays a cancel");
+  } finally { await context.close(); }
+  const composer = readFileSync(join(root, "src/components/Composer.tsx"), "utf8");
+  const store = readFileSync(join(root, "src/store.ts"), "utf8");
+  assert.match(composer, /"POST", `\/bots\/\$\{bot\.id\}\/messages`[^\n]*AbortSignal\.timeout\(SEND_TIMEOUT_MS\)/);
+  assert.match(store, /"GET", `\/bots\/\$\{id\}\/rows`, undefined, AbortSignal\.timeout\(SEND_TIMEOUT_MS\)/);
+});
