@@ -6493,6 +6493,7 @@ export const fr: Dict = {
   "surv.det.disk_low": "Disque",
   "surv.det.backup": "Sauvegarde",
   "surv.det.hosted_budget": "Budgets des clients",
+  "surv.det.computer_storage": "Stockage des ordinateurs",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "Dépenses inhabituelles",
   "surv.det.login_failures": "Échecs de connexion",

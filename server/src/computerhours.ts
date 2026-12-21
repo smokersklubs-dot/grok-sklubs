@@ -126,4 +126,4 @@ export async function stopOrphanComputers(known: Set<string> = knownComputerName
   return stopped;
 }
 
-setWakeGate((userId) => wakeRefusal(userId, users.byId(userId)?.locale));
+setWakeGate("hours", (userId) => wakeRefusal(userId, users.byId(userId)?.locale));

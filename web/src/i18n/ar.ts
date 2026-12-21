@@ -6608,6 +6608,7 @@ export const ar: PartialDict = {
   "surv.det.disk_low": "القرص",
   "surv.det.backup": "النسخ الاحتياطي",
   "surv.det.hosted_budget": "ميزانيات العملاء",
+  "surv.det.computer_storage": "تخزين الحواسيب",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "إنفاق غير معتاد",
   "surv.det.login_failures": "محاولات دخول فاشلة",

@@ -6491,6 +6491,7 @@ export const en = {
   "surv.det.disk_low": "Disk",
   "surv.det.backup": "Backup",
   "surv.det.hosted_budget": "Customer budgets",
+  "surv.det.computer_storage": "Computers' storage",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "Unusual spending",
   "surv.det.login_failures": "Failed sign-ins",

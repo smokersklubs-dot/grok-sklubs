@@ -70,6 +70,10 @@ const FR: Record<string, string> = {
     "Ton offre permet {n} routines actives. Mets-en une en pause ou supprime-la, ou change d'offre (les offres : /tarifs), pour en ajouter une.",
   "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Bot desktops), or change plan (the plans: /pricing).":
     "Ton offre permet {n} ordinateur(s) allumé(s) en même temps, et ils sont tous occupés. Attends un peu puis réessaie, mets-en un en veille (Réglages → Bureaux des bots), ou change d'offre (les offres : /tarifs).",
+  "Your plan's storage ({limit}) is full ({used} used, with what your computers keep on their disks), so this computer is off. Nothing was deleted. Delete files from your bots' libraries or from the list in this chat, or change plan (the plans: /pricing).":
+    "L'espace de stockage de ton offre ({limit}) est plein ({used} utilisés, avec ce que tes ordinateurs gardent sur leurs disques) : cet ordinateur est donc éteint. Rien n'a été supprimé. Supprime des fichiers des bibliothèques de tes bots ou de la liste de cette conversation, ou change d'offre (les offres : /pricing).",
+  "This computer had written {size} outside its home folder, more than your plan's storage allows: it was turned off and will be made again from the start. Its home folder and its library are kept; what was installed elsewhere is not.":
+    "Cet ordinateur avait écrit {size} en dehors de son dossier personnel, plus que l'espace de stockage de ton offre : il a été éteint et sera refait à neuf. Son dossier personnel et sa bibliothèque sont gardés ; ce qui était installé ailleurs ne l'est pas.",
   "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).":
     "Le stockage de ton offre ({limit}) est plein ({used} utilisés). Supprime des fichiers des bibliothèques de tes bots, ou change d'offre (les offres : /tarifs).",
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
@@ -764,8 +768,9 @@ export function awakeLimitFor(userId: string): { max: number; error: () => PlanL
 }
 setAwakeLimit(awakeLimitFor);
 
-// Storage: the account's bot libraries and team folder on the server (what its bots keep). Measured at most every five
-// minutes per account (a walk of the folders), and kept up to date in between with what goes through the server.
+// Storage: the account's bot libraries and team folder on the server (what its bots keep), plus what its computers keep
+// on their own disks past their free share (computerdisk.ts). The folders are measured at most every five minutes per
+// account (a walk), and kept up to date in between with what goes through the server.
 const STORAGE_TTL_MS = 5 * 60_000;
 const storageCache = new Map<string, { at: number; bytes: number }>();
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -781,24 +786,42 @@ function folderBytes(dir: string, budget: { left: number }): number {
   }
   return total;
 }
-export function storageBytes(userId: string, fresh = false): number {
+/** What the account's libraries and team folder hold; `measured`: their size read outside when they are too many files to walk here. */
+function libraryBytes(userId: string, fresh = false): number {
   const c = storageCache.get(userId);
   if (c && !fresh && now() - c.at < STORAGE_TTL_MS) return c.bytes;
   const budget = { left: 500_000 };
   let bytes = 0;
-  for (const b of bots.list(userId, true)) bytes += folderBytes(path.join(config.workspaceDir, safeId(b.id)), budget);
-  bytes += folderBytes(path.join(config.dataDir, "team", safeId(userId)), budget);
+  for (const dir of storageFolders(userId)) bytes += folderBytes(dir, budget);
+  if (budget.left < 0) { uncounted.add(userId); bytes = Math.max(bytes, computerStorage.libraries(userId)); } else uncounted.delete(userId);
   storageCache.set(userId, { at: now(), bytes });
   return bytes;
 }
+/** The folders of this server an account's storage is made of: each bot's library, and the team folder. */
+export const storageFolders = (userId: string): string[] => [...bots.list(userId, true).map((b) => path.join(config.workspaceDir, safeId(b.id))), path.join(config.dataDir, "team", safeId(userId))];
+/** Accounts whose folders hold more files than the walk above counts (computerdisk.ts measures them another way). */
+const uncounted = new Set<string>();
+export const storageUncounted = (userId: string) => uncounted.has(userId);
+/** Set by computerdisk.ts: what the account's computers keep on their own disks past their free share, and a library measured outside. */
+let computerStorage = { computers: (_userId: string) => 0, libraries: (_userId: string) => 0 };
+export const setComputerStorage = (s: typeof computerStorage) => { computerStorage = s; };
+export const storageBytes = (userId: string, fresh = false): number => libraryBytes(userId, fresh) + computerStorage.computers(userId);
+/** The plan's storage, in bytes (null: no limit — not hosted mode, an operator, or a plan without that limit). */
+export const storageLimitOf = (userId: string): number | null => { const gb = limited(userId)?.storageGb; return gb === null || gb === undefined ? null : gb * 1e9; };
+/** The account is over its storage because of its computers: why they are off (computerdisk.ts), or null. */
+export function computerStorageRefusal(userId: string, fresh = false): PlanLimitError | null {
+  const limit = storageLimitOf(userId);
+  if (limit === null) return null;
+  const used = storageBytes(userId, fresh);
+  return used > limit ? new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used, with what your computers keep on their disks), so this computer is off. Nothing was deleted. Delete files from your bots' libraries or from the list in this chat, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) }) : null;
+}
 setLibraryWriteGuard((botId, size, checkOnly) => {
   const owner = bots.byId(botId)?.userId;
-  const plan = owner ? limited(owner) : null;
-  if (!owner || plan?.storageGb === null || plan?.storageGb === undefined) return;
-  const limit = plan.storageGb * 1e9;
-  const used = storageBytes(owner);
+  const limit = owner ? storageLimitOf(owner) : null;
+  if (!owner || limit === null) return;
+  const library = libraryBytes(owner), used = library + computerStorage.computers(owner);
   if (used + size > limit) throw new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
-  if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: used + size });
+  if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: library + size });
 });
 
 // ── Plan invitations ─────────────────────────────────────────────────────────────────────────────────────────────

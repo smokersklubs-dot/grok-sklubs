@@ -5241,6 +5241,7 @@ export const pt: PartialDict = {
   "surv.det.disk_low": "Disco",
   "surv.det.backup": "Backup",
   "surv.det.hosted_budget": "Orçamentos de clientes",
+  "surv.det.computer_storage": "Armazenamento dos computadores",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "Gastos incomuns",
   "surv.det.login_failures": "Logins que falharam",

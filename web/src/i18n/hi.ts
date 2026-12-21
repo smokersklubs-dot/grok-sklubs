@@ -6422,6 +6422,7 @@ export const hi: PartialDict = {
   "surv.det.disk_low": "डिस्क",
   "surv.det.backup": "बैकअप",
   "surv.det.hosted_budget": "ग्राहक बजट",
+  "surv.det.computer_storage": "कंप्यूटरों की स्टोरेज",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "असामान्य खर्च",
   "surv.det.login_failures": "फ़ेल लॉग इन",

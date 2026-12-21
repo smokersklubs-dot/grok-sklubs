@@ -5206,6 +5206,7 @@ export const zh: PartialDict = {
   "surv.det.disk_low": "磁盘",
   "surv.det.backup": "备份",
   "surv.det.hosted_budget": "客户预算",
+  "surv.det.computer_storage": "电脑存储",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "异常花费",
   "surv.det.login_failures": "登录失败",

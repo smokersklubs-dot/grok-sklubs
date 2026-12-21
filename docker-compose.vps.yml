@@ -176,6 +176,8 @@ services:
       DISK_FREE_MIN_MB: "${SKLUBOT_DISK_FREE_MIN_MB:-2048}"
       # Sous cet espace libre (Mo), aucun NOUVEL ordinateur de bot n'est créé (une carte le dit ; 0 = jamais).
       COMPUTER_DISK_MIN_MB: "${SKLUBOT_COMPUTER_DISK_MIN_MB:-3072}"
+      # Mode hébergé : ce que chaque ordinateur peut garder sur son propre disque (Mo) avant de compter dans le stockage de l'offre.
+      COMPUTER_HOME_FREE_MB: "${SKLUBOT_COMPUTER_HOME_FREE_MB:-2048}"
       # Ordinateurs partagés entre les bots d'un compte : au plus ce nombre par compte.
       MAX_SHARED_COMPUTERS: "${SKLUBOT_MAX_SHARED_COMPUTERS:-3}"
       DESKTOP_CPUS: "${SKLUBOT_DESKTOP_CPUS:-2}"

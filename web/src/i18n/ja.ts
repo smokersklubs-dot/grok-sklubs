@@ -6360,6 +6360,7 @@ export const ja: PartialDict = {
   "surv.det.disk_low": "ディスク",
   "surv.det.backup": "バックアップ",
   "surv.det.hosted_budget": "顧客の予算",
+  "surv.det.computer_storage": "コンピューターのストレージ",
   "surv.det.docker": "Docker",
   "surv.det.cost_spike": "いつもと違う支出",
   "surv.det.login_failures": "サインインの失敗",

@@ -9,7 +9,7 @@ import type { ElementAnswer, ElementRequest, ElementSnapshot } from "./screen-el
 import type { HeldDownload } from "./browser-downloads.js";
 import { BROWSER_PY, browserTrouble, dialogWords, tabNote, type BrowserAnswer, type GuardedClick } from "./browser-cdp.js";
 import { refreshImageSandbox, sandboxRunArgs, sandboxSpec } from "./browsersandbox.js";
-import { assertDiskRoomForComputer } from "./computerguard.js";
+import { assertDiskRoomForComputer, assertDiskRoomToWake } from "./computerguard.js";
 
 /**
  * A real Linux computer per bot: one container each, with a graphical desktop, a browser, a terminal
@@ -74,7 +74,7 @@ const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
  * (sharedcomputers.ts). Container and home volume are named after the key.
  */
 const nameOf = (key: string) => `sklubot-${safeId(key)}`;
-const volumeOf = (key: string) => `sklubot-home-${safeId(key)}`;
+export const volumeOf = (key: string) => `sklubot-home-${safeId(key)}`;
 
 // ── Which computer a bot uses (Part B: shared computers) ─────────────────────
 export interface ComputerAllocator {
@@ -128,7 +128,7 @@ export async function linuxReady(): Promise<{ ok: boolean; reason: string }> {
  * When Sklubot runs in a container, that folder only exists inside a Docker volume, so the same
  * sub-folder of that volume is mounted instead.
  */
-function libraryMount(workspace: string, dst = "/root/files", readonly = false): string[] {
+export function libraryMount(workspace: string, dst = "/root/files", readonly = false): string[] {
   if (!config.dataVolume) return ["-v", `${workspace}:${dst}${readonly ? ":ro" : ""}`];
   const sub = path.relative(config.dataDir, workspace).split(path.sep).join("/");
   return ["--mount", `type=volume,src=${config.dataVolume},dst=${dst},volume-subpath=${sub}${readonly ? ",readonly" : ""}`];
@@ -364,9 +364,10 @@ async function sleepMachine(key: string) {
 /** Hosted mode (hosted.ts): how many computers an account may keep awake, and the error when they are all busy. */
 let awakeLimitOf: (userId: string) => { max: number; error: () => Error } | null = () => null;
 export const setAwakeLimit = (fn: typeof awakeLimitOf) => { awakeLimitOf = fn; };
-/** L95 (computerhours.ts): an account past its computer hours gets this error instead of a computer that is asleep. */
-let wakeGate: (userId: string) => Error | null = () => null;
-export const setWakeGate = (fn: typeof wakeGate) => { wakeGate = fn; };
+/** Why an account may not start a computer that is asleep, asked in turn: its hours of the month (L95, computerhours.ts), its storage (computerdisk.ts). */
+type WakeGate = (userId: string) => Error | null | Promise<Error | null>;
+const wakeGates = new Map<string, WakeGate>();
+export const setWakeGate = (name: string, fn: WakeGate) => { wakeGates.set(name, fn); };
 /** Computers allowed to start under an account's own limit, not running yet (key → account). */
 const accountReserved = new Map<string, string>();
 
@@ -681,8 +682,8 @@ async function wake(key: string, userId: string, workspace?: string): Promise<Ma
       if (power !== "running") {
         // Load fix 3: a NEW computer (no container, no home volume yet) is not made when the disk is nearly full.
         if (power === "absent" && (await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 })).code !== 0) assertDiskRoomForComputer();
-        const refused = wakeGate(userId);
-        if (refused) throw refused;
+        else assertDiskRoomToWake(); // an existing one goes on writing as soon as it is on
+        for (const gate of wakeGates.values()) { const refused = await gate(userId); if (refused) throw refused; }
         // The account's own share first (D-23, see accountRoom), then the server's limit.
         await accountRoom(key, userId);
         // The server's limit (awake: running and not being put to sleep, plus the others already allowed to start), customers first (serverRoom).
@@ -1127,12 +1128,16 @@ class ComputerWipedError extends Error {
   constructor() { super("This computer was wiped while it was starting. Try again: a fresh one is made."); this.name = "ComputerWipedError"; }
 }
 
+/** Told once a computer's home volume is deleted (computerdisk.ts: it takes no room any more). */
+let erased: (key: string) => void = () => {};
+export const onComputerErased = (fn: typeof erased) => { erased = fn; };
 /** Deletes a computer's container and home volume. */
 async function eraseComputer(key: string) {
-  await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
+  await docker(["rm", "-f", checkName(key), nameOf(key)], { timeoutMs: 30_000 }); // a measure under way would keep the volume in use
   const gone = await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
   // Said in the server's log, so that a home volume Docker did not delete can still be found and removed by hand.
   if (gone.code !== 0) console.error(`[computers] the volume ${volumeOf(key)} was not deleted: ${gone.stderr.trim().slice(0, 200) || "no answer from Docker"}`);
+  else erased(key);
 }
 
 async function destroyKey(key: string) {
@@ -1189,13 +1194,16 @@ export async function diskScript(botId: string, workspace: string, script: strin
   if ((await powerOfKey(key)) === "running") return docker(["exec", nameOf(key), "sh", "-c", script, "sh", ...args], { timeoutMs, maxBytes: 2_000_000 });
   const vol = await docker(["volume", "inspect", "--format", "{{.Name}}", volumeOf(key)], { timeoutMs: 8000 });
   if (vol.code !== 0) return null;
-  return docker([
-    "run", "--rm", "--network", "none", "--memory", "256m", "--pids-limit", "256",
-    "--cap-drop", "ALL", ...COMPUTER_CAPS.flatMap((cap) => ["--cap-add", cap]), "--security-opt", "no-new-privileges",
-    "-v", `${volumeOf(key)}:/root`, ...libraryMount(workspace), "--label", "sklubot=disk-check",
-    "--entrypoint", "sh", config.desktopImage, "-c", script, "sh", ...args,
-  ], { timeoutMs, maxBytes: 2_000_000 });
+  return diskBox(["-v", `${volumeOf(key)}:/root`, ...libraryMount(workspace)], "sh", ["-c", script, "sh", ...args], timeoutMs);
 }
+/** The container that measures a computer's home volume (computerdisk.ts): named, so that a wipe can end it. */
+export const checkName = (key: string) => `sklubot-check-${safeId(key)}`;
+/** One program of the desktop image in a throwaway container that only sees `mounts` (no network, a computer's reduced privileges). */
+export const diskBox = (mounts: string[], entrypoint: string, args: string[], timeoutMs = 120_000): Promise<Exec> => docker([
+  "run", "--rm", "--network", "none", "--memory", "256m", "--pids-limit", "256",
+  "--cap-drop", "ALL", ...COMPUTER_CAPS.flatMap((cap) => ["--cap-add", cap]), "--security-opt", "no-new-privileges",
+  ...mounts, "--label", "sklubot=disk-check", "--entrypoint", entrypoint, config.desktopImage, ...args,
+], { timeoutMs, maxBytes: 2_000_000 });
 
 /** See linuxScreen.hold. A computer not known yet (never woken by this server) has nothing to hold. */
 export function holdMachine(botId: string): () => void {
@@ -1266,14 +1274,20 @@ export async function pruneLongAsleep(days: number, max = 3): Promise<{ key: str
   }
   const out: { key: string; userId: string }[] = [];
   for (const { m } of aged.sort((a, b) => a.at - b.at).slice(0, max)) {
-    if (m.busy > 0 || starting.has(m.key)) continue;
-    const rm = await docker(["rm", nameOf(m.key)], { timeoutMs: 30_000 }); // no -f, no -v: a running one is refused, volumes stay
-    if (rm.code !== 0) continue;
-    dressedWith.delete(m.key);
-    note(m.key, m.userId, "absent");
+    if (m.busy > 0 || !(await dropContainer(m.key))) continue;
     out.push({ key: m.key, userId: m.userId });
   }
   return out;
+}
+/** Removes a stopped computer's container; its home volume and library stay, and it is made again from the image on its next use. */
+export async function dropContainer(key: string): Promise<boolean> {
+  const m = machines.get(key);
+  if (!m || starting.has(key)) return false;
+  const rm = await docker(["rm", nameOf(key)], { timeoutMs: 30_000 }); // no -f, no -v: a running one is refused, volumes stay
+  if (rm.code !== 0) return false;
+  dressedWith.delete(key);
+  note(key, m.userId, "absent");
+  return true;
 }
 
 export async function sleepBiggestIdle(): Promise<{ key: string; userId: string; bytes: number } | null> {

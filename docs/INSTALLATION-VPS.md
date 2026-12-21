@@ -349,7 +349,8 @@ données ». La clé fait partie des secrets sauvegardés (chiffrés) : garde au
   le dit). Indépendamment, quand il reste moins de `SKLUBOT_DISK_FREE_MIN_MB` (2048 par défaut) sur le disque des
   données, Sklubot met en veille l'ordinateur inactif qui a le plus écrit et le dit dans le fil du bot.
   Et sous `SKLUBOT_COMPUTER_DISK_MIN_MB` (3072 par défaut), aucun **nouvel** ordinateur de bot n'est créé : le bot
-  affiche une carte « disque presque plein » avec Continuer (un ordinateur déjà créé se rallume normalement).
+  affiche une carte « disque presque plein » avec Continuer (un ordinateur déjà créé se rallume tant qu'il reste plus de
+  `SKLUBOT_DISK_FREE_MIN_MB`).
 
 ## Utiliser tes abonnements Claude et ChatGPT (sans clé d'API)
 
