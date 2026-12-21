@@ -10,10 +10,8 @@
 export type LatencyStage = "stt" | "firstText" | "firstAudio";
 export interface TurnLatency { endSilenceMs: number; stt: number | null; firstText: number | null; firstAudio: number | null }
 
-export const END_SILENCE_MS = (() => {
-  const v = Number(process.env.VOICE_END_SILENCE_MS);
-  return Number.isFinite(v) && v > 0 ? Math.min(2000, Math.max(300, Math.round(v))) : 800;
-})();
+import { END_SILENCE_MS } from "./vad.js";
+export { END_SILENCE_MS };
 
 export class TurnTimer {
   private t0 = 0;

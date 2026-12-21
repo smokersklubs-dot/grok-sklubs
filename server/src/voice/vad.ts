@@ -10,7 +10,12 @@
  * The session raises `startMs` while the bot is talking (barge-in sensitivity), so a cough or the bot's own echo does
  * not cut it off.
  */
-import { END_SILENCE_MS } from "./latency.js";
+/** End-of-turn silence: VOICE_END_SILENCE_MS (300–2000, default 800). Kept here, without imports, so scripts can load
+ * this file on its own (scripts/intelligence/preprod-voice.test.mjs); latency.ts re-exports it. */
+export const END_SILENCE_MS = (() => {
+  const v = Number(process.env.VOICE_END_SILENCE_MS);
+  return Number.isFinite(v) && v > 0 ? Math.min(2000, Math.max(300, Math.round(v))) : 800;
+})();
 export interface VadOptions { sampleRate: number; frameMs: number; startMs: number; endMs: number; maxMs: number; absMin: number; ratio: number; prerollMs: number }
 export const DEFAULT_VAD: VadOptions = { sampleRate: 16000, frameMs: 20, startMs: 100, endMs: END_SILENCE_MS, maxMs: 30_000, absMin: 0.015, ratio: 3, prerollMs: 300 };
 

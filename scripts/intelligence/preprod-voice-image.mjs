@@ -19,7 +19,7 @@ const events = vad.push(new Int16Array(32_000).fill(6000, 0, 16_000));
 assert.equal(events[0]?.type, "start");
 assert.equal(events[1]?.type, "end");
 const fields = whisperFields(wavOf(events[1].audio), "fr", true, true);
-assert.equal(fields.audio_ctx, "256");
+assert.equal(fields.audio_ctx, "512");
 assert.equal(fields.no_context, "true");
 
 function rejectedWithoutSession(path) {
