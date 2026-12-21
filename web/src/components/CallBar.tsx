@@ -20,6 +20,9 @@ export function CallBar({ botId }: { botId: string }) {
   const rows = useStore((s) => s.threads[botId]?.rows);
   const [expanded, setExpanded] = useState(false);
   const [stage, setStage] = useState(false);
+  // A call that starts opens in full screen, like a phone call; « Réduire » brings it back to the bar.
+  const ours = !!call && call.botId === botId;
+  useEffect(() => { setStage(ours); }, [ours]);
   const t = useT();
   const now = useTick(call?.bargedAt ? 250 : 1000, !!call && call.status === "live");
   const log = useRef<HTMLDivElement>(null);

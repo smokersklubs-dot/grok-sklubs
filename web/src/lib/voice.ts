@@ -61,6 +61,12 @@ let lineId = 100_000;
 let primed: AudioContext | null = null;
 export function primeCallAudio(): void {
   dropPrimedAudio();
+  // iPhone (Safari 16.4+): otherwise page audio follows the silent switch and the bot's reply can stay mute.
+  // "play-and-record": microphone and speaker together, like a phone call. Elsewhere the object is missing: no change.
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== "play-and-record") session.type = "play-and-record";
+  } catch { /* not supported */ }
   if (typeof AudioContext === "undefined") return;
   try { primed = new AudioContext(); void primed.resume().catch(() => undefined); } catch { primed = null; }
 }
@@ -125,6 +131,8 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     primed = null;
     attempt.ctx = ctx;
     await ctx.resume().catch(() => undefined);
+    // iPhone: opening the microphone or another sound interrupts the context ("interrupted"); start it again afterwards.
+    ctx.onstatechange = () => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined); };
     if (opening !== attempt) return true;
     await ctx.audioWorklet.addModule("/voice-worklet.js");
   } catch {
