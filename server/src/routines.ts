@@ -3,7 +3,7 @@ import { config } from "./config.js";
 import { describeCron, nextRun } from "./cron.js"; import { belowFloor, floorNote, nextFlooredRun } from "./routinefloor.js";
 import { defaultModelRef } from "./llm/index.js";
 import { costOf } from "./usage.js";
-import { newId, now, randomToken } from "./store.js";
+import { newId, now, randomToken, users } from "./store.js";
 import { tr } from "./i18n.js";
 import { NATIVE_TRIGGERS, type Locale, type NativeTrigger, type Routine, type RoutineRun } from "./shared.js";
 
@@ -220,7 +220,10 @@ export const runs = {
     q.run("DELETE FROM routine_run_ends WHERE run_id NOT IN (SELECT id FROM routine_runs)");
     return id;
   },
-  finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void) {
+  /** `leftToOwner`: the run is over and only its owner decides what comes next (a restart cut it off in the middle of an action). */
+  finish(id: string, status: RoutineRun["status"], note: string, finishWork?: () => void, o: { leftToOwner?: boolean } = {}) {
+    // Stopped by its owner (loop.ts closes such a run with "stopped"): neither a result nor a failure.
+    if (status === "error" && note === "stopped") { status = "skipped"; note = tr(users.localeOf(q.get<{ u: string }>("SELECT b.user_id AS u FROM routine_runs x JOIN routines r ON r.id = x.routine_id JOIN bots b ON b.id = r.bot_id WHERE x.id = ?", id)?.u ?? ""), "Stopped at your request."); }
     q.tx(() => {
       q.run("UPDATE routine_runs SET status = ?, note = ? WHERE id = ?", status, note.slice(0, 300), id);
       q.run("INSERT OR REPLACE INTO routine_run_ends (run_id, ended_at) VALUES (?, ?)", id, now());
@@ -228,7 +231,7 @@ export const runs = {
     });
     const r = q.get<{ routine_id: string }>("SELECT routine_id FROM routine_runs WHERE id = ?", id);
     const routine = r ? routines.byId(r.routine_id) : null;
-    if (routine) for (const fn of runListeners) { try { fn(routine, status, note, id); } catch (err) { console.error("[routine run]", err); } }
+    if (routine) for (const fn of runListeners) { try { fn(routine, status, note, id, !!o.leftToOwner); } catch (err) { console.error("[routine run]", err); } }
   },
   /** A run that did not happen (nothing new, or still running): recorded, with no model call. */
   skipped(routineId: string, note: string): string {
@@ -249,5 +252,6 @@ const updateListeners: ((r: RoutineRecord) => void)[] = [];
 export const onRoutineUpdated = (fn: (r: RoutineRecord) => void) => { updateListeners.push(fn); };
 
 /** Who wants to hear how a run ended (the scheduler: failures in a row, push, auto-pause). */
-const runListeners: ((r: RoutineRecord, status: RoutineRun["status"], note: string, runId: string) => void)[] = [];
-export const onRunEnded = (fn: (r: RoutineRecord, status: RoutineRun["status"], note: string, runId: string) => void) => { runListeners.push(fn); };
+type RunListener = (r: RoutineRecord, status: RoutineRun["status"], note: string, runId: string, leftToOwner: boolean) => void;
+const runListeners: RunListener[] = [];
+export const onRunEnded = (fn: RunListener) => { runListeners.push(fn); };

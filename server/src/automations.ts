@@ -168,10 +168,11 @@ async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, targe
 /** Routines a trigger started: the end of that run is marked as caused by an automation (it feeds no trigger). */
 const triggerStarted = new Map<string, number>();
 onRunEnded((r, status, note, runId) => {
-  if (status === "skipped" || status === "running") return;
+  if (status === "running") return;
   const ok = status === "done" || status === "quiet";
   const n = triggerStarted.get(r.id) ?? 0;
   if (n) { if (n > 1) triggerStarted.set(r.id, n - 1); else triggerStarted.delete(r.id); }
+  if (status === "skipped") return; // let go or stopped by its owner: nothing follows from it
   const owner = bots.byId(r.botId)?.userId;
   if (!owner) return;
   // The event carries the run's result (its full last words when known): « routine réussie → webhook » sends it on.

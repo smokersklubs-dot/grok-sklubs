@@ -26,7 +26,7 @@ import { tr } from "./i18n.js";
 import { blockingCap, caps, capHolds, noteSkip, skipText } from "./usagecaps.js";
 import { guardedFetch } from "./net.js";
 import { approvals, bots, clip, now, rows, settings, tasks, users, type BotRecord } from "./store.js";
-import { CATCHUP_STAGGER_MS, clearPacing, deferForNight, deferForQuota, planAfterFailure, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
+import { carriedOn, CATCHUP_STAGGER_MS, clearPacing, deferForNight, deferForQuota, endTries, planAfterFailure, postponeTry, replayable, RETRY_DELAYS_MS, spacedUntil, spacingGap, takeDue } from "./routinepacing.js";
 import { GROUP_MAX_CALLS, hookTrust } from "./hooktrust.js"; import { FOLDER_LABEL, startedBy, waitedItem } from "./routineevents.js";
 import { routineOptions } from "./routineoptions.js";
 import { expireMissions, missionAdmission, missionContext, missionRow, missionOutstanding } from "./routine-missions.js";
@@ -35,7 +35,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js";  import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -355,6 +355,11 @@ export function tickRoutines(t = now()) {
       else fireRoutine(r, undefined, { note: [why, lastFailureLesson(r.id)].filter(Boolean).join("\n\n") });
       continue;
     }
+    if (d.kind === "retry") {
+      const last = runs.list(r.id).find((x) => x.status !== "skipped");
+      if (last && carriedOn(last.id)) { endTries(r.id); continue; } // its work was picked back up since: not a second time
+      if (bot && automationOf(r.id).mode === "ai" && failingModel(bot)) { postponeTry(r.id); continue; } // its model is known not to answer: the try is not wasted
+    }
     const note = d.kind === "retry"
       ? `[New try ${d.attempt}/${RETRY_DELAYS_MS.length} after the last run failed${d.note ? ` (${clip(d.note, 200)})` : ""}. Check what the failed run already did before redoing anything.]`
       : "[This heavy routine waited for the subscription's quota window, which has just reset.]";
@@ -484,25 +489,27 @@ setFire((r, payload, opts) => { void startEvent(r, payload, payload === undefine
  * then does the failure count. Only the first failure after a success is said in the chat; the user is pushed after
  * ROUTINE_FAIL_PUSH counted failures in a row; from ROUTINE_FAIL_PAUSE on, the routine is spaced out (never paused by
  * the server), with one notice. A run that works again resets the count and the spacing.
- * What waited for the run to end starts now (releaseEvents).
+ * Neither a failure nor a new try: a run its owner stopped, one a restart left to them, one whose work goes on in another
+ * turn (routinepacing.ts carriedOn). What waited for the run to end starts now (releaseEvents).
  */
-onRunEnded((r, status, note) => {
+onRunEnded((r, status, note, runId, leftToOwner) => {
   setImmediate(() => { try { releaseEvents(r.id); } catch (e) { console.error("[routine] waiting items", e); } });
   const bot = bots.byId(r.botId);
   if (!bot) return;
   const loc = users.localeOf(bot.userId);
   if (status === "done" || status === "quiet") { if (r.failures) routines.succeeded(r.id); clearPacing(r.id); return; }
+  if (status === "skipped" || leftToOwner || (status === "error" && carriedOn(runId))) { endTries(r.id); emit(bot.userId, { type: "routines", botId: bot.id }); return; }
   if (status !== "error") return;
   // A webhook's or an app's run carries its own payload: it is not replayed without it, so its failure counts at once.
-  const replayable = r.trigger === "cron" || r.trigger === "once";
-  const plan = planAfterFailure(r.id, !replayable || r.failures >= ROUTINE_FAIL_PAUSE, note || "?");
+  const scheduled = r.trigger === "cron" || r.trigger === "once";
+  const plan = planAfterFailure(r.id, !replayable(r), note || "?");
   if (plan.kind === "retry") {
     if (plan.attempt === 1 && r.failures === 0) rows.append(bot, { kind: "notice", tone: "warn", text: lt(loc, "The routine “{name}” failed: {detail}. I will try again in {min} min.", { name: r.name, detail: clip(note || "?", 200), min: Math.round(plan.inMs / 60_000) }) });
     emit(bot.userId, { type: "routines", botId: bot.id });
     return;
   }
   const n = routines.failed(r.id);
-  if (n === 1 && !replayable) rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "The routine “{name}” failed: {detail}", { name: r.name, detail: clip(note || "?", 200) }) });
+  if (n === 1 && !scheduled) rows.append(bot, { kind: "notice", tone: "warn", text: tr(loc, "The routine “{name}” failed: {detail}", { name: r.name, detail: clip(note || "?", 200) }) });
   if (n === ROUTINE_FAIL_PAUSE) {
     rows.append(bot, { kind: "notice", tone: "warn", text: lt(loc, "The routine “{name}” keeps failing ({n} times in a row): I will run it less often — at most once every {hours} h, then longer — until a run works again. Fix it, or pause it yourself.", { name: r.name, n, hours: Math.round(spacingGap(n, ROUTINE_FAIL_PAUSE) / 3600_000) }) });
     audit(bot.userId, "routine", `${bot.name}: routine spaced out after ${n} failures — ${r.name}`, bot.id);
