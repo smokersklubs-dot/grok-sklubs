@@ -1134,6 +1134,7 @@ export const hi: Record<string, string> = {
   "This version has changed. Reload before saving.": "यह वर्शन बदल गया है। सेव करने से पहले फिर से लोड करें।",
   "Too many changes. Wait a minute.": "बहुत सारे बदलाव। एक मिनट रुकें।",
   "Request too large.": "अनुरोध बहुत बड़ा है।",
+  "An export is already being prepared for your account. Try again when it is done.": "आपके खाते के लिए एक एक्सपोर्ट पहले से तैयार हो रहा है। पूरा होने पर फिर कोशिश करें।",
   "JSON is nested too deeply.": "JSON में बहुत ज़्यादा परतें हैं।",
   "Invalid JSON.": "अमान्य JSON।",
   "Expected an object.": "एक ऑब्जेक्ट अपेक्षित है।",

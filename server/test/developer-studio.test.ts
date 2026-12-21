@@ -113,3 +113,34 @@ test("export refuses: another account, outside the library, a link, a missing fo
     assert.equal(((await r.json()) as any).code, "too_many", "refused whole, never a partial archive");
   } finally { studio.EXPORT_LIMITS.maxFiles = keep; }
 });
+
+test("a big export lets the rest of the server answer, is packed as before, and is one at a time per account", async () => {
+  mkdirSync(lib("big"), { recursive: true });
+  for (let i = 0; i < 400; i++) writeFileSync(lib(`big/file-${String(i).padStart(3, "0")}.txt`), `${i} ${"some fictitious text, line after line\n".repeat(800)}`);
+  let turns = 0, going = true;
+  const count = () => { turns++; if (going) setImmediate(count); };
+  setImmediate(count);
+  const first = call("GET", `/bots/${bot}/developer/export?path=big`);
+  // Asked again before the first one is ready (another tab, an impatient click).
+  const second = call("GET", `/bots/${bot}/developer/export?path=big`);
+  const [a, b] = await Promise.all([first, second]);
+  going = false;
+  assert.equal(a.status, 200);
+  assert.ok(turns >= 50, `the server got ${turns} turns while the ZIP was made`);
+  const files = unzip(Buffer.from(await a.arrayBuffer()));
+  assert.equal(files.size, 400);
+  assert.match(files.get("file-399.txt")!, /^399 some fictitious text/);
+  assert.equal(b.status, 429);
+  assert.equal(((await b.json()) as any).code, "busy");
+  assert.equal((await call("GET", `/bots/${bot}/developer/export?path=demo-site`)).status, 200, "the next one, once it is done");
+  assert.equal((await call("GET", `/bots/${bot}/developer/export?path=nowhere`)).status, 404);
+  assert.equal((await call("GET", `/bots/${bot}/developer/export?path=demo-site`)).status, 200, "a refused one does not hold the next");
+});
+
+test("the ZIP made without blocking is the same, byte for byte, as writeZip's", async () => {
+  const { writeZip, writeZipAsync } = await import("../src/zipwrite.js");
+  const mtime = new Date(2026, 0, 2, 3, 4, 6);
+  const files = [{ name: "a/é.txt", data: "text ".repeat(500), mtime }, { name: "empty", data: "", mtime }, { name: "raw.bin", data: Buffer.from([1, 2, 3]), mtime }];
+  assert.ok((await writeZipAsync(files)).equals(writeZip(files)));
+  assert.ok((await writeZipAsync([])).equals(writeZip([])));
+});

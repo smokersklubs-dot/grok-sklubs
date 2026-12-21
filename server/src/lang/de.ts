@@ -7,6 +7,7 @@ export const de: Record<string, string> = {
   "This version has changed. Reload before saving.": "Die Version wurde geändert. Lade sie vor dem Speichern neu.",
   "Too many changes. Wait a minute.": "Zu viele Änderungen. Warte eine Minute.",
   "Request too large.": "Die Anfrage ist zu groß.",
+  "An export is already being prepared for your account. Try again when it is done.": "Für dein Konto wird bereits ein Export vorbereitet. Versuch es erneut, wenn er fertig ist.",
   "JSON is nested too deeply.": "Das JSON enthält zu viele verschachtelte Ebenen.",
   "Invalid JSON.": "Ungültiges JSON.",
   "Expected an object.": "Ein JSON-Objekt wird erwartet.",

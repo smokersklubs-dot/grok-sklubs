@@ -1134,6 +1134,7 @@ export const ja: Record<string, string> = {
   "This version has changed. Reload before saving.": "このバージョンは変更されています。保存する前に再読み込みしてください。",
   "Too many changes. Wait a minute.": "変更が多すぎます。1 分待ってください。",
   "Request too large.": "リクエストが大きすぎます。",
+  "An export is already being prepared for your account. Try again when it is done.": "あなたのアカウントの書き出しはすでに準備中です。終わってからもう一度試してください。",
   "JSON is nested too deeply.": "JSON の入れ子が深すぎます。",
   "Invalid JSON.": "JSON が無効です。",
   "Expected an object.": "オブジェクトが必要です。",

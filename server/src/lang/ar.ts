@@ -1134,6 +1134,7 @@ export const ar: Record<string, string> = {
   "This version has changed. Reload before saving.": "تغيّرت هذه النسخة. أعد التحميل قبل الحفظ.",
   "Too many changes. Wait a minute.": "تغييرات كثيرة جدًا. انتظر دقيقة.",
   "Request too large.": "الطلب كبير جدًا.",
+  "An export is already being prepared for your account. Try again when it is done.": "يجري بالفعل تحضير تصدير لحسابك. أعد المحاولة عند انتهائه.",
   "JSON is nested too deeply.": "JSON متداخل بعمق زائد.",
   "Invalid JSON.": "JSON غير صالح.",
   "Expected an object.": "المتوقَّع كائن.",

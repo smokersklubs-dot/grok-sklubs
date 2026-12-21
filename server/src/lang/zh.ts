@@ -7,6 +7,7 @@ export const zh: Record<string, string> = {
   "This version has changed. Reload before saving.": "版本已更改。请重新加载后再保存。",
   "Too many changes. Wait a minute.": "修改过于频繁，请稍等一分钟。",
   "Request too large.": "请求内容过大。",
+  "An export is already being prepared for your account. Try again when it is done.": "你的账户已有一个导出正在准备。完成后再试。",
   "JSON is nested too deeply.": "JSON 嵌套层级过多。",
   "Invalid JSON.": "JSON 格式无效。",
   "Expected an object.": "需要一个 JSON 对象。",

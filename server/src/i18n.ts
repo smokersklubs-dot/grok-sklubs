@@ -12,6 +12,7 @@ const FR: Record<string, string> = {
   "This version has changed. Reload before saving.": "La version a changé. Recharge-la avant d’enregistrer.",
   "Too many changes. Wait a minute.": "Trop de modifications. Attends une minute.",
   "Request too large.": "La demande est trop volumineuse.",
+  "An export is already being prepared for your account. Try again when it is done.": "Un export est déjà en préparation pour ton compte. Réessaie quand il est terminé.",
   "JSON is nested too deeply.": "Le JSON contient trop de niveaux imbriqués.",
   "Invalid JSON.": "JSON non valide.",
   "Expected an object.": "Un objet JSON est attendu.",
