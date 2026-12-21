@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -17,6 +17,8 @@ process.env.BOT_LINK = "socket";
 process.env.EMAIL_VERIFICATION = "0";
 process.env.COMPUTER_DISK_MIN_MB = "1";
 const bin = path.join(root, "bin"), state = path.join(root, "state"), volumes = path.join(root, "volumes");
+/** While this file exists, `docker run` takes its time: it writes « making » first, then waits for the file to go. */
+const slow = path.join(root, "slow"), making = path.join(root, "making");
 for (const d of [bin, state, volumes]) mkdirSync(d, { recursive: true });
 writeFileSync(path.join(bin, "docker"), `#!/usr/bin/env node
 const fs = require("fs"), path = require("path");
@@ -29,8 +31,10 @@ switch (a[0]) {
   case "network": out('{"com.docker.network.bridge.enable_icc":"false"}');
   case "info": out("overlay2\\t[]");
   case "ps": out(fs.readdirSync(dir).map((n) => n + "\\trunning").join("\\n"));
-  case "volume": if (a[1] === "rm") { fs.rmSync(path.join(vols, a[a.length - 1]), { force: true }); out(""); } process.exit(1);
+  case "volume": if (a[1] === "rm") { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150); // like a real home folder: not instant
+    fs.rmSync(path.join(vols, a[a.length - 1]), { force: true }); out(""); } process.exit(1);
   case "run": {
+    if (fs.existsSync(${JSON.stringify(slow)})) { fs.writeFileSync(${JSON.stringify(making)}, ""); while (fs.existsSync(${JSON.stringify(slow)})) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); }
     const n = a[a.indexOf("--name") + 1], labels = {};
     a.forEach((x, i) => { if (x === "--label") { const [k, ...v] = a[i + 1].split("="); labels[k] = v.join("="); } });
     for (const x of a) { const m = /(?:^|src=)(sklubot-home-[A-Za-z0-9_-]+)/.exec(x); if (m) fs.writeFileSync(path.join(vols, m[1]), ""); }
@@ -51,7 +55,7 @@ else {
   const { createSession, hashPasswordAsync, SESSION_COOKIE } = await import("../src/auth.js");
   const { initComputer, screen } = await import("../src/computer.js");
   const { botSocketPath, closeAllBotLinks, initBotLinks } = await import("../src/botlink.js");
-  const { membersOf, resetLeases, sharedComputers } = await import("../src/sharedcomputers.js");
+  const { leaseTiming, membersOf, resetLeases, sharedComputers } = await import("../src/sharedcomputers.js");
   const { Hono } = await import("hono");
   initBotLinks(() => new Hono(), membersOf);
   await initComputer();
@@ -98,5 +102,55 @@ else {
     assert.equal(users.byId(chloe.u.id), null);
     assert.deepEqual([container(hers.id), volume(hers.id)], [false, false]);
     release();
+  });
+
+  test("a computer still being made when the account goes is not left behind, shared or not", async () => {
+    for (const computerMode of ["shared", "own"] as const) {
+      resetLeases();
+      const p = await person(`dora-${computerMode}`);
+      bots.patch(p.bot.id, { computerMode });
+      const key = computerMode === "shared" ? sharedComputers.ensure(p.u.id)[0].id : p.bot.id;
+      rmSync(making, { force: true }); writeFileSync(slow, "");
+      const turn = screen.holdTurn(p.bot.id, p.u.id).then((release) => { release(); return "on"; }, (err: Error) => err.message);
+      while (!existsSync(making)) await new Promise((r) => setTimeout(r, 20));
+      const r = await remove(p);
+      assert.equal(r.status, 200, await r.text());
+      rmSync(slow);
+      assert.match(await turn, /wiped while it was starting/, computerMode);
+      assert.deepEqual([container(key), volume(key)], [false, false], computerMode);
+    }
+  });
+
+  test("a bot still waiting for a shared computer when the account goes does not get a new one", async () => {
+    resetLeases();
+    leaseTiming.stepMs = 10;
+    const fanny = await person("fanny");
+    const second = bots.create(fanny.u.id, { name: "Second" });
+    bots.patch(second.id, { computerMode: "shared" });
+    const release = await screen.holdTurn(fanny.bot.id, fanny.u.id);
+    const before = readdirSync(state).filter((n) => n !== `sklubot-${sharedComputers.list(fanny.u.id)[0].id}`);
+    const waiting = screen.holdTurn(second.id, fanny.u.id).then((done) => { done(); return "on"; }, (err: Error) => err.message);
+    await new Promise((r) => setTimeout(r, 50));
+    const r = await remove(fanny);
+    assert.equal(r.status, 200, await r.text());
+    release();
+    const said = await waiting;
+    assert.deepEqual(readdirSync(state), before, "no computer made for an account that is gone");
+    assert.match(said, /no longer/);
+    assert.equal(readdirSync(volumes).length, before.length);
+  });
+
+  test("a computer wiped while it was being made is made again on its next use", async () => {
+    resetLeases();
+    const p = await person("emma");
+    bots.patch(p.bot.id, { computerMode: "own" });
+    rmSync(making, { force: true }); writeFileSync(slow, "");
+    const turn = screen.holdTurn(p.bot.id, p.u.id).then((release) => { release(); return "on"; }, (err: Error) => err.message);
+    while (!existsSync(making)) await new Promise((r) => setTimeout(r, 20));
+    await screen.reset(p.bot.id);
+    rmSync(slow);
+    assert.match(await turn, /wiped while it was starting/);
+    (await screen.holdTurn(p.bot.id, p.u.id))();
+    assert.deepEqual([container(p.bot.id), volume(p.bot.id)], [true, true]);
   });
 }
