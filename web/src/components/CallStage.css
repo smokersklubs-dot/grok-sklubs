@@ -1,26 +1,86 @@
-/* Full-screen call (CallStage.tsx): the companion in large, captions and controls; phone first. */
+/* Full-screen call (CallStage.tsx): an immersive stage, the companion in large inside a living aura, the subtitles
+   and a glass control bar; phone first. The aura reads --lvl (0–1), written each frame from the real sound. */
 .call-stage {
+  --lvl: 0;
+  --aura: var(--bot, var(--accent));
   position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center;
-  background: var(--bg); color: var(--text);
+  color: var(--text); overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 50% 36%, color-mix(in srgb, var(--aura) 22%, transparent) 0%, transparent 62%),
+    radial-gradient(90% 60% at 50% 110%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 70%),
+    var(--bg);
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  animation: call-stage-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes call-stage-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
 .call-stage-head { width: 100%; max-width: 720px; display: flex; justify-content: space-between; align-items: center; }
-.call-stage-clock { font-variant-numeric: tabular-nums; color: var(--text-2); }
-.call-stage-body { flex: 1; min-height: 0; width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
-.call-stage-halo::before { inset: -14px; }
-.call-stage-name { margin: 12px 0 0; font-size: 1.5rem; }
-.call-stage-status { margin: 0; color: var(--text-2); min-height: 1.4em; }
+.call-stage-clock { font-variant-numeric: tabular-nums; color: var(--text-2); letter-spacing: 0.04em; }
+.call-stage-body { flex: 1; min-height: 0; width: 100%; max-width: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+
+/* The aura: a soft glow, three rings that open with the voice, and an arc that turns while the companion thinks. */
+.call-aura { position: relative; width: 280px; height: 280px; display: grid; place-items: center; flex: none; }
+.call-aura > span { position: absolute; border-radius: 50%; pointer-events: none; }
+.call-aura-glow {
+  inset: 18px; background: radial-gradient(circle, color-mix(in srgb, var(--aura) 55%, transparent) 0%, transparent 68%);
+  opacity: calc(0.35 + var(--lvl) * 0.65); transform: scale(calc(0.92 + var(--lvl) * 0.22));
+  transition: opacity 0.4s ease;
+}
+.call-aura-ring { inset: 40px; border: 2px solid color-mix(in srgb, var(--aura) 70%, var(--text) 10%); opacity: 0; }
+.call-aura-ring.r1 { transform: scale(calc(1.02 + var(--lvl) * 0.16)); opacity: calc(0.18 + var(--lvl) * 0.6); }
+.call-aura-ring.r2 { transform: scale(calc(1.1 + var(--lvl) * 0.3)); opacity: calc(0.1 + var(--lvl) * 0.42); border-width: 1.5px; }
+.call-aura-ring.r3 { transform: scale(calc(1.18 + var(--lvl) * 0.46)); opacity: calc(0.05 + var(--lvl) * 0.28); border-width: 1px; }
+.call-aura-arc {
+  inset: 30px; opacity: 0; transition: opacity 0.4s ease;
+  background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--aura) 85%, transparent) 70deg, transparent 140deg);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%, #000 66%, transparent 67%);
+  mask: radial-gradient(circle, transparent 62%, #000 63%, #000 66%, transparent 67%);
+}
+.call-aura-companion { position: relative; display: inline-flex; animation: call-float 5.5s ease-in-out infinite; }
+@keyframes call-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes call-turn { to { transform: rotate(360deg); } }
+@keyframes call-breathe { 0%, 100% { transform: scale(0.96); opacity: 0.32; } 50% { transform: scale(1.06); opacity: 0.6; } }
+/* Listening with no voice yet: a slow breath, so the stage never looks frozen. */
+.call-aura.is-listening .call-aura-glow { animation: call-breathe 3.2s ease-in-out infinite; }
+.call-stage.is-listen .call-aura-glow { animation-play-state: running; }
+.call-aura.is-working .call-aura-arc { opacity: 1; animation: call-turn 1.6s linear infinite; }
+.call-aura.is-working .call-aura-companion { animation-duration: 2.8s; }
+.call-aura.is-speaking .call-aura-glow { animation: none; }
+.call-aura.is-barge .call-aura-ring { border-color: var(--warn); }
+.call-aura.is-error .call-aura-glow { background: radial-gradient(circle, color-mix(in srgb, var(--danger) 40%, transparent) 0%, transparent 68%); }
+
+.call-stage-name { margin: 6px 0 0; font-size: 1.6rem; letter-spacing: -0.01em; }
+.call-stage-status { margin: 0; color: var(--text-2); min-height: 1.4em; transition: color 0.3s ease; }
 .call-stage-status.is-barge { color: var(--warn); }
-.call-stage-captions { width: 100%; max-height: 30vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.call-stage-captions .caption { margin: 0; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface-2); text-align: start; overflow-wrap: anywhere; }
+/* Subtitles: the latest line large, the earlier ones quieter above it. */
+.call-stage-captions { width: 100%; max-height: 34vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.call-stage-captions .caption {
+  margin: 0; padding: 10px 14px; border-radius: var(--r-md); text-align: start; overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--surface-2) 78%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: var(--text-2); font-size: 0.95rem; animation: call-caption-in 0.25s ease-out;
+}
+.call-stage-captions .caption:last-child { color: var(--text); font-size: 1.08rem; }
 .call-stage-captions .caption.is-partial { color: var(--text-3); }
-.call-stage-controls { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; }
-.call-stage-controls .icon-btn { width: 48px; height: 48px; }
+@keyframes call-caption-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Controls: a glass bar, round buttons, the hang-up in red. */
+.call-stage-controls {
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; margin-top: 8px;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.call-stage-controls .icon-btn { width: 52px; height: 52px; transition: transform 0.15s ease; }
+.call-stage-controls .icon-btn:active { transform: scale(0.94); }
+.call-stage-controls .icon-btn:not(.is-hangup) { border: 1px solid var(--border); border-radius: 50%; }
+.call-stage-controls .is-hangup { background: var(--danger); color: var(--on-strong); border-color: transparent; border-radius: 50%; width: 60px; height: 60px; }
+.call-stage-controls .is-hangup:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 86%, var(--text)); color: var(--on-strong); }
 .call-privacy { margin: 6px 0 0; font-size: 0.8rem; color: var(--text-3); }
 .call-stage-privacy { text-align: center; }
-@media (prefers-reduced-motion: reduce) { .call-stage-halo::before { animation: none !important; } }
-.call-stage-controls .is-hangup { background: var(--danger); color: var(--on-strong); border-color: transparent; border-radius: 50%; }
-.call-stage-controls .is-hangup:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 86%, var(--text)); color: var(--on-strong); }
-.call-stage-controls .icon-btn:not(.is-hangup) { border: 1px solid var(--border); border-radius: 50%; }
-/* Phone: the call bar keeps its controls readable; the speech services' names stay on larger screens. */
-@media (max-width: 480px) { .callbar-pipeline { display: none; } }
+@media (min-width: 900px) { .call-aura { width: 340px; height: 340px; } }
+@media (max-width: 480px) {
+  .callbar-pipeline { display: none; }
+  .call-aura { width: 240px; height: 240px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-stage, .call-aura *, .call-stage-captions .caption { animation: none !important; transition: none !important; }
+}

@@ -196,12 +196,12 @@ test("limits: format, size (declared or streamed), length, too short; stranger's
   const f = await post(a.cookie, "/voice/transcribe", wav(1));
   assert.equal(f.status, 502);
   assert.equal(f.json.code, "stt_failed");
-  // Rate: 12 a minute per caller.
+  // Rate: 30 a minute per caller (mode dictée sends one piece per pause).
   const c = account();
   const codes: number[] = [];
-  for (let i = 0; i < 13; i++) codes.push((await post(c.cookie, "/voice/transcribe", wav(0.5))).status);
-  assert.deepEqual(codes.slice(0, 12), Array(12).fill(200));
-  assert.equal(codes[12], 429);
+  for (let i = 0; i < 31; i++) codes.push((await post(c.cookie, "/voice/transcribe", wav(0.5))).status);
+  assert.deepEqual(codes.slice(0, 30), Array(30).fill(200));
+  assert.equal(codes[30], 429);
   assert.ok(transcribeLimits.perHour.limit >= 100 && transcribeLimits.perOwner.limit >= 12);
 });
 

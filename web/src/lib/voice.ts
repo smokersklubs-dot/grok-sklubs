@@ -7,7 +7,7 @@
  */
 import { t } from "../i18n";
 import { useStore, type CallLine, type CallState } from "../store";
-import { voiceAudioStarted, voiceStopped } from "./voiceLevel";
+import { micLevel, voiceAudioStarted, voiceStopped } from "./voiceLevel";
 import { createAudioLevelSource } from "./audioLevel";
 import { createReplyGate, type ReplyGate } from "./replyGate";
 import { createOrderedAudioQueue, type OrderedAudioQueue } from "./orderedAudio";
@@ -171,6 +171,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     const call = getCall();
     if (!call || call.botId !== c.botId || call.muted) return;
     if (ws.readyState === WebSocket.OPEN) ws.send(e.data.pcm);
+    micLevel(e.data.level);
     // Instant duck: the user's voice over the bot's lowers it right away; the server decides whether it is a barge-in.
     const loud = e.data.level > 0.04;
     c.loudFrames = loud ? c.loudFrames + 1 : 0;

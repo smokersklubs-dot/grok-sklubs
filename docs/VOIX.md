@@ -289,3 +289,31 @@ fournisseur réel ni une validation acoustique.
   désactivé par défaut et dans les builds store ; compilation Swift et recette sur iPhone exigées avant ouverture.
 
 Conserver le choix définitif des modèles, le budget de calcul et les tarifs de vente ouverts jusqu'aux mesures réelles.
+
+## Banc réel, écran d'appel et mode dictée (21/12/2026)
+
+Mesures faites dans un conteneur de 4 processeurs sans carte graphique, avec whisper.cpp (modèle small), Kokoro-FastAPI v0.10.0 et Piper 1.8.0, sur 6 phrases françaises de 2 à 4 s :
+
+| Étape | Temps moyen | Remarque |
+|---|---|---|
+| Écoute, contexte complet (30 s lues) | 3,6 s | réglage par défaut de whisper.cpp |
+| Écoute, contexte 256 (5,12 s) | 1,1 s | une erreur : « un devis » entendu « en train de vie » |
+| Écoute, contexte 512 (10,24 s) | 1,6 s | même précision que le contexte complet |
+| Écoute, contexte 512 + modèle `small-q8_0` | 1,2 s | même précision |
+| Voix Piper (phrase entière) | 0,1 s | |
+| Voix Kokoro (premier son) | 0,9 s | |
+
+- `SKLUBOT_FAST_VOICE_STT` (défaut 1 dans les compose) : les segments français de 0,25 à 9 s envoyés au whisper.cpp privé utilisent 512 positions. Les segments plus longs gardent le contexte complet. `0` revient au contexte complet partout.
+- `WHISPER_MODEL=small-q8_0` est proposé, pas imposé : le défaut reste `small` pour ne pas retélécharger un modèle lors d'un déploiement.
+- Le temps ressenti hors modèle est d'environ 2,1 s (silence de fin 0,8 s + écoute 1,2 s + voix Piper 0,1 s). L'objectif de 1,5 s n'est pas atteint sur ce matériel ; le temps de la passerelle n'a pas été mesuré ici.
+- Licences : whisper.cpp et ses poids MIT, Kokoro-82M et Kokoro-FastAPI Apache-2.0. Piper est sous GPL-3.0 (service séparé) et la voix fr_FR-siwis sous CC BY 4.0 : à trancher face à la règle « MIT / Apache seulement ».
+
+**Écran d'appel** : l'aura du compagnon suit le vrai niveau sonore (micro de l'utilisateur quand il écoute, voix du compagnon quand il parle), un arc tourne quand il réfléchit, le compagnon flotte ; le tout s'arrête sous « réduire les animations ».
+
+**Mode dictée** (`web/src/lib/dictation.ts`, `dictationPlan.ts`, `dictationPrefs.ts`, `audioImport.ts`) :
+- le texte arrive dans la case pendant que l'on parle : phrase par phrase avec la voie serveur (morceau coupé à chaque pause de 0,7 s après au moins 2,5 s de parole, transcrit une seule fois), mot par mot avec la reconnaissance du navigateur ;
+- arrêt au clic ou après un silence réglable (1,5 s, 2 s par défaut, 3 s ou bouton seulement) ;
+- aucun envoi automatique, sauf l'option « Envoyer automatiquement à la fin de la dictée » (Réglages → Raccourcis, gardée sur l'appareil) ;
+- menu « + » → « Transcrire un fichier audio » : mp3, m4a, wav, ogg décodés dans le navigateur, découpés en morceaux de 55 s, 10 min au maximum ; les mots arrivent dans la case ;
+- limites de `/api/voice/transcribe` relevées à 30 morceaux par minute et 300 par heure et par personne.
+- Vérifié dans Chrome avec un micro simulé : trois phrases arrivées dans la case 6,4 s, 10,6 s et 15,7 s après le clic, arrêt seul après 2 s de silence, rien envoyé ; un mp3 de 18 s transcrit en 5,9 s. Pas encore essayé sur un vrai iPhone ni un vrai Android.

@@ -8,7 +8,7 @@ import { findSecrets } from "../../../server/src/shared";
 import { botTitle, fileSize } from "../lib/format";
 import { callPossible, endCall, startCall } from "../lib/call";
 import { canRecognize, recognitionLang } from "../lib/speech";
-import { canRecord, useDictation } from "../lib/dictation";
+import { canRecord, useDictation } from "../lib/dictation"; import { useDictationPrefs } from "../lib/dictationPrefs"; import { AUDIO_IMPORT_ACCEPT, transcribeAudioFile } from "../lib/audioImport";
 import { Icon, Spinner } from "./Icon";
 import { ErrorNote, Menu, MenuItem, useEscape } from "./ui";
 import { PauseBanner } from "./Pause";
@@ -228,7 +228,46 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Neither the browser's recognition nor the server's works here: say so, with the way to Settings → Voice.
   const [micUnavailable, setMicUnavailable] = useState(false);
-  const dictation = useDictation(bot.id, recognitionLang(bot.voice), insertAtCaret, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); });
+  // Mode dictée: the words go into the box while the user talks. A running guess (partial) keeps its place in the box
+  // and is replaced by the next guess, then by the final words; final words are inserted where the caret is.
+  const livePhrase = useRef<{ start: number; len: number } | null>(null);
+  const dictated = useCallback((text: string, partial = false) => {
+    const lp = livePhrase.current;
+    if (!lp) {
+      if (!partial) { insertAtCaret(text); return; }
+      const el = area.current;
+      const cur = useStore.getState().drafts[bot.id] ?? "";
+      const pos = el ? el.selectionEnd : cur.length;
+      const lead = cur.slice(0, pos) && !/\s$/.test(cur.slice(0, pos)) ? " " : "";
+      setDraft(bot.id, cur.slice(0, pos) + lead + cur.slice(pos));
+      livePhrase.current = { start: pos + lead.length, len: 0 };
+    }
+    const at = livePhrase.current!;
+    const cur = useStore.getState().drafts[bot.id] ?? "";
+    setDraft(bot.id, cur.slice(0, at.start) + text + cur.slice(at.start + at.len));
+    const caret = at.start + text.length;
+    if (partial) at.len = text.length; else livePhrase.current = null;
+    requestAnimationFrame(() => area.current?.setSelectionRange(caret, caret));
+  }, [bot.id, insertAtCaret, setDraft]);
+  const autoSend = useDictationPrefs((s) => s.autoSend);
+  const [autoSendAsk, setAutoSendAsk] = useState(0);
+  const dictation = useDictation(bot.id, recognitionLang(bot.voice), dictated, (m) => { setMicUnavailable(false); setError(m); }, () => { setError(null); setMicUnavailable(true); },
+    (heard) => { livePhrase.current = null; if (heard && autoSend) setAutoSendAsk((n) => n + 1); });
+  // « Importer un fichier audio »: its words land in the box (never sent by themselves).
+  const audioPicker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState<string | null>(null);
+  const importAudio = async (file: File) => {
+    setError(null);
+    setImporting(t("dictation.import.progress", { done: 0, total: 1 }));
+    try {
+      const text = await transcribeAudioFile(bot.id, recognitionLang(bot.voice), file, (done, total) => setImporting(t("dictation.import.progress", { done, total })));
+      if (text) insertAtCaret(text); else setError(t("dictation.import.empty"));
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setImporting(null);
+    }
+  };
   const skillCmd = useSkillCommand(bot.id, draft, bot.kind === "agent");
   const mentions = useComposerMentions(bot, draft, area, anyModal || menu || skillCmd.open); const slash = useSlashCommands(bot, draft, (text) => { setDraft(bot.id, text); requestAnimationFrame(() => { const el = area.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); }, anyModal || menu || skillCmd.open || mentions.open, (b: Builtin) => void runLocal(b.action === "model" ? "model" : b.action === "learn" ? "learn" : "retry")); // L152
   const enterMode = useEnterMode((s) => s.mode);
@@ -331,6 +370,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
 
   // Lot 4 / L58 (UI part): sent while the bot works → a short « Noté » under the box, so you know it was taken.
   const [noted, setNoted] = useState(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoSendAsk) void send(); }, [autoSendAsk]);
   const send = async () => {
     if (!canSend || sendingNow.current) return;
     sendingNow.current = true;
@@ -485,6 +526,8 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
         </div>
       )}
       {attachNote && uploads.length > 0 && <p className="muted small attach-note" role="status">{attachNote}</p>}
+      <input ref={audioPicker} type="file" accept={AUDIO_IMPORT_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importAudio(f); }} />
+      {importing && <p className="muted small attach-note" role="status">{importing}</p>}
       {uploads.length > 0 && (
         <ul className="uploads" aria-label={t("composer.attachments")}>
           {uploads.map((u) => (
@@ -525,6 +568,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             >
               {t("composer.attach")}
             </MenuItem>
+            <MenuItem icon="mic" onClick={() => { setMenu(false); audioPicker.current?.click(); }}>{t("dictation.import.menu")}</MenuItem>
             {bot.kind === "agent" && <MenuItem icon="monitor" onClick={() => { setMenu(false); setScreenAsk(true); }}>{t("screenask.open")}</MenuItem>}
             {bot.kind === "agent" && shown("artifact") && <MenuItem icon="globe" onClick={() => {
               setMenu(false);
