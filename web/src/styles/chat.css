@@ -58,8 +58,8 @@
 .lightbox-name { flex: 1; font-weight: 600; }
 .lightbox .icon-btn { color: #d0cbd3; }
 .lightbox .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.lightbox .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; text-decoration: none; }
-.lightbox .btn:hover { background: rgba(255, 255, 255, 0.18); }
+:root .lightbox .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; text-decoration: none; }
+:root .lightbox .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .lightbox-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 16px 20px; }
 .lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5); }
 

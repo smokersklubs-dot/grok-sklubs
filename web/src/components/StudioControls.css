@@ -146,10 +146,11 @@ button.studio-topbar-title:focus-visible { outline: 2px solid var(--studio-accen
 .studio-keep { width: min(26rem, 100%); display: grid; gap: .75rem; }
 .studio-keep > header { margin: 0; }
 .studio-keep-field { display: grid; gap: .35rem; color: var(--studio-muted); font-size: .82rem; }
-.studio-keep-field .input { min-height: 44px; background: var(--studio-bg); color: var(--studio-ink); border: 1px solid var(--studio-line); border-radius: .55rem; padding: 0 .7rem; font: inherit; }
+:root .studio-keep-field .input { min-height: 44px; background: var(--studio-bg); color: var(--studio-ink); border: 1px solid var(--studio-line); border-radius: .55rem; padding: 0 .7rem; font: inherit; }
 .studio-keep-actions { display: flex; justify-content: flex-end; gap: .5rem; }
 .studio-keep .btn:not(.btn-primary) { background: var(--studio-raise); color: var(--studio-ink); border-color: var(--studio-line); }
-.studio-keep .btn-primary { background: var(--studio-primary); color: var(--studio-primary-ink); border-color: var(--studio-primary); }
+:root .studio-keep .btn:not(.btn-primary):hover { background: #2d2b32; }
+:root .studio-keep .btn-primary, :root .studio-keep .btn-primary:hover:not(:disabled) { background: var(--studio-primary); color: var(--studio-primary-ink); border-color: var(--studio-primary); }
 @keyframes studio-fade { from { opacity: 0; } }
 
 /* Phone: top bar, preview (about 42 % of the height), the timeline (scrolls under a fixed playhead), the bottom bar. */

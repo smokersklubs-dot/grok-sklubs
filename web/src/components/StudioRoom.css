@@ -182,7 +182,7 @@
 .studio-room .studio-bin-item, .studio-room .studio-panel-group, .studio-room .studio-tabs {
   border-radius: var(--r-md);
 }
-.studio-room .studio-bin-item:hover, .studio-room .btn:not(.btn-primary):hover { background: var(--studio-raise); border-color: var(--studio-line); }
+.studio-room .studio-bin-item:hover, :root .studio-room .btn:not(.btn-primary):hover { background: var(--studio-raise); border-color: var(--studio-line); }
 .studio-room .studio-ruler { background: var(--studio-surface); }
 .studio-room .studio-lane:not(.is-locked) { background-image: linear-gradient(90deg,var(--studio-line) 1px,transparent 1px); }
 .studio-room .studio-lane, .studio-room .studio-lane-labels > span { border-block-end-color: var(--studio-line); }

@@ -129,11 +129,11 @@
 .viewer-foot { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 16px 16px; flex: none; }
 .viewer-hint { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #b3adb8; }
 .viewer-url { display: flex; gap: 6px; width: min(420px, 100%); }
-.viewer .input { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
-.viewer .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
-.viewer .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
-.viewer .btn-primary { background: #fff; color: #1e1c22; border-color: transparent; }
-.viewer .btn-primary:hover:not(:disabled) { background: #e9e4de; }
+:root .viewer .input { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+:root .viewer .btn { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+:root .viewer .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); color: #fff; }
+:root .viewer .btn-primary { background: #fff; color: #1e1c22; border-color: transparent; }
+:root .viewer .btn-primary:hover:not(:disabled) { background: #e9e4de; color: #1e1c22; }
 .viewer-error { flex-basis: 100%; text-align: center; font-size: 12.5px; color: #f48b9b; }
 
 @media (max-width: 720px) {
@@ -344,8 +344,8 @@ a.btn { text-decoration: none; }
 .relay-card-stop { display: flex; justify-content: flex-end; margin-top: 6px; }
 .relay-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .relay-stop { gap: 5px; }
-.viewer .btn-danger, .viewer .btn.relay-stop { background: var(--danger); border-color: transparent; color: var(--on-strong); }
-.viewer .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 86%, #000); }
+:root .viewer .btn-danger, :root .viewer .btn.relay-stop { background: var(--danger); border-color: transparent; color: var(--on-strong); }
+:root .viewer .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 86%, #000); color: var(--on-strong); }
 .relay-stage .relay-frame.is-still { filter: brightness(0.4) grayscale(0.5); }
 .relay-stage .viewer-empty.relay-over { position: absolute; inset: 0; margin: auto; height: fit-content; background: rgba(18, 17, 21, 0.72); border-radius: 14px; }
 .viewer-control-bar.is-relay { background: rgba(224, 72, 90, 0.2); border-top-color: rgba(224, 72, 90, 0.45); color: #fbd9de; gap: 6px; }
