@@ -215,3 +215,9 @@ test("on a phone, a lost server is said above the composer with « Réessayer »
     await hint.waitFor({ state: "detached" });
   } finally { await context.close(); }
 });
+
+test("choosing another bot leaves a display error of one chat (App's main error boundary)", () => {
+  const app = readFileSync(join(root, "src/App.tsx"), "utf8");
+  assert.match(app, /<ErrorBoundary area="main" resetKey=\{view === "chat" \? `chat:\$\{selectedId \?\? ""\}` : view/);
+  assert.match(app, /const selectedId = useStore\(\(s\) => s\.selectedId\);/);
+});
