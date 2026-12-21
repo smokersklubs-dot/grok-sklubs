@@ -2196,6 +2196,7 @@ export const it: PartialDict = {
   "team.created_one": "{n} bot creato",
   "team.created_other": "{n} bot creati",
   "usage.csv": "Scarica CSV",
+  "usage.diagnostics": "Strumenti di diagnostica e report di test (avanzato)",
   "usage.nearBudget": "Questo mese hai usato più dell'80% del tuo budget di {budget}.",
   "account.passwordHeading": "Password",
   "account.currentPassword": "Password attuale",

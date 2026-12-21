@@ -3404,6 +3404,7 @@ export const en = {
   "team.created_one": "{n} bot created",
   "team.created_other": "{n} bots created",
   "usage.csv": "Download CSV",
+  "usage.diagnostics": "Diagnostic tools and test reports (advanced)",
   "usage.nearBudget": "You've used more than 80% of your {budget} budget this month.",
   "account.passwordHeading": "Password",
   "account.currentPassword": "Current password",

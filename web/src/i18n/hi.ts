@@ -3355,6 +3355,7 @@ export const hi: PartialDict = {
   "team.created_one": "{n} बॉट बना",
   "team.created_other": "{n} बॉट बने",
   "usage.csv": "CSV डाउनलोड करें",
+  "usage.diagnostics": "निदान उपकरण और परीक्षण रिपोर्ट (उन्नत)",
   "usage.nearBudget": "आपने इस महीने अपने {budget} बजट का 80% से ज़्यादा इस्तेमाल कर लिया है।",
   "account.passwordHeading": "पासवर्ड",
   "account.currentPassword": "मौजूदा पासवर्ड",
