@@ -1546,6 +1546,7 @@ export const zh: Record<string, string> = {
   "No model is set up yet.": "还没有设置模型。",
   "The model did not answer in time.": "模型没有及时回答。",
   "The model is not answering: {detail}": "模型没有响应：{detail}",
+  "no readable answer": "没有可读的回复", "error {code}": "错误 {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "我的模型 {model} 没有响应（{detail}）。我改用备用模型 {next} 继续。",
   "The quota for {model} is used up. I am continuing with {next}.": "{model} 的配额已用完。我将改用 {next} 继续。",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "模型在一步之后停下了，没有给出最终报告。无法确认是否完成。让我检查结果并报告还剩什么。",

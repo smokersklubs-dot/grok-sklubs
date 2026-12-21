@@ -716,6 +716,7 @@ const FR: Record<string, string> = {
   "No model is set up yet.": "Aucun modèle n'est encore configuré.",
   "The model did not answer in time.": "Le modèle n'a pas répondu à temps.",
   "The model is not answering: {detail}": "Le modèle ne répond pas : {detail}",
+  "no readable answer": "aucune réponse lisible", "error {code}": "erreur {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Mon modèle {model} ne répond pas ({detail}). Je continue avec le modèle de secours {next}.",
   "The quota for {model} is used up. I am continuing with {next}.": "Le quota de {model} est atteint. Je continue avec {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} est temporairement indisponible. Je continue avec {next}.",

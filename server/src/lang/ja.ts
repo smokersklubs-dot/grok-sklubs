@@ -1998,6 +1998,7 @@ export const ja: Record<string, string> = {
   "No model is set up yet.": "まだモデルが設定されていません。",
   "The model did not answer in time.": "モデルが時間内に応答しませんでした。",
   "The model is not answering: {detail}": "モデルが応答しません：{detail}",
+  "no readable answer": "読み取れる応答がありません", "error {code}": "エラー {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "モデル {model} が応答しません（{detail}）。予備モデル {next} で続けます。",
   "The quota for {model} is used up. I am continuing with {next}.": "{model} の割り当てを使い切りました。{next} で続けます。",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} は一時的に使えません。{next} で続けます。",

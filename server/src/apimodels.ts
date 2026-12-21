@@ -13,7 +13,7 @@ import { now } from "./store.js";
 import { setPriceSource } from "./usage.js";
 import { lentProviderIds } from "./hosted.js";
 import { OPENROUTER_HEADERS, OPENROUTER_PRESET, openRouterError } from "./openrouter.js";
-import { currentKey, keyOrder, providerKeys, withKeyRing } from "./providerkeys.js";
+import { currentKey, keyOrder, keysChanged, providerKeys, withKeyRing } from "./providerkeys.js";
 import { MODEL_PRESETS, xaiPerMillion, type ModelPreset } from "./modelpresets.js";
 
 /**
@@ -170,6 +170,7 @@ export const apiProviders = {
     const t = now();
     q.run("INSERT INTO user_providers (id, user_id, name, base_url, key_enc, models, preset, images, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       id, userId, f.name, f.baseUrl, f.key ? seal(f.key) : null, JSON.stringify(f.models), f.preset, f.images ? 1 : 0, t, t);
+    keysChanged(userId);
     return apiProviders.get(userId, id)!;
   },
   /** `key`: a new key (sealed), `null` removes it, undefined keeps the saved one. */
@@ -187,12 +188,15 @@ export const apiProviders = {
     q.run("UPDATE user_providers SET name = ?, base_url = ?, key_enc = ?, models = ?, images = ?, preset = ?, updated_at = ? WHERE id = ? AND user_id = ?",
       f.name ?? cur.name, f.baseUrl ?? cur.base_url, keyEnc, f.models ? JSON.stringify(f.models) : cur.models, f.images === undefined ? cur.images : f.images ? 1 : 0, preset,
       Math.max(now(), cur.updated_at + 1), id, userId);
+    keysChanged(userId);
     return apiProviders.get(userId, id);
   },
   remove(userId: string, id: string): boolean {
     instances.delete(id);
     providerKeys.forget(userId, id);
-    return q.run("DELETE FROM user_providers WHERE user_id = ? AND id = ?", userId, id).changes > 0;
+    const gone = q.run("DELETE FROM user_providers WHERE user_id = ? AND id = ?", userId, id).changes > 0;
+    keysChanged(userId);
+    return gone;
   },
   /** Prices of a model of this user's providers, by its bare name (the usage table records the bare model name). */
   priceOf(userId: string, model: string): [number, number, number] | null {

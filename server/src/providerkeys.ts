@@ -50,6 +50,11 @@ const rowsOf = (userId: string, providerId: string) => q.all<Row>("SELECT * FROM
 const ownsProvider = (userId: string, providerId: string) => !!q.get("SELECT 1 FROM user_providers WHERE id = ? AND user_id = ?", providerId, userId);
 const cleanName = (raw: unknown) => String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
 
+/** Told when an account saves, changes or removes a key (modelhealth.ts: what it knew of that account's models is old). */
+let keysHook: (userId: string) => void = () => {};
+export const setKeysHook = (fn: (userId: string) => void) => { keysHook = fn; };
+export const keysChanged = (userId: string) => keysHook(userId);
+
 export const providerKeys = {
   /** The main key (when the provider has one) and the extra keys, as the owner sees them: names only. */
   list(userId: string, providerId: string, hasMain: boolean, mainName = "Clé principale"): ProviderKeyView[] {
@@ -70,6 +75,7 @@ export const providerKeys = {
     if (list.some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new ProviderKeyError(409, "A key already has this name.");
     const id = newId("pk");
     q.run("INSERT INTO provider_keys (id, user_id, provider_id, name, key_enc, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, userId, providerId, name, seal(key), list.length, now());
+    keysChanged(userId);
     audit(userId, "apps", `Model provider key added: ${name}`);
     return providerKeys.list(userId, providerId, false).find((k) => k.id === id)!;
   },
@@ -94,7 +100,7 @@ export const providerKeys = {
   },
   remove(userId: string, providerId: string, keyId: string): boolean {
     const ok = q.run("DELETE FROM provider_keys WHERE id = ? AND user_id = ? AND provider_id = ?", keyId, userId, providerId).changes > 0;
-    if (ok) { q.run("DELETE FROM bot_provider_keys WHERE provider_id = ? AND key_id = ?", providerId, keyId); rests.delete(`${providerId}|${keyId}`); }
+    if (ok) { q.run("DELETE FROM bot_provider_keys WHERE provider_id = ? AND key_id = ?", providerId, keyId); rests.delete(`${providerId}|${keyId}`); keysChanged(userId); }
     return ok;
   },
   /** Everything of a removed provider. */

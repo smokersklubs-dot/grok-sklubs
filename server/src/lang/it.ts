@@ -1546,6 +1546,7 @@ export const it: Record<string, string> = {
   "No model is set up yet.": "Nessun modello ancora configurato.",
   "The model did not answer in time.": "Il modello non ha risposto in tempo.",
   "The model is not answering: {detail}": "Il modello non risponde: {detail}",
+  "no readable answer": "nessuna risposta leggibile", "error {code}": "errore {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "Il mio modello {model} non risponde ({detail}). Continuo con il modello di riserva {next}.",
   "The quota for {model} is used up. I am continuing with {next}.": "La quota di {model} è esaurita. Continuo con {next}.",
   "The model stopped after a step without giving a final report. Completion is unconfirmed. Ask me to check the result and report what remains.": "Il modello si è fermato dopo un passaggio senza dare un resoconto finale. Il completamento non è confermato. Chiedimi di verificare il risultato e riferire cosa resta.",

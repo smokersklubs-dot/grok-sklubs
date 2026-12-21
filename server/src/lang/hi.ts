@@ -1998,6 +1998,7 @@ export const hi: Record<string, string> = {
   "No model is set up yet.": "अभी कोई मॉडल सेट नहीं है।",
   "The model did not answer in time.": "मॉडल ने समय पर जवाब नहीं दिया।",
   "The model is not answering: {detail}": "मॉडल जवाब नहीं दे रहा: {detail}",
+  "no readable answer": "कोई पढ़ने लायक जवाब नहीं", "error {code}": "त्रुटि {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "मेरा मॉडल {model} जवाब नहीं दे रहा ({detail})। मैं बैकअप मॉडल {next} के साथ जारी रख रहा हूं।",
   "The quota for {model} is used up. I am continuing with {next}.": "{model} का कोटा खत्म हो गया है। मैं {next} के साथ जारी रख रहा हूं।",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} कुछ समय के लिए उपलब्ध नहीं है। मैं {next} के साथ जारी रख रहा हूं।",

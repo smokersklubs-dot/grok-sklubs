@@ -1998,6 +1998,7 @@ export const ar: Record<string, string> = {
   "No model is set up yet.": "لا يوجد نموذج مُعدّ بعد.",
   "The model did not answer in time.": "لم يجب النموذج في الوقت المحدد.",
   "The model is not answering: {detail}": "النموذج لا يجيب: {detail}",
+  "no readable answer": "لا توجد إجابة مقروءة", "error {code}": "الخطأ {code}",
   "My model {model} is not answering ({detail}). I am carrying on with the backup model {next}.": "نموذجي {model} لا يجيب ({detail}). سأكمل بالنموذج الاحتياطي {next}.",
   "The quota for {model} is used up. I am continuing with {next}.": "نفدت حصة {model}. سأكمل بـ {next}.",
   "{model} is temporarily unavailable. I am continuing with {next}.": "{model} غير متاح مؤقتًا. سأكمل بـ {next}.",
