@@ -11,7 +11,8 @@ import { config } from "../config.js";
 import { personalActive, personalEnabled, personalModels, verifyPersonal } from "../personalplan.js";
 import { q } from "../db.js";
 import { tr } from "../i18n.js";
-import { botBaseUrl, containerName, docker, machineOf, mayControlProcesses } from "../linux.js";
+import { botBaseUrl, containerName, containerOfKey, docker, isSharedMachine, machineInfo, machineOf, mayControlProcesses } from "../linux.js";
+import { sharedComputers } from "../sharedcomputers.js";
 import type { Attachment, Engine, EngineRuntime, EngineStatus } from "../shared.js";
 import { bots, clip, rows, users, type BotRecord } from "../store.js";
 import { noteAccountSubscription, noteSubscription, record } from "../usage.js";
@@ -231,6 +232,8 @@ export interface EngineHost {
   spawnInteractive?(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): { write(text: string): void; close(): void; done: Promise<{ code: number | null; stderr: string }> };
   /** Stops every engine process on the computer (a stuck tool, a helper it left behind). */
   kill(botId: string): Promise<void>;
+  /** At start-up: stops the tool a previous server left at work for this bot, wherever it ran. Optional: `kill` otherwise. */
+  killLeftover?(bot: BotRecord): Promise<void>;
   /** The screen check before a turn (B-2). Errors are the caller's to log. */
   ready(bot: BotRecord): Promise<void>;
   /** Whether the computer is on right now (never wakes it). */
@@ -277,6 +280,12 @@ const dockerHost: EngineHost = {
   exec: (bot, args, env, cwd, input, signal, onLine) => runInComputer(bot, args, env, cwd, input, signal, onLine),
   spawnInteractive: (bot, args, env, cwd, signal, onLine) => spawnInteractiveInComputer(bot, args, env, cwd, signal, onLine),
   kill: (botId) => killEngineProcesses(botId),
+  async killLeftover(bot) {
+    // Which shared computer it was is only known in memory: at start-up none is taken yet, so every one of the account is looked at.
+    const own = machineOf(bot.id);
+    const keys = isSharedMachine(own) ? sharedComputers.list(bot.userId).map((c) => c.id) : [own];
+    await Promise.all(keys.filter((k) => machineInfo(k)?.power === "running").map((k) => killEnginesIn(containerOfKey(k))));
+  },
   ready: (bot) => screen.ready(bot.id, bot.userId),
   awake: (botId) => screen.isOpen(botId),
   browserAnswers: (bot) => screen.browserAnswers(bot.id),
@@ -314,7 +323,10 @@ export function parseEngineSample(out: string): EngineSample | null {
 async function killEngineProcesses(botId: string) {
   // A shared computer driven by another bot right now: its tool is that bot's, not this one's (Part B).
   if (!mayControlProcesses(botId)) return;
-  await docker(["exec", containerName(botId), "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; pkill -TERM -f '^(node .*)?(opencode|gemini|copilot)( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; pkill -KILL -f '^(node .*)?(opencode|gemini|copilot)( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
+  await killEnginesIn(containerName(botId));
+}
+async function killEnginesIn(container: string) {
+  await docker(["exec", container, "sh", "-c", "kill -TERM $(cat /tmp/sklubot-engine.pid 2>/dev/null) 2>/dev/null; pkill -TERM -f '^(node .*)?claude( |$)' ; pkill -TERM -f '^(node .*)?codex( |$)'; pkill -TERM -f '^(node .*)?(opencode|gemini|copilot)( |$)'; sleep 1; pkill -KILL -f '^(node .*)?claude( |$)'; pkill -KILL -f '^(node .*)?codex( |$)'; pkill -KILL -f '^(node .*)?(opencode|gemini|copilot)( |$)'; rm -f /tmp/sklubot-engine.pid; true"], { timeoutMs: 20_000 });
 }
 let host: EngineHost = dockerHost;
 /** How the turn watch looks at a running tool's process: through the computer this file talks to. */
@@ -372,6 +384,34 @@ export async function restartEngine(bot: BotRecord): Promise<EngineRuntime> {
 export class EngineRestartRefused extends Error {}
 /** For tests: waits for a restart under way to finish. */
 export const restartSettled = (botId: string) => restarting.get(botId) ?? Promise.resolve();
+
+/**
+ * After a restart, for a bot whose subscription turn it cut off (loop.ts recoverInterruptedTurns): the computer outlives
+ * the server, and so does the tool started in it. That tool is stopped before anything of the account starts again
+ * (every turn and side request waits for it, see leftoversGone): two of them would do the same work twice, on one sign-in.
+ */
+const leftovers = new Map<string, Promise<void>>();
+export function stopLeftoverEngine(bot: BotRecord | null | undefined) {
+  if (!bot || !isEngineRef(bot.model)) return;
+  const job = Promise.all([leftovers.get(bot.userId), (host.killLeftover ? host.killLeftover(bot) : host.kill(bot.id)).catch((err) => console.error(`[engine leftover ${bot.id}]`, err))]).then(() => {});
+  leftovers.set(bot.userId, job);
+  void job.then(() => { if (leftovers.get(bot.userId) === job) leftovers.delete(bot.userId); });
+}
+const leftoversGone = (bot: BotRecord): Promise<void> => leftovers.get(bot.userId) ?? Promise.resolve();
+
+/**
+ * Clean stop of the server (index.ts), once the running turns had their time to finish: a tool still at work stops with
+ * it. Its turn is left exactly as it stands — still marked "under way" — so the restart picks it up (watchedExec, acpLaunchFor).
+ */
+const leaving = new Set<string>();
+export async function stopEnginesForShutdown(): Promise<number> {
+  const ids = [...runningTurns.keys()];
+  for (const id of ids) leaving.add(id);
+  await Promise.all(ids.map((id) => host.kill(id).catch((err) => console.error(`[engine shutdown ${id}]`, err))));
+  return ids.length;
+}
+/** The process is about to exit: what follows the tool's end (its failure, its report) is not for this server any more. */
+const unlessLeaving = <T>(botId: string, value: T): T | Promise<T> => (leaving.has(botId) ? new Promise<T>(() => {}) : value);
 
 /** A bot is deleted: its engine processes stop and its saved sessions are forgotten (U-003). */
 export async function retireEngine(botId: string) {
@@ -764,6 +804,7 @@ export async function runEngineTurn(turn: Turn, prompt: string, attachments: Att
   // silence: the turn watch counts from the moment the tool itself starts.
   const ready = watchWait(bot.id);
   try {
+    await leftoversGone(bot);
     await ensureComputer(bot);
     // Busy for the whole turn: the computer is never put to sleep under the tool (to make room for another, or as idle),
     // and a shared computer stays this bot's until the turn ends (Part B).
@@ -904,7 +945,7 @@ async function watchedExec(turn: Turn, t: Transcript, args: string[], env: Recor
   setEngineSampler(sampleEngine);
   watchExec(bot.id, true);
   try {
-    return await host.exec(bot, args, env, cwd, input, signal, (line) => { watchProgress(bot.id); onLine(line); });
+    return await unlessLeaving(bot.id, await host.exec(bot, args, env, cwd, input, signal, (line) => { watchProgress(bot.id); onLine(line); }));
   } finally {
     if (exitTimer) clearTimeout(exitTimer);
     t.onEnded = null;
@@ -921,7 +962,7 @@ function acpLaunchFor(turn: Turn): (args: string[], env: Record<string, string>,
     setEngineSampler(sampleEngine);
     watchExec(turn.bot.id, true);
     const h = host.spawnInteractive(turn.bot, args, env, "/root/files", callSignal(turn.bot.id, turn.signal), onLine);
-    return { write: h.write, close: h.close, done: h.done.finally(() => watchExec(turn.bot.id, false)) };
+    return { write: h.write, close: h.close, done: h.done.finally(() => watchExec(turn.bot.id, false)).then((r) => unlessLeaving(turn.bot.id, r)) };
   };
 }
 
@@ -1173,6 +1214,7 @@ export async function engineAsk(bot: BotRecord, system: string, prompt: string, 
   const timer = setTimeout(() => stop.abort(new Error("Engine request timed out")), timeoutMs);
   try {
     signal.throwIfAborted();
+    await waitWithEngineAbort(leftoversGone(bot), signal);
     await waitWithEngineAbort(ensureComputer(bot), signal);
     signal.throwIfAborted();
     const release = await waitWithEngineAbort(Promise.resolve(host.hold?.(bot)), signal, (late) => late?.());

@@ -35,7 +35,7 @@ import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
 import { compactIfNeeded } from "./memory.js";
 import { turnEnded, turnStarted } from "../snapshots.js";
-import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, type EngineOutcome } from "./engine.js";
+import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, stopLeftoverEngine, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
 import { effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
 import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js";
@@ -1689,7 +1689,7 @@ export function recoverInterruptedTurns() {
     const [bot_id, th] = lane.split("~"); const thread = Number(th) || 0; const lk = laneKey(bot_id, thread);
     if (runningJob.has(lk)) continue;
     cutOff.add(lk);
-    const bot = bots.byId(bot_id);
+    const bot = bots.byId(bot_id); stopLeftoverEngine(bot); // the subscription tool of that turn outlived the server (engine.ts)
     // A mark written before lanes is the bare bot id whatever the thread: it owns the bot's running row no lane claims.
     const row = left.find((r) => r.bot_id === bot_id && r.status === "running" && rowThread(r) === thread) ?? (thread ? undefined : left.find((r) => r.bot_id === bot_id && r.status === "running" && !marks.some((m) => m.bot_id === `${bot_id}~${rowThread(r)}`)));
     if (row) cutOff.add(laneKey(bot_id, rowThread(row)));

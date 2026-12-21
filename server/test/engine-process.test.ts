@@ -33,12 +33,16 @@ process.env.EMAIL_VERIFICATION = "0";
 process.env.DEFAULT_MODEL = "script:script-1";
 process.env.FIRST_REPLY_RESCUE_SEC = "0";
 process.env.STALL_NOTICE_MIN = "0";
+process.env.ENGINE_TURN_TIMEOUT_MINUTES = "0"; // no time-limit timer left behind by the turn the last test leaves open
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "MAX_BOTS"]) delete process.env[k];
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api, site } = await import("../src/routes.js");
-const { runInComputer, setEngineHost, spawnInteractiveInComputer } = await import("../src/agent/engine.js");
+const { engineAsk, runInComputer, setEngineHost, spawnInteractiveInComputer, stopEnginesForShutdown } = await import("../src/agent/engine.js");
 const loop = await import("../src/agent/loop.js");
+const { endWatch } = await import("../src/agent/watch.js");
+const { activeTurns, botQueue, bots } = await import("../src/store.js");
+const { q } = await import("../src/db.js");
 const { serve } = await import("@hono/node-server");
 import type { BotRecord } from "../src/store.js";
 import type { Bot } from "../src/shared.js";
@@ -166,4 +170,68 @@ test("a stopped turn takes no more tool calls, even from a tool that is still wi
   assert.equal(before!.isError, false, before!.text);
   assert.equal(late!.isError, true, "refused");
   assert.deepEqual(await saved(b.id), ["avant.md"], "nothing was saved after the stop");
+});
+
+// ── The server stops or restarts under a subscription turn ──
+const cutOff = (id: string, text: string) => {
+  const job = botQueue.add(id, { kind: "user", text })!;
+  botQueue.start(job);
+  activeTurns.begin(id);
+  return job;
+};
+
+test("after a restart, the tool left at work is stopped before the same work starts again, and side requests wait too", async () => {
+  const order: string[] = [];
+  let freed: () => void = () => {};
+  setEngineHost({
+    ensure: async () => {}, ready: async () => {}, awake: () => true, writeFile: async () => {},
+    kill: async () => { order.push("kill"); await new Promise<void>((r) => { freed = r; }); order.push("killed"); },
+    async exec(_b, args, _env, _cwd, _input, _signal, onLine) {
+      order.push(args.includes("--no-session-persistence") ? "side request" : "tool");
+      onLine(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "fait" }] } }));
+      onLine(JSON.stringify({ type: "result", result: "fait", usage: {} }));
+      return { code: 0, stderr: "" };
+    },
+  });
+  const b = await engineBot("Revenant");
+  const job = cutOff(b.id, "range mes fichiers");
+  loop.recoverInterruptedTurns();
+  const side = engineAsk(bots.byId(b.id)!, "s", "p");
+  await sleep(300);
+  assert.deepEqual(order, ["kill"], "nothing starts while the old tool may still be at work");
+  freed();
+  await side;
+  await until(() => botQueue.status(job) === "done", "the turn picked back up");
+  assert.deepEqual(order.slice(0, 2), ["kill", "killed"]);
+  assert.equal(order.filter((x) => x === "kill").length, 1);
+  assert.equal(order.filter((x) => x === "tool").length, 1, "the work ran once");
+});
+
+test("a bot on an API model has no tool to stop after a restart", async () => {
+  let kills = 0;
+  setEngineHost({ ensure: async () => {}, ready: async () => {}, awake: () => true, writeFile: async () => {}, kill: async () => { kills++; }, exec: async () => ({ code: 0, stderr: "" }) });
+  const b: Bot = (await call("POST", "/bots", { name: "Simple" })).json.bot;
+  const job = cutOff(b.id, "bonjour");
+  loop.recoverInterruptedTurns();
+  await until(() => botQueue.status(job) === "done", "picked back up");
+  assert.equal(kills, 0);
+});
+
+test("a clean stop of the server stops the tool too, and leaves its turn for the restart to pick up", async () => {
+  let ended: () => void = () => {}, running = false;
+  setEngineHost({
+    ensure: async () => {}, ready: async () => {}, awake: () => true, writeFile: async () => {},
+    kill: async () => { ended(); },
+    exec: async () => { running = true; await new Promise<void>((r) => { ended = r; }); return { code: 143, stderr: "" }; },
+  });
+  const b = await engineBot("Veilleur");
+  await call("POST", `/bots/${b.id}/messages`, { text: "long travail" });
+  await until(() => running, "the tool is at work");
+  assert.equal(await stopEnginesForShutdown(), 1);
+  await sleep(200);
+  assert.ok(activeTurns.leftover().some((t) => t.bot_id === b.id), "still marked under way");
+  assert.deepEqual(botQueue.unfinished().filter((r) => r.bot_id === b.id).map((r) => r.status), ["running"]);
+  const said = q.all<{ body: string }>("SELECT body FROM rows WHERE bot_id = ? AND kind IN ('notice', 'card')", b.id);
+  assert.deepEqual(said, [], "no failure is shown for a stop of the server");
+  endWatch({ botId: b.id }); // this process does not exit as the server would: its watch would keep the test file open
 });
