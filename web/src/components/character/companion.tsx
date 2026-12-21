@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { companionFor } from "../../types";
 import { usePageVisible } from "../../lib/usePageVisible";
 import { useReducedMotion } from "../../lib/useReducedMotion";
-import { ANIMATED_COMPANIONS, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
+import { ANIMATED_COMPANIONS, COMPANION_LOOP_VERSION, companionLoop, type CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
 /** The two sizes built (scripts/companions/build-companions.mjs). */
 export const COMPANION_PX = [96, 256] as const;
@@ -23,7 +23,7 @@ export const companionSrc = (id: string, px: (typeof COMPANION_PX)[number] = 96)
 export { COMPANION_MOODS, KEY_MOODS, ANIMATED_COMPANIONS, isAnimatedCompanion, companionMood, companionLoop } from "../../../../server/src/clientshared/companionAnimation";
 export type { CompanionMood } from "../../../../server/src/clientshared/companionAnimation";
 
-const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp`;
+const animSrc = (id: string, mood: CompanionMood, px: (typeof COMPANION_PX)[number]) => `/companions/anim/${px}/${id}-${mood}.webp?v=${COMPANION_LOOP_VERSION}`;
 
 // Coalesce a whole picker into one request. The server lists local files and
 // archive entries, never access keys. A listed image still has to load successfully.

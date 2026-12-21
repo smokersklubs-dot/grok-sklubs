@@ -20,6 +20,7 @@ test("the shell cache bypasses the availability index and loops but still handle
   assert.equal(dispatch("/companions/animations.json?ids=poire-charbon"), undefined);
   assert.equal(dispatch("/companions/anim/96/poire-charbon-idle.webp"), undefined);
   assert.equal(dispatch("/companions/anim/256/poire-charbon-joy.webp"), undefined);
+  assert.equal(dispatch("/companions/anim/96/poire-charbon-idle.webp?v=0c48ad57f4a6"), undefined);
   assert.equal(await dispatch("/companions/96/poire-charbon.webp"), "cached");
 });
 
@@ -55,7 +56,7 @@ test("an interactive companion retries an empty index once, sharing requests and
   const counts = {}, errors = [], loops = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", r => {
-    if (r.url().includes("/companions/anim/")) loops.push(new URL(r.url()).pathname);
+    if (r.url().includes("/companions/anim/")) loops.push(new URL(r.url()));
   });
   await page.route("**/recovery.html", route => route.fulfill({ contentType: "text/html", body: html }));
   await page.route("**/companions/animations.json?*", route => {
@@ -71,11 +72,11 @@ test("an interactive companion retries an empty index once, sharing requests and
   assert.equal(counts["poire-perle"], 1);
   await page.evaluate(() => window.removeLast());
   await page.waitForFunction(() => [...document.images].filter(img =>
-    img.currentSrc.endsWith("/coeur-menthe-idle.webp") && img.complete && img.naturalWidth > 0
+    img.currentSrc && new URL(img.currentSrc).pathname.endsWith("/coeur-menthe-idle.webp") && img.complete && img.naturalWidth > 0
   ).length === 2, null, { timeout: 10_000 });
   // Wait beyond the next retry interval to detect accidental polling.
   await page.waitForTimeout(3_500);
   assert.deepEqual(counts, { "coeur-menthe": 2, "poire-charbon": 2, "poire-nuit": 1, "poire-perle": 1 });
-  assert.ok(loops.length && loops.every(path => path.endsWith("/coeur-menthe-idle.webp")));
+  assert.ok(loops.length && loops.every(url => url.pathname.endsWith("/coeur-menthe-idle.webp") && url.search === "?v=0c48ad57f4a6"));
   assert.deepEqual(errors, []);
 });

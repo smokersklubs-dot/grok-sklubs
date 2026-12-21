@@ -58,7 +58,7 @@ test("the moving picker checks the visible catalogue in batches, never fetches m
     const palette = page.locator(".cmp-colors");
     const tiles = page.locator(".cmp-shapes img");
     await palette.getByRole("radio", { name: "Menthe", exact: true }).click();
-    await page.waitForFunction(() => [...document.querySelectorAll(".cmp-shapes img")].some(i => i.currentSrc.endsWith("/coeur-menthe-idle.webp") && i.complete && i.naturalWidth));
+    await page.waitForFunction(() => [...document.querySelectorAll(".cmp-shapes img")].some(i => i.currentSrc && new URL(i.currentSrc).pathname.endsWith("/coeur-menthe-idle.webp") && i.complete && i.naturalWidth));
     await palette.getByRole("radio", { name: "Bleu ciel", exact: true }).click();
     await page.waitForFunction(() => [...document.querySelectorAll(".cmp-shapes img")].every(i => i.currentSrc.endsWith("-bleu-ciel.webp") && i.complete && i.naturalWidth));
     await page.waitForLoadState("networkidle");

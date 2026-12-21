@@ -1,4 +1,8 @@
 /** Portable, asset-backed animation manifest shared by web and native. No cross-colour fallback. */
+// First 12 digits of the sorted HTTP manifest digest (docs/COMPAGNONS.md).
+// A restored set needs its own stable cache key even when the CDN cached a 404.
+export const COMPANION_LOOP_VERSION = "0c48ad57f4a6";
+
 export const COMPANION_MOODS = [
   "idle", "wave", "joy", "think", "sleep",
   "look_left", "look_right", "look_up", "look_down",

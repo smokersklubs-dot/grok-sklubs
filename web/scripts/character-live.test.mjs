@@ -231,7 +231,7 @@ test("the companion rests during real Web Audio silences and talks again when th
     const root = document.querySelector(".character-review-large .chr");
     const img = root?.querySelector(".cmp-art img");
     const meter = document.querySelector(".character-review output")?.textContent ?? "";
-    return { level: parseInt(meter, 10), speaking: !!root?.classList.contains("st-speaking"), src: img?.currentSrc ?? "" };
+    return { level: parseInt(meter, 10), speaking: !!root?.classList.contains("st-speaking"), src: img?.currentSrc ? new URL(img.currentSrc).pathname : "" };
   });
   // Sample every 100 ms over the whole signal, so a playback that starts late on a busy machine does not shift
   // fixed-time samples into the wrong segment: find the sound, then the silence after it, then the louder part.
@@ -270,10 +270,10 @@ test("the companion can preview speech without audio and switch to thinking at p
     const large = page.locator(".character-review-large .chr").first();
     await setState(page, "speaking");
     await large.scrollIntoViewIfNeeded();
-    await large.locator('img[src$="-talk.webp"]').waitFor();
+    await large.locator('img[src*="-talk.webp?v="]').waitFor();
     await setState(page, "thinking");
     await large.scrollIntoViewIfNeeded();
-    await large.locator('img[src$="-think.webp"]').waitFor();
+    await large.locator('img[src*="-think.webp?v="]').waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await ctx.close();

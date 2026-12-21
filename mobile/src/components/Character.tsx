@@ -1,7 +1,7 @@
 /** The existing bot identity on mobile: same silhouettes, families and accessory anchors as the web. */
 import { memo, useState } from "react";
 import { companionFor } from "../../../server/src/companions";
-import { companionLoop, companionMood } from "../../../server/src/clientshared/companionAnimation";
+import { COMPANION_LOOP_VERSION, companionLoop, companionMood } from "../../../server/src/clientshared/companionAnimation";
 import { Animated, PixelRatio, View } from "react-native";
 import { Image } from "expo-image";
 import { useStore } from "../state/store";
@@ -37,7 +37,7 @@ function CharacterImpl({ bot, size = 40, state = "idle" }: Props) {
   const origin = useStore((s) => s.origin);
   const uri = companionUri(origin, id, size, PixelRatio.get());
   const mood = allowed && size >= 44 ? companionLoop(id, companionMood(state)) : null;
-  const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp") : null;
+  const animatedUri = uri && mood ? uri.replace("/companions/", "/companions/anim/").replace(/\.webp$/, "-" + mood + ".webp?v=" + COMPANION_LOOP_VERSION) : null;
   const [failedAnimation, setFailedAnimation] = useState<string | null>(null);
   const imageUri = animatedUri && failedAnimation !== animatedUri ? animatedUri : uri;
   return (
