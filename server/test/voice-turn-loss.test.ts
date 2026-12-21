@@ -151,3 +151,20 @@ test("fast whisper mode: previews stay short and rare, so the final is not stuck
     if (before === undefined) delete process.env.SKLUBOT_FAST_VOICE_STT; else process.env.SKLUBOT_FAST_VOICE_STT = before;
   }
 });
+
+test("a long first sentence is read from its first clause; later sentences keep whole-sentence cuts", async () => {
+  const said: string[] = [];
+  const x = call({ owner: false, tts: async (text) => { said.push(text); return Buffer.alloc(44); } });
+  try {
+    // botText gets the whole row as it grows.
+    x.session.botText(1, "Oui, je", true); await x.session.idle();
+    assert.deepEqual(said, [], "a short opening waits for its sentence");
+    x.session.botText(1, "Oui, je regarde le devis de Martin demandé hier, puis", true); await x.session.idle();
+    assert.deepEqual(said, ["Oui, je regarde le devis de Martin demandé hier,"]);
+    x.session.botText(1, "Oui, je regarde le devis de Martin demandé hier, puis les prix, un par un. Ensuite", true); await x.session.idle();
+    assert.deepEqual(said.slice(1), ["puis les prix, un par un."]);
+    x.session.botText(1, "Oui, je regarde le devis de Martin demandé hier, puis les prix, un par un. Ensuite je compare.", false);
+    await x.session.idle();
+    assert.deepEqual(said.slice(2), ["Ensuite je compare."]);
+  } finally { x.session.close(); }
+});
