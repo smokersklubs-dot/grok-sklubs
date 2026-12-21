@@ -262,14 +262,15 @@ export class VoiceSession {
 
   private startPartials() {
     if (!this.d.partials || this.partialTimer) return;
+    const fast = process.env.SKLUBOT_FAST_VOICE_STT === "1";
     this.partialTimer = setInterval(() => {
       if (this.previewRequest || this.pendingFinals.size || !this.vad.isSpeaking) return;
       const audio = this.vad.current();
       if (audio.length < SAMPLE_RATE * 0.8) return;
       // Aborting HTTP cannot preempt a decode already running in whisper.cpp.
-      // During a pause reserve that worker for the final instead of queuing a duplicate.
-      if (process.env.SKLUBOT_FAST_VOICE_STT === "1" &&
-          (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 4)) return;
+      // During a pause reserve that worker for the final instead of queuing a duplicate. Fast mode also keeps each
+      // preview short (≤ 2.5 s of audio, every 2 s), so the final never waits long behind one.
+      if (fast && (this.vad.trailingSilenceMs >= 120 || audio.length > SAMPLE_RATE * 2.5)) return;
       const request = this.previewRequest = new AbortController();
       const epoch = this.epoch, utterance = this.utterance;
       this.d.stt(wavOf(audio, SAMPLE_RATE), request.signal).then((text) => {
@@ -278,7 +279,7 @@ export class VoiceSession {
         this.json({ type: "partial", text: partial });
         this.d.onPartial?.(partial);
       }, () => {}).finally(() => { if (this.previewRequest === request) this.previewRequest = undefined; });
-    }, 1000);
+    }, fast ? 2000 : 1000);
   }
   private stopPartials() {
     if (this.partialTimer) clearInterval(this.partialTimer);

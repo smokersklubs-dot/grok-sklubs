@@ -16,7 +16,7 @@ const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 const WEB = join(import.meta.dirname, "../../web/src");
 
 /** A classic call whose every message to the browser is kept (`sent`), with STT answered by hand. */
-function call(opts: { owner?: boolean; tts?: (text: string) => Promise<Buffer>; busy?: () => boolean; minSpeechMs?: number } = {}) {
+function call(opts: { owner?: boolean; tts?: (text: string) => Promise<Buffer>; busy?: () => boolean; minSpeechMs?: number; partials?: boolean } = {}) {
   const owner = opts.owner ?? true;
   const sent: Record<string, unknown>[] = [], calls: string[] = [], stops: string[] = [];
   const finish: ((text: string) => void)[] = [], fail: ((err: Error) => void)[] = [];
@@ -26,7 +26,7 @@ function call(opts: { owner?: boolean; tts?: (text: string) => Promise<Buffer>; 
     tts: opts.tts ?? (async () => Buffer.alloc(44)),
     submit: text => calls.push(text), interrupt: () => stops.push("interrupt"), botBusy: opts.busy ?? (() => true),
     onUserTranscript: (text) => { if (!stopCommand(text)) return false; stops.push("spoken"); return true; },
-    partials: false, steerOnSpeech: owner, bargeIn: { enabled: owner, minSpeechMs: opts.minSpeechMs ?? 250 }, phrases: callPhrases("fr"),
+    partials: !!opts.partials, onPartial: () => {}, steerOnSpeech: owner, bargeIn: { enabled: owner, minSpeechMs: opts.minSpeechMs ?? 250 }, phrases: callPhrases("fr"),
   });
   const talk = () => session.onAudio(new Int16Array(8000).fill(4000)); // 500 ms of speech
   const pause = () => session.onAudio(new Int16Array(16000)); // 1 s of silence: the segment ends
@@ -128,4 +128,26 @@ test("classic owner: a short noise while the bot prepares its answer is not a ba
     x.talk(); // a real sentence still cuts in
     assert.ok(x.types().includes("barge_in"));
   } finally { x.session.close(); }
+});
+
+test("fast whisper mode: previews stay short and rare, so the final is not stuck behind one", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const before = process.env.SKLUBOT_FAST_VOICE_STT;
+  process.env.SKLUBOT_FAST_VOICE_STT = "1";
+  const x = call({ partials: true });
+  try {
+    x.session.onAudio(new Int16Array(24000).fill(4000)); // 1.5 s of speech
+    t.mock.timers.tick(1000);
+    assert.equal(x.finish.length, 0, "no preview after 1 s");
+    t.mock.timers.tick(1000);
+    assert.equal(x.finish.length, 1, "one preview of a short utterance after 2 s");
+    x.finish[0]("Trouve-moi");
+    await settle();
+    x.session.onAudio(new Int16Array(24000).fill(4000)); // 3 s in all
+    t.mock.timers.tick(2000);
+    assert.equal(x.finish.length, 1, "no preview of a long utterance");
+  } finally {
+    x.session.close();
+    if (before === undefined) delete process.env.SKLUBOT_FAST_VOICE_STT; else process.env.SKLUBOT_FAST_VOICE_STT = before;
+  }
 });
