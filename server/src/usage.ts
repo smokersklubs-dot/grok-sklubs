@@ -9,7 +9,7 @@ import type { Engine, SubscriptionUsage, UsageSummary } from "./shared.js";
 import { addSpend } from "./agent/spend.js";
 import { noteCost } from "./journal.js";
 import { afterUsage } from "./usagecaps.js";
-import { equivalentOf } from "./equivcost.js";
+import { equivalentOf, equivalentRate, equivalentUsd, pricedRate } from "./equivcost.js";
 
 /**
  * « Coût équivalent » (equivcost.ts) and the measures of each call, on its usage line: equiv_usd (NULL: no public price
@@ -320,11 +320,39 @@ export function summary(userId: string): UsageSummary {
        SUM(reasoning_tokens) AS r, SUM(duration_ms) AS d,
        SUM(CASE WHEN equiv_usd IS NULL AND cost_usd = 0 THEN input_tokens + output_tokens ELSE 0 END) AS ne
      FROM usage WHERE user_id = ? AND at >= ? GROUP BY bot_id ORDER BY c DESC, o DESC`, userId, start);
-  const byBot = per.map((r) => ({ botId: r.bot_id, name: names.get(r.bot_id) ?? "Removed bot", inputTokens: r.i, outputTokens: r.o, turns: r.n, costUsd: r.c, unknownTokens: r.ut ?? 0, estimatedUsd: r.e ?? 0,
-    equivalentUsd: r.q ?? 0, savedUsd: r.s ?? 0, reasoningTokens: r.r ?? 0, durationMs: r.d ?? 0, noEquivalentTokens: r.ne ?? 0 }));
+  // Every free line is priced (« tout doit être chiffré »): a line stored without a public price is priced now, at its
+  // model's price if one became known since (the OpenRouter catalog), else at a comparable model's (approximate).
+  const free = q.all<{ bot_id: string; model: string; ni: number; no: number; nc: number; nt: number; t: number }>(
+    `SELECT bot_id, model,
+       SUM(CASE WHEN equiv_usd IS NULL THEN input_tokens ELSE 0 END) AS ni, SUM(CASE WHEN equiv_usd IS NULL THEN output_tokens ELSE 0 END) AS no,
+       SUM(CASE WHEN equiv_usd IS NULL THEN cached_tokens ELSE 0 END) AS nc, SUM(CASE WHEN equiv_usd IS NULL THEN input_tokens + output_tokens ELSE 0 END) AS nt,
+       SUM(input_tokens + output_tokens) AS t
+     FROM usage WHERE user_id = ? AND at >= ? AND cost_usd = 0 GROUP BY bot_id, model`, userId, start);
+  const extra = new Map<string, { usd: number; priced: number; approx: number }>();
+  for (const f of free) {
+    const own = equivalentRate(f.model);
+    const x = extra.get(f.bot_id) ?? { usd: 0, priced: 0, approx: 0 };
+    if ((f.nt ?? 0) > 0) {
+      const rate = pricedRate(f.model);
+      if (rate) {
+        x.usd += equivalentUsd(rate, { inputTokens: f.ni ?? 0, outputTokens: f.no ?? 0, cachedTokens: f.nc ?? 0 });
+        x.priced += f.nt;
+        if (rate.approximate) x.approx += f.nt;
+      }
+    }
+    // Lines already priced at insert: approximate when their model's own rate is (e.g. a quantised private model).
+    if (own?.approximate) x.approx += (f.t ?? 0) - (f.nt ?? 0);
+    extra.set(f.bot_id, x);
+  }
+  const byBot = per.map((r) => {
+    const x = extra.get(r.bot_id) ?? { usd: 0, priced: 0, approx: 0 };
+    return { botId: r.bot_id, name: names.get(r.bot_id) ?? "Removed bot", inputTokens: r.i, outputTokens: r.o, turns: r.n, costUsd: r.c, unknownTokens: r.ut ?? 0, estimatedUsd: r.e ?? 0,
+      equivalentUsd: (r.q ?? 0) + x.usd, savedUsd: (r.s ?? 0) + x.usd, reasoningTokens: r.r ?? 0, durationMs: r.d ?? 0,
+      noEquivalentTokens: Math.max(0, (r.ne ?? 0) - x.priced), approxEquivalentTokens: x.approx };
+  });
   const totals = byBot.reduce((a, b) => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, turns: a.turns + b.turns, costUsd: a.costUsd + b.costUsd, unknownTokens: a.unknownTokens + b.unknownTokens, estimatedUsd: a.estimatedUsd + b.estimatedUsd,
-    equivalentUsd: a.equivalentUsd + b.equivalentUsd, savedUsd: a.savedUsd + b.savedUsd, reasoningTokens: a.reasoningTokens + b.reasoningTokens, durationMs: a.durationMs + b.durationMs, noEquivalentTokens: a.noEquivalentTokens + b.noEquivalentTokens }),
-    { inputTokens: 0, outputTokens: 0, turns: 0, costUsd: 0, unknownTokens: 0, estimatedUsd: 0, equivalentUsd: 0, savedUsd: 0, reasoningTokens: 0, durationMs: 0, noEquivalentTokens: 0 });
+    equivalentUsd: a.equivalentUsd + b.equivalentUsd, savedUsd: a.savedUsd + b.savedUsd, reasoningTokens: a.reasoningTokens + b.reasoningTokens, durationMs: a.durationMs + b.durationMs, noEquivalentTokens: a.noEquivalentTokens + b.noEquivalentTokens, approxEquivalentTokens: (a.approxEquivalentTokens ?? 0) + (b.approxEquivalentTokens ?? 0) }),
+    { inputTokens: 0, outputTokens: 0, turns: 0, costUsd: 0, unknownTokens: 0, estimatedUsd: 0, equivalentUsd: 0, savedUsd: 0, reasoningTokens: 0, durationMs: 0, noEquivalentTokens: 0, approxEquivalentTokens: 0 } as UsageSummary["totals"]);
   const unknownModels = q.all<{ model: string }>("SELECT DISTINCT model FROM usage WHERE user_id = ? AND at >= ? AND price_status = 'unknown' ORDER BY model", userId, start).map((r) => r.model);
   const budgetUsd = settings.budget(userId);
   // The budget meter counts the conservative estimate of unknown prices too (see UNKNOWN_ESTIMATE).

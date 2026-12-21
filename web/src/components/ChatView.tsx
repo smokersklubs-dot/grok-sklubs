@@ -31,6 +31,7 @@ export function ChatView() {
   const live = useStore((s) => (s.selectedId ? s.live[s.selectedId] : undefined)) ?? IDLE_LIVE;
   const headState = operationalState({ pause: bot?.pause, live });
   const detailsOpen = useStore((s) => s.detailsOpen);
+  const online = useStore((s) => s.online);
   const recording = useStore((s) => (s.selectedId ? s.recordings[s.selectedId] : null));
   const { toggleDetails, openViewer, openBotSettings, resetConversation, showToast, setMobileNav, openModal, openFind } = useStore.getState();
   const finding = useStore((s) => !!s.find && s.find.botId === s.selectedId);
@@ -70,7 +71,7 @@ export function ChatView() {
 
   return (
     <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
-      {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />}
+      {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active viewer={wallpaper.identity.viewer} quiet={(thread?.rows?.length ?? 0) > 0} />}
       <header className="chat-head">
         <IconButton icon="menu" label={t("common.openMenu")} className="only-mobile" onClick={() => setMobileNav(true)} />
         <div className="menu-wrap chat-head-center">
@@ -181,6 +182,8 @@ export function ChatView() {
       </div>
       {surface !== "discussion" && missions[0] && <SurfaceBody surface={surface} mission={missions[0]} />}
       <CallBar botId={bot.id} />
+      {/* The server is lost: said here too, since on a phone the sidebar and the details panel are closed (same line as DetailsPanel). */}
+      {online === false && <p className="muted small" role="status">{t("details.serverLostHint")} <button type="button" className="btn btn-small" onClick={() => { void import("../events").then((m) => m.retryEvents()); }}><Icon name="refresh" size={12} /> {t("common.tryAgain")}</button></p>}
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
       ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} /></>}

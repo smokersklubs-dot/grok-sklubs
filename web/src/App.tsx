@@ -150,6 +150,7 @@ const PixelAgentsView = lazy(() => import("./components/AgentsView").then(m => (
 
 export function Shell() { // also the gallery's « app » page (dev/GalleryApp.tsx)
   const view = useStore((s) => s.view);
+  const selectedId = useStore((s) => s.selectedId);
   // A création card opens its page inside Créations (lib/workRoute.ts keeps the address).
   const openCreationId = useWorkRoute((w) => w.creation);
   const openVersionId = useWorkRoute((w) => w.version);
@@ -189,7 +190,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       <UpdateReady />
       <Sidebar />
       <PhoneBar />
-      <ErrorBoundary area="main" resetKey={view}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
+      <ErrorBoundary area="main" resetKey={view === "chat" ? `chat:${selectedId ?? ""}` : view /* another bot leaves a display error of one chat */}>{view === "home" ? <HomeView /> : view === "developer" ? <DeveloperStudio /> : view === "design" ? <><HomeView /><Suspense fallback={null}><CanvixStudio onClose={() => useStore.getState().setView("home")} /></Suspense></> : view === "social" ? <SocialStudio /> : view === "workflow" ? <WorkflowStudio /> : view === "knowledge" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelKnowledgeView /></Suspense> : view === "apps" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAppsView /></Suspense> : view === "agents" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelAgentsView /></Suspense> : view === "tasks" ? <Suspense fallback={<div className="boot" aria-busy="true" />}><PixelMissionsView /></Suspense> : view === "inbox" ? <InboxView /> : view === "docs" ? (openCreationId ? <Suspense fallback={<div className="boot" aria-busy="true" />}><CreationPage key={openCreationId} id={openCreationId} versionId={openVersionId} /></Suspense> : <CreationsView />) : view === "today" ? <TodayView /> : view === "command" ? <CommandView /> : view === "surveillance" && sentinel ? <SurveillanceView /> : view === "announcements" && author ? <AnnouncementsView /> : <ChatView />}</ErrorBoundary>
       {activeArtifact && <WorkspaceDock active={activeArtifact}/>}
       {modal?.kind === "videoStudio" && <VideoStudio onClose={close}/>}
       {modal?.kind === "designStudio" && <Suspense fallback={null}><CanvixStudio onClose={close}/></Suspense>}
@@ -197,7 +198,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
 
-      {appSettings && <ErrorBoundary area="settings"><AppSettings section={appSettings} /></ErrorBoundary>}
+      {appSettings && <ErrorBoundary area="settings" resetKey={appSettings}><AppSettings section={appSettings} /></ErrorBoundary>}
       {botSettings && <ErrorBoundary area="botSettings"><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></ErrorBoundary>}
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}

@@ -37,6 +37,9 @@ test("Higgsfield built-in backgrounds resolve locally and old preferences remain
   }
   assert.deepEqual(parseWallpaper(JSON.stringify(image)),image);
   assert.equal(parseWallpaper(JSON.stringify({...image,asset:"https://untrusted.invalid"})),undefined);
+  // « Mon fond »: the viewer's own photo or video is named "custom"; its bytes stay on the device (wallpaperUpload.ts).
+  assert.deepEqual(parseWallpaper(JSON.stringify({...video,asset:"custom"})),{...video,asset:"custom"});
+  assert.equal(parseWallpaper(JSON.stringify({...video,asset:"blob:custom"})),undefined);
 });
 
 test("every bundled wallpaper points to existing local media", () => {

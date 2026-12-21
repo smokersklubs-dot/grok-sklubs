@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { useStore, type CallLine, type CallState, type Thread } from "../store";
 import type { Row } from "../types";
 import { voiceStarted, voiceStopped, voiceWord } from "./voiceLevel";
+import { PartialSettle, readResults } from "./callSettle";
 import { canCall, canSpeak, createRecognition, makeUtterance, micErrorText, recognitionLang, speakable, type Recognition } from "./speech";
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
@@ -144,9 +145,8 @@ function shouldListen(): boolean {
   return !!c && c.status !== "error" && !c.muted && !speakingNow;
 }
 
-/** Silence after which words still marked « partial » count as said (browser calls). */
-export const SETTLE_MS = 1300;
-let settleTimer = 0;
+/** iOS Safari's words that stay « partial »: said after a silence (lib/callSettle.ts). */
+let settle: PartialSettle | null = null;
 
 function startListening(): void {
   window.clearTimeout(restartTimer);
@@ -160,7 +160,7 @@ function startListening(): void {
 }
 
 function stopListening(): void {
-  window.clearTimeout(settleTimer);
+  settle?.stop();
   window.clearTimeout(restartTimer);
   if (rec && recRunning) {
     try {
@@ -362,25 +362,20 @@ function startBrowserCall(botId: string): void {
     const c = getCall();
     patch({ status: "live", listening: true, startedAt: c?.startedAt ?? Date.now() });
   };
+  const settler = new PartialSettle((said) => {
+    if (rec !== r || speakingNow || getCall()?.muted) return;
+    onPartial("");
+    onFinal(said);
+    // Restart the recognition: Safari would otherwise send the same words again as « final » later.
+    try { r.abort(); } catch { /* already stopped */ }
+  });
+  settle = settler;
   r.onresult = (e) => {
     if (rec !== r || speakingNow || getCall()?.muted) return;
-    window.clearTimeout(settleTimer);
-    let partial = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i];
-      const text = (res[0]?.transcript ?? "").trim();
-      if (res.isFinal) onFinal(text);
-      else partial = (partial + " " + text).trim();
-    }
+    const { finals, partial } = readResults(e);
+    for (const text of finals) onFinal(text);
     onPartial(partial);
-    // iOS Safari (continuous mode) rarely marks a result final: the words stay « partial » and nothing is ever sent.
-    // After a short silence the running words count as said; the recognition restarts so they are not sent twice.
-    if (partial) settleTimer = window.setTimeout(() => {
-      if (rec !== r || speakingNow || getCall()?.muted) return;
-      onPartial("");
-      onFinal(partial);
-      try { r.abort(); } catch { /* already stopped */ }
-    }, SETTLE_MS);
+    settler.settle(partial);
   };
   r.onerror = (e) => {
     if (rec !== r) return;
@@ -427,7 +422,9 @@ export function bargeIn(): void {
 
 export function setMuted(muted: boolean): void {
   if (!getCall()) return;
-  patch({ muted });
+  // Muted mid-sentence: the server sends no more « vad » (no sound reaches it), so « hearing » and the partial line end here.
+  if (muted) { patch({ muted, hearing: false }); setLines((lines) => lines.filter((l) => l.final)); }
+  else patch({ muted });
   if (serverCallActive()) { serverMute(muted); return; }
   if (muted) {
     stopListening();
@@ -445,7 +442,7 @@ export function endCall(): void {
   dropPrimedAudio();
   endTrace();
   window.clearTimeout(restartTimer);
-  window.clearTimeout(settleTimer);
+  settle?.stop();
   queue = [];
   speakingNow = false;
   currentUtterance = null;

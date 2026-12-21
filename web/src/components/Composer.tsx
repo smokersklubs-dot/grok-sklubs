@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerMeta } from "./ComposerMeta"; import { archiveKind, longPasteFile, prepareFiles } from "../lib/attachplus";
-import { api, errText } from "../api";
+import { api, errText, SEND_TIMEOUT_MS } from "../api";
 import { t, useT } from "../i18n";
 import { useStore, type Upload } from "../store";
 import type { Bot, Live, Row, SkillRef } from "../types";
@@ -97,13 +97,12 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
   useEffect(() => {
     let dead = false;
     const load = () => api<{ goal: PillGoal | null }>("GET", `/bots/${bot.id}/goals?thread=${thread}&open=1`)
-      .then((r) => { if (!dead) setGoal(r.goal); }, () => undefined);
+      .then((r) => { if (!dead) { setGoal(r.goal); setError(null); } }, () => undefined);
     load();
     const timer = setInterval(load, 20_000);
     return () => { dead = true; clearInterval(timer); };
   }, [bot.id, thread]);
   if (!goal) return null;
-  if (error) return <p className="card-error" role="alert">{error}</p>;
   const act = async (action: "pause" | "resume" | "stop" | "accept" | "decline") => {
     setBusy(true); setError(null);
     try {
@@ -134,6 +133,7 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
           {resumable && <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("resume")}><Icon name="play" size={12} /> {t(goal.status === "limit" ? "goal.resumeMore" : "goal.resume")}</button>}
         </>
       )}
+      {error && <span className="card-error" role="alert">{error}</span>}
     </div>
   );
 }
@@ -388,7 +388,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const paths = sent.map((u) => u.attachment?.path).filter((p): p is string => !!p);
       // One key per message, the same again if this send is retried after a lost reply: never two messages (sendKey.ts).
       const keys = sendKeysFor(bot.id);
-      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
+      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, AbortSignal.timeout(SEND_TIMEOUT_MS), userId); // a dead connection ends in « Réessayer », never a stuck button (same clientKey: no duplicate)
       keys.done();
       const current = useStore.getState();
       if (current.user?.id !== userId || current.bots[bot.id]?.generation !== bot.generation ||
