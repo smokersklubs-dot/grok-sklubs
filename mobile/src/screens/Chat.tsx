@@ -1,4 +1,4 @@
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useFocusEffect, useIsFocused, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useMemo } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -8,6 +8,7 @@ import { CallPanel } from "../components/CallPanel";
 import { CardView } from "../components/Cards";
 import { ActivityLine, DayDivider, EventRow, MessageBubble, NoticeRow, StepGroup } from "../components/Chat";
 import { Character, useCharacterState } from "../components/Character";
+import { useReplyWave } from "../components/character/useReplyWave";
 import { Composer } from "../components/Composer";
 import { ModelHealthBanner } from "../components/ModelHealthBanner";
 import { TaskLanes } from "../components/TaskLanes";
@@ -33,6 +34,8 @@ export function ChatScreen() {
   const thread = useStore((s) => s.threads[botId]);
   const user = useStore((s) => s.user);
   const inCall = useCall((s) => s.call?.botId === botId);
+  const focused = useIsFocused();
+  const wave = useReplyWave(botId, focused && !inCall && bot?.kind === "agent");
 
   useFocusEffect(useCallback(() => {
     const s = useStore.getState();
@@ -73,7 +76,7 @@ export function ChatScreen() {
           <Icon name="back" size={24} color={c.text} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`${bot.name}, ${t("chat.details")}`} onPress={() => { tap(); nav.navigate("Details", { botId }); }} style={styles.headerMain}>
-          <Character bot={bot} size={36} state={characterState} />
+          <Character bot={bot} size={36} chatHeader={focused} state={wave && characterState === "idle" ? "happy" : characterState} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={{ color: c.text, fontSize: 17, fontWeight: "600" }}>{bot.name}</Text>
             {live?.awaiting || live?.running || (bot.label && bot.label !== bot.name) ? (
