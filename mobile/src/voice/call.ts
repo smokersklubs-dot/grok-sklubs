@@ -139,7 +139,10 @@ export async function startCall(botId: string): Promise<void> {
   }));
   subs.push(native.addListener("onRoute", ({ speaker }) => {
     // A headset plugged in took the sound: the answer cut by the new route is interrupted, the microphone stays on.
-    if (active()) { session?.bargeIn(); patch({ speaker }); }
+    // Only while the bot speaks: otherwise there is nothing to cut, and the user's half-said sentence stays.
+    if (!active()) return;
+    if (useCall.getState().call?.speaking) session?.bargeIn();
+    patch({ speaker });
   }));
   try {
     const speaker = native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
