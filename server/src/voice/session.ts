@@ -88,6 +88,15 @@ export function takeSentences(buf: string, final: boolean): { sentences: string[
   return { sentences, rest: final ? "" : rest.replace(/^\s+/, "") };
 }
 
+/** The first clause of `buf` once it is at least `min` characters long (cut at « , » or « — »), and what follows. */
+export function firstClause(buf: string, min = 40): { piece: string; rest: string } | null {
+  for (const m of buf.matchAll(/(,|\s[—–])\s/g)) {
+    if (m.index! < min) continue;
+    return { piece: buf.slice(0, m.index! + (m[1] === "," ? 1 : 0)).trim(), rest: buf.slice(m.index! + m[0].length) };
+  }
+  return null;
+}
+
 export interface SessionDeps {
   send(data: string | Buffer): void;
   /** A measured turn (voice/latency.ts): logged by the transport. */
@@ -455,7 +464,11 @@ export class VoiceSession {
     if (text.length < done) return;
     const fresh = (this.buffers.get(seq) ?? "") + text.slice(done);
     this.cursor.set(seq, text.length);
-    const { sentences, rest } = takeSentences(fresh, !streaming);
+    let { sentences, rest } = takeSentences(fresh, !streaming);
+    // The first words of an answer play sooner: a long first sentence is read from its first clause (whole-file voices
+    // such as Piper wait for the whole piece). That clause does not count as one of the SPOKEN_SENTENCES.
+    const clause = streaming && !sentences.length && !this.spoken.has(seq) ? firstClause(rest) : null;
+    if (clause) { sentences = [clause.piece]; rest = clause.rest; }
     this.buffers.set(seq, rest);
     for (const s of sentences) {
       const say = speakableText(s);
@@ -474,7 +487,7 @@ export class VoiceSession {
         if (!streaming) this.awaitingReply = false;
         return;
       }
-      this.spoken.set(seq, { n: done.n + 1, chars: done.chars + say.length });
+      this.spoken.set(seq, { n: done.n + (clause ? 0 : 1), chars: done.chars + say.length });
       this.speak(say);
     }
     if (!streaming) { this.buffers.delete(seq); this.silenced.add(seq); this.cursor.delete(seq); this.spoken.delete(seq); }
