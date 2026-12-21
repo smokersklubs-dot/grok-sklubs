@@ -10,8 +10,9 @@
  * The session raises `startMs` while the bot is talking (barge-in sensitivity), so a cough or the bot's own echo does
  * not cut it off.
  */
+import { END_SILENCE_MS } from "./latency.js";
 export interface VadOptions { sampleRate: number; frameMs: number; startMs: number; endMs: number; maxMs: number; absMin: number; ratio: number; prerollMs: number }
-export const DEFAULT_VAD: VadOptions = { sampleRate: 16000, frameMs: 20, startMs: 100, endMs: 800, maxMs: 30_000, absMin: 0.015, ratio: 3, prerollMs: 300 };
+export const DEFAULT_VAD: VadOptions = { sampleRate: 16000, frameMs: 20, startMs: 100, endMs: END_SILENCE_MS, maxMs: 30_000, absMin: 0.015, ratio: 3, prerollMs: 300 };
 
 export type VadEvent = { type: "start" } | { type: "end"; audio: Int16Array; ms: number };
 

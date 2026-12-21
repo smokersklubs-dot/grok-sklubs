@@ -199,6 +199,11 @@ services:
       # Pocket TTS (ci-dessous, actif par défaut) : voix CPU temps réel (français inclus), clonage si HF_TOKEN est posé.
       VOICE_POCKET_URL: "${SKLUBOT_VOICE_POCKET_URL:-http://pocket:8000}"
       VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
+      # Appels vocaux : silence de fin de tour (ms, 300 à 2000), appels simultanés au total et par personne
+      # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
+      VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
       MAIL_DOMAIN: "${SKLUBOT_MAIL_DOMAIN:-}"
@@ -439,6 +444,11 @@ services:
     environment:
       VOICE_LOCAL: "${SKLUBOT_VOICE_LOCAL:-1}"
       VOICE_POCKET: "${SKLUBOT_POCKET:-1}"
+      # Appels vocaux : silence de fin de tour (ms, 300 à 2000), appels simultanés au total et par personne
+      # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
+      VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       HF_HOME: /data/hf-cache
       HF_TOKEN: "${POCKET_HF_TOKEN:-}"
     command: ["sh", "-c", "if [ \"$$VOICE_LOCAL\" = 0 ] || [ \"$$VOICE_POCKET\" = 0 ]; then echo 'Pocket TTS en veille.'; exec sleep infinity; fi; exec uvicorn server:app --host 0.0.0.0 --port 8000"]

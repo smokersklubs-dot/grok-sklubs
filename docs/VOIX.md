@@ -221,6 +221,23 @@ Pendant un appel (mode serveur, `server/src/voice/callflow.ts` et `session.ts`) 
 Reste à faire (L154) : boîte d'envoi locale de la transcription, compte rendu gardé au redémarrage, rappel sortant, mot de
 réveil, note vocale envoyée par le bot, choix du micro.
 
+## Latence, limite d'appels et mode plein écran (21/12/2026)
+
+- **Latence par étape** (`server/src/voice/latency.ts`) : à chaque tour, le serveur note le temps depuis la fin de ta
+  phrase jusqu'au texte reconnu (`stt`), jusqu'à la première phrase de la réponse (`firstText`) et jusqu'au premier son
+  envoyé (`firstAudio`). Une ligne par tour dans les journaux, sans aucun mot :
+  `[voice] latency call=ab12cd stt=420ms firstText=980ms firstAudio=1310ms endSilence=800ms felt=2110ms`.
+  `felt` = silence de fin de tour + premier son : ce que l'utilisateur ressent. L'appli reçoit aussi l'événement `latency`.
+- **Fin de tour** : `VOICE_END_SILENCE_MS` (défaut 800, de 300 à 2000). Plus bas = réponse plus rapide mais risque de
+  couper sur une petite pause.
+- **Appels simultanés** (`server/src/voice/callslots.ts`) : `VOICE_MAX_CALLS` (défaut 8 au total) et
+  `VOICE_MAX_CALLS_PER_USER` (défaut 2). Au-delà, l'appel est fermé (code 4429) et l'appli dit « Trop d'appels en cours ».
+- **Mode plein écran** (`web/src/components/CallStage.tsx`) : bouton plein écran dans la barre d'appel ; le compagnon en
+  grand avec son halo (écoute, réfléchit, parle), les trois dernières lignes de sous-titres, Interrompre, micro, raccrocher.
+  Échap ou « Réduire » revient à la barre.
+- **Confidentialité affichée** : « Seuls les mots de l'appel sont gardés dans le chat, jamais le son » (plein écran et
+  transcription dépliée). Le son n'a jamais été stocké ; c'est maintenant écrit pour l'utilisateur.
+
 ## Modèle vocal temps réel (option, L167)
 
 Réglages → Voix → **« Modèle vocal temps réel »**, **désactivé par défaut**. Allumé, un appel parle à l'API Realtime

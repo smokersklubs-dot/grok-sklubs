@@ -225,7 +225,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     teardown(c);
     if (e.code === 1000) return;
     if (!ready && onEarlyFail?.()) return;
-    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : e.code === 4010 ? t("call.silenceEnded") : e.code === 4011 ? t("call.noAudio") : t("call.ended"), listening: false, speaking: false });
+    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : e.code === 4010 ? t("call.silenceEnded") : e.code === 4011 ? t("call.noAudio") : e.code === 4429 ? t("call.busy") : t("call.ended"), listening: false, speaking: false });
   };
   return true;
 }
