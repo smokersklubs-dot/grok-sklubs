@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -135,6 +135,19 @@ test("a big export lets the rest of the server answer, is packed as before, and 
   assert.equal((await call("GET", `/bots/${bot}/developer/export?path=demo-site`)).status, 200, "the next one, once it is done");
   assert.equal((await call("GET", `/bots/${bot}/developer/export?path=nowhere`)).status, 404);
   assert.equal((await call("GET", `/bots/${bot}/developer/export?path=demo-site`)).status, 200, "a refused one does not hold the next");
+});
+
+test("a file the bot removes while the ZIP is being made does not fail the export", async () => {
+  mkdirSync(lib("busy/old"), { recursive: true });
+  for (let i = 0; i < 300; i++) writeFileSync(lib(`busy/file-${String(i).padStart(3, "0")}.txt`), "some fictitious text, line after line\n".repeat(800));
+  writeFileSync(lib("busy/old/draft.txt"), "draft");
+  const pending = call("GET", `/bots/${bot}/developer/export?path=busy`);
+  setTimeout(() => { rmSync(lib("busy/file-299.txt")); rmSync(lib("busy/old"), { recursive: true }); }, 15);
+  const res = await pending;
+  assert.equal(res.status, 200, await res.clone().text().then((t) => t.slice(0, 200)));
+  const files = unzip(Buffer.from(await res.arrayBuffer()));
+  assert.equal(files.size, 299);
+  assert.ok(files.has("file-298.txt") && !files.has("old/draft.txt"));
 });
 
 test("the ZIP made without blocking is the same, byte for byte, as writeZip's", async () => {

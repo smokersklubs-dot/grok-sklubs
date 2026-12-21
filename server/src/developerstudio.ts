@@ -92,7 +92,12 @@ export async function exportFolder(botId: string, rawFolder: unknown): Promise<{
       yield { name: childRel, data, mtime: st2.mtime };
     }
   }
-  const zip = await writeZipAsync(walk("", 0));
+  // The bot may remove or move a file while the export goes on: made again from the start then, so that it is never a partial one.
+  let zip: Buffer | undefined;
+  for (let tries = 1; !zip; tries++) {
+    files = bytes = 0;
+    try { zip = await writeZipAsync(walk("", 0)); } catch (err) { if ((err as NodeJS.ErrnoException).code !== "ENOENT" || tries === 3) throw err; }
+  }
   const base = (folder ? path.posix.basename(folder.replace(/\\/g, "/")) : "") || "bibliotheque";
   return { name: base.replace(/[^\w.-]/g, "_").slice(0, 80) || "projet", files, zip };
 }
