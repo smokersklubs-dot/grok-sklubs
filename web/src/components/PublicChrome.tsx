@@ -57,7 +57,7 @@ function useScrolled(): boolean {
 
 /** The app icon (web/public/icon.svg): the Ollobu companion. */
 export function BrandMark({ size }: { size: number }) {
-  return <img src="/icon.svg" width={size} height={size} alt="" aria-hidden="true" className="ln-mark" />;
+  return <img src="/icon.svg?v=ollobu" width={size} height={size} alt="" aria-hidden="true" className="ln-mark" />;
 }
 
 interface NavProps {

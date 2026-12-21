@@ -96,7 +96,7 @@ export async function sendSystemMail(to: string, subject: string, text: string, 
 
 /** The HTML part of a link e-mail (mailhtml.ts), with the server's logo (web/public/icon-192.png). */
 export const linkMailHtml = (text: string, link: string, action: MailAction, locale: Locale) =>
-  mailHtml(text, link, action, locale, `${config.publicUrl}/icon-192.png`);
+  mailHtml(text, link, action, locale, `${config.publicUrl}/icon-192.png?v=ollobu`);
 
 /** Logs a failed background send without the recipient's link (the token is never logged). */
 const logFailure = (what: string) => (err: unknown) => console.error(`[account-mail] ${what} not sent: ${(err as Error).message}`);

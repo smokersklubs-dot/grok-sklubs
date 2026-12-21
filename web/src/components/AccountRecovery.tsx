@@ -37,7 +37,7 @@ function Card({ children }: { children: ReactNode }) {
     <main className="signin">
       <div className="signin-card">
         <div className="signin-brand">
-          <img className="signin-logo" src="/icon.svg" width={56} height={56} alt="" />
+          <img className="signin-logo" src="/icon.svg?v=ollobu" width={56} height={56} alt="" />
           <h1>Ollobu</h1>
           <p>{t("signin.tagline")}</p>
         </div>
