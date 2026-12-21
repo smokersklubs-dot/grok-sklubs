@@ -3,7 +3,7 @@ export { parallelSafe, PARALLEL_SAFE } from "./parallel-safe.js";
 import { permittedRemote, scopeWorkshopTurn, workshopAppsAllowed, workshopStopped, type WorkshopScope } from "../artifacts/actions.js";
 import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
 export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
-import { originOf, ruleScopeOf, spendKeyOf } from "./turnscope.js";
+import { originOf, ruleScopeOf, runScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
 import { ownerAnswered } from "./reviewbreaker.js";
 import { userBlocks } from "../attachmentpreviews.js";
@@ -29,7 +29,7 @@ import { recordPeerReview } from "./reviewproof.js";
 export { Caption, StreamingRow };
 import { activeTurns, approvals, audit, botQueue, bots, clip, type QueuedWork, history, laneKey, newId, paused, policies, rows, redactSecrets, rowScope, settings, users, type BotRecord, type UserRecord } from "../store.js";
 import { aliasLane, laneBusy, laneOf, laneWaiting, MAIN_LANE, rowThread, schedule, threadLane } from "./lanes.js"; import { LaneMap, LaneSet } from "./lanemap.js"; import { acquire, releaseLane } from "./turnlocks.js";
-import { runs } from "../routines.js";
+import { runs } from "../routines.js"; import { takenOverAt } from "../routinepacing.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js"; import { managedRunNeedsGuardedModel, missionRunFenced, staleEndReview, tagMissionRun } from "./mission-turn-fence.js";
 import { overBudget, record, setActorHook } from "../usage.js";
 import { botEmail } from "../botmail.js";
@@ -797,7 +797,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       } else if (timedOut) {
         // L72 (timeoutresume.ts): carried on by itself while it makes progress (routine, task, « Continuer seul »); else the
         // notice with Continue — never a dead end: what the tool did is kept (and its session, resumed next turn).
-        const carryOn = () => enqueue(botId, { kind: "system", text: TIMEOUT_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey });
+        const carryOn = () => enqueue(botId, { kind: "system", text: TIMEOUT_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey ?? runScopeOf(trigger) });
         if (!afterEngineTimeout({ bot, locale: user.locale, trigger, thread, since: turnSince, limitMs: (controller.signal.reason as EngineTimeout).limitMs, carryOn }))
           handleFailure({ bot, trigger, thread, since: turnSince, err: controller.signal.reason, existingRemedy: true });
       } else if (watchStop instanceof EngineGone) {
@@ -811,7 +811,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         // "Stop and resume" under the stall notice (watch.ts; the notice says so): the work goes on in a new turn, as with
         // Continue after the time limit. A goal round needs none: the goal's next round picks it up.
         if (!(trigger.kind === "system" && trigger.goalRound) && !watchStop.final) // final: stuck again unattended (watch.ts) — reported, not resumed
-          enqueue(botId, { kind: "system", text: STALL_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey });
+          enqueue(botId, { kind: "system", text: STALL_CONTINUE_TEXT, resumeOf: "steps", thread: thread || undefined, tainted: turn?.tainted || undefined, depth: turn?.depth, origin: turn?.origin ?? (trigger.kind === "resume" ? "resume" : originOf(trigger)), spendScope: turn?.spendKey ?? runScopeOf(trigger) });
       } else if (isHostedStop(err)) {
         postStopNotice(bot, err.reason, { background: trigger.kind !== "user" && trigger.kind !== "resume" });
       } else if (isPlanLimit(err)) {
@@ -1228,7 +1228,7 @@ export function continueAfterStepLimit(bot: BotRecord, seq: number): boolean {
   const row = rows.get(bot.id, bot.generation, seq);
   if (!row || row.body.kind !== "notice" || row.body.action?.kind !== "continue" || row.body.action.status !== "pending") return false;
   const reason = row.body.action.reason;
-  rows.rewrite(bot, bot.generation, seq, { ...row.body, action: { kind: "continue", status: "done", ...(reason ? { reason } : {}) } });
+  rows.rewrite(bot, bot.generation, seq, { ...row.body, action: { kind: "continue", status: "done", ...(reason ? { reason } : {}) } }); if (!row.thread) takenOverAt(bot.id, row.createdAt); // a routine's run it belonged to is not tried again
   // The user pressed "Continue" themselves: the work goes on as theirs.
   enqueue(bot.id, { kind: "system", text: reason === "restart" ? RESTART_CHECK_TEXT : reason === "timeout" ? TIMEOUT_CONTINUE_TEXT : reason === "busy" ? BUSY_CONTINUE_TEXT : reason === "gone" ? GONE_CONTINUE_TEXT : CONTINUE_TEXT, resumeOf: "steps", thread: row.thread || undefined, origin: "user" });
   return true;

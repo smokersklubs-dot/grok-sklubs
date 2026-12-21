@@ -93,6 +93,13 @@ export function takenOver(runId: string): void {
   if (r) endTries(r.routine_id);
 }
 
+/** « Continuer » under what a run working in the main chat wrote (`at`): its owner takes that run over. */
+export function takenOverAt(botId: string, at: number): void {
+  const r = q.get<{ run: string | null }>(`SELECT json_extract(trigger, '$.runId') AS run FROM bot_queue WHERE bot_id = ? AND CASE WHEN json_valid(trigger) THEN json_extract(trigger, '$.kind') = 'routine' AND json_extract(trigger, '$.thread') IS NULL ELSE 0 END
+    AND started_at <= ? AND done_at >= ? ORDER BY id DESC LIMIT 1`, botId, at, at);
+  if (r?.run) takenOver(r.run);
+}
+
 /**
  * Whether the work of this run goes on in another turn: one that picks work back up (after the time limit, a stall, by
  * « Continuer »…) and bills to the same run or came later in the run's own thread.

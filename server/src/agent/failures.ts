@@ -12,7 +12,7 @@ import { laneCap, lanesRunning, laneWaiting } from "./lanes.js";
 import { capHolds } from "../usagecaps.js";
 import { keywordPick } from "./roomrouting.js";
 import { backoffDelay, type LoopStop } from "./reliability.js";
-import { failureCode } from "../sentinel/signals.js";
+import { failureCode } from "../sentinel/signals.js"; import { runScopeOf } from "./turnscope.js";
 import { CODEX_LIMIT_TEXT, claudeLimitFromText, subLimitFor } from "./sublimit.js";
 import { pendingTry, scheduledTryIn, takenOver } from "../routinepacing.js"; import { routines, runs } from "../routines.js"; import { deliverBotMessage } from "./team.js"; import { noteModelSwitch, switchReasonOf } from "../modelswitches.js";
 
@@ -488,7 +488,7 @@ export function handleFailure(ctx: FailureContext): FailureOutcome | null {
   // The previous automatic try, if any, did not work.
   for (const x of tried) if (x.ok === null) x.ok = false;
   let retryAt: number | undefined;
-  const run = ctx.trigger.kind === "routine" && ctx.trigger.runId ? `routine:${ctx.trigger.runId}` : ctx.trigger.kind === "system" && ctx.trigger.spendScope?.startsWith("routine:") ? ctx.trigger.spendScope : undefined;
+  const run = runScopeOf(ctx.trigger);
   const res: Resume = { thread: ctx.thread, tainted: ctx.tainted, origin: ctx.origin, task: taskOf(ctx.trigger), ...(run ? { spendScope: run } : {}) };
   /** Plans the new try and writes what it needs with it. The scheduler's own is only written down. */
   const plan = (x: FailureTry, delayMs: number) => {
