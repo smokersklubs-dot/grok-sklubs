@@ -3,7 +3,7 @@ name: Write an article together
 description: Write an article, a newsletter or a long post with the person in three stages - collect raw fragments from them, put them in the order a reader can follow (each idea explained before it is used), then write it paragraph by paragraph after they pick one of two or three openings - saving as you go.
 ---
 
-> Adapted from mattpocock/skills "writing-fragments", "writing-beats" and "writing-shape" (© 2026 Matt Pocock, MIT). Modified for Sklubot (2026-11-22): the three writing skills joined into one three-stage method, files saved with file_save in the bot's library, examples for business owners, translated into French.
+> Adapted from mattpocock/skills "writing-fragments", "writing-beats" and "writing-shape" (© 2026 Matt Pocock, MIT). Modified for Ollobu (2026-11-22): the three writing skills joined into one three-stage method, files saved with file_save in the bot's library, examples for business owners, translated into French.
 
 # Write an article together
 

@@ -5,7 +5,7 @@ description: Quand un résultat se lit mieux en page qu'en message (rapport, tab
 
 # Pages soignées (comme des artefacts)
 
-Compétence originale de Sklubot.
+Compétence originale de Ollobu.
 
 ## 1. Page ou message ?
 
@@ -18,9 +18,9 @@ Réponds simplement dans le chat quand c'est court (une réponse, quelques ligne
 
 ## 2. Ce qu'une page peut faire (règles exactes du serveur)
 
-Une page Sklubot est servie à part, dans un « bac à sable » : son JavaScript tourne, mais comme un inconnu du site, sans cookie, sans accès au compte ni à l'API de Sklubot. Concrètement :
+Une page Ollobu est servie à part, dans un « bac à sable » : son JavaScript tourne, mais comme un inconnu du site, sans cookie, sans accès au compte ni à l'API de Ollobu. Concrètement :
 - **Fichiers** : un fichier HTML principal, plus jusqu'à 20 fichiers texte à côté (`files` de page_publish : .css, .js, .mjs, .json, .csv, .svg, .txt, .md). Référence-les par un chemin relatif (`style.css`, `data/ventes.json`). Taille : 2 Mo pour le HTML, 1 Mo par fichier, 5 Mo en tout (moins sur une offre gratuite : le serveur te le dit).
-- **Scripts et styles** : en ligne dans le HTML, ou dans tes fichiers, ou depuis les bibliothèques de Sklubot (`/runtime/mermaid@12.3.0/mermaid.min.js`), ou depuis `https://cdnjs.cloudflare.com` seulement (jsDelivr, unpkg et les autres sites sont bloqués). Donne toujours une version exacte (par ex. `chart.js/4.4.1`), jamais « latest ».
+- **Scripts et styles** : en ligne dans le HTML, ou dans tes fichiers, ou depuis les bibliothèques de Ollobu (`/runtime/mermaid@12.3.0/mermaid.min.js`), ou depuis `https://cdnjs.cloudflare.com` seulement (jsDelivr, unpkg et les autres sites sont bloqués). Donne toujours une version exacte (par ex. `chart.js/4.4.1`), jamais « latest ».
 - **Polices** : Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), cdnjs, ou des polices système.
 - **Images** : tes propres fichiers, des adresses `data:` ou Wikimedia Commons (photo_search) ; une image d'un autre site est bloquée.
 - **Images, sons, vidéos** : adresses https, `data:` ou `blob:`. N'utilise que des images dont tu as le droit (les tiennes, image_generate, ou une licence libre vérifiée).

@@ -597,7 +597,7 @@ test("gallery (V1-076): several categories, a limits line, the creator, and « E
   const shop = g.find((t: any) => t.id === "boutique-en-ligne");
   assert.equal(shop.featured, true);
   assert.deepEqual(shop.categories, ["sales"]);
-  assert.ok(shop.limits && shop.author === "Sklubot");
+  assert.ok(shop.limits && shop.author === "Ollobu");
   assert.ok(g.filter((t: any) => t.featured).length >= 2, "a band to show");
   // The owner may feature a server template.
   const file = tf.writeTeamFile({ ...SAMPLE, meta: { ...SAMPLE.meta, title: "Équipe vedette" } });

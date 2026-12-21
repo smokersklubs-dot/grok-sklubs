@@ -10,7 +10,7 @@
  * Copyright (c) 2026 Hallmark contributors, MIT License — skills/hallmark/scripts/sloplint-render.mjs `observe()` (gate 34
  * horizontal scroll and phone spill, gate 40 computed contrast, gate 44b fold) and sloplint.mjs (gates 10a
  * `transition: all`, 34 `100vw`, 26a no `:focus-visible`, 27 motion without `prefers-reduced-motion`); modified for
- * Sklubot: one function returning plain findings, phone width 390 instead of 375, no gradients, at most 5 contrast
+ * Ollobu: one function returning plain findings, phone width 390 instead of 375, no gradients, at most 5 contrast
  * findings, plain-word messages; static rules on the page's own HTML and CSS files. See THIRD_PARTY_NOTICES.md.
  */
 import { browserAvailable, computerKind, screen } from "./computer.js";

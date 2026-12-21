@@ -3,7 +3,7 @@ name: Clarify before acting
 description: Before starting paid or long work on a vague request, find out what the person really wants - a one-line hypothesis with a confidence level, one question at a time with a recommended answer, answers kept in a note - and stop once you can predict their next answers. Never in a routine or when nobody is there to answer.
 ---
 
-> Adapted from agent-skills "interview-me" (© 2025 Addy Osmani, MIT), mattpocock/skills "grilling" (© 2026 Matt Pocock, MIT) and Spec Kit "clarify" (© GitHub, Inc., MIT). Modified for Sklubot (2026-11-22): merged into one short method, rewritten for Sklubot's ask_user cards and notes, translated into French.
+> Adapted from agent-skills "interview-me" (© 2025 Addy Osmani, MIT), mattpocock/skills "grilling" (© 2026 Matt Pocock, MIT) and Spec Kit "clarify" (© GitHub, Inc., MIT). Modified for Ollobu (2026-11-22): merged into one short method, rewritten for Ollobu's ask_user cards and notes, translated into French.
 
 # Clarify before acting
 

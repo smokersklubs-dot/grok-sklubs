@@ -3,7 +3,7 @@ name: Contenu SEO
 description: Planifier et écrire des contenus qui se positionnent et sont cités, pour une petite entreprise - une stratégie par étapes (trouver, s'appuyer, optimiser, gagner), des groupes de sujets à partir des résultats de recherche qui se recoupent, un cahier de rédaction avec un vrai apport d'information, une qualité vécue (qui, comment, pourquoi) et un nettoyage final - sans chiffres inventés.
 ---
 
-> Adaptée de claude-seo « seo-content », « seo-content-brief », « seo-cluster » et « seo-plan » (© 2026 agricidaniel, MIT) et de « FLOW SEO » de Daniel Agrici (https://github.com/AgriciDaniel/flow), sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) : ses étapes Find, Leverage, Optimize, Win et la structure commune de ses consignes. Modifiée pour Sklubot (22/11/2026) : condensée, outils de mots-clés payants retirés, recherches faites avec search_web et le navigateur du bot, consignes réécrites en étapes pour un bot Sklubot, traduite en français. Des modifications ont été faites.
+> Adaptée de claude-seo « seo-content », « seo-content-brief », « seo-cluster » et « seo-plan » (© 2026 agricidaniel, MIT) et de « FLOW SEO » de Daniel Agrici (https://github.com/AgriciDaniel/flow), sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) : ses étapes Find, Leverage, Optimize, Win et la structure commune de ses consignes. Modifiée pour Ollobu (22/11/2026) : condensée, outils de mots-clés payants retirés, recherches faites avec search_web et le navigateur du bot, consignes réécrites en étapes pour un bot Ollobu, traduite en français. Des modifications ont été faites.
 
 # Contenu SEO
 

@@ -9,7 +9,7 @@ import { maskSecrets } from "./shared.js";
 import { audit, bots, clip, newId, now, type BotRecord } from "./store.js";
 
 /**
- * L170 — outgoing webhooks: Sklubot calls an address of the owner's when something happens to one of their bots, so other
+ * L170 — outgoing webhooks: Ollobu calls an address of the owner's when something happens to one of their bots, so other
  * tools (n8n, Zapier, a script) can react without asking every minute. Set per bot in its settings → Accès API.
  *
  * Events: `message.created` (the bot finished a reply: its text), `task.finished` (a goal ended: complete, blocked, limit,
@@ -84,7 +84,7 @@ export const outWebhooks = {
   test(bot: BotRecord, id: string): boolean {
     const r = q.get<HookRow>("SELECT * FROM bot_webhooks WHERE id = ? AND bot_id = ?", id, bot.id);
     if (!r) return false;
-    queue(r, "message.created", `test:${randomBytes(6).toString("hex")}`, bot, { test: true, text: "Test from Sklubot" });
+    queue(r, "message.created", `test:${randomBytes(6).toString("hex")}`, bot, { test: true, text: "Test from Ollobu" });
     return true;
   },
 };

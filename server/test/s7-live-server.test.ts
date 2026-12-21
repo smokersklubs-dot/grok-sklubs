@@ -124,7 +124,7 @@ async function start() {
   child.stdout!.on("data", (d) => { log += d; });
   child.stderr!.on("data", (d) => { log += d; });
   const from = log.length;
-  await until(async () => log.slice(from).includes("Sklubot is running at") && (await fetch(`${ORIGIN}/api/health`).then((r) => r.status, () => 0)) > 0, "the server", 90_000);
+  await until(async () => log.slice(from).includes("Ollobu is running at") && (await fetch(`${ORIGIN}/api/health`).then((r) => r.status, () => 0)) > 0, "the server", 90_000);
 }
 async function kill(signal: NodeJS.Signals) {
   const c = child!;

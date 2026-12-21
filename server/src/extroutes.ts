@@ -79,7 +79,7 @@ export function registerExtensionRoutes(api: Hono<any>) {
   api.delete("/bots/:id/plugins/:pid", async (c) => { ownBot(c); try { await plugins.remove(user(c).id, c.req.param("pid") ?? ""); return c.json({ ok: true }); } catch (e) { return pluginErr(c, e); } });
 }
 
-/** The one-time « Partager ma position » page (before the session check: the phone's browser has no Sklubot cookie). */
+/** The one-time « Partager ma position » page (before the session check: the phone's browser has no Ollobu cookie). */
 export function registerPhonePublic(api: Hono<any>) {
   api.get("/phone/where/:token", (c) => {
     const token = c.req.param("token") ?? "";

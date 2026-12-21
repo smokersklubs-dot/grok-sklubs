@@ -1,7 +1,7 @@
 /**
  * L162 + OpenClaw E11 — "relève IMAP": a bot reads the new messages of an existing mailbox of its owner's (any provider
  * with IMAP over TLS, usually with an app password), every few minutes. Idea and rules from OpenClaw's
- * extensions/imap (MIT; its code is built on imapflow/mailparser, so the watcher here is Sklubot's own): start from
+ * extensions/imap (MIT; its code is built on imapflow/mailparser, so the watcher here is Ollobu's own): start from
  * the newest message (never the whole history), keep a cursor (UIDVALIDITY + last UID), skip messages over 1 MB, and
  * read only for senders the owner allowed.
  *

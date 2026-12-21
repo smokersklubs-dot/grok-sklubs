@@ -6,7 +6,7 @@ import { exportTeamMd } from "../teammdimport.js";
 import type { BuiltinTool } from "./tools.js";
 
 /**
- * « Équipe Sklubot (.md) »: a bot writes its owner's team (or part of it) as a team file, on request. The file goes to
+ * « Équipe Ollobu (.md) »: a bot writes its owner's team (or part of it) as a team file, on request. The file goes to
  * the bot's own library and is shown in the chat as an attachment: that is a copy for the owner, so no approval is asked.
  * The tool never publishes it: putting it anywhere public (a repository, a gist, a page) is a separate step that needs
  * the owner's own yes, and this tool has no way to do it. Only the owner's own bots can be in it (exportTeamMd).
@@ -45,7 +45,7 @@ export const teamMdTools: BuiltinTool[] = [
       rows.append(c.bot, { kind: "message", role: "assistant", text: "", attachments: [att] });
       bots.bumpUnread(c.bot.id);
       return {
-        content: `Saved as ${botPathOf(att.path)} (${out.bots} bot(s), ${out.groups} group(s), ${out.connectors} app name(s)${out.masked ? `, ${out.masked} secret(s) masked` : ""}) and shown to the user. To use it elsewhere: Sklubot → + → Import a team (.md). Do not publish it anywhere public without the user's explicit yes.`,
+        content: `Saved as ${botPathOf(att.path)} (${out.bots} bot(s), ${out.groups} group(s), ${out.connectors} app name(s)${out.masked ? `, ${out.masked} secret(s) masked` : ""}) and shown to the user. To use it elsewhere: Ollobu → + → Import a team (.md). Do not publish it anywhere public without the user's explicit yes.`,
         summary: att.name,
       };
     },

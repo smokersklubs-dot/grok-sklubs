@@ -63,7 +63,7 @@ export async function readPublicPage(rawUrl: string, parent: AbortSignal, allowe
     const res = await guardedFetch(url, {
       signal,
       redirect: "manual",
-      headers: { accept: "text/html,text/plain", "user-agent": "Sklubot reader" },
+      headers: { accept: "text/html,text/plain", "user-agent": "Ollobu reader" },
     });
     const to = res.headers.get("location");
     if ([301, 302, 303, 307, 308].includes(res.status) && to) {

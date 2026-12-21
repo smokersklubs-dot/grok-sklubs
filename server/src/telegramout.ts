@@ -1,5 +1,5 @@
 /**
- * What Sklubot sends to Telegram beyond plain text (OpenClaw I1 / I14 / A40, Hermes line 90, Nightly l. 177 / 179,
+ * What Ollobu sends to Telegram beyond plain text (OpenClaw I1 / I14 / A40, Hermes line 90, Nightly l. 177 / 179,
  * nod row 68 — our own code):
  *
  *  - Formatting: a reply written in Markdown goes out with parse_mode "HTML" (chatformat.ts toTelegramHtml). If Telegram

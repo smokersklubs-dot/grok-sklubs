@@ -189,7 +189,7 @@ test("the bot's number is a channel: account checked with Twilio, secrets never 
   assert.match((await put({ accountSid: SID, secret: TOKEN, number: "+33100000001" }, maxBot, maxCookie)).json.error, /autre bot|another bot/, "a number serves one bot");
   assert.ok(telephonyOffered(botId, "phone_call") && telephonyOffered(botId, "sms_send") && !telephonyOffered(botId, "whatsapp_send"));
   assert.equal(telephonyOffered(maxBot, "phone_call"), false, "a bot without a number is not offered the tools");
-  // What Sklubot sets on the number when the server has a public https address (the documented Twilio request).
+  // What Ollobu sets on the number when the server has a public https address (the documented Twilio request).
   await configureTwilioNumber({ accountSid: SID, username: SID, secret: TOKEN, authToken: TOKEN }, PN);
   const set = formOf(twilioSeen.at(-1)!);
   assert.equal(twilioSeen.at(-1)!.url, `/2010-04-01/Accounts/${SID}/IncomingPhoneNumbers/${PN}.json`);

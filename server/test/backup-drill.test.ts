@@ -12,7 +12,7 @@ import { assertDrillCleaned } from "./drill-cleanup.js";
 // encrypted with a passphrase, manifest, rotation) then deploy/restore-drill.sh (isolated project without network,
 // /api/health, counts, one sealed value opened). Everything is made under test names and removed afterwards; the real
 // install's volumes (sklubot_data, sklubot-home-*) are never touched.
-// Needs Docker and a Sklubot server image (SKLUBOT_TEST_APP_IMAGE, else "sklubot-server"); skipped cleanly without them
+// Needs Docker and a Ollobu server image (SKLUBOT_TEST_APP_IMAGE, else "sklubot-server"); skipped cleanly without them
 // (CI builds both the bots' computer image and the server image).
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const docker = (...args: string[]) => spawnSync("docker", args, { encoding: "utf8", timeout: 120_000 });
@@ -21,7 +21,7 @@ const hasDocker = docker("info").status === 0;
 const hasImage = hasDocker && docker("image", "inspect", IMG).status === 0;
 // An image built before backupcheck.js existed can't prove the key: build a current one (docker compose build) to run this.
 const currentImage = hasImage && docker("run", "--rm", "--network", "none", "--entrypoint", "test", IMG, "-f", "/app/server/dist/backupcheck.js").status === 0;
-const skip = !hasDocker ? "Docker is not available" : !hasImage ? `no Sklubot server image (${IMG})` : !currentImage ? `the ${IMG} image predates backupcheck.js: rebuild it` : false;
+const skip = !hasDocker ? "Docker is not available" : !hasImage ? `no Ollobu server image (${IMG})` : !currentImage ? `the ${IMG} image predates backupcheck.js: rebuild it` : false;
 
 const id = `t${Date.now().toString(36)}${process.pid}`;
 const VOL = `sklubot_test_data_${id}`;

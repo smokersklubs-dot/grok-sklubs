@@ -85,7 +85,7 @@ export function rulesFor(baseRules: string, webgl: boolean): string {
  */
 export function webglLine(rendered: PageCheckAnswer | null, webgl: boolean): string {
   if (!webgl) return "";
-  if (!rendered?.ok) return "WebGL: the page uses WebGL but could not be rendered, so the 3D was not verified. Visitors without WebGL get a clear message (added by Sklubot).";
+  if (!rendered?.ok) return "WebGL: the page uses WebGL but could not be rendered, so the 3D was not verified. Visitors without WebGL get a clear message (added by Ollobu).";
   const ok = new Set<string>(), none = new Set<string>();
   let problems = 0;
   for (const [w, found] of Object.entries(rendered.rules ?? {})) {
@@ -98,6 +98,6 @@ export function webglLine(rendered: PageCheckAnswer | null, webgl: boolean): str
   }
   const widths = Object.keys(rendered.rules ?? {}).join(" and ");
   if (none.size) return `WebGL: ${[...none][0]}. Do not call the 3D verified.`;
-  if (ok.size && !problems) return `WebGL: verified at ${widths} px — ${[...ok].join("; ")}. Visitors without WebGL get a clear message (added by Sklubot).`;
-  return `WebGL: ${problems ? "problems below" : "not verified"}${ok.size ? ` (${[...ok].join("; ")})` : ""}. Visitors without WebGL get a clear message (added by Sklubot).`;
+  if (ok.size && !problems) return `WebGL: verified at ${widths} px — ${[...ok].join("; ")}. Visitors without WebGL get a clear message (added by Ollobu).`;
+  return `WebGL: ${problems ? "problems below" : "not verified"}${ok.size ? ` (${[...ok].join("; ")})` : ""}. Visitors without WebGL get a clear message (added by Ollobu).`;
 }

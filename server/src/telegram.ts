@@ -153,7 +153,7 @@ async function receive(botId: string, chatId: string, text: string, token: strin
   if (!bot) return;
   const reply = (t: string) => call(token, "sendMessage", { chat_id: chatId, text: t }).catch(() => {});
   if (!bot.telegramChatId) {
-    // Not linked yet: only the person who has the code from the Sklubot screen can claim this bot.
+    // Not linked yet: only the person who has the code from the Ollobu screen can claim this bot.
     if (bot.telegramCode && text === `/start ${bot.telegramCode}`) {
       bots.linkTelegram(botId, chatId);
       audit(bot.userId, "channel", `${bot.name}: Telegram linked`, bot.id);

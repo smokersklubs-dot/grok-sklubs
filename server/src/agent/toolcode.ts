@@ -19,7 +19,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
  * L174 — « du code qui appelle les outils » (backlog A-FAIRE L174, RESTE 23/11; idea from Claude Code's "code mode" and
  * the Hermes audit, our own code). `run_steps` (tools-steps.ts) only chains read-only calls. `run_code` lets the bot write
  * a short Python 3 script that runs on ITS OWN Linux computer (the sandbox where shell_run already runs) and calls
- * Sklubot's tools from the script — loops, filters, joins of several results — in one step of the turn.
+ * Ollobu's tools from the script — loops, filters, joins of several results — in one step of the turn.
  *
  * How a call from the script reaches a tool: the script imports `sklubot` (SKLUBOT_PY below, written next to it), which
  * POSTs MCP JSON-RPC `tools/call` to the bot's existing tool endpoint (/mcp/<bot id>, routes.ts mcpRoute: only reachable
@@ -36,7 +36,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
  * waits for the owner's answer (ask_user…) from a script; only while the turn runs. Not offered where bots have no Linux
  * computer (computerKind), and refused on a hosted free plan when the server gives free plans no computer at all
  * (FREE_COMPUTERS_MAX=0). The script itself runs like shell_run on the bot's sandbox (no permission card for the code; each
- * Sklubot tool it calls is judged on its own).
+ * Ollobu tool it calls is judged on its own).
  */
 export const RUN_CODE = "run_code";
 export const MAX_CALLS = 40;
@@ -141,7 +141,7 @@ export async function handleCodeMcp(botId: string, req: IncomingMessage, res: Se
 }
 
 /** The small client the script imports (our own code; Python 3 standard library only). */
-export const SKLUBOT_PY = `"""Sklubot tools from a run_code script. call(name, **args) -> text; tools() -> names. Each call is checked
+export const SKLUBOT_PY = `"""Ollobu tools from a run_code script. call(name, **args) -> text; tools() -> names. Each call is checked
 like any call of the bot (rules, approvals); a refusal raises ToolError."""
 import json, os, urllib.request
 
@@ -216,7 +216,7 @@ export function codeRefusal(c: ToolContext): string | null {
 export const toolCodeTools: BuiltinTool[] = [{
   spec: {
     name: RUN_CODE,
-    description: `Run a short Python 3 script on your own Linux computer that calls your Sklubot tools, for work that needs a loop, a filter or a join over several tool results (e.g. search, then read each result, then keep the cheapest). In the script: \`import sklubot\`, then \`sklubot.call("tool_name", arg=value)\` returns the tool's text (raises sklubot.ToolError when refused or failed) and \`sklubot.tools()\` lists the names. Every call is checked exactly like a call of your own: one that needs the owner's approval waits for it. Print what you want back. At most ${MAX_CALLS} tool calls and ${MAX_SECONDS} seconds per run; never run_code, run_steps or ask_user from a script. Standard library only.`,
+    description: `Run a short Python 3 script on your own Linux computer that calls your Ollobu tools, for work that needs a loop, a filter or a join over several tool results (e.g. search, then read each result, then keep the cheapest). In the script: \`import sklubot\`, then \`sklubot.call("tool_name", arg=value)\` returns the tool's text (raises sklubot.ToolError when refused or failed) and \`sklubot.tools()\` lists the names. Every call is checked exactly like a call of your own: one that needs the owner's approval waits for it. Print what you want back. At most ${MAX_CALLS} tool calls and ${MAX_SECONDS} seconds per run; never run_code, run_steps or ask_user from a script. Standard library only.`,
     inputSchema: { type: "object", properties: {
       code: { type: "string", description: "The Python 3 script" },
       timeout_seconds: { type: "integer", description: `Wait at most this many seconds (default ${DEFAULT_SECONDS}, max ${MAX_SECONDS})` },
@@ -238,7 +238,7 @@ export const toolCodeTools: BuiltinTool[] = [{
       let r: Awaited<ReturnType<typeof codeHost.run>>;
       try { r = await codeHost.run(c, plan.command, timeout); }
       catch (err) { if (err instanceof JobLimitError) return { content: err.message, isError: true, summary: "too many jobs" }; throw err; }
-      const calls = run.calls ? `\n\nSklubot tool calls in this run: ${run.calls} (${[...new Set(run.names)].join(", ")}).` : "\n\nNo Sklubot tool was called.";
+      const calls = run.calls ? `\n\nSklubot tool calls in this run: ${run.calls} (${[...new Set(run.names)].join(", ")}).` : "\n\nNo Ollobu tool was called.";
       const head = r.job ? `Still running after ${timeout}s: it goes on as a background job, but its tool calls are no longer accepted.` : r.timedOut ? `Timed out after ${timeout}s and was stopped.` : `Exit code ${r.code}.`;
       return { content: `${head}\n${clip(r.output, 30_000) || "(no output)"}${calls}`, summary: `${run.calls} call(s) · ${r.timedOut || r.job ? "timed out" : `exit ${r.code}`}`, isError: r.timedOut || r.job || r.code !== 0, ...(run.tainted ? { outside: true } : {}) };
     } finally { closeRun(run); }

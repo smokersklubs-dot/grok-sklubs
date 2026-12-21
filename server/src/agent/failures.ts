@@ -93,7 +93,7 @@ export function classifyFailure(i: FailureInput): Classified {
   const tool = i.tool ?? "";
   const out = (cls: FailureClass): Classified => ({ cls, tool, status });
   if (i.cls) return out(i.cls);
-  // Sklubot's own server out of memory, files or database room (structured error codes, never words): a server fault.
+  // Ollobu's own server out of memory, files or database room (structured error codes, never words): a server fault.
   if (names.some((n) => SERVER_CODES.has(n))) return out("server_fault");
   if (names.includes("EngineTimeout") || names.includes("TimeoutError")) return out("timeout");
   if (names.includes("ComputersBusyError") || names.includes("EngineGone") || COMPUTER_DOWN.test(text)) return out("computer_down");
@@ -153,7 +153,7 @@ export function remediesFor(cls: FailureClass, o: { engine?: Engine | null; team
     computer_down: ["restart_computer", "retry"], bad_input: ["retry", "switch_model"], unknown: ["retry", "switch_model"],
     // Refused by the provider's filter: another model (another provider's rules), or a new try once the request is reworded.
     content_filtered: ["switch_model", "retry"],
-    // Sklubot itself failed (its tools did not join the engine, the server is out of memory…): fixed on this side, never retried on its own.
+    // Ollobu itself failed (its tools did not join the engine, the server is out of memory…): fixed on this side, never retried on its own.
     server_fault: ["retry", "switch_model"],
   };
   const list = [...base[cls]];
@@ -167,7 +167,7 @@ export function decideFailure(d: DecideInput): Decision {
   if (d.cls === "subscription_limit") return { auto: d.fallback ? "fallback" : "wait", remedies, card: false, notify: false };
   // A notice with its own way forward is already there (Continue after the time limit, a computer that stopped…).
   if (d.existingRemedy) return { auto: null, remedies, card: false, notify: false };
-  // A fault of Sklubot itself (L27): never tried again, handed over or retried behind a breaker — one card for the owner.
+  // A fault of Ollobu itself (L27): never tried again, handed over or retried behind a breaker — one card for the owner.
   if (d.cls === "server_fault") return { auto: null, remedies, card: true, notify: true };
   if (d.fallback && !TASK_LEVEL.has(d.cls) && d.cls !== "computer_down") return { auto: "fallback", remedies, card: false, notify: false };
   const safe = !d.uncertain;
@@ -339,7 +339,7 @@ export const CLASS_TITLES: Record<FailureClass, string> = {
   provider_down: "The AI service is not answering", rate_limited: "Too many requests for now", subscription_limit: "The subscription is at its limit",
   auth_expired: "The account needs signing in again", out_of_budget: "No credit left for the AI", tool_error: "A step failed",
   computer_down: "The computer is not working", timeout: "It took too long", loop_detected: "It was going round in circles",
-  bad_input: "The AI could not take this request", content_filtered: "Refused by the provider's filter", server_fault: "Sklubot itself had a problem", unknown: "Something went wrong",
+  bad_input: "The AI could not take this request", content_filtered: "Refused by the provider's filter", server_fault: "Ollobu itself had a problem", unknown: "Something went wrong",
 };
 
 // ── 3. The coordinator ──────────────────────────────────────────────────────────────────────────────────────────

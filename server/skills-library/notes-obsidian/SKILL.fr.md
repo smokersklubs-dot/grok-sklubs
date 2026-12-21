@@ -1,13 +1,13 @@
 ---
 name: Notes Obsidian
-description: Lire et écrire les notes Obsidian du patron (un dossier de fichiers Markdown) par un dossier qu'il partage avec Sklubot Relais - retrouver des notes, suivre les liens [[…]], compléter une note, créer une note du jour ou de réunion dans son format - sans le module REST, et seulement avec son accord pour chaque écriture.
+description: Lire et écrire les notes Obsidian du patron (un dossier de fichiers Markdown) par un dossier qu'il partage avec Ollobu Relais - retrouver des notes, suivre les liens [[…]], compléter une note, créer une note du jour ou de réunion dans son format - sans le module REST, et seulement avec son accord pour chaque écriture.
 ---
 
-> Adaptée de CLI-Anything « cli-anything-obsidian » (© 2026 HKUDS CLI-Anything Team, Apache License 2.0) : ses opérations sur le coffre, la recherche et les notes. Modifiée pour Sklubot (22/11/2026) : l'outil et le module Local REST API remplacés par les dossiers partagés de Sklubot Relais (my_files, my_file_read, my_file_write) ; suppression de notes retirée ; chaque écriture validée par le patron ; traduite en français.
+> Adaptée de CLI-Anything « cli-anything-obsidian » (© 2026 HKUDS CLI-Anything Team, Apache License 2.0) : ses opérations sur le coffre, la recherche et les notes. Modifiée pour Ollobu (22/11/2026) : l'outil et le module Local REST API remplacés par les dossiers partagés de Ollobu Relais (my_files, my_file_read, my_file_write) ; suppression de notes retirée ; chaque écriture validée par le patron ; traduite en français.
 
 # Notes Obsidian
 
-Un coffre Obsidian n'est qu'un dossier de fichiers Markdown. Quand le patron le partage (ou un sous-dossier) dans l'application Sklubot Relais sur son ordinateur, tu peux le lire, et y écrire s'il l'a partagé en écriture.
+Un coffre Obsidian n'est qu'un dossier de fichiers Markdown. Quand le patron le partage (ou un sous-dossier) dans l'application Ollobu Relais sur son ordinateur, tu peux le lire, et y écrire s'il l'a partagé en écriture.
 
 ## Mise en place
 

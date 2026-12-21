@@ -32,6 +32,6 @@ export interface CreditsView {
   subscriptionEngines: boolean; operatorKeys: boolean;
   /** The account's main bot (where its engine sign-in lives), when it has one. */
   mainBot: { id: string; name: string } | null;
-  /** The owner sells Sklubot credits (Administration → Settings, off by default): else no pack, balance or buy button shows. */
+  /** The owner sells Ollobu credits (Administration → Settings, off by default): else no pack, balance or buy button shows. */
   creditsForSale: boolean;
 }

@@ -1,10 +1,10 @@
 // @ts-check
 'use strict';
 /**
- * Sklubot desktop app — pure helpers (no Electron import, unit-tested in test/unit/desktop-core.test.js):
+ * Ollobu desktop app — pure helpers (no Electron import, unit-tested in test/unit/desktop-core.test.js):
  * server address validation, which URLs may load in the app window, which links may open in the system browser,
  * which permission requests are granted, version comparison for the "update available" check, and the
- * one-time migration of the old "Sklubot Relais" settings folder.
+ * one-time migration of the old "Ollobu Relais" settings folder.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +17,7 @@ class ServerAddressError extends Error {
 }
 
 /**
- * The address of the user's Sklubot server, as typed on the first-launch screen.
+ * The address of the user's Ollobu server, as typed on the first-launch screen.
  * https is required, except for a server on this computer (localhost / 127.0.0.1 / ::1), like the relay.
  * @param {string} input
  * @returns {{ origin: string, url: string }}
@@ -66,7 +66,7 @@ function externalAllowed(url) {
 }
 
 /**
- * Permissions the Sklubot web app may get, and only for the server origin:
+ * Permissions the Ollobu web app may get, and only for the server origin:
  * microphone (voice and calls — audio only, never the camera), notifications, clipboard, and full screen (videos).
  * Permission names from https://www.electronjs.org/docs/latest/api/session#sessetpermissionrequesthandlerhandler
  */
@@ -133,8 +133,8 @@ function badgeCount(n) {
 }
 
 /**
- * The app used to be called "Sklubot Relais", so its settings lived in "<appData>/Sklubot Relais". On the first
- * launch of "Sklubot", the relay settings (server, shared folders, bots' permissions, encrypted token) and the
+ * The app used to be called "Ollobu Relais", so its settings lived in "<appData>/Sklubot Relais". On the first
+ * launch of "Ollobu", the relay settings (server, shared folders, bots' permissions, encrypted token) and the
  * action log are copied over once. The old folder is left untouched.
  * @param {string} oldDir
  * @param {string} newDir

@@ -1,6 +1,6 @@
 /**
  * L154 « mot de réveil » (backlog A-FAIRE): with the app open on a bot's chat, saying « Salut <nom du bot> » (or « Ok
- * Sklubot ») starts a call with that bot, hands free. Opt-in, per device, off by default, and LOCAL only: the browser must
+ * Ollobu ») starts a call with that bot, hands free. Opt-in, per device, off by default, and LOCAL only: the browser must
  * recognise speech on the device itself — the Web Speech API's `processLocally` ("the speech recognition process MUST be
  * performed locally on the user's device") with `SpeechRecognition.available({ langs, processLocally: true })` answering
  * "available" (https://webaudio.github.io/web-speech-api/, §4.1). A browser that can only send the sound to an online
@@ -16,7 +16,7 @@ export type LocalStatus = "available" | "downloadable" | "downloading" | "unavai
 /** Lower case, no accents, no punctuation, single spaces. */
 export const loose = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** The phrases that wake this bot: a greeting with its name, or « Ok Sklubot ». */
+/** The phrases that wake this bot: a greeting with its name, or « Ok Ollobu ». */
 export function wakePhrases(botName: string): string[] {
   const name = loose(botName);
   const out = ["ok sklubot", "okay sklubot", "hey sklubot", "salut sklubot"];

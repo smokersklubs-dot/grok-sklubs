@@ -7,7 +7,7 @@ icon: folder
 category: sales
 tags: ["devis", "prix", "clients"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Montage de devis

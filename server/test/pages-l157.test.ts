@@ -176,7 +176,7 @@ test("L157 Commons: only free licences, the official API with a User-Agent, and 
   assert.doesNotMatch(String(found.content), /interdit/, "a non-commercial licence is never offered");
   assert.ok(asked[0].url.startsWith(`${COMMONS_API}?action=query&format=json&formatversion=2&generator=search&gsrnamespace=6`));
   assert.match(asked[0].url, /gsrsearch=phare%20bretagne%20filetype%3Abitmap/);
-  assert.match(COMMONS_UA, /^Sklubot\/[\d.]+ \(/);
+  assert.match(COMMONS_UA, /^Ollobu\/[\d.]+ \(/);
   // Published with that photo and one never looked up: both credited at the end, in French; a missing one is reported.
   const html = `<!doctype html><html lang="fr"><body><h1>Phares</h1><img alt="Le phare" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Phare_du_Petit_Minou.jpg/1280px-Phare_du_Petit_Minou.jpg"><img alt="Batz" src="https://upload.wikimedia.org/wikipedia/commons/1/1a/Ile_de_Batz.jpg"><img alt="?" src="https://upload.wikimedia.org/wikipedia/commons/2/2b/Absent.jpg"></body></html>`;
   const out = await tool("page_publish").run({ name: "phares", title: "Phares", html, visibility: "private" }, ctx);

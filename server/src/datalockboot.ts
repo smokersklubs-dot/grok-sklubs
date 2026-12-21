@@ -17,7 +17,7 @@ boot.takeLock = () => {
     lock = acquireDataLock(config.dataDir, {
       heartbeat: true,
       onLost: (by) => {
-        console.error(`\nArrêt : un autre serveur Sklubot (processus ${by?.pid ?? "?"} sur « ${by?.host ?? "?"} ») a repris le dossier de données ${config.dataDir}. Deux serveurs ne doivent jamais tourner ensemble sur les mêmes données.\n(Stopping: another server took over this data folder.)\n`);
+        console.error(`\nArrêt : un autre serveur Ollobu (processus ${by?.pid ?? "?"} sur « ${by?.host ?? "?"} ») a repris le dossier de données ${config.dataDir}. Deux serveurs ne doivent jamais tourner ensemble sur les mêmes données.\n(Stopping: another server took over this data folder.)\n`);
         process.exit(1);
       },
     });

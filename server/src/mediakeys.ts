@@ -15,8 +15,8 @@ import { videoService, videoServices, type VideoService } from "./video.js";
  * Settings → Keys → « Création (images et vidéos) »:
  *  - xai (Grok Imagine video), gemini (Gemini Omni Flash video): a key; the API addresses are the official ones (video.ts);
  *  - image: a key for any service that speaks the common images/generations request, with its address and model;
- *  - wan2gp: no key — the owner's own GPU, through their Sklubot Relais on their PC, or a Wan2GP server address they type
- *    (self-hosted Sklubot only: a hosted server never reaches a private network for an account). See wan2gp.ts.
+ *  - wan2gp: no key — the owner's own GPU, through their Ollobu Relais on their PC, or a Wan2GP server address they type
+ *    (self-hosted Ollobu only: a hosted server never reaches a private network for an account). See wan2gp.ts.
  *
  * Rules (same as model provider keys, providerkeys.ts):
  *  - sealed like every *_enc column (auth.ts seal; the data-key rotation finds `key_enc` by itself), never sent back to the

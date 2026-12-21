@@ -1,5 +1,5 @@
 /**
- * L162: what Sklubot says on Slack, Discord and Telegram to the owner and to the people who ask for access, in the
+ * L162: what Ollobu says on Slack, Discord and Telegram to the owner and to the people who ask for access, in the
  * owner's language (English key, French text), like telegramplus.ts tgText.
  */
 import type { Locale } from "./shared.js"; import { localize } from "./lang/index.js";
@@ -11,9 +11,9 @@ const FR: Record<string, string> = {
   "🔒 This one must be answered in the app.": "🔒 Celle-ci se valide dans l'appli.",
   "🔒 Only the owner of this bot can answer.": "🔒 Seul le propriétaire de ce bot peut répondre.",
   "✅ {bot} is linked to you here.": "✅ {bot} est relié à toi ici.",
-  "🔒 To link this bot, send the code shown in Sklubot.": "🔒 Pour relier ce bot, envoie le code affiché dans Sklubot.",
-  "🔒 {bot} only talks to people its owner approved. Your request code: {code} (valid 1 hour). Give it to the owner so they can approve you in Sklubot.":
-    "🔒 {bot} ne parle qu'aux personnes que son propriétaire a acceptées. Ton code de demande : {code} (valable 1 heure). Donne-le au propriétaire pour qu'il t'accepte dans Sklubot.",
+  "🔒 To link this bot, send the code shown in Ollobu.": "🔒 Pour relier ce bot, envoie le code affiché dans Ollobu.",
+  "🔒 {bot} only talks to people its owner approved. Your request code: {code} (valid 1 hour). Give it to the owner so they can approve you in Ollobu.":
+    "🔒 {bot} ne parle qu'aux personnes que son propriétaire a acceptées. Ton code de demande : {code} (valable 1 heure). Donne-le au propriétaire pour qu'il t'accepte dans Ollobu.",
   "🔒 Your request is waiting for the owner. Your code: {code}.": "🔒 Ta demande attend le propriétaire. Ton code : {code}.",
   "🔒 Too many requests are waiting for the owner. Try again in an hour.": "🔒 Trop de demandes attendent le propriétaire. Réessaie dans une heure.",
   "🔒": "🔒",
@@ -31,8 +31,8 @@ const FR: Record<string, string> = {
   "🔒 Answer in the app.": "🔒 Réponds dans l'appli.",
   "“{name}” is in the app.": "« {name} » est dans l'appli.",
   "Group “{name}” on {channel}": "Groupe « {name} » sur {channel}",
-  "{bot} was called in the group “{group}” on {channel}: turn it on in Sklubot if you want it to answer there.": "{bot} a été appelé dans le groupe « {group} » sur {channel} : active ce groupe dans Sklubot si tu veux qu'il y réponde.",
-  "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Sklubot.": "🔒 {bot} ne répond pas encore dans ce groupe : son propriétaire doit activer le groupe dans Sklubot.",
+  "{bot} was called in the group “{group}” on {channel}: turn it on in Ollobu if you want it to answer there.": "{bot} a été appelé dans le groupe « {group} » sur {channel} : active ce groupe dans Ollobu si tu veux qu'il y réponde.",
+  "🔒 {bot} does not answer in this group yet: its owner must turn the group on in Ollobu.": "🔒 {bot} ne répond pas encore dans ce groupe : son propriétaire doit activer le groupe dans Ollobu.",
   "🔒 {name}, {bot} only answers people its owner approved. Write to it in a direct message to ask for access.": "🔒 {name}, {bot} ne répond qu'aux personnes que son propriétaire a acceptées. Écris-lui en message privé pour demander l'accès.",
   "🔒 Files are not taken in a group: send them to {bot} in a direct message.": "🔒 Les fichiers ne sont pas pris dans un groupe : envoie-les à {bot} en message privé.",
   "Conversation with {name} on {channel}": "Conversation avec {name} sur {channel}",

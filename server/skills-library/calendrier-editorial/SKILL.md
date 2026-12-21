@@ -5,7 +5,7 @@ description: A month of posts planned ahead: themes, networks, dates and first d
 
 # Content calendar
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

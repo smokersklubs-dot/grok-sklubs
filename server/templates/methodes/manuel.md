@@ -1,4 +1,4 @@
-# Méthodes de travail pour Sklubot
+# Méthodes de travail pour Ollobu
 
 Choisis la fiche qui répond à la difficulté du moment. Applique-la aux documents, au dépôt et aux outils disponibles dans la session. Termine par le résultat obtenu et le contrôle réellement effectué. Ce manuel peut aussi être joint à une conversation Claude, ChatGPT ou Grok. Pour explorer d’autres techniques et modèles, ouvre le [répertoire OpenDesign](opendesign.md).
 
@@ -49,7 +49,7 @@ Références · [OpenDesign, dossier de décision](https://github.com/nexu-io/op
 Pour tirer des règles de mise en page d’une référence fournie et produire une réalisation originale.
 
 ### Relever la composition à deux largeurs
-Ouvre la référence publique à une largeur de bureau puis de téléphone si le navigateur le permet. Note les deux dimensions. Relève l’ordre des sections, les colonnes, marges et tailles de titres. Dans Sklubot, utilise design_reference_layout sur l’adresse ouverte pour étayer les mesures.
+Ouvre la référence publique à une largeur de bureau puis de téléphone si le navigateur le permet. Note les deux dimensions. Relève l’ordre des sections, les colonnes, marges et tailles de titres. Dans Ollobu, utilise design_reference_layout sur l’adresse ouverte pour étayer les mesures.
 
 ### Retracer une interaction visible
 Choisis une interaction centrale. Observe son état initial, active-la, relève ce qui change puis reviens au point de départ. Décris la séquence de gestes et ses effets. Si tu disposes uniquement d’une capture, indique les étapes qui demandent encore un essai.
@@ -217,7 +217,7 @@ Références · [Claude Code, pratiques de développement](https://code.claude.c
 Pour faire évoluer une création dans le chat, contrôler ses versions et remettre des fichiers utilisables.
 
 ### Créer une première version privée
-Crée un artefact répondant au scénario central, avec des ressources locales et des données de démonstration identifiées si nécessaire. Dans Sklubot, appelle artifact_create. Vérifie que la carte apparaît dans la conversation et que le contrôle principal produit son effet.
+Crée un artefact répondant au scénario central, avec des ressources locales et des données de démonstration identifiées si nécessaire. Dans Ollobu, appelle artifact_create. Vérifie que la carte apparaît dans la conversation et que le contrôle principal produit son effet.
 
 ### Réviser depuis la source courante
 Retrouve le nom de l’artefact et lis les fichiers concernés avec page_source. Applique la demande avec page_edit sur le même artefact. Note le comportement à conserver, teste la modification et vérifie que la version précédente reste consultable.

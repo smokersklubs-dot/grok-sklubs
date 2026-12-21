@@ -13,12 +13,12 @@ import { appendProvider, ProviderError, QWEN_PRIVATE_ID, type ChatMessage, type 
 /**
  * « Qwen (serveur privé) »: the owner's self-hosted Qwen (service qwen4-pilote: llama.cpp + the "sklubot-qwen-gateway"
  * container, repository smokersklubs-dot/contabo, gateway/server.py and compose.coolify.yaml) as a model of production
- * Sklubot. docs/intelligence/QWEN-PRIVE.md.
+ * Ollobu. docs/intelligence/QWEN-PRIVE.md.
  *
  * - Found by itself: by default the gateway is looked for at its documented internal name `qwen-gateway`, port 8000, on
  *   the Docker network shared with it (`sklubot-qwen-private`). QWEN_GATEWAY_HOST / QWEN_GATEWAY_PORT override it,
  *   QWEN_GATEWAY_HOST=off switches it off. The gateway refuses any call without its Bearer token (GATEWAY_TOKEN, at least
- *   32 characters): Sklubot reads the same value from QWEN_GATEWAY_TOKEN. Without it the gateway can still be detected
+ *   32 characters): Ollobu reads the same value from QWEN_GATEWAY_TOKEN. Without it the gateway can still be detected
  *   (GET /healthz needs no token) and the picker says exactly what is missing.
  * - Who may use it: the instance owner (oldest account) and the operators he named, and their bots. Other accounts
  *   (customers in hosted mode) only with QWEN_PRIVATE_FOR_CUSTOMERS=1: the server's CPU is limited (4 threads, one
@@ -182,8 +182,8 @@ const FR: Record<string, string> = {
   "Switched off on this server (QWEN_GATEWAY_HOST=off).": "Désactivé sur ce serveur (QWEN_GATEWAY_HOST=off).",
   "The private Qwen server does not answer right now.": "Le serveur Qwen privé ne répond pas pour le moment.",
   "The private Qwen server is busy with another answer.": "Le serveur Qwen privé est occupé par une autre réponse.",
-  "The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).": "Le serveur Qwen privé a refusé la clé de Sklubot (QWEN_GATEWAY_TOKEN).",
-  "The private Qwen server sent an answer Sklubot could not read.": "Le serveur Qwen privé a envoyé une réponse illisible pour Sklubot.",
+  "The private Qwen server refused Ollobu's key (QWEN_GATEWAY_TOKEN).": "Le serveur Qwen privé a refusé la clé de Ollobu (QWEN_GATEWAY_TOKEN).",
+  "The private Qwen server sent an answer Ollobu could not read.": "Le serveur Qwen privé a envoyé une réponse illisible pour Ollobu.",
 };
 const NOTE: Record<QwenState, string> = {
   ready: "Private server",
@@ -268,9 +268,9 @@ function providerError(err: unknown, signal: AbortSignal): unknown {
   // ProviderError texts are in English, like the other providers'.
   switch (err.code) {
     case "gateway_busy": note("busy"); return new ProviderError("The private Qwen server is busy with another answer.", { status: 429, transient: true, retryAfterMs: 5000 });
-    case "gateway_unauthorized": note("unauthorized"); return new ProviderError("The private Qwen server refused Sklubot's key (QWEN_GATEWAY_TOKEN).", { status: 401, transient: false });
+    case "gateway_unauthorized": note("unauthorized"); return new ProviderError("The private Qwen server refused Ollobu's key (QWEN_GATEWAY_TOKEN).", { status: 401, transient: false });
     case "gateway_timeout": return new ProviderError("The private Qwen server does not answer right now.", { status: 504, transient: true, code: "timeout" });
-    case "gateway_response_invalid": return new ProviderError("The private Qwen server sent an answer Sklubot could not read.", { status: 502, transient: false });
+    case "gateway_response_invalid": return new ProviderError("The private Qwen server sent an answer Ollobu could not read.", { status: 502, transient: false });
     // Not running, not reachable or still loading: straight to the backup model, no new tries on the same one.
     default: note("unreachable"); return new ProviderError("The private Qwen server does not answer right now.", { status: 503, transient: false });
   }
@@ -340,12 +340,12 @@ function orchestratorProviderError(err: unknown, signal: AbortSignal): unknown {
   if (!(err instanceof OrchestratorError)) return err;
   switch (err.code) {
     case "orchestrator_queue_full":
-      if (err.detail === "daily_budget_exhausted") return new ProviderError("The private Qwen server's daily budget for Sklubot is used up.", { status: 429, transient: false });
+      if (err.detail === "daily_budget_exhausted") return new ProviderError("The private Qwen server's daily budget for Ollobu is used up.", { status: 429, transient: false });
       note("busy");
       return new ProviderError("The private Qwen server is busy with another answer.", { status: 429, transient: true, retryAfterMs: 5000 });
     case "orchestrator_unauthorized":
       if (err.detail === "unauthorized") note("unauthorized");
-      return new ProviderError("The central intelligence refused Sklubot's request (CONTABO_ORCHESTRATOR_TOKEN or this application's permissions).", { status: 401, transient: false });
+      return new ProviderError("The central intelligence refused Ollobu's request (CONTABO_ORCHESTRATOR_TOKEN or this application's permissions).", { status: 401, transient: false });
     case "orchestrator_timeout": return new ProviderError("The private Qwen server does not answer right now.", { status: 504, transient: true, code: "timeout" });
     case "orchestrator_refused": return new ProviderError(`The central intelligence refused this turn (${err.detail ?? "invalid"}).`, { status: 400, transient: false });
     case "job_failed": return new ProviderError(`The central intelligence could not finish this answer (${err.detail ?? "failed"}).`, { status: 502, transient: false });

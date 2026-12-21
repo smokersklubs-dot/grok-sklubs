@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-// deploy/uninstall.sh (B-11) against a fake "docker" that answers from a list of what a Sklubot install created and
+// deploy/uninstall.sh (B-11) against a fake "docker" that answers from a list of what a Ollobu install created and
 // writes down every command it receives. The real Docker of this machine is never touched.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repo, "deploy", "uninstall.sh");
@@ -42,7 +42,7 @@ exit 0
   return { root, install, run, commands };
 }
 
-test("B-11: --dry-run lists everything Sklubot created and removes nothing", () => {
+test("B-11: --dry-run lists everything Ollobu created and removes nothing", () => {
   const t = setup();
   const r = t.run(["--dry-run"]);
   assert.equal(r.status, 0, r.stderr);
@@ -74,11 +74,11 @@ test("B-11: with OUI it stops the bots' computers first, then removes the app, v
   for (const v of ["sklubot-home-bot_a", "sklubot-home-bot_b", "sklubot_caddy_data", "sklubot_caddy_config"]) assert.ok(at(`volume rm -f ${v}`) >= 0, v);
   assert.ok(at("network rm sklubot_net") >= 0 && at("network rm sklubot_docker") >= 0);
   assert.ok(at("image rm sklubot-desktop:latest") >= 0);
-  assert.equal(cmds.some((c) => /other_volume|postgres|bridge/.test(c)), false, "nothing that is not Sklubot's");
+  assert.equal(cmds.some((c) => /other_volume|postgres|bridge/.test(c)), false, "nothing that is not Ollobu's");
   assert.equal(existsSync(t.install), false, "the install folder is gone");
   assert.match(r.stdout, /✓ volume sklubot_data/);
   assert.match(r.stdout, /image caddy:2 \(encore utilisée par un autre conteneur\)/);
-  assert.match(r.stdout, /Plus rien de Sklubot ne tourne ni n'est stocké ici/);
+  assert.match(r.stdout, /Plus rien de Ollobu ne tourne ni n'est stocké ici/);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // Run again: nothing left, no error.
   const again = t.run(["--no-backup"], "OUI\n");

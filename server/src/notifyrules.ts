@@ -7,7 +7,7 @@ import { clip, now } from "./store.js";
  *  - A finished reply reaches the phone only when the computer has been idle for DESK_IDLE_MS (no key or pointer in any
  *    open window of the app for 30 s, or no window visible at all), and only when the work took MIN_WORK_MS or more:
  *    a quick answer the owner is waiting for in front of the screen never buzzes the phone.
- *  - « La cloche »: every notification Sklubot decided about is kept (the last KEEP per account), sent or held back with
+ *  - « La cloche »: every notification Ollobu decided about is kept (the last KEEP per account), sent or held back with
  *    the reason, so nothing is lost when the phone stayed quiet. Read marks are the owner's.
  * Sounds are played by the app itself (web/src/lib/sounds.ts), a choice of this device.
  */

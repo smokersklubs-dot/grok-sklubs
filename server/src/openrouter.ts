@@ -40,7 +40,7 @@ export const OPENROUTER_PRESET = {
   creditsUrl: "https://openrouter.ai/settings/credits",
   signupUrl: "https://openrouter.ai/",
 };
-export const OPENROUTER_HEADERS: Record<string, string> = { "HTTP-Referer": "https://github.com/smokersklubs-dot/grok-sklubs", "X-OpenRouter-Title": "Sklubot" };
+export const OPENROUTER_HEADERS: Record<string, string> = { "HTTP-Referer": "https://github.com/smokersklubs-dot/grok-sklubs", "X-OpenRouter-Title": "Ollobu" };
 
 /** The base URL (OPENROUTER_BASE_URL only for tests with a fake OpenRouter). */
 export const openRouterBase = () => (process.env.OPENROUTER_BASE_URL || OPENROUTER_PRESET.baseUrl).replace(/\/+$/, "");

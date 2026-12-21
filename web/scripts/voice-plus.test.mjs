@@ -79,15 +79,15 @@ test("an empty or different account's flush cannot deliver old or unscoped voice
   assert.deepEqual(sent, [["bob", "Bob's recording"], ["alice", "Alice's recording"]]);
 });
 
-test("wake word: a greeting with the bot's name or « Ok Sklubot », as whole words; nothing else", () => {
+test("wake word: a greeting with the bot's name or « Ok Ollobu », as whole words; nothing else", () => {
   assert.equal(loose("Salut, Léa !"), "salut lea");
   assert.ok(heardWake("salut Léa", "Léa"));
   assert.ok(heardWake("Euh… hé Léa tu es là", "Léa"));
-  assert.ok(heardWake("OK Sklubot", "Juno"));
+  assert.ok(heardWake("OK Ollobu", "Juno"));
   assert.ok(!heardWake("Léa est partie", "Léa"), "the name alone is not a call");
   assert.ok(!heardWake("salut Léandre", "Léa"), "whole words only");
   assert.ok(!heardWake("bonjour à tous", "Léa"));
-  assert.ok(wakePhrases("A").every((p) => p.includes("sklubot")), "a one-letter name only wakes with « Sklubot »");
+  assert.ok(wakePhrases("A").every((p) => p.includes("sklubot")), "a one-letter name only wakes with « Ollobu »");
 });
 
 test("wake word stays off unless the browser recognises speech ON the device (processLocally: true)", async () => {

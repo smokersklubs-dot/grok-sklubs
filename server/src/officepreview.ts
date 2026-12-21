@@ -4,7 +4,7 @@ import { inflateRawSync } from "node:zlib";
  * L148 « Visionneuses » (backlog A-FAIRE): Excel (.xlsx), Word (.docx) and PowerPoint (.pptx) files shown in the app,
  * read here on the server as data, never run. These formats are ZIP archives of XML parts (ECMA-376, Office Open XML):
  * only the parts that hold text and cell values are read; macros (vbaProject.bin in .xlsm/.docm/.pptm), embedded objects,
- * external links and pictures are never opened (a file that carries macros is said so). Written for Sklubot from the
+ * external links and pictures are never opened (a file that carries macros is said so). Written for Ollobu from the
  * format specifications, no third-party code:
  *  - ZIP: PKWARE APPNOTE.TXT 6.3.10 — End of central directory record (4.3.16), central directory headers (4.3.12),
  *    local file headers (4.3.7); methods 0 (stored) and 8 (deflate, read with zlib's raw inflate). ZIP64 and encrypted
@@ -63,7 +63,7 @@ class Archive {
     const start = h + 30 + this.buf.readUInt16LE(h + 26) + this.buf.readUInt16LE(h + 28);
     const raw = this.buf.subarray(start, start + e.compressed);
     if (e.method === 0) return raw.toString("utf8");
-    if (e.method !== 8) throw new OfficeError("This file uses a compression Sklubot cannot read.");
+    if (e.method !== 8) throw new OfficeError("This file uses a compression Ollobu cannot read.");
     return inflateRawSync(raw, { maxOutputLength: OFFICE_LIMITS.partBytes }).toString("utf8");
   }
 }

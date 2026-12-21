@@ -61,20 +61,20 @@ export function probeDisk(dir = config.dataDir, dbPath = config.dbPath, minFreeM
 
 const TEXT: Record<DiskProblemKind, { fr: [string, string]; en: [string, string] }> = {
   full: {
-    fr: ["Le disque des données est plein", "Sklubot attend sans rien écrire. Libère de la place sur le disque du serveur (vieilles sauvegardes, journaux, images Docker inutilisées : docker system prune), puis il repart tout seul."],
-    en: ["The data disk is full", "Sklubot waits without writing anything. Free some space on the server's disk (old backups, logs, unused Docker images: docker system prune); it then starts again by itself."],
+    fr: ["Le disque des données est plein", "Ollobu attend sans rien écrire. Libère de la place sur le disque du serveur (vieilles sauvegardes, journaux, images Docker inutilisées : docker system prune), puis il repart tout seul."],
+    en: ["The data disk is full", "Ollobu waits without writing anything. Free some space on the server's disk (old backups, logs, unused Docker images: docker system prune); it then starts again by itself."],
   },
   readonly: {
-    fr: ["Le disque des données est en lecture seule", "Sklubot ne peut rien y écrire, alors il attend. Souvent le système a protégé un disque abîmé : vérifie le disque du serveur (ou demande à ton hébergeur), puis il repart tout seul."],
-    en: ["The data disk is read-only", "Sklubot cannot write to it, so it waits. The system often does this to protect a damaged disk: check the server's disk (or ask your host); it then starts again by itself."],
+    fr: ["Le disque des données est en lecture seule", "Ollobu ne peut rien y écrire, alors il attend. Souvent le système a protégé un disque abîmé : vérifie le disque du serveur (ou demande à ton hébergeur), puis il repart tout seul."],
+    en: ["The data disk is read-only", "Ollobu cannot write to it, so it waits. The system often does this to protect a damaged disk: check the server's disk (or ask your host); it then starts again by itself."],
   },
   unreachable: {
     fr: ["Le dossier des données est introuvable", "Le dossier des données (DATA_DIR) ne peut pas être ouvert : un disque débranché, un volume Docker absent ou un chemin faux. Branche-le ou corrige le chemin, puis il repart tout seul."],
     en: ["The data folder cannot be reached", "The data folder (DATA_DIR) cannot be opened: a disk unplugged, a missing Docker volume or a wrong path. Plug it in or fix the path; it then starts again by itself."],
   },
   database: {
-    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Sklubot n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDES.md), puis il repart tout seul."],
-    en: ["The database cannot be read", "The database file is damaged or unreadable. Sklubot does not touch it. Put back the latest backup (docs/SAUVEGARDES.md); it then starts again by itself."],
+    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Ollobu n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDES.md), puis il repart tout seul."],
+    en: ["The database cannot be read", "The database file is damaged or unreadable. Ollobu does not touch it. Put back the latest backup (docs/SAUVEGARDES.md); it then starts again by itself."],
   },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -84,7 +84,7 @@ export function safeModePage(p: DiskProblem, retrySec: number): string {
   const fr = TEXT[p.kind].fr, en = TEXT[p.kind].en;
   const free = p.freeMb === null ? "" : `<li>Espace libre : <b>${p.freeMb} Mo</b> <span lang="en">(free space: ${p.freeMb} MB)</span></li>`;
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="${Math.max(5, retrySec)}">
-<title>Sklubot — mode sûr</title><style>
+<title>Ollobu — mode sûr</title><style>
 :root{--bg:#f5f6f7;--surface:#fff;--text:#1e2024;--text-2:#5a5f67;--border:#e0e3e7;--warn:#6b6100;--warn-soft:#fbf6cc;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#131416;--surface:#1a1c1f;--text:#eceef1;--text-2:#a7adb5;--border:#2b2e32;--warn:#e0a34a;--warn-soft:#35290f}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px 16px;display:flex;justify-content:center}

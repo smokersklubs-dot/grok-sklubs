@@ -5,7 +5,7 @@ description: Des premiers messages personnalisés à des entreprises bien choisi
 
 # Prospecter sans spammer
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

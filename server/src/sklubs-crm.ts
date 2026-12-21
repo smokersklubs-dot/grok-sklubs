@@ -16,7 +16,7 @@ const userId = /^usr_[a-f0-9]{20}$/;
 const crmToken = /^sks_[a-f0-9]{64}$/;
 const recordId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const noCache = { "cache-control": "private, no-store", vary: "Cookie" };
-const crmAgent = "Sklubot CRM";
+const crmAgent = "Ollobu CRM";
 const linkTtl = 15 * 60_000;
 const linkLimit = 200;
 const brandPageSize = 100;
@@ -198,7 +198,7 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, accept: "application/json", "content-type": "application/json", "user-agent": crmAgent },
         body: JSON.stringify({
-          action: "client_request", title: tr(user.locale, "Customer request from Sklubot"),
+          action: "client_request", title: tr(user.locale, "Customer request from Ollobu"),
           payload: { brandId, channel: "autre", requestType: "autre", summary: text },
         }),
         redirect: "error",
@@ -263,7 +263,7 @@ export function createSklubsCrm(env = process.env, fetchCrm = guardedFetch) {
 
 export const sklubsCrm = createSklubsCrm();
 
-/** Mount behind Sklubot's session middleware. CRM data stays outside shared bot conversations. */
+/** Mount behind Ollobu's session middleware. CRM data stays outside shared bot conversations. */
 export function registerSklubsCrmRoutes(api: Hono<Env>, crm = sklubsCrm) {
   registerCrmApprovalDeviceRoutes(api, crm.approvalDevice);
   registerCrmOperationRoutes(api, crm.approvalDevice);

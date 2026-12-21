@@ -21,7 +21,7 @@ import type { Locale } from "./shared.js";
  *
  * How the rules apply:
  *  - where it runs: as a local tool server (localtools.ts): `docker exec` in the bot's sandboxed computer, no shell, no
- *    host variable, never in the Sklubot server process; no secret is ever given to it;
+ *    host variable, never in the Ollobu server process; no secret is ever given to it;
  *  - declared permissions: shown on the owner's review; « files » and « network » are what the bot's computer already
  *    allows (its sandbox and its internet rules, netpolicy.ts) — a plugin never widens them, and a host it declares
  *    that the bot's rules refuse is pointed out on the review (it will be refused);
@@ -31,7 +31,7 @@ import type { Locale } from "./shared.js";
  *    an app's tools (card unless allowed, irreversible ones say so; a tool declared `committing` is always treated as
  *    destructive, a tool is read-only only if BOTH the manifest and the server say so);
  *  - code that calls several tools in one go stays the run_steps model (agent/tools-steps.ts): a plugin adds tools, it
- *    does not run Sklubot's tools itself.
+ *    does not run Ollobu's tools itself.
  * Table created here (house pattern).
  */
 q.run(`CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, bot_id TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL, manifest TEXT NOT NULL, manifest_hash TEXT NOT NULL, status TEXT NOT NULL, lts_id TEXT, skill_id TEXT, accepted_hash TEXT, proposed_by TEXT NOT NULL DEFAULT 'owner', created_at INTEGER NOT NULL)`);

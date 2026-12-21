@@ -83,14 +83,14 @@ export const config = {
   /** "linux" = a container per bot, "browser" = a browser on this server, "auto" = linux when available. */
   computer: (process.env.COMPUTER ?? "auto") as "auto" | "linux" | "browser",
   desktopImage: process.env.DESKTOP_IMAGE ?? "sklubot-desktop",
-  /** Docker network the bots' computers join (set when Sklubot itself runs in a container). */
+  /** Docker network the bots' computers join (set when Ollobu itself runs in a container). */
   desktopNetwork: process.env.DESKTOP_NETWORK ?? "",
   /**
    * How the bots' computers reach this server's tool endpoint and credential relay (H2).
    *  - "socket": each computer gets a Unix socket of its own, served by a separate listener of this server that answers
    *    only /mcp/<its bot> and /egress/<its bot>; inside the computer a local forwarder offers it on 127.0.0.1. The
    *    computers sit on BOTS_NETWORK (created with inter-container traffic off) and cannot reach this server's other
-   *    ports, the mail receiver, the proxy, the voice services or each other. The default when Sklubot runs in a container.
+   *    ports, the mail receiver, the proxy, the voice services or each other. The default when Ollobu runs in a container.
    *  - "network": the older way, for a server running directly on this machine (development): ENGINE_BASE_URL.
    */
   botLink: (["socket", "network"].includes(process.env.BOT_LINK ?? "") ? process.env.BOT_LINK : process.env.DATA_VOLUME ? "socket" : "network") as "socket" | "network",
@@ -168,7 +168,7 @@ export const config = {
   botWaitMaxSec: Math.max(10, num("BOT_WAIT_MAX_SECONDS", 600)),
   /** Disk use of a bot's computer (%, of the disk its home folder is on) from which a "disk full" card is shown. */
   diskAlertPct: Math.min(99, Math.max(50, num("DISK_ALERT_PERCENT", 90))),
-  /** When Sklubot itself runs in a container: the name of the Docker volume mounted as its data folder, so bots' computers can share their library with it. */
+  /** When Ollobu itself runs in a container: the name of the Docker volume mounted as its data folder, so bots' computers can share their library with it. */
   dataVolume: process.env.DATA_VOLUME ?? "",
   desktopMemory: process.env.DESKTOP_MEMORY ?? "2g",
   desktopCpus: num("DESKTOP_CPUS", 2),

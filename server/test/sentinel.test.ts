@@ -220,7 +220,7 @@ test("disk_low and backup: free space thresholds; a failed or old backup", async
 test("docker: refused or unreachable Docker calls are classed (never a command's own failure)", async () => {
   clean();
   const { dockerTrouble } = await import("../src/linux.js");
-  assert.equal(dockerTrouble('Error response from daemon: {"message":"Refused by Sklubot\'s Docker proxy: POST /build is not allowed"}'), "proxy_refused");
+  assert.equal(dockerTrouble('Error response from daemon: {"message":"Refused by Ollobu\'s Docker proxy: POST /build is not allowed"}'), "proxy_refused");
   assert.equal(dockerTrouble("Cannot connect to the Docker daemon at tcp://docker-proxy:2375. Is the docker daemon running?"), "daemon_unreachable");
   assert.equal(dockerTrouble("curl: (7) Failed to connect to localhost port 80: Connection refused"), null);
   for (let i = 0; i < 4; i++) signals.noteSignal("docker_error", "proxy_refused");

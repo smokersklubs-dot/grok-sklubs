@@ -3,7 +3,7 @@ name: Business page by trade
 description: Build the page of a small business so it works like the good sites of its trade - name the visitor's job (book, visit, buy, attend, hire…), follow that trade's anatomy, pick one of a few page structures, put the hero first, ask once for the real material (photos, figures, quotes), never invent a fact, and review it cold before handing it over.
 ---
 
-> Adapted from Hallmark (© 2026 Hallmark contributors, MIT): its "Floor", the anatomy by visitor job, the page structures and the hero-first and cold-review steps. Modified for Sklubot (2026-11-22): condensed for small-business pages published with page_publish, its scripts, theme dealer and linter replaced by a short base stylesheet and checks in the bot's browser, sponsor line and product name removed from the method, translated into French.
+> Adapted from Hallmark (© 2026 Hallmark contributors, MIT): its "Floor", the anatomy by visitor job, the page structures and the hero-first and cold-review steps. Modified for Ollobu (2026-11-22): condensed for small-business pages published with page_publish, its scripts, theme dealer and linter replaced by a short base stylesheet and checks in the bot's browser, sponsor line and product name removed from the method, translated into French.
 
 # Business page by trade
 

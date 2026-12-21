@@ -1,5 +1,5 @@
 /**
- * « Équipe Sklubot (.md) » in the dev gallery (section=equipe): the real windows, with fake data (teamMdFixtures.ts,
+ * « Équipe Ollobu (.md) » in the dev gallery (section=equipe): the real windows, with fake data (teamMdFixtures.ts,
  * answered by fakeApi.ts). One window per page, chosen with `view=`:
  *   view=review (default)   the review screen of a team file
  *   view=update             the same file imported again: « Mettre à jour » / « Créer une copie »

@@ -22,7 +22,7 @@ import { collectAudio, pcmWavs } from "./pcmstream.js";
  *  - The account's voices: `GET https://api.elevenlabs.io/v2/voices?page_size=100` → `{ voices: [{ voice_id, name,
  *    category, labels, preview_url }], has_more, next_page_token }`. https://elevenlabs.io/docs/api-reference/voices/search
  *
- * Cost: ElevenLabs bills the account's plan in characters / minutes; Sklubot spends nothing and records no price.
+ * Cost: ElevenLabs bills the account's plan in characters / minutes; Ollobu spends nothing and records no price.
  * Address: ELEVENLABS_URL (the operator's setting, e.g. a test double) is trusted and fetched directly; the default goes
  * through the outbound guard (net.ts guardedFetch) like any public service.
  */

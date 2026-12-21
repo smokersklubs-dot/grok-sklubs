@@ -1,7 +1,7 @@
 /**
  * Social Studio — channels and blogs: Telegram channel, Discord, WordPress, Medium, dev.to (official APIs).
  *  - Telegram Bot API: https://core.telegram.org/bots/api#sendmessage — reuses the Telegram bot one of the owner's
- *    Sklubot bots already has (its token never leaves the server), or a token given for this channel. The bot must be an
+ *    Ollobu bots already has (its token never leaves the server), or a token given for this channel. The bot must be an
  *    administrator of the channel allowed to post.
  *  - Discord webhooks: https://discord.com/developers/docs/resources/webhook#execute-webhook (?wait=true returns the message)
  *  - WordPress REST API with an application password: https://developer.wordpress.org/rest-api/reference/posts/#create-a-post
@@ -44,7 +44,7 @@ export const telegram: NetworkModule = {
   appFields: [],
   connectFields: [
     { key: "chatId", secret: false, required: true, placeholder: "@ma_chaine ou -100…" },
-    { key: "fromBot", secret: false, required: false, placeholder: "bot Sklubot déjà relié à Telegram" },
+    { key: "fromBot", secret: false, required: false, placeholder: "bot Ollobu déjà relié à Telegram" },
     { key: "botToken", secret: true, required: false, kind: "password", placeholder: "123456:ABC… (si aucun bot relié)" },
   ],
   async identify(http, creds) {

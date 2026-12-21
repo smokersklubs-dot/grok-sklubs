@@ -3,7 +3,7 @@ import { rows, users, type BotRecord } from "./store.js"; import type { Locale }
 import { keepFailed, noteNotice, resendAction, type SendTarget } from "./channelresend.js";
 
 /**
- * L76, the rest of « Telegram » (Sklubot's own code):
+ * L76, the rest of « Telegram » (Ollobu's own code):
  *  - « Lien vers la carte »: a question or approval the bot waits on carries a link that opens this bot in the app
  *    (`${PUBLIC_URL}/?bot=<id>`, the address the push notifications already use), so a card that must be answered in the
  *    app (payment, own computer, vault…) is one tap away.

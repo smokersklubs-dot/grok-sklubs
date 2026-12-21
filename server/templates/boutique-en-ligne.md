@@ -7,7 +7,7 @@ icon: star
 category: commerce
 tags: ["e-commerce", "catalogue", "commandes", "emballage"]
 language: fr
-author: Sklubot
+author: Ollobu
 featured: oui
 categories: [sales]
 limits: "Ne publie rien et ne change aucun prix sans ton accord."

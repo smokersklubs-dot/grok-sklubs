@@ -1,7 +1,7 @@
 'use strict';
 /*
- * End-to-end tests of the Sklubot window under Xvfb (see test/run-e2e.sh), dev or packaged build.
- * Two local web servers stand in for "the user's Sklubot server" (origin A) and "another site" (origin B).
+ * End-to-end tests of the Ollobu window under Xvfb (see test/run-e2e.sh), dev or packaged build.
+ * Two local web servers stand in for "the user's Ollobu server" (origin A) and "another site" (origin B).
  * The system browser is replaced by a fake `xdg-open` (first in PATH) that writes down the links it is given:
  * that is how Electron's shell.openExternal reaches the browser on Linux.
  *
@@ -61,7 +61,7 @@ async function exited(child, ms = 15000) {
   await until(() => child.exitCode !== null || child.signalCode !== null, ms, 'app exit');
 }
 
-test(`Sklubot window (${MODE}): origin lock, external links, permissions, persistence`, { timeout: 240_000 }, async (t) => {
+test(`Ollobu window (${MODE}): origin lock, external links, permissions, persistence`, { timeout: 240_000 }, async (t) => {
   const other = await site((req, res) => {
     if (req.url === '/frame') {
       res.writeHead(200, { 'content-type': 'text/html' });
@@ -81,7 +81,7 @@ test(`Sklubot window (${MODE}): origin lock, external links, permissions, persis
     const headers = { 'content-type': 'text/html; charset=utf-8' };
     if (!/sid=/.test(req.headers.cookie || '')) headers['set-cookie'] = 'sid=desk-session-1; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax';
     res.writeHead(200, headers);
-    res.end(`<!doctype html><html><head><title>Sklubot test</title></head>
+    res.end(`<!doctype html><html><head><title>Ollobu test</title></head>
 <body style="margin:0;background:#202020;color:#fff;font:16px sans-serif">
 <button id="go" style="position:fixed;left:0;top:0;width:100%;height:180px;background:#ff00ff;border:0;font-size:30px">go</button>
 <iframe src="${B}/frame" allow="microphone; clipboard-read; clipboard-write" style="position:fixed;left:20px;top:220px;width:300px;height:120px;border:0"></iframe>
@@ -143,7 +143,7 @@ document.getElementById('go').onclick = () => {
   });
 
   await t.test('closing the window quits when the relay is off; cookies and window size survive a restart', async () => {
-    execFileSync('wmctrl', ['-c', 'Sklubot test']);
+    execFileSync('wmctrl', ['-c', 'Ollobu test']);
     await exited(app);
     const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'sklubot.json'), 'utf8'));
     assert.equal(saved.server, A);
@@ -161,7 +161,7 @@ test(`first launch (${MODE}): no address is asked, the default server opens at o
   const mine = await site((req, res) => {
     if (req.url === '/api/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
     res.writeHead(200, { 'content-type': 'text/html' });
-    res.end('<!doctype html><title>Sklubot test</title><body style="background:#202020;color:#fff"><h1>Bonjour</h1></body>');
+    res.end('<!doctype html><title>Ollobu test</title><body style="background:#202020;color:#fff"><h1>Bonjour</h1></body>');
   });
   const dataDir = h.tmpDir('sklubot-first-');
   // SKLUBOT_DEFAULT_SERVER stands in for https://sklubot.sklubs.fr (no Internet in the test).

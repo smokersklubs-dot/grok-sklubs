@@ -1,6 +1,6 @@
 /**
  * « Se connecter avec OpenRouter » (server openrouteroauth.ts, freemodels.ts): one click opens OpenRouter's own page in a
- * new window; the person signs in there (Sklubot never sees the password) and OpenRouter hands the server a key for
+ * new window; the person signs in there (Ollobu never sees the password) and OpenRouter hands the server a key for
  * their own account — sealed on the server, never sent to this page. Then their bots use their own free requests, and
  * their own credit for paid models if they buy some. Without it, a free account uses its share of the service's free
  * models (shared and limited, not guaranteed forever).
@@ -54,7 +54,7 @@ export function OpenRouterSignInButton({ small = false, primary = true, onDone }
     try {
       const r = await api<{ url: string }>("POST", "/openrouter/oauth/start", {});
       if (request !== attempt.current) return;
-      // A deliberately closed popup is a cancellation, not permission to navigate away from Sklubot.
+      // A deliberately closed popup is a cancellation, not permission to navigate away from Ollobu.
       if (w) { if (!w.closed) w.location.href = r.url; else { popup.current = null; setBusy(false); } }
       else window.location.assign(r.url);
     } catch (e) {

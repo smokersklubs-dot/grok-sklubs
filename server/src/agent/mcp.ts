@@ -19,7 +19,7 @@ import { LoopGuard, loopStopText } from "./reliability.js";
 import { handleCodeMcp } from "./toolcode.js";
 
 /**
- * Sklubot's tools for bots that run on a subscription tool (Claude Code, Codex) inside their computer.
+ * Ollobu's tools for bots that run on a subscription tool (Claude Code, Codex) inside their computer.
  * One endpoint per bot (/mcp/<bot id>), reachable with that bot's own secret only. Every call goes
  * through the same permission rules as the built-in loop: what needs the user's OK waits for it.
  */
@@ -55,7 +55,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
   });
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const turn = turnFor(botId);
-    if (!turn) return { content: [{ type: "text", text: "Sklubot's tools are only available while one of your turns is running." }], isError: true };
+    if (!turn) return { content: [{ type: "text", text: "Ollobu's tools are only available while one of your turns is running." }], isError: true };
     // Our own tool, whatever case the engine wrote it in; then the row the stream announced for it (B-3).
     const name = ownToolName(turn, request.params.name);
     const call: ToolUseBlock = { type: "tool_use", id: randomCallId(), name, input: (request.params.arguments ?? {}) as Record<string, unknown> };
@@ -63,7 +63,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     const loc = turn.user.locale;
     if (!explorationAllows(turn, name, call.input.url)) {
       markStep(botId, step, "denied", tr(loc, "not allowed"));
-      return { content: [{ type: "text", text: "Read only the remaining links selected by Sklubot, then report what you verified." }], isError: true };
+      return { content: [{ type: "text", text: "Read only the remaining links selected by Ollobu, then report what you verified." }], isError: true };
     }
     // What the server itself sees is bound into the action before it is judged, exactly as in the built-in loop: the
     // user's words a rule change cites (checked in their messages), a click's target, a payment's page. Whatever the

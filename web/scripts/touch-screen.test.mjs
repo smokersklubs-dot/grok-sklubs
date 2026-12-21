@@ -590,7 +590,7 @@ sys.exit("desktop did not return an RFB greeting on display :1")
     const { ctx, page, cdp, errors } = opened;
     await page.waitForFunction(() => document.querySelector(".live-screen canvas")?.width === 1280, null, { timeout: 120000 });
     // Something to see on the remote screen: a terminal window (the desktop's own background is a plain colour).
-    try { execFileSync("docker", ["exec", "-d", name, "sh", "-c", "DISPLAY=:1 xterm -geometry 100x30+120+90 || DISPLAY=:1 xmessage -center 'Sklubot'"], { stdio: "ignore" }); } catch { /* none */ }
+    try { execFileSync("docker", ["exec", "-d", name, "sh", "-c", "DISPLAY=:1 xterm -geometry 100x30+120+90 || DISPLAY=:1 xmessage -center 'Ollobu'"], { stdio: "ignore" }); } catch { /* none */ }
     await sleep(1500);
     await shot(page, "12-real-computer-fit");
     await tap(cdp, await at(page, 300, 200));

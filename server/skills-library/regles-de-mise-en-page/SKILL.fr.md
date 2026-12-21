@@ -3,7 +3,7 @@ name: Règles de mise en page contre l'air générique
 description: Des règles à ajouter à toute page ou tout visuel pour qu'il n'ait pas l'air généré - proposer deux ou trois idées avant un visuel, régler densité et audace exprès, une seule couleur d'accent, de vrais états (vide, chargement, erreur), clichés de mise en page interdits, téléphone d'abord avec 100dvh et cibles de 44 px, clavier et mouvement réduit, une solution de repli sans 3D ni WebGL, rien de caché hors écran.
 ---
 
-> Adaptée de google-labs-code/stitch-skills « taste-design » (© 2026 Google LLC, Apache License 2.0) et de l'étape « proposer d'abord deux ou trois idées » de stick-scene (© 2026 Kamran Ahmed, MIT). Modifiée pour Sklubot (22/11/2026) : le générateur de fichier de design d'origine et son outil retirés, interdits de polices et de marques assouplis pour suivre d'abord la charte du patron, règles réécrites en liste de contrôle pour les pages et visuels Sklubot, traduite en français.
+> Adaptée de google-labs-code/stitch-skills « taste-design » (© 2026 Google LLC, Apache License 2.0) et de l'étape « proposer d'abord deux ou trois idées » de stick-scene (© 2026 Kamran Ahmed, MIT). Modifiée pour Ollobu (22/11/2026) : le générateur de fichier de design d'origine et son outil retirés, interdits de polices et de marques assouplis pour suivre d'abord la charte du patron, règles réécrites en liste de contrôle pour les pages et visuels Ollobu, traduite en français.
 
 # Règles de mise en page contre l'air générique
 

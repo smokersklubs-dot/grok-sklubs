@@ -5,7 +5,7 @@ description: When the owner wants to turn a document into an e-book or convert o
 
 # E-books (Calibre)
 
-Original Sklubot skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
+Original Ollobu skill. Work on a copy: the owner's originals are never overwritten (write to a new folder `sortie/`). Show one result before doing a whole folder.
 
 ## Install (once, with the owner's approval)
 

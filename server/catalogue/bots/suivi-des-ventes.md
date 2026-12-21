@@ -7,7 +7,7 @@ icon: chart
 category: commerce
 tags: ["ventes", "tableau de bord", "chiffres"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Suivi des ventes

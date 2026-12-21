@@ -36,7 +36,7 @@ export function AuthBrand() {
   return (
     <div className="signin-brand">
       <img className="signin-logo" src="/icon.svg" width={48} height={48} alt="" />
-      <span className="signin-wordmark">Sklubot</span>
+      <span className="signin-wordmark">Ollobu</span>
     </div>
   );
 }

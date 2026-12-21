@@ -17,7 +17,7 @@ db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeou
 db.exec("PRAGMA synchronous = NORMAL;");
 
 // Versioned migrations (migrations/index.ts): the schema up to commit b8096fa is migration 1 (idempotent, so a database
-// made by an older Sklubot is brought up to date and stamped); every later change is a numbered step that runs once, in a
+// made by an older Ollobu is brought up to date and stamped); every later change is a numbered step that runs once, in a
 // transaction, after a copy of the database file. A database newer than this code is refused (nothing is changed).
 migrate(db, config.dbPath, undefined, (line) => console.log(line));
 

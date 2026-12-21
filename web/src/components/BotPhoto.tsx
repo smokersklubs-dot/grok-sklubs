@@ -7,7 +7,7 @@ import "./BotCare.css";
 
 /**
  * L161 « Avatar photo »: a bot with a photo shows it wherever its character would be drawn (Character.tsx is wrapped
- * with withPhoto). The addresses come from GET /bot-photos (server botphoto.ts: Sklubot serves them itself, never an
+ * with withPhoto). The addresses come from GET /bot-photos (server botphoto.ts: Ollobu serves them itself, never an
  * outside address), loaded once after sign-in and updated when the owner changes a photo.
  */
 let photos: Record<string, string> = {};

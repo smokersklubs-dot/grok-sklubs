@@ -184,12 +184,12 @@ const scriptHash = createHash("sha256").update(browserScript).digest("base64");
 export function crmApprovalsPage(origin: string, deviceAccount: "owner" | "charley" | undefined = undefined) {
   const endpoint = new URL("/api/integrations/sklubot/approvals", origin).href;
   // Least privilege (CSP3 connect-src, https://www.w3.org/TR/CSP3/#directive-connect-src): the page reaches
-  // Sklubot itself only through the /api/crm/approvals/device bridge, so 'self' is granted only when that bridge is configured.
+  // Ollobu itself only through the /api/crm/approvals/device bridge, so 'self' is granted only when that bridge is configured.
   const connect = (deviceAccount ? "'self' " : "") + origin;
   return {
     csp: "default-src 'none'; script-src 'sha256-" + scriptHash + "'; style-src 'unsafe-inline'; connect-src " + connect + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     body: html`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demandes CRM en attente · Sklubot</title>
+<title>Demandes CRM en attente · Ollobu</title>
 <style>
 :root{color-scheme:light dark}body{margin:0;font:1rem/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText}
 main{width:min(46rem,calc(100% - 2rem));margin:2rem auto 4rem}h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15;margin:1.3rem 0 .5rem}h2{font-size:1.1rem;margin:.5rem 0}
@@ -200,7 +200,7 @@ article{border:1px solid GrayText;border-radius:.8rem;margin:1rem 0;padding:1rem
 dialog menu{display:flex;gap:.6rem;flex-wrap:wrap;padding:0;justify-content:flex-end}button:focus-visible,a:focus-visible{outline:2px solid Highlight;outline-offset:3px}
 </style></head><body>
 <main data-endpoint="${endpoint}" data-device="${deviceAccount ?? ""}">
-<a href="/">Retour à Sklubot</a>
+<a href="/">Retour à Ollobu</a>
 <h1>Demandes CRM en attente</h1>
 <p>La validation crée la demande client dans le CRM avec ta session propriétaire.</p>
 <div class="toolbar"><button id="refresh" type="button">Actualiser</button></div>

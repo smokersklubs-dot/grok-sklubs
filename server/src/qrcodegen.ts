@@ -1,5 +1,5 @@
 // Portions adapted from nayuki/QR-Code-generator (https://github.com/nayuki/QR-Code-generator, commit 9a217d443937f60cc56c1458c39a211d7f2d3af5),
-// Copyright (c) Project Nayuki, MIT License; modified for Sklubot: namespaces exported as an ES module, svg() added at the end.
+// Copyright (c) Project Nayuki, MIT License; modified for Ollobu: namespaces exported as an ES module, svg() added at the end.
 /* 
  * QR Code generator library (TypeScript)
  * 

@@ -4,7 +4,7 @@ description: Toolkit for styling artifacts with a theme. These artifacts can be 
 license: Complete terms in LICENSE.txt
 ---
 
-> theme-factory — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Sklubot: the PDF showcase (not included) is replaced by a list or a private preview page; the ten theme files of themes/ are included inline under "Theme files"; a section "Using this skill in Sklubot" was added at the end; a pointer to the brand-free themes was added (2026-11-22).
+> theme-factory — © Anthropic, PBC — Apache License 2.0, from github.com/anthropics/skills (commit e4bb5d9). Modified for Ollobu: the PDF showcase (not included) is replaced by a list or a private preview page; the ten theme files of themes/ are included inline under "Theme files"; a section "Using this skill in Ollobu" was added at the end; a pointer to the brand-free themes was added (2026-11-22).
 
 # Theme Factory Skill
 
@@ -261,7 +261,7 @@ A dramatic and cosmic theme with deep purples and mystical tones for impactful p
 
 Entertainment industry, gaming presentations, nightlife venues, luxury brands, creative agencies.
 
-## Using this skill in Sklubot
+## Using this skill in Ollobu
 
 - More directions without any brand name: the skill « Thèmes sans marque » (ten complete materials kept as files, chosen by the subject's words). Use it when none of the ten themes here fits.
 

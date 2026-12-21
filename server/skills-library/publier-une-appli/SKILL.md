@@ -3,7 +3,7 @@ name: Prepare an app for the stores
 description: Before a client's iOS or Android app is sent to the App Store or Google Play, or after a refusal - find the project, check it for the usual refusal causes, walk the checks only a person can do, write a fix plan ranked by severity, and give a verdict that is never "ready" while a critical point remains.
 ---
 
-> Adapted from app-store-compliance (github.com/mjmirza/app-store-compliance, commit 943e855 of 12/08/2026, before its licence changed; © 2026 Mirza Iqbal; code MIT, content CC BY 4.0). Modified for Sklubot (2026-11-22): condensed into one method a Sklubot bot follows on the client's project in its own computer; the original scripts, data files and monitors are not included (the bot checks by reading the project and the stores' own pages); translated into French. The stores' rules change: always check the current official pages.
+> Adapted from app-store-compliance (github.com/mjmirza/app-store-compliance, commit 943e855 of 12/08/2026, before its licence changed; © 2026 Mirza Iqbal; code MIT, content CC BY 4.0). Modified for Ollobu (2026-11-22): condensed into one method a Ollobu bot follows on the client's project in its own computer; the original scripts, data files and monitors are not included (the bot checks by reading the project and the stores' own pages); translated into French. The stores' rules change: always check the current official pages.
 
 # Prepare an app for the stores
 

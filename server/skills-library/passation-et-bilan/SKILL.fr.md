@@ -3,7 +3,7 @@ name: Note de passation et bilan de la semaine
 description: Faire tourner une équipe de bots sans accroc - écrire une note de passation quand on passe le travail à un autre bot ou avant une remise à zéro (but, état, ce qui a échoué et pourquoi, prochaines étapes), écrire le bilan hebdomadaire de l'équipe à partir de ce qui s'est vraiment passé, et, quand le patron le demande, proposer ses objectifs et ses règles en citant ses propres mots.
 ---
 
-> Adaptée de claude-mem « handoff », « weekly-digests » et « owner-goals » (© 2026 Alex Newman, Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : réécrite pour les bots Sklubot (bot_message, room_handoff, conversation_search, rule_propose, goal_propose) au lieu du serveur de mémoire, des transcriptions et des scripts d'origine ; les trois méthodes condensées en une compétence ; traduite en français.
+> Adaptée de claude-mem « handoff », « weekly-digests » et « owner-goals » (© 2026 Alex Newman, Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : réécrite pour les bots Ollobu (bot_message, room_handoff, conversation_search, rule_propose, goal_propose) au lieu du serveur de mémoire, des transcriptions et des scripts d'origine ; les trois méthodes condensées en une compétence ; traduite en français.
 
 # Note de passation et bilan de la semaine
 

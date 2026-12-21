@@ -16,7 +16,7 @@ import { writeZip, type ZipFile } from "./zipwrite.js";
  *   documents/<nom>.md                 the bot's own documents (« Base de documents »)
  *   profil.md                          the shared profile its bots know about the owner
  *
- * Read-only: nothing is changed in Sklubot. Corrections come back by the existing import (Réglages → Mémoire → Importer),
+ * Read-only: nothing is changed in Ollobu. Corrections come back by the existing import (Réglages → Mémoire → Importer),
  * which reviews every line first. The single-file export (routes.ts /memories/export) stays as it was.
  */
 export const NOTES_MAX = 5000;
@@ -96,7 +96,7 @@ export function notesArchive(bot: BotRecord, locale: Locale, t = new Date()): { 
     tr(locale, "- notes/{dir}/: {n} note(s) used with caution", { dir: STATUS_DIR.contested[fw], n: counts("contested") }),
     tr(locale, "- notes/{dir}/: {n} note(s) it no longer uses", { dir: STATUS_DIR.archived[fw], n: counts("archived") }),
     ...files.filter((f) => !f.name.startsWith("notes/")).map((f) => `- ${f.name}`), "",
-    tr(locale, "This export changes nothing in Sklubot. To correct a note: edit it in the app (bot settings → Memory), or paste the corrected text into Memory → Import, which shows you every line before adding it."), "",
+    tr(locale, "This export changes nothing in Ollobu. To correct a note: edit it in the app (bot settings → Memory), or paste the corrected text into Memory → Import, which shows you every line before adding it."), "",
   );
   files.unshift({ name: fr ? "LISEZMOI.md" : "README.md", data: index.join("\n") });
   const name = `Notes-${slug(bot.name, "bot")}-${day(t.getTime())}.zip`;

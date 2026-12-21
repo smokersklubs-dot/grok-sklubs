@@ -3,7 +3,7 @@ name: Illustration animée de page
 description: Faire une petite scène animée dessinée à la main pour une page - un bonhomme qui actionne une machine ou un objet montrant ce que fait le commerce ou le produit (tirer un levier, tamponner un colis, épingler une note) - à partir de deux ou trois idées proposées, avec une bibliothèque de dessin libre récupérée à une version figée, vérifiée image par image avant d'aller sur la page.
 ---
 
-> Adaptée de stick-scene (© 2026 Kamran Ahmed, MIT) : sa méthode, les options de son élément et ses règles de style. Modifiée pour Sklubot (22/11/2026) : la bibliothèque est récupérée à la demande sur l'ordinateur du bot à une version figée au lieu d'être jointe ; la scène est publiée avec page_publish ; la vérification image par image passe par le navigateur du bot ; les scripts Playwright et le nom du style personnel de l'auteur retirés ; traduite en français.
+> Adaptée de stick-scene (© 2026 Kamran Ahmed, MIT) : sa méthode, les options de son élément et ses règles de style. Modifiée pour Ollobu (22/11/2026) : la bibliothèque est récupérée à la demande sur l'ordinateur du bot à une version figée au lieu d'être jointe ; la scène est publiée avec page_publish ; la vérification image par image passe par le navigateur du bot ; les scripts Playwright et le nom du style personnel de l'auteur retirés ; traduite en français.
 
 # Illustration animée de page
 

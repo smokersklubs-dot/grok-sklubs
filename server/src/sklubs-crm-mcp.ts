@@ -58,7 +58,7 @@ const tools = [
       const receipt = await sklubsCrm.propose(user, id, demande, signal);
       return { statut: "en attente", reçu: deskLink(sklubsCrm.linkToVerifiedClient(user, id, receipt)), validation: deskLink("/api/crm/approvals") };
     }),
-  tool("crm_validations_ouvrir", "Ouvre dans Sklubot les demandes client en attente et leur validation humaine.", z.object({}).strict(), true,
+  tool("crm_validations_ouvrir", "Ouvre dans Ollobu les demandes client en attente et leur validation humaine.", z.object({}).strict(), true,
     async (_args, { user }) => { sklubsCrm.approvalsOrigin(user); return { lien_privé: deskLink("/api/crm/approvals") }; }),
   tool("crm_estimations_lister", "Liste les estimations de coût d’un projet existant. Utiliser uniquement approvedVersionId pour préparer un devis.",
     z.object({ projet: uuid }).strict(), true, async ({ projet }, { user, signal }) => {
@@ -130,7 +130,7 @@ const tools = [
           allocations: [{ projectId: args.projet, kind: args.nature, amount: args.montant, purpose: args.motif, reversesAllocationId: args.affectation_remboursée }] },
       }) };
     }),
-  tool("crm_totaux_lire", "Ouvre les totaux officiels du grand livre et, si demandé, ceux d’un projet ou d’un client. Les chiffres restent dans Sklubot.",
+  tool("crm_totaux_lire", "Ouvre les totaux officiels du grand livre et, si demandé, ceux d’un projet ou d’un client. Les chiffres restent dans Ollobu.",
     z.object({ projet: uuid.optional(), client: text(160).optional() }).strict(), true,
     async ({ projet, client }, { user, signal }) => {
       const ledger = z.object({

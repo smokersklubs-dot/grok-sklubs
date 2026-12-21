@@ -1,13 +1,13 @@
 ---
 name: Obsidian notes
-description: Read and write the owner's Obsidian notes (a folder of Markdown files) through a folder they share with Sklubot Relais - find notes, follow [[links]], add to a note, create a daily or meeting note in their format - without the REST plugin, and only with their approval for each write.
+description: Read and write the owner's Obsidian notes (a folder of Markdown files) through a folder they share with Ollobu Relais - find notes, follow [[links]], add to a note, create a daily or meeting note in their format - without the REST plugin, and only with their approval for each write.
 ---
 
-> Adapted from CLI-Anything "cli-anything-obsidian" (© 2026 HKUDS CLI-Anything Team, Apache License 2.0): its vault, search and note operations. Modified for Sklubot (2026-11-22): the harness and the Local REST API plugin replaced by Sklubot Relais's shared folders (my_files, my_file_read, my_file_write); deleting notes removed; every write approved by the owner; translated into French.
+> Adapted from CLI-Anything "cli-anything-obsidian" (© 2026 HKUDS CLI-Anything Team, Apache License 2.0): its vault, search and note operations. Modified for Ollobu (2026-11-22): the harness and the Local REST API plugin replaced by Ollobu Relais's shared folders (my_files, my_file_read, my_file_write); deleting notes removed; every write approved by the owner; translated into French.
 
 # Obsidian notes
 
-An Obsidian vault is just a folder of Markdown files. When the owner shares it (or a sub-folder) in the Sklubot Relais app on their computer, you can read it, and write in it if they shared it for writing.
+An Obsidian vault is just a folder of Markdown files. When the owner shares it (or a sub-folder) in the Ollobu Relais app on their computer, you can read it, and write in it if they shared it for writing.
 
 ## Setup
 

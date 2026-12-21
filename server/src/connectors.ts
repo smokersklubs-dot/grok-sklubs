@@ -96,7 +96,7 @@ class ConnectorOAuth implements OAuthClientProvider {
   get redirectUrl() { return oauthRedirectUri(); }
   get clientMetadata(): OAuthClientMetadata {
     // RFC 7591 client metadata, used only for dynamic registration. A public client: PKCE, no secret.
-    return { client_name: "Sklubot", redirect_uris: [oauthRedirectUri()], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" };
+    return { client_name: "Ollobu", redirect_uris: [oauthRedirectUri()], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" };
   }
   state() { return this.mode.kind === "start" ? this.mode.state : randomToken(24); }
   clientInformation() { return loadOAuth(this.id).client; }
@@ -303,7 +303,7 @@ export async function githubWriteToken(owner: string, id: string) {
 export async function githubActionsRead(owner:string, connector:string|null, repo:string, suffix:string):Promise<unknown> {
   if(!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo) || repo.endsWith("/.") || repo.endsWith("/..") ||
     !/^runs(?:\?(?:per_page=1|status=failure&per_page=8)|\/\d+(?:\/attempts\/\d+\/jobs\?per_page=100)?)$/.test(suffix)) throw Error("Requête GitHub invalide.");
-  const headers:Record<string,string>={accept:"application/vnd.github+json","user-agent":"Sklubot"};
+  const headers:Record<string,string>={accept:"application/vnd.github+json","user-agent":"Ollobu"};
   if(connector!==null) {
     const rec=recordOf(owner,connector);
     if(!rec || rec.url!==GITHUB_READ_URL)throw Error("Reconnecte GitHub dans les applis.");
@@ -442,7 +442,7 @@ export const connectors = {
    */
   async finishSignIn(params: { state: string; code?: string; error?: string; iss?: string }, sessionUserId?: string): Promise<{ userId: string; connector: Connector; botId: string | null; seq: number | null; alreadyDone?: boolean }> {
     const row = params.state ? q.get<{ user_id: string; connector_id: string; verifier_enc: string; bot_id: string | null; seq: number | null; expires_at: number; used_at: number | null }>("SELECT * FROM oauth_pending WHERE state_hash = ?", sha256(params.state)) : undefined;
-    if (!row || row.expires_at < now()) throw new Error("This sign-in link has expired or was already used. Start again from Sklubot.");
+    if (!row || row.expires_at < now()) throw new Error("This sign-in link has expired or was already used. Start again from Ollobu.");
     if (sessionUserId && sessionUserId !== row.user_id) throw new Error("This sign-in was started from another account.");
     const record = recordOf(row.user_id, row.connector_id);
     if (!record) throw new Error("That connector does not exist any more.");
@@ -450,7 +450,7 @@ export const connectors = {
       // A second arrival of the same callback: nothing is exchanged again (the state stays single use); it only reports how the first one went.
       const connector = connectors.list(row.user_id).find((c) => c.id === record.id);
       if (connector && connector.oauth?.signedIn) return { userId: row.user_id, connector, botId: null, seq: null, alreadyDone: true };
-      throw new Error("This sign-in link has expired or was already used. Start again from Sklubot.");
+      throw new Error("This sign-in link has expired or was already used. Start again from Ollobu.");
     }
     // Consumed now; the row is kept until it expires only to recognise a duplicate arrival.
     q.run("UPDATE oauth_pending SET used_at = ? WHERE state_hash = ?", now(), sha256(params.state));

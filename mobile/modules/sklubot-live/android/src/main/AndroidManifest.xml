@@ -19,7 +19,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the user's own Sklubot server's live channel open, at the user's request, so that their bots' replies and requests are notified at once without a push service." />
+                android:value="Keeps the user's own Ollobu server's live channel open, at the user's request, so that their bots' replies and requests are notified at once without a push service." />
         </service>
         <receiver android:name="app.sklubot.live.LiveBootReceiver" android:exported="false">
             <intent-filter>

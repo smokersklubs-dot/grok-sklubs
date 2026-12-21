@@ -175,7 +175,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
   const text = (typeof raw === "string" ? raw : "").replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   if (!text.trim()) throw new TeamFileError("empty", "This file is empty.");
   if (text.length > TEAM_FILE_MAX_CHARS) throw new TeamFileError("too_large", "This file is too large ({kb} KB; 200 KB at most).", { kb: Math.ceil(text.length / 1000) }, 413);
-  if (/^\s*(?:\{|\[\s*\{)/.test(text)) throw new TeamFileError("not_team_file", "This is not a Sklubot team file: it should start with a “---” header and have a “## Bot: name” section per bot.");
+  if (/^\s*(?:\{|\[\s*\{)/.test(text)) throw new TeamFileError("not_team_file", "This is not a Ollobu team file: it should start with a “---” header and have a “## Bot: name” section per bot.");
   if (/^\s*<(!doctype|html)/i.test(text)) throw new TeamFileError("html", "This address gives a web page, not a team file. Use the file's raw address.");
 
   const removed: TeamFileRemoved[] = [];
@@ -196,7 +196,7 @@ export function parseTeamFile(raw: string, opts: { locale?: Locale; timezone?: s
   }
   const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join(", ") : v ?? "");
   const format = str(metaRaw.format).trim();
-  if (format && format !== TEAM_FILE_FORMAT) throw new TeamFileError("not_team_file", "This is not a Sklubot team file (its format is “{format}”).", { format: clip(format, 40) });
+  if (format && format !== TEAM_FILE_FORMAT) throw new TeamFileError("not_team_file", "This is not a Ollobu team file (its format is “{format}”).", { format: clip(format, 40) });
   const version = Number(str(metaRaw.version));
   if (!format || !str(metaRaw.version).trim() || !Number.isFinite(version)) warnings.push({ code: "no_version" });
   else if (version > TEAM_FILE_VERSION) warnings.push({ code: "newer_version", n: version });
@@ -634,7 +634,7 @@ const pending = new Map<string, Pending>();
 const PREVIEW_MS = 15 * 60_000;
 const sweep = () => { for (const [k, v] of pending) if (v.until < now()) pending.delete(k); };
 
-/** `preset`: a file of Sklubot's own catalogue (botcatalogue.ts), reviewed like a built-in template. */
+/** `preset`: a file of Ollobu's own catalogue (botcatalogue.ts), reviewed like a built-in template. */
 export async function previewTeamFile(user: UserRecord, input: { template?: unknown; text?: unknown; url?: unknown; filename?: unknown }, preset?: { text: string; label: string }): Promise<TeamFilePreview> {
   sweep();
   const opts = { locale: user.locale, timezone: settings.profile(user.id).timezone };

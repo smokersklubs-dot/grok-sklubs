@@ -190,7 +190,7 @@ export function registerHookSettingsRoutes(api: Hono<Env>) {
   // without recording it, using the rate budget, or running the routine. The answer says what a real call would do.
   api.post("/routines/:id/hook/test", (c) => {
     const r = own(c);
-    const sample = { exemple: true, message: tr(c.get("user").locale, "Test call sent by Sklubot from the routine's page."), at: new Date().toISOString() };
+    const sample = { exemple: true, message: tr(c.get("user").locale, "Test call sent by Ollobu from the routine's page."), at: new Date().toISOString() };
     const raw = Buffer.from(JSON.stringify(sample), "utf8");
     const secrets = hookTrust.secrets(r.id);
     const headers = secrets?.length ? signSample(secrets[0], raw, `test_${Date.now()}`) : {};

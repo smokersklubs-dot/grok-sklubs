@@ -1,5 +1,5 @@
 /*
- * Sklubot service worker: lets the installed app open without a network.
+ * Ollobu service worker: lets the installed app open without a network.
  * It caches the app shell only (the page, its scripts and styles, the icons).
  * Requests under /api/ are never handled here, so they always go straight to the network.
  */
@@ -79,9 +79,9 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Sklubot", body: event.data ? event.data.text() : "" };
+    data = { title: "Ollobu", body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Sklubot";
+  const title = data.title || "Ollobu";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",

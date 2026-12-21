@@ -8,7 +8,7 @@ import { teamNotes } from "../teammemory.js";
 import type { BuiltinTool, ToolOutput } from "./tools.js";
 
 /**
- * L88, the rest of « Tes bots ne réapprennent plus tout chacun de leur côté » (Sklubot's own code; ideas from the mem0,
+ * L88, the rest of « Tes bots ne réapprennent plus tout chacun de leur côté » (Ollobu's own code; ideas from the mem0,
  * CopilotKit and Agent Zero audits, no code reused):
  *  - « Mémoire liée à un site »: a note attached to a website (« sur ce site, la facture est sous Compte → Documents »).
  *    It belongs to the account: every bot of the owner gets it back, in the result of browser_open / page_read /

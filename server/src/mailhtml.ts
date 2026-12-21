@@ -46,11 +46,11 @@ export function mailHtml(text: string, link: string, action: MailAction, locale:
     return `<p style="margin:0 0 14px;font:${sign ? "13px/19px" : "15px/23px"} ${FONT};color:${sign ? "#5b6069" : "#0a0b0d"}">${lines.map(esc).join("<br>")}</p>`;
   }).join("\n");
   return `<!doctype html>
-<html lang="${esc(locale)}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Sklubot</title></head>
+<html lang="${esc(locale)}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>Ollobu</title></head>
 <body style="margin:0;padding:0;background:#f5f6f7;color-scheme:light dark">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6f7"><tr><td align="center" style="padding:32px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:20px;border:1px solid #e0e3e7">
-<tr><td style="padding:28px 32px 6px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle"><img src="${esc(logoUrl)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:10px"></td><td style="vertical-align:middle;padding-left:10px;font:700 19px/24px ${FONT};color:#0a0b0d;letter-spacing:-0.01em">Sklubot</td></tr></table></td></tr>
+<tr><td style="padding:28px 32px 6px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle"><img src="${esc(logoUrl)}" width="36" height="36" alt="" style="display:block;border:0;border-radius:10px"></td><td style="vertical-align:middle;padding-left:10px;font:700 19px/24px ${FONT};color:#0a0b0d;letter-spacing:-0.01em">Ollobu</td></tr></table></td></tr>
 <tr><td style="padding:18px 32px 26px">
 ${paragraphs}
 </td></tr></table>

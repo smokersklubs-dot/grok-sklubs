@@ -28,7 +28,7 @@ function reject(socket: Duplex, status: number, text: string) {
 /** Another WebSocket endpoint on the same server: returns true when the request was its own (handled or refused). */
 export type UpgradeRoute = (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
 
-/** One upgrade listener for the whole server: the routes given (e.g. Sklubot Relais) first, then the live screens. */
+/** One upgrade listener for the whole server: the routes given (e.g. Ollobu Relais) first, then the live screens. */
 export function attachLiveScreens(server: Server, routes: UpgradeRoute[] = []) {
   const wss = new WebSocketServer({ noServer: true, handleProtocols: (protocols) => (protocols.has("binary") ? "binary" : false), maxPayload: 1_000_000 });
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {

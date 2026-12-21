@@ -5,11 +5,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
- * Sklubot's Docker proxy (review finding H3): the only process that holds the Docker socket. Sklubot's server reaches
+ * Ollobu's Docker proxy (review finding H3): the only process that holds the Docker socket. Ollobu's server reaches
  * Docker through it (DOCKER_HOST=tcp://docker-proxy:2375) and may only do what the bots' computers need. Unlike a proxy
  * that filters paths (tecnativa/docker-socket-proxy), it reads the bodies too: a container is only created from the
  * desktop image, unprivileged, with the computer's reduced capabilities, on the bots' network, with no host folder, no
- * host namespace and no device; every other call only reaches containers that carry Sklubot's label.
+ * host namespace and no device; every other call only reaches containers that carry Ollobu's label.
  *
  * It runs as a mode of the server image (node server/dist/dockerproxy.js), alone in its container: no data volume, no
  * secret, no capability, read-only, on an internal network that only the server joins. It imports nothing from the app.
@@ -26,20 +26,20 @@ export interface ProxyPolicy {
   networks: string[];
   /** Capabilities a computer may keep (linux.ts COMPUTER_CAPS). CapDrop must contain ALL. */
   caps: string[];
-  /** Sklubot's data volume: only its sub-folders matching dataSubpaths may be mounted (library, team folder, bot link). */
+  /** Ollobu's data volume: only its sub-folders matching dataSubpaths may be mounted (library, team folder, bot link). */
   dataVolume: string;
   dataSubpaths: RegExp;
   /** Named volumes a container may mount whole (the computers' home folders), and the ones that may be created or removed. */
   homeVolumes: RegExp;
   /** Container runtimes allowed besides the default one (e.g. gVisor's "runsc", DESKTOP_RUNTIME). */
   runtimes: string[];
-  /** The label every container of Sklubot carries (its value says which kind). */
+  /** The label every container of Ollobu carries (its value says which kind). */
   label: string;
   /** Names a new container may be given. */
   names: RegExp;
   /**
    * L48: the seccomp profiles a computer may be created with, compacted JSON — exactly what the docker CLI sends for
-   * `--security-opt seccomp=<file>` (it reads the file and sends "seccomp=" + the compacted JSON). Only Sklubot's own
+   * `--security-opt seccomp=<file>` (it reads the file and sends "seccomp=" + the compacted JSON). Only Ollobu's own
    * profile (docker/desktop/seccomp-chromium.json, browsersandbox.ts); "unconfined" and any other profile stay refused.
    */
   seccompProfiles: string[];
@@ -101,7 +101,7 @@ const NO_NEW_PRIVS = new Set(["no-new-privileges", "no-new-privileges:true", "no
 export function checkCreate(body: any, query: URLSearchParams, p: ProxyPolicy): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "the body is not a JSON object";
   const name = query.get("name");
-  if (name !== null && !p.names.test(name.replace(/^\//, ""))) return `container name ${name} is not one of Sklubot's`;
+  if (name !== null && !p.names.test(name.replace(/^\//, ""))) return `container name ${name} is not one of Ollobu's`;
   for (const k of query.keys()) if (k !== "name" && k !== "platform") return `query parameter ${k} is not allowed`;
   for (const [k, v] of Object.entries(body)) if (!CONFIG_FIELDS.has(k) && !empty(v)) return `field ${k} is not allowed`;
   if (typeof body.Image !== "string" || !p.images.map(normImage).includes(normImage(body.Image))) return `image ${body.Image} is not the desktop image`;
@@ -121,13 +121,13 @@ export function checkCreate(body: any, query: URLSearchParams, p: ProxyPolicy): 
   if (!sec.some((s) => NO_NEW_PRIVS.has(String(s)))) return "SecurityOpt must include no-new-privileges";
   for (const s of sec) {
     if (NO_NEW_PRIVS.has(String(s))) continue;
-    // L48: Sklubot's own seccomp profile, compared as JSON (never "unconfined", never another profile).
+    // L48: Ollobu's own seccomp profile, compared as JSON (never "unconfined", never another profile).
     const m = /^seccomp[=:]([\s\S]*)$/.exec(String(s));
     if (m && m[1].trim().startsWith("{")) {
       let compact = "";
       try { compact = JSON.stringify(JSON.parse(m[1])); } catch { /* not JSON */ }
       if (compact && p.seccompProfiles.includes(compact)) continue;
-      return "security option seccomp=<profile> is not Sklubot's browser profile";
+      return "security option seccomp=<profile> is not Ollobu's browser profile";
     }
     return `security option ${String(s).slice(0, 80)} is not allowed`;
   }
@@ -177,7 +177,7 @@ export function checkExecCreate(body: any): string | null {
 /** Why a network may not be created (null: it may): only the bots' network, a plain bridge, containers cut off from each other. */
 export function checkNetworkCreate(body: any, p: ProxyPolicy): string | null {
   if (!body || typeof body !== "object") return "the body is not a JSON object";
-  if (!p.networks.includes(String(body.Name))) return `network ${body.Name} is not one of Sklubot's`;
+  if (!p.networks.includes(String(body.Name))) return `network ${body.Name} is not one of Ollobu's`;
   if (body.Driver && body.Driver !== "bridge") return "only a bridge network is allowed";
   if (body.Ingress || body.ConfigOnly || !empty(body.ConfigFrom) || (body.Scope && body.Scope !== "local")) return "this kind of network is not allowed";
   const opts: Record<string, string> = body.Options ?? {};
@@ -198,7 +198,7 @@ export function checkVolumeCreate(body: any, p: ProxyPolicy): string | null {
   return null;
 }
 
-/** containers/json: the list is always narrowed to Sklubot's containers (the CLI's own filters are kept). */
+/** containers/json: the list is always narrowed to Ollobu's containers (the CLI's own filters are kept). */
 export function narrowList(query: URLSearchParams, p: ProxyPolicy): URLSearchParams {
   const out = new URLSearchParams(query);
   let filters: Record<string, any> = {};
@@ -308,7 +308,7 @@ export function createDockerProxy(o: ProxyOptions) {
       r.end(body);
     });
 
-  /** Whether the container exists and is Sklubot's (by name or id). */
+  /** Whether the container exists and is Ollobu's (by name or id). */
   async function ours(id: string): Promise<"yes" | "absent" | "foreign"> {
     const r = await upstream("GET", `/containers/${encodeURIComponent(id)}/json`, { host: "docker" });
     if (r.status === 404) return "absent";
@@ -352,7 +352,7 @@ export function createDockerProxy(o: ProxyOptions) {
           over = true;
           chunks.length = 0;
           log(`[docker-proxy] refused ${req.method} ${path.split("?")[0]}: Docker's answer is too large`);
-          send(res, 502, "Refused by Sklubot's Docker proxy: Docker's answer is too large");
+          send(res, 502, "Refused by Ollobu's Docker proxy: Docker's answer is too large");
           r.destroy(); up.destroy();
         });
         r.on("end", () => {
@@ -378,10 +378,10 @@ export function createDockerProxy(o: ProxyOptions) {
     const method = req.method ?? "GET";
     const url = req.url ?? "/";
     const r = route(method, url, o.policy);
-    const refuse = (status: number, reason: string) => { log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: ${reason}`); send(res, status, `Refused by Sklubot's Docker proxy: ${reason}`); };
+    const refuse = (status: number, reason: string) => { log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: ${reason}`); send(res, status, `Refused by Ollobu's Docker proxy: ${reason}`); };
     const tooLarge = () => {
       log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: body too large`);
-      send(res, 413, "Refused by Sklubot's Docker proxy: body too large", true);
+      send(res, 413, "Refused by Ollobu's Docker proxy: body too large", true);
     };
     try {
       switch (r.kind) {
@@ -410,7 +410,7 @@ export function createDockerProxy(o: ProxyOptions) {
           if (r.upgrade) return refuse(400, "attach needs an upgraded connection");
           const who = await ours(r.id);
           if (who === "absent") return send(res, 404, `No such container: ${r.id}`);
-          if (who === "foreign") return refuse(404, "not one of Sklubot's containers");
+          if (who === "foreign") return refuse(404, "not one of Ollobu's containers");
           if (r.exec) {
             const body = await readBody(req);
             if (!body) return tooLarge();
@@ -439,7 +439,7 @@ export function createDockerProxy(o: ProxyOptions) {
     const url = req.url ?? "/";
     const close = (status: number, reason: string) => {
       log(`[docker-proxy] refused ${method} ${url.split("?")[0]}: ${reason}`);
-      const body = JSON.stringify({ message: `Refused by Sklubot's Docker proxy: ${reason}` });
+      const body = JSON.stringify({ message: `Refused by Ollobu's Docker proxy: ${reason}` });
       try { socket.end(`HTTP/1.1 ${status} Refused\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`); } catch { socket.destroy(); }
     };
     try {
@@ -450,7 +450,7 @@ export function createDockerProxy(o: ProxyOptions) {
         rememberExec(r.id);
       } else if (r.kind === "container" && r.upgrade) {
         const who = await ours(r.id);
-        if (who !== "yes") return close(404, "not one of Sklubot's containers");
+        if (who !== "yes") return close(404, "not one of Ollobu's containers");
       } else return close(r.kind === "deny" ? r.status : 403, r.kind === "deny" ? r.reason : "this request cannot be upgraded");
       const up = net.connect(o.socketPath, () => {
         let head0 = `${method} ${url} HTTP/1.1\r\n`;
@@ -483,7 +483,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const socketPath = process.env.DOCKER_SOCKET ?? "/var/run/docker.sock";
   const port = Number(process.env.PROXY_PORT ?? 2375);
   createDockerProxy({ socketPath, policy }).listen(port, process.env.PROXY_HOST ?? "0.0.0.0", () => {
-    console.log(`Sklubot's Docker proxy listens on ${port}: images ${policy.images.join(", ")}; networks ${policy.networks.join(", ")}, none; data volume ${policy.dataVolume}.`);
+    console.log(`Ollobu's Docker proxy listens on ${port}: images ${policy.images.join(", ")}; networks ${policy.networks.join(", ")}, none; data volume ${policy.dataVolume}.`);
   });
   const stop = () => process.exit(0);
   process.on("SIGTERM", stop);

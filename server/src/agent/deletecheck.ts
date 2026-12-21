@@ -1,7 +1,7 @@
 /*
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/browser/session.js (clickWithOptions: the "delete" check, pendingDelete / clearPendingDelete),
- * Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0. Modified for Sklubot: TypeScript, run in bind.ts
+ * Copyright 2026 Fei2411 and the DS Bot contributors, Apache License 2.0. Modified for Ollobu: TypeScript, run in bind.ts
  * before the click is judged (so the check costs no approval card); the element is identified by its DevTools node,
  * document and tab (the helper refuses a committing click on any other node: screen-elements.ts check_node) instead of
  * a data attribute set in the page; pixel clicks are matched by the point, the words, the site and the form; a check

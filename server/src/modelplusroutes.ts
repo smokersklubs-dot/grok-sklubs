@@ -56,7 +56,7 @@ export function registerModelPlusRoutes(api: Hono<E>) {
   api.delete("/reminder-call", (c) => c.json({ removed: removeReminderSettings(user(c).id) }));
   api.post("/reminder-call/test", async (c) => {
     const u = user(c);
-    try { await placeReminderCall(u.id, { botId: null, botName: "Sklubot" }, tr(u.locale, "This is a test of your reminder calls. Everything works.")); return c.json(reminderView(u.id)); }
+    try { await placeReminderCall(u.id, { botId: null, botName: "Ollobu" }, tr(u.locale, "This is a test of your reminder calls. Everything works.")); return c.json(reminderView(u.id)); }
     catch (err) { return reminderFail(c, err); }
   });
 

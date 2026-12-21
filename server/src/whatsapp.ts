@@ -1,18 +1,18 @@
 /**
  * WhatsApp as a channel to talk to a bot — self-hosted, like Signal (signal.ts) but without a side service:
- * Sklubot itself holds the linked-device session (Baileys, the open-source WhatsApp Web protocol library)
+ * Ollobu itself holds the linked-device session (Baileys, the open-source WhatsApp Web protocol library)
  * and the owner pairs it by scanning a QR in WhatsApp → Linked devices, from this bot's screen.
  *
  * Honest limits, said in the settings too: WhatsApp's terms reserve automation to its official Business
  * API; a linked device like this one can be rate-limited or banned by WhatsApp, so the bot should run on
- * a number dedicated to it, never the owner's personal number. What Sklubot adds on top is the same
+ * a number dedicated to it, never the owner's personal number. What Ollobu adds on top is the same
  * discipline as every channel: the owner links their own WhatsApp with the code from the screen, anyone
  * else gets an access code (channelaccess.ts) and, once approved, talks as a member (channelrelay.ts);
  * approval questions are answered "oui"/"non" (never a payment, a vault value or the owner's computer:
  * telegram.ts privateApproval, channelrelay.ts answerApproval); files the owner sends reach the bot's
  * library and files the bot attaches go back; long replies are split; "typing…" while the bot works.
  * A WhatsApp group is a group (channelgroups.ts): the bot answers there only once the owner turned it
- * on in Sklubot, when mentioned or when every-message is set.
+ * on in Ollobu, when mentioned or when every-message is set.
  *
  * Storage: the Baileys credentials and Signal keys live in the bot's sealed channel row (channelstore.ts,
  * kind "whatsapp"), serialized with Baileys' own BufferJSON so Buffers survive — the same sealed-at-rest
@@ -333,7 +333,7 @@ async function handleMessage(botId: string, raw: any) {
       patchInfo(botId, { ownerJid: senderJid, ownerName: who, linkCode: null });
       audit(bot.userId, "channel", `${bot.name}: WhatsApp linked`, bot.id);
       await reply(chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (!isOwner) {
@@ -544,4 +544,4 @@ registerResender("whatsapp", async (bot, target, text) => {
 registerContactSink("whatsapp", (bot, c: ContactRecord) => (c.replyTo ? sinkTo(bot.id, c.replyTo) : null));
 onApproved("whatsapp", (bot, c) => { if (c.replyTo) void sinkTo(bot.id, c.replyTo)?.text(chText(users.localeOf(bot.userId), "✅ The owner approved you: you can now write to {bot}.", { bot: bot.name })); });
 // Groups the bot was added to while away are seen again through the next (notify) messages there;
-// groupSaid (channelgroups.ts) decides from Sklubot's own switched-on list, live.
+// groupSaid (channelgroups.ts) decides from Ollobu's own switched-on list, live.

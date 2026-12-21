@@ -4,7 +4,7 @@
  * Safety rules of the relay on the user's own computer (backlog L19 / L32), decided HERE whatever the server asks:
  *
  *  - apps refused by default: terminals and script launchers, system settings and system tools, password managers and
- *    wallets, and Sklubot itself (`DENIED_APPS`). A terminal is only usable when the owner allowed it in Sklubot
+ *    wallets, and Ollobu itself (`DENIED_APPS`). A terminal is only usable when the owner allowed it in Ollobu
  *    (Settings → Computers → Safety rules, sent here as `guard.set`) AND the user said yes on this computer for this
  *    control session;
  *  - the owner's "keep out" list of apps and folders (sent by the server with `guard.set`, it only adds refusals);
@@ -59,7 +59,7 @@ const DENIED_APPS = Object.freeze([
     names: ['Finder', 'File Explorer', 'Windows Explorer', 'GNOME Files (Nautilus)', 'Dolphin', 'Thunar', 'Nemo', 'Caja', 'PCManFM', 'Total Commander', 'Directory Opus', 'Path Finder', 'ForkLift', 'Double Commander', 'Commander One'],
     ids: ['com.apple.finder', 'explorer', 'nautilus', 'org.gnome.Nautilus', 'org.kde.dolphin', 'thunar', 'nemo', 'caja', 'pcmanfm', 'pcmanfm-qt', 'totalcmd', 'totalcmd64', 'dopus', 'com.cocoatech.PathFinder', 'com.binarynights.ForkLift-3', 'doublecmd', 'com.eltima.cmd1'],
   },
-  { group: 'self', names: ['Sklubot'], ids: ['Sklubot Relais', 'fr.sklubot.desktop', 'sklubot-desktop'] },
+  { group: 'self', names: ['Ollobu'], ids: ['Ollobu Relais', 'fr.sklubot.desktop', 'sklubot-desktop'] },
 ]);
 
 /** normalized name → group */
@@ -86,7 +86,7 @@ function deniedGroup(a) {
     const g = DENIED_INDEX.get(normApp(v));
     if (v && g) return g;
   }
-  // The Sklubot web app or desktop app in front (a bot must never answer its own approval cards).
+  // The Ollobu web app or desktop app in front (a bot must never answer its own approval cards).
   if (/sklubot/i.test(String(a.title ?? ''))) return 'self';
   return null;
 }

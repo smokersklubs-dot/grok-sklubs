@@ -1,5 +1,5 @@
 /**
- * The data key: what seals every secret Sklubot keeps in its database (connector tokens, vault, backup keys, two-factor
+ * The data key: what seals every secret Ollobu keeps in its database (connector tokens, vault, backup keys, two-factor
  * seeds…). AES-256-GCM (NIST SP 800-38D), 12-byte IV, full 16-byte tag.
  *
  * Keyring (newest first):
@@ -7,7 +7,7 @@
  *                                   (`openssl rand -base64 32`). An entry without "id:" gets an id made from the key's
  *                                   fingerprint ("k" + 8 hex characters), so it stays the same wherever it is written.
  *   DATA_KEY="<key>"                shorthand for a keyring of one key (id from its fingerprint, as above).
- *   (neither)                       the key derived from SESSION_SECRET, id "s0" — what every Sklubot used before, so an
+ *   (neither)                       the key derived from SESSION_SECRET, id "s0" — what every Ollobu used before, so an
  *                                   existing install keeps working without doing anything.
  * The derived key "s0" stays readable as long as SESSION_SECRET is unchanged, whatever DATA_KEYS says: values sealed
  * before a dedicated key was set can always be opened, and `rotatekey` moves them under the new key.
@@ -15,7 +15,7 @@
  * Envelope:
  *   v2:<id>:<iv>.<tag>.<body>       base64 parts; the "v2:<id>" prefix is also the GCM additional data, so a value
  *                                   cannot be relabelled with another key's id.
- *   <iv>.<tag>.<body>               (no prefix) a value sealed by an older Sklubot: read with the derived key "s0".
+ *   <iv>.<tag>.<body>               (no prefix) a value sealed by an older Ollobu: read with the derived key "s0".
  * New values are always sealed under the newest key of the keyring.
  *
  * A value that cannot be opened (its key is no longer in the keyring, the wrong key, a damaged value) gives null — never

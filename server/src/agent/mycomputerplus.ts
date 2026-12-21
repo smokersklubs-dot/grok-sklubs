@@ -9,7 +9,7 @@ import { guards, keepOutHit } from "../relayguard.js";
 import { afterOtherShot, titleOfWindow, windowIdArg } from "./mywindows.js";
 
 /**
- * L159, the rest for Sklubot Relais (Sklubot's own code; ideas from the agent-desktop audit):
+ * L159, the rest for Ollobu Relais (Ollobu's own code; ideas from the agent-desktop audit):
  *  - « Capture d'un écran secondaire »: my_screen_other looks at another screen of the user's computer (screen.capture
  *    with `display`: 0 the main one, then the others from left to right — companion protocol.js). It is for looking
  *    only: clicks and keys still use the main screen's last picture (relay.ts keeps the last capture of the main screen
@@ -42,7 +42,7 @@ export const myComputerPlusTools: BuiltinTool[] = [
       const old = n > 1 && res.displayIndex === undefined;
       if (!old) await afterOtherShot(c, t, n, res as Record<string, unknown>); // my_click_other's scale, and the window in front (mywindows.ts)
       const text = old
-        ? `This Sklubot Relais is too old to show another screen: this is the MAIN screen of ${t.label}. Ask the user to update Sklubot Relais.`
+        ? `This Ollobu Relais is too old to show another screen: this is the MAIN screen of ${t.label}. Ask the user to update Ollobu Relais.`
         : `Screen ${n}${res.displays ? ` of ${res.displays}` : ""} of ${t.label}: ${res.width}×${res.height} pixels. For looking only: clicks and keys use the main screen (my_screen).`;
       return { content: [{ type: "text", text } as TextBlock, { type: "image", mediaType: res.format === "png" ? "image/png" : "image/jpeg", data: res.data } as ImageBlock], summary: old ? "main screen (old Relais)" : `screen ${n}` };
     }),

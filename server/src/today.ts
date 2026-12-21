@@ -423,7 +423,7 @@ const FR: Record<string, string> = {
   "What waits for you:": "Ce qui t'attend :", "What your bots finished:": "Ce que tes bots ont fini :",
   "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today).":
     "Le temps gagné est une estimation : pour chaque type de résultat, le nombre fait × les minutes qu'il prend d'habitude à la main (Réglages → Aujourd'hui).",
-  "Cost": "Coût", "Open Sklubot": "Ouvrir Sklubot", "and {n} more": "et {n} de plus",
+  "Cost": "Coût", "Open Ollobu": "Ouvrir Ollobu", "and {n} more": "et {n} de plus",
 };
 const tx = (loc: Locale, en: string, vars: Record<string, string | number> = {}) => localize(loc, en, FR).replace(/\{(\w+)\}/g, (_m, k) => String(vars[k] ?? ""));
 export const durationText = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${pad(min % 60)}` : ""}`);
@@ -457,7 +457,7 @@ export function buildDigest(userId: string, date: string | undefined, t: number,
     }
     lines.push("");
   }
-  lines.push(tx(loc, "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today)."), "", `${tx(loc, "Open Sklubot")}: ${base.replace(/\/$/, "")}/?view=today`);
+  lines.push(tx(loc, "Time saved is an estimate: for each kind of result, the number done × the minutes it usually takes by hand (Settings → Today)."), "", `${tx(loc, "Open Ollobu")}: ${base.replace(/\/$/, "")}/?view=today`);
   return { title: r.today ? tx(loc, "Your day with your bots") : tx(loc, "Your bots yesterday"), body: parts.join(" · "), text: lines.join("\n"), report: r };
 }
 
@@ -487,7 +487,7 @@ export async function runDigests(t: number, send: DigestSender, base: string): P
     const d = buildDigest(userId, date, t, base);
     if (!d) continue;
     if (s.digest.push) await send.push(userId, d.title, d.body).catch(() => 0);
-    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Sklubot · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
+    if (s.digest.email && send.mailReady()) await send.mail(user.email, `Ollobu · ${d.title} · ${d.report.date}`, d.text).catch((err) => console.error("[today] digest mail:", (err as Error).message));
     sent.push(userId);
   }
   return sent;

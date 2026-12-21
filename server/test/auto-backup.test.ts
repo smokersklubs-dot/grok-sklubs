@@ -262,7 +262,7 @@ test("restore drill: restore-from-s3 into an empty data folder; database, files 
 const IMG = process.env.SKLUBOT_TEST_APP_IMAGE || "sklubot-server";
 const docker = (...a: string[]) => spawnSync("docker", a, { encoding: "utf8", timeout: 120_000 });
 const dockerSkip = docker("info").status !== 0 ? "Docker is not available"
-  : docker("image", "inspect", IMG).status !== 0 ? `no Sklubot server image (${IMG})`
+  : docker("image", "inspect", IMG).status !== 0 ? `no Ollobu server image (${IMG})`
   : docker("run", "--rm", "--network", "none", IMG, "grep", "-q", "restore-from-s3", "/app/server/dist/backupcheck.js").status !== 0 ? `the ${IMG} image predates the automatic backup: rebuild it` : false;
 test("deploy/restore-drill.sh accepts an archive of the automatic backup (isolated copy, health, counts, sealed value)", { skip: mustRun("docker", dockerSkip), timeout: 600_000 }, () => {
   const repo = path.resolve(import.meta.dirname, "..", "..");

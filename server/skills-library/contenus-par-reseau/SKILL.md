@@ -3,7 +3,7 @@ name: Content per network
 description: Turn one piece of source material (a product, an event, an article, a video, a customer story) into posts written for each network without flattening the owner's voice, and publish a short vertical video on several platforms with a per-platform checklist (format, caption, privacy, disclosures) and nothing posted without an explicit yes.
 ---
 
-> Adapted from ECC "content-engine" and "short-video-distribution" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Sklubot (2026-11-22): merged for small-business accounts, third-party publishing services and brand names removed, file check done on the bot's computer, approval through Sklubot cards, translated into French.
+> Adapted from ECC "content-engine" and "short-video-distribution" (© 2026 Affaan Mustafa and ECC contributors, MIT). Modified for Ollobu (2026-11-22): merged for small-business accounts, third-party publishing services and brand names removed, file check done on the bot's computer, approval through Ollobu cards, translated into French.
 
 # Content per network
 

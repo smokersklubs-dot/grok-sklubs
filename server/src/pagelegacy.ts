@@ -6,7 +6,7 @@ import { now } from "./store.js";
 /**
  * S3 — the stricter page policy (pagefiles.ts pageCsp) without breaking a page silently.
  *
- * New rule: scripts and styles only inline, from the page's own files, from Sklubot's libraries (/runtime/…) or from
+ * New rule: scripts and styles only inline, from the page's own files, from Ollobu's libraries (/runtime/…) or from
  * cdnjs; pictures only from its files, data:, blob: or Wikimedia Commons. So a page's script can no longer send what a
  * visitor typed to another server inside the address of a picture or a script.
  *
@@ -66,5 +66,5 @@ export function blockedSourcesNote(botId: string, path: string, html: string, fi
   if (path.startsWith("pages/") && legacyPages.get(botId, path)) return "";
   const hosts = blockedHosts([html, ...files.map((f) => f.content)]);
   if (!hosts.length) return "";
-  return `\n\nBlocked by the page rules, so these will not load: ${hosts.slice(0, 8).join(", ")}. Scripts and styles may come only from the page itself, its own files, Sklubot's libraries (for example /runtime/mermaid@12.3.0/mermaid.min.js) or https://cdnjs.cloudflare.com; pictures only from its own files, data: URLs or Wikimedia Commons (photo_search). Replace them with page_edit.`;
+  return `\n\nBlocked by the page rules, so these will not load: ${hosts.slice(0, 8).join(", ")}. Scripts and styles may come only from the page itself, its own files, Ollobu's libraries (for example /runtime/mermaid@12.3.0/mermaid.min.js) or https://cdnjs.cloudflare.com; pictures only from its own files, data: URLs or Wikimedia Commons (photo_search). Replace them with page_edit.`;
 }

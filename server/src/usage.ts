@@ -75,7 +75,7 @@ interface BuiltinPrice {
  * up for (llm/index.ts, llm/anthropic.ts). Taken ONLY from the providers' official pricing pages, read on 2026-11-16:
  *  - Anthropic — https://platform.claude.com/docs/en/about-claude/pricing ("Model pricing" table: base input, cache hits
  *    and refreshes, output). Claude Haiku 5.5 has a second tier for prompts over 100,000 tokens (same table).
- *    Not modelled: cache writes (1.25x / 2x input), batch, fast mode, US-only inference (1.1x) — Sklubot uses none of them.
+ *    Not modelled: cache writes (1.25x / 2x input), batch, fast mode, US-only inference (1.1x) — Ollobu uses none of them.
  *  - xAI — https://docs.x.ai/docs/models (grok-4.7: input $2.00, cached input $0.50, output $6.00; prompts of 200k tokens
  *    or more: $4.00 / $1.00 / $12.00 for all tokens of the request). Region us-east-1/us-west-2; us-central-1 is listed
  *    10% higher on the same page — set the price in Settings → Models if your key bills there.

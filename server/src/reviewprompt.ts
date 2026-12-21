@@ -1,12 +1,12 @@
 /*
  * Portions adapted from alibaba/open-code-review (https://github.com/alibaba/open-code-review, commit
  * e74f2c6bd4422bd1e12d257d1725bcce1d6b9ddd), Copyright 2026 alibaba/open-code-review Contributors, Apache-2.0;
- * modified for Sklubot: the reviewer instructions condense internal/config/template/prompts/main_task_system.md and
+ * modified for Ollobu: the reviewer instructions condense internal/config/template/prompts/main_task_system.md and
  * skills/open-code-review-delegate/SKILL.md (per-file coverage, do not stop at the first serious problem, report a
  * behaviour change even without a bug, discard likely false positives); the fact-checking pass condenses
  * review_filter_task_system.md and review_filter_task_user.md (remove only comments the diff PROVES wrong, Ground A /
  * Ground B, protected subjects). Tool calls are a JSON reply instead of native tools, so any model or subscription
- * engine can review; the grid is Sklubot's (bug, risk, load, missing test); answers are JSON for the server to check.
+ * engine can review; the grid is Ollobu's (bug, risk, load, missing test); answers are JSON for the server to check.
  */
 
 export const REVIEW_TOOL_ROUNDS = 3;

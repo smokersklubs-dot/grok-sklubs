@@ -5,7 +5,7 @@ description: Des relances polies puis fermes, au bon moment, sans abîmer la rel
 
 # Relancer une facture
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

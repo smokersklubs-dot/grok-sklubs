@@ -124,7 +124,7 @@ export interface TwilioChannelStatus {
   /** The owner's own mobile, linked by texting the link code to the bot's number. */
   linked: boolean;
   linkCode: string | null;
-  /** Whether Twilio's webhooks of this number point at this server (set by Sklubot, or to set by hand: `webhooks`). */
+  /** Whether Twilio's webhooks of this number point at this server (set by Ollobu, or to set by hand: `webhooks`). */
   webhooksSet: boolean;
   webhooks: { voice: string; sms: string; status: string };
   error: string | null;

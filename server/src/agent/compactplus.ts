@@ -5,7 +5,7 @@ import { q } from "../db.js";
 import { betweenTurnsChars } from "./compactlines.js";
 
 /**
- * L80, the rest of « Résumés de conversation » (Sklubot's own code):
+ * L80, the rest of « Résumés de conversation » (Ollobu's own code):
  *  - a conversation longer than 200,000 characters is summarised in parts (each part into notes, then the notes into the
  *    sectioned summary), instead of having its start cut off; past LONG_PARTS parts (about 1.2 million characters) the
  *    very oldest part is still left out, and the summary says so;

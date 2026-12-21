@@ -132,7 +132,7 @@ async function newTask(title: string, folder: string, extra: Record<string, unkn
 }
 const phase = (id: string) => q.get<{ phase: string }>("SELECT phase FROM board_pr WHERE task_id = ?", id)?.phase;
 
-test("internal references: found in commit messages and stripped from what Sklubot writes", () => {
+test("internal references: found in commit messages and stripped from what Ollobu writes", () => {
   assert.match(pr.internalRef("Fix header (tâche n° 12)"), /tâche n° 12/);
   assert.match(pr.internalRef("Fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>"), /Co-Authored-By/i);
   assert.match(pr.internalRef("see bt_0123456789abcdef0123"), /bt_/);
@@ -229,7 +229,7 @@ test("a remote branch that moved on its own is never overwritten: refused, the o
   const t = await newTask("Bannière", "projets/site3", { branch: "deja-la" });
   await call("a", "POST", "/board/tasks/launch", { ids: [t] });
   await wait(() => task(t).state === "blocked");
-  assert.match(task(t).note, /a bougé sans Sklubot.*rien n'a été écrasé/);
+  assert.match(task(t).note, /a bougé sans Ollobu.*rien n'a été écrasé/);
   assert.equal(remoteHead("deja-la"), theirs, "their commit is still there");
   assert.equal((await view(t)).delivery.phase, "refused");
 });

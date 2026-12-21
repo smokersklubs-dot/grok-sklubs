@@ -10,7 +10,7 @@
  *    address of the home network (router, printer, NAS…), of this computer, or any private/reserved range is refused
  *    (code blocked_address) — the bot must not reach the owner's home network;
  *  - GET, HEAD and POST only; a short list of headers (never cookies, never Authorization); body ≤ 180 KiB;
- *  - redirects are not followed here (Sklubot follows them and checks the bot's network policy on each hop);
+ *  - redirects are not followed here (Ollobu follows them and checks the bot's network policy on each hop);
  *  - answer ≤ 2.5 MiB (one message), the rest cut with `truncated: true`; 30 s at most;
  *  - rate: 20 requests at once in a burst, 2 per second after (relay-core.js), every request in the action log.
  */
@@ -26,7 +26,7 @@ const TIMEOUT_MS = 30_000;
 const SEND_HEADERS = new Set(['accept', 'accept-language', 'content-type', 'user-agent', 'signature', 'signature-input', 'signature-agent']);
 const BACK_HEADERS = ['content-type', 'content-length', 'content-language', 'location', 'last-modified', 'etag', 'retry-after', 'cache-control'];
 
-/** Private, local and reserved ranges (the same list as Sklubot's server, server/src/net.ts). */
+/** Private, local and reserved ranges (the same list as Ollobu's server, server/src/net.ts). */
 const blocked = new net.BlockList();
 for (const [a, p] of /** @type {Array<[string, number]>} */ ([
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],

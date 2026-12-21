@@ -152,7 +152,7 @@ function baseFilm(lang: "fr" | "en", long: boolean): Story {
     scenes: [
       { text: say("Un été au bord de l’eau", "A summer by the water"), seconds: 3, style: "capture", media: "uploads/coucher.jpg", camera: "ken-burns", textStyle: "words", focus: { x: 0.62, y: 0.55 } },
       { text: say("Partir tôt", "Leave early"), seconds: 2.5, style: "capture", media: "uploads/falaise.jpg", transition: "fade", camera: "push-in", textStyle: "mask" },
-      { text: say("Préparé avec Sklubot", "Made with Sklubot"), seconds: 3, style: "capture", media: "uploads/appli.jpg", transition: "slide", camera: "parallax", textStyle: "lower-third" },
+      { text: say("Préparé avec Ollobu", "Made with Ollobu"), seconds: 3, style: "capture", media: "uploads/appli.jpg", transition: "slide", camera: "parallax", textStyle: "lower-third" },
       { text: say("Le soir tombe", "Night falls"), seconds: 2.5, style: "capture", media: "uploads/ville.jpg", transition: "blur", camera: "ken-burns", textStyle: "letters" },
       { text: say("À bientôt", "See you soon"), seconds: 2, style: "editorial", media: "", transition: "fade-black", textStyle: "words" },
     ],

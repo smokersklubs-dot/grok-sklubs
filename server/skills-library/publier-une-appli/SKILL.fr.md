@@ -3,7 +3,7 @@ name: Préparer la publication d'une appli
 description: Avant d'envoyer l'appli iOS ou Android d'un client sur l'App Store ou Google Play, ou après un refus - trouver le projet, y chercher les causes de refus habituelles, passer les vérifications que seule une personne peut faire, écrire un plan de corrections classé par gravité, et donner un verdict qui n'est jamais « prête » tant qu'un point critique reste.
 ---
 
-> Adaptée d'app-store-compliance (github.com/mjmirza/app-store-compliance, commit 943e855 du 12/08/2026, avant son changement de licence ; © 2026 Mirza Iqbal ; code MIT, contenu CC BY 4.0). Modifiée pour Sklubot (22/11/2026) : condensée en une méthode qu'un bot Sklubot suit sur le projet du client dans son propre ordinateur ; les scripts, fichiers de données et moniteurs d'origine ne sont pas repris (le bot vérifie en lisant le projet et les pages officielles des boutiques) ; traduite en français. Les règles des boutiques changent : vérifie toujours les pages officielles du moment.
+> Adaptée d'app-store-compliance (github.com/mjmirza/app-store-compliance, commit 943e855 du 12/08/2026, avant son changement de licence ; © 2026 Mirza Iqbal ; code MIT, contenu CC BY 4.0). Modifiée pour Ollobu (22/11/2026) : condensée en une méthode qu'un bot Ollobu suit sur le projet du client dans son propre ordinateur ; les scripts, fichiers de données et moniteurs d'origine ne sont pas repris (le bot vérifie en lisant le projet et les pages officielles des boutiques) ; traduite en français. Les règles des boutiques changent : vérifie toujours les pages officielles du moment.
 
 # Préparer la publication d'une appli
 

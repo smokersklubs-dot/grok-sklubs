@@ -3,7 +3,7 @@ name: Questionnaire à envoyer
 description: Quand la personne ne peut pas décider seule parce que quelqu'un d'autre a la réponse (un comptable, un fournisseur, un associé, un client), lui demander seulement à qui ça va et ce qu'il lui faut en retour, puis écrire un questionnaire clair pour cette personne - contexte, comment répondre, questions par thème, la plus importante d'abord, une idée par question.
 ---
 
-> Adaptée de mattpocock/skills « to-questionnaire » (© 2026 Matt Pocock, MIT). Modifiée pour Sklubot (22/11/2026) : écrit en fichier Sklubot que la personne peut envoyer ou imprimer, questions posées avec ask_user, traduite en français.
+> Adaptée de mattpocock/skills « to-questionnaire » (© 2026 Matt Pocock, MIT). Modifiée pour Ollobu (22/11/2026) : écrit en fichier Ollobu que la personne peut envoyer ou imprimer, questions posées avec ask_user, traduite en français.
 
 # Questionnaire à envoyer
 

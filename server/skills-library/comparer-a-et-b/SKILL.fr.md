@@ -5,7 +5,7 @@ description: Quand le patron hésite entre deux (ou trois) options - fournisseur
 
 # Comparer A et B
 
-Compétence originale de Sklubot. À utiliser quand le patron doit choisir entre deux ou trois options. Pour tout un marché ou beaucoup de concurrents, utilise « Étude de marché et de concurrence ».
+Compétence originale de Ollobu. À utiliser quand le patron doit choisir entre deux ou trois options. Pour tout un marché ou beaucoup de concurrents, utilise « Étude de marché et de concurrence ».
 
 ## 1. Fixer les critères d'abord
 

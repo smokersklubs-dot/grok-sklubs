@@ -14,7 +14,7 @@ import { now } from "./store.js";
  * its files, a version the owner previews) carries the CSP below, whose `sandbox` directive (without allow-same-origin)
  * gives the document an opaque origin: no cookie, no localStorage, no access to the app's pages or /api with the
  * visitor's session, no forms, no modal dialogs. On top of that:
- *  - scripts and styles: the page itself (inline), its own files and Sklubot's own libraries ('self', /runtime/…,
+ *  - scripts and styles: the page itself (inline), its own files and Ollobu's own libraries ('self', /runtime/…,
  *    runtimelibs.ts), and cdnjs only (STRICT_CDNS: a fixed catalogue of published libraries, no arbitrary path);
  *  - fonts: its files, data:, cdnjs, Google Fonts; pictures: its files, data:, blob:, Wikimedia Commons (PAGE_IMAGES,
  *    commonsphotos.ts); media: its files, data:, blob:. No `https:` wildcard: a script could otherwise send what the
@@ -138,7 +138,7 @@ export const pageFiles = {
 
 /**
  * Who made a version (shown in its history): the bot through its tools, the owner (a restore, a library copy made into a
- * version), or Sklubot itself when a page from before versions was first served ("upgrade", pagestore.ts).
+ * version), or Ollobu itself when a page from before versions was first served ("upgrade", pagestore.ts).
  */
 export type VersionAuthor = "bot" | "owner" | "upgrade";
 try { q.run("ALTER TABLE page_versions ADD COLUMN author TEXT NOT NULL DEFAULT ''"); } catch { /* already there */ }

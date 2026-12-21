@@ -292,7 +292,7 @@ test("local tool server: a server that dies during a call is reported, never ret
 });
 
 test("local tool server: without a Linux computer, a clear error", async () => {
-  unavailable = "Local tool servers run on the bot's own Linux computer, and this Sklubot server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
+  unavailable = "Local tool servers run on the bot's own Linux computer, and this Ollobu server gives bots no Linux computer (Docker is not available). Ask whoever runs the server to enable Linux computers.";
   try {
     const st = await localState(notesBot);
     assert.equal(st.available, false);

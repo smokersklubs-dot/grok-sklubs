@@ -1,6 +1,6 @@
 /**
  * More of the bot's own browser (sweep of agent-browser and chrome-devtools-mcp, "Ce qui manque encore"): the Python
- * part, run by the browser helper (browser-cdp.ts) on the bot's Linux computer. Sklubot's own code. Every result that
+ * part, run by the browser helper (browser-cdp.ts) on the bot's Linux computer. Ollobu's own code. Every result that
  * can be large (a picture, a PDF) is written into the bot's files (/root/files, its library) and only its path comes
  * back, so the helper's answer stays small.
  *

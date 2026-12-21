@@ -7,7 +7,7 @@ icon: send
 category: finance
 tags: ["factures", "impayés", "trésorerie"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Relances de factures

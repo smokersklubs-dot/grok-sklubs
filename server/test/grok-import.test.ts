@@ -95,7 +95,7 @@ const CLEAN_REPLY = `Voici l'export de tes bots, prêt à être collé :
 
 Dis-moi si tu veux que j'ajoute autre chose.`;
 
-test("the prompts are Sklubot's own, ask for one ```json block and forbid secrets; the doc carries them word for word", () => {
+test("the prompts are Ollobu's own, ask for one ```json block and forbid secrets; the doc carries them word for word", () => {
   for (const p of [GROK_EXPORT_PROMPT_FR, GROK_EXPORT_PROMPT_EN]) {
     assert.match(p, /```json/);
     assert.match(p, /"format": "sklubot-bots"/);

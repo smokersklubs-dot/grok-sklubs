@@ -130,7 +130,7 @@ export function shareGate(turn: Turn, call: ToolUseBlock, d: Decision): Decision
   if (d.kind === "ask") return { ...d, redaction: offer, why: d.why ? `${d.why} ${why}` : why };
   if (!isHigh(offer.findings)) return d;
   return {
-    kind: "ask", policyKey: `share check: ${call.name}`, once: true, fixed: true, source: "Sklubot", redaction: offer, why,
+    kind: "ask", policyKey: `share check: ${call.name}`, once: true, fixed: true, source: "Ollobu", redaction: offer, why,
     title: tr(loc, "{bot} is about to send something that may be private. Look at it before it leaves?", { bot: turn.bot.name }),
     reason: tr(loc, "send something that may be private"),
   };

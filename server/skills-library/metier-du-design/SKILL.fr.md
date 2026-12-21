@@ -3,7 +3,7 @@ name: Règles de métier du design
 description: Les règles universelles qu'un designer expérimenté applique par-dessus n'importe quelle marque - échelle typographique, interlettrage, discipline des couleurs et de l'accent, les signes du design « fait par une IA », les cinq états de tout bloc interactif, le minimum d'accessibilité, le mouvement et les lois de l'UX - pour vérifier chaque page, présentation ou visuel avant de le montrer.
 ---
 
-> metier-du-design — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880) ; les parties typographie, couleur et anti-AI-slop ont été adaptées par OpenDesign de refero_skill (© Refero Design, MIT License). Modified for Sklubot (modifié pour Sklubot) : les règles du dossier craft/ ont été condensées en une seule compétence, réécrites pour les pages et présentations Sklubot, et traduites en français.
+> metier-du-design — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880) ; les parties typographie, couleur et anti-AI-slop ont été adaptées par OpenDesign de refero_skill (© Refero Design, MIT License). Modified for Ollobu (modifié pour Ollobu) : les règles du dossier craft/ ont été condensées en une seule compétence, réécrites pour les pages et présentations Ollobu, et traduites en français.
 
 # Règles de métier du design
 

@@ -1,12 +1,12 @@
 /**
  * L162 + OpenClaw I2 — Discord as a channel to talk to a bot, through a Discord application of the owner's own, over the
  * Gateway (no public address needed). Modelled on telegram.ts / telegramplus.ts: the owner links their Discord user by
- * sending the code from the Sklubot screen to the bot in a direct message; approval questions come with ✅ / ❌ buttons
+ * sending the code from the Ollobu screen to the bot in a direct message; approval questions come with ✅ / ❌ buttons
  * (owner only, never a payment, a vault value or the owner's computer); files the owner sends reach the bot's library and
  * files the bot attaches go back; long replies are split under 2,000 characters; "typing…" while the bot works. Anyone
  * else who writes to the bot gets an access code (channelaccess.ts) and, once approved by the owner, talks to it as a
  * member, never with the owner's rights (channelrelay.ts). DS-Bot item 4 (channelgroups.ts): in a server channel the bot
- * answers only once the owner turned that channel on in Sklubot, when @mentioned or replied to (or every message, if set),
+ * answers only once the owner turned that channel on in Ollobu, when @mentioned or replied to (or every message, if set),
  * and only for the people the group's setting allows; approvals never go there, only to the owner's DM.
  *
  * Official Discord APIs only (https://discord.com/developers/docs):
@@ -216,7 +216,7 @@ export async function handleMessage(botId: string, m: MessageCreate) {
       patch(botId, (i) => ({ ...i, ownerId: m.author!.id, ownerDm: m.channel_id, linkCode: null }));
       audit(bot.userId, "channel", `${bot.name}: Discord linked`, bot.id);
       await reply(chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (m.author.id !== s.info.ownerId) {

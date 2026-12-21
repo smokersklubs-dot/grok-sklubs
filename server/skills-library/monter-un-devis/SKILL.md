@@ -5,7 +5,7 @@ description: Turn a request into a complete, correct quote: lines, tax, total, v
 
 # Build a quote
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

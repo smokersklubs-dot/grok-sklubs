@@ -7,7 +7,7 @@ icon: target
 category: sales
 tags: ["clients", "prospection", "relances"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Prospection

@@ -1,6 +1,6 @@
 <resources>
-  <string name="sk_widget_title">SKLUBOT 活动</string>
-  <string name="sk_widget_refresh">打开 SKLUBOT 以刷新</string>
+  <string name="sk_widget_title">OLLOBU 活动</string>
+  <string name="sk_widget_refresh">打开 OLLOBU 以刷新</string>
   <string name="sk_widget_metrics">%1$d 进行中 · %2$d 等待中</string>
   <string name="sk_widget_sync">上次同步：%1$s</string>
   <string name="sk_widget_tasks">任务</string>

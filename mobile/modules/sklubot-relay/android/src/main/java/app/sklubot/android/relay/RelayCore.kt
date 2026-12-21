@@ -61,7 +61,7 @@ interface PermStore {
  *  - a control session is accepted on the phone (once / always for this bot / refuse), 60 s without answer = refusal;
  *  - consent dialogs are rate limited (ConsentGate); input is refused while a dialog is open;
  *  - Stop (notification, banner, quick-settings tile) ends the session and locks until the user re-allows in the app;
- *  - nothing on the lock screen, nothing on the apps the user blocked; no tapping or typing in Sklubot itself (a bot
+ *  - nothing on the lock screen, nothing on the apps the user blocked; no tapping or typing in Ollobu itself (a bot
  *    could otherwise approve its own requests in the web app);
  *  - every action is written to the local log (never a screenshot);
  *  - no commands at all: `shell.run` is an unknown operation here.
@@ -131,7 +131,7 @@ class RelayCore(
             touch()
         }
         if ((spec.screen || op == "session.start" || op == "global.action") && !caps.ready()) {
-            return fail(id, Err.PERMISSION_MISSING, "the Sklubot accessibility service is off on this phone")
+            return fail(id, Err.PERMISSION_MISSING, "the Ollobu accessibility service is off on this phone")
         }
         screenGuard(op, args)?.let { why ->
             log(entry("refused", bot).put("op", op).put("why", why))
@@ -176,7 +176,7 @@ class RelayCore(
         }
     }
 
-    /** The lock screen, the apps the user blocked, and typing in Sklubot itself: decided here, on the phone. */
+    /** The lock screen, the apps the user blocked, and typing in Ollobu itself: decided here, on the phone. */
     private fun screenGuard(op: String, args: Args): String? {
         val touches = op == "touch.tap" || op == "touch.swipe" || op == "keyboard.type" || (args is Args.Global && args.action == "enter")
         val sees = op == "screen.capture" || op == "screen.read"

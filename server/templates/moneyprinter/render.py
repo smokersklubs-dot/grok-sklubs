@@ -1,4 +1,4 @@
-"""Render one immutable Sklubot timeline using MoneyPrinterTurbo's local VideoProject."""
+"""Render one immutable Ollobu timeline using MoneyPrinterTurbo's local VideoProject."""
 import base64
 from contextlib import ExitStack, closing
 import json

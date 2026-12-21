@@ -10,13 +10,13 @@ import { guardedFetch } from "./net.js";
  *    duration, generate_audio) and https://docs.kie.ai/market/seedream/seedream (input: prompt, image_size…)
  *  - GET {base}/api/v1/jobs/recordInfo?taskId=… ; `data.state` waiting | queuing | generating | success | fail,
  *    `data.resultJson` a JSON STRING `{"resultUrls":[…]}`, `data.failMsg`, `data.progress`, `data.creditsConsumed`.
- *    Generated files are kept 14 days only, so Sklubot downloads them at once into the bot's library.
+ *    Generated files are kept 14 days only, so Ollobu downloads them at once into the bot's library.
  *    https://docs.kie.ai/market/common/get-task-detail
  *  - Price: 1 credit ≈ 0.005 $ (https://kie.ai/pricing); KIE_USD_PER_CREDIT overrides it.
  *
- * Each model takes its own `input` fields: Sklubot sends only the common ones (prompt, and for videos aspect_ratio,
+ * Each model takes its own `input` fields: Ollobu sends only the common ones (prompt, and for videos aspect_ratio,
  * resolution, duration, generate_audio); a model that refuses them fails cleanly and the combiner moves on.
- * Pictures given to a model must be web addresses (input_urls): Sklubot does not publish the user's pictures, so a
+ * Pictures given to a model must be web addresses (input_urls): Ollobu does not publish the user's pictures, so a
  * request with a start picture skips kie.ai (KieSkip) and goes to the next service.
  */
 export const KIE_BASE = () => (process.env.KIE_BASE_URL || "https://api.kie.ai").replace(/\/$/, "");

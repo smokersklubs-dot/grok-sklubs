@@ -17,17 +17,17 @@ import { audit, clip, now, vault, type VaultRecord } from "./store.js";
  *  - Bitwarden CLI `bw` with a personal API key and the master password (https://bitwarden.com/help/cli/):
  *    `bw config server <url>`, `bw login --apikey` (BW_CLIENTID / BW_CLIENTSECRET), `bw unlock --passwordenv BW_PASSWORD
  *    --raw`, `bw sync`, `bw list items --search`, `bw get item <id>`, all with `--nointeraction`; the session key in
- *    BW_SESSION; its data folder per account (BITWARDENCLI_APPDATA_DIR) so two Sklubot accounts never share it.
+ *    BW_SESSION; its data folder per account (BITWARDENCLI_APPDATA_DIR) so two Ollobu accounts never share it.
  *
- * Only reading commands are ever run (list, get, sync, status, login, unlock): Sklubot never creates, changes or
- * deletes anything in those vaults. The programs run on the Sklubot server, without a shell, with only their own
+ * Only reading commands are ever run (list, get, sync, status, login, unlock): Ollobu never creates, changes or
+ * deletes anything in those vaults. The programs run on the Ollobu server, without a shell, with only their own
  * variables (never the server's environment), and never in a bot's computer.
  *
- * Each item the owner links becomes a vault item of Sklubot marked « en direct » (vault_live_links): the existing vault
+ * Each item the owner links becomes a vault item of Ollobu marked « en direct » (vault_live_links): the existing vault
  * rules apply as for any item (allowed bots, « demander à chaque fois », cards, host check before filling, usage
  * history — vaultaccess.ts / relayguard.ts), and right before each use its value is read again from 1Password /
  * Bitwarden (refreshLinked, called by guardVault). The latest value is kept sealed, as every vault value, so that
- * Sklubot can hide it from anything a model sees. If the vault cannot be reached, the use is refused (never a stale value).
+ * Ollobu can hide it from anything a model sees. If the vault cannot be reached, the use is refused (never a stale value).
  * Credentials (token, API key, master password) are sealed in vault_live; never returned to the browser.
  */
 q.run(`CREATE TABLE IF NOT EXISTS vault_live (user_id TEXT NOT NULL, provider TEXT NOT NULL, cfg_enc TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, provider))`);
@@ -166,7 +166,7 @@ async function fetchSecret(userId: string, provider: LiveProvider, ref: string, 
   return s;
 }
 
-/** Links an item of the connected vault: a Sklubot vault item « en direct », value read now and before each use. */
+/** Links an item of the connected vault: a Ollobu vault item « en direct », value read now and before each use. */
 export async function linkLive(userId: string, provider: LiveProvider, ref: string, name?: string): Promise<VaultRecord> {
   const s = await fetchSecret(userId, provider, ref, "");
   const wanted = clip(String(name ?? "").trim(), 80) || s.name || "Identifiant";

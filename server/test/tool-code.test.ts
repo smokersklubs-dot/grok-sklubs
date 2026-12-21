@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-// L174 (RESTE 23/11): run_code — a Python script on the bot's own computer calls Sklubot tools through the bot's tool
+// L174 (RESTE 23/11): run_code — a Python script on the bot's own computer calls Ollobu tools through the bot's tool
 // endpoint (/mcp/<bot>), each call through the same gate as a call of the turn. The tests have no Linux computer: the
 // script runs here with the real python3, the real client (SKLUBOT_PY) and the real MCP endpoint (handleMcp on a local
 // port, as the computer would reach it); only the "write a file / run a command on the computer" step is replaced.
@@ -98,7 +98,7 @@ test("L174: tokens are per run, per bot, and dead once the run is over", () => {
   assert.match(SKLUBOT_PY, /ProxyHandler\(\{\}\)/, "the client never goes through a proxy");
 });
 
-test("L174: a script lists and calls Sklubot tools through the gated endpoint; forbidden and unknown tools are refused", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
+test("L174: a script lists and calls Ollobu tools through the gated endpoint; forbidden and unknown tools are refused", { skip: process.platform === "win32" ? "Windows host: run_code's box runs sh and python3 with POSIX paths" : false }, async () => {
   await call("POST", `/bots/${botId}/messages`, { text: "CODEJOB find what I drink" });
   const out = await until(() => results.find((r) => /LISTED/.test(r)), "the run_code result");
   assert.match(out, /LISTED True False False/, "run_code and ask_user are not offered to scripts");

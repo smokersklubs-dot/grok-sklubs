@@ -58,7 +58,7 @@ const SENTINEL_FR: Record<string, string> = {
   "{n} message(s) have been waiting for more than 2 hours (the oldest for {age} min).": "{n} message(s) attendent depuis plus de 2 heures (le plus ancien depuis {age} min).",
   "A bot may be stuck on a turn that never ends: open it and press “Stop”, or restart the server. Nothing is lost: the queue resumes in order.": "Un bot est peut-être bloqué sur un tour qui ne finit pas : ouvre-le et appuie sur « Arrêter », ou redémarre le serveur. Rien n'est perdu : la file reprend dans l'ordre.",
   "Disk almost full": "Disque presque plein",
-  "{freeMb} MB free out of {totalMb} MB for Sklubot's data (threshold: {minMb} MB).": "Il reste {freeMb} Mo libres sur {totalMb} Mo pour les données de Sklubot (seuil : {minMb} Mo).",
+  "{freeMb} MB free out of {totalMb} MB for Ollobu's data (threshold: {minMb} MB).": "Il reste {freeMb} Mo libres sur {totalMb} Mo pour les données de Ollobu (seuil : {minMb} Mo).",
   "Free some space: old database copies, unused Docker images (docker system prune), the bots' files. Or grow the disk.": "Libère de la place : anciennes copies de la base, images Docker inutiles (docker system prune), fichiers des bots. Ou agrandis le disque.",
   "Disk full": "Disque plein",
   "Only {freeMb} MB left: the database may refuse writes and the bots stop.": "Il ne reste que {freeMb} Mo libres : la base de données peut refuser d'écrire et les bots s'arrêter.",
@@ -73,7 +73,7 @@ const SENTINEL_FR: Record<string, string> = {
   "{n} account(s) spent their whole AI budget for the month: their bots wait on your keys.": "{n} compte(s) ont dépensé tout leur budget IA du mois : leurs bots attendent sur tes clés.",
   "Nothing urgent: offer a top-up or another plan (Settings → Administration).": "Rien d'urgent : propose une recharge ou un autre forfait (Réglages → Administration).",
   "Docker does not answer": "Docker ne répond pas",
-  "The Docker engine (through Sklubot's proxy) does not answer ({code}): the bots' computers cannot start.": "Le moteur Docker (via le proxy de Sklubot) ne répond pas ({code}) : les ordinateurs des bots ne peuvent pas démarrer.",
+  "The Docker engine (through Ollobu's proxy) does not answer ({code}): the bots' computers cannot start.": "Le moteur Docker (via le proxy de Ollobu) ne répond pas ({code}) : les ordinateurs des bots ne peuvent pas démarrer.",
   "Check that the docker-proxy service runs (docker compose ps) and that Docker is started on the server.": "Vérifie que le service docker-proxy tourne (docker compose ps) et que Docker est démarré sur le serveur.",
   "Docker proxy errors": "Erreurs du proxy Docker",
   "{n} call(s) to Docker failed in the last hour ({class}).": "{n} appel(s) à Docker ont échoué dans la dernière heure ({class}).",
@@ -83,7 +83,7 @@ const SENTINEL_FR: Record<string, string> = {
   "Settings → Usage shows which bot spends. A routine running in a loop can be paused; you can also set a cap (Settings → Usage → Caps).": "Réglages → Consommation montre quel bot dépense. Une routine qui tourne en boucle se met en pause ; tu peux aussi fixer un plafond (Réglages → Consommation → Plafonds).",
   "Burst of failed sign-ins": "Rafale d'échecs de connexion",
   "{n} failed sign-ins in 15 minutes, from {sources} address(es). Someone may be trying passwords.": "{n} tentatives de connexion ratées en 15 minutes, depuis {sources} adresse(s). C'est peut-être quelqu'un qui essaie des mots de passe.",
-  "Sklubot already slows the attempts down. If it goes on, block the addresses on your firewall or proxy, and make sure the accounts have strong passwords.": "Les essais sont déjà freinés par Sklubot. Si ça continue, bloque les adresses en cause sur ton pare-feu ou ton proxy, et vérifie que les comptes ont des mots de passe solides.",
+  "Ollobu already slows the attempts down. If it goes on, block the addresses on your firewall or proxy, and make sure the accounts have strong passwords.": "Les essais sont déjà freinés par Ollobu. Si ça continue, bloque les adresses en cause sur ton pare-feu ou ton proxy, et vérifie que les comptes ont des mots de passe solides.",
   "Many errors in the server's log": "Beaucoup d'erreurs dans le journal du serveur",
   "{n} errors written to the server's log in one hour.": "{n} erreurs écrites dans le journal du serveur en une heure.",
   "Read the server's log (docker compose logs sklubot) to find the cause; a repeating error usually has a single origin.": "Lis le journal du serveur (docker compose logs sklubot) pour en trouver la cause ; une erreur qui se répète a souvent une seule origine.",
@@ -111,7 +111,7 @@ const SENTINEL_FR: Record<string, string> = {
   "Incident escalated": "Incident aggravé",
   "Monitoring: daily summary": "Surveillance : le point du jour",
   "Minor signals of the last 24 hours (nothing urgent):": "Petits signaux des dernières 24 heures (rien d'urgent) :",
-  "Your Sklubot server's Sentinelle noticed this:": "La Sentinelle de ton serveur Sklubot a remarqué ceci :",
+  "Your Ollobu server's Sentinelle noticed this:": "La Sentinelle de ton serveur Ollobu a remarqué ceci :",
   "What to do:": "Que faire :",
   "Open the Monitoring page:": "Ouvrir la page Surveillance :",
   "You get this because you watch this server (Settings → Monitoring to change the alerts).": "Tu reçois ce message parce que tu surveilles ce serveur (Réglages → Surveillance pour changer les alertes).",
@@ -198,7 +198,7 @@ const T: Record<string, Entry> = {
   },
   "disk_low:low": {
     title: "Disk almost full",
-    explain: "{freeMb} MB free out of {totalMb} MB for Sklubot's data (threshold: {minMb} MB).",
+    explain: "{freeMb} MB free out of {totalMb} MB for Ollobu's data (threshold: {minMb} MB).",
     fix: "Free some space: old database copies, unused Docker images (docker system prune), the bots' files. Or grow the disk.",
   },
   "disk_low:full": {
@@ -223,7 +223,7 @@ const T: Record<string, Entry> = {
   },
   "docker:unreachable": {
     title: "Docker does not answer",
-    explain: "The Docker engine (through Sklubot's proxy) does not answer ({code}): the bots' computers cannot start.",
+    explain: "The Docker engine (through Ollobu's proxy) does not answer ({code}): the bots' computers cannot start.",
     fix: "Check that the docker-proxy service runs (docker compose ps) and that Docker is started on the server.",
   },
   "docker:errors": {
@@ -239,7 +239,7 @@ const T: Record<string, Entry> = {
   login_failures: {
     title: "Burst of failed sign-ins",
     explain: "{n} failed sign-ins in 15 minutes, from {sources} address(es). Someone may be trying passwords.",
-    fix: "Sklubot already slows the attempts down. If it goes on, block the addresses on your firewall or proxy, and make sure the accounts have strong passwords.",
+    fix: "Ollobu already slows the attempts down. If it goes on, block the addresses on your firewall or proxy, and make sure the accounts have strong passwords.",
   },
   "error_rate:log": {
     title: "Many errors in the server's log",
@@ -305,7 +305,7 @@ const W: Record<string, string> = {
   escalated: "Incident escalated",
   digest_title: "Monitoring: daily summary",
   digest_intro: "Minor signals of the last 24 hours (nothing urgent):",
-  mail_intro: "Your Sklubot server's Sentinelle noticed this:",
+  mail_intro: "Your Ollobu server's Sentinelle noticed this:",
   mail_fix: "What to do:", mail_open: "Open the Monitoring page:",
   mail_footer: "You get this because you watch this server (Settings → Monitoring to change the alerts).",
   now_ok: "Back to normal:",

@@ -202,7 +202,7 @@ test("Agent Reach: cached reads say their age; fresh forces a new call; errors a
   await say(b, 'call reach_search {"channel":"youtube","query":"tuto"}');
   const blocked = await replied(b, "YouTube is refusing this server");
   const said = blocked.body.kind === "message" ? blocked.body.text : "";
-  assert.match(said, /pair it with Sklubot Relais/);
+  assert.match(said, /pair it with Ollobu Relais/);
   // The way round, in order: the bot's own browser (consent accepted, transcript panel), the owner's computer, the
   // sound, and only then ONE card with the remedies — never a bare "YouTube blocks access".
   const order = ["1. Open the video in YOUR computer's browser", "Tout accepter", "Afficher la transcription", "2. If your browser is refused too", "3. If your computer can hear the video", "4. Only when all of that failed: call ask_user ONCE"].map((p) => said.indexOf(p));
@@ -211,7 +211,7 @@ test("Agent Reach: cached reads say their age; fresh forces a new call; errors a
   assert.equal(steps(await rowsOf(b.id), "reach_search").at(-1)!.summary, "YouTube bloque ce serveur");
   q.run("INSERT INTO relay_devices (id, user_id, name, token_hash, rotated_at, created_at) VALUES ('dev_w7', ?, 'Mon Mac', 'x', 0, 0)", userId);
   await say(b, 'call reach_search {"channel":"youtube","query":"autre"}');
-  const paired = await replied(b, "paired with Sklubot Relais");
+  const paired = await replied(b, "paired with Ollobu Relais");
   assert.match(paired.body.kind === "message" ? paired.body.text : "", /only do it if they agree/);
   q.run("DELETE FROM relay_devices WHERE id = 'dev_w7'");
   youtubeBlocked = false;
@@ -269,7 +269,7 @@ test("credential relay: the computer gets an address and a token, never the key;
   assert.ok(!text.includes(KEY) && !text.includes(encodeURIComponent(KEY)) && !text.includes(Buffer.from(KEY).toString("base64")), "the key is removed from the answer under every form");
   assert.ok(!(res.headers.get("x-echo") ?? "").includes(KEY), "and from its headers");
   const up = seen.at(-1)!;
-  assert.equal(up.auth, `Bearer ${KEY}`, "Sklubot added the key, replacing whatever the program set");
+  assert.equal(up.auth, `Bearer ${KEY}`, "Ollobu added the key, replacing whatever the program set");
   assert.equal(up.token, "", "the relay token is never forwarded");
   assert.equal(up.path, "/v1/things?a=1&a=2", "repeated query parameters pass as they are");
   assert.equal(up.headers["x-custom"], "yes");

@@ -13,7 +13,7 @@
  *
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/images.js and the OCR_* constants of ds-bot/src/host/constants.js, Copyright 2026 Fei2411 and the
- * DS Bot contributors, Apache License 2.0; modified for Sklubot: TypeScript, Sklubot's provider list and account gate
+ * DS Bot contributors, Apache License 2.0; modified for Ollobu: TypeScript, Ollobu's provider list and account gate
  * instead of DSH's catalog, SQLite cache per account instead of ocr.json, Tesseract fallback on the bot's computer,
  * readings labelled as information, no DSH session events.
  */
@@ -52,7 +52,7 @@ export function imagesIn(messages: ChatMessage[]): ImageBlock[] {
 
 export interface Reading { text: string; by: string }
 
-/** The words that take a picture's place (DS-Bot images.js imageAsText, with Sklubot's "information" label). */
+/** The words that take a picture's place (DS-Bot images.js imageAsText, with Ollobu's "information" label). */
 export function imageAsText(digest: string, reading: Reading | null): TextBlock {
   const label = `sha256:${digest.slice(0, 8)}`;
   return {

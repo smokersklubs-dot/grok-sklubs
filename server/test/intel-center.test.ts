@@ -107,7 +107,7 @@ test("benchmarks, procedures and experiences come from the central server, malfo
   for (const m of v.models) for (const c of IC_CRITERIA) assert.equal(m.scores[c], null, "bench results never become grid scores by themselves");
 });
 
-test("memory not opened to Sklubot: said so, its routes are not called", async () => {
+test("memory not opened to Ollobu: said so, its routes are not called", async () => {
   const paths: string[] = [];
   _setIntelProbe({ caps: async () => caps(), get: async (_c, path) => { paths.push(path); return BENCH; } });
   const v = await intelligenceView(ENV);

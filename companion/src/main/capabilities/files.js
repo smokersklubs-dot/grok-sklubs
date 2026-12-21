@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * Files in folders the user shared with Sklubot (protocol 1.1, spec 07 A15). Pure Node so it can be unit-tested; the
+ * Files in folders the user shared with Ollobu (protocol 1.1, spec 07 A15). Pure Node so it can be unit-tested; the
  * trash is injected (Electron `shell.trashItem`, https://www.electronjs.org/docs/latest/api/shell#shelltrashitempath).
  *
  * Decided here, on the user's computer, whatever the server asks:
@@ -84,7 +84,7 @@ function createFileCaps(deps) {
   function rootOf(ref) {
     const want = String(ref || '').trim().toLowerCase();
     const f = deps.getFolders().find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want);
-    if (!f) throw new FileError(ERR.FORBIDDEN, 'not a folder shared with Sklubot');
+    if (!f) throw new FileError(ERR.FORBIDDEN, 'not a folder shared with Ollobu');
     if (shareProblem(f.path, opts)) throw new FileError(ERR.FORBIDDEN, 'this shared folder is no longer allowed');
     return { ...f, real: fs.realpathSync(f.path) };
   }

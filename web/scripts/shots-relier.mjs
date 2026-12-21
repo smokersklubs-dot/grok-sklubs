@@ -59,7 +59,7 @@ try {
         await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `ancienne-appli-code-${w}.png`) });
       }
       if (name === "navigateur-windows") {
-        await page.getByRole("link", { name: "Ouvrir l’appli Sklubot" }).click();
+        await page.getByRole("link", { name: "Ouvrir l’appli Ollobu" }).click();
         await page.locator("#g-appareils .relay-progress").screenshot({ path: join(OUT, `navigateur-ouverture-${w}.png`) }).catch(() => undefined);
         await page.waitForSelector("#g-appareils .relay-nothing", { timeout: 8000 });
         await page.locator("#g-appareils .relay-pair").screenshot({ path: join(OUT, `navigateur-rien-ouvert-${w}.png`) });

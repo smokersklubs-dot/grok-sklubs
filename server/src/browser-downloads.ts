@@ -2,7 +2,7 @@
  * Portions adapted from Fei2411/DS-Bot (https://github.com/Fei2411/DS-Bot, commit d104d9ca18d69a35460f14e15dff4d553181433a),
  * ds-bot/src/host/browser/session.js (finishDownload, reserveDownloadPath: a download is authorised before it is saved,
  * its file name cleaned, never written over an existing file), Copyright 2026 Fei2411 and the DS Bot contributors,
- * Apache License 2.0. Modified for Sklubot: rewritten in Python for the browser helper of the bot's Linux computer, on the
+ * Apache License 2.0. Modified for Ollobu: rewritten in Python for the browser helper of the bot's Linux computer, on the
  * Chrome DevTools Protocol instead of Playwright: the browser saves every download into a held folder outside the bot's
  * library, and a download only enters the library (files/downloads) once approved (browser_download, tools-browser.ts).
  *

@@ -14,7 +14,7 @@ import { missingPrereqs } from "./skillplus.js";
  * 05348a3094a2356b9a271a2f22cdd6711c9952b8), Copyright (c) 2025 Nous Research, MIT licence: agent/curator.py
  * `apply_automatic_transitions` (active → stale → archived from the last real activity, 14 / 30 days; pinned skills and
  * skills a scheduled job uses are never touched; a never-used skill younger than the stale delay is never retired;
- * archive, never delete) and tools/skill_usage.py (usage counter, states, pin). Modified for Sklubot: ported from Python
+ * archive, never delete) and tools/skill_usage.py (usage counter, states, pin). Modified for Ollobu: ported from Python
  * to TypeScript on SQLite tables instead of a JSON sidecar; "curator-managed" means made by the bot itself (skill_save,
  * skill_propose), never the owner's, the library's or the catalogue's skills; locked skills and skills given in full in
  * the prompt (reads cannot be counted there) are protected too; no model pass (the duplicate merge is a suggestion card

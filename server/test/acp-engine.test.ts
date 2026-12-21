@@ -5,9 +5,9 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 // ACP engines (agent/acpengine.ts): a bot on `acp:<agent>` runs an external ACP agent in its computer;
-// Sklubot is the ACP client (initialize → session/new with our MCP server over HTTP → session/prompt),
+// Ollobu is the ACP client (initialize → session/new with our MCP server over HTTP → session/prompt),
 // permission requests are answered by tool KIND (read allowed once, execute refused — its commands must go
-// through Sklubot's own gated tools), an agent without MCP-over-HTTP stops the turn before any work, and a
+// through Ollobu's own gated tools), an agent without MCP-over-HTTP stops the turn before any work, and a
 // missing binary is reported with its install hint. The fake host plays the agent side in-process.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-acp-"));
 process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
@@ -176,7 +176,7 @@ test("a full ACP turn: session with our MCP server, read allowed once, execute r
   assert.equal(server.headers[0].name, "Authorization");
   assert.match(server.headers[0].value, /^Bearer [0-9a-f]{64}$/);
   assert.equal(permissionOutcomes.get(78)?.outcome?.optionId, "allow-78", "a read is allowed once");
-  assert.equal(permissionOutcomes.get(77)?.outcome?.optionId, "reject-77", "an execute is refused (it goes through Sklubot's shell tool instead)");
+  assert.equal(permissionOutcomes.get(77)?.outcome?.optionId, "reject-77", "an execute is refused (it goes through Ollobu's shell tool instead)");
   assert.deepEqual(await notices(bot.id), [], "no failure notice on a clean turn");
 });
 

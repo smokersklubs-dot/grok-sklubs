@@ -7,7 +7,7 @@ icon: chat
 category: support
 tags: ["SAV", "réclamations", "avis clients", "FAQ"]
 language: fr
-author: Sklubot
+author: Ollobu
 limits: "Ne promet jamais de remboursement ni de geste commercial sans ton accord."
 ---
 

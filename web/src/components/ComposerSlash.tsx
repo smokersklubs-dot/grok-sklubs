@@ -49,7 +49,7 @@ export function useSlashCommands(bot: Bot, draft: string, put: (text: string) =>
   const listFor = (q: string | null) => {
     const matches = q === null ? [] : (list ?? []).filter((c) => c.name.startsWith(q) || c.name.includes(q)).slice(0, 8);
     const skillPrefix = q !== null && "skill".startsWith(q) && q.length > 0;
-    // Sweep reports: the commands built into Sklubot are listed too, after the owner's own (lib/slashbuiltins.ts).
+    // Sweep reports: the commands built into Ollobu are listed too, after the owner's own (lib/slashbuiltins.ts).
     const builtins = q === null || bot.kind !== "agent" || skillPrefix ? [] : matchBuiltins(q).filter((b) => !matches.some((c) => c.name === b.name)).slice(0, 9);
     const items = [...matches.map((c) => ({ id: c.name, pick: () => put(c.text) })), ...builtins.map((b) => ({ id: `__b:${b.name}`, pick: () => pickBuiltin(b) })), { id: "__manage", pick: () => { put(""); useStore.getState().openAppSettings("shortcuts"); } }];
     return { matches, skillPrefix, builtins, items };

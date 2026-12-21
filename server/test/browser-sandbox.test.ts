@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { mustRun } from "./require-env.js";
 
 // L48 — Chromium's own sandbox in the bots' computers: the browser runs as the user "browser", the computer is created
-// with Sklubot's seccomp profile (Docker's default plus user namespaces), and --no-sandbox never comes back on the
+// with Ollobu's seccomp profile (Docker's default plus user namespaces), and --no-sandbox never comes back on the
 // normal path. The first tests read the files and the docker arguments; the last one starts a real computer when Docker
 // and an image with the sandbox are here (SKLUBOT_TEST_DESKTOP_IMAGE can name one, e.g. a thin test layer).
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-sandbox-"));
@@ -52,7 +52,7 @@ test("the image makes the browser user, labels itself, and keeps the profile pat
 test("the seccomp profile is Docker's default plus three narrow rules (user, PID and network namespaces; chroot)", () => {
   const prof = JSON.parse(read("docker/desktop/seccomp-chromium.json"));
   assert.equal(prof.defaultAction, "SCMP_ACT_ERRNO");
-  const ours = prof.syscalls.filter((s: { comment?: string }) => s.comment?.startsWith("Sklubot (L48)"));
+  const ours = prof.syscalls.filter((s: { comment?: string }) => s.comment?.startsWith("Ollobu (L48)"));
   assert.deepEqual(ours.map((s: { names: string[] }) => s.names.join()), ["clone", "unshare", "chroot"]);
   for (const s of ours) assert.equal(s.action, "SCMP_ACT_ALLOW");
   const [clone, unshare] = ours;
@@ -88,14 +88,14 @@ test("docker run: the profile is passed only for an image with the sandbox; no c
   sb.resetBrowserSandbox();
 });
 
-test("Sklubot's Docker proxy lets exactly this profile through, nothing else", () => {
+test("Ollobu's Docker proxy lets exactly this profile through, nothing else", () => {
   const policy = policyFromEnv({ DESKTOP_IMAGE: "sklubot-desktop", PROXY_NETWORKS: "sklubot_bots", PROXY_DATA_VOLUME: "sklubot_data" });
   assert.equal(policy.seccompProfiles.length, 1);
   const compact = JSON.stringify(JSON.parse(read("docker/desktop/seccomp-chromium.json")));
   const body = (sec: string[]) => ({ Image: "sklubot-desktop", Labels: { sklubot: "desktop" }, HostConfig: { NetworkMode: "sklubot_bots", CapDrop: ["ALL"], SecurityOpt: sec } });
   assert.equal(checkCreate(body(["no-new-privileges", `seccomp=${compact}`]), new URLSearchParams(), policy), null);
   const wider = JSON.parse(compact); wider.syscalls.push({ names: ["mount"], action: "SCMP_ACT_ALLOW" });
-  assert.match(String(checkCreate(body(["no-new-privileges", `seccomp=${JSON.stringify(wider)}`]), new URLSearchParams(), policy)), /not Sklubot's browser profile/);
+  assert.match(String(checkCreate(body(["no-new-privileges", `seccomp=${JSON.stringify(wider)}`]), new URLSearchParams(), policy)), /not Ollobu's browser profile/);
   assert.match(String(checkCreate(body(["no-new-privileges", "seccomp=unconfined"]), new URLSearchParams(), policy)), /seccomp=unconfined/);
   assert.match(String(checkCreate(body([`seccomp=${compact}`]), new URLSearchParams(), policy)), /no-new-privileges/);
   assert.deepEqual(policyFromEnv({ PROXY_SECCOMP_PROFILES: "/nowhere.json" }).seccompProfiles, []);

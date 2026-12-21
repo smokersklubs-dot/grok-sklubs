@@ -22,11 +22,11 @@ import { audit, bots, clip, newId, now, rows, users, type BotRecord, type UserRe
  *  - the hand-off is posted, visibly, in the thread by the first bot (« Léa passe la main à @Marc : … »), after the same
  *    audience check as any group post (audiencecheck.ts guardGroupPost);
  *  - the other bot never learns of it by reading Slack or Discord (bot messages stay ignored there: slack.ts, discord.ts):
- *    Sklubot itself records the hand-off (table channel_handoffs) and gives the other bot the request in its own group
+ *    Ollobu itself records the hand-off (table channel_handoffs) and gives the other bot the request in its own group
  *    thread, with who asked what and the note; its reply goes back to the same Slack thread (or as an answer to the same
  *    Discord message);
  *  - loop safety, all decided from what the server recorded, never from text anyone could write: a chain only continues
- *    from a hand-off row Sklubot appended itself (row_gen / row_seq); at most 3 hand-offs per chain; never back to a bot
+ *    from a hand-off row Ollobu appended itself (row_gen / row_seq); at most 3 hand-offs per chain; never back to a bot
  *    already in the chain (a new chain only starts from a person's message); at most 6 hand-offs per 10 minutes in one
  *    channel;
  *  - the request stays the person's: the other bot gets it as that person's message (a member's: a careful turn, every
@@ -34,7 +34,7 @@ import { audit, bots, clip, newId, now, rows, users, type BotRecord, type UserRe
  *    (its group's "who" setting).
  * A bot may also mention a named group of people in the thread (tool channel_mention), to ask for a decision: only the
  * groups its owner named in the settings for that channel (a Slack user group or a list of users, a Discord role or a
- * list of users). Sklubot does not ask Slack for usergroups:read, so it never lists user groups: the owner pastes the id.
+ * list of users). Ollobu does not ask Slack for usergroups:read, so it never lists user groups: the owner pastes the id.
  * Formats (official docs only):
  *  - Slack: « <!subteam^ID> » for a user group, « <@U…> » for a user
  *    (https://docs.slack.dev/messaging/formatting-message-text#mentioning-groups, #mentioning-users); listing groups
@@ -95,7 +95,7 @@ const mentionsOf = (groupId: string): ChannelMention[] =>
 
 // What the bot is told about the channel on each message there (channelgroups.ts, appended to the speaker's role).
 
-/** The latest message from someone in a bot's group thread, and the hand-off Sklubot recorded for it, if it was one. */
+/** The latest message from someone in a bot's group thread, and the hand-off Ollobu recorded for it, if it was one. */
 function lastAsk(bot: BotRecord, g: GroupRecord): { seq: number; text: string; originId: string; originName: string; handoff: HandoffRow | null } | null {
   const fresh = bots.byId(bot.id) ?? bot;
   if (!g.threadSeq || g.threadGen !== fresh.generation) return null;

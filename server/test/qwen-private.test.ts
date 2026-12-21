@@ -251,7 +251,7 @@ test("the private CPU reads only an explicit owner's command, never replay, mail
     assert.equal(directCpuCommand({ kind: "user", text }), undefined);
 });
 
-test("in a real turn Sklubot queues one explicit CPU research job through the built-in tool", async () => {
+test("in a real turn Ollobu queues one explicit CPU research job through the built-in tool", async () => {
   const g = await fakeGateway();
   const { rows, bots } = await import("../src/store.js");
   const { submitUserMessage, inQueue } = await import("../src/agent/loop.js");

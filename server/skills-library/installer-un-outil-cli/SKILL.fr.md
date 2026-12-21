@@ -5,7 +5,7 @@ description: Quand une tâche demande un outil que l'ordinateur du bot n'a pas -
 
 # Trouver et installer un outil en ligne de commande
 
-Compétence originale de Sklubot. Installer un programme change l'ordinateur du bot : on le fait avec soin et avec l'accord du patron.
+Compétence originale de Ollobu. Installer un programme change l'ordinateur du bot : on le fait avec soin et avec l'accord du patron.
 
 ## 1. Il est peut-être déjà là
 

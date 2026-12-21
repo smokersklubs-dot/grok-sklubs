@@ -3,7 +3,7 @@ name: SEO monitoring
 description: Keep a reference snapshot of the SEO elements of a site's key pages (title, description, canonical, robots, headings, structured data, social tags, status, a content fingerprint) and compare it after every change or every week in a routine, flagging regressions by severity - critical, warning, information - with the fix.
 ---
 
-> Adapted from claude-seo "seo-drift" and its comparison rules (© 2026 agricidaniel, MIT). Modified for Sklubot (2026-11-22): the plugin's database and scripts replaced by a JSON snapshot in the bot's file library and curl on the bot's computer; the 17 rules condensed; runs in a Sklubot routine the owner accepts; translated into French.
+> Adapted from claude-seo "seo-drift" and its comparison rules (© 2026 agricidaniel, MIT). Modified for Ollobu (2026-11-22): the plugin's database and scripts replaced by a JSON snapshot in the bot's file library and curl on the bot's computer; the 17 rules condensed; runs in a Ollobu routine the owner accepts; translated into French.
 
 # SEO monitoring
 

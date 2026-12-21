@@ -42,7 +42,7 @@ const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosnif
 function page(l: Locale, body: string): string {
   const t = DELETION_TEXT[l];
   const others = LOCALES.filter((x) => x !== l).map((x) => `<a href="/account-deletion?l=${x}" lang="${x}" hreflang="${x}">${esc(LOCALE_LABELS[x])}</a>`).join(" · ");
-  return `<!doctype html><html lang="${l}"${l === "ar" ? ' dir="rtl"' : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t.title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${t.privacyPath}">${esc(t.privacy)}</a></p><p class="muted">${esc(t.languages)} — ${others}</p></main></body></html>`;
+  return `<!doctype html><html lang="${l}"${l === "ar" ? ' dir="rtl"' : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(t.title)} — Ollobu</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${t.privacyPath}">${esc(t.privacy)}</a></p><p class="muted">${esc(t.languages)} — ${others}</p></main></body></html>`;
 }
 
 function steps(l: Locale, path: string, note = ""): string {

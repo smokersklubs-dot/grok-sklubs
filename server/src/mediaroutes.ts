@@ -26,12 +26,12 @@ const FR: Record<string, string> = {
   "Choose your computer (Relais) or type the address of your Wan2GP server.": "Choisis ton ordinateur (Relais) ou tape l'adresse de ton serveur Wan2GP.",
   "That computer is not linked to your account.": "Cet ordinateur n'est pas relié à ton compte.",
   "On your computer, Wan2GP is reached at 127.0.0.1 only: give just the port, for example http://127.0.0.1:7866.": "Sur ton ordinateur, Wan2GP est joint sur 127.0.0.1 seulement : donne juste le port, par exemple http://127.0.0.1:7866.",
-  "On this hosted service, Wan2GP runs on your own computer through the Sklubot Relais: choose your computer instead of an address.": "Sur ce service hébergé, Wan2GP tourne sur ton propre ordinateur via le Relais Sklubot : choisis ton ordinateur au lieu d'une adresse.",
+  "On this hosted service, Wan2GP runs on your own computer through the Ollobu Relais: choose your computer instead of an address.": "Sur ce service hébergé, Wan2GP tourne sur ton propre ordinateur via le Relais Ollobu : choisis ton ordinateur au lieu d'une adresse.",
   "This address cannot be found.": "Cette adresse est introuvable.",
   "This address is refused (link-local or cloud metadata).": "Cette adresse est refusée (lien local ou métadonnées du cloud).",
-  "Only the owner of this server can use a Wan2GP address on a private network. Use a public address, or your own computer through the Sklubot Relais.": "Seul le propriétaire de ce serveur peut utiliser une adresse Wan2GP sur un réseau privé. Utilise une adresse publique, ou ton propre ordinateur via le Relais Sklubot.",
+  "Only the owner of this server can use a Wan2GP address on a private network. Use a public address, or your own computer through the Ollobu Relais.": "Seul le propriétaire de ce serveur peut utiliser une adresse Wan2GP sur un réseau privé. Utilise une adresse publique, ou ton propre ordinateur via le Relais Ollobu.",
   "Wan2GP is not set up.": "Wan2GP n'est pas configuré.",
-  "Your computer is not connected (open the Sklubot Relais).": "Ton ordinateur n'est pas connecté (ouvre le Relais Sklubot).",
+  "Your computer is not connected (open the Ollobu Relais).": "Ton ordinateur n'est pas connecté (ouvre le Relais Ollobu).",
   "Wan2GP answers: {server} {version}.": "Wan2GP répond : {server} {version}.",
   "Wan2GP does not answer: {why}": "Wan2GP ne répond pas : {why}",
 };
@@ -88,10 +88,10 @@ export function registerMediaRoutes(api: Hono<any>) {
     const u = user(c);
     const t = wan2gpTarget(u.id);
     if (!t) return c.json({ ok: false, message: say(c, "Wan2GP is not set up.") });
-    if (t.mode === "relay" && !liveDevice(u.id, t.deviceId)) return c.json({ ok: false, message: say(c, "Your computer is not connected (open the Sklubot Relais).") });
+    if (t.mode === "relay" && !liveDevice(u.id, t.deviceId)) return c.json({ ok: false, message: say(c, "Your computer is not connected (open the Ollobu Relais).") });
     const bot = bots.primary(u.id);
     try {
-      const info = await wan2gpClient(u.id, t, { id: bot?.id ?? "sklubot", name: bot?.name ?? "Sklubot" }).probe();
+      const info = await wan2gpClient(u.id, t, { id: bot?.id ?? "sklubot", name: bot?.name ?? "Ollobu" }).probe();
       return c.json({ ok: true, message: say(c, "Wan2GP answers: {server} {version}.", { server: info.server, version: info.version }) });
     } catch (e) { return c.json({ ok: false, message: say(c, "Wan2GP does not answer: {why}", { why: String((e as Error).message).slice(0, 200) }) }); }
   });

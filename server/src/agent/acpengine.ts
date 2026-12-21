@@ -1,7 +1,7 @@
 /**
  * ACP engines (2026-12-13): a bot whose model is `acp:<agent>` runs an external coding agent that speaks
  * the Agent Client Protocol (https://agentclientprotocol.com) over its stdin/stdout, inside the bot's own
- * Linux computer, and reaches Sklubot's tools through the same MCP endpoint as Claude Code and Codex.
+ * Linux computer, and reaches Ollobu's tools through the same MCP endpoint as Claude Code and Codex.
  *
  * The wire is JSON-RPC 2.0, newline-delimited: initialize → session/new (cwd + the sklubot MCP server over
  * HTTP, when the agent advertises mcpCapabilities.http) → session/prompt, with session/update notifications
@@ -9,11 +9,11 @@
  *
  * Safety shape (the point of the exercise):
  *  - The client advertises NO fs and NO terminal capability: the agent cannot read/write files or run
- *    commands through us; its own internal tools are what they are, but the gated paths stay Sklubot's
+ *    commands through us; its own internal tools are what they are, but the gated paths stay Ollobu's
  *    (shell_run, file_save, web_fetch… are MCP tools, with the usual approvals in agent/mcp.ts).
  *  - session/request_permission is answered by kind, never by the agent's wording: read/think/edit/move/
  *    search may be allowed once; execute/delete/fetch/switch_mode/other are refused once, so commands and
- *    network actions keep going through Sklubot's own approval-gated tools. allow_always is never chosen
+ *    network actions keep going through Ollobu's own approval-gated tools. allow_always is never chosen
  *    for the agent's own tools (the agent owns remembered decisions; we never grant them).
  *  - If the agent cannot speak MCP over HTTP, the turn stops BEFORE any work (the same rule as Claude
  *    Code's « tools did not join », L24): a bot never works without memory, vault and approvals unnoticed.
@@ -34,7 +34,7 @@ import { rebuiltContext } from "./session-rebuild.js";
 import { watchOutput, watchProgress } from "./watch.js";
 
 export interface AcpAgent { label: string; provider: string; command: string[]; install: string }
-/** The ACP agents Sklubot knows how to launch (commands checked against each tool's ACP documentation). */
+/** The ACP agents Ollobu knows how to launch (commands checked against each tool's ACP documentation). */
 export const ACP_AGENTS: Record<string, AcpAgent> = {
   opencode: { label: "OpenCode", provider: "OpenCode (ACP)", command: ["opencode", "acp"], install: "npm i -g opencode-ai" },
   gemini: { label: "Gemini", provider: "Gemini (ACP)", command: ["gemini", "--acp"], install: "npm i -g @google/gemini-cli" },
@@ -75,7 +75,7 @@ export interface AcpSessions {
   drop(): void;
 }
 
-/** Tool kinds the agent may do once with its own tools; everything else goes through Sklubot's MCP tools. */
+/** Tool kinds the agent may do once with its own tools; everything else goes through Ollobu's MCP tools. */
 const ALLOW_ONCE_KINDS = new Set(["read", "think", "edit", "move", "search"]);
 export function acpPermissionChoice(toolCall: { kind?: string }, options: { optionId: string; kind: string }[]): string | null {
   const wanted = ALLOW_ONCE_KINDS.has(toolCall.kind ?? "") ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"];
@@ -101,7 +101,7 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
   const { bot } = turn;
   const agent = acpAgentOf(bot.model);
   const fail = (text: string) => { t.notice(text); t.fatal = true; };
-  if (!agent) { fail(tr(turn.user.locale, "This bot's ACP agent is not one Sklubot knows. Pick another ACP agent or model.")); return; }
+  if (!agent) { fail(tr(turn.user.locale, "This bot's ACP agent is not one Ollobu knows. Pick another ACP agent or model.")); return; }
   if (!launch) { fail(tr(turn.user.locale, "This computer cannot run an ACP agent yet.")); return; }
 
   let seq = 0;
@@ -188,7 +188,7 @@ export async function acpTurn(turn: Turn, t: AcpTranscript, prompt: string, syst
     if (turn.signal.aborted || t.switched) return;
     if (init?.protocolVersion !== 1) throw new Error(`protocol version ${String(init?.protocolVersion ?? "?")}`);
     if (init?.agentCapabilities?.mcpCapabilities?.http !== true) {
-      fail(tr(turn.user.locale, "My Sklubot tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.", { agent: agent.label }));
+      fail(tr(turn.user.locale, "My Ollobu tools (memory, vault, approvals) cannot join {agent} (it does not speak MCP over HTTP), so I stopped before doing anything without them. Pick another agent or model for this bot.", { agent: agent.label }));
       return;
     }
     const mcpServers = [{

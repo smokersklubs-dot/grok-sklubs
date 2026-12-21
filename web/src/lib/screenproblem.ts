@@ -3,10 +3,10 @@
  *   - "password": the screen's password was refused (the remote-screen client's `securityfailure`, or a
  *     `credentialsrequired` the app cannot answer — noVNC docs/API.md, events « securityfailure » and
  *     « credentialsrequired »);
- *   - "expired": your session in Sklubot ended (the screen route answers 401) — sign in again, nothing is lost;
+ *   - "expired": your session in Ollobu ended (the screen route answers 401) — sign in again, nothing is lost;
  *   - "asleep": the bot's computer sleeps (no screen, a Linux computer) — « Réveiller » wakes it;
  *   - "unreachable": the computer does not answer (any other failure) — it is tried again on its own, and « Réessayer »;
- *   - "offline": the app lost its connection to the Sklubot server itself (the events stream is down, store `online`
+ *   - "offline": the app lost its connection to the Ollobu server itself (the events stream is down, store `online`
  *     false): the computer is not the problem, so it is not called « injoignable » (audit R4).
  * Our own code.
  */

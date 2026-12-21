@@ -20,7 +20,7 @@ import type { CreationQuestion } from "../creationtypes.js";
  *    latest release tag on GitHub (REST "Get the latest release": GET /repos/{owner}/{repo}/releases/latest, field
  *    `tag_name` — https://docs.github.com/en/rest/releases/releases#get-the-latest-release), through guardedFetch, at most
  *    once a day. When newer, the owner is told once per version in the chat where Craft Anything is used. Nothing is ever
- *    installed by itself: the pin and its SHA-256 change only with a new Sklubot version.
+ *    installed by itself: the pin and its SHA-256 change only with a new Ollobu version.
  * Additive tables created at load (house pattern); they follow the creation (ON DELETE CASCADE).
  */
 q.run("CREATE TABLE IF NOT EXISTS creation_budgets (creation_id TEXT PRIMARY KEY REFERENCES creations(id) ON DELETE CASCADE, budget_usd REAL NOT NULL, updated_at INTEGER NOT NULL)");
@@ -96,7 +96,7 @@ export function ownerTicks(creationId: string): string[] {
 
 // ── Craft Anything: a newer release? ────────────────────────────────────────────────────────────────────────────
 export const CRAFT_REPO = "storytold/craft-anything";
-/** The version Sklubot installs and checks (install-craft.sh), read from the script itself. */
+/** The version Ollobu installs and checks (install-craft.sh), read from the script itself. */
 export function pinnedCraftVersion(): string {
   try { return /^version=([\w.-]+)$/m.exec(readFileSync(new URL("../../../docker/desktop/install-craft.sh", import.meta.url), "utf8"))?.[1] ?? ""; } catch { return ""; }
 }
@@ -135,6 +135,6 @@ export async function noteCraftUpdate(bot: BotRecord, thread?: number, fetcher?:
   const u = await craftUpdate(fetcher);
   if (!u?.newer) return u;
   if (q.run("INSERT OR IGNORE INTO craft_version_notices (user_id, version, at) VALUES (?, ?, ?)", bot.userId, u.latest, now()).changes)
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), "A newer Craft Anything version is out ({latest}). Sklubot keeps the checked version {current} until a Sklubot update verifies the new one: nothing is installed by itself.", { latest: u.latest, current: u.current }) }, thread || undefined);
+    rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), "A newer Craft Anything version is out ({latest}). Ollobu keeps the checked version {current} until a Ollobu update verifies the new one: nothing is installed by itself.", { latest: u.latest, current: u.current }) }, thread || undefined);
   return u;
 }

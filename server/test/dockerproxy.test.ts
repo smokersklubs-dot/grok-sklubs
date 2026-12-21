@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { checkCreate, checkExecCreate, checkNetworkCreate, checkVolumeCreate, createDockerProxy, narrowList, policyFromEnv, route } from "../src/dockerproxy.js";
 
-// H3: Sklubot's own Docker proxy. The create bodies below are the ones the docker CLI 29.9 really sends for the
+// H3: Ollobu's own Docker proxy. The create bodies below are the ones the docker CLI 29.9 really sends for the
 // commands of linux.ts (recorded against a real daemon through a logging proxy), so the filter is tested on real input.
 
 const policy = policyFromEnv({ DESKTOP_IMAGE: "sklubot-desktop", PROXY_NETWORKS: "sklubot_bots", PROXY_DATA_VOLUME: "sklubot_data" });
@@ -15,7 +15,7 @@ const desktopBody = () => JSON.parse(`{"Hostname":"computer","Domainname":"","Us
 const diskCheckBody = () => JSON.parse(`{"Hostname":"","Domainname":"","User":"","AttachStdin":false,"AttachStdout":true,"AttachStderr":true,"Tty":false,"OpenStdin":false,"StdinOnce":false,"Env":null,"Cmd":["-c","echo ok","sh"],"Image":"sklubot-desktop","Volumes":{},"WorkingDir":"","Entrypoint":["sh"],"Labels":{"sklubot":"disk-check"},"HostConfig":{"Binds":["sklubot-home-bot_1:/root"],"ContainerIDFile":"","LogConfig":{"Type":"","Config":{}},"NetworkMode":"none","PortBindings":{},"RestartPolicy":{"Name":"no","MaximumRetryCount":0},"AutoRemove":true,"VolumeDriver":"","VolumesFrom":null,"ConsoleSize":[0,0],"CapAdd":null,"CapDrop":["ALL"],"CgroupnsMode":"","Dns":null,"DnsOptions":[],"DnsSearch":[],"ExtraHosts":null,"GroupAdd":null,"IpcMode":"","Cgroup":"","Links":null,"OomScoreAdj":0,"PidMode":"","Privileged":false,"PublishAllPorts":false,"ReadonlyRootfs":false,"SecurityOpt":["no-new-privileges"],"UTSMode":"","UsernsMode":"","ShmSize":0,"Isolation":"","CpuShares":0,"Memory":268435456,"NanoCpus":0,"CgroupParent":"","BlkioWeight":0,"BlkioWeightDevice":[],"BlkioDeviceReadBps":[],"BlkioDeviceWriteBps":[],"BlkioDeviceReadIOps":[],"BlkioDeviceWriteIOps":[],"CpuPeriod":0,"CpuQuota":0,"CpuRealtimePeriod":0,"CpuRealtimeRuntime":0,"CpusetCpus":"","CpusetMems":"","Devices":[],"DeviceCgroupRules":null,"DeviceRequests":null,"MemoryReservation":0,"MemorySwap":0,"MemorySwappiness":-1,"OomKillDisable":false,"PidsLimit":256,"Ulimits":null,"CpuCount":0,"CpuPercent":0,"IOMaximumIOps":0,"IOMaximumBandwidth":0,"MaskedPaths":null,"ReadonlyPaths":null},"NetworkingConfig":{"EndpointsConfig":{}}}`);
 const q = (s = "name=sklubot-bot_1") => new URLSearchParams(s);
 
-test("H3: the containers Sklubot really creates (a computer, a throwaway disk check) pass the filter", () => {
+test("H3: the containers Ollobu really creates (a computer, a throwaway disk check) pass the filter", () => {
   assert.equal(checkCreate(desktopBody(), q(), policy), null);
   assert.equal(checkCreate(diskCheckBody(), q(""), policy), null);
   // With a size limit (M2) and gVisor allowed by the operator.
@@ -39,7 +39,7 @@ test("H3: every way out of the computer's box is refused at creation", () => {
     ["volume with bind driver", (b) => { b.HostConfig.Mounts.push({ Type: "volume", Source: "sklubot-home-x", Target: "/x", VolumeOptions: { DriverConfig: { Name: "local", Options: { type: "none", o: "bind", device: "/" } } } }); }, /driver options/],
     ["another volume", (b) => { b.HostConfig.Mounts.push({ Type: "volume", Source: "coolify-db", Target: "/x" }); }, /volume coolify-db/],
     ["host network", (b) => { b.HostConfig.NetworkMode = "host"; }, /network host/],
-    ["Sklubot's own network", (b) => { b.HostConfig.NetworkMode = "sklubot_net"; }, /network sklubot_net/],
+    ["Ollobu's own network", (b) => { b.HostConfig.NetworkMode = "sklubot_net"; }, /network sklubot_net/],
     ["second network", (b) => { b.NetworkingConfig.EndpointsConfig = { sklubot_docker: {} }; }, /network sklubot_docker/],
     ["host pid", (b) => { b.HostConfig.PidMode = "host"; }, /PidMode/],
     ["host ipc", (b) => { b.HostConfig.IpcMode = "host"; }, /IpcMode/],
@@ -76,7 +76,7 @@ test("H3: every way out of the computer's box is refused at creation", () => {
     assert.ok(r, `${name} should be refused`);
     assert.match(r!, why, name);
   }
-  assert.match(checkCreate(desktopBody(), q("name=coolify-proxy"), policy)!, /not one of Sklubot's/);
+  assert.match(checkCreate(desktopBody(), q("name=coolify-proxy"), policy)!, /not one of Ollobu's/);
   assert.match(checkCreate(desktopBody(), q("name=sklubot-x&platform=linux&foo=1"), policy)!, /query parameter foo/);
   assert.match(checkCreate("[]", q(), policy)!, /not a JSON object/);
   // The image may be named in full; other tags are other images.
@@ -84,7 +84,7 @@ test("H3: every way out of the computer's box is refused at creation", () => {
   { const b = desktopBody(); b.Image = "sklubot-desktop:evil"; assert.ok(checkCreate(b, q(), policy)); }
 });
 
-test("H3: routes — only Sklubot's surface of the Docker API, the rest denied; paths cannot be smuggled", () => {
+test("H3: routes — only Ollobu's surface of the Docker API, the rest denied; paths cannot be smuggled", () => {
   const kind = (m: string, u: string) => route(m, u, policy).kind;
   assert.equal(kind("HEAD", "/_ping"), "pass");
   assert.equal(kind("GET", "/v1.56/version"), "pass");
@@ -114,7 +114,7 @@ test("H3: routes — only Sklubot's surface of the Docker API, the rest denied; 
   assert.equal(r.kind === "deny" && r.status, 404);
 });
 
-test("H3: lists are narrowed to Sklubot's containers; execs, networks and volumes are checked", () => {
+test("H3: lists are narrowed to Ollobu's containers; execs, networks and volumes are checked", () => {
   const n = (s: string) => JSON.parse(narrowList(new URLSearchParams(s), policy).get("filters")!);
   assert.deepEqual(n("all=1"), { label: { sklubot: true } });
   assert.deepEqual(n(`filters=${encodeURIComponent(JSON.stringify({ label: { "sklubot=desktop": true } }))}`), { label: { "sklubot=desktop": true } });
@@ -125,7 +125,7 @@ test("H3: lists are narrowed to Sklubot's containers; execs, networks and volume
   assert.equal(checkNetworkCreate(netBody, policy), null);
   assert.match(checkNetworkCreate({ ...netBody, Options: { "com.docker.network.bridge.name": "x" } }, policy)!, /enable_icc=false/);
   assert.match(checkNetworkCreate({ ...netBody, Options: { ...netBody.Options, "com.docker.network.bridge.enable_icc": "true" } }, policy)!, /must not reach each other/);
-  assert.match(checkNetworkCreate({ ...netBody, Name: "evil" }, policy)!, /not one of Sklubot's/);
+  assert.match(checkNetworkCreate({ ...netBody, Name: "evil" }, policy)!, /not one of Ollobu's/);
   assert.match(checkNetworkCreate({ ...netBody, Driver: "macvlan" }, policy)!, /bridge/);
   assert.match(checkNetworkCreate({ ...netBody, Options: { ...netBody.Options, "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0" } }, policy)!, /option/);
   assert.equal(checkVolumeCreate({ Name: "sklubot-home-x" }, policy), null);
@@ -185,7 +185,7 @@ test("H3: the proxy forwards what is allowed and answers 403/404 for the rest, b
   assert.equal(refused.status, 403);
   assert.match(refused.text, /Privileged/);
   assert.equal(seen.filter((s) => s.includes("containers/create")).length, 1, "the refused body never reached Docker");
-  // Container operations: only on containers with Sklubot's label; an unknown one is 404 like Docker's own answer.
+  // Container operations: only on containers with Ollobu's label; an unknown one is 404 like Docker's own answer.
   assert.equal((await send("POST", "/v1.56/containers/sklubot-bot_1/stop?t=3")).status, 200);
   assert.equal((await send("POST", "/v1.56/containers/coolify/stop")).status, 404);
   assert.equal((await send("DELETE", "/v1.56/containers/coolify?force=1")).status, 404);

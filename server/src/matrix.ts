@@ -1,13 +1,13 @@
 /**
  * Matrix as a channel to talk to a bot, through a Matrix account of the owner's own (any homeserver: its address and the
  * account's access token, typed in the bot's settings), over a long-poll sync (no public address needed). Modelled on
- * discord.ts: the owner links their Matrix user by sending the code from the Sklubot screen to the bot in a direct room;
+ * discord.ts: the owner links their Matrix user by sending the code from the Ollobu screen to the bot in a direct room;
  * Matrix has no buttons, so approval questions ask the owner to answer « oui » / « non » (owner only, never a payment, a
  * vault value or the owner's computer: telegram.ts privateApproval, channelrelay.ts answerApproval); files the owner
  * sends reach the bot's library and files the bot attaches go back; long replies are split; "typing…" while the bot
  * works. Anyone else who writes to the bot in a direct room gets an access code (channelaccess.ts) and, once approved,
  * talks to it as a member (channelrelay.ts). A room with more than two people is a group (channelgroups.ts): the bot
- * answers there only once the owner turned it on in Sklubot, when mentioned or replied to (or every message, if set).
+ * answers there only once the owner turned it on in Ollobu, when mentioned or replied to (or every message, if set).
  *
  * No end-to-end encryption (no olm/megolm library): the bot reads unencrypted rooms only. An encrypted message gets one
  * plain answer per room saying how to make an unencrypted room (docs/CANAUX.md).
@@ -15,7 +15,7 @@
  * Invitations: the bot joins a room when the invite is a direct chat (is_direct on the invite's m.room.member event), when
  * the linked owner invited it, before any owner is linked (so the owner can link from a room they made without
  * encryption), or when the room is a group the owner turned on. Any other invitation shows as a group waiting for the
- * owner in Sklubot; turning it on makes the bot join.
+ * owner in Ollobu; turning it on makes the bot join.
  *
  * Official Matrix Client-Server API only (https://spec.matrix.org/latest/client-server-api/):
  *  - Authorization: Bearer <access token> (#using-access-tokens); errors are { errcode, error }, 401 M_UNKNOWN_TOKEN;
@@ -227,7 +227,7 @@ async function handleInvite(botId: string, room: string, events: StrippedEvent[]
     return;
   }
   if (group) return;
-  // Someone else asks the bot into a room: it waits for the owner in Sklubot (channelgroups.ts); turning it on joins.
+  // Someone else asks the bot into a room: it waits for the owner in Ollobu (channelgroups.ts); turning it on joins.
   const name = String(events.find((e) => e.type === "m.room.name")?.content?.name ?? "");
   await groupSaid(bot, "matrix", { chatId: room, chatName: name, sender: { id: inviter, name: inviter }, isOwner: false, text: "", addressed: true, hasFile: false }, async () => {});
 }
@@ -239,7 +239,7 @@ const COMMANDS: Record<string, "tasks" | "status" | "stop" | "usage" | "memory" 
   taches: "tasks", "tâches": "tasks", tasks: "tasks", etat: "status", "état": "status", status: "status", stop: "stop", usage: "usage",
   memoire: "memory", "mémoire": "memory", memory: "memory", aide: "help", help: "help",
 };
-/** The words that answer an approval question (Matrix has no buttons): yes / no in the languages Sklubot speaks. */
+/** The words that answer an approval question (Matrix has no buttons): yes / no in the languages Ollobu speaks. */
 const YES = new Set(["oui", "o", "yes", "y", "si", "sí", "ja", "sim", "是", "好"]);
 const NO = new Set(["non", "n", "no", "nein", "não", "nao", "否", "不"]);
 const answerWord = (text: string): boolean | null => {
@@ -324,7 +324,7 @@ export async function handleEvent(botId: string, room: string, ev: RoomEvent) {
       patch(botId, (i) => ({ ...i, ownerId: ev.sender!, ownerDm: room, linkCode: null }));
       audit(bot.userId, "channel", `${bot.name}: Matrix linked`, bot.id);
       await post(s, room, chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (ev.sender !== s.info.ownerId) {

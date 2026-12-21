@@ -30,7 +30,7 @@ export type ModalState =
 export type BotSettingsTab = "general" | "skills" | "memories" | "identity" | "evolution" | "routines" | "localTools" | "reach" | "telegram" | "channels" | "email" | "sharing" | "api" | "security";
 export type AppSection = "shortcuts" | "general" | "today" | "surveillance" | "profile" | "models" | "notifications" | "computer" | "devices" | "permissions" | "rules" | "memory" | "skills" | "connectors" | "vault" | "masking" | "keys" | "pages" | "usage" | "checkins" | "activity" | "team" | "workspaces" | "voice" | "telephony" | "email" | "account" | "subscription" | "admin" | "doctor";
 /** Hosted mode (server/src/hosted.ts): only present when the server runs with HOSTED_MODE=1. */
-export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Sklubot credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
+export interface HostedInfo { operator: boolean; /** Euros per dollar: amounts are shown in euros (lib/format.ts money). */ usdToEur?: number; /** The owner sells Ollobu credits (off by default: "Mes comptes IA"). */ creditsForSale?: boolean; links: { pricing: string; terms: string; legal: string; privacy: string } }
 
 /** A short message at the bottom of the window, optionally with one action (usually "Undo"). */
 export interface Toast { id: number; text: string; action?: { label: string; run: () => void | Promise<void> } }
@@ -158,7 +158,7 @@ interface Store {
   /** "Aujourd'hui": the last report loaded (the sidebar's badge counts its needs when it is today's). */
   today: TodayReport | null;
   computer: ComputerState | null;
-  /** The user's own computers linked with Sklubot Relais (null until loaded), and where to download the app. */
+  /** The user's own computers linked with Ollobu Relais (null until loaded), and where to download the app. */
   relay: RelayDevice[] | null;
   relayDownloads: RelayDownloads | null;
   /** The user's computer shown full size (live view), by device id. */

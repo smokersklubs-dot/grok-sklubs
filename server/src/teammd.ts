@@ -14,7 +14,7 @@ import {
 import { yamlIsMap, YamlError, yamlRead, yamlWrite, type YamlMap, type YamlValue } from "./teammdyaml.js";
 
 /**
- * « Équipe Sklubot (.md) » (docs/FORMAT-EQUIPE.md), format `sklubot-team/1`: reading and writing the file.
+ * « Équipe Ollobu (.md) » (docs/FORMAT-EQUIPE.md), format `sklubot-team/1`: reading and writing the file.
  *
  * The YAML header is the machine part, a strict allowlist: the team (id, name, description, version, language, author,
  * chief), its bots (name, role, look, personality, instructions, a suggested brain, skills of the Bibliothèque by id or
@@ -34,8 +34,8 @@ const FR: Record<string, string> = {
   "This address gives a web page, not a team file. Use the file's raw address.": "Cette adresse donne une page web, pas un fichier d'équipe. Utilise l'adresse brute du fichier.",
   "This file has no header: a team file starts with a line “---”, then “format: sklubot-team/1”.": "Ce fichier n'a pas d'en-tête : un fichier d'équipe commence par une ligne « --- », puis « format: sklubot-team/1 ».",
   "The header is not closed: add a line “---” after it.": "L'en-tête n'est pas fermé : ajoute une ligne « --- » après lui.",
-  "This is an older Sklubot team file: open it with « Partir d'un modèle » → Fichier.": "C'est un ancien fichier d'équipe Sklubot : ouvre-le avec « Partir d'un modèle » → Fichier.",
-  "This is not a Sklubot team file (its format is “{format}”; expected “sklubot-team/1”).": "Ce n'est pas un fichier d'équipe Sklubot (son format est « {format} » ; attendu : « sklubot-team/1 »).",
+  "This is an older Ollobu team file: open it with « Partir d'un modèle » → Fichier.": "C'est un ancien fichier d'équipe Ollobu : ouvre-le avec « Partir d'un modèle » → Fichier.",
+  "This is not a Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).": "Ce n'est pas un fichier d'équipe Ollobu (son format est « {format} » ; attendu : « sklubot-team/1 »).",
   "This file does not say its format: add “format: sklubot-team/1” to its header.": "Ce fichier ne dit pas son format : ajoute « format: sklubot-team/1 » à son en-tête.",
   "This file has no bot: add a “bots:” list with at least one “- name: …”.": "Ce fichier n'a aucun bot : ajoute une liste « bots: » avec au moins un « - name: … ».",
   "The header cannot be read, line {line}: {detail}": "L'en-tête ne se lit pas, ligne {line} : {detail}",
@@ -182,10 +182,10 @@ export function parseTeamMd(raw: string, opts: { locale?: Locale; timezone?: str
 
   const top = pick(fm, TOP, L(locale, "en-tête", "header"));
   const format = str(top.format).trim();
-  if (format === "sklubot-equipe") throw new TeamMdError("old_format", "This is an older Sklubot team file: open it with « Partir d'un modèle » → Fichier.");
+  if (format === "sklubot-equipe") throw new TeamMdError("old_format", "This is an older Ollobu team file: open it with « Partir d'un modèle » → Fichier.");
   if (!format) throw new TeamMdError("no_format", "This file does not say its format: add “format: sklubot-team/1” to its header.");
   const fv = /^sklubot-team\/(\d+)$/.exec(format);
-  if (!fv) throw new TeamMdError("not_team_file", "This is not a Sklubot team file (its format is “{format}”; expected “sklubot-team/1”).", { format: clip(format, 40) });
+  if (!fv) throw new TeamMdError("not_team_file", "This is not a Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).", { format: clip(format, 40) });
   if (Number(fv[1]) > 1) warnings.push({ code: "newer_version", n: Number(fv[1]) });
 
   const head = L(locale, "en-tête", "header");
@@ -389,7 +389,7 @@ export function writeTeamMd(input: TeamMdInput, locale: Locale = "fr"): string {
 const md = (s: string) => s.replace(/([\\`*_[\]<>|#])/g, "\\$1");
 const RULE_TEXT: Record<RoomRule, [string, string]> = {
   lead: ["le meneur répond d'abord", "the lead answers first"], everyone: ["tout le monde répond", "everyone answers"],
-  mentions: ["seul le bot mentionné répond", "only the bot that is mentioned answers"], auto: ["Sklubot choisit qui répond", "Sklubot picks who answers"], roundtable: ["chacun répond à son tour", "each answers in turn"],
+  mentions: ["seul le bot mentionné répond", "only the bot that is mentioned answers"], auto: ["Ollobu choisit qui répond", "Ollobu picks who answers"], roundtable: ["chacun répond à son tour", "each answers in turn"],
 };
 
 function playbookOf(input: TeamMdInput, locale: Locale): string {
@@ -398,8 +398,8 @@ function playbookOf(input: TeamMdInput, locale: Locale): string {
   const out: string[] = [`# ${md(input.meta.name || (fr ? "Équipe" : "Team"))}`, ""];
   if (input.meta.description) out.push(md(input.meta.description), "");
   out.push(fr
-    ? "> Fichier d'équipe Sklubot (format `sklubot-team/1`). Pour l'utiliser : Sklubot → **+** → **Importer une équipe (.md)**. Rien n'est créé avant ta relecture : les routines arrivent en pause, les applis restent à connecter, aucun secret n'est dans ce fichier."
-    : "> Sklubot team file (format `sklubot-team/1`). To use it: Sklubot → **+** → **Import a team (.md)**. Nothing is created before you review it: routines arrive paused, apps stay to connect, no secret is in this file.", "");
+    ? "> Fichier d'équipe Ollobu (format `sklubot-team/1`). Pour l'utiliser : Ollobu → **+** → **Importer une équipe (.md)**. Rien n'est créé avant ta relecture : les routines arrivent en pause, les applis restent à connecter, aucun secret n'est dans ce fichier."
+    : "> Ollobu team file (format `sklubot-team/1`). To use it: Ollobu → **+** → **Import a team (.md)**. Nothing is created before you review it: routines arrive paused, apps stay to connect, no secret is in this file.", "");
   out.push(fr ? "## L'équipe" : "## The team", "");
   for (const b of input.bots) out.push(`- **${md(b.name)}**${b.name === input.meta.chief ? (fr ? " (chef d'équipe)" : " (team lead)") : ""}${b.role ? ` — ${md(b.role)}` : ""}`);
   out.push("");

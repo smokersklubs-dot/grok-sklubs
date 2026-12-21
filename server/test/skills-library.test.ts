@@ -117,7 +117,7 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
       assert.ok(e.notice.startsWith(`${e.id} — `), e.notice);
       for (const part of ["© 2026 Open Design contributors", "Apache License 2.0", "github.com/nexu-io/open-design", "commit 0725880"]) assert.ok(e.notice.includes(part), `${e.id}: ${part}`);
       assert.match(notice, /tree\/07258801b9e4ae80553816bb1606af7aa9a63dff/, "pinned to one commit");
-      assert.match(notice, /Modified for Sklubot \(2026-11-18\)/);
+      assert.match(notice, /Modified for Ollobu \(2026-11-18\)/);
       assert.equal(e.licence, "Apache-2.0");
       assert.match(e.source, /^https:\/\/github\.com\/nexu-io\/open-design\/tree\/07258801b9e4ae80553816bb1606af7aa9a63dff(\/|$)/);
       assert.ok(e.text.fr && e.text.en, `${e.id} has French and English`);
@@ -130,18 +130,18 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
       if (e.licence.includes("Apache-2.0")) assert.match(lic, /Apache License\s+Version 2\.0/, e.id);
       if (e.licence.includes("CC-BY-4.0")) assert.match(lic, /Creative Commons Attribution 4\.0[\s\S]*creativecommons\.org\/licenses\/by\/4\.0/, e.id);
       assert.ok(e.notice.startsWith(`${e.id} — adapted from `) && e.notice.includes("©"), e.notice);
-      assert.match(notice, /Modified for Sklubot \(2026-1[12]-\d\d\): /);
+      assert.match(notice, /Modified for Ollobu \(2026-1[12]-\d\d\): /);
       assert.match(e.source, /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/tree\/[0-9a-f]{40}(\/|$)/, e.id);
       for (const url of notice.match(/https:\/\/github\.com\/\S+/g) ?? []) assert.match(url, /\/tree\/[0-9a-f]{40}/, `${e.id}: ${url}`);
       assert.ok(e.text.fr && e.text.en, `${e.id} has French and English`);
-      assert.match(e.text.en!.body, /^> Adapted from .*©.*Modified for Sklubot \(2026-1[12]-\d\d\)/, e.id);
-      assert.match(e.text.fr!.body, /^> Adaptée d(?:e |es |u |').*©.*Modifiée pour Sklubot \(\d\d\/1[12]\/2026\)/, e.id);
+      assert.match(e.text.en!.body, /^> Adapted from .*©.*Modified for Ollobu \(2026-1[12]-\d\d\)/, e.id);
+      assert.match(e.text.fr!.body, /^> Adaptée d(?:e |es |u |').*©.*Modifiée pour Ollobu \(\d\d\/1[12]\/2026\)/, e.id);
       // No source product's name as a title, and nothing that sends the owner's data to a third-party service.
       for (const t of [e.title.fr, e.title.en]) assert.doesNotMatch(t, /stitch|ponytail|hallmark|claude|anatomy|noodle|spec kit|google|vercel|alibaba|flow|mattpocock|ECC|CLI-Anything|stick-scene/i, `${e.id}: ${t}`);
       for (const t of Object.values(e.text)) assert.doesNotMatch(t!.body, /CLAUDE_PLUGIN_ROOT|mermaid\.ink\/|pip install|DataForSEO MCP|Powered by|cookies? (?:from|of) (?:the|your) browser/i, e.id);
     } else {
       assert.match(lic, /^MIT License/);
-      assert.match(notice, /original Sklubot skill/);
+      assert.match(notice, /original Ollobu skill/);
       assert.ok(e.text.fr && e.text.en, `${e.id} has French and English`);
     }
     for (const t of Object.values(e.text)) {
@@ -177,13 +177,13 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
 
 test("community skills: licence check refuses other licences, unpinned sources and missing changes; every skill has a theme and passes the safety check", async () => {
   const MIT = "MIT License\n\nPermission is hereby granted, free of charge, to any person";
-  const ok = { notice: "x — adapted from y (© z)\nhttps://github.com/o/r/tree/0123456789abcdef0123456789abcdef01234567\nModified for Sklubot (2026-11-22): condensed.", source: "https://github.com/o/r/tree/0123456789abcdef0123456789abcdef01234567/skills/x" };
+  const ok = { notice: "x — adapted from y (© z)\nhttps://github.com/o/r/tree/0123456789abcdef0123456789abcdef01234567\nModified for Ollobu (2026-11-22): condensed.", source: "https://github.com/o/r/tree/0123456789abcdef0123456789abcdef01234567/skills/x" };
   assert.equal(lib.licenceOk("MIT", MIT, ok.notice, ok.source), true);
   assert.equal(lib.licenceOk("MIT AND Apache-2.0", MIT, ok.notice, ok.source), false, "the Apache text is missing");
   assert.equal(lib.licenceOk("GPL-3.0", "GNU GENERAL PUBLIC LICENSE", ok.notice, ok.source), false);
   assert.equal(lib.licenceOk("CC-BY-NC-4.0", "Creative Commons Attribution-NonCommercial 4.0", ok.notice, ok.source), false);
   assert.equal(lib.licenceOk("MIT", MIT, ok.notice, "https://github.com/o/r/tree/main/skills/x"), false, "a moving branch is not a pinned source");
-  assert.equal(lib.licenceOk("MIT", MIT, ok.notice.replace("Modified for Sklubot (2026-11-22)", "Copied"), ok.source), false, "the changes must be stated");
+  assert.equal(lib.licenceOk("MIT", MIT, ok.notice.replace("Modified for Ollobu (2026-11-22)", "Copied"), ok.source), false, "the changes must be stated");
   const { scanSkill } = await import("../src/skillscan.js");
   const { LIBRARY_CATEGORIES } = await import("../src/skillstypes.js");
   for (const e of lib.libraryEntries()) {

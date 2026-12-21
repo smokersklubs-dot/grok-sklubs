@@ -32,7 +32,7 @@ function Brand() {
   return (
     <View style={styles.brand}>
       <Logo size={64} />
-      <Text style={[styles.brandName, { color: c.text }]}>Sklubot</Text>
+      <Text style={[styles.brandName, { color: c.text }]}>Ollobu</Text>
       <Text style={[styles.tagline, { color: c.text2 }]}>{t("signin.tagline")}</Text>
     </View>
   );

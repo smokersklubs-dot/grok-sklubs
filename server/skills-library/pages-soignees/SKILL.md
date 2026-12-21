@@ -5,7 +5,7 @@ description: When a result reads better as a page than as a message (report, das
 
 # Polished pages (like artifacts)
 
-An original Sklubot skill.
+An original Ollobu skill.
 
 ## 1. Page or message?
 
@@ -18,9 +18,9 @@ Answer in the chat when it is short (an answer, a few lines, a quick list), when
 
 ## 2. What a page can do (the server's exact rules)
 
-A Sklubot page is served apart, in a sandbox: its JavaScript runs, but as a stranger to the site, with no cookie and no access to the account or to Sklubot's API. In practice:
+A Ollobu page is served apart, in a sandbox: its JavaScript runs, but as a stranger to the site, with no cookie and no access to the account or to Ollobu's API. In practice:
 - **Files**: one main HTML file, plus up to 20 text files next to it (`files` of page_publish: .css, .js, .mjs, .json, .csv, .svg, .txt, .md). Refer to them by a relative path (`style.css`, `data/sales.json`). Size: 2 MB for the HTML, 1 MB per file, 5 MB in all (less on a free plan: the server tells you).
-- **Scripts and styles**: inline in the HTML, in your files, or from Sklubot's own libraries (`/runtime/mermaid@12.3.0/mermaid.min.js`), or from `https://cdnjs.cloudflare.com` only (jsDelivr, unpkg and other sites are blocked). Always pin an exact version (e.g. `chart.js/4.4.1`), never "latest".
+- **Scripts and styles**: inline in the HTML, in your files, or from Ollobu's own libraries (`/runtime/mermaid@12.3.0/mermaid.min.js`), or from `https://cdnjs.cloudflare.com` only (jsDelivr, unpkg and other sites are blocked). Always pin an exact version (e.g. `chart.js/4.4.1`), never "latest".
 - **Fonts**: Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), cdnjs, or system fonts.
 - **Pictures**: your own files, `data:` URLs or Wikimedia Commons (photo_search); a picture from any other site is blocked.
 - **Pictures, sound, video**: https, `data:` or `blob:` addresses. Only use pictures you have the right to (your own, image_generate, or a licence you checked).

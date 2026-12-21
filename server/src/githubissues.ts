@@ -130,7 +130,7 @@ function advance(j: Job, phase: string, notice: string, fields: Fields = {}) {
   });
   pushLater(j.owner, {
     kind: ["approval", "connect"].includes(phase) ? "needs" : "reply",
-    title: "Sklubot · GitHub",
+    title: "Ollobu · GitHub",
     body: "Une mission GitHub a été mise à jour.",
     botId: bot.id,
     tag: "github-" + j.id,

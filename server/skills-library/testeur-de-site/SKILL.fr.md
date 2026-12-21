@@ -3,7 +3,7 @@ name: Testeur de site
 description: Tester un site ou une page comme le ferait un client avant (et après) sa mise en ligne - visiter chaque partie, cliquer, remplir les formulaires, essayer des saisies vides et fausses, en largeur téléphone et ordinateur - et écrire un rapport où chaque problème a ses étapes et une capture, pour pouvoir le reproduire et le corriger.
 ---
 
-> Adaptée de vercel-labs/agent-browser « dogfood » avec son modèle de rapport et sa liste de problèmes (© 2025 Vercel Inc., Apache License 2.0). Modifiée pour Sklubot (22/11/2026) : le navigateur en ligne de commande et son enregistrement vidéo remplacés par les outils de navigateur de Sklubot (browser_open, element_snapshot, element_click, element_type, screen_view, browser_tabs) et des captures ; connexion par le coffre et la prise de main du patron ; rapport enregistré en fichier Sklubot ; traduite en français.
+> Adaptée de vercel-labs/agent-browser « dogfood » avec son modèle de rapport et sa liste de problèmes (© 2025 Vercel Inc., Apache License 2.0). Modifiée pour Ollobu (22/11/2026) : le navigateur en ligne de commande et son enregistrement vidéo remplacés par les outils de navigateur de Ollobu (browser_open, element_snapshot, element_click, element_type, screen_view, browser_tabs) et des captures ; connexion par le coffre et la prise de main du patron ; rapport enregistré en fichier Ollobu ; traduite en français.
 
 # Testeur de site
 

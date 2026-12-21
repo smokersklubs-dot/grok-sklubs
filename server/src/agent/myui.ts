@@ -8,7 +8,7 @@ import { act, controlGate, failed, inSession, pick } from "./mycomputer.js";
 import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 
 /**
- * L164 — the accessibility tree of an app on the user's own Mac or Windows PC (Sklubot Relais protocol 1.5,
+ * L164 — the accessibility tree of an app on the user's own Mac or Windows PC (Ollobu Relais protocol 1.5,
  * docs/RELAIS-PROTOCOLE.md §16; companion/src/main/capabilities/accessibility.js, adapted from vercel-labs/agent-desktop,
  * Apache-2.0). The bot reads an app's controls with a reference for each one (my_ui_tree), then acts on one BY
  * REFERENCE (my_ui_act): press, fill, tick, choose, open — no pixel aiming, and with `background` the pointer does not
@@ -83,7 +83,7 @@ export function tookWords(r: Record<string, unknown>, action: string): string | 
 }
 
 const unsupported = (c: ToolContext, label: string): ToolOutput => ({
-  content: `${label} does not offer the accessibility tree: it needs Sklubot Relais 1.5 or later on macOS or Windows (on Linux, use my_screen and my_click). Tell the user, or use my_screen / my_click instead.`,
+  content: `${label} does not offer the accessibility tree: it needs Ollobu Relais 1.5 or later on macOS or Windows (on Linux, use my_screen and my_click). Tell the user, or use my_screen / my_click instead.`,
   isError: true, summary: tr(c.user.locale, "not available"),
 });
 const STALE: ToolOutput = { content: "That reference is out of date (the app changed, or it comes from an older reading). Read the app again with my_ui_tree and use a reference from that new reading.", isError: true, summary: "stale reference" };

@@ -3,7 +3,7 @@ name: Visibilité dans les réponses des IA
 description: Aider une petite entreprise à apparaître et à être citée dans les réponses des moteurs à IA et à être utilisable par des agents IA - d'abord les fondamentaux (c'est toujours du référencement), des blocs de réponse citables, une identité claire et des informations cohérentes, quels robots peuvent lire le site, un contenu rendu côté serveur, une structure de page accessible aux agents - et un rapport honnête sans note inventée.
 ---
 
-> Adaptée de claude-seo « seo-geo » et « seo-agentic » (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : services de données payants, outils d'analyse tiers et statistiques retirés ; contrôles faits avec curl, web_fetch et le navigateur du bot ; affirmations gardées seulement quand l'original cite une source primaire ; condensée ; traduite en français.
+> Adaptée de claude-seo « seo-geo » et « seo-agentic » (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : services de données payants, outils d'analyse tiers et statistiques retirés ; contrôles faits avec curl, web_fetch et le navigateur du bot ; affirmations gardées seulement quand l'original cite une source primaire ; condensée ; traduite en français.
 
 # Visibilité dans les réponses des IA
 

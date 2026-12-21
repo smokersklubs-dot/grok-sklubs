@@ -2,8 +2,8 @@
  * Portions adapted from storytold/craft-anything (https://github.com/storytold/craft-anything, commit
  * 8cec25d02007db604b57ce6735ad4eb44a1a9948: crates/ai/src/failure.rs `TurnFailure::claude` / `from_api`, and the
  * init check of crates/ai/src/cli_agents/adapters.rs), Copyright (c) 2026 ArtCraft Team and the Craft Anything
- * contributors, MIT OR Apache-2.0 (used here under MIT); modified for Sklubot: rewritten in TypeScript, mapped onto
- * Sklubot's failure classes (failuretypes.ts), Sklubot's own MCP server name, and the session check and token count of
+ * contributors, MIT OR Apache-2.0 (used here under MIT); modified for Ollobu: rewritten in TypeScript, mapped onto
+ * Ollobu's failure classes (failuretypes.ts), Ollobu's own MCP server name, and the session check and token count of
  * engine.ts.
  */
 import type { FailureClass } from "../shared.js";
@@ -37,7 +37,7 @@ import type { TurnUsage } from "../llm/types.js";
  * (sublimit.ts, engine.ts CODEX_LOST_SESSION) and the required-server startup failure below.
  */
 
-/** Claude Code's `assistant.error` codes (see above), as Sklubot's failure classes. Unknown codes: null (words decide). */
+/** Claude Code's `assistant.error` codes (see above), as Ollobu's failure classes. Unknown codes: null (words decide). */
 const CLAUDE_ERROR_CLASSES: Record<string, FailureClass> = {
   authentication_failed: "auth_expired", oauth_org_not_allowed: "auth_expired", cloud_credential_error: "auth_expired",
   billing_error: "out_of_budget", account_on_hold: "out_of_budget",
@@ -85,11 +85,11 @@ export function claudeErrorText(result: any): string {
   return errors || String(result?.subtype ?? "");
 }
 
-/** The name Sklubot's own tool server has in the engine's MCP configuration (engine.ts claudeTurn / codexTurn). */
+/** The name Ollobu's own tool server has in the engine's MCP configuration (engine.ts claudeTurn / codexTurn). */
 export const SKLUBOT_MCP = "sklubot";
 
 /**
- * L24: the init line says Sklubot's own tool server did not join. Returns its status ("failed", "needs-auth", "missing"…)
+ * L24: the init line says Ollobu's own tool server did not join. Returns its status ("failed", "needs-auth", "missing"…)
  * when the turn must stop, null when it may go on. "connected" and "pending" go on (as in Craft Anything: a server still
  * starting is not refused; its tools fail on their own if it never comes). An init without the `mcp_servers` field (an
  * older CLI, a test's fake) says nothing and goes on.

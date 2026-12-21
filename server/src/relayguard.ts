@@ -6,14 +6,14 @@ import type { ToolContext, ToolOutput } from "./agent/tools.js";
 import { DESTRUCTIVE_COMMAND } from "./agent/irreversible.js";
 
 /**
- * Safety rules for a bot on the user's own computer (Sklubot Relais), backlog L19 / L32 (audits nod §3, §5, §9;
+ * Safety rules for a bot on the user's own computer (Ollobu Relais), backlog L19 / L32 (audits nod §3, §5, §9;
  * agent-desktop "blocked combos"; Timon script preview — ideas only, our own code). Decided HERE first, before
  * anything is sent: the app on the computer may be outdated or tampered with. The relay then checks the same rules
  * again on the computer (companion/src/main/guard.js, docs/RELAIS-PROTOCOLE.md §14). Both lists must stay equal:
  * server/test/relay-guard.test.ts compares them.
  *
  *  - apps refused by default (terminals and script tools, system settings and tools, password managers and wallets,
- *    Sklubot itself); a terminal (and my_command) only when the owner allowed it for that computer, with a warning;
+ *    Ollobu itself); a terminal (and my_command) only when the owner allowed it for that computer, with a warning;
  *  - the owner's "keep out" list of apps and folders (Settings → My linked devices → Safety rules);
  *  - never typing into a focused password field (the Relais has no vault fill: vault_type is for the bot's own computer);
  *  - the window in front is re-read right before each click, drag, scroll, typing or key, and must still be the one
@@ -58,7 +58,7 @@ export const DENIED_APPS: ReadonlyArray<{ group: AppGroup; names: string[]; ids:
     names: ["Finder", "File Explorer", "Windows Explorer", "GNOME Files (Nautilus)", "Dolphin", "Thunar", "Nemo", "Caja", "PCManFM", "Total Commander", "Directory Opus", "Path Finder", "ForkLift", "Double Commander", "Commander One"],
     ids: ["com.apple.finder", "explorer", "nautilus", "org.gnome.Nautilus", "org.kde.dolphin", "thunar", "nemo", "caja", "pcmanfm", "pcmanfm-qt", "totalcmd", "totalcmd64", "dopus", "com.cocoatech.PathFinder", "com.binarynights.ForkLift-3", "doublecmd", "com.eltima.cmd1"],
   },
-  { group: "self", names: ["Sklubot"], ids: ["Sklubot Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
+  { group: "self", names: ["Ollobu"], ids: ["Ollobu Relais", "fr.sklubot.desktop", "sklubot-desktop"] },
 ];
 
 const DENIED_INDEX = new Map<string, AppGroup>();
@@ -373,7 +373,7 @@ export function pushGuard(userId: string, deviceId: string): Promise<RelayResult
   const g = guards.get(userId, deviceId);
   return relayRequest(deviceId, SYSTEM_BOT, "guard.set", { keepApps: g.keepApps, keepFolders: g.keepFolders, projectFolders: g.projectFolders, writeApps: g.writeApps ?? [], terminal: g.allowTerminal }, { timeoutMs: 10_000 });
 }
-export const SYSTEM_BOT = { id: "sklubot", name: "Sklubot" };
+export const SYSTEM_BOT = { id: "sklubot", name: "Ollobu" };
 whenOnline((userId, deviceId, capabilities) => { if (capabilities.includes("guard.set")) void pushGuard(userId, deviceId); });
 
 // ── What the bot saw, what it opened, the scripts it showed ──────────────────
@@ -417,24 +417,24 @@ export async function noteSeen(c: ToolContext, userId: string, deviceId: string)
 }
 
 // ── Refusals ─────────────────────────────────────────────────────────────────
-const GROUP_LABEL: Record<AppGroup, string> = { terminal: "a terminal", scripts: "a script tool", settings: "system settings or a system tool", passwords: "a password manager or wallet", files: "a file manager", self: "Sklubot itself" };
+const GROUP_LABEL: Record<AppGroup, string> = { terminal: "a terminal", scripts: "a script tool", settings: "system settings or a system tool", passwords: "a password manager or wallet", files: "a file manager", self: "Ollobu itself" };
 const WHY_LABEL: Record<ShortcutWhy, string> = { close: "it closes an app", lock: "it locks the session or logs out", system: "it opens a system screen or switches console", launcher: "it opens a launcher that can start any program", switch: "it switches app or desktop out of sight", delete: "it deletes for good" };
 
 /** Refusals decided by the safety rules (here or on the computer, same codes): told to the bot, never retried. */
 export const GUARD_REFUSALS: Record<string, { model: string; user?: string; summary: string }> = {
-  blocked_app: { model: "That app or window is refused on the user's computer by Sklubot's safety rules (terminal windows and script tools, system settings and system tools, password managers and wallets, file managers, Sklubot itself; web browsers and code editors are read-only: look, scroll, but no click or typing unless the owner allowed that app). Nothing was done. For a terminal, use my_command instead (each command is shown to the user). Otherwise do not try another way to reach it: ask the user to do that part themselves.", user: "{bot} was stopped on {device}: {what} is off-limits.", summary: "app off-limits" },
-  terminal_off: { model: "Commands are off on this computer (the owner turned them off in Sklubot: Settings → My linked devices → Safety rules). Nothing was done. Do not try another way: tell the user what you wanted to do; they can turn commands back on there if they wish.", user: "{bot} wanted to run a command on {device}: commands are off for this computer.", summary: "commands off" },
+  blocked_app: { model: "That app or window is refused on the user's computer by Ollobu's safety rules (terminal windows and script tools, system settings and system tools, password managers and wallets, file managers, Ollobu itself; web browsers and code editors are read-only: look, scroll, but no click or typing unless the owner allowed that app). Nothing was done. For a terminal, use my_command instead (each command is shown to the user). Otherwise do not try another way to reach it: ask the user to do that part themselves.", user: "{bot} was stopped on {device}: {what} is off-limits.", summary: "app off-limits" },
+  terminal_off: { model: "Commands are off on this computer (the owner turned them off in Ollobu: Settings → My linked devices → Safety rules). Nothing was done. Do not try another way: tell the user what you wanted to do; they can turn commands back on there if they wish.", user: "{bot} wanted to run a command on {device}: commands are off for this computer.", summary: "commands off" },
   host_mismatch: { model: "The saved login is for another site than the page in front: nothing was typed. Open the item's own site and click its field first; never enter it anywhere else.", user: "{bot} did not type a saved login on {device}: the page is not its site.", summary: "wrong site" },
   host_unknown: { model: "The address of the page in front could not be read on the user's computer (this browser does not tell it), so no saved login was typed. Ask the user to type it themselves.", summary: "address unknown" },
   app_mismatch: { model: "The app in front is not the one this saved item is for: nothing was typed.", summary: "wrong app" },
   not_password_field: { model: "The field with the focus is not a password field (or the computer cannot tell): no password was typed. Click the password field first, look again, then retry.", summary: "not a password field" },
-  keep_out: { model: "The user keeps this app, window or folder out of reach on their computer (their keep-out list in Sklubot). Nothing was done. Do not try another way to reach it.", user: "{bot} was stopped on {device}: “{what}” is on your keep-out list.", summary: "kept out" },
+  keep_out: { model: "The user keeps this app, window or folder out of reach on their computer (their keep-out list in Ollobu). Nothing was done. Do not try another way to reach it.", user: "{bot} was stopped on {device}: “{what}” is on your keep-out list.", summary: "kept out" },
   password_field: { model: "A password field has the keyboard focus on the user's computer: the relay never types there (there is no vault fill on the user's own computer). Ask the user to type it themselves. You may press tab or escape to leave the field.", user: "{bot} did not type on {device}: a password field had the focus.", summary: "password field" },
   password_maybe: { model: "This window looks like a sign-in screen and the computer cannot tell whether a password field has the focus, so nothing was typed. Ask the user to type it themselves.", summary: "sign-in window" },
   window_changed: { model: "Another window came to the front since your last screenshot: nothing was done. Look again with my_screen before acting.", summary: "window changed" },
   no_look: { model: "Take a screenshot with my_screen first: before each click or key, the window in front must still be the one you saw.", summary: "look first" },
   foreground_unknown: { model: "The computer cannot tell which window is in front (on Linux this needs an X11 session with xprop), so nothing was done. Tell the user.", summary: "window unknown" },
-  relay_old: { model: "The Sklubot app on that computer is too old for the safety checks (relay protocol 1.3). Nothing was done. Ask the user to update the Sklubot app on that computer.", user: "{bot} needs a newer Sklubot app on {device} (safety checks).", summary: "app too old" },
+  relay_old: { model: "The Ollobu app on that computer is too old for the safety checks (relay protocol 1.3). Nothing was done. Ask the user to update the Ollobu app on that computer.", user: "{bot} needs a newer Ollobu app on {device} (safety checks).", summary: "app too old" },
   blocked_shortcut: { model: "{what} is a protected shortcut on the user's computer ({why}). It was not pressed. Only if the user asked for exactly this, call my_key again with force: true: they will be asked on a card, then on the computer.", summary: "protected shortcut" },
   script_changed: { model: "The script changed after the user saw it, or is not the one shown on the card: nothing was run. Call my_command again (without script_fingerprint) to show the new version.", user: "The script changed before it ran on {device}: nothing was run.", summary: "script changed" },
   script_unreadable: { model: "The command launches a script that cannot be shown to the user ({what}). Nothing was run. Use a plain path to a script inside the command's folder or the home folder, or ask the user to run it.", summary: "script not shown" },

@@ -1,13 +1,13 @@
 ---
 name: Présentations (diapositives)
-description: Faire une présentation en page Sklubot - diapositives numérotées sur un format 16:9 fixe, flèches, clavier, glissement au doigt, lien « #6 » vers la diapositive 6, une diapositive par page en PDF - à partir d'un cadre prêt, puis la publier avec page_publish.
+description: Faire une présentation en page Ollobu - diapositives numérotées sur un format 16:9 fixe, flèches, clavier, glissement au doigt, lien « #6 » vers la diapositive 6, une diapositive par page en PDF - à partir d'un cadre prêt, puis la publier avec page_publish.
 ---
 
-> presentations — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Sklubot (modifié pour Sklubot) : le cadre et les règles de présentation (packages/contracts/src/prompts/deck-framework.ts) ainsi que les mises en page, le rythme des thèmes et la liste de contrôle de design-templates/simple-deck ont été raccourcis, réécrits et traduits en français pour les pages Sklubot (page_publish, page_edit, le bac à sable des pages) ; la numérotation est visible, une diapositive s'ouvre par son numéro (#6), aucun stockage n'est utilisé et le protocole de la visionneuse OpenDesign a été retiré.
+> presentations — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu (modifié pour Ollobu) : le cadre et les règles de présentation (packages/contracts/src/prompts/deck-framework.ts) ainsi que les mises en page, le rythme des thèmes et la liste de contrôle de design-templates/simple-deck ont été raccourcis, réécrits et traduits en français pour les pages Ollobu (page_publish, page_edit, le bac à sable des pages) ; la numérotation est visible, une diapositive s'ouvre par son numéro (#6), aucun stockage n'est utilisé et le protocole de la visionneuse OpenDesign a été retiré.
 
 # Présentations (diapositives)
 
-À utiliser quand l'utilisateur demande une présentation, des diapos, un pitch, un point hebdo ou un dossier pour un conseil. Le résultat est une page Sklubot (voir « Pages soignées » pour les règles des pages) : on la feuillette dans le navigateur, sur un téléphone ou sur grand écran, et on l'imprime en PDF avec une diapositive par page.
+À utiliser quand l'utilisateur demande une présentation, des diapos, un pitch, un point hebdo ou un dossier pour un conseil. Le résultat est une page Ollobu (voir « Pages soignées » pour les règles des pages) : on la feuillette dans le navigateur, sur un téléphone ou sur grand écran, et on l'imprime en PDF avec une diapositive par page.
 
 ## 1. Préparer avant d'écrire
 

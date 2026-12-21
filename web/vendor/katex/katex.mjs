@@ -1,5 +1,5 @@
 // KaTeX 0.16.22 (https://github.com/KaTeX/KaTeX, npm package katex@0.16.22, file dist/katex.mjs), Copyright (c) 2013-2020
-// Khan Academy and other contributors, MIT License (LICENSE in this folder). Unmodified except for this header; Sklubot
+// Khan Academy and other contributors, MIT License (LICENSE in this folder). Unmodified except for this header; Ollobu
 // loads it only when a message holds math and uses its MathML output (web/src/lib/mathrender.ts, L147).
 /**
  * Lexing or parsing positional information for error reporting.

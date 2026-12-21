@@ -168,7 +168,7 @@ test("Settings → Computers: the phones, model and Android only once the phone 
   assert.deepEqual(v.adb, { found: true, version: "1.0.41" });
   assert.deepEqual(v.devices.map((d: any) => [d.serial, d.state, d.model ?? null, d.android ?? null, d.inUse]), [["R58M12ABC", "device", "Pixel 8", "15", null], ["ZY22XYZ", "unauthorized", null, null, null]]);
   const sklubotReq = relay.msgs.filter((m) => m.type === "req" && m.op === "android.devices");
-  assert.ok(sklubotReq.every((m) => m.bot.id === "sklubot"), "Sklubot asks itself, never as a bot");
+  assert.ok(sklubotReq.every((m) => m.bot.id === "sklubot"), "Ollobu asks itself, never as a bot");
   who = "max";
   assert.equal((await call("GET", `/relay/devices/${deviceId()}/android`)).status, 404);
   assert.equal((await call("POST", `/relay/devices/${deviceId()}/android/stop`, { serial: "R58M12ABC" })).status, 404);

@@ -5,7 +5,7 @@ description: Personal first messages to well-chosen businesses, and two follow-u
 
 # Prospect without spamming
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

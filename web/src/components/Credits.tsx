@@ -146,7 +146,7 @@ export function CreditsSection() {
       <p className="muted small">{c("howLead")}</p>
       {/* Each account brings its own AI account (OpenRouter, ChatGPT, Claude): AiAccounts.tsx. */}
       <AiAccountCards />
-      {/* Sklubot credits only when the owner sells them (Administration → Settings, off by default). */}
+      {/* Ollobu credits only when the owner sells them (Administration → Settings, off by default). */}
       {view.creditsForSale && (
       <div className="credit-ways">
         <WayCard icon="bolt" title={c("creditsTitle")} text={c("creditsText")}>

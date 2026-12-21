@@ -159,7 +159,7 @@ if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {
   const ready = listProviders().filter((p) => p.available()).map((p) => p.label);
-  console.log(`Sklubot is running at ${config.publicUrl}`);
+  console.log(`Ollobu is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
   // From here on the server is up: one bad request or a stray failure in the background is logged, never

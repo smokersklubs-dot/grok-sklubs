@@ -24,9 +24,9 @@ import type { PiperVoiceInfo } from "../shared.js";
  *  | fr_FR-mls-medium    |      125 | CC BY 4.0                               | Multilingual LibriSpeech, openslr.org/94             |
  *  | en_GB-vctk-medium   |      109 | CC BY 4.0                               | CSTR VCTK corpus, University of Edinburgh            |
  *
- * Share-alike (fr_FR-upmc-medium): the condition applies to the model and to derivatives OF THE MODEL, which Sklubot
+ * Share-alike (fr_FR-upmc-medium): the condition applies to the model and to derivatives OF THE MODEL, which Ollobu
  * redistributes unmodified, with its licence and attribution (docs/VOIX.md). Speech it produces is used as audio in a
- * call; it does not make Sklubot a derivative of the model. (This is a reading of the licence, not legal advice.)
+ * call; it does not make Ollobu a derivative of the model. (This is a reading of the licence, not legal advice.)
  * Left out on purpose: fr_FR-tom-medium (AGPLv3), en_US-ryan-* and en_GB-semaine-medium (CC BY-NC-SA: no commercial
  * use), en_US-lessac-* (Blizzard 2013 licence, research use). fr_FR-gilles-low (CC0) is allowed but not shipped (low
  * quality, 16 kHz; and every model costs ~150 MB of RAM once used): add it with PIPER_VOICES if wanted.

@@ -650,7 +650,7 @@ function EventRow({ body, botName, botId, seq, canUndo }: { body: EventBody; bot
       </div>
     );
   }
-  // Something happened on the user's own computer (Sklubot Relais): control, Stop, a refusal, a command and its output.
+  // Something happened on the user's own computer (Ollobu Relais): control, Stop, a refusal, a command and its output.
   if (body.event === "relay") return <RelayEventRow text={body.text} warn={body.tone === "warn"} seq={seq} botId={botId} cmd={body.cmd} />;
   if (body.event !== "call") {
     return (

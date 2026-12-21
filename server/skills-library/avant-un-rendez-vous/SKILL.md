@@ -5,7 +5,7 @@ description: Before a call or meeting with a customer, supplier, partner or inve
 
 # Before a meeting
 
-Original Sklubot skill. The owner gives a name, a company and the date (or an event in their calendar).
+Original Ollobu skill. The owner gives a name, a company and the date (or an event in their calendar).
 
 ## Where to look
 

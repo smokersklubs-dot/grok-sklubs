@@ -1,9 +1,9 @@
 /*
  * Portions adapted from n8n-io/nod (https://github.com/n8n-io/nod, commit 0f9de28af967ad6f7be12a3181edcef860216328),
- * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Sklubot: selectedText and copyContent of
+ * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Ollobu: selectedText and copyContent of
  * src/web/lib/clipboard.ts (a table copied as tab-separated text plus its HTML, the copy buttons left out of the copy;
  * a selection inside one message only) kept almost as is; the buttons are added to the sanitised markdown HTML after it
- * is rendered (Sklubot renders messages with marked + DOMPurify, which forbids <button> in message text), and the reply
+ * is rendered (Ollobu renders messages with marked + DOMPurify, which forbids <button> in message text), and the reply
  * quote is written into the composer's draft as a Markdown quote.
  *
  * nod audit item 6 (rows 22, 23): "Copier" on code blocks and tables; reply to a message or to a selected passage, and

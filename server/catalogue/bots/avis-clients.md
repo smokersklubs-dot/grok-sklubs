@@ -7,7 +7,7 @@ icon: star
 category: support
 tags: ["avis", "réputation", "Google"]
 language: fr
-author: Sklubot
+author: Ollobu
 ---
 
 # Avis clients

@@ -5,7 +5,7 @@ description: Short notes: decisions, actions with who and when, open questions.
 
 # Meeting notes
 
-Original Sklubot skill from the catalogue of ready-made skills.
+Original Ollobu skill from the catalogue of ready-made skills.
 
 ## When to use it
 

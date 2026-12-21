@@ -5,7 +5,7 @@ description: Le travail courant sur les images, sur l'ordinateur du bot, avec Im
 
 # Retoucher des images (Pillow, ImageMagick)
 
-Compétence originale de Sklubot. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
+Compétence originale de Ollobu. Travaille sur une copie : les originaux du patron ne sont jamais écrasés (écris dans un nouveau dossier `sortie/`). Montre un résultat avant de traiter tout un dossier.
 
 ## ImageMagick (en ligne de commande : `magick`, ou `convert` sur les anciennes versions)
 

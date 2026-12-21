@@ -12,7 +12,7 @@ import { audit, bots, pages, redactSecrets, skills, type BotRecord, type UserRec
 import type { CommunityDetail, CommunityItem, CommunityKind } from "./clientshared/community.js";
 
 /**
- * « Communauté » — the public marketplace of one Sklubot server. An account publishes one of its own skills or apps,
+ * « Communauté » — the public marketplace of one Ollobu server. An account publishes one of its own skills or apps,
  * on purpose (explicit consent), and every other signed-in account of the same server can read it and install a
  * private copy into one of its bots. Moderation: reports (hidden after 3 different accounts) and the server operator
  * (hosted.ts isOperator) who can hide, restore or delete. `COMMUNITY=off` turns the whole thing off (every route 404).

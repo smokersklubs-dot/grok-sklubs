@@ -18,7 +18,7 @@ import zlib from "node:zlib";
  *  - an address literal (http://10.0.0.1/) is checked before anything is sent.
  * ALLOW_PRIVATE_FETCH=1 lifts the address check (local testing against servers on this machine).
  * `privateOrigin` (one exact origin, e.g. http://signal-api:8080) lifts it for that origin only: a local service the
- * server's owner set up next to Sklubot (signal.ts). A redirect to any other origin is checked as usual.
+ * server's owner set up next to Ollobu (signal.ts). A redirect to any other origin is checked as usual.
  */
 
 export class BlockedAddressError extends Error {
@@ -189,8 +189,8 @@ export function fetchProblem(err: unknown): string | null {
 
 // ── The visitor's address behind our reverse proxy (L1) ──────────────────────
 /**
- * TRUSTED_PROXIES: the addresses (or CIDR ranges) of the reverse proxy in front of Sklubot. Empty: any loopback or
- * private address (Caddy or Coolify's proxy reach Sklubot on a Docker network, always from such an address).
+ * TRUSTED_PROXIES: the addresses (or CIDR ranges) of the reverse proxy in front of Ollobu. Empty: any loopback or
+ * private address (Caddy or Coolify's proxy reach Ollobu on a Docker network, always from such an address).
  */
 const trustedList = (() => {
   const list = new net.BlockList();

@@ -1,12 +1,12 @@
 /**
  * L162 + OpenClaw I3 — Slack as a channel to talk to a bot, through a Slack app of the owner's own, in Socket Mode
  * (no public address needed). Modelled on telegram.ts / telegramplus.ts: the owner links their Slack user with a code
- * from the Sklubot screen; approval questions come with ✅ / ❌ buttons (owner only, never a payment, a vault value or the
+ * from the Ollobu screen; approval questions come with ✅ / ❌ buttons (owner only, never a payment, a vault value or the
  * owner's computer); files the owner sends reach the bot's library and files the bot attaches go back; long replies are
  * split; 👀 on a message that arrives while the bot works (Slack offers bots no "typing…" outside its AI-assistant
  * surface). Anyone else in the workspace who writes to the bot gets an access code (channelaccess.ts) and, once the
  * owner approved them, talks to it as a member, never with the owner's rights (channelrelay.ts). DS-Bot item 4
- * (channelgroups.ts): in a channel, the bot answers only once the owner turned that channel on in Sklubot, when
+ * (channelgroups.ts): in a channel, the bot answers only once the owner turned that channel on in Ollobu, when
  * @mentioned (app_mention) or replied to in the thread of one of its messages (or every message, if set), in the thread
  * of the message that called it; approvals never go there, only to the owner's DM.
  *
@@ -91,7 +91,7 @@ async function post(token: string, channel: string, text: string, blocks?: unkno
   if (!parts.length && pics.length) parts.push("");
   for (const [i, raw] of parts.entries()) {
     let part = toSlackMrkdwn(raw);
-    // V1-013: Sklubot's own mentions (« <@U…> », « <!subteam^S…> ») go in after the escaping, once each.
+    // V1-013: Ollobu's own mentions (« <@U…> », « <!subteam^S…> ») go in after the escaping, once each.
     for (let k = 0; k < swaps.length; k++) { const at = part.indexOf(toSlackMrkdwn(swaps[k].plain)); if (at >= 0) { part = part.slice(0, at) + swaps[k].raw + part.slice(at + toSlackMrkdwn(swaps[k].plain).length); swaps = swaps.filter((_x, j) => j !== k); k--; } }
     const lastOne = i === parts.length - 1;
     const extra = (blocks || pics.length) && lastOne ? { blocks: [...(part.trim() ? [{ type: "section", text: { type: "mrkdwn", text: part.slice(0, 3000) } }] : []), ...pics, ...(blocks ?? [])] } : {};
@@ -171,13 +171,13 @@ export async function handleDm(botId: string, ev: MessageEvent) {
   const reply = (t: string) => post(token, ev.channel, t);
   const text = (ev.text ?? "").trim();
   if (!s.info.ownerId) {
-    // Not linked yet: only the person who has the code from the Sklubot screen can claim this bot.
+    // Not linked yet: only the person who has the code from the Ollobu screen can claim this bot.
     const code = text.replace(/^\/?start\s+/i, "").trim().toUpperCase();
     if (s.info.linkCode && code === s.info.linkCode) {
       patch(botId, (i) => ({ ...i, ownerId: ev.user!, ownerDm: ev.channel, linkCode: null }));
       audit(bot.userId, "channel", `${bot.name}: Slack linked (${s.info.team})`, bot.id);
       await reply(chText(loc, "✅ {bot} is linked to you here.", { bot: bot.name }));
-    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Sklubot."));
+    } else await reply(chText(loc, "🔒 To link this bot, send the code shown in Ollobu."));
     return;
   }
   if (ev.user !== s.info.ownerId) {

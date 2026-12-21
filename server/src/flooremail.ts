@@ -71,8 +71,8 @@ export async function sendEmailCode(user: UserRecord, purpose: string): Promise<
   q.run("INSERT OR REPLACE INTO floor_email_codes (user_id, purpose, code_hash, expires_at, tries, sent_at) VALUES (?, ?, ?, ?, 0, ?)", user.id, purpose, sha256(`floor-email:${user.id}:${purpose}:${digits}`), expires, t);
   const loc = user.locale;
   const what = purpose === "floor-off" ? tr(loc, "turn off the second factor before sensitive approvals") : tr(loc, "approve an action of your bot that cannot be undone");
-  const text = [tr(loc, "Your Sklubot code: {code}", { code: digits }), "", tr(loc, "It is to {what}. It works once, for 10 minutes.", { what }), "", tr(loc, "If you did not ask for it, do not give it to anyone, and change your password.")].join("\n");
-  await mailer(user.email, tr(loc, "Your Sklubot code: {code}", { code: digits }), text);
+  const text = [tr(loc, "Your Ollobu code: {code}", { code: digits }), "", tr(loc, "It is to {what}. It works once, for 10 minutes.", { what }), "", tr(loc, "If you did not ask for it, do not give it to anyone, and change your password.")].join("\n");
+  await mailer(user.email, tr(loc, "Your Ollobu code: {code}", { code: digits }), text);
   audit(user.id, "account", `E-mail code sent for ${purpose === "floor-off" ? "turning off the floor second factor" : "a floor approval"}`);
   return expires;
 }

@@ -29,7 +29,7 @@ export function designSystems(userId: string, sectionId: string | null = null): 
   const out: DesignSystemView[] = [];
   const kit = brandKit(userId, sectionId);
   if (kit) out.push({ id: "brand", name: kit.name || "Brand kit", category: "brand", description: kit.tone, source: "brand", attribution: null, tokens: { bg: kit.colors.background, surface: kit.colors.background, fg: kit.colors.text, accent: kit.colors.accent, muted: kit.colors.primary, fontDisplay: kit.fonts.heading || "Inter, system-ui, sans-serif", fontBody: kit.fonts.body || "Inter, system-ui, sans-serif" } });
-  out.push({ id: "sklubot", name: "Sklubot Premium Light", category: "house", description: "Bleu nuit, lavender and the companions' pastels.", source: "sklubot", attribution: null, tokens: SKLUBOT_TOKENS });
+  out.push({ id: "sklubot", name: "Ollobu Premium Light", category: "house", description: "Bleu nuit, lavender and the companions' pastels.", source: "sklubot", attribution: null, tokens: SKLUBOT_TOKENS });
   for (const s of c.systems) out.push({ id: `od-${s.id}`, name: s.name, category: s.category, description: s.description, tokens: s.tokens, source: "open-design", attribution: attribution(c, s.source) });
   return out;
 }

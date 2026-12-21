@@ -1,9 +1,9 @@
 /*
  * Portions adapted from n8n-io/nod (https://github.com/n8n-io/nod, commit 0f9de28af967ad6f7be12a3181edcef860216328),
- * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Sklubot: the behaviour of src/shared/schedule-timing.ts and
+ * Copyright 2026 n8n GmbH, Apache License 2.0; modified for Ollobu: the behaviour of src/shared/schedule-timing.ts and
  * src/server/schedules.ts (late / skipped run track, edit preview without saving, "run now" refused on an unreviewed
  * change after a failure, approval of a complete saved instruction that lapses when the instruction changes) rewritten
- * on Sklubot's SQLite routines, run log and routine-scoped rules; no nod code path runs here.
+ * on Ollobu's SQLite routines, run log and routine-scoped rules; no nod code path runs here.
  *
  * nod audit items 2 (a model per routine, per kind of work, per task), 8 (run track, live activity, "run now" guard,
  * preview of the next runs), 13 (approve a routine's whole instruction with its scope), 45 (a correction changes only

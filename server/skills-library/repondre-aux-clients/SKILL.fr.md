@@ -5,7 +5,7 @@ description: Des réponses justes, aimables et courtes aux messages des clients,
 
 # Répondre aux clients
 
-Compétence originale de Sklubot, du catalogue des compétences prêtes à l'emploi.
+Compétence originale de Ollobu, du catalogue des compétences prêtes à l'emploi.
 
 ## Quand t'en servir
 

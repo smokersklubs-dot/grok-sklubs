@@ -8,8 +8,8 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
 import { act, controlGate, failed, inSession, pick, type Target } from "./mycomputer.js";
 
 /**
- * Sweep of agent-desktop, the rest for Sklubot Relais (protocol 1.10, companion desk-extra.js / windows-extra.js).
- * Sklubot's own code:
+ * Sweep of agent-desktop, the rest for Ollobu Relais (protocol 1.10, companion desk-extra.js / windows-extra.js).
+ * Ollobu's own code:
  *  - windows by id: my_windows lists each window with the id the computer gives (window.list); my_window_focus,
  *    my_window_wait and my_window_move take that id, the title only as a fallback (an older Relais, or macOS, where the
  *    title is used and the answer says so). The id → title of the last list is kept here, so an older Relais still
@@ -83,7 +83,7 @@ const WID = str("The window's id from my_windows, e.g. window:4242:0 (preferred:
 type Gate = NonNullable<BuiltinTool["gate"]>;
 const control: Gate = (a, ctx) => controlGate(a, ctx);
 const PHONE: ToolOutput = { content: "This works on a computer, not on a phone.", isError: true };
-const relayOld = (t: Target): ToolOutput => ({ content: `The Sklubot Relais on ${t.label} is too old for this (it needs version 1.10). Ask the user to update it.`, isError: true, summary: "Relais too old" });
+const relayOld = (t: Target): ToolOutput => ({ content: `The Ollobu Relais on ${t.label} is too old for this (it needs version 1.10). Ask the user to update it.`, isError: true, summary: "Relais too old" });
 const has = (c: ToolContext, t: Target, op: string) => winCalls.has(c, t, op);
 
 /** A card asked every time, never "Always" (strict, once), for a device named in the call. */

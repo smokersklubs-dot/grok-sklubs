@@ -1,7 +1,7 @@
 /**
  * « Relier avec un code », shown where it is needed (RelayLink.tsx):
- *  - inside an OLDER desktop app (1.0.x, 1.1.x: no « Relier » bridge): « Ton appli Sklubot est une ancienne version. »
- *    The new version first (it links in one click), or the code by hand, with drawn steps: the app's menu Sklubot ›
+ *  - inside an OLDER desktop app (1.0.x, 1.1.x: no « Relier » bridge): « Ton appli Ollobu est une ancienne version. »
+ *    The new version first (it links in one click), or the code by hand, with drawn steps: the app's menu Ollobu ›
  *    Relais… › Continuer, then the code typed right here;
  *  - inside the new app, after a failed attempt: « Afficher le code » opens the app's code window, then the same steps.
  * The app shows its menus in French on a French system, in English everywhere else (companion/src/main/i18n.js): the
@@ -17,8 +17,8 @@ import { DownloadButton } from "./RelayLinkBrowser";
 
 /** The app's own words, as the person sees them on screen: its French menus on a French system, else English. */
 const APP_LABELS = [
-  { menu: "Sklubot", relay: "Relais…", next: "Continuer", code: "K7QF-2M9X" },
-  { menu: "Sklubot", relay: "Relay…", next: "Continue", code: "K7QF-2M9X" },
+  { menu: "Ollobu", relay: "Relais…", next: "Continuer", code: "K7QF-2M9X" },
+  { menu: "Ollobu", relay: "Relay…", next: "Continue", code: "K7QF-2M9X" },
 ] as const;
 const appLabels = () => APP_LABELS[typeof navigator !== "undefined" && /^fr\b/i.test(navigator.language ?? "") ? 0 : 1];
 

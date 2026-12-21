@@ -10,7 +10,7 @@ import "../styles/intel-center.css";
 
 /**
  * « Intelligence Center » (server intelcenter.ts, GET /api/intelligence-center): the central intelligence's state (the
- * Contabo orchestrator, read with the bots' own client key, server side) and the model comparison grid. Sklubot shows;
+ * Contabo orchestrator, read with the bots' own client key, server side) and the model comparison grid. Ollobu shows;
  * the central server measures. Every cell reads « À évaluer » until a central benchmark publishes a result: no score is
  * made up here. Opened from the command center, for the owner and operators only (the server answers 403 to anyone else).
  */

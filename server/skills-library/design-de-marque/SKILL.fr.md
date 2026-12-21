@@ -5,14 +5,14 @@ description: Avant de créer une page, un visuel ou un document pour l'utilisate
 
 # Design de marque
 
-Compétence originale de Sklubot.
+Compétence originale de Ollobu.
 
 ## Retrouver la marque (dans cet ordre)
 
 0. **La charte** : ~/team/charte.md sur ton ordinateur (écrite avec le patron grâce aux compétences « Entretien de marque » et « Fiche de charte (design) »). Quand elle existe, c'est la référence : lis-la en premier.
 1. **Le profil partagé** (la section « À propos de l'utilisateur » de ton contexte) : entreprise, préférences.
 2. **Tes souvenirs** : memory_search avec « marque », « couleurs », « logo », « charte », « police », le nom de l'entreprise.
-3. **Les fichiers** : la charte graphique, le logo ou un ancien document que l'utilisateur t'a donnés (ta bibliothèque, ~/team sur ton ordinateur, ou un dossier qu'il partage avec Sklubot Relais — seulement s'il te l'a demandé).
+3. **Les fichiers** : la charte graphique, le logo ou un ancien document que l'utilisateur t'a donnés (ta bibliothèque, ~/team sur ton ordinateur, ou un dossier qu'il partage avec Ollobu Relais — seulement s'il te l'a demandé).
 4. **Son site** : s'il a un site officiel, ouvre-le (browser_open, page_read) pour relever les couleurs et les polices réellement utilisées.
 5. **Sinon, demande** en une seule question courte (ask_user) : « Tu as des couleurs, une police ou un logo à respecter ? Sinon je propose un style. »
 

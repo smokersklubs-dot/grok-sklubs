@@ -75,7 +75,7 @@ class ScreensTest {
     @Test fun relayScreenLocked() {
         RelayHub.prefs(app).enabled = true
         RelayHub.prefs(app).setLocked(true)
-        RelayHub.status = RelayStatus.Online("Sklubot de Léa")
+        RelayHub.status = RelayStatus.Online("Ollobu de Léa")
         val a = Robolectric.buildActivity(RelayActivity::class.java).setup().get()
         val all = texts(a.window.decorView).joinToString("\n")
         assertTrue(all.contains("Réautoriser le contrôle"))

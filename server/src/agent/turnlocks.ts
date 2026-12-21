@@ -10,7 +10,7 @@
  * always bounded, so two tasks can never block each other for good. Reading a file or a web page needs no lock.
  *
  * The one-browser-call-at-a-time idea comes from OpenMausBot (server/browser-lane.ts, Apache-2.0); this module is
- * Sklubot's own code (a lease per lane instead of a lane per call).
+ * Ollobu's own code (a lease per lane instead of a lane per call).
  */
 import { laneKey } from "../store.js";
 

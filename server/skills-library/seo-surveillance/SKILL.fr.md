@@ -3,7 +3,7 @@ name: Surveillance SEO
 description: Garder une photo de référence des éléments SEO des pages clés d'un site (titre, description, canonique, robots, titres, données structurées, balises sociales, code de réponse, empreinte du contenu) et la comparer après chaque changement ou chaque semaine dans une routine, en signalant les reculs par gravité - critique, alerte, information - avec la correction.
 ---
 
-> Adaptée de claude-seo « seo-drift » et de ses règles de comparaison (© 2026 agricidaniel, MIT). Modifiée pour Sklubot (22/11/2026) : la base de données et les scripts de l'extension remplacés par une photo JSON dans la bibliothèque de fichiers du bot et curl sur l'ordinateur du bot ; les 17 règles condensées ; fonctionne dans une routine Sklubot acceptée par le patron ; traduite en français.
+> Adaptée de claude-seo « seo-drift » et de ses règles de comparaison (© 2026 agricidaniel, MIT). Modifiée pour Ollobu (22/11/2026) : la base de données et les scripts de l'extension remplacés par une photo JSON dans la bibliothèque de fichiers du bot et curl sur l'ordinateur du bot ; les 17 règles condensées ; fonctionne dans une routine Ollobu acceptée par le patron ; traduite en français.
 
 # Surveillance SEO
 

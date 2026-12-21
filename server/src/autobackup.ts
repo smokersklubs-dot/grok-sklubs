@@ -252,7 +252,7 @@ export function startAutoBackup() {
 /** Writes, reads back and deletes a tiny object. Returns the steps that worked; throws BackupError(502) with the reason. */
 export async function testConnection(s3: S3Client, prefix: string): Promise<{ steps: string[] }> {
   const key = `${prefix}.sklubot-test-${randomToken(6)}`;
-  const body = Buffer.from(`Sklubot connection test ${new Date().toISOString()}\n`);
+  const body = Buffer.from(`Ollobu connection test ${new Date().toISOString()}\n`);
   const steps: string[] = [];
   const step = async (name: string, fn: () => Promise<void>) => {
     try { await fn(); steps.push(name); } catch (err) { throw new BackupError(502, `${name}: ${failureText(err)}`); }

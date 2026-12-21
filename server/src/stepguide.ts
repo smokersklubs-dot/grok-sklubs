@@ -44,14 +44,14 @@ const step = (loc: Locale, i: number, s: StepIn, vars: Record<string, string | n
 
 const DOCTOR_ID = /^[a-z0-9_.]{2,80}$/;
 const checkLine = (id: string): StepIn => ({ title: "Check with the Docteur", detail: "« Vérifier » runs this Docteur line again.", check: `doctor:${id}` });
-const RESTART: StepIn = { title: "Restart Sklubot", detail: "Stop Sklubot and start it again so it reads the change.", check: "self" };
+const RESTART: StepIn = { title: "Restart Ollobu", detail: "Stop Ollobu and start it again so it reads the change.", check: "self" };
 
 /** The steps for one Docteur line (known lines have their own; others: do what it says, then check). */
 export function doctorSteps(checkId: string, remediation?: string): StepIn[] {
   switch (checkId) {
     case "auth.session_secret": return [
-      { title: "Make a strong secret", detail: "Type this on the machine that runs Sklubot:", command: "openssl rand -hex 32", check: "self" },
-      { title: "Put it in the .env file as SESSION_SECRET", detail: "Open the .env file of Sklubot and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.", check: "self" },
+      { title: "Make a strong secret", detail: "Type this on the machine that runs Ollobu:", command: "openssl rand -hex 32", check: "self" },
+      { title: "Put it in the .env file as SESSION_SECRET", detail: "Open the .env file of Ollobu and replace the line SESSION_SECRET=… with the secret you just made. Do not paste it in the chat.", check: "self" },
       RESTART, checkLine(checkId)];
     case "account.two_factor": return [
       { title: "Install an authenticator app", detail: "On your phone: any authenticator app works (for example the one already on your phone). It is free.", check: "self" },
@@ -63,7 +63,7 @@ export function doctorSteps(checkId: string, remediation?: string): StepIn[] {
       { title: "Set up automatic backups", detail: "In Settings → Account → Backups: choose where they go and switch them on.", check: "backup.ready", open: "account" }, checkLine(checkId)];
     case "disk.free": return [{ title: "Free some disk space", detail: "Delete old files you no longer need, or empty the bots' trash in Settings.", check: "self", open: "team" }, checkLine(checkId)];
     default: return [
-      remediation ? { title: "Do what the Docteur says", detail: "Type this on the machine that runs Sklubot:", command: remediation, check: "self" } : { title: "Do what the Docteur says", detail: "Follow the steps in order; « Vérifier » tells you when it is fixed.", check: "self" },
+      remediation ? { title: "Do what the Docteur says", detail: "Type this on the machine that runs Ollobu:", command: remediation, check: "self" } : { title: "Do what the Docteur says", detail: "Follow the steps in order; « Vérifier » tells you when it is fixed.", check: "self" },
       ...(/^(fs\.|auth\.|net\.|exec\.|data\.)/.test(checkId) ? [RESTART] : []), checkLine(checkId)];
   }
 }
@@ -92,7 +92,7 @@ export async function setupGuide(user: UserRecord): Promise<StepGuideCard> {
   if (answers) ready++; else todo.push(doctorSteps("models.available")[1]);
   if (owner && computerKind() === "linux") {
     if ((await linuxReady()).ok) ready++;
-    else todo.push({ title: "Prepare the bots' computers", detail: "On the machine that runs Sklubot, in the Sklubot folder, type this command once (it is free; it takes a few minutes).", command: "npm run computer:build", check: "computer.ready" });
+    else todo.push({ title: "Prepare the bots' computers", detail: "On the machine that runs Ollobu, in the Ollobu folder, type this command once (it is free; it takes a few minutes).", command: "npm run computer:build", check: "computer.ready" });
   }
   if (twoFactorOn(user.id)) ready++; else todo.push(doctorSteps("account.two_factor")[1]);
   if (owner) { const b = backupView(); if (b.configured && b.enabled) ready++; else todo.push(doctorSteps("backup.recent")[0]); }
@@ -142,7 +142,7 @@ export const guideTools: BuiltinTool[] = [
   {
     spec: {
       name: "setup_status",
-      description: "Reads what remains to install or set up on this Sklubot account (a model, a model that answers, the bots' computers, two-factor sign-in, backups). Read-only. Use it when the owner asks what is left to set up, or on a fresh account, before guide_show.",
+      description: "Reads what remains to install or set up on this Ollobu account (a model, a model that answers, the bots' computers, two-factor sign-in, backups). Read-only. Use it when the owner asks what is left to set up, or on a fresh account, before guide_show.",
       inputSchema: { type: "object", properties: {}, required: [] },
     },
     activity: "reading", label: "Looking at what remains to set up", parallel: true,

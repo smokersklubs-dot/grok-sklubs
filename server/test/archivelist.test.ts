@@ -47,5 +47,5 @@ test("names are cleaned (no control characters, at most 300 entries) and the not
   assert.equal(r.more, true);
   assert.ok(!r.entries!.some((e) => /[\u0000-\u001f]/.test(e.name)));
   assert.match(archiveNote(listArchive(rar(fileBlock("a.txt", 5)))), /RAR archive, not unpacked: 1 entry: a\.txt \(5 bytes\)/);
-  assert.match(archiveNote(listArchive(Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4]))), /7z archive: Sklubot does not open/);
+  assert.match(archiveNote(listArchive(Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c, 0, 4]))), /7z archive: Ollobu does not open/);
 });

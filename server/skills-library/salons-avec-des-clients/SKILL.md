@@ -3,7 +3,7 @@ name: Chats shared with customers
 description: Rules for a bot that sits in a chat or channel shared with customers, suppliers or partners - who is there, whether you were asked, whether you may send; stay quiet unless addressed; never show internal traces; and a four-level sort of incoming messages (ignore, for information, to handle, urgent) with prepared replies for the owner.
 ---
 
-> Adapted from ECC "counterparty-channel-discipline" (© 2026 Affaan Mustafa and ECC contributors, MIT); the four-level sort is Sklubot's own text. Modified for Sklubot (2026-11-22): runtime and adapter details removed, rewritten as plain rules for a Sklubot bot in a shared workspace, Slack channel or group, translated into French.
+> Adapted from ECC "counterparty-channel-discipline" (© 2026 Affaan Mustafa and ECC contributors, MIT); the four-level sort is Ollobu's own text. Modified for Ollobu (2026-11-22): runtime and adapter details removed, rewritten as plain rules for a Ollobu bot in a shared workspace, Slack channel or group, translated into French.
 
 # Chats shared with customers
 

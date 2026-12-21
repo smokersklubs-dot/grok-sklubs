@@ -28,7 +28,7 @@ import type { BuiltinTool, ToolContext, ToolOutput } from "./tools.js";
  *    double-click; the helper waits for the page to calm down after each action.
  *  - L81: browser_console and browser_network, read-only, header values that can carry a secret masked.
  *
- * Every action keeps Sklubot's gates: a click whose words commit something is bound and asked like screen_click (bind.ts,
+ * Every action keeps Ollobu's gates: a click whose words commit something is bound and asked like screen_click (bind.ts,
  * authorize.ts) and never "found again" by its name; element_fill never ticks a box whose words commit something; a file
  * upload asks the user every time; the server refuses screen actions while the user drives (tools.ts respectDriver).
  */

@@ -5,14 +5,14 @@ description: Before making a page, a visual or a document for the user, find and
 
 # Brand design
 
-An original Sklubot skill.
+An original Ollobu skill.
 
 ## Finding the brand (in this order)
 
 0. **The brand sheet**: ~/team/charte.md on your computer (written with the owner by the "Brand interview" and "Brand sheet (design)" skills). When it exists, it is the reference; read it first.
 1. **The shared profile** (the "About the user" section of your context): company, preferences.
 2. **Your memories**: memory_search for "brand", "colours", "logo", "style guide", "font", the company's name.
-3. **Files**: the style guide, the logo or an earlier document the user gave you (your library, ~/team on your computer, or a folder they share through Sklubot Relais — only if they asked you to).
+3. **Files**: the style guide, the logo or an earlier document the user gave you (your library, ~/team on your computer, or a folder they share through Ollobu Relais — only if they asked you to).
 4. **Their website**: if they have an official site, open it (browser_open, page_read) to note the colours and fonts it really uses.
 5. **Otherwise, ask** one short question (ask_user): "Do you have colours, a font or a logo to follow? If not, I will suggest a style."
 

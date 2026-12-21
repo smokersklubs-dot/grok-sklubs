@@ -5,7 +5,7 @@
  * Clean room: built from docs/cleanroom/10-timon.md (T1 to T8) only (the studied product is AGPL-3.0: ideas only,
  * none of its code was read).
  *
- * It does not duplicate the rest of Sklubot:
+ * It does not duplicate the rest of Ollobu:
  *  - a task RUNS as a goal (agent/goals.ts) of its bot, in its own thread — the same rounds, approvals, round cap, pause
  *    and evidence as any goal; this module only listens to the goal's end (onGoalStatus, origin "board");
  *  - a task may FOLLOW a « Chantier » (chantiers.ts): it is done when that chantier is done; the chantier keeps its own

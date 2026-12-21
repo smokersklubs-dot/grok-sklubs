@@ -37,7 +37,7 @@ function footer(loc: Loc): string {
   return `<footer>${l.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</footer>`;
 }
 function page(loc: Loc, title: string, body: string, other: [string, string]): string {
-  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Sklubot</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
+  return `<!doctype html><html lang="${loc}" dir="${textDir(loc)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — Ollobu</title><style>${css}</style></head><body><main>${body}<p class="muted"><a href="${other[0]}">${other[1]}</a></p></main>${footer(loc)}</body></html>`;
 }
 const draftBanner = (loc: Loc) => loc === "fr"
   ? `<p class="draft">Brouillon — à faire valider par un professionnel. Ce modèle n'est pas un conseil juridique ; les passages ${TODO} doivent être remplis avant toute mise en ligne commerciale.</p>`
@@ -70,7 +70,7 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings): s
 <p class="muted">${esc(fr ? p.descriptionFr : p.descriptionEn)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
 <a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a></section>`;
   }).join("");
-  // No Sklubot credits for sale (the default): every account brings its own AI account.
+  // No Ollobu credits for sale (the default): every account brings its own AI account.
   const own = s.creditsForSale || !plans.some(isFreeOffer) ? "" : `<p class="lead">${fr ? "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement." : "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly."}</p>\n`;
   const body = `<h1>${fr ? "Tarifs" : "Pricing"}</h1>
 ${own}<p class="muted">${fr ? "Prix par mois. Le budget IA est compté en euros pour chaque mois civil ; une fois épuisé, les bots s'arrêtent sur les clés du service (tu peux recharger, utiliser ta propre clé ou attendre le mois suivant). Rien n'est facturé au-delà de ton offre sans ton accord." : "Prices per month. The AI budget is counted in euros for each calendar month; once it is used up, bots stop on the service's keys (you can top up, use your own key, or wait for the next month). Nothing beyond your plan is billed without your agreement."}</p>
@@ -94,7 +94,7 @@ export function legalNoticePage(loc: Loc, l: HostedLegal): string {
 <h2>${fr ? "Hébergement" : "Hosting"}</h2>
 <p>${fill(l.host)}${fr ? " (nom, adresse et téléphone de l'hébergeur)" : " (the host's name, address and phone number)"}</p>
 <h2>${fr ? "Logiciel" : "Software"}</h2>
-<p>${fr ? "Le service repose sur Sklubot, logiciel libre publié sous licence MIT." : "The service runs Sklubot, free software published under the MIT licence."}</p>
+<p>${fr ? "Le service repose sur Ollobu, logiciel libre publié sous licence MIT." : "The service runs Ollobu, free software published under the MIT licence."}</p>
 <h2>${fr ? "Données personnelles" : "Personal data"}</h2>
 <p>${fr ? `Voir la <a href="/confidentialite">politique de confidentialité</a> et les <a href="/cgu">CGU</a>.` : `See the <a href="/privacy">privacy policy</a> and the <a href="/terms">terms of service</a>.`}</p>`;
   return page(loc, fr ? "Mentions légales" : "Legal notice", body, fr ? ["/legal-notice", "English version"] : ["/mentions-legales", "Version française"]);
@@ -109,7 +109,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings): string {
   const grace = s.graceDays;
   const body = fr ? `${draftBanner(loc)}<h1>Conditions générales d'utilisation et de vente (CGU / CGV)</h1>
 <p class="muted">Version du ${TODO}. Service édité par ${who} (voir les <a href="/mentions-legales">mentions légales</a>).</p>
-<h2>1. Objet</h2><p>Les présentes conditions régissent l'accès au service hébergé Sklubot (le « Service ») et sa vente. Créer un compte vaut acceptation des présentes conditions, que tu acceptes en cochant la case prévue à l'inscription.</p>
+<h2>1. Objet</h2><p>Les présentes conditions régissent l'accès au service hébergé Ollobu (le « Service ») et sa vente. Créer un compte vaut acceptation des présentes conditions, que tu acceptes en cochant la case prévue à l'inscription.</p>
 <h2>2. Le Service</h2><p>Le Service met à ta disposition des assistants d'intelligence artificielle (« bots ») qui peuvent converser, garder des souvenirs, exécuter des routines, utiliser un ordinateur virtuel et des applications que tu connectes. Les capacités exactes dépendent de l'offre choisie (<a href="/tarifs">tarifs</a>).</p>
 <h2>3. Compte</h2><p>Tu dois être majeur·e (ou avoir l'accord de ton représentant légal) et fournir une adresse e-mail valide. Tu es responsable de la confidentialité de tes identifiants et de l'usage fait de ton compte. ${TODO} (conditions d'âge minimal, usage professionnel ou personnel).</p>
 <h2>4. Offres, prix et paiement</h2><p>Les offres, leurs prix et leurs limites sont décrits sur la page <a href="/tarifs">Tarifs</a>, au jour de la souscription. Prix ${TODO} (TTC / HT). Les offres payantes commencent par un essai de ${trial} jours ; à son terme, l'abonnement doit être réglé pour continuer. Moyens de paiement, facturation et renouvellement : ${TODO}. Les crédits IA prépayés achetés en ligne sont vendus par notre revendeur Paddle (${TODO} : dénomination exacte de l'entité Paddle qui vend), qui agit comme vendeur officiel (« merchant of record ») : il encaisse le paiement, facture, applique la TVA et ses propres conditions d'achat, affichées au moment du paiement. Les crédits sont ajoutés à ton compte dès que Paddle confirme le paiement ; en cas de remboursement, les crédits correspondants encore disponibles sont retirés. En cas de défaut de paiement, le compte passe « en retard de paiement » pendant ${grace} jours, puis il est suspendu (lecture seule : connexion, consultation, export et suppression restent possibles ; les bots et routines sont arrêtés).</p>
@@ -120,13 +120,13 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings): string {
 <h2>9. Contenus générés par l'intelligence artificielle</h2><p>Tu interagis avec des systèmes d'intelligence artificielle : les réponses, textes, images, vidéos et actions des bots sont produits automatiquement par des modèles d'IA (transparence prévue à l'article 50 du règlement européen sur l'IA, règlement (UE) 2024/1689). Ils peuvent être inexacts, incomplets ou inadaptés : vérifie-les avant de t'y fier ou de les publier, et signale-les comme générés par une IA lorsque la loi l'exige. Les actions sensibles (paiements, envois, suppressions) te sont soumises pour accord.</p>
 <h2>10. Responsabilité</h2><p>Le Service est fourni avec une obligation de moyens. ${TODO} (limites de responsabilité, disponibilité, sauvegardes). Rien dans les présentes ne limite les droits que la loi garantit aux consommateurs.</p>
 <h2>11. Données personnelles</h2><p>Le traitement de tes données est décrit dans la <a href="/confidentialite">politique de confidentialité</a>. Sous-traitants (fournisseurs de modèles d'IA, hébergeur) : ${TODO}. Paiement des crédits : Paddle, revendeur et vendeur officiel, qui traite tes données de paiement selon sa propre politique de confidentialité. Tu peux exercer tes droits (accès, rectification, effacement, portabilité, opposition) à ${contact} et saisir la CNIL.</p>
-<h2>12. Propriété intellectuelle</h2><p>Tu restes titulaire des contenus que tu fournis. Le logiciel Sklubot est publié sous licence MIT. ${TODO}</p>
+<h2>12. Propriété intellectuelle</h2><p>Tu restes titulaire des contenus que tu fournis. Le logiciel Ollobu est publié sous licence MIT. ${TODO}</p>
 <h2>13. Médiation de la consommation</h2><p>En cas de litige, tu peux recourir gratuitement au médiateur de la consommation : ${mediator} (articles L612-1 et suivants du Code de la consommation), après une réclamation écrite préalable auprès de l'éditeur.</p>
 <h2>14. Modification des conditions</h2><p>L'éditeur peut modifier les présentes conditions ; tu en es informé·e ${TODO} jours avant leur entrée en vigueur et peux résilier si tu les refuses.</p>
 <h2>15. Droit applicable</h2><p>Droit français. ${TODO} (juridiction compétente ; pour les consommateurs, les règles légales de compétence s'appliquent).</p>`
     : `${draftBanner(loc)}<h1>Terms of service and sale</h1>
 <p class="muted">Version of ${TODO}. Service published by ${who} (see the <a href="/legal-notice">legal notice</a>).</p>
-<h2>1. Purpose</h2><p>These terms govern access to and the sale of the hosted Sklubot service (the "Service"). Creating an account means accepting them, which you do by ticking the box at sign-up.</p>
+<h2>1. Purpose</h2><p>These terms govern access to and the sale of the hosted Ollobu service (the "Service"). Creating an account means accepting them, which you do by ticking the box at sign-up.</p>
 <h2>2. The Service</h2><p>The Service gives you artificial intelligence assistants ("bots") that can chat, remember, run routines, use a virtual computer and the apps you connect. What exactly is included depends on your plan (<a href="/pricing">pricing</a>).</p>
 <h2>3. Account</h2><p>You must be an adult (or have your legal guardian's consent) and give a valid e-mail address. You are responsible for keeping your credentials secret and for what is done with your account. ${TODO}</p>
 <h2>4. Plans, prices and payment</h2><p>Plans, prices and limits are those of the <a href="/pricing">pricing</a> page on the day you subscribe. Prices ${TODO} (VAT). Paid plans start with a ${trial}-day trial; after it, the subscription must be paid to continue. Payment means, invoicing and renewal: ${TODO}. Prepaid AI credits bought online are sold by our reseller Paddle (${TODO}: exact name of the Paddle entity that sells), which acts as merchant of record: it takes the payment, issues the invoice, applies VAT and its own buyer terms, shown at checkout. Credits are added to your account as soon as Paddle confirms the payment; after a refund, the matching credits still available are removed. If a payment is missing, the account is "past due" for ${grace} days, then suspended (read-only: you can still sign in, look at, export and delete your data; bots and routines stop).</p>
@@ -137,7 +137,7 @@ export function termsPage(loc: Loc, l: HostedLegal, s: HostedSettings): string {
 <h2>9. AI-generated content</h2><p>You are interacting with artificial intelligence systems: the bots' answers, texts, images, videos and actions are produced automatically by AI models (transparency under Article 50 of the EU AI Act, Regulation (EU) 2024/1689). They may be inaccurate, incomplete or unsuitable: check them before relying on or publishing them, and label them as AI-generated where the law requires it. Sensitive actions (payments, sending, deleting) are submitted to you for approval.</p>
 <h2>10. Liability</h2><p>The Service is provided on a best-efforts basis. ${TODO}. Nothing here limits the rights the law guarantees to consumers.</p>
 <h2>11. Personal data</h2><p>How your data is processed is described in the <a href="/privacy">privacy policy</a>. Processors (AI model providers, host): ${TODO}. Payment for credits: Paddle, reseller and merchant of record, which processes your payment details under its own privacy policy. You can exercise your rights at ${contact} and complain to the CNIL.</p>
-<h2>12. Intellectual property</h2><p>You keep the rights to the content you provide. The Sklubot software is published under the MIT licence. ${TODO}</p>
+<h2>12. Intellectual property</h2><p>You keep the rights to the content you provide. The Ollobu software is published under the MIT licence. ${TODO}</p>
 <h2>13. Consumer mediation</h2><p>In a dispute, you may use the consumer mediator free of charge: ${mediator} (French Consumer Code, articles L612-1 ff.), after a prior written complaint to the publisher.</p>
 <h2>14. Changes</h2><p>The publisher may change these terms; you are told ${TODO} days before they apply and may cancel if you refuse them.</p>
 <h2>15. Governing law</h2><p>French law. ${TODO}</p>`;
@@ -163,7 +163,7 @@ export function payPage(loc: Loc, o: { env: "sandbox" | "production"; clientToke
   const body = `<h1>${fr ? "Paiement" : "Payment"}</h1>
 <p class="muted" id="msg">${fr ? "Ouverture du paiement sécurisé de Paddle, notre revendeur…" : "Opening Paddle's secure checkout, our reseller…"}</p>
 <p class="muted">${fr ? "Paddle est le revendeur officiel et gère la TVA. Vérifie le montant et les conditions affichées avant de confirmer." : "Paddle is the merchant of record and handles VAT. Review the amount and terms shown before confirming."}</p>
-<p><a href="${esc(o.publicUrl)}/?${returnKey}=cancel">${fr ? "Revenir à Sklubot" : "Back to Sklubot"}</a></p>
+<p><a href="${esc(o.publicUrl)}/?${returnKey}=cancel">${fr ? "Revenir à Ollobu" : "Back to Ollobu"}</a></p>
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js" nonce="${o.nonce}"></script>
 <script nonce="${o.nonce}">(function(){var c=${cfg};var done=false;var msg=document.getElementById("msg");
 if(typeof Paddle==="undefined"){msg.textContent=${JSON.stringify(fr ? "Le paiement n'a pas pu se charger. Vérifie ta connexion, puis réessaie depuis Réglages → Crédits." : "The payment could not load. Check your connection, then try again from Settings → Credits.")};return;}

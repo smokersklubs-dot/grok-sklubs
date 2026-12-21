@@ -8,7 +8,7 @@
  *    carries a `Stripe-Signature`. A signed call is also de-duplicated by its signature (a replay with a changed id but
  *    the same signature; timestamped formats only). Kept DEDUPE_MS (7 days). A call with no id is never treated as a
  *    repeat (the same body may honestly be sent twice).
- *  - Optional HMAC-SHA256 signature, per webhook. The secret is created by Sklubot (shown once) or pasted from the
+ *  - Optional HMAC-SHA256 signature, per webhook. The secret is created by Ollobu (shown once) or pasted from the
  *    service (Stripe and others create their own); it is stored sealed with the data key (datakey.ts, column
  *    `routine_hooks.secret_enc`, re-sealed by the key rotation like every *_enc column). Once a secret is set, an
  *    unsigned or wrongly signed call is refused (401) and logged, and does not use the hook's rate budget. A new secret
