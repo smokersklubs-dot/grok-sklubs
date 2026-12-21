@@ -3846,6 +3846,7 @@ export const zh: PartialDict = {
   "call.micPick": "通话麦克风",
   "call.micDefault": "默认麦克风",
   "call.micChanged": "已切换麦克风。",
+  "call.micSwitchFailed": "此麦克风不可用：通话继续使用当前麦克风。",
   "call.micReconnected": "麦克风停止了：已切换到默认麦克风，通话继续。",
   "call.micLost": "麦克风停止了，也没有其他可用的麦克风。请接上一个，然后重新通话。",
   "call.server": "服务器语音",

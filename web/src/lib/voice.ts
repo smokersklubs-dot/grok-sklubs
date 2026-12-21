@@ -371,6 +371,8 @@ async function switchMic(c: Conn, id: string, lost = false): Promise<boolean> {
   let next: MediaStream;
   try { next = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(MIC_BASE, id) }); } catch {
     if (c.closed || conn !== c) return false;
+    // The user picked a busy or refused microphone: the current one still works, so the call goes on with it.
+    if (!lost) { useStore.getState().showToast(t("call.micSwitchFailed")); return false; }
     // No microphone any more: end the call for real (socket, audio, playback), not just its screen.
     teardown(c);
     if (c.ws.readyState === WebSocket.OPEN) { c.ws.send(JSON.stringify({ type: "bye" })); c.ws.close(1000, "mic-lost"); }

@@ -309,7 +309,9 @@ test("a lost microphone with no other one ends the call for real (socket, audio)
     const r = await page.evaluate(async (s) => {
       const t = window.__t;
       t.mic.fail = true;
-      await t.voice.changeCallMic("gone");
+      // The microphone stops by itself (unplugged): its track ends, and no other one can be opened.
+      t.streams.at(-1).getAudioTracks()[0].dispatchEvent(new Event("ended"));
+      await new Promise((r) => setTimeout(r, 50));
       const c = t.useStore.getState().call;
       return { bye: t.sockets[s].sent.some((m) => m.type === "bye"), code: t.sockets[s].closedWith, active: t.voice.serverCallActive(),
         ctx: t.contexts.at(-1).state, status: c.status, error: c.error, micLost: t.i18n.t("call.micLost") };
@@ -320,6 +322,25 @@ test("a lost microphone with no other one ends the call for real (socket, audio)
     assert.equal(r.ctx, "closed");
     assert.equal(r.status, "error");
     assert.equal(r.error, r.micLost);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("picking a busy microphone keeps the call on the current one and says so", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "busy");
+    const r = await page.evaluate(async (s) => {
+      const t = window.__t;
+      t.mic.fail = true;
+      const switched = await t.voice.changeCallMic("busy-one");
+      return { switched, bye: t.sockets[s].sent.some((m) => m.type === "bye"), active: t.voice.serverCallActive(),
+        status: t.useStore.getState().call.status, toast: t.toasts.at(-1), msg: t.i18n.t("call.micSwitchFailed") };
+    }, ws);
+    assert.equal(r.bye, false);
+    assert.equal(r.active, true);
+    assert.notEqual(r.status, "error");
+    assert.equal(r.toast, r.msg);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
