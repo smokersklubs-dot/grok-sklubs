@@ -1,6 +1,6 @@
 # Préproduction privée de Sklubot (réception SS22–SS24 du Social Studio) — à côté de la production sur le même Coolify.
 # Tout est séparé de la production : volume de données, réseau, secrets. Pas d'ordinateurs de bots, pas de voix locale,
-# inscriptions fermées (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
+# inscriptions fermées par défaut (seules les adresses de SKLUBOT_ALLOWED_EMAILS). Ne jamais réutiliser docker-compose.coolify.yml
 # pour une deuxième instance : ses volumes et réseaux ont des noms fixes (sklubot_data…) et seraient PARTAGÉS.
 # La publication réelle n'est ouverte que pour les réseaux de SKLUBOT_SOCIAL_REMOTE_NETWORKS (server/src/social-local-policy.ts).
 services:
@@ -23,11 +23,24 @@ services:
       CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
       CLOUDFLARE_API_TOKEN: "${CLOUDFLARE_API_TOKEN:-}"
       TRUST_PROXY: "1"
-      OPEN_SIGNUP: "0"
-      ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS}"
+      # Beta publique volontaire uniquement après recette SMTP, Turnstile, sauvegarde et quotas.
+      OPEN_SIGNUP: "${SKLUBOT_OPEN_SIGNUP:-0}"
+      ALLOWED_EMAILS: "${SKLUBOT_ALLOWED_EMAILS:-}"
+      TURNSTILE_SITE_KEY: "${SKLUBOT_TURNSTILE_SITE_KEY:-}"
+      TURNSTILE_SECRET_KEY: "${SKLUBOT_TURNSTILE_SECRET_KEY:-}"
+      SIGNUP_PER_IP: "${SKLUBOT_SIGNUP_PER_IP:-5}"
+      SIGNUP_GLOBAL: "${SKLUBOT_SIGNUP_GLOBAL:-30}"
+      SMTP_HOST: "${SKLUBOT_SMTP_HOST:-}"
+      SMTP_PORT: "${SKLUBOT_SMTP_PORT:-}"
+      SMTP_TLS: "${SKLUBOT_SMTP_TLS:-}"
+      SMTP_USER: "${SKLUBOT_SMTP_USER:-}"
+      SMTP_PASS: "${SKLUBOT_SMTP_PASS:-}"
+      SMTP_FROM: "${SKLUBOT_SMTP_FROM:-}"
       # Code demandé à la création du premier compte (à lire dans Coolify, jamais dans Git).
       SETUP_CODE: "${SKLUBOT_SETUP_CODE:-}"
-      EMAIL_VERIFICATION: "0"
+      # La recette privée conserve son comportement; le garde impose la verification en beta publique.
+      EMAIL_VERIFICATION: "${SKLUBOT_EMAIL_VERIFICATION:-0}"
+      PUBLIC_BETA_READY: "${SKLUBOT_PUBLIC_BETA_READY:-0}"
       # Mode hébergé et paiement Paddle : éteints par défaut, à activer seulement pour la recette sandbox
       # (SKLUBOT_HOSTED_MODE=1, SKLUBOT_PADDLE_ENV=sandbox et les clés du compte Paddle de TEST, jamais celles du réel).
       HOSTED_MODE: "${SKLUBOT_HOSTED_MODE:-0}"
@@ -73,6 +86,23 @@ services:
       SKLUBOT_LIVE_TEXT: "${SKLUBOT_LIVE_TEXT:-0}"
       SKLUBOT_RELAY_VISION_MODEL: "${SKLUBOT_RELAY_VISION_MODEL:-}"
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
+    # Ne pas ouvrir par erreur : un opt-in et les deux protections doivent être prêts.
+    # Si un prérequis manque, continuer en recette privée sans casser le service.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        case "$OPEN_SIGNUP" in
+          1|true)
+            if [ "$PUBLIC_BETA_READY" != "1" ] || [ -z "$SMTP_HOST" ] || [ -z "$SMTP_FROM" ] || [ -z "$TURNSTILE_SITE_KEY" ] || [ -z "$TURNSTILE_SECRET_KEY" ]; then
+              echo "[preprod] beta publique non qualifiee : inscriptions fermees"
+              export OPEN_SIGNUP=0
+            else
+              export EMAIL_VERIFICATION=1
+            fi
+            ;;
+        esac
+        exec node server/dist/index.js
     volumes:
       - sklubot_preprod_data_v2:/data
     read_only: true
