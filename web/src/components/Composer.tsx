@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ComposerMeta } from "./ComposerMeta"; import { archiveKind, longPasteFile, prepareFiles } from "../lib/attachplus";
-import { api, errText } from "../api";
+import { api, errText, SEND_TIMEOUT_MS } from "../api";
 import { t, useT } from "../i18n";
 import { useStore, type Upload } from "../store";
 import type { Bot, Live, Row, SkillRef } from "../types";
@@ -388,7 +388,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
       const paths = sent.map((u) => u.attachment?.path).filter((p): p is string => !!p);
       // One key per message, the same again if this send is retried after a lost reply: never two messages (sendKey.ts).
       const keys = sendKeysFor(bot.id);
-      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, undefined, userId);
+      const r = await api<{ row: Row }>("POST", `/bots/${bot.id}/messages`, { text, ...(paths.length ? { attachments: paths } : {}), ...(goalMode ? { goal: true } : {}), clientKey: keys.keyFor(JSON.stringify([text, paths, goalMode])) }, AbortSignal.timeout(SEND_TIMEOUT_MS), userId); // a dead connection ends in « Réessayer », never a stuck button (same clientKey: no duplicate)
       keys.done();
       const current = useStore.getState();
       if (current.user?.id !== userId || current.bots[bot.id]?.generation !== bot.generation ||

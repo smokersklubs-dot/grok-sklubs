@@ -36,7 +36,8 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   try {
     res = await fetch("/api" + path, { credentials: "same-origin", ...init });
   } catch {
-    if (init.signal?.aborted) throw init.signal.reason;
+    // A deadline (AbortSignal.timeout) is a lost connection for the user, not the browser's English DOMException.
+    if (init.signal?.aborted && (init.signal.reason as { name?: unknown } | undefined)?.name !== "TimeoutError") throw init.signal.reason;
     throw new ApiError(t("api.unreachable"), 0);
   }
   if (res.status === 204) return undefined as T;
@@ -108,6 +109,9 @@ export async function apiUpload<T = unknown>(path: string, file: File, progress?
 export function apiBlob<T = unknown>(path: string, blob: Blob): Promise<T> {
   return request<T>(path, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
 }
+
+/** Deadline of a request that must not hang on a dead connection (sending a message, loading a chat). */
+export const SEND_TIMEOUT_MS = 30_000;
 
 export const errText = (e: unknown): string => (e instanceof Error && e.message ? e.message : t("api.generic"));
 
