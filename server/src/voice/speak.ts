@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { createHash } from "node:crypto";
 import { RateWindow } from "../hardening.js";
 import { tr } from "../i18n.js";
+import { privateViewOf } from "../memberchats.js";
 import { bots, clip, rows, users, type BotRecord, type UserRecord } from "../store.js";
 import { speechParts, speechText } from "../speechtext.js";
 import { botAccess } from "../workspaces.js";
@@ -97,6 +98,9 @@ export function registerSpeakRoute(api: Hono<Env>) {
     const seq = Number(c.req.param("seq"));
     const row = Number.isInteger(seq) && seq > 0 ? rows.get(bot.id, bot.generation, seq) : null;
     if (!row) return no(404, "That message does not exist.", "not_found");
+    // « Conversations privées » (memberchats.ts): a reply of someone else's conversation answers like one that does not exist.
+    const own = privateViewOf(bot, user.id, access.owner);
+    if (own !== null && (own === 0 || row.thread !== own)) return no(404, "That message does not exist.", "not_found");
     const body = row.body;
     if (body.kind !== "message" || body.role !== "assistant" || body.streaming || !body.text.trim()) return no(400, "Only a finished reply can be listened to.", "not_a_reply");
     const speaker = speakerOf(bot, body.origin);

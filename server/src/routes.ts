@@ -42,7 +42,7 @@ import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
-import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
+import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
@@ -76,7 +76,7 @@ import { sendPush } from "./push.js";
 import { registerPushRoutes } from "./pushroutes.js";
 import { parseTotp } from "./totp.js";
 import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js"; import { registerBotSharePublic } from "./botshareroutes.js";
-import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
+import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberLiveView, memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
 import { registerDataKeyRoutes } from "./datakeyrotate.js";
 import { detectMapping, loginsFrom, parseCsv, type Mapping } from "./vault-import.js";
 import { VAULT_KINDS, type VaultKind } from "./shared.js";
@@ -367,8 +367,11 @@ export function firstBotIdentity(locale: Locale, name?: unknown, label?: unknown
   };
 }
 
+/** Signing in or up opens a session in this browser: only from our own pages (an app sends no Origin). */
+const ownPage = (c: Context) => { if (!originAllowed(c.req.header("origin"), c.req.header("host"))) fail(403, "Cross-site request refused."); };
+
 api.post("/auth/signup", async (c) => {
-  const b = await body(c);
+  ownPage(c); const b = await body(c);
   // Wave 6: a workspace invitation lets its addressee create an account even when new accounts are closed.
   const invite = typeof b.invite === "string" && b.invite ? invites.peek(b.invite) : null;
   const invited = !!invite && invite.email.toLowerCase() === String(b.email ?? "").trim().toLowerCase();
@@ -381,7 +384,6 @@ api.post("/auth/signup", async (c) => {
   const password = String(b.password ?? "");
   if (!/^[^@\s]+@[^@\s]+$/.test(email)) fail(400, "Enter a valid email address.");
   if (password.length < 8) fail(400, "Choose a password of at least 8 characters.");
-  if (users.byEmail(email)) fail(409, "An account with this email already exists.");
   if (config.allowedEmails.length && !config.allowedEmails.includes(email.toLowerCase()) && !invited) fail(403, "This address is not allowed to create an account on this server.");
   const locale = pickLocale(b.locale, c.req.header("accept-language"));
   const firstAccount = users.count() === 0;
@@ -390,6 +392,7 @@ api.post("/auth/signup", async (c) => {
   try { assertEmailSignupPossible(firstAccount); } catch (err) { if (err instanceof PublicSignupError) return c.json({ error: err.text(locale), code: err.code }, err.status); throw err; }
   // OPEN_SIGNUP (publicsignup.ts): rate limits, disposable addresses and Turnstile on open sign-ups, before anything is created.
   await publicSignupGate(c, { email, token: b.turnstileToken, first: firstAccount, invited: invited || planInviteOpens(b.planInvite, email) });
+  if (users.byEmail(email)) fail(409, "An account with this email already exists."); // after the protections above, like any address
   // Hosted mode: the plan the account starts on and the terms of service, checked before anything is created.
   const choice: SignupChoice | null = signupChoice({ plan: b.plan, planInvite: b.planInvite, acceptTerms: b.acceptTerms, email, first: users.count() === 0 });
   // The account's first bot needs a place in the team (MAX_BOTS): checked before anything is created.
@@ -416,7 +419,7 @@ api.get("/invites/:token", (c) => {
 });
 
 api.post("/auth/login", async (c) => {
-  const b = await body(c);
+  ownPage(c); const b = await body(c);
   const email = String(b.email ?? "").trim().toLowerCase();
   throttle(`ip:${clientIp(c)}`, 30);
   // Per address + account: failures from one address never lock the account for its owner elsewhere.
@@ -425,7 +428,7 @@ api.post("/auth/login", async (c) => {
   const password = String(b.password ?? "");
   // Each refused password counts for the Sentinelle (a burst of them may be someone trying passwords): the address only.
   if (!user) { await dummyCheck(password); noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
-  if (!(await verifyPasswordAsync(password, user!.passHash))) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
+  if (!(await verifyPasswordAsync(password, user!.passHash)) || users.byId(user!.id)?.passHash !== user!.passHash) { noteSignal("login_failure", clientIp(c)); fail(401, "Wrong email or password."); }
   attempts.delete(`login:${clientIp(c)}:${email}`);
   const second = startSession(c, user!.id, "password");
   if (second) return c.json(second);
@@ -576,14 +579,15 @@ registerCrmMcpConnect(api);
 
 api.get("/events", (c) =>
   streamSSE(c, async (stream) => {
-    const user = c.get("user");
+    const user = c.get("user"), token = getCookie(c, SESSION_COOKIE);
+    const authorized = streamGuard(() => userForToken(token)?.id === user.id && !emailGateBlocks(user.id)); // a session closed elsewhere closes its stream
     const queue: ServerEvent[] = [{ type: "hello", now: Date.now() }];
     let wake: (() => void) | null = null;
     const off = subscribe(user.id, (e) => { queue.push(e); wake?.(); });
     stream.onAbort(() => { off(); wake?.(); });
     try {
-      while (!stream.aborted) {
-        while (queue.length) await stream.writeSSE({ data: JSON.stringify(queue.shift()) });
+      while (!stream.aborted && authorized()) {
+        if (queue.length) { await stream.writeSSE({ data: JSON.stringify(queue.shift()) }); continue; }
         const timedOut = await new Promise<boolean>((resolve) => {
           const timer = setTimeout(() => resolve(true), 20_000);
           wake = () => { clearTimeout(timer); resolve(false); };
@@ -729,7 +733,7 @@ api.get("/bots", (c) => {
   const shared = sharedBotsFor(c.get("user").id);
   return c.json({
     bots: [...list.map(ownBotView), ...shared.map(sharedBotView)],
-    live: Object.fromEntries([...list.map((b) => [b.id, getLive(b.id)]), ...shared.map((a) => [a.bot.id, getLive(a.bot.id)])]),
+    live: Object.fromEntries([...list.map((b) => [b.id, getLive(b.id)]), ...shared.map((a) => [a.bot.id, memberLiveView(c.get("user").id, a.bot, getLive(a.bot.id))])]),
   });
 });
 

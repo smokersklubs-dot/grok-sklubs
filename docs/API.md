@@ -17,7 +17,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/auth/password/forgot` | `{ email, locale? }` | `{ ok: true }` — always the same answer whether the address has an account; the link (`/?reset=<token>`, 30 min, single use) is sent afterwards. 409 when no SMTP account is set up; 403 when throttled |
 | POST | `/auth/password/reset/check` | `{ token }` | `{ valid: boolean }` — does not use the link up |
 | POST | `/auth/password/reset` | `{ token, password }` | `{ user }` + session cookie — every other session of the account is deleted; 400 for a used/expired link |
-| POST | `/auth/email/confirm` | `{ token }` | `{ ok, email }` — applies a change of address (link `/?email_change=<token>` sent to the new address); 409 if the address was taken meanwhile |
+| POST | `/auth/email/confirm` | `{ token, password? }` | `{ ok, email }` — applies a change of address (link `/?email_change=<token>` sent to the new address); 403 `code: "confirm_password"` in a browser that is not signed in to the account: send its password with the token; 409 if the address was taken meanwhile |
 | GET | `/account/email` | – | `{ email, pending: { email, expiresAt } \| null, mail: boolean, hasPassword: boolean }` |
 | POST | `/account/email` | `{ email, password }` | `{ applied, pending, user? }` — with SMTP: confirmation link to the new address, notice to the old one; without: applied at once. 401 wrong password, 409 no password yet (Google account) or address taken (no SMTP only) |
 | DELETE | `/account/email/pending` | – | `{ pending: null }` |

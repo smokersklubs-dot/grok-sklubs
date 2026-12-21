@@ -499,8 +499,7 @@ const BODY: Record<string, unknown> = { "POST /continuity/queue/:job": { action:
 const VIEWER_SHARED: Record<string, number> = {
   "GET /bots/:id/rows": 200,
   "POST /bots/:id/read": 200, // answers ok without changing anything: the unread mark is the owner's
-  // « Écouter les réponses » (voice/speak.ts): who may read the chat may listen to it. Row 1 is A's own message, not a reply.
-  "POST /bots/:id/rows/:seq/speak": 400,
+  // « Écouter les réponses » (voice/speak.ts): only a reply of their own conversation (none here): 404, like everything unlisted.
   // « Ce que le bot sait de moi » (memberprefs.ts): their own lines only (none here); deleting all of them deletes only theirs.
   "GET /bots/:id/about-me": 200, "DELETE /bots/:id/about-me/prefs": 200,
   // Capabilities projection (capabilityprojection.ts): a member viewing a shared bot gets its filtered
@@ -844,7 +843,12 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
   const b = await call(api, "b", "GET", "/today?date=");
   assert.equal(b.status, 200);
   assert.ok(!leakIn(b.text) && !b.text.includes(ids.bot1) && !b.text.includes(ids.bot2), `B got: ${b.text.slice(0, 200)}`);
+  // Private conversations (the default): what was finished in A's chat stays there; « Communes » shows it to V.
+  const apart = await call(api, "v", "GET", "/today");
+  assert.deepEqual([apart.status, apart.json.done, leakIn(apart.text)], [200, [], false]);
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "shared" })).status, 200);
   const v = await call(api, "v", "GET", "/today");
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "private" })).status, 200);
   assert.equal(v.status, 200);
   assert.deepEqual(v.json.done.map((g: any) => g.botId), [ids.bot1]);
   assert.ok(v.text.includes("ALPHASECRET goal done bot1"));
@@ -968,8 +972,14 @@ test("« Écouter » (POST /bots/:id/rows/:seq/speak): a reply is heard by whoev
   assert.equal(own.status, 409);
   assert.equal(own.json.code, "no_tts");
   const v = await call(api, "v", "POST", `/bots/${ids.bot1}/rows/${reply}/speak`, {});
-  assert.equal(v.status, 409, "the viewer reads the chat, so may listen to it");
+  assert.equal(v.status, 404, "private conversations (the default): this reply is not in the viewer's");
   assert.ok(!leakIn(v.text));
+  // « Communes »: the viewer reads the bot's one conversation, so may listen to it.
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "shared" })).status, 200);
+  const shared = await call(api, "v", "POST", `/bots/${ids.bot1}/rows/${reply}/speak`, {});
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "private" })).status, 200);
+  assert.equal(shared.status, 409);
+  assert.ok(!leakIn(shared.text));
   // B, a stranger, and V on the bot that is not shared: as if it did not exist.
   for (const [who, bot] of [["b", ids.bot1], ["b", ids.bot2], ["v", ids.bot2]] as const) {
     const r = await call(api, who, "POST", `/bots/${bot}/rows/${reply}/speak`, {});

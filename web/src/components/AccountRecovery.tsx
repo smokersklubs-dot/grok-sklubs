@@ -13,6 +13,7 @@ import { useStore } from "../store";
 import type { User } from "../types";
 import { Icon } from "./Icon";
 import { TurnstileWidget } from "./Turnstile";
+import { asksPassword, ConfirmPassword } from "./VerifyEmail";
 import { CopyButton, ErrorNote, Loading } from "./ui";
 import "./AccountRecovery.css";
 
@@ -209,18 +210,19 @@ export function ResetPasswordPage({ token, onDone }: { token: string; onDone: ()
   );
 }
 
-/** The page a change-of-address link opens (no session needed). */
+/** The page a change-of-address link opens (in a browser not signed in to the account, it asks for the password). */
 export function EmailConfirmPage({ token }: { token: string }) {
   const t = useT();
   const locale = useStore((s) => s.locale);
-  const [state, setState] = useState<{ email: string } | { error: string } | null>(null);
+  const [state, setState] = useState<{ email: string } | { error: string } | { why: string } | null>(null);
+  const failed = (err: unknown) => setState(asksPassword(err) ? { why: errText(err) } : { error: errText(err) });
   const confirmation = useRef<{ token: string; promise: Promise<{ email: string }> } | null>(null);
   useEffect(() => {
     let active = true;
     setState(null);
     // StrictMode replays effects; the link is single use, so both effects observe the same request.
     if (confirmation.current?.token !== token) confirmation.current = { token, promise: api<{ email: string }>("POST", "/auth/email/confirm", { token, locale }) };
-    confirmation.current.promise.then((r) => { if (active) setState({ email: r.email }); }, (err) => { if (active) setState({ error: errText(err) }); });
+    confirmation.current.promise.then((r) => { if (active) setState({ email: r.email }); }, (err) => { if (active) failed(err); });
     return () => { active = false; };
     // Once per link (it is single use); the language only changes the error's wording.
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,7 +232,8 @@ export function EmailConfirmPage({ token }: { token: string }) {
       {!state && <p className="muted small" aria-busy="true">{t("emailConfirm.checking")}</p>}
       {state && "email" in state && <p className="signin-notice" role="status"><Icon name="check" size={16} /><span>{t("emailConfirm.done", { email: state.email })}</span></p>}
       {state && "error" in state && <ErrorNote>{state.error}</ErrorNote>}
-      {state && <button type="button" className="btn btn-primary btn-block" onClick={() => location.replace("/")}>{t("emailConfirm.continue")}</button>}
+      {state && "why" in state && <ConfirmPassword why={state.why} confirm={(password) => api<{ email: string }>("POST", "/auth/email/confirm", { token, locale, password }).then((r) => setState({ email: r.email }), (err) => { if (asksPassword(err)) throw err; failed(err); })} />}
+      {state && !("why" in state) && <button type="button" className="btn btn-primary btn-block" onClick={() => location.replace("/")}>{t("emailConfirm.continue")}</button>}
     </Card>
   );
 }

@@ -2,6 +2,7 @@ import { isValidTimezone, localParts } from "./cron.js"; import { localize } fro
 import { q } from "./db.js";
 import { LIVE_HEALTH_SQL } from "./healthlive.js";
 import { hostedMode, hostedSettings, isOperator, operatorBlock, subscriptions, budgetEur, spentEur } from "./hosted.js";
+import { threadSeenBy } from "./memberchats.js";
 import { pauses } from "./pauses.js";
 import type { Card, Locale, RowBody, TodayBotDone, TodayCost, TodayDigestSettings, TodayDone, TodayLink, TodayNeed, TodayReport, TodaySettingsView } from "./shared.js";
 import { bots, clip, now, users, type BotRecord } from "./store.js";
@@ -23,7 +24,7 @@ import { tr } from "./i18n.js";
  *
  * Who sees what (the same rules as the rest of the API): an account sees its own bots (helpers count with the bot they
  * work for). A bot someone shares with you through a workspace adds only what you can already read in its chat (its
- * goals, background tasks and changed files) and, if your role lets you answer for the owner, its pending approvals;
+ * goals, background tasks and changed files; in private mode, your own conversation's) and, if your role lets you answer for the owner, its pending approvals;
  * never the owner's task list, routines, journal or costs. Days are the user's (profile timezone, else check-ins', else UTC).
  *
  * Same idea as OpenMausBot's server/today.ts and shared/today-outcomes.ts (Apache-2.0; ideas only, our own code).
@@ -288,28 +289,33 @@ export function doneOf(userId: string, scope: Scope, start: number, end: number)
     return s ? { top: s, shared: true } : null;
   };
 
+  // The thread where the person sees something of a conversation, or null (a shared bot's private conversations, memberchats.ts).
+  const seenIn = (o: { top: BotRecord; shared: boolean }, generation: number, thread: number) => (o.shared ? threadSeenBy(userId, o.top, generation, thread) : thread);
+
   if (rowsIds.length) {
-    // Goals completed (with their evidence), background tasks finished, files changed: what the chats themselves show.
+    // Goals completed (with their evidence), background tasks finished, files changed: what the chats themselves show them.
     for (const g of q.all<{ bot_id: string; objective: string; evidence: string; summary: string; generation: number; thread: number; card_seq: number | null; updated_at: number }>(
       `SELECT bot_id, objective, evidence, summary, generation, thread, card_seq, updated_at FROM bot_goals WHERE bot_id IN (${marks(rowsIds.length)}) AND status = 'complete' AND updated_at >= ? AND updated_at < ?`, ...rowsIds, start, end)) {
       const o = topOf(g.bot_id); if (!o) continue;
-      add(o.top, o.shared, "goal", g.updated_at, g.objective, g.evidence || g.summary, o.top.id === g.bot_id ? rowLink(o.top, g.generation, g.card_seq, g.thread) : { kind: "bot", botId: o.top.id });
+      const thread = seenIn(o, g.generation, g.thread); if (thread === null) continue;
+      add(o.top, o.shared, "goal", g.updated_at, g.objective, g.evidence || g.summary, o.top.id === g.bot_id ? rowLink(o.top, g.generation, g.card_seq, thread) : { kind: "bot", botId: o.top.id });
     }
     for (const b of q.all<{ bot_id: string; title: string; result: string; generation: number; card_seq: number | null; updated_at: number }>(
       `SELECT bot_id, title, result, generation, card_seq, updated_at FROM bg_tasks WHERE bot_id IN (${marks(rowsIds.length)}) AND state = 'done' AND updated_at >= ? AND updated_at < ?`, ...rowsIds, start, end)) {
-      const o = topOf(b.bot_id); if (!o) continue;
+      const o = topOf(b.bot_id); if (!o || seenIn(o, b.generation, 0) === null) continue; // its card is in the main chat (agent/bgtasks.ts)
       add(o.top, o.shared, "bgTask", b.updated_at, b.title, b.result, o.top.id === b.bot_id ? rowLink(o.top, b.generation, b.card_seq) : { kind: "bot", botId: o.top.id });
     }
     for (const r of q.all<{ bot_id: string; generation: number; seq: number; thread: number; created_at: number; body: string }>(
       `SELECT bot_id, generation, seq, thread, created_at, body FROM rows WHERE bot_id IN (${marks(rowsIds.length)}) AND kind = 'card' AND created_at >= ? AND created_at < ?
          AND json_extract(body, '$.card.type') = 'files'`, ...rowsIds, start, end)) {
       const o = topOf(r.bot_id); if (!o) continue;
+      const thread = seenIn(o, r.generation, r.thread); if (thread === null) continue;
       let card: Extract<Card, { type: "files" }>;
       try { card = (JSON.parse(r.body) as { card: Extract<Card, { type: "files" }> }).card; } catch { continue; }
       const n = (card.files?.length ?? 0) + (card.more ?? 0);
       if (!n) continue;
       const names = (card.files ?? []).slice(0, 3).map((f) => f.path).join(", ");
-      add(o.top, o.shared, "fileEdit", r.created_at, names, card.status === "undone" ? "undone" : "", o.top.id === r.bot_id ? rowLink(o.top, r.generation, r.seq, r.thread) : { kind: "bot", botId: o.top.id }, n, card.status === "undone" ? 0 : Math.min(n, FILES_PER_TURN));
+      add(o.top, o.shared, "fileEdit", r.created_at, names, card.status === "undone" ? "undone" : "", o.top.id === r.bot_id ? rowLink(o.top, r.generation, r.seq, thread) : { kind: "bot", botId: o.top.id }, n, card.status === "undone" ? 0 : Math.min(n, FILES_PER_TURN));
     }
   }
 

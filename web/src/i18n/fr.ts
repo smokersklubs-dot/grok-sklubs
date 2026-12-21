@@ -5160,6 +5160,7 @@ export const fr: Dict = {
   "share.approvals.owner_or_admins": "Moi ou les admins de l'espace",
   "share.createWorkspace": "Créer un espace",
   "share.intro": "Les personnes de l'espace peuvent parler à {name} et lire sa discussion. Il garde tes applis et ton budget ; elles ne voient jamais ses réglages, fichiers ou secrets, et leurs mots n'autorisent jamais d'action en ton nom.",
+  "share.instructions": "N'écris pas d'information confidentielle dans les consignes d'un bot partagé : les admins de l'espace les lisent, et le bot peut en parler dans ses réponses.",
   "share.list": "Seulement les personnes choisies",
   "share.listN": "{n} {n|membre|membres}",
   "share.noWorkspace": "Tu n'es dans aucun espace pour l'instant.",

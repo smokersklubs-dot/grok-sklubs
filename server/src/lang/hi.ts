@@ -7,6 +7,7 @@ export const hi: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "यह लिंक एक्सपायर हो गया है या पहले ही इस्तेमाल हो चुका है। नया लिंक माँगें।",
   "This server cannot send e-mails yet (no SMTP account).": "यह सर्वर अभी ईमेल नहीं भेज सकता (कोई SMTP अकाउंट नहीं)।",
   "The password is wrong.": "पासवर्ड गलत है।",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "यह ब्राउज़र इस अकाउंट में लॉग इन नहीं है। कन्फ़र्म करने के लिए अकाउंट का पासवर्ड टाइप करें। अगर आपने यह नहीं माँगा, तो यह पेज बंद कर दें: कुछ नहीं बदलेगा।",
   "Choose a password first (above): changing your address needs it.": "पहले एक पासवर्ड चुनें (ऊपर): पता बदलने के लिए इसकी ज़रूरत है।",
   "This is already your address.": "यह पहले से आपका पता है।",
   "This address is not allowed on this server.": "इस सर्वर पर इस पते की अनुमति नहीं है।",

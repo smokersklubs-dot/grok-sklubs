@@ -24,6 +24,7 @@ export const ERRORS_FR: Record<string, string> = {
   "Choose a password of at least 8 characters.": "Choisis un mot de passe d’au moins 8 caractères.",
   "Please sign in.": "Connecte-toi.",
   "This address is not allowed to create an account on this server.": "Cette adresse ne peut pas créer de compte sur ce serveur.",
+  "Cross-site request refused.": "Requête d'un autre site refusée.",
   "The setup code is missing or wrong. It was shown at the end of the installation, and is in the server's .env file (SKLUBOT_SETUP_CODE).": "Le code d'installation manque ou est faux. Il a été affiché à la fin de l'installation et se trouve dans le fichier .env du serveur (SKLUBOT_SETUP_CODE).",
   "The current password is wrong.": "Le mot de passe actuel est faux.",
   "The password is wrong.": "Le mot de passe est faux.",

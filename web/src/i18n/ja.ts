@@ -5048,6 +5048,7 @@ export const ja: PartialDict = {
   "share.approvals.owner_or_admins": "自分またはワークスペースの管理者",
   "share.createWorkspace": "ワークスペースを作成",
   "share.intro": "ワークスペースの人は {name} と話し、その会話を読めます。ボットは引き続きあなたのアプリと予算を使います。メンバーには設定・ファイル・秘密は見えず、メンバーの言葉があなたの代わりに操作を許可することもありません。",
+  "share.instructions": "共有ボットの指示に機密情報を書かないでください。ワークスペースの管理者は指示を読むことができ、ボットが返信で触れることもあります。",
   "share.list": "自分が選んだ人だけ",
   "share.listN": "{n} {n|人のメンバー|人のメンバー}",
   "share.noWorkspace": "まだどのワークスペースにも参加していません。",
@@ -12895,6 +12896,8 @@ export const side: SideTexts = {
     "mismatch": "2つのパスワードが一致しません。",
     "setPassword": "このパスワードを使う",
     "passwordSet": "パスワードを保存しました。",
+    "passwordLinkIntro": "設定するには、{email} に送るリンクを開いてください（30 分間有効）。ほかのデバイスはログアウトされます。",
+    "passwordLinkSent": "{email} にリンクを送信しました。受信トレイ（と迷惑メールフォルダー）を確認してください。",
   },
   hosted: {
     "loading": "読み込み中…",

@@ -114,6 +114,7 @@ export const zh: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "这个链接已过期或已被使用。请重新申请。",
   "This server cannot send e-mails yet (no SMTP account).": "这台服务器还不能发送邮件（没有 SMTP 账号）。",
   "The password is wrong.": "密码错误。",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "这个浏览器没有登录这个账号。请输入该账号的密码来确认。如果你没有申请，请关闭这个页面：什么都不会改变。",
   "Choose a password first (above): changing your address needs it.": "请先在上面设置密码：更改地址需要密码。",
   "This is already your address.": "这已经是你的地址了。",
   "This address is not allowed on this server.": "这台服务器不允许这个地址。",

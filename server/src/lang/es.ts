@@ -114,6 +114,7 @@ export const es: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "Este enlace ha caducado o ya se ha usado. Pide uno nuevo.",
   "This server cannot send e-mails yet (no SMTP account).": "Este servidor todavía no puede enviar correos (no hay cuenta SMTP).",
   "The password is wrong.": "La contraseña es incorrecta.",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "Este navegador no tiene la sesión iniciada en esta cuenta. Escribe la contraseña de la cuenta para confirmar. Si no has pedido nada, cierra esta página: no cambia nada.",
   "Choose a password first (above): changing your address needs it.": "Primero elige una contraseña (arriba): hace falta para cambiar tu dirección.",
   "This is already your address.": "Esta ya es tu dirección.",
   "This address is not allowed on this server.": "Esta dirección no está permitida en este servidor.",

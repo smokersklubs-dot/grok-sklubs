@@ -3934,6 +3934,7 @@ export const pt: PartialDict = {
   "share.approvals.owner_or_admins": "Eu ou os administradores do espaço de trabalho",
   "share.createWorkspace": "Criar um espaço de trabalho",
   "share.intro": "As pessoas do espaço de trabalho podem conversar com {name} e ler a conversa dele. Ele continua usando seus apps e seu orçamento; elas nunca veem as configurações, arquivos ou segredos dele, e as palavras delas nunca autorizam ações em seu nome.",
+  "share.instructions": "Não escreva informações confidenciais nas instruções de um bot compartilhado: os administradores do espaço leem essas instruções, e o bot pode mencioná-las nas respostas.",
   "share.list": "Só as pessoas que eu escolher",
   "share.listN": "{n} {n|membro|membros}",
   "share.noWorkspace": "Você ainda não está em nenhum espaço de trabalho.",
@@ -12588,6 +12589,8 @@ export const side: SideTexts = {
     "mismatch": "As duas senhas não são iguais.",
     "setPassword": "Usar esta senha",
     "passwordSet": "Senha salva.",
+    "passwordLinkIntro": "Para escolher, abra o link que enviamos para {email} (válido por 30 minutos). Seus outros dispositivos serão desconectados.",
+    "passwordLinkSent": "Link enviado para {email}. Confira sua caixa de entrada (e a pasta de spam).",
   },
   hosted: {
     "loading": "Carregando…",

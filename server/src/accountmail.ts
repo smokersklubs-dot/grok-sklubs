@@ -35,7 +35,7 @@ import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
-import { checkTurnstile, markVerified } from "./publicsignup.js";
+import { accountUseRefused, addressUnproven, checkTurnstile, claimAddress, markVerified } from "./publicsignup.js";
 import { mailHtml, type MailAction } from "./mailhtml.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
@@ -210,6 +210,47 @@ export function sendLinkMail(kind: "signIn" | "signUp", to: string, locale: Loca
   setImmediate(() => { void sendSystemMail(to, mail.subject, mail.text, linkMailHtml(mail.text, link, kind, locale)).catch(logFailure(kind === "signIn" ? "sign-in link e-mail" : "sign-up link e-mail")); });
 }
 
+/** Security notices about the account (no link in them): what changed, and what to do if it was not its owner. */
+const NOTICES = {
+  googleLinked: {
+    fr: () => ({ subject: "Sklubot : compte Google relié", text: `Bonjour,\n\nTon compte Sklubot est maintenant relié au compte Google de cette adresse : tu peux te connecter avec « Continuer avec Google ». Par sécurité, tes autres appareils ont été déconnectés.\n\nSi ce n'est pas toi, choisis un nouveau mot de passe avec « Mot de passe oublié ? » sur la page de connexion.\n\n— Sklubot (${config.publicUrl})` }),
+    en: () => ({ subject: "Sklubot: Google account linked", text: `Hello,\n\nYour Sklubot account is now linked to the Google account of this address: you can sign in with “Continue with Google”. To be safe, your other devices were signed out.\n\nIf it was not you, choose a new password with “Forgot password?” on the sign-in page.\n\n— Sklubot (${config.publicUrl})` }),
+    es: () => ({ subject: "Sklubot: cuenta de Google vinculada", text: `Hola:\n\nTu cuenta de Sklubot ya está vinculada a la cuenta de Google de esta dirección: puedes iniciar sesión con «Continuar con Google». Por seguridad, se ha cerrado la sesión en tus otros dispositivos.\n\nSi no has sido tú, elige una contraseña nueva con «¿Has olvidado tu contraseña?» en la página de inicio de sesión.\n\n— Sklubot (${config.publicUrl})` }),
+    de: () => ({ subject: "Sklubot: Google-Konto verknüpft", text: `Hallo,\n\ndein Sklubot-Konto ist jetzt mit dem Google-Konto dieser Adresse verknüpft: Du kannst dich mit „Weiter mit Google“ anmelden. Zur Sicherheit wurden deine anderen Geräte abgemeldet.\n\nWenn du das nicht warst, wähle auf der Anmeldeseite über „Passwort vergessen?“ ein neues Passwort.\n\n— Sklubot (${config.publicUrl})` }),
+    it: () => ({ subject: "Sklubot: account Google collegato", text: `Ciao,\n\nil tuo account Sklubot è ora collegato all'account Google di questo indirizzo: puoi accedere con «Continua con Google». Per sicurezza, gli altri tuoi dispositivi sono stati disconnessi.\n\nSe non sei stato tu, scegli una nuova password con «Password dimenticata?» nella pagina di accesso.\n\n— Sklubot (${config.publicUrl})` }),
+    pt: () => ({ subject: "Sklubot: conta do Google vinculada", text: `Olá,\n\nSua conta Sklubot agora está vinculada à conta do Google deste endereço: você pode entrar com “Continuar com o Google”. Por segurança, seus outros dispositivos foram desconectados.\n\nSe não foi você, escolha uma nova senha com “Esqueceu a senha?” na página de login.\n\n— Sklubot (${config.publicUrl})` }),
+    zh: () => ({ subject: "Sklubot：已关联 Google 账号", text: `你好，\n\n你的 Sklubot 账号现已关联到这个地址的 Google 账号：你可以用“使用 Google 继续”登录。为安全起见，你的其他设备已退出登录。\n\n如果不是你本人操作，请在登录页用“忘记密码？”设置一个新密码。\n\n— Sklubot（${config.publicUrl}）` }),
+    ja: () => ({ subject: "Sklubot：Google アカウントを連携しました", text: `こんにちは。\n\nあなたの Sklubot アカウントは、このアドレスの Google アカウントと連携されました。「Google で続ける」でログインできます。安全のため、ほかのデバイスはログアウトしました。\n\n心当たりがなければ、ログインページの「パスワードを忘れた？」から新しいパスワードを設定してください。\n\n— Sklubot（${config.publicUrl}）` }),
+    ar: () => ({ subject: "Sklubot: رُبط حساب Google", text: `مرحبًا،\n\nأصبح حسابك على Sklubot مرتبطًا بحساب Google لهذا العنوان: يمكنك تسجيل الدخول عبر «المتابعة باستخدام Google». حرصًا على الأمان، سُجّل خروج أجهزتك الأخرى.\n\nإذا لم تكن أنت، فاختر كلمة مرور جديدة عبر «نسيت كلمة المرور؟» في صفحة تسجيل الدخول.\n\n— Sklubot (${config.publicUrl})` }),
+    hi: () => ({ subject: "Sklubot: Google अकाउंट लिंक हुआ", text: `नमस्ते,\n\nआपका Sklubot अकाउंट अब इस पते के Google अकाउंट से लिंक है: आप “Google के साथ जारी रखें” से लॉग इन कर सकते हैं। सुरक्षा के लिए, आपके बाकी डिवाइस लॉग आउट कर दिए गए हैं।\n\nअगर यह आप नहीं थे, तो लॉग इन पेज पर “पासवर्ड भूल गए?” से नया पासवर्ड चुनें।\n\n— Sklubot (${config.publicUrl})` }),
+  },
+  passwordAdded: {
+    fr: () => ({ subject: "Sklubot : mot de passe ajouté", text: `Bonjour,\n\nUn mot de passe vient d'être ajouté à ton compte Sklubot : tu peux maintenant te connecter aussi avec ton adresse e-mail. Par sécurité, tes autres appareils ont été déconnectés.\n\nSi ce n'est pas toi, choisis un nouveau mot de passe avec « Mot de passe oublié ? » sur la page de connexion.\n\n— Sklubot (${config.publicUrl})` }),
+    en: () => ({ subject: "Sklubot: password added", text: `Hello,\n\nA password was just added to your Sklubot account: you can now also sign in with your e-mail address. To be safe, your other devices were signed out.\n\nIf it was not you, choose a new password with “Forgot password?” on the sign-in page.\n\n— Sklubot (${config.publicUrl})` }),
+    es: () => ({ subject: "Sklubot: contraseña añadida", text: `Hola:\n\nSe acaba de añadir una contraseña a tu cuenta de Sklubot: ahora también puedes iniciar sesión con tu correo electrónico. Por seguridad, se ha cerrado la sesión en tus otros dispositivos.\n\nSi no has sido tú, elige una contraseña nueva con «¿Has olvidado tu contraseña?» en la página de inicio de sesión.\n\n— Sklubot (${config.publicUrl})` }),
+    de: () => ({ subject: "Sklubot: Passwort hinzugefügt", text: `Hallo,\n\ndeinem Sklubot-Konto wurde gerade ein Passwort hinzugefügt: Du kannst dich jetzt auch mit deiner E-Mail-Adresse anmelden. Zur Sicherheit wurden deine anderen Geräte abgemeldet.\n\nWenn du das nicht warst, wähle auf der Anmeldeseite über „Passwort vergessen?“ ein neues Passwort.\n\n— Sklubot (${config.publicUrl})` }),
+    it: () => ({ subject: "Sklubot: password aggiunta", text: `Ciao,\n\nuna password è appena stata aggiunta al tuo account Sklubot: ora puoi accedere anche con il tuo indirizzo email. Per sicurezza, gli altri tuoi dispositivi sono stati disconnessi.\n\nSe non sei stato tu, scegli una nuova password con «Password dimenticata?» nella pagina di accesso.\n\n— Sklubot (${config.publicUrl})` }),
+    pt: () => ({ subject: "Sklubot: senha adicionada", text: `Olá,\n\nUma senha acaba de ser adicionada à sua conta Sklubot: agora você também pode entrar com seu e-mail. Por segurança, seus outros dispositivos foram desconectados.\n\nSe não foi você, escolha uma nova senha com “Esqueceu a senha?” na página de login.\n\n— Sklubot (${config.publicUrl})` }),
+    zh: () => ({ subject: "Sklubot：已添加密码", text: `你好，\n\n你的 Sklubot 账号刚刚添加了密码：现在你也可以用邮箱地址登录。为安全起见，你的其他设备已退出登录。\n\n如果不是你本人操作，请在登录页用“忘记密码？”设置一个新密码。\n\n— Sklubot（${config.publicUrl}）` }),
+    ja: () => ({ subject: "Sklubot：パスワードを追加しました", text: `こんにちは。\n\nあなたの Sklubot アカウントにパスワードが追加されました。メールアドレスでもログインできます。安全のため、ほかのデバイスはログアウトしました。\n\n心当たりがなければ、ログインページの「パスワードを忘れた？」から新しいパスワードを設定してください。\n\n— Sklubot（${config.publicUrl}）` }),
+    ar: () => ({ subject: "Sklubot: أُضيفت كلمة مرور", text: `مرحبًا،\n\nأُضيفت للتو كلمة مرور إلى حسابك على Sklubot: يمكنك الآن تسجيل الدخول ببريدك الإلكتروني أيضًا. حرصًا على الأمان، سُجّل خروج أجهزتك الأخرى.\n\nإذا لم تكن أنت، فاختر كلمة مرور جديدة عبر «نسيت كلمة المرور؟» في صفحة تسجيل الدخول.\n\n— Sklubot (${config.publicUrl})` }),
+    hi: () => ({ subject: "Sklubot: पासवर्ड जोड़ा गया", text: `नमस्ते,\n\nआपके Sklubot अकाउंट में अभी एक पासवर्ड जोड़ा गया है: अब आप अपने ईमेल से भी लॉग इन कर सकते हैं। सुरक्षा के लिए, आपके बाकी डिवाइस लॉग आउट कर दिए गए हैं।\n\nअगर यह आप नहीं थे, तो लॉग इन पेज पर “पासवर्ड भूल गए?” से नया पासवर्ड चुनें।\n\n— Sklubot (${config.publicUrl})` }),
+  },
+};
+/** Sent after answering; nothing when this server sends no e-mail. */
+export function sendNoticeMail(kind: keyof typeof NOTICES, user: Pick<UserRecord, "email" | "locale">) {
+  if (!mailConfigured()) return;
+  const mail = byLocale(user.locale, NOTICES[kind])();
+  setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text).catch(logFailure("account notice e-mail")); });
+}
+
+/** Sends the account its link to choose a password, after answering (an existing account must not answer more slowly than an unknown one). */
+export function sendPasswordLink(user: Pick<UserRecord, "id" | "email" | "locale">) {
+  const link = `${config.publicUrl}/?reset=${encodeURIComponent(newResetToken(user.id))}`;
+  const mail = byLocale(user.locale, MAILS.reset)(link);
+  setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "reset", user.locale)).catch(logFailure("password reset e-mail")); });
+}
+
 // ── Tokens ──────────────────────────────────────────────────────────────────
 function newResetToken(userId: string): string {
   const token = randomToken(32);
@@ -310,12 +351,8 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     if (config.openSignup) await checkTurnstile(b.turnstileToken, deps.clientIp(c));
     const user = users.byEmail(email);
     if (user) {
-      const token = newResetToken(user.id);
-      const link = `${config.publicUrl}/?reset=${encodeURIComponent(token)}`;
-      const mail = byLocale(user.locale, MAILS.reset)(link);
+      sendPasswordLink(user);
       audit(user.id, "account", "Password reset e-mail requested");
-      // Sent after answering: an existing account must not answer more slowly than an unknown address.
-      setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "reset", user.locale)).catch(logFailure("password reset e-mail")); });
     }
     return c.json({ ok: true });
   }));
@@ -337,6 +374,8 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
     const user = userId ? users.byId(userId) : null;
     if (!user) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
     const passHash = await hashPasswordAsync(password); // load fix 5: hashed off the main thread
+    // The link was opened from the address: that proves it (an account still waiting for it starts from here).
+    claimAddress(user.id, "password reset");
     q.tx(() => {
       q.run("UPDATE users SET pass_hash = ? WHERE id = ?", passHash, user.id);
       // Every device is signed out, and every other way in that was handed out is withdrawn.
@@ -345,22 +384,25 @@ export function registerAccountMailPublic(api: Hono<any>, deps: AccountMailDeps)
       q.run("DELETE FROM sign_in_links WHERE user_id = ?", user.id);
     });
     audit(user.id, "account", "Password reset with an e-mail link (every device signed out)");
+    if (!hasPassword(user)) sendNoticeMail("passwordAdded", user);
     // Two-factor stays on: the new password is saved, but signing in still needs the code (or a recovery code).
     const second = deps.startSession(c, user.id, "password reset");
     if (second) return c.json(second);
     return c.json({ user: deps.publicUser(users.byId(user.id)!) });
   }));
 
-  // The link sent to a new address. No session needed (it may be opened on another device).
-  api.post("/auth/email/confirm", handle(publicLoc, (c, _locale, b) => {
+  // The link sent to a new address. Opened in a browser that is not signed in to the account, it asks for the password.
+  api.post("/auth/email/confirm", handle(publicLoc, async (c, locale, b) => {
     sameSite(c);
     deps.throttle(`email-confirm-ip:${deps.clientIp(c)}`, 30);
     const token = String(b.token ?? "");
     const h = token && token.length <= 200 ? sha256(token) : "";
     const r = h ? q.get<{ user_id: string; new_email: string; expires_at: number }>("SELECT user_id, new_email, expires_at FROM email_changes WHERE token_hash = ?", h) : undefined;
-    if (r) q.run("DELETE FROM email_changes WHERE token_hash = ?", h);
     const user = r && r.expires_at >= now() ? users.byId(r.user_id) : null;
-    if (!r || !user) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
+    const refused = user ? await accountUseRefused(c, user, b.password, locale, deps.throttle) : null;
+    if (refused) return refused;
+    const used = Number(q.run("DELETE FROM email_changes WHERE token_hash = ?", h).changes) === 1;
+    if (!r || !user || !used) throw new AccountMailError(400, "This link has expired or was already used. Ask for a new one.");
     if (!allowedHere(r.new_email)) throw new AccountMailError(403, "This address is not allowed on this server.");
     const old = user.email;
     if (!applyEmail(user.id, r.new_email)) throw new AccountMailError(409, "This address is already used by another account.");
@@ -404,6 +446,7 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     if (!mailConfigured()) {
       // No e-mail on this server: the password check is the only proof, and the change applies now (nobody is told).
       if (!applyEmail(user.id, email)) throw new AccountMailError(409, "This address is already used by another account.");
+      addressUnproven(user.id);
       audit(user.id, "account", `E-mail address changed from ${user.email} to ${email} (no e-mail server: applied after the password check)`);
       return c.json({ applied: true, user: deps.publicUser(users.byId(user.id)!), pending: null });
     }
