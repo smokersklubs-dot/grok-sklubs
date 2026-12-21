@@ -198,7 +198,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {showDetails && <ErrorBoundary area="details"><DetailsPanel /></ErrorBoundary>}
       {showThread && openThread && <ThreadPanel key={`${openThread.botId}:${openThread.seq}`} botId={openThread.botId} seq={openThread.seq} />}
 
-      {appSettings && <ErrorBoundary area="settings"><AppSettings section={appSettings} /></ErrorBoundary>}
+      {appSettings && <ErrorBoundary area="settings" resetKey={appSettings}><AppSettings section={appSettings} /></ErrorBoundary>}
       {botSettings && <ErrorBoundary area="botSettings"><BotSettings botId={botSettings.botId} tab={botSettings.tab} /></ErrorBoundary>}
       {modal?.kind === "createBot" && <CreateBotModal onClose={close} />}
       {modal?.kind === "createRoom" && <CreateRoomModal onClose={close} />}
