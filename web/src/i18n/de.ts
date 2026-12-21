@@ -3869,6 +3869,7 @@ export const de: PartialDict = {
   "call.micPick": "Mikrofon für Anrufe",
   "call.micDefault": "Standardmikrofon",
   "call.micChanged": "Mikrofon gewechselt.",
+  "call.micSwitchFailed": "Dieses Mikrofon ist nicht verfügbar: Der Anruf läuft mit dem aktuellen Mikrofon weiter.",
   "call.micReconnected": "Das Mikrofon ist ausgefallen: Ich bin zum Standardmikrofon gewechselt, der Anruf geht weiter.",
   "call.micLost": "Das Mikrofon ist ausgefallen und kein anderes ist verfügbar. Schließ eins an und ruf dann erneut an.",
   "call.server": "Server-Stimme",

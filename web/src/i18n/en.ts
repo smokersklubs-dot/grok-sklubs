@@ -5093,6 +5093,7 @@ export const en = {
   "call.micPick": "Call microphone",
   "call.micDefault": "Default microphone",
   "call.micChanged": "Microphone changed.",
+  "call.micSwitchFailed": "This microphone is not available: the call goes on with the current one.",
   "call.micReconnected": "The microphone stopped: I switched to the default one, the call goes on.",
   "call.micLost": "The microphone stopped and no other one is available. Plug one in, then call again.",
   "call.server": "server voice",

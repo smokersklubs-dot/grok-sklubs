@@ -4983,6 +4983,7 @@ export const ja: PartialDict = {
   "call.micPick": "通話用マイク",
   "call.micDefault": "既定のマイク",
   "call.micChanged": "マイクを変更しました。",
+  "call.micSwitchFailed": "このマイクは使えません。現在のマイクで通話を続けます。",
   "call.micReconnected": "マイクが止まりました：既定のマイクに切り替えたので、通話は続きます。",
   "call.micLost": "マイクが止まり、ほかに使えるマイクがありません。接続してから、もう一度かけてください。",
   "call.server": "サーバー音声",

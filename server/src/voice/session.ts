@@ -680,7 +680,9 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
     // The words the caller said, posted in the bot's chat as their voice message (classic call and real-time delegation).
     const post = (said: string): number => {
       const b = currentAccess()?.bot;
-      if (!b || voiceBudgetBlock(bot.userId, bot.id)) { ws.close(4403, "call unavailable"); return Number.MAX_SAFE_INTEGER; }
+      if (!b) { ws.close(4403, "call unavailable"); return Number.MAX_SAFE_INTEGER; }
+      // The budget ran out mid-call: same code as the periodic check, so the screen says "budget" and not "access".
+      if (voiceBudgetBlock(bot.userId, bot.id)) { ws.close(4029, "voice budget reached"); return Number.MAX_SAFE_INTEGER; }
       // A secret spoken aloud (a password read out) is masked like a typed one; only the owner is offered the vault.
       const screened = screenSecrets(said, user.locale);
       const text = screened.text;

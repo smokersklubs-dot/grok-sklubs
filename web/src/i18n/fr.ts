@@ -5095,6 +5095,7 @@ export const fr: Dict = {
   "call.micPick": "Micro de l'appel",
   "call.micDefault": "Micro par défaut",
   "call.micChanged": "Micro changé.",
+  "call.micSwitchFailed": "Ce micro n'est pas disponible : l'appel continue avec le micro actuel.",
   "call.micReconnected": "Le micro s'est arrêté : j'ai repris le micro par défaut, l'appel continue.",
   "call.micLost": "Le micro s'est arrêté et aucun autre n'est disponible. Branche un micro puis rappelle.",
   "call.server": "voix serveur",
