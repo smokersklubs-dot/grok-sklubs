@@ -86,6 +86,23 @@ test("a creation version saved by someone who does not own the bot carries only 
   assert.equal((await call(alice.cookie, "POST", `/creations/${mine.id}/versions`, { baseVersionId: null, files: ["uploads/salaries.csv"] })).status, 201);
 });
 
+test("opening a long creation reads its history once, whoever opens it", async () => {
+  const cre = (await call(bob.cookie, "POST", "/creations", { botId: bot.id, title: "Long history" })).json.creation;
+  const files = JSON.stringify(["a", "b", "c"].map((n) => ({ kind: "library", path: `site/${n}.html`, name: `${n}.html`, bytes: 1, digest: "a".repeat(64) })));
+  for (let n = 1; n <= 30; n++) q.run("INSERT INTO creation_versions (id, creation_id, n, base_version_id, author_kind, author_id, author_name, summary, files, sources, created_at) VALUES (?, ?, ?, NULL, 'bot', ?, 'x', '', ?, '[]', 1)", `crv_long_${n}`, cre.id, n, bot.id, files);
+  const all = q.all;
+  let reads = 0;
+  q.all = ((sql: string, ...args: never[]) => { if (/creation_versions/.test(sql)) reads++; return all(sql, ...args); }) as typeof q.all;
+  try {
+    for (const who of [alice, bob]) {
+      reads = 0;
+      const r = await call(who.cookie, "GET", `/creations/${cre.id}`);
+      assert.equal(r.json.creation.versions.length, 30);
+      assert.ok(reads > 0 && reads < 10, `${reads} reads for 30 versions of 3 files`);
+    }
+  } finally { q.all = all; }
+});
+
 test("a mission links only to a decision of a bot the person can see", async () => {
   const other = bots.create(alice.id, { name: "Private" });
   for (const [id, b] of [["apr_shared", bot.id], ["apr_private", other.id]]) q.run("INSERT INTO approvals (id, bot_id, user_id, seq, generation, tool, status, created_at) VALUES (?, ?, ?, 1, 1, 'send_mail', 'pending', 1)", id, b, alice.id);

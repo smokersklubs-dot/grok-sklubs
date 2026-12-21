@@ -265,22 +265,29 @@ function fileAvailable(c: CreationRow, f: VersionFile): boolean {
     return false;
   }
 }
+type Records = Map<string, VersionFile[]>;
+/** The files the bot (or its owner) put in this creation's versions, by path, the latest first. Read once per request. */
+function recordsOf(c: CreationRow): Records {
+  const out: Records = new Map();
+  for (const v of q.all<{ files: string }>("SELECT files FROM creation_versions WHERE creation_id = ? AND (author_kind <> 'user' OR author_id = ?) ORDER BY n DESC", c.id, bots.byId(c.bot_id)?.userId ?? ""))
+    for (const f of jsonArr<VersionFile>(v.files)) { const l = out.get(f.path); if (l) l.push(f); else out.set(f.path, [f]); }
+  return out;
+}
 /**
  * For someone who does not own the bot: the creation's own record of this file, i.e. the latest version by the bot (or its
  * owner) that carries it, with the same content when `f` names one. Null: this creation never had that file, so nothing
  * is said about it. A version gives no access to the bot's other files.
  */
-function recordedFile(c: CreationRow, f: VersionFile): VersionFile | null {
-  const versions = q.all<{ files: string }>("SELECT files FROM creation_versions WHERE creation_id = ? AND (author_kind <> 'user' OR author_id = ?) ORDER BY n DESC", c.id, bots.byId(c.bot_id)?.userId ?? "");
-  const found = versions.flatMap((v) => jsonArr<VersionFile>(v.files)).find((x) => x.path === f.path && (f.digest == null || x.digest === f.digest) && (f.renderId == null || x.renderId === f.renderId) && (f.pageVersion == null || x.pageVersion === f.pageVersion));
+function recordedFile(records: Records, f: VersionFile): VersionFile | null {
+  const found = records.get(f.path)?.find((x) => (f.digest == null || x.digest === f.digest) && (f.renderId == null || x.renderId === f.renderId) && (f.pageVersion == null || x.pageVersion === f.pageVersion));
   if (!found) return null;
   const { available: _drop, ...file } = found;
   return file;
 }
-export function versionOut(c: CreationRow, v: VersionRow, viewerId?: string): CreationVersion {
-  const owner = !viewerId || bots.byId(c.bot_id)?.userId === viewerId;
+const ownsCreation = (c: CreationRow, viewerId?: string) => !viewerId || bots.byId(c.bot_id)?.userId === viewerId;
+export function versionOut(c: CreationRow, v: VersionRow, viewerId?: string, records = ownsCreation(c, viewerId) ? null : recordsOf(c)): CreationVersion {
   const files = jsonArr<VersionFile>(v.files).map((file) => {
-    if (!owner && !recordedFile(c, file)) return { ...file, pageToken: undefined, available: false };
+    if (records && !recordedFile(records, file)) return { ...file, pageToken: undefined, available: false };
     const f = resolveCreationPage(db, viewerId, c.bot_id, file);
     return { ...f, available: fileAvailable(c, f) };
   });
@@ -330,7 +337,8 @@ export function missionDetail(user: UserRecord, m: MissionRow): MissionDetail {
 export function creationDetail(user: UserRecord, cIn: CreationRow): CreationDetail {
   const c = ensureCreationVersions(cIn);
   const access = creationAccess(user.id, c);
-  const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", c.id).map((v) => versionOut(c, v, user.id));
+  const records = ownsCreation(c, user.id) ? null : recordsOf(c);
+  const versions = q.all<VersionRow>("SELECT * FROM creation_versions WHERE creation_id = ? ORDER BY n DESC", c.id).map((v) => versionOut(c, v, user.id, records));
   const current = versions.find((v) => v.id === c.current_version_id) ?? versions[0] ?? null;
   const links = q.all<LinkRow>("SELECT * FROM work_links WHERE object_kind = 'creation' AND object_id = ? ORDER BY id", c.id).map((r) => linkOut(r, user.id));
   return { ...creationSummary(c, user.id), versions, sources: current?.sources ?? [], links, activity: eventsOf("creation", c.id), access: { canEdit: access.edit, owner: access.owner } };
@@ -721,8 +729,9 @@ export function registerMissionRoutes(api: Hono<any>): void {
     const cur = editableCreation(user, c.req.param("creationId"));
     ensureCreationVersions(cur);
     const asked = normalizeVersionFiles(b.files);
-    const files = creationAccess(user.id, cur).owner ? asked
-      : asked.map((f) => recordedFile(cur, f) ?? fail(404, tr(user.locale, "That file does not exist.")));
+    const records = creationAccess(user.id, cur).owner ? null : recordsOf(cur);
+    const files = !records ? asked
+      : asked.map((f) => recordedFile(records, f) ?? fail(404, tr(user.locale, "That file does not exist.")));
     const r = insertCreationVersion({
       creationId: cur.id,
       baseVersionId: b.baseVersionId === undefined ? null : (b.baseVersionId as string | null),
@@ -756,7 +765,7 @@ export function registerMissionRoutes(api: Hono<any>): void {
     if (!v) return fail(404, tr(user.locale, "That version does not exist."));
     const want = String(c.req.query("path") ?? "");
     const listed = jsonArr<VersionFile>(v.files).find((f) => f.path === want);
-    const file = listed && !creationAccess(user.id, ensured).owner ? recordedFile(ensured, listed) : listed;
+    const file = listed && !creationAccess(user.id, ensured).owner ? recordedFile(recordsOf(ensured), listed) : listed;
     if (!file) return fail(404, tr(user.locale, "That file does not exist."));
     if (file.kind !== "library") return c.json({ path: file.path, text: null, exact: false, libraryVersion: null });
     try { return c.json(textAtDigest(ensured.bot_id, file.path, file.digest)); } catch { return fail(404, tr(user.locale, "That file does not exist.")); }
