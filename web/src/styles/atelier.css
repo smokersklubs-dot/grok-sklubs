@@ -716,7 +716,7 @@
 :root .dev-hero p { font-size: 16px; line-height: 24px; }
 :root .dev-content { padding-inline: var(--gutter); }
 :root .dev-grid { gap: 12px; }
-:root .dev-grid .dev-entry { border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
+:root .dev-grid .dev-entry { height: auto; padding-block: 12px; border: 0; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--at-line), var(--at-shadow-rest); }
 :root .dev-grid .dev-entry:not(:disabled):hover { transform: none; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent), var(--at-shadow-card); }
 :root .dev-entry[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent), 0 0 0 4px color-mix(in srgb, var(--brand) 9%, transparent); }
 :root .dev-icon { border-radius: 12px; background: var(--surface-2); color: var(--text-2); }

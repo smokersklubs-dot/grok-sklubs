@@ -1902,7 +1902,7 @@ export const ar: PartialDict = {
   "social.notice.markedPublished": "عُلّم كمنشور.",
   "social.notice.retrying": "سيُعاد إرساله مرة واحدة فقط.",
   "social.notice.remoteDeleted": "حُذف على الشبكة.",
-  "social.localOnly": "المسودات والحملات المحلية متاحة. يبقى الربط والموافقة والإرسال إلى الشبكات معطّلًا حتى التأهيل.",
+  "social.localOnly": "النشر على الشبكات الاجتماعية غير متاح بعد. يمكنك من الآن تحضير مسوداتك وحملاتك هنا.",
   "social.localAgentUnavailable": "الكتابة بمساعدة الوكلاء غير مفعّلة بعد.",
   "social.localMediaUnavailable": "عناوين الوسائط الخارجية غير مفعّلة بعد.",
   "evaluation.unknown": "غير معروف",

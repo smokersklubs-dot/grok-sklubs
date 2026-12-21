@@ -861,7 +861,7 @@ export const pt: PartialDict = {
   "social.notice.markedPublished": "Marcada como publicada.",
   "social.notice.retrying": "Será reenviada, uma única vez.",
   "social.notice.remoteDeleted": "Apagada na rede.",
-  "social.localOnly": "Rascunhos e campanhas locais estão disponíveis. A ligação, aprovação e publicação nas redes permanecem desativadas até à qualificação.",
+  "social.localOnly": "A publicação nas redes sociais ainda não está aberta. Já pode preparar aqui os seus rascunhos e campanhas.",
   "social.localAgentUnavailable": "A escrita assistida por agentes ainda não está ativa.",
   "social.localMediaUnavailable": "Os URL de multimédia externos ainda não estão ativos.",
   "mention.title": "Ferramentas e chats",

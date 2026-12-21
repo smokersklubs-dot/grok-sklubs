@@ -19,8 +19,9 @@ const bot = { id: "b1", userId: "u1", kind: "agent" } as any;
 test("the reason the terminal is off, condition by condition", async () => {
   assert.equal(nativeTerminalOff(bot), "setting");
   assert.deepEqual(await nativeTerminal(bot, "list"), { enabled: false, online: false, sessions: [], off: "setting" });
-  process.env.SKLUBOT_NATIVE_TERMINAL = "1";
   process.env.HOSTED_MODE = "1";
+  assert.equal(nativeTerminalOff(bot), "hosted", "a customer of the hosted service has no server setting to change");
+  process.env.SKLUBOT_NATIVE_TERMINAL = "1";
   assert.equal(nativeTerminalOff(bot), "hosted");
   delete process.env.HOSTED_MODE;
   assert.equal(nativeTerminalOff(bot), "computer", "a browser-only server has no Linux computer for the bot");

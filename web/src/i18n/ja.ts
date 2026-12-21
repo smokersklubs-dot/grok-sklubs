@@ -1774,7 +1774,7 @@ export const ja: PartialDict = {
   "social.notice.markedPublished": "公開済みにしました。",
   "social.notice.retrying": "1回だけ再送します。",
   "social.notice.remoteDeleted": "ネットワーク上で削除しました。",
-  "social.localOnly": "ローカルの下書きとキャンペーンは利用できます。SNS への接続、承認、送信は検証が終わるまで無効のままです。",
+  "social.localOnly": "SNS への公開機能はまだ開放されていません。下書きとキャンペーンの準備は今からここでできます。",
   "social.localAgentUnavailable": "エージェントによる執筆支援はまだ有効になっていません。",
   "social.localMediaUnavailable": "外部メディアの URL はまだ有効になっていません。",
   "evaluation.unknown": "不明",

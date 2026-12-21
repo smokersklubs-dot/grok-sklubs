@@ -1807,7 +1807,7 @@ export const en = {
   "social.notice.markedPublished": "Marked as published.",
   "social.notice.retrying": "It will be sent again, once.",
   "social.notice.remoteDeleted": "Deleted on the network.",
-  "social.localOnly": "Local drafts and campaigns are available. Connecting, approving and sending to networks remain disabled until qualification.",
+  "social.localOnly": "Publishing to social networks isn't open yet. You can already prepare your drafts and campaigns here.",
   "social.localAgentUnavailable": "Agent-assisted writing is not enabled yet.",
   "social.localMediaUnavailable": "External media URLs are not enabled yet.",
   // Locally imported agent qualification reports

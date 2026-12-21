@@ -9,12 +9,12 @@ import { terminalArgs, terminalId, terminalInput, terminalSessions, validTermina
 export const nativeTerminalEnabled = (bot: BotRecord) => nativeTerminalOff(bot) === null;
 /**
  * Why the terminal is off for this bot, or null when it is on. The panel shows the reason and what to do instead of a
- * bare « Indisponible » (audit 16/12). Same conditions, same order, as before.
+ * bare « Indisponible » (audit 16/12). The hosted service comes first: its customers have no server setting to change.
  */
 export type NativeTerminalOff = "setting" | "hosted" | "shell" | "computer" | "bot";
 export function nativeTerminalOff(bot: BotRecord): NativeTerminalOff | null {
-  if (process.env.SKLUBOT_NATIVE_TERMINAL !== "1") return "setting";
   if (hostedMode()) return "hosted";
+  if (process.env.SKLUBOT_NATIVE_TERMINAL !== "1") return "setting";
   if (!config.shellEnabled) return "shell";
   if (computerKind() !== "linux") return "computer";
   if (bot.kind !== "agent" || machineOf(bot.id) !== bot.id) return "bot";

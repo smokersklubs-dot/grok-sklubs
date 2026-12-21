@@ -96,3 +96,15 @@ test("the side bar: its name leaves room for the icons, and none sticks out", { 
     } finally { await ctx.close(); }
   }
 });
+
+test("Developer Studio: a card grows with its text, on a computer as on a phone", { skip }, async () => {
+  const entry = (title, text) => `<button type="button" class="btn dev-entry"><span class="dev-icon"></span><span class="dev-entry-copy"><strong>${title}</strong><small>${text}</small></span><svg width="16" height="16"></svg></button>`;
+  const cards = entry("Terminal interactif (expérimental)", "Le terminal n’est pas proposé sur ce service hébergé : utilise l’écran de l’ordinateur du bot, ou demande au bot dans la conversation.") + entry("Conversation", "Échanger avec l’agent sélectionné.");
+  for (const [w, h, touch] of [[1366, 820, false], [390, 844, true]]) {
+    const { page, ctx } = await show(w, h, `<div class="shell"><section class="main dev-native-shell"><div class="dev-content"><div class="dev-grid" style="max-width:${Math.min(w, 620)}px">${cards}</div></div></section></div>`, touch);
+    try {
+      for (const c of await page.locator(".dev-entry").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), t = e.querySelector(".dev-entry-copy").getBoundingClientRect(); return { above: Math.round(t.top - r.top), below: Math.round(r.bottom - t.bottom), h: Math.round(r.height) }; })))
+        assert.ok(c.above >= 8 && c.below >= 8 && c.h >= 72, `${w}: the text stays in its card ${JSON.stringify(c)}`);
+    } finally { await ctx.close(); }
+  }
+});

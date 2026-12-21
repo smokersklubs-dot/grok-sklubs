@@ -1806,7 +1806,7 @@ export const hi: PartialDict = {
   "social.notice.markedPublished": "प्रकाशित के रूप में चिह्नित।",
   "social.notice.retrying": "इसे फिर से भेजा जाएगा, सिर्फ़ एक बार।",
   "social.notice.remoteDeleted": "नेटवर्क पर हटाई गई।",
-  "social.localOnly": "लोकल ड्राफ़्ट और कैंपेन उपलब्ध हैं। नेटवर्क से जोड़ना, मंज़ूरी देना और भेजना क्वालिफ़िकेशन तक बंद रहेंगे।",
+  "social.localOnly": "सोशल नेटवर्क पर प्रकाशन अभी शुरू नहीं हुआ है। आप अपने ड्राफ़्ट और कैंपेन यहाँ अभी से तैयार कर सकते हैं।",
   "social.localAgentUnavailable": "एजेंट की मदद से लिखना अभी चालू नहीं है।",
   "social.localMediaUnavailable": "बाहरी मीडिया URL अभी चालू नहीं हैं।",
   "evaluation.unknown": "अज्ञात",

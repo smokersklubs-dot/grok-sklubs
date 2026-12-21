@@ -855,7 +855,7 @@ export const zh: PartialDict = {
   "social.notice.markedPublished": "已标记为已发布。",
   "social.notice.retrying": "将重新发送，仅一次。",
   "social.notice.remoteDeleted": "已在网络上删除。",
-  "social.localOnly": "本地草稿和活动可用。连接、审批及社交网络发布功能在验证完成前保持停用。",
+  "social.localOnly": "社交网络发布功能尚未开放。你现在就可以在这里准备草稿和活动。",
   "social.localAgentUnavailable": "智能体辅助写作尚未启用。",
   "social.localMediaUnavailable": "外部媒体网址尚未启用。",
   "mention.title": "工具和聊天",

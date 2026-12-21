@@ -3417,4 +3417,9 @@ export const it: Record<string, string> = {
   "This bot already has a skill with that name.": "Questo bot ha già una competenza con quel nome.",
   "You cannot report your own item.": "Non puoi segnalare un tuo elemento.",
   "Too many reports. Try again in a while.": "Troppe segnalazioni. Riprova più tardi.",
+  "This page is no longer shared.": "Questa pagina non è più condivisa.",
+  "This page is private. Sign in to Sklubot as its owner to open it.": "Questa pagina è privata. Accedi a Sklubot con l'account del proprietario per aprirla.",
+  "This address has expired. Open the page again from Sklubot.": "Questo indirizzo è scaduto. Riapri la pagina da Sklubot.",
+  "This link does not exist or is no longer shared.": "Questo link non esiste o non è più condiviso.",
+  "This link has expired. Ask for a new one.": "Questo link è scaduto. Chiedine uno nuovo.",
 };
