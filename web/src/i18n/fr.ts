@@ -478,7 +478,7 @@ export const fr: Dict = {
   "mission.decisions": "Décisions",
   "mission.noDecision": "Aucune décision demandée pour cette mission.",
   "mission.promises": "Promesses",
-  "mission.promises.kept": "{kept} sur {total} tenue(s) avec une preuve. Le bot ne peut pas clore la mission avant qu’elles le soient toutes.",
+  "mission.promises.kept": "Promesses tenues avec une preuve : {kept} sur {total}. Le bot ne peut pas clore la mission avant qu’elles le soient toutes.",
   "mission.promises.none": "Aucune promesse : écris ce qui doit être vrai quand la mission sera finie.",
   "mission.promises.proof": "Preuve : {proof}",
   "mission.promises.gone": "La preuve n’existe plus : à prouver de nouveau.",
