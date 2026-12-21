@@ -13,7 +13,7 @@ public final class SklubotVoiceModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("SklubotVoice")
-    Events("onPcm", "onPlayed", "onFocus", "onError", "onSpeech", "onTts", "onHangUp")
+    Events("onPcm", "onPlayed", "onFocus", "onError", "onSpeech", "onTts", "onHangUp", "onRoute")
     Constants(["iosPreviewEnabled": Bundle.main.object(forInfoDictionaryKey: "SKLUBOTVoicePreview") as? Bool == true])
 
     AsyncFunction("requestMicrophonePermission") { (promise: Promise) in
@@ -22,11 +22,11 @@ public final class SklubotVoiceModule: Module {
       else { AVAudioSession.sharedInstance().requestRecordPermission(reply) }
     }.runOnQueue(.main)
 
-    Function("begin") { (speaker: Bool, _: String, _: String, _: String) in
+    Function("begin") { (speaker: Bool, _: String, _: String, _: String) -> Bool in
       try self.main { try self.audio.begin(speaker: speaker) }
     }
     Function("end") { self.main { self.audio.end() } }
-    Function("setSpeaker") { (on: Bool) in try self.main { try self.audio.setSpeaker(on) } }
+    Function("setSpeaker") { (on: Bool) -> Bool in try self.main { try self.audio.setSpeaker(on) } }
     Function("resumeAudio") { try self.main { try self.audio.resume() } }
     Function("startCapture") { self.main { self.audio.startCapture() } }
     Function("stopCapture") { self.main { self.audio.stopCapture() } }

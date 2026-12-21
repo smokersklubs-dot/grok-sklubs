@@ -15,6 +15,8 @@ export interface VoiceEvents {
   onSpeech: (e: { type: "ready" | "start" | "stop" | "partial" | "final" | "error"; text: string | null; code: number | null }) => void;
   onTts: (e: { type: "start" | "done" | "error"; id: string }) => void;
   onHangUp: (e: Record<string, never>) => void;
+  /** iOS: a headset plugged in during a call took the sound (`speaker` is the effective route). */
+  onRoute: (e: { speaker: boolean }) => void;
 }
 
 export interface VoiceNative {

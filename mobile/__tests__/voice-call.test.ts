@@ -154,6 +154,14 @@ it("shows the speaker a tablet without earpiece keeps instead of a false earpiec
   expect(controls.useCall.getState().call?.speaker).toBe(false);
 });
 
+it("moves to a headset plugged in during the call without muting the microphone", async () => {
+  await controls.startCall("bot");
+  mockListeners.get("onRoute")!({ speaker: false });
+  expect(controls.useCall.getState().call).toMatchObject({ speaker: false, muted: false, note: null });
+  expect(mockServer.mute).not.toHaveBeenCalledWith(true);
+  expect(mockServer.bargeIn).toHaveBeenCalledWith();
+});
+
 it("ends a failed iOS playback instead of inventing a played acknowledgement", async () => {
   await controls.startCall("bot");
   mockListeners.get("onError")!({ where: "playback", message: "invalid WAV" });

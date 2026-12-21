@@ -27,7 +27,9 @@ final class VoiceAudioEngine {
 
   init(emit: @escaping Emit) { self.emit = emit }
 
-  func begin(speaker: Bool) throws {
+  /// Returns whether the sound really comes out of the speaker: a connected headset is preferred at the start.
+  @discardableResult
+  func begin(speaker: Bool) throws -> Bool {
     end()
     guard Bundle.main.object(forInfoDictionaryKey: "SKLUBOTVoicePreview") as? Bool == true else {
       throw VoiceAudioError.previewDisabled
@@ -38,11 +40,20 @@ final class VoiceAudioEngine {
       try session.setPreferredIOBufferDuration(0.02)
       try session.setActive(true)
       active = true
-      self.speaker = speaker
-      try setSpeaker(speaker)
+      let effective = speaker && !headsetConnected
+      self.speaker = effective
+      try setSpeaker(effective)
       try makeGraph()
       observeSession()
+      return self.speaker
     } catch { end(); throw error }
+  }
+
+  /// Headphones, AirPods or a Bluetooth/USB headset in the current route.
+  /// https://developer.apple.com/documentation/avfaudio/avaudiosession/port
+  private var headsetConnected: Bool {
+    let headsets: [AVAudioSession.Port] = [.headphones, .bluetoothHFP, .bluetoothA2DP, .bluetoothLE, .usbAudio]
+    return session.currentRoute.outputs.contains { headsets.contains($0.portType) }
   }
 
   private func makeGraph() throws {
@@ -57,10 +68,14 @@ final class VoiceAudioEngine {
     player = node
   }
 
-  func setSpeaker(_ on: Bool) throws {
+  /// Returns the effective state: an iPad has no receiver, so without a headset .none stays on its speaker.
+  @discardableResult
+  func setSpeaker(_ on: Bool) throws -> Bool {
     guard active else { throw VoiceAudioError.unavailable }
     try session.overrideOutputAudioPort(on ? .speaker : .none)
-    speaker = on // .none lets iOS select the connected headset or the receiver.
+    // .none lets iOS select the connected headset or the receiver.
+    speaker = on || (UIDevice.current.userInterfaceIdiom == .pad && !headsetConnected)
+    return speaker
   }
 
   func startCapture() -> Bool {
@@ -159,13 +174,14 @@ final class VoiceAudioEngine {
     player?.volume = volume
   }
 
-  private func suspend() {
+  /// A route change passes emitFocus: false: plugging in a headset must not mute the call like a phone call does.
+  private func suspend(emitFocus: Bool = true) {
     guard active else { return }
     suspended = true
     haltCapture()
     stopPlayback()
     engine?.pause()
-    emit("onFocus", ["state": "transient"])
+    if emitFocus { emit("onFocus", ["state": "transient"]) }
   }
 
   /// Resume capture only. JS keeps the call muted after focus loss until the user explicitly unmutes.
@@ -206,8 +222,12 @@ final class VoiceAudioEngine {
         let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
         let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
         reason == .oldDeviceUnavailable || reason == .newDeviceAvailable || reason == .noSuitableRouteForCategory else { return }
-      self.suspend()
-      do { try self.resume() } catch { self.emit("onError", ["where": "capture", "message": "Audio route unavailable"]) }
+      // A new headset takes the sound (as in a phone call) without muting; unplugging keeps the focus-lost mute.
+      let plugged = reason == .newDeviceAvailable
+      if plugged { self.speaker = false }
+      self.suspend(emitFocus: !plugged)
+      do { try self.resume() } catch { self.emit("onError", ["where": "capture", "message": "Audio route unavailable"]); return }
+      if plugged { self.emit("onRoute", ["speaker": self.speaker]) }
     }
     observe(.AVAudioEngineConfigurationChange) { [weak self] note in
       guard let self, self.active, !self.suspended, self.tapped,
