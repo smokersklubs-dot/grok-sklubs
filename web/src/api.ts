@@ -41,7 +41,14 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     throw new ApiError(t("api.unreachable"), 0);
   }
   if (res.status === 204) return undefined as T;
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (e) {
+    // The deadline can also fall while the body is still arriving: the same lost connection.
+    if ((init.signal?.reason as { name?: unknown } | undefined)?.name === "TimeoutError") throw new ApiError(t("api.unreachable"), 0);
+    throw e;
+  }
   let data: unknown = null;
   if (text) {
     try {
