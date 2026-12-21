@@ -43,7 +43,8 @@ async function openCall() {
   await page.goto(`${base}?dev=characters`, { waitUntil: "networkidle" });
   await page.evaluate(async () => {
     const w = window;
-    const [{ useStore }, voice, level] = await Promise.all([import("/src/store.ts"), import("/src/lib/voice.ts"), import("/src/lib/voiceLevel.ts")]);
+    const [{ useStore }, voice, level, callMod, bar, i18n] = await Promise.all([import("/src/store.ts"), import("/src/lib/voice.ts"), import("/src/lib/voiceLevel.ts"),
+      import("/src/lib/call.ts"), import("/src/components/CallBar.tsx"), import("/src/i18n/index.ts")]);
     const sockets = [];
     class FakeSocket {
       static OPEN = 1;
@@ -59,7 +60,16 @@ async function openCall() {
     w.AudioContext = class extends AC { constructor(...a) { super(...a); contexts.push(this); } };
     const streams = [];
     const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async (c) => { const s = await gum(c); streams.push(s); return s; };
+    const mic = { fail: false };
+    navigator.mediaDevices.getUserMedia = async (c) => { if (mic.fail) throw new DOMException("busy", "NotReadableError"); const s = await gum(c); streams.push(s); return s; };
+    const nodes = [];
+    const AWN = w.AudioWorkletNode;
+    w.AudioWorkletNode = class extends AWN { constructor(...a) { super(...a); nodes.push(this); } };
+    const targets = [];
+    const setTarget = AudioParam.prototype.setTargetAtTime;
+    AudioParam.prototype.setTargetAtTime = function (v, ...a) { targets.push(v); return setTarget.call(this, v, ...a); };
+    const toasts = [];
+    useStore.setState({ showToast: (text) => toasts.push(text) });
     let started = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) { started++; return start.apply(this, a); };
@@ -73,7 +83,7 @@ async function openCall() {
       return buf;
     };
     const call = (botId) => useStore.setState({ call: { botId, status: "connecting", error: null, muted: false, speaking: false, listening: false, startedAt: null, lines: [], pipeline: "server", bargedAt: null } });
-    w.__t = { useStore, voice, level, sockets, contexts, streams, wav, call, started: () => started };
+    w.__t = { useStore, voice, level, sockets, contexts, streams, wav, call, started: () => started, callMod, bar, i18n, mic, nodes, targets, toasts };
   });
   return { page, ctx, errors };
 }
@@ -247,4 +257,47 @@ test("an old call that was hung up cannot touch the next one; hanging up release
   assert.equal((await state(page)).level, 0);
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+const played = (page, s) => page.evaluate((s) => window.__t.sockets[s].sent.filter((m) => m.type === "played").length, s);
+const lines = (page) => page.evaluate(() => window.__t.useStore.getState().call.lines);
+
+test("muting while heard clears « hearing » and the partial line; the status says muted", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "mute");
+    await serverSays(page, ws, { type: "vad", speaking: true });
+    await serverSays(page, ws, { type: "partial", text: "attends je" });
+    const r = await page.evaluate(() => {
+      const t = window.__t;
+      t.callMod.setMuted(true);
+      const c = t.useStore.getState().call;
+      return { hearing: !!c.hearing, partials: c.lines.filter((l) => !l.final).length,
+        status: t.bar.callView({ ...c, hearing: true }, { running: false }, [], Date.now(), t.i18n.t, "Bot").status, muted: t.i18n.t("call.muted") };
+    });
+    assert.equal(r.hearing, false);
+    assert.equal(r.partials, 0);
+    assert.equal(r.status, r.muted);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("muting while the bot is ducked under the user's voice brings its volume back", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "duck");
+    await reply(page, ws, 1, 3000);
+    await waitSpeaking(page);
+    const after = await page.evaluate(() => {
+      const t = window.__t, node = t.nodes.at(-1);
+      for (let i = 0; i < 5; i++) node.port.onmessage({ data: { pcm: new ArrayBuffer(4), level: 0.5 } });
+      const ducked = t.targets.includes(0.15);
+      t.targets.length = 0;
+      t.useStore.setState((s) => ({ call: { ...s.call, muted: true } }));
+      t.voice.serverMute(true);
+      return { ducked, restored: t.targets.includes(1) };
+    });
+    assert.deepEqual(after, { ducked: true, restored: true });
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
 });

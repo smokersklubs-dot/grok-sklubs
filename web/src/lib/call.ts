@@ -427,7 +427,9 @@ export function bargeIn(): void {
 
 export function setMuted(muted: boolean): void {
   if (!getCall()) return;
-  patch({ muted });
+  // Muted mid-sentence: the server sends no more « vad » (no sound reaches it), so « hearing » and the partial line end here.
+  if (muted) { patch({ muted, hearing: false }); setLines((lines) => lines.filter((l) => l.final)); }
+  else patch({ muted });
   if (serverCallActive()) { serverMute(muted); return; }
   if (muted) {
     stopListening();
