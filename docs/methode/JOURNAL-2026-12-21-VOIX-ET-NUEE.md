@@ -48,5 +48,28 @@ vérifié, sous une forme générale, sans données personnelles.
 - Mesure de bout en bout de la latence : demande un jeton Coolify en lecture des journaux, donné à Codex par son
   formulaire sécurisé.
 - Mises en ligne à faire une par une : a192fe93, puis b0dd1db2.
-- Corrections issues de l'audit en nuée : voir le compte rendu de la PR qui les porte.
+- Corrections issues de l'audit en nuée : section 6.
 - Décisions en attente : fusion de #369, #366 (garder « Mon fond »), passage en production de #364/#367.
+
+## 6. Corrections de la nuée (fin de journée)
+
+Audit : 49 constats, 36 confirmés par un vérificateur chargé de les réfuter. Correction : 5 agents en parallèle,
+chacun dans son propre worktree, puis un relecteur adverse par zone, qui a trouvé et corrigé 3 régressions.
+Fusion dans `claude/voix-hautparleur`. Hors ligne, après fusion : types web et serveur OK, tests voix serveur
+167/167, tests web voix, appel, dictée, discussion et réglages 85/85, ratchet et i18n 30/30.
+
+| Zone | Ce qui change pour l'utilisateur | Commits |
+|---|---|---|
+| Voix serveur | Un Whisper lent, une toux ou une pause ne font plus jeter la phrase ; plus de faux « Tu as coupé la parole » ; un bruit court ne coupe plus la réponse ; les aperçus ne retardent plus le texte final ; le premier son part dès la première proposition ; l'accusé n'est plus resynthétisé ; erreurs traduites | c2f635f2, a81d5be9, d4ec32c1, d7afd8b0, 9018edd0, 29af62aa, d9214a63, e0182951, d4f4a6fd |
+| Voix web | Son iPhone relancé au toucher après une interruption ; statut et sous-titres synchronisés avec la voix ; « Muet » coupe vraiment l'écoute ; micro perdu = fin d'appel claire ; fins d'appel bien expliquées ; dictée plus « indisponible » à tort | 60495980, 2fc5517c, f1927406, bb52ac37, 165cd8f7 |
+| Discussion | Le chat ne se fige plus au réveil du téléphone ; délais maximaux sur les requêtes ; chat latéral chargé ; pilule d'objectif garde ses boutons ; perte du serveur visible sur téléphone | ae3b63a2, bc8da28d, be815584, 77269bac, ff783d0c, 70a38e76, bfeb952c |
+| Réglages | Un bloc qui plante ne vide plus la fenêtre ; /usage en échec propose de réessayer ; erreurs de dépense signalées ; Automatisations ne se vident plus | 3aa88349, 7e552311, 3e511edc, 0a74c597 |
+| Mobile | Branche à part `claude/nuee-mob` : casque et AirPods respectés, tablettes sans « Écouteur ». **Code natif Swift et Kotlin non compilé ici** (ni Xcode, ni SDK Android) : à qualifier sur un build avant toute fusion | branche `claude/nuee-mob` |
+
+Laissés de côté, avec la raison :
+- Contexte Whisper réduit pour les autres langues que le français : demande une mesure de précision avec un vrai
+  Whisper.
+- Langue « auto » : c'est un choix produit (plus lent pour le français), à décider par le propriétaire.
+
+Leçon pour la méthode : le relecteur adverse a trouvé une régression bloquante (phrases d'un membre bloquées pour
+tout l'appel) que les tests du correcteur ne voyaient pas. Toujours un relecteur après chaque correcteur.
