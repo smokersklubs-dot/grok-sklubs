@@ -181,3 +181,22 @@ test("a side chat loads its own thread and reloads it after a reconnection", { s
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
+
+test("a failed goal-pill action keeps the pill and its buttons; the next refresh clears the error", { skip }, async () => {
+  const goal = { id: "g1", objective: "Objectif de test", status: "active", rounds: 1, maxRounds: 5, summary: "", reason: "" };
+  const { page, context } = await open("?selected=agent_bot", async (route, path, request) => {
+    if (path === "/bots/agent_bot/goals") { await reply(route, { goal }); return true; }
+    if (path === "/bots/agent_bot/goals/g1" && request.method() === "POST") { await reply(route, { error: "Échec simulé de l’objectif" }, 503); return true; }
+    return false;
+  }, { clock: true });
+  try {
+    const pill = page.locator(".goal-pill");
+    await pill.getByText("Objectif de test").waitFor();
+    await pill.getByRole("button", { name: "Arrêter" }).click();
+    await pill.getByRole("alert").filter({ hasText: "Échec simulé de l’objectif" }).waitFor();
+    assert(await pill.getByRole("button", { name: "Arrêter" }).isEnabled(), "the actions stay after an error");
+    assert(await pill.getByRole("button", { name: "Pause" }).isVisible());
+    await page.clock.runFor(21_000);
+    await page.waitForFunction(() => !document.querySelector(".goal-pill [role=alert]"));
+  } finally { await context.close(); }
+});

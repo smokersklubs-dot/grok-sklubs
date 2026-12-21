@@ -97,13 +97,12 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
   useEffect(() => {
     let dead = false;
     const load = () => api<{ goal: PillGoal | null }>("GET", `/bots/${bot.id}/goals?thread=${thread}&open=1`)
-      .then((r) => { if (!dead) setGoal(r.goal); }, () => undefined);
+      .then((r) => { if (!dead) { setGoal(r.goal); setError(null); } }, () => undefined);
     load();
     const timer = setInterval(load, 20_000);
     return () => { dead = true; clearInterval(timer); };
   }, [bot.id, thread]);
   if (!goal) return null;
-  if (error) return <p className="card-error" role="alert">{error}</p>;
   const act = async (action: "pause" | "resume" | "stop" | "accept" | "decline") => {
     setBusy(true); setError(null);
     try {
@@ -134,6 +133,7 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
           {resumable && <button type="button" className="btn btn-small btn-accent" disabled={busy} onClick={() => void act("resume")}><Icon name="play" size={12} /> {t(goal.status === "limit" ? "goal.resumeMore" : "goal.resume")}</button>}
         </>
       )}
+      {error && <span className="card-error" role="alert">{error}</span>}
     </div>
   );
 }
