@@ -73,8 +73,8 @@ const TEXT: Record<DiskProblemKind, { fr: [string, string]; en: [string, string]
     en: ["The data folder cannot be reached", "The data folder (DATA_DIR) cannot be opened: a disk unplugged, a missing Docker volume or a wrong path. Plug it in or fix the path; it then starts again by itself."],
   },
   database: {
-    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Sklubot n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDES.md), puis il repart tout seul."],
-    en: ["The database cannot be read", "The database file is damaged or unreadable. Sklubot does not touch it. Put back the latest backup (docs/SAUVEGARDES.md); it then starts again by itself."],
+    fr: ["La base de données ne se lit pas", "Le fichier de la base est abîmé ou illisible. Sklubot n'y touche pas. Remets la dernière sauvegarde (docs/SAUVEGARDE.md), puis il repart tout seul."],
+    en: ["The database cannot be read", "The database file is damaged or unreadable. Sklubot does not touch it. Put back the latest backup (docs/SAUVEGARDE.md); it then starts again by itself."],
   },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
