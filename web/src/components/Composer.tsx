@@ -678,7 +678,6 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
             }
           }}
           aria-autocomplete="list"
-          aria-expanded={skillCmd.open || mentions.open}
           aria-controls={mentions.open ? mentions.listId : undefined}
           aria-activedescendant={mentions.activeId}
         />
