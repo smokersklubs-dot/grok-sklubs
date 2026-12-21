@@ -35,6 +35,9 @@ function authorised(botId: string, header: string | undefined): boolean {
  */
 const turnFor = (botId: string): Turn | null => engineTurnOf(botId);
 
+/** The turn was stopped (Stop, a time limit): the tool may take a few seconds to wind down, but it acts no more meanwhile. */
+const STOPPED = { content: [{ type: "text" as const, text: "This turn was stopped: nothing more runs in it. End now, without another call." }], isError: true };
+
 /** What the engine is told when an approval lapsed (the turn was stopped, or the request could not be kept open). */
 export const EXPIRED = "This was not approved: the request was cancelled or could not be kept open. Do not retry it unless the user asks.";
 
@@ -56,6 +59,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const turn = turnFor(botId);
     if (!turn) return { content: [{ type: "text", text: "Sklubot's tools are only available while one of your turns is running." }], isError: true };
+    if (turn.signal.aborted) return STOPPED;
     // Our own tool, whatever case the engine wrote it in; then the row the stream announced for it (B-3).
     const name = ownToolName(turn, request.params.name);
     const call: ToolUseBlock = { type: "tool_use", id: randomCallId(), name, input: (request.params.arguments ?? {}) as Record<string, unknown> };
@@ -71,6 +75,7 @@ export async function handleMcp(botId: string, req: IncomingMessage, res: Server
     // words, and the engine could have named a click's target or a payment's page itself.
     await bindCall(turn, call);
     const verdict = await authorize(turn, call);
+    if (turn.signal.aborted) return STOPPED; // stopped while the call was judged (one waiting for the owner's answer lapses, see waitForApproval)
     if (verdict.kind === "block") { markStep(botId, step, "denied", verdict.reason ? clip(verdict.reason, 200) : tr(loc, "not allowed")); return { content: [{ type: "text", text: verdict.reason ? `${DECLINED} Why: ${verdict.reason}` : DECLINED }], isError: true }; }
     let grant: Grant | undefined = verdict.kind === "allow" ? verdict.grant : undefined;
     const asked: { approvalId?: string } = {};

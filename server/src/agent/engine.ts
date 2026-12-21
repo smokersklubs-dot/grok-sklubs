@@ -624,8 +624,12 @@ class Transcript {
 const textOf = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => (c?.type === "text" ? c.text : "")).join(" ") : "";
 
-/** Runs one command in the bot's computer and feeds each line of its output to `onLine`. Stopping sends it an interrupt. */
-function runInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, input: string, signal: AbortSignal, onLine: (line: string) => void): Promise<{ code: number | null; stderr: string }> {
+/**
+ * Runs one command in the bot's computer and feeds each line of its output to `onLine`. Stopping sends it an interrupt.
+ * Already stopped when it is called (an aborted signal fires no event any more): nothing is launched. Exported for its test.
+ */
+export function runInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, input: string, signal: AbortSignal, onLine: (line: string) => void): Promise<{ code: number | null; stderr: string }> {
+  if (signal.aborted) return Promise.resolve({ code: null, stderr: "" });
   const name = containerName(bot.id);
   const envArgs = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
   // The process id is written down so that "stop" can interrupt the tool inside the computer.
@@ -645,8 +649,11 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
   };
   signal.addEventListener("abort", stop, { once: true });
   let buffer = "", stderr = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    buffer += chunk.toString("utf8");
+  // Decoded by the stream: a letter cut between two chunks (accents, emoji) stays whole.
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    buffer += chunk;
     let nl: number;
     while ((nl = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, nl).trim();
@@ -654,7 +661,7 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
       if (line) { try { onLine(line); } catch (err) { console.error("[engine line]", err); } }
     }
   });
-  child.stderr.on("data", (c: Buffer) => { stderr = (stderr + c.toString("utf8")).slice(-4000); });
+  child.stderr.on("data", (c: string) => { stderr = (stderr + c).slice(-4000); });
   child.stdin.on("error", () => {}); // the tool may exit before reading everything
   child.stdin.end(input);
   return new Promise((resolve) => child.on("close", (code) => { signal.removeEventListener("abort", stop); if (escalate) clearTimeout(escalate); if (buffer.trim()) { try { onLine(buffer.trim()); } catch { /* ignore */ } } resolve({ code, stderr }); }));
@@ -665,8 +672,10 @@ function runInComputer(bot: BotRecord, args: string[], env: Record<string, strin
  * stdin stays open so the caller can hold a JSON-RPC conversation (write lines, read lines back) until
  * it closes the process itself. The secret env file mechanism is not needed here (no per-turn secret is
  * passed by environment; the MCP token travels inside the session/new params, over the bot's own socket).
+ * Already stopped when it is called: nothing is launched, and the caller sees a process that has ended.
  */
-function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): AcpLaunch {
+export function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<string, string>, cwd: string, signal: AbortSignal, onLine: (line: string) => void): AcpLaunch {
+  if (signal.aborted) return { write: () => {}, close: () => {}, done: Promise.resolve({ code: null, stderr: "" }) };
   const name = containerName(bot.id);
   const envArgs = Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
   const child = spawn("docker", ["exec", "-i", "-w", cwd, ...envArgs, name, "sh", "-c", ENGINE_WRAPPER, "sh", ...args], { stdio: ["pipe", "pipe", "pipe"] });
@@ -678,8 +687,11 @@ function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<
   };
   signal.addEventListener("abort", stop, { once: true });
   let buffer = "", stderr = "";
-  child.stdout.on("data", (chunk: Buffer) => {
-    buffer += chunk.toString("utf8");
+  // Decoded by the stream: a letter cut between two chunks (accents, emoji) stays whole.
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    buffer += chunk;
     let nl: number;
     while ((nl = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, nl).trim();
@@ -687,7 +699,7 @@ function spawnInteractiveInComputer(bot: BotRecord, args: string[], env: Record<
       if (line) { try { onLine(line); } catch (err) { console.error("[acp line]", err); } }
     }
   });
-  child.stderr.on("data", (c: Buffer) => { stderr = (stderr + c.toString("utf8")).slice(-4000); });
+  child.stderr.on("data", (c: string) => { stderr = (stderr + c).slice(-4000); });
   child.stdin.on("error", () => {});
   const done = new Promise<{ code: number | null; stderr: string }>((resolve) => child.on("close", (code) => {
     signal.removeEventListener("abort", stop);
