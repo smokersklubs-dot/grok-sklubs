@@ -25,7 +25,7 @@ export function registerBrandKitRoutes(api: Hono<E>) {
   api.get("/brand/copy", (c) => { c.header("Cache-Control", "private, no-store"); return c.json(brandCopyOffer(user(c).id)); });
   api.post("/brand/copy", async (c) => {
     const { sectionIds } = (await c.req.json().catch(() => ({}))) as { sectionIds?: unknown };
-    if (!Array.isArray(sectionIds) || sectionIds.length > 200 || sectionIds.some((id) => typeof id !== "string")) return fail(400, "sectionIds must be a list of projects.");
+    if (!Array.isArray(sectionIds) || sectionIds.length > 200 || sectionIds.some((id) => typeof id !== "string")) return fail(400, tr(user(c).locale, "That section does not exist."));
     const done = copyBrand(user(c).id, [...new Set(sectionIds as string[])]);
     if (done === "unknown") return fail(404, tr(user(c).locale, "That section does not exist."));
     if (done === "filled") return fail(409, tr(user(c).locale, "This project already has its own brand."));
