@@ -5048,6 +5048,7 @@ export const ja: PartialDict = {
   "share.approvals.owner_or_admins": "自分またはワークスペースの管理者",
   "share.createWorkspace": "ワークスペースを作成",
   "share.intro": "ワークスペースの人は {name} と話し、その会話を読めます。ボットは引き続きあなたのアプリと予算を使います。メンバーには設定・ファイル・秘密は見えず、メンバーの言葉があなたの代わりに操作を許可することもありません。",
+  "share.instructions": "共有ボットの指示に機密情報を書かないでください。ワークスペースの管理者は指示を読むことができ、ボットが返信で触れることもあります。",
   "share.list": "自分が選んだ人だけ",
   "share.listN": "{n} {n|人のメンバー|人のメンバー}",
   "share.noWorkspace": "まだどのワークスペースにも参加していません。",

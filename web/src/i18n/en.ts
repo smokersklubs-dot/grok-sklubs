@@ -5158,6 +5158,7 @@ export const en = {
   "share.approvals.owner_or_admins": "Me or the workspace's admins",
   "share.createWorkspace": "Create a workspace",
   "share.intro": "People of the workspace can talk to {name} and read its conversation. It keeps using your apps and budget; they never see its settings, files or secrets, and their words never authorise actions on your behalf.",
+  "share.instructions": "Do not write confidential information in a shared bot's instructions: the workspace's admins read them, and the bot may mention them in its replies.",
   "share.list": "Only the people I pick",
   "share.listN": "{n} {n|member|members}",
   "share.noWorkspace": "You are in no workspace yet.",

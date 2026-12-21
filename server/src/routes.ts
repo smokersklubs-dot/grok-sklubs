@@ -76,7 +76,7 @@ import { sendPush } from "./push.js";
 import { registerPushRoutes } from "./pushroutes.js";
 import { parseTotp } from "./totp.js";
 import { registerEmailLinkPublic } from "./emaillink.js"; import { registerRoutineIcalPublic } from "./routineical.js"; import { registerConvSharePublic } from "./convshareroutes.js"; import { registerBotSharePublic } from "./botshareroutes.js";
-import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
+import { registerTwoFactorPrivate, registerTwoFactorPublic, startSessionOrChallenge } from "./twofactor.js"; import { registerPasskeyPrivate, registerPasskeyPublic } from "./passkeys.js"; import { registerNewDevicePrivate, registerNewDevicePublic } from "./newdevice.js"; import { registerPlatformPrivate, registerPlatformPublic } from "./platformroutes.js"; import { memberLiveView, memberRows, memberThread, privateViewOf } from "./memberchats.js"; // L44
 import { registerDataKeyRoutes } from "./datakeyrotate.js";
 import { detectMapping, loginsFrom, parseCsv, type Mapping } from "./vault-import.js";
 import { VAULT_KINDS, type VaultKind } from "./shared.js";
@@ -732,7 +732,7 @@ api.get("/bots", (c) => {
   const shared = sharedBotsFor(c.get("user").id);
   return c.json({
     bots: [...list.map(ownBotView), ...shared.map(sharedBotView)],
-    live: Object.fromEntries([...list.map((b) => [b.id, getLive(b.id)]), ...shared.map((a) => [a.bot.id, getLive(a.bot.id)])]),
+    live: Object.fromEntries([...list.map((b) => [b.id, getLive(b.id)]), ...shared.map((a) => [a.bot.id, memberLiveView(c.get("user").id, a.bot, getLive(a.bot.id))])]),
   });
 });
 

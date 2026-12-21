@@ -304,11 +304,12 @@ export function sharedAccessOf(a: BotAccess): SharedAccess {
 
 /**
  * A shared bot as someone of the workspace sees it: the public fields, minus what belongs to the owner alone (its
- * Telegram link, backup models, spend settings, sidebar filing) and with what they may do.
+ * Telegram link, backup models, spend settings, sidebar filing) and with what they may do. The instructions go only to
+ * the people who may change them.
  */
 export function sharedBotView(a: BotAccess): Bot {
   const b = publicBot(a.bot);
-  return { ...b, ...(memberChatMode(a.bot.id) === "private" ? { preview: "" } : {}), primary: false, telegram: null, fallbackModels: null, spendCheckpointUsd: null, pinned: false, sectionId: null, listHidden: false, nudges: { ...b.nudges, enabled: false }, sharing: null, access: sharedAccessOf(a), pause: b.pause ? { ...b.pause, sectionId: null } : null };
+  return { ...b, ...(memberChatMode(a.bot.id) === "private" ? { preview: "" } : {}), ...(a.canManage ? {} : { instructions: "" }), primary: false, telegram: null, fallbackModels: null, spendCheckpointUsd: null, pinned: false, sectionId: null, listHidden: false, nudges: { ...b.nudges, enabled: false }, sharing: null, access: sharedAccessOf(a), pause: b.pause ? { ...b.pause, sectionId: null } : null };
 }
 
 /** Every bot someone else shares with this user (through any of their workspaces). */
@@ -413,8 +414,7 @@ export const SHARED_SETTINGS = ["name", "label", "description", "instructions", 
 
 // Live events of a shared bot reach the people of its workspace, each seeing it as their role allows.
 setAudience(audienceOf, (userId, event) => {
-  if (event.type === "rows") return memberEventView(userId, event); // EQU07: only their own conversation (memberchats.ts)
-  if (event.type !== "bot") return event;
+  if (event.type !== "bot") return memberEventView(userId, event); // EQU07: only their own conversation (memberchats.ts)
   const a = botAccess(userId, event.bot.id);
   return a && !a.owner ? { type: "bot", bot: sharedBotView(a) } : null;
 });

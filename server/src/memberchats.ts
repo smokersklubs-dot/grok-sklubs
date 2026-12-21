@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { q } from "./db.js";
 import { tr } from "./i18n.js";
-import type { Row, ServerEvent } from "./shared.js";
+import type { Live, Row, ServerEvent } from "./shared.js";
 import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./store.js";
 
 /**
@@ -50,8 +50,27 @@ export function memberRows(bot: BotRecord, own: number, limit: number, before?: 
   if (!own) return [];
   return rows.list(bot.id, bot.generation, limit, before, own).map((r) => ({ ...r, thread: undefined }) as Row);
 }
-/** A live event as a person of the workspace sees it: in private mode, only the rows of their own conversation. */
+/**
+ * What the bot is doing, as a person of the workspace sees it (live events and GET /bots). In private mode: the state of
+ * their own conversation, shown as their main chat; for anyone else's, only whether the bot is busy.
+ */
+export function memberLiveView(userId: string, bot: BotRecord, live: Live): Live {
+  const own = privateViewOf(bot, userId, bot.userId === userId);
+  if (own === null) return live;
+  const { tasks, thread, ...state } = live;
+  if (own && thread === own) return state;
+  const lane = own ? tasks?.find((x) => x.thread === own) : undefined; // several tasks at once: theirs is not the front one
+  if (lane) return { running: lane.running, activity: lane.activity, awaiting: lane.awaiting, startedAt: lane.startedAt, queued: 0 };
+  return { running: live.running, activity: null, awaiting: null, startedAt: null, queued: 0 };
+}
+/** A live event as a person of the workspace sees it: in private mode, only what belongs to their own conversation. */
 export function memberEventView(userId: string, event: ServerEvent): ServerEvent | null {
+  if (event.type === "live" || event.type === "cheer") {
+    const bot = bots.byId(event.botId);
+    if (!bot) return null;
+    if (event.type === "live") return { ...event, live: memberLiveView(userId, bot, event.live) };
+    return privateViewOf(bot, userId, bot.userId === userId) === null ? event : null; // it says what was found, in no conversation of theirs
+  }
   if (event.type !== "rows") return event;
   const bot = bots.byId(event.botId);
   if (!bot || bot.userId === userId || memberChatMode(bot.id) !== "private") return event;

@@ -3934,6 +3934,7 @@ export const it: PartialDict = {
   "share.approvals.owner_or_admins": "Io o gli amministratori dello spazio di lavoro",
   "share.createWorkspace": "Crea uno spazio di lavoro",
   "share.intro": "Le persone dello spazio di lavoro possono parlare con {name} e leggere la sua conversazione. Continua a usare le tue app e il tuo budget; non vedono mai le sue impostazioni, i suoi file o i suoi segreti, e le loro parole non autorizzano mai azioni per conto tuo.",
+  "share.instructions": "Non scrivere informazioni riservate nelle istruzioni di un bot condiviso: gli amministratori dello spazio le leggono e il bot può citarle nelle sue risposte.",
   "share.list": "Solo le persone che scelgo",
   "share.listN": "Membri: {n}",
   "share.noWorkspace": "Non sei ancora in nessuno spazio di lavoro.",

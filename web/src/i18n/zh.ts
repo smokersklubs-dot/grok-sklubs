@@ -3911,6 +3911,7 @@ export const zh: PartialDict = {
   "share.approvals.owner_or_admins": "我或工作区管理员",
   "share.createWorkspace": "创建工作区",
   "share.intro": "工作区里的人可以和 {name} 聊天并阅读它的对话。它继续使用你的应用和预算；他们看不到它的设置、文件或秘密，他们的话也绝不能代表你授权操作。",
+  "share.instructions": "请勿在共享机器人的指令中写入机密信息：工作区的管理员可以阅读这些指令，机器人也可能在回复中提到它们。",
   "share.list": "只有我挑选的人",
   "share.listN": "{n} 位成员",
   "share.noWorkspace": "你还没有加入任何工作区。",

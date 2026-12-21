@@ -16,11 +16,12 @@ delete process.env.AUX_MODEL;
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { users } = await import("../src/store.js");
+const { bots, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
-const { subscribe } = await import("../src/bus.js");
+const { clearLive, emit, setLive, subscribe } = await import("../src/bus.js");
+const { memberLiveView } = await import("../src/memberchats.js");
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
-import type { Row, ServerEvent } from "../src/shared.js";
+import type { Live, Row, ServerEvent } from "../src/shared.js";
 
 registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
@@ -121,4 +122,75 @@ test("the policy is the owner's: « shared » lets the workspace read the bot's 
   assert.ok(texts((await call("GET", `/bots/${botId}/rows`, undefined, bob.cookie)).json.rows).includes("SECRET-alice"));
   await call("PUT", `/bots/${botId}/member-chats`, { mode: "private" });
   assert.ok(!texts((await call("GET", `/bots/${botId}/rows`, undefined, bob.cookie)).json.rows).includes("SECRET-alice"));
+});
+
+const seqOf = async (as: string, text: string, thread?: number) => ((await call("GET", `/bots/${botId}/rows${thread ? `?thread=${thread}` : ""}`, undefined, as)).json.rows as Row[]).find((r) => r.body.kind === "message" && r.body.role === "assistant" && r.body.text.includes(text))!.seq;
+const threadOfPerson = async (id: string) => ((await call("GET", `/bots/${botId}/rows`)).json.rows as Row[]).find((r) => r.body.kind === "message" && (r.body as any).origin?.id === id)!.seq;
+
+test("listening to a reply follows the conversation it is in, like reading it", async () => {
+  const carlSeq = await seqOf(alice, "Reply to SECRET-carl", await threadOfPerson(carl.id));
+  const aliceSeq = await seqOf(alice, "Reply to SECRET-alice");
+  const bobSeq = await seqOf(bob.cookie, "Reply to SECRET-bob");
+  const eve = person("eve@example.com", "Eve"); // a viewer who never wrote: no conversation of her own
+  const inv = (await call("POST", `/workspaces/${wsId}/invites`, { email: "eve@example.com", role: "viewer" })).json.invite;
+  assert.equal((await call("POST", "/invites/accept", { token: new URL(inv.link).searchParams.get("invite") }, eve.cookie)).status, 200);
+  const missing = await call("POST", `/bots/${botId}/rows/99999/speak`, {}, bob.cookie);
+  for (const [who, seq] of [[bob, carlSeq], [bob, aliceSeq], [dave, bobSeq], [dave, aliceSeq], [eve, aliceSeq], [eve, bobSeq]] as const) {
+    const r = await call("POST", `/bots/${botId}/rows/${seq}/speak`, {}, who.cookie);
+    assert.deepEqual([r.status, r.json], [missing.status, missing.json], "same answer as a message that does not exist");
+  }
+  assert.equal(missing.status, 404);
+  // No speech service here: 409 says the message itself was accepted.
+  assert.equal((await call("POST", `/bots/${botId}/rows/${bobSeq}/speak`, {}, bob.cookie)).json.code, "no_tts", "their own replies");
+  assert.equal((await call("POST", `/bots/${botId}/rows/${carlSeq}/speak`, {})).json.code, "no_tts", "the owner reads every conversation");
+});
+
+test("the live state: a member sees their own conversation's, and only « busy » for the others (events and bot list)", async () => {
+  const aliceId = bots.byId(botId)!.userId, bobThread = await threadOfPerson(bob.id), carlThread = await threadOfPerson(carl.id);
+  const at = Date.now();
+  const state = (thread: number): Partial<Live> => ({ running: true, thread, startedAt: at, steps: 3, queued: 2, caption: "SECRET-caption", activity: { kind: "connector", detail: "SECRET-detail", since: at }, awaiting: { reason: "SECRET-reason", since: at } });
+  const seen = async (as: string) => (await call("GET", "/bots", undefined, as)).json.live[botId] as Live;
+  const last = () => (bobEvents.filter((e) => e.type === "live").at(-1) as { live: Live }).live;
+  for (const thread of [0, carlThread]) {
+    setLive(aliceId, botId, state(thread));
+    for (const [label, live] of [["event", last()], ["list", await seen(bob.cookie)]] as const) assert.deepEqual(live, { running: true, activity: null, awaiting: null, startedAt: null, queued: 0 }, `${label}, thread ${thread}`);
+    assert.ok(!JSON.stringify(await seen(dave.cookie)).includes("SECRET"), "an admin either");
+  }
+  setLive(aliceId, botId, state(bobThread));
+  for (const live of [last(), await seen(bob.cookie)]) {
+    assert.equal(live.caption, "SECRET-caption"); assert.equal(live.activity!.detail, "SECRET-detail"); assert.equal(live.awaiting!.reason, "SECRET-reason"); assert.equal(live.steps, 3);
+    assert.ok(!live.thread, "shown in their chat, like its messages");
+  }
+  assert.equal((await seen(alice)).caption, "SECRET-caption", "the owner's view is unchanged");
+  // Several tasks at once: the list of tasks stays the owner's; their own task is still followed.
+  const lane = (thread: number, detail: string) => ({ thread, running: true, activity: { kind: "connector" as const, detail, since: at }, awaiting: null, startedAt: at });
+  const both = { ...state(0), tasks: [lane(0, "SECRET-main"), lane(bobThread, "bob-step"), lane(carlThread, "SECRET-carl-step")] } as Live;
+  const view = memberLiveView(bob.id, bots.byId(botId)!, both);
+  assert.ok(!JSON.stringify(view).includes("SECRET") && view.tasks === undefined, JSON.stringify(view));
+  assert.equal(view.activity!.detail, "bob-step");
+  // A celebration says what was found: it stays with the owner in private mode.
+  emit(aliceId, { type: "cheer", botId, reason: "SECRET-gem" });
+  assert.equal(bobEvents.some((e) => e.type === "cheer"), false);
+  clearLive(aliceId, botId);
+  assert.equal(last().running, false);
+  // « Communes »: one conversation read by everyone, its state included.
+  await call("PUT", `/bots/${botId}/member-chats`, { mode: "shared" });
+  setLive(aliceId, botId, state(0));
+  assert.equal(last().caption, "SECRET-caption"); assert.equal((await seen(bob.cookie)).caption, "SECRET-caption");
+  emit(aliceId, { type: "cheer", botId, reason: "gem" });
+  assert.equal(bobEvents.some((e) => e.type === "cheer"), true);
+  clearLive(aliceId, botId);
+  await call("PUT", `/bots/${botId}/member-chats`, { mode: "private" });
+});
+
+test("a shared bot's instructions reach only the people who may change them", async () => {
+  await call("PATCH", `/bots/${botId}`, { instructions: "RULE-internal" });
+  const of = async (as: string) => (await call("GET", "/bots", undefined, as)).json.bots.find((b: any) => b.id === botId);
+  assert.equal((await of(alice)).instructions, "RULE-internal");
+  assert.equal((await of(dave.cookie)).instructions, "RULE-internal", "an admin edits them");
+  const mine = await of(bob.cookie);
+  assert.equal(mine.instructions, "");
+  assert.equal(mine.access.canTalk, true);
+  assert.ok(!bobEvents.some((e) => JSON.stringify(e).includes("RULE-internal")), "live events either");
+  assert.equal((await call("POST", `/bots/${botId}/messages`, { text: "SECRET-bob again" }, bob.cookie)).status, 200, "and talking to it works as before");
 });
