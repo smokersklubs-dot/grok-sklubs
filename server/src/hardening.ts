@@ -19,6 +19,7 @@ const PORTABLE_PREVIEW_PATH = /^\/api\/bots\/[^/]+\/portable-import\/preview$/;
  * written through it). Everything else is JSON: 1 MB.
  */
 export const BODY_LIMITS: { test: RegExp; max: number }[] = [
+  { test: /^\/companions\/fin03-stage$/, max: 6 * MB },
   { test: /^\/api\/bots\/[^/]+\/uploads$/, max: MAX_UPLOAD_BODY },
   { test: /^\/api\/bots\/[^/]+\/uploads\/[0-9a-f-]{36}$/, max: PART_BYTES },
   { test: /^\/api\/import\/project\/(preview|commit)$/, max: 8 * MB },

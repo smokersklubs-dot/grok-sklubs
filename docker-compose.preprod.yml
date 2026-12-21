@@ -14,6 +14,7 @@ services:
     mem_limit: 1g
     environment:
       PORT: "3000"
+      FIN03_PREPROD_STAGE: "1"
       PUBLIC_URL: "${SKLUBOT_PUBLIC_URL}"
       SESSION_SECRET: "${SKLUBOT_SESSION_SECRET}"
       DATA_KEYS: "${SKLUBOT_DATA_KEYS:-}"
@@ -82,6 +83,8 @@ services:
       SKLUBOT_RELAY_VISION_PORT: "${SKLUBOT_RELAY_VISION_PORT:-8081}"
     volumes:
       - sklubot_preprod_data_v2:/data
+      # FIN03 • The web build keeps priority over these verified private loops.
+      - sklubot_preprod_fin03:/app/web/public/companions
     read_only: true
     tmpfs:
       - /tmp
@@ -211,6 +214,8 @@ services:
         aliases: [kokoro]
 
 volumes:
+  sklubot_preprod_fin03:
+    name: sklubot_preprod_fin03
   # V2 (16/12/2026) : base vide, à la demande du propriétaire. L'ancien volume « sklubot_preprod_data » avait été migré
   # en V50 par une branche divergente (« Database schema lineage mismatch at version 50 ») et bloquait tout démarrage.
   # Il n'est PAS supprimé : il reste sur la machine, intact, pour une conversion éventuelle (offline-quota-v50, PR #267).

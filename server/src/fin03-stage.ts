@@ -1,0 +1,176 @@
+/** Temporary preproduction-only restore. No bucket access, no caller-selected path or archive extraction.
+ * Accept only the named, signed batches. The operator verifies and promotes the staged directory separately. */
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Hono } from "hono";
+import { parseCompanionAnim } from "./companions-r2.js";
+import { config } from "./config.js";
+
+const batches = new Set([
+  "5fa6e8238d453c80676d876a52f94ea5f612b31a46ce6d7ccf67851f4bdb59f1",
+  "439401d4a4cde16acc30749d317d53c8ee8eb7c7d39b84b24703f5c9e9ab98c5",
+  "64e77dd2353c146325b02fbfb39bf91448f17e8421b8bad98091916b5fee764e",
+  "4d135380be12d99322e3bf6dd987c20eae72039cfd2c7c88ecad4ee7ce2f502e",
+  "5359c6f7caa4e88762c57180305fa3ca9783d9d15a067994296ccb186a0298c0",
+  "738a8df9054c561f3ff4629d08885c32ff42b82965a565399373a3efe723ef70",
+  "64471daebc2fb46b138dd19cac62cd8b28f6fba3b70042263c51cf4c43940f3f",
+  "4c97cba386e7a95bc80fd00d9f245d2f8f0fe3f27a3c9962a4280e37d17f72c9",
+  "931b901584bd6f68096f3f332d89d184f5cc9c8503d11eb4be2b9e24f261225f",
+  "5866e788c0136b8e2d5d9eaf74ab693221d78cef4cf2fc79b7a9d4384ef182fe",
+  "d6b6ee32f111801a8fd4bde3a56993c98cf987a5d7e81c9b3173b4dd68fd8660",
+  "17ba626b48fb12d3fc57fbe2d7c3d7f318a58d7e31bd67dc427b2db20f2a59f6",
+  "2b8b5714f421304cdb52d8ccaf37d2179217b304bf5c17fcbd234afe2d5a15df",
+  "75248faa79a50fcab1715e5f3804b6b548ea94e0f6df2df76d5ebc4fccc44a10",
+  "bd79b1bb9b7351436acc2e8f0b2e6ba48a9de18e6e85f26042255513b9eabc76",
+  "50787665f1a657c454d695e4ad5659ad76dbdb49b1800064c31076288c41407c",
+  "d0f4a918df3e5056fce64cd98725b469ace87432c074df1f65326974047d892f",
+  "0bc2eb3ef6202a598908a92939f157487836cecb5328700ca73f6d560fd0dc40",
+  "b9249bb54974ef3638b45bd7fd9288641bbb17f8db0f8ace0426c816de737abd",
+  "52d734d6cf387bfc5d08ce18c0d63063c9516b8e7a2d90f9aa226c171bf31593",
+  "5b550eabb03f0fe79960a3b5d7414c7ded84b5daab3ba90b8bde8973763aee42",
+  "329b55a349b425dc73b5318bd09a69368e213fd6e38ce6184dcd25eec7680321",
+  "85765b6d624bd2fba6003358bcc7413391f2deaefe34b9f4df3bda7e9d658860",
+  "4ea5798a41e7bac6c835d59969a4d1d24415f533ae67c1ac616a67732bbe6cf6",
+  "f17e607a287e18f798b0a6d0686a1d9dc9c0660e77e36c64aa9af394856bf99d",
+  "5aef976e09922c50f494f94b42cfddd280fc395a4275affd76559f093fe429e8",
+  "61cada79fc29c1aa08db367a7581a36e9d4c6f461a3beb427c92e1cab4aba55d",
+  "7aa337601455d30b9d86453b688c43660333b3fa97b2cb56d9a0c6be95fefed1",
+  "fcc09df866902d3f072c2b6e44fc39bfeed994f5a9fa5ab839296baa27f60df6",
+  "725c2bb53afaeb387ddba81e6e2cbca8224f50517d84c0c6975027eabf5507df",
+  "ed47427350c05682bf3ed0e7bdbd502dd47f95e823368f12476552c6cb6ad69b",
+  "0c82f382db8da011dd4cb0763b9be447725f347f62701e2cd74cdc34a4e858be",
+  "62f124b07feadcaccb327a83babf816c9e13ec3b35b08855d03b900bb6142855",
+  "328f06a7ab9e93dafadeb64c9ff70422110cea8ebc82a1e82e658fdfb46fbf3e",
+  "0fce21399293db7a9615906eb5beaf4169dbf5fe128025a9a5df6bdb79a69a01",
+  "5aa1d24c3e9405b7523b03e7edb182329962e5247873a6bc13ee3ca560fbde9d",
+  "087a04cb0e831fc6dab9931726a839171c2bb78fa3850864a8934416f7c92eee",
+  "8f69f508cec0759eefa66b9875b2841156eb631345d6c05973ab3bc882c31f8b",
+  "32cc7a145fa129704a50110d31e65f05540b3ffdf0bbbe6f66bfede7e7cb1133",
+  "ce0fb28767d68bb8a96872d575343b70f57385140467f205e8ecfba681557bf4",
+  "40170c1ee7489c63805a850b89302c95d6de6aa151418ea9012632ac0cdc2950",
+  "325775fe3a6f4265069e6930295593da330d8a16575ca8d4e80ce1baf3e2d5ed",
+  "55448a1c3626fefae9532744c3aa9b8ed112b443ce29c5ab55c89bb6ab0af169",
+  "8854cd49a5730eae2525801197b5bb5d64b3bee5a5350e2f124df0001d8f5152",
+  "5ee53504ad896f57895d8c9756bdbd8d82b219d116738cb8a0d1024928d28321",
+  "dd0e501f6610635b202918af1c6ab9c8062f73e1643e28aea5a887f2e1dda3a2",
+  "f5de2bc31497a89901e06a05528562b364be2e276aaf1385f7bb4760fcde300e",
+  "0f1083ecfc18a98fa930aba252851bbadc28153b60e6bb259e0ac43640e96702",
+  "51cb4642b019bc6f510f8a275b817232d988349d3923c12cf858fff105367544",
+  "4757ecb8336a2154448fd95e2e2fb70e45d063d0cdc7ec050d1702583d9e24c4",
+  "1862c20b15e4c37249e810133bc402bdcffec9197523f22d97dae61df2d48885",
+  "37c583440881a9336a923a73e84b6ee73b3ba6caa2e9b8d06e5b51058d98dfc4",
+  "ea735089040d997ff7e06741b1273729cb3d79ce40b16c356bb8b1698d7c2d29",
+  "25cac0abb55bda9ade201910d175947eea494a5f879c63ab91ba03211cc878d9",
+  "11afdca202fe87e94cf0d49f3bfee9076dca68f45ae297755f93d549dad9accd",
+  "e53653115425fa59fd737a97026ab3e222b4c3e2c980377897b7bc98360190bb",
+  "18276fc0d93e37c362c6a7136270e5a73c5c778e0d993b777a5f3d7dd1ebfb6e",
+  "e54749d33723f29f3ce2885ee3b063ce251a4ffa377b3903a0aa00a189d37402",
+  "a82ffa36122d07c64e8961a74cee0cf9eafe59a425bcd85710370e170c08bd90",
+  "7f5e585e865c60accc683db126c38e1b34dd39a594c8f08a158c227c7f897799",
+  "852bc0e56cbe8c22fa422d22cdc834977a38c6f6bc2a488b086308dacd92bb83",
+  "0340bfd5bfb810da2422d9a173da04e8611884aa8b7b2761ac6494d8d994a88f",
+  "57f4ebcc25f77f9ea139e5d5be8b381c0aa48676c9918490d054de4e87b3ac22",
+  "16b7eeb638d8cc378d186cd75b1c47ba4dabb85e5678d99fe7a6757b2a89bc78",
+  "c573fafe1b89698550cdc25f4ee84fa64ea30dc1e8b67cb0046aeed647fa9bf4",
+  "c80388621d51afe47188fa9947ba856e9cef366ec6a1a03b30fac236cd550e7f",
+  "53fc7d2793963c7a8e3defe3fd53cbd62fd43a85874cef698c4b5109cd05ffec",
+  "9e55457b283c445387c9ddf3069ce2c9c170d79aadfb09ab5646d412c109c970",
+  "26f2449b0783df83a8a9252f183d23a37cb62fe706510407e0f38d821c6bef0d",
+  "94280a915879bc1bd8a3037704cc75d632f65c79841f391e761f7363f44aa484",
+  "1ea261c4f3e6adcbbbbb4a72ae5a442fddcbd42d763391469776df5303027ff9",
+  "5d7188ff483c7a048743bdcca71a19cbd1f7e1912c5a039765e963dd7c29d86d",
+  "26f2f0df51fbb29db64229056a2bf4fbfa70be13f3e36f040edda7d84e6ccabd",
+  "8feeed11631fc61a194cd325325a4581b775e19191e9375520cfc48a6ba09b5d",
+  "a72ea523fe5f58ee709a060e45f14b55a0d113bd259b547e1f952e1fb229d7c8",
+  "36427f3747f93f50015be4cb9a4f2b23b59f7013912a3c6e4c82ff169a371f9f",
+  "989b01db0dc82d7d047aec09dd1e1151e4855f9a9383ed61ba8970ca1c6a44ce",
+  "d9f21c9a105aec42944d224dd1a68e396c76f1f20e61756bd861cf05d46cedf8",
+  "6fe18b9a57810cb4ca864cae56b8185d1b57432d7351e990482eb0e772fab44e",
+  "159034248e209f1bd68d09b7a78c97cc2081ed375d3a851b45a064ec059eff28",
+  "704e8baa7d060d291049c6444a70c280df03f86515d46dd80a32211189d9d57d",
+  "a578f95d8490132fcf3af4777c69dc65eeb14229f8b1a77046c11d174e9cc9ee",
+  "6921766c876c07ee01b248542376f9c6aa29ce619f747fa6571a02545630fcd3",
+  "d2ecc2a31b96b65d345c03be514f91d1f2db97b8e5bab54fd626e86225e4e252",
+  "29a5b7a93a15c2f313bffd2a9a94fa42b25643acd55ad2dd80cae451ca9020eb",
+  "6e1dd51c253683dc7b415cd04caa6a57fc4b3cab97e59bd2548a3969e78267e0",
+  "191cbb1a2077e9656b105e02127b0ee926dc0bbd11da41c21b965f345c25544a",
+  "94a8dccbc4b1481f0ab239a69417e33bfa7a1d28b506d08d2edfa0a3efc3fa1a",
+  "9d638195a152c38acba23e1386a874416ddf7880013e03b3f4a9734f1ea6b316",
+  "7a2ef6515eca04448ec0285a6187ca6fdb035e3cd18ba710bbd8eee3fcf20aec",
+  "b19594c7467d218a80dffbed000f0081de0bf62b20d542515bb2686a97a125ae",
+  "ddb0c602bbea42f01ab6292dd40ccfeb2a95227e71cb7299c7aa7532e980c902",
+  "2ba595662dbe79bce5aed28a51a51c94be6135e18a7f100df0c1d358b0408b14",
+  "d5bb10f772c2d15ef184d19f6702efc91728e2492e2c13171b66d904c699af4e",
+  "1064992bdd907af51eb1453ab679a221d04c5eaeb6c06488dac0fabc14c9ac8e",
+  "30d5c39f36972cc13dcfc4017fd5e34a86a2980dc9980e7c865b4128edb865ac",
+  "e7e3315fd73a240034336fd1e1db75dda29629bd09930bab1a93138a2bae195b",
+  "cc2620585b1fbbc93afa435611a181f5bd85e71848277e272ff1c3da5fa85cb8",
+  "b62f9809b8df0d542993c513afced1a5feccd91a057aebedd1b2bf556afc63a0",
+  "58db3d2f9f7a7fff2f0c034723b476675d3d13a698d143456aa31c09ba561976",
+  "5c9dd5be7ac83933021080efd636d072c7b00dc02e4c0fb88997b80aab1ea4c8",
+  "98f3c845381d66ad859d9a3717ae14a16b4b66637b41103a42a757bffe7aabca",
+  "f9b8ca2c453aa9b65a2821885168f617550e8a6301bec2111b217db45b5dec91",
+  "5e5541427c50363f7112ed6a31ff3c7ff9c396b0405a725644ff20ce9c9fe775",
+  "a8d9272f14c63b6cd1c1d18c96f72fd7267116a676c925192c1f935bcc413e22",
+  "30e1ce18ba715ac122293a6b2cfbcb5c589dd7cdd35e33f9e078db1dfe60617a",
+  "87e517a61b8ca40eb97a5d1719ea9324658894744842827d0de2948def429e69",
+  "702075de5a34110608f24a7f3600cd1693eabda61168d4ae552dbfca67588179",
+  "ec563da43227fb4f95faf7a66da9f55314b2d26505d80fc59e6a0710acb65a73",
+  "488e43688dca62ebe2da19d399311623567ffb449f0a4266336fbbb3e8f095b9",
+  "24092693b15952fbfe419b76d1d82219c49589b71e1dc77fdef1ca04d2ced069",
+  "3860c1300430eec7e269ad05e9b3d18a5660fd7869f3b8e3e069f9ca25749d54",
+  "d3a623040418abaf1371379850fc13eb66d64c1416db22895753e72b6dd5ced2",
+  "d469add421a0777c3a455fe93a0b238f8d1446c80c7e4e4f079628db0ae6323a",
+  "10039a22c032a0ba94782c40b23a95e101990dc2f1622c67c1e893b4447d6251",
+  "6b7e3d17a22f29f49910e5c3cadcdc29ecb6c1c78290a874a833c101fa3c2a9d",
+  "96b5284c22297b96892bd1f8c97ef8431121c0d0dd5a63320ca8a63f5297a97b",
+  "348b2d121e33cdaf41c40afce5ab217a5dc7c038daff9901f924f173ee82d80a",
+  "84dfb50718a0aa661f46cc2125105be6a868c552c4599ad20875c42eb5ab5dce",
+  "0280c03a3a2feb3692f36b73ca72880aa056355a5d64f2cfb527b16baa1e9509",
+  "53435e7f672506d541f9533250ad750bf2bc941e05ef82ae225004b5a6bfd4f0",
+  "5fa9884b09bbbbbf66f0f6ab9b916d73cd82c8a58e8b5a1ee53a601a912eed9c",
+  "54aa2ccf5bb48d7d1af17a1807cfeec0f0c9ea2a7924800ea5a266e468618f28",
+  "b3204cddfd8b91d0b77e8d43b972e4aaaa178a5013eeee3224a787ef4bc89240",
+  "31236b89b3247b3fd5777d0d8526a2115bc7b441868393bade26351b0cbfc57e",
+  "b66ea62160a6cebe5c284f0c0726e23afad7b7dc17c0fdca57986e27be814363",
+  "b8bdd737ced74796ec825f945efba41bcdb331d5c2a8ad46bf688a57b0709e4f",
+  "bde8e3bac59557e585358f955dd11e6134073cad355649475abbd458aefdd927",
+  "ad9e75305df95da7afd023c4be72dbd9b4315b12963e81d59dc4134190121d85",
+  "5f475504f23f00d57be1067737079a0c38452979afdd90f8f59d00227aed7753",
+  "eb7ed4a8bbba80e998767fed84eabf9326cff8f033bcd2ff228db3228cdbe7a5"
+]);
+const publicKey = createPublicKey("-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZKNNsyO6F5F7OwUteaOhXrdqBzfgRQiQZ6Z6xwQuCK0=\n-----END PUBLIC KEY-----\n");
+const digest = (data: Buffer) => createHash("sha256").update(data).digest("hex");
+export function registerStage(app: Hono) {
+  if (process.env.FIN03_PREPROD_STAGE !== "1" || config.publicUrl !== "https://sklubot-preprod.sklubs.fr") return;
+  const target = "/app/web/public/companions/.verified-173";
+  app.post("/companions/fin03-stage", async c => {
+    c.header("Cache-Control", "no-store");
+    if (Date.now() >= Date.parse("2026-12-22T00:15:00Z")) return c.notFound();
+    const id = c.req.header("X-Fin03-Id") ?? "";
+    const sig = c.req.header("X-Fin03-Signature") ?? "";
+    if (!batches.has(id) || sig.length !== 88 || !verify(null, Buffer.from(id), publicKey, Buffer.from(sig,"base64")))
+      return c.notFound();
+    const body = Buffer.from(await c.req.arrayBuffer());
+    if (digest(body) !== id) return c.body(null, 422);
+    for (const dir of ["96", "256"]) await mkdir(join(target,dir), { recursive: true, mode: 0o700 });
+    let count = 0;
+    for (let offset=0; offset < body.length;) {
+      const end = body.indexOf(10, offset);
+      if (end < 0 || end-offset>100) return c.body(null,422);
+      const match = /^(96|256)\/([a-z_-]+\.webp) (\d{1,6})$/.exec(body.toString("utf8",offset,end));
+      if (!match || !parseCompanionAnim(match[1],match[2])) return c.body(null,422);
+      offset = end + 1 + Number(match[3]);
+      const payload = body.subarray(end+1,offset);
+      if (payload.length !== Number(match[3]) || payload.toString("ascii",8,12) !== "WEBP") return c.body(null,422);
+      const out = join(target,match[1],match[2]);
+      try { await writeFile(out, payload, {flag:"wx",mode:0o600}); }
+      catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST" || !(await readFile(out)).equals(payload)) throw e;
+      }
+      count++;
+    }
+    return c.json({id,count});
+  });
+}
