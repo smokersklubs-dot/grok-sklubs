@@ -3,12 +3,12 @@ import { computerKind } from "../computer.js";
 import { config } from "../config.js";
 import { q } from "../db.js";
 import { LIVE_HEALTH_SQL } from "../healthlive.js";
-import { hostedMode, hostedSettings, isOperator, monthBounds, plans } from "../hosted.js";
+import { hostedMode, hostedSettings, isOperator, monthBounds, planBudgetOf, plans } from "../hosted.js";
 import { backupStatus, checkDocker } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
 import { mailConfigured } from "../accountmail.js";
 import { turnstileKeys, verificationWanted } from "../publicsignup.js";
-import type { SentinelSeverity } from "../shared.js";
+import type { SentinelSeverity, SubscriptionStatus } from "../shared.js";
 import { countSignals } from "./signals.js";
 
 /**
@@ -199,14 +199,13 @@ const hostedBudget: Detector = {
     const rate = hostedSettings.get().usdToEur;
     const trialBudget = hostedSettings.get().trialBudgetEur;
     let n = 0;
-    for (const s of q.all<{ user_id: string; plan_id: string; status: string; spent: number | null; credit: number | null }>(
-      `SELECT s.user_id, s.plan_id, s.status,
+    for (const s of q.all<{ user_id: string; plan_id: string; status: SubscriptionStatus; period_end: number | null; spent: number | null; credit: number | null }>(
+      `SELECT s.user_id, s.plan_id, s.status, s.period_end,
          (SELECT SUM(cost_usd + est_cost_usd) FROM usage u WHERE u.user_id = s.user_id AND u.payer = 'operator' AND u.at >= ?) AS spent,
          (SELECT SUM(amount_eur) FROM credit_topups c WHERE c.user_id = s.user_id AND c.month = ?) AS credit
        FROM subscriptions s WHERE s.status != 'suspended'`, month.start, month.label)) {
       if (isOperator(s.user_id)) continue;
-      const plan = plans.get(s.plan_id);
-      const base = !plan || plan.kind === "byok" ? 0 : s.status === "trial" ? Math.min(plan.aiBudgetEur, trialBudget) : plan.aiBudgetEur;
+      const base = planBudgetOf({ status: s.status, periodEnd: s.period_end }, plans.get(s.plan_id), trialBudget);
       const spent = s.spent ?? 0;
       if (spent > 0 && spent * rate >= base + (s.credit ?? 0) - 1e-9) n++;
     }

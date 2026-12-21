@@ -66,7 +66,7 @@ défaut** (`signupDefaultPlan`, « Gratuit ») ; un lien `?plan=` ou une invitat
 La case **CGU** reste obligatoire (refusée côté serveur sans elle) ; avec Google, si elle n'a pas été cochée, **le compte
 n'est pas créé** au retour de Google : une étape (prénom repris de Google + case CGU) le crée
 (`/api/auth/google/pending`, `/api/auth/google/finish`). Une offre payante démarre en **essai** (`trialDays`, budget
-IA plafonné à `trialBudgetEur`). « Le premier bot » se nomme pendant la première prise en main, plus à l'inscription.
+IA plafonné à `trialBudgetEur`, plafond gardé après l'essai tant qu'aucun paiement n'a été enregistré). « Le premier bot » se nomme pendant la première prise en main, plus à l'inscription.
 Pas de connexion par SMS ni par Apple pour l'instant.
 
 ### Crédits (Réglages → Crédits)

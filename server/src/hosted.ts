@@ -373,18 +373,25 @@ export function operatorSpendUsd(userId: string, t = now()): number {
 /** The operator's top-ups for this calendar month only (they end with the month). */
 export const creditEur = (userId: string, t = now()) => q.get<{ s: number | null }>("SELECT SUM(amount_eur) AS s FROM credit_topups WHERE user_id = ? AND month = ? AND kind = 'month'", userId, monthBounds(t).label)?.s ?? 0;
 export function spentEur(userId: string, t = now()): number { return operatorSpendUsd(userId, t) * hostedSettings.get().usdToEur; }
-/** The month's AI budget on operator keys: the plan's (capped at the trial budget during a trial) plus top-ups. */
+/** The month's AI budget on operator keys: the plan's (capped at the trial budget until a first payment) plus top-ups. */
 export function budgetEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
   if (!sub) return Infinity;
   return planBaseEur(userId, t) + creditEur(userId, t) + prepaidAvailableEur(userId, t);
 }
-/** The plan's own AI budget this month (capped at the trial budget during a trial; none on "bring your own key"). */
+/**
+ * What a subscription's plan gives per month: none on "bring your own key"; at most the trial budget during a trial, and
+ * after it for as long as nothing was paid (past due without any paid period recorded). Also read by sentinel/detectors.ts.
+ */
+export function planBudgetOf(sub: Pick<SubRecord, "status" | "periodEnd">, plan: Pick<HostedPlan, "kind" | "aiBudgetEur"> | null, trialBudgetEur = hostedSettings.get().trialBudgetEur): number {
+  if (!plan || plan.kind === "byok") return 0;
+  const neverPaid = sub.status === "trial" || (sub.status === "past_due" && sub.periodEnd === null);
+  return neverPaid ? Math.min(plan.aiBudgetEur, trialBudgetEur) : plan.aiBudgetEur;
+}
+/** The plan's own AI budget this month (planBudgetOf). */
 export function planBaseEur(userId: string, _t = now()): number {
   const sub = subscriptions.ensure(userId);
-  const plan = sub ? plans.get(sub.planId) : null;
-  if (!sub || !plan || plan.kind === "byok") return 0;
-  return sub.status === "trial" ? Math.min(plan.aiBudgetEur, hostedSettings.get().trialBudgetEur) : plan.aiBudgetEur;
+  return sub ? planBudgetOf(sub, plans.get(sub.planId)) : 0;
 }
 
 // ── Prepaid credits (kind 'prepaid': bought through Paddle or given by the operator; they do not end with the month) ────
