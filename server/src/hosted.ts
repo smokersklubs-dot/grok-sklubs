@@ -393,13 +393,16 @@ export function planBudgetOf(sub: Pick<SubRecord, "status" | "periodEnd">, plan:
 /** Where billing/subscription-refunds.ts records the periods refunded in full of an online subscription (billing_events). */
 export const refundedPeriodKey = (subscriptionId: string) => `paddle:refunded-period:${subscriptionId}`;
 /** The refund that took back the budget of the last paid period, until a later period is paid (one day apart at least: the
- *  provider's notices about one period may round its end differently). */
+ *  provider's notices about one period may round its end differently), or until the operator opens the account again by hand
+ *  once that subscription is canceled (its cancellation had suspended the account). */
 function refundOf(sub: SubRecord): { month: string; spentUsd: number } | null {
   if (sub.provider !== "paddle" || !sub.externalRef) return null;
   const last = q.all<{ event_id: string }>("SELECT event_id FROM billing_events WHERE provider = ?", refundedPeriodKey(sub.externalRef))
     .map((r) => { const [end, month, micros] = r.event_id.split(":"); return { end: Number(end), month: month!, spentUsd: Number(micros) / 1e6 }; })
     .sort((a, b) => b.end - a.end)[0];
-  return last && !(sub.status === "active" && (sub.periodEnd ?? 0) > last.end + DAY) ? last : null;
+  if (!last || (sub.status === "active" && (sub.periodEnd ?? 0) > last.end + DAY)) return null;
+  const openedAgain = (sub.status === "active" || sub.status === "trial") && q.get("SELECT 1 FROM paddle_subscriptions WHERE id = ? AND status = 'canceled'", sub.externalRef);
+  return openedAgain ? null : last;
 }
 /** The plan's own AI budget this month (planBudgetOf). Once the period's payment is refunded in full: only what was already
  *  spent, then nothing, until the next paid period. */

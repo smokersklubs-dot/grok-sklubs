@@ -771,6 +771,20 @@ test("a refund received before its subscription is kept for later, then applied"
   assert.equal((await hook(refund)).status, 200); assert.equal(budgetEur(c.user.id), 0);
 });
 
+test("once the refunded subscription is canceled, an account the operator opens again by hand has its plan's budget", async () => {
+  for (const [status, periodEnd, budget] of [["active", undefined, 20], ["active", Date.now() + 5 * DAY, 20], ["trial", undefined, hostedSettings.get().trialBudgetEur]] as const) {
+    const c = await checkout(); await hook(eventFor(c)); await hook(adjustment(c));
+    // While the subscription still runs at the payment service, saving the same status again does not undo the refund.
+    adminActions.setStatus({ id: owner.id, label: owner.email }, c.user.id, "active");
+    assert.equal(budgetEur(c.user.id), 0);
+    const canceled = eventFor(c, { status: "canceled", current_billing_period: null }); canceled.event_type = "subscription.canceled";
+    await hook(canceled);
+    assert.equal(subscriptions.get(c.user.id)?.status, "suspended"); assert.equal(budgetEur(c.user.id), 0);
+    adminActions.setStatus({ id: owner.id, label: owner.email }, c.user.id, status, periodEnd);
+    assert.equal(budgetEur(c.user.id), budget, `${status} ${periodEnd ?? "without a date"}`); assert.equal(operatorBlock(c.user.id), null);
+  }
+});
+
 test("after a refund, months are counted right: the plan paid what came before it, credits pay what comes after", async () => {
   const c = await checkout(); await hook(eventFor(c));
   addPrepaid(c.user.id, 30, { source: "manual", actor: null });
