@@ -310,8 +310,8 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
   switch (sub.status) {
     case "trial":
       if (sub.trialEndsAt === null || t < sub.trialEndsAt) return null;
-      // A trial that ran on past its date (nothing could be paid, or the server was off) still gets its days of grace.
-      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: Math.max(sub.trialEndsAt, t - DAY) + graceDays * DAY };
+      // A trial that ran on past its date (nothing could be paid, or the server was off) still gets all its days of grace.
+      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: (t - sub.trialEndsAt > DAY ? t : sub.trialEndsAt) + graceDays * DAY };
     case "active":
       if (sub.periodEnd === null || t < sub.periodEnd) return null;
       return { status: "past_due", graceEndsAt: sub.periodEnd + graceDays * DAY };
@@ -328,11 +328,16 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
 export const subscriptionOperatorHeld = (userId: string) => q.get<{ operator_hold: number }>("SELECT operator_hold FROM subscriptions WHERE user_id=?", userId)?.operator_hold === 1;
 
 /**
- * Whether this customer has a way to settle a paid plan: online, by hand with the operator (a contact address), or they
- * have paid before. Without one, nobody is asked for money or suspended: the trial goes on, on the trial's AI budget.
+ * Whether this customer has a way to settle a paid plan: online, or they have paid before (by hand included). A contact
+ * address alone is not one: the public pages then still say that no payment is asked for. Without a way to pay, nobody is
+ * asked for money or suspended: the trial goes on, on the trial's AI budget.
  */
 export const canSettle = (sub: Pick<SubRecord, "periodEnd" | "provider">, plan: Pick<HostedPlan, "kind" | "priceEur"> | null) =>
-  plan?.kind === "free" || sub.periodEnd !== null || sub.provider === "paddle" || ((plan?.priceEur ?? 1) > 0 && (subscriptionsOn() || !!hostedSettings.get().contactUrl));
+  plan?.kind === "free" || sub.periodEnd !== null || sub.provider === "paddle" || ((plan?.priceEur ?? 1) > 0 && subscriptionsOn());
+
+/** The operator put this account in « past_due » by hand, and the clock has not moved it there or back to trial since. */
+const askedByOperator = (userId: string) => !!q.get(`SELECT 1 FROM admin_audit WHERE target_id = ? AND action = 'set-status' AND detail LIKE '% → past_due%'
+  AND id > COALESCE((SELECT MAX(id) FROM admin_audit WHERE target_id = ? AND action = 'status' AND actor_id = 'system' AND (detail LIKE '% → past_due' OR detail LIKE '% → trial')), 0)`, userId, userId);
 
 export function hostedTick(t = now()): number {
   if (!hostedMode()) return 0;
@@ -341,10 +346,12 @@ export function hostedTick(t = now()): number {
   for (const sub of subscriptions.all()) {
     if (isOperator(sub.userId) || subscriptionOperatorHeld(sub.userId)) continue;
     const plan = plans.get(sub.planId);
-    const next = canSettle(sub, plan) ? nextState(sub, plan, t, s.graceDays)
-      : sub.status === "past_due" || sub.status === "suspended" ? { status: "trial" as const, graceEndsAt: null } : null;
+    const late = sub.status === "past_due" || sub.status === "suspended";
+    // A trial without an end date gets this one: it can then end like the others once payment opens.
+    const next = canSettle(sub, plan) || (late && askedByOperator(sub.userId)) ? nextState(sub, plan, t, s.graceDays)
+      : late ? { status: "trial" as const, graceEndsAt: null, trialEndsAt: sub.trialEndsAt ?? t } : null;
     if (!next || next.status === sub.status) continue;
-    subscriptions.update(sub.userId, { status: next.status, ...(next.graceEndsAt !== undefined ? { graceEndsAt: next.graceEndsAt } : {}) });
+    subscriptions.update(sub.userId, next);
     statusChanged(sub.userId, sub.status, next.status, null);
     changed++;
   }

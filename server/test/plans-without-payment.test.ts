@@ -104,6 +104,12 @@ test("no payment: nobody is suspended for a bill they cannot pay", async () => {
   hosted.hostedTick(t);
   assert.deepEqual([sub(late).status, sub(closed).status, sub(held).status], ["trial", "trial", "suspended"]);
   assert.equal((await call("GET", "/billing", undefined, late)).json.trialEndsAt, null, "no end date that would not apply");
+  // An address to write to is not a way to pay: the pages still say that no payment is asked for.
+  settings({ contactUrl: "mailto:contact@example.invalid" });
+  assert.match(await pageOf("/cgu"), /aucun paiement n'est demandé/);
+  hosted.hostedTick(t + 60 * DAY);
+  assert.deepEqual([sub(id).status, sub(late).status, sub(closed).status], ["trial", "trial", "trial"]);
+  settings({ contactUrl: "" });
   // Someone who already paid once keeps the ordinary rule.
   const paid = customer();
   hosted.adminActions.markPaid(actor, paid, t + DAY);
@@ -120,12 +126,41 @@ test("once payment opens, an old trial gets a full grace period, never an immedi
   try {
     hosted.hostedTick(t);
     assert.equal(sub(id).status, "past_due");
-    assert.ok(sub(id).graceEndsAt! >= t + 6 * DAY - 1000, "the grace starts when the customer is told");
-    hosted.hostedTick(t + DAY);
+    assert.equal(sub(id).graceEndsAt, t + 7 * DAY, "the grace starts when the customer is told, and lasts as long as announced");
+    hosted.hostedTick(t + 7 * DAY - 1);
     assert.equal(sub(id).status, "past_due");
-    hosted.hostedTick(t + 8 * DAY);
+    hosted.hostedTick(t + 7 * DAY);
     assert.equal(sub(id).status, "suspended", "with a way to pay, the ordinary rule applies");
   } finally { paymentsOff(); }
+});
+
+test("a trial that ends on time keeps its grace counted from its own end", () => {
+  const trialEndsAt = Date.now();
+  for (const late of [0, 600_000, DAY]) assert.equal(hosted.nextState({ status: "trial", trialEndsAt, periodEnd: null, graceEndsAt: null }, { kind: "included" }, trialEndsAt + late, 7)!.graceEndsAt, trialEndsAt + 7 * DAY);
+});
+
+test("the operator's own request for payment is not undone by the clock", () => {
+  const id = customer(), t = Date.now();
+  hosted.adminActions.setStatus(actor, id, "past_due");
+  hosted.hostedTick(t + 600_000);
+  assert.equal(sub(id).status, "past_due", "the operator asked this customer to settle, by hand");
+  hosted.hostedTick(t + 8 * DAY);
+  assert.equal(sub(id).status, "suspended", "after the days of grace");
+  hosted.hostedTick(t + 9 * DAY);
+  assert.equal(sub(id).status, "suspended", "and it stays so");
+  // The operator gives time again: the ordinary protection is back.
+  hosted.adminActions.extendTrial(actor, id, 5);
+  hosted.hostedTick(t + 40 * DAY);
+  assert.equal(sub(id).status, "trial");
+});
+
+test("an account brought back without a trial date gets one, so that its trial can end once payment opens", () => {
+  const id = customer(), t = Date.now();
+  q.run("UPDATE subscriptions SET status = 'past_due', trial_ends_at = NULL, grace_ends_at = ? WHERE user_id = ?", t + DAY, id);
+  hosted.hostedTick(t);
+  assert.deepEqual([sub(id).status, sub(id).trialEndsAt], ["trial", t]);
+  Object.assign(process.env, PADDLE);
+  try { hosted.hostedTick(t + DAY); assert.equal(sub(id).status, "past_due"); } finally { paymentsOff(); }
 });
 
 test("with payment on: the trial is announced with its real AI budget, and sign-up opens", async () => {

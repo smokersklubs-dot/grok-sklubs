@@ -101,9 +101,11 @@ sans paiement : `suspended`. `active` avec une date de fin payée → `past_due`
 **Tant que rien ne peut être payé** (abonnement Paddle non branché) : les offres payantes restent affichées, sans essai ni
 bouton d'inscription (« Nous contacter » si l'adresse de contact est remplie, sinon « Bientôt disponible »), l'inscription
 sur ces offres est refusée, et « Gratuit » reste ouvert. Une invitation d'offre faite par un opérateur marche toujours.
-Un client en essai qui n'a aucun moyen de régler (ni paiement en ligne, ni adresse de contact, ni paiement passé) n'est ni
-relancé ni suspendu : son essai continue, avec le budget IA de l'essai. Quand le paiement ouvre, il reçoit d'abord ses
-`graceDays` jours de délai. Une suspension faite par un opérateur n'est jamais levée toute seule.
+Un client en essai qui n'a aucun moyen de régler (ni paiement en ligne, ni paiement passé ; une adresse de contact seule
+n'en est pas un) n'est ni relancé ni suspendu : son essai continue, avec le budget IA de l'essai. Quand le paiement ouvre,
+il reçoit d'abord ses `graceDays` jours de délai. Une suspension faite par un opérateur n'est jamais levée toute seule.
+**Paiement à la main** (virement, facture) : passe toi-même le client en « Paiement en retard » (Administration → Clients → Gérer) pour
+lui demander de régler ; il a alors `graceDays` jours, puis il est suspendu. « Enregistrer le paiement » le remet en « Actif ».
 Chaque changement : une ligne au journal d'administration, une au journal du compte, une notice dans son chat.
 
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
