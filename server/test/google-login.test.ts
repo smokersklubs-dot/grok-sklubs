@@ -300,6 +300,18 @@ test("mandatory e-mail verification (publicsignup.ts), open server without SMTP:
     const again = await viaGoogle({ sub: "sub-known", email: "known@example.org" });
     assert.equal(again.status, 302);
     assert.equal((await call("GET", "/bots", { cookie: sessionOf(linked) })).status, 200);
+    // Without SMTP a change of address applies at once, unproven: the account goes to the person who proves that address.
+    const moved = users.create("moved@example.org", "Moved", hashPassword("moved-password-1"));
+    const movedCookie = `sklubot_session=${createSession(moved.id).token}`;
+    const change = await call("POST", "/account/email", { cookie: movedCookie, body: { email: "later@example.org", password: "moved-password-1" } });
+    assert.equal(change.json.applied, true, JSON.stringify(change.json));
+    assert.equal((await call("GET", "/bots", { cookie: movedCookie })).status, 200, "the account is not held meanwhile");
+    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "moved-password-1" } })).status, 200);
+    const proven = await viaGoogle({ sub: "sub-later", email: "later@example.org" });
+    assert.equal(proven.status, 302);
+    assert.equal((await call("GET", "/me", { cookie: sessionOf(proven) })).json.user.id, moved.id);
+    assert.equal((await call("GET", "/bots", { cookie: movedCookie })).status, 401);
+    assert.equal((await call("POST", "/auth/login", { body: { email: "later@example.org", password: "moved-password-1" } })).status, 401);
     // A brand-new account through Google: verified from the start, with its bot.
     const fresh = await viaGoogle({ sub: "sub-fresh", email: "fresh@example.org" });
     assert.equal(fresh.status, 302);

@@ -35,7 +35,7 @@ import { relayAddress } from "./botmail.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { hasPassword, ownerId } from "./googlelogin.js"; import { checkSecondFactor, twoFactorOn } from "./twofactor.js";
-import { accountUseRefused, checkTurnstile, claimAddress, markVerified } from "./publicsignup.js";
+import { accountUseRefused, addressUnproven, checkTurnstile, claimAddress, markVerified } from "./publicsignup.js";
 import { mailHtml, type MailAction } from "./mailhtml.js";
 import type { Locale } from "./shared.js";
 import { audit, clip, now, randomToken, sha256, users, type UserRecord } from "./store.js";
@@ -446,6 +446,7 @@ export function registerAccountMailPrivate(api: Hono<any>, deps: AccountMailDeps
     if (!mailConfigured()) {
       // No e-mail on this server: the password check is the only proof, and the change applies now (nobody is told).
       if (!applyEmail(user.id, email)) throw new AccountMailError(409, "This address is already used by another account.");
+      addressUnproven(user.id);
       audit(user.id, "account", `E-mail address changed from ${user.email} to ${email} (no e-mail server: applied after the password check)`);
       return c.json({ applied: true, user: deps.publicUser(users.byId(user.id)!), pending: null });
     }

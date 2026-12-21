@@ -253,8 +253,8 @@ function sendVerification(user: UserRecord) {
   setImmediate(() => { void sendSystemMail(user.email, mail.subject, mail.text, linkMailHtml(mail.text, link, "verify", user.locale)).catch((err) => console.error(`[account-mail] verification e-mail not sent: ${(err as Error).message}`)); });
 }
 
-interface Flags { email_verify_pending: number; onboarding_pending: number; push_prompt: string }
-const flagsOf = (userId: string) => q.get<Flags>("SELECT email_verify_pending, onboarding_pending, push_prompt FROM users WHERE id = ?", userId);
+interface Flags { email_verify_pending: number; email_verified_at: number | null; onboarding_pending: number; push_prompt: string }
+const flagsOf = (userId: string) => q.get<Flags>("SELECT email_verify_pending, email_verified_at, onboarding_pending, push_prompt FROM users WHERE id = ?", userId);
 /**
  * Whether this account is held until its address is confirmed: verification applies on this server, the account is
  * pending, and it is not the owner. Read on every signed-in request (routes.ts's session middleware).
@@ -301,6 +301,15 @@ export function accountFlags(userId: string): { emailUnverified?: true; emailVer
 /** Everything that opens an account, or could move it to another address, besides its password. */
 const WAYS_IN = ["sessions", "login_challenges", "password_resets", "sign_in_links", "email_changes", "email_verifications", "two_factor", "two_factor_recovery",
   "passkeys", "passkey_challenges", "passkey_proofs", "google_identities", "known_devices"];
+/** users.email_verified_at of an account in use whose current address was given without a proof. */
+const UNPROVEN = 0;
+/**
+ * The address changed without a proof (a server that sends no e-mail, accountmail.ts): where addresses must be proven,
+ * the account goes on as before, and goes to the person who proves that address later (claimAddress).
+ */
+export function addressUnproven(userId: string) {
+  if (verificationWanted()) q.run("UPDATE users SET email_verified_at = ? WHERE id = ?", UNPROVEN, userId);
+}
 /**
  * The address has just been proven by its holder, without the account's password (Google, a sign-in link, a forgotten-
  * password link). An account still waiting for that proof was opened by someone who had not given it: the password and
@@ -308,7 +317,8 @@ const WAYS_IN = ["sessions", "login_challenges", "password_resets", "sign_in_lin
  * confirmed earlier keeps everything. True when the account was still waiting. Call it before opening the session.
  */
 export function claimAddress(userId: string, how: string): boolean {
-  const waiting = flagsOf(userId)?.email_verify_pending === 1 && ownerIdOf() !== userId;
+  const f = flagsOf(userId);
+  const waiting = (f?.email_verify_pending === 1 || f?.email_verified_at === UNPROVEN) && ownerIdOf() !== userId;
   if (waiting) {
     q.tx(() => {
       q.run("UPDATE users SET pass_hash = ? WHERE id = ?", NO_PASSWORD_PREFIX + randomBytes(32).toString("base64url"), userId);
