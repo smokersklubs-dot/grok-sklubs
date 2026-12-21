@@ -19,6 +19,7 @@ const { bots, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { insertCreationVersion } = await import("../src/missionroutes.js");
+const { createIssueJob } = await import("../src/githubissues.js");
 const { makeFolder, saveText } = await import("../src/botfileops.js");
 import type { VersionFile } from "../src/missiontypes.js";
 
@@ -133,9 +134,12 @@ test("a bot stops being shared when its owner leaves the workspace or is removed
     q.run("INSERT INTO bot_shares (bot_id, workspace_id, access, members, approvals, created_at) VALUES (?, ?, 'all', '[]', 'owner_or_admins', 1)", mine.id, wsId);
     assert.ok(!(await seen(bob)).includes(mine.id));
     assert.equal((await call(dave.cookie, "GET", `/bots/${mine.id}/rows`)).status, 404);
+    // Nor does it hold back what its owner does with a private bot: this gets past « a private chat, please » to the next check.
+    assert.throws(() => createIssueJob(bots.byId(mine.id)!, mine.id, "acme/site", 1, ""), /autre bot de ton compte/);
     await join(who, "member");
     assert.ok(!(await seen(bob)).includes(mine.id), "coming back shares nothing by itself");
     assert.equal((await call(who.cookie, "PUT", `/bots/${mine.id}/share`, { workspaceId: wsId, access: "all" })).status, 200);
     assert.ok((await seen(bob)).includes(mine.id), "sharing it again works");
+    assert.throws(() => createIssueJob(bots.byId(mine.id)!, mine.id, "acme/site", 1, ""), /discussion privée/);
   }
 });
