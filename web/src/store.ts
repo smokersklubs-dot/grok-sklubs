@@ -2,7 +2,7 @@ import { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS } from "../../server/src/uploadlimits
 import { changeTab, handleArtifactRows, type ArtifactTab } from "./lib/artifactTabs"; import { setPagesOrigin } from "./lib/pagesOrigin"; import { mayLeaveAllArtifacts } from "./lib/reactArtifact";
 import { create } from "zustand";
 import { consumeNativeView, type NativeView } from "./lib/nativeDestinations";
-import { api, apiUpload, errText, setUnauthorizedHandler, type Upload } from "./api";
+import { api, apiUpload, errText, SEND_TIMEOUT_MS, setUnauthorizedHandler, type Upload } from "./api";
 import { getLocale, isLocale, setLocale as applyLocale, t } from "./i18n";
 import { notifyBot } from "./lib/notify";
 import { startPresence } from "./lib/push";
@@ -502,7 +502,7 @@ export const useStore = create<Store>((set, get) => ({
       threads: { ...s.threads, [id]: { ...(s.threads[id] ?? emptyThread(s.bots[id]?.generation ?? 0)), loading: true, error: null } },
     }));
     try {
-      const r = await api<{ generation: number; rows: Row[] }>("GET", `/bots/${id}/rows`);
+      const r = await api<{ generation: number; rows: Row[] }>("GET", `/bots/${id}/rows`, undefined, AbortSignal.timeout(SEND_TIMEOUT_MS)); // never a spinner without end
       set((s) => {
         const cur = s.threads[id];
         if (!cur) return {};
