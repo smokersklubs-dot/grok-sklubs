@@ -1294,6 +1294,7 @@ export const hi: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} यह काम पूरा नहीं कर सका ({why}) और इसे आपको सौंप रहा है। इसे खुद करें और अपनी चैट में {owner} को जवाब दें — इसे {from} को वापस न भेजें, जिसका दिमाग अभी काम नहीं कर रहा।\n\nरिक्वेस्ट:\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "एक प्रोग्राम ने यह Bot API के ज़रिए मांगा: जिस एक्शन को वापस नहीं लिया जा सकता, उसके लिए आपकी अपनी हां चाहिए।",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "यह काम किसी ने शुरू नहीं किया (एक रूटीन, बैकग्राउंड टास्क या कोई दूसरा बॉट): जिस एक्शन को वापस नहीं लिया जा सकता, वह आपकी अपनी हां का इंतज़ार करता है।",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "यह {date} को {to} को भेजा जा चुका है। {bot} को यही संदेश दोबारा भेजने की अनुमति दें?",
   "Allow {bot} to do this while you were away?": "आपकी गैरमौजूदगी में {bot} को यह करने दें?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "{bot} को यह करने दें? एक प्रोग्राम ने इसे Bot API के ज़रिए मांगा।",
   "Bot API": "Bot API",

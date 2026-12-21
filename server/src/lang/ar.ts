@@ -1294,6 +1294,7 @@ export const ar: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "لم يتمكن {from} من إنهاء هذا العمل ({why}) ويسلّمه إليك. نفّذه بنفسك وأجب {owner} في محادثتك الخاصة — لا تُعِده إلى {from}، فدماغه لا يعمل الآن.\n\nالطلب:\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "طلب برنامجٌ هذا عبر Bot API: الإجراء الذي لا يمكن التراجع عنه يحتاج إلى موافقتك أنت.",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "لم يبدأ أحدٌ هذا العمل (روتين، أو مهمة في الخلفية، أو بوت آخر): الإجراء الذي لا يمكن التراجع عنه ينتظر موافقتك أنت.",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "سبق إرسالها إلى {to} بتاريخ {date}. هل تسمح لـ {bot} بإرسال الرسالة نفسها مرة أخرى؟",
   "Allow {bot} to do this while you were away?": "هل تسمح لـ {bot} بفعل هذا أثناء غيابك؟",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "هل تسمح لـ {bot} بفعل هذا؟ طلبه برنامج عبر Bot API.",
   "Bot API": "Bot API",
