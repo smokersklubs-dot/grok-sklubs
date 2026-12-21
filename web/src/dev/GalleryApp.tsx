@@ -18,7 +18,9 @@ import { useEffect, useState } from "react";
 import { Shell } from "../App";
 import { useStore } from "../store";
 import type { AppSection } from "../store";
-import type { ReliabilitySettings } from "../types";
+import type { CheckinSettings, Profile, PushState, ReliabilitySettings, RulesState, UsageCapsView, UsageFigures, UsageKeysView, UsageSummary, VoiceSettings } from "../types";
+import type { PerTaskReport } from "../lib/pertask";
+import { mediaFixture } from "./GalleryMedia"; // Réglages → Clés → Création, empty
 import { chatRows, GALLERY_BOT_ID, NOW, type FixtureOptions } from "./fixtures";
 import { commandFixture, commandStoreState } from "./commandFixtures";
 import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sample missions and créations
@@ -29,6 +31,8 @@ import { xfieldToday } from "./xfieldFixtures"; // X-Field pages
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
+/** A month without any use (usagefigures.ts). */
+const NO_USE: UsageFigures = { inputTokens: 0, outputTokens: 0, turns: 0, costUsd: 0, unknownTokens: 0, estimatedUsd: 0, equivalentUsd: 0, savedUsd: 0, reasoningTokens: 0, durationMs: 0, noEquivalentTokens: 0 };
 
 /** The few answers the shell needs that the shared fake server does not give (models, voice, tools…). */
 function installAppApi(o: FixtureOptions): void {
@@ -43,8 +47,10 @@ function installAppApi(o: FixtureOptions): void {
     if ((init?.method ?? "GET").toUpperCase() === "GET" && url.pathname.startsWith("/api/")) {
       { const ak = appsKnowledgeGet(o, path, url.searchParams); if (ak !== undefined) return ak === null ? new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } }) : json(ak); } // lot D (appsKnowledgeFixtures.ts)
       if (path === "/models") return json({ models: [{ ref: "claude-code:sonnet", provider: "claude-code", model: "sonnet", kind: "subscription", engine: "claude-code" }, { ref: "openrouter:google/gemini-2.5-flash", provider: "openrouter", model: "google/gemini-2.5-flash", kind: "api" }] });
-      if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
-      if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: {} });
+      // /voice and /push in full (voice/providers.ts DEFAULT_VOICE, push.ts DEFAULT_PUSH): Réglages → Voix and
+      // Notifications read `settings`, which used to be `{}` here (scripts/gallery-settings-phone.test.mjs).
+      if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: { mode: "auto", stt: { provider: "whisper-cpp", url: "", model: "", language: "auto", hasKey: false }, tts: { provider: "piper", url: "", model: "", voice: "", hasKey: false }, bargeIn: { enabled: true, minSpeechMs: 250 }, fish: { hasKey: false }, elevenlabs: { hasKey: false } } satisfies VoiceSettings });
+      if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: { kinds: { needs: true, gem: true, reply: true, routine: true, computer: true, nudge: true, announce: true }, quiet: { enabled: false, start: "22:00", end: "07:00", timezone: "Europe/Paris" }, deskIdleSec: 30 }, currentId: null } satisfies PushState & { currentId: string | null });
       // Réglages → Compte and Modèles (&settings=account|models), as the server answers Léa, a member who does not own
       // the server: the shared fake server's catch-all `{}` made TwoFactorSettings, ModelsSection and their neighbours
       // throw (scripts/gallery-settings-phone.test.mjs). Owner-only routes answer 403, as the real ones do.
@@ -63,6 +69,26 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/model-quota") return json({ keys: [] });
       if (path === "/api-providers") return json({ providers: [], presets: {} }); // routes.ts: no provider of one's own
       if (path === "/model-prices") return json({ owner: false, unknownEstimate: { input: 3, output: 15, cached: 0.3 }, checkedOn: "2026-12-01", models: [] }); // routes.ts serverModelPrices
+      // The other Réglages sections (&settings=rules|keys|usage|checkins|activity|team|workspaces), empty as for a new
+      // account: the catch-all `{}` made each of them throw.
+      if (path === "/rules") return json({ rules: [], reviewerModel: "", unattended: "ask", auxModel: "", changes: [] } satisfies RulesState); // routes.ts rulesState
+      if (path === "/media-keys") return json(mediaFixture(o, true)); // mediaroutes.ts (GalleryMedia.tsx's empty case)
+      if (path === "/health/credentials") return json({ items: [] }); // routes.ts healthList
+      if (path === "/usage") return json({ month: new Date(NOW).toISOString().slice(0, 7), totals: NO_USE, byBot: [], unknownModels: [], budgetUsd: null, subscriptions: [], subscriptionAccounts: [], nearBudget: false } satisfies UsageSummary); // routes.ts usageSummary
+      if (path === "/checkins") return json({ enabled: false, times: ["09:00"], timezone: "Europe/Paris" } satisfies CheckinSettings); // routes.ts publicCheckins
+      if (path === "/journal") return json({ entries: [], totals: { lines: 0, costUsd: 0, byDecision: {} } }); // journal.ts
+      if (path === "/mission-boards") return json({ boards: [] }); // mission-board-routes.ts
+      if (path === "/workspaces") return json({ workspaces: [] }); // routes.ts workspaces.listFor
+      if (path === "/profile") return json({ profile: { name: "Léa", timezone: "Europe/Paris", company: "", preferences: "", updatedAt: null } satisfies Profile }); // routes.ts settings.profile
+      if (path === "/rules/lists") return json({ allow: [], block: [] }); // the reviewer's lists (ReviewLists.tsx)
+      if (path === "/spend") return json({ settings: { checkpointUsd: 5 } }); // routes.ts settings.spend
+      if (path === "/usage/keys") return json({ rows: [], switches: [] } satisfies UsageKeysView); // modelgrouproutes.ts usageKeys
+      if (path === "/usage/computer-hours") return json({ month: new Date(NOW).toISOString().slice(0, 7), usedHours: 0, capHours: null, ownCapHours: null, operatorCapHours: null, reached: false }); // computerhoursroutes.ts
+      if (path === "/usage/per-task") { const none = { tasks: 0, kinds: { routine: 0, background: 0, board: 0 }, time: { value: null, n: 0 }, cost: { value: null, n: 0 }, tokens: { value: null, n: 0 } }; return json({ windowDays: 7, minTasks: 3, current: none, previous: none, trend: { time: null, cost: null, tokens: null }, days: [] } satisfies PerTaskReport); } // usagepertask.ts
+      if (path === "/usage-metrics") return json({ metrics: { bots: Object.keys(useStore.getState().bots).length, rooms: 0, connectors: 3, messages: { user: 0, assistant: 0 }, messages24h: 0, tokens: { input: 0, output: 0, cached: 0 }, costUsd: 0, costUsd30d: 0, tokens24h: 0, approvalsPending: 0, routineRuns: { ok: 0, failed: 0, other: 0 } } }); // chatplusroutes.ts usageMetrics
+      if (path === "/voice/bots") return json({ bots: [], piper: { available: true }, fish: { hasKey: false } }); // voice/routes.ts
+      if (path === "/voice/realtime") return json({ realtime: { enabled: false, model: "", voice: "", available: false, reason: "no key" }, models: [], voices: [] }); // voice/routes.ts realtimeView
+      if (path === "/reminder-call") return json({ configured: false, enabled: false, accountSid: "", username: "", from: "", to: "", hasSecret: false, callsToday: 0 }); // modelplusroutes.ts reminderView
       // Lot C, an agent's profile: its voice, channels and the night shift (sample answers).
       if (/^\/bots\/[^/]+\/voice\/choice$/.test(path)) return json({ choice: null, account: { provider: "piper", voice: "" }, fish: { hasKey: false }, kokoro: { available: false }, piper: { available: true }, current: { auto: true, voiceName: "Siwis", gender: null }, status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" } });
       if (/^\/bots\/[^/]+\/channels$/.test(path)) return json({ slack: { connected: true, team: "Exemple", botUser: "juno" }, discord: { connected: false }, imap: { connected: false }, contacts: [], groups: [] });
@@ -70,7 +96,7 @@ function installAppApi(o: FixtureOptions): void {
       // Developer Studio (DeveloperStudio.tsx): the hosted-service case — terminal off with its reason, no live preview.
       if (/^\/bots\/[^/]+\/developer$/.test(path)) return json({ computer: "linux", shell: true, terminal: { on: false, off: "hosted" }, livePreview: { on: false, off: "origin" }, runningJobs: 0, sshComputers: 0, export: { maxFiles: 2000, maxBytes: 52428800, maxDepth: 24 } });
       if (/^\/bots\/[^/]+\/no-memory$/.test(path)) return json({ seqs: [] }); // the messages kept out of memory (lib/messageMemory.ts): none
-      if (path === "/usage/caps") return json({ timezone: "Europe/Paris", account: [], bots: Object.keys(useStore.getState().bots).map((botId) => ({ botId, caps: [] })) });
+      if (path === "/usage/caps") { const zero = { usd: 0, tokens: 0 }, month = new Date(NOW).toISOString().slice(0, 7); return json({ timezone: "Europe/Paris", dayKey: new Date(NOW).toISOString().slice(0, 10), monthKey: month, dayResetAt: NOW + 6 * 60 * MIN, monthResetAt: NOW + 10 * 24 * 60 * MIN, owner: false, account: { today: zero, month: zero, caps: [] }, bots: Object.values(useStore.getState().bots).map((b) => ({ botId: b.id, name: b.name, today: zero, month: zero, caps: [] })), budget: { usd: null, spentUsd: 0, resetAt: NOW + 10 * 24 * 60 * MIN } } satisfies UsageCapsView); } // usagecaps.ts: no cap, as Réglages → Usage reads it
       if (path === "/night-shift") return json({ enabled: true, start: "22:00", end: "07:00", summaryAt: "07:00", heavy: true, botIds: [], who: "lead", push: true, timezone: "Europe/Paris", inNight: false, nextStart: null });
       { const w = workGet(work, path, url.searchParams); if (w) return json(w); } // Missions and Créations (workFixtures.ts)
       if (path === "/tasks") return json({ tasks: [
