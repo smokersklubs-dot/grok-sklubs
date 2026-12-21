@@ -3796,6 +3796,7 @@ export const hi: PartialDict = {
   "sections.instructionsHelp": "इस सेक्शन का हर बॉट अपने अगले टास्क से ये निर्देश इस्तेमाल करेगा।",
   "sections.delete": "सेक्शन डिलीट करें",
   "sections.deleteConfirm": "सेक्शन “{name}” डिलीट करें? इसके बॉट टीम लिस्ट में वापस चले जाएँगे।",
+  "sections.deleteHolds": "यह सामग्री भी हमेशा के लिए डिलीट हो जाएगी: {list}।",
   "sections.menu": "सेक्शन {name} के विकल्प",
   "sections.empty": "किसी बॉट को यहाँ खींचें, या उसका मेन्यू इस्तेमाल करें।",
   "duplicate.title": "{name} का डुप्लिकेट बनाएँ",

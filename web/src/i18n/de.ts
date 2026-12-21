@@ -2632,6 +2632,7 @@ export const de: PartialDict = {
   "sections.instructionsHelp": "Jeder Bot in diesem Bereich nutzt diese Anweisungen ab seiner nächsten Aufgabe.",
   "sections.delete": "Bereich löschen",
   "sections.deleteConfirm": "Den Bereich „{name}“ löschen? Seine Bots kommen zurück in die Teamliste.",
+  "sections.deleteHolds": "Dieser Inhalt wird ebenfalls endgültig gelöscht: {list}.",
   "sections.menu": "Optionen für den Bereich {name}",
   "sections.empty": "Zieh einen Bot hierher oder nutze sein Menü.",
   "duplicate.title": "{name} duplizieren",

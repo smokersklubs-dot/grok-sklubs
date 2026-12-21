@@ -2609,6 +2609,7 @@ export const zh: PartialDict = {
   "sections.instructionsHelp": "这个分组里的每个机器人从下一个任务开始都会使用这些指令。",
   "sections.delete": "删除分组",
   "sections.deleteConfirm": "删除分组“{name}”？里面的机器人会回到团队列表。",
+  "sections.deleteHolds": "以下内容也会被永久删除：{list}。",
   "sections.menu": "分组 {name} 的选项",
   "sections.empty": "把机器人拖到这里，或使用它的菜单。",
   "duplicate.title": "复制 {name}",

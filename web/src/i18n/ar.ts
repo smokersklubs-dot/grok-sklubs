@@ -3943,6 +3943,7 @@ export const ar: PartialDict = {
   "sections.instructionsHelp": "كل بوت في هذا القسم سيستخدم هذه التعليمات بدءًا من مهمته التالية.",
   "sections.delete": "حذف القسم",
   "sections.deleteConfirm": "حذف القسم «{name}»؟ تعود بوتاته إلى قائمة الفريق.",
+  "sections.deleteHolds": "سيُحذف هذا المحتوى أيضًا نهائيًا: {list}.",
   "sections.menu": "خيارات القسم {name}",
   "sections.empty": "اسحب بوتًا إلى هنا، أو استخدم قائمته.",
   "duplicate.title": "نسخ {name}",

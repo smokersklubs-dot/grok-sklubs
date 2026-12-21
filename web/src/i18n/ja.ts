@@ -3747,6 +3747,7 @@ export const ja: PartialDict = {
   "sections.instructionsHelp": "このセクションのボットはすべて、次のタスクからこの指示を使います。",
   "sections.delete": "セクションを削除",
   "sections.deleteConfirm": "セクション「{name}」を削除しますか？中のボットはチームの一覧に戻ります。",
+  "sections.deleteHolds": "次の内容も完全に削除されます：{list}。",
   "sections.menu": "セクション {name} のオプション",
   "sections.empty": "ここにボットをドラッグするか、ボットのメニューを使ってね。",
   "duplicate.title": "{name}を複製",

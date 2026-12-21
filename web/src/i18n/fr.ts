@@ -3851,6 +3851,7 @@ export const fr: Dict = {
   "sections.instructionsHelp": "Tous les bots de cette section suivront ces consignes dès leur prochaine tâche.",
   "sections.delete": "Supprimer la section",
   "sections.deleteConfirm": "Supprimer la section « {name} » ? Ses bots retournent dans la liste de l’équipe.",
+  "sections.deleteHolds": "Ce contenu sera aussi supprimé pour de bon : {list}.",
   "sections.menu": "Options de la section {name}",
   "sections.empty": "Glisse un bot ici, ou passe par son menu.",
   "duplicate.title": "Dupliquer {name}",

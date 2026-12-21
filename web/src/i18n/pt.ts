@@ -2632,6 +2632,7 @@ export const pt: PartialDict = {
   "sections.instructionsHelp": "Todos os bots desta seção vão usar estas instruções a partir da próxima tarefa.",
   "sections.delete": "Excluir a seção",
   "sections.deleteConfirm": "Excluir a seção “{name}”? Os bots dela voltam para a lista da equipe.",
+  "sections.deleteHolds": "Este conteúdo também será excluído para sempre: {list}.",
   "sections.menu": "Opções da seção {name}",
   "sections.empty": "Arraste um bot para cá, ou use o menu dele.",
   "duplicate.title": "Duplicar {name}",

@@ -3849,6 +3849,7 @@ export const en = {
   "sections.instructionsHelp": "Every bot in this section will use these instructions from its next task.",
   "sections.delete": "Delete the section",
   "sections.deleteConfirm": "Delete the section “{name}”? Its bots go back to the team list.",
+  "sections.deleteHolds": "This content will also be deleted for good: {list}.",
   "sections.menu": "Options for the section {name}",
   "sections.empty": "Drag a bot here, or use its menu.",
   "duplicate.title": "Duplicate {name}",
