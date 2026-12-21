@@ -43,10 +43,9 @@ export const users = {
     // Safety caps on a new account: unattended work (routines, background tasks, nudges, memory upkeep) stops at the
     // default token ceiling until the owner sets their own caps. A person's own turns are never stopped by these
     // (mode unattended): the ceiling protects against runaway background loops, not against deliberate use.
-    try {
-      const { safetyCaps } = require("./usagecaps.js") as typeof import("./usagecaps.js");
-      safetyCaps(id);
-    } catch { /* caps unavailable: no default ceiling, the account still works */ }
+    // Imported lazily: usagecaps imports this store, so a static import would cycle; the caps land a tick later,
+    // long before any routine can run.
+    void import("./usagecaps.js").then((m) => m.safetyCaps(id)).catch(() => { /* caps unavailable: no default ceiling, the account still works */ });
     return users.byId(id)!;
   },
 };

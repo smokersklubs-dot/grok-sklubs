@@ -623,7 +623,7 @@ function InternalCloneForm({ provider, onCreated }: { provider: InternalProvider
     try {
       const form = new FormData();
       form.set("audio", reference.file); form.set("name", name.trim());
-      form.set("text", transcript.trim()); form.set("consent", "true");
+      form.set("text", transcript.trim()); form.set("consent", consent ? "true" : "false");
       const res = await fetch("/api/voice/" + provider + "/clones", { method: "POST", credentials: "same-origin", body: form });
       if (!res.ok) { const j = await res.json().catch(() => null) as { error?: string } | null; throw new Error(j?.error ?? ("HTTP " + res.status)); }
       setReference(null); setName(""); setTranscript(""); setConsent(false); setDone(true);

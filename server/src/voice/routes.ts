@@ -28,7 +28,7 @@ import { localize } from "../lang/index.js";
 import { fishBulkProposals } from "./fishbulk.js";
 import { kokoroVoices } from "./kokoro.js";
 import { validOmniVoice, omnivoiceCreateClone, omnivoiceDeleteClone, omnivoiceVoices, omniOwnerTag } from "./omnivoice.js";
-import { validPocketVoice, pocketCreateClone, pocketDeleteClone, pocketVoices } from "./pocket.js";
+import { validPocketVoice, pocketCreateClone, pocketDeleteClone, pocketVoices, CloneRefused } from "./pocket.js";
 import { availablePiperVoices, PIPER_MODELS, piperModelsNow, piperVoice } from "./piper.js";
 import { REALTIME_MODELS, REALTIME_VOICES, realtimeSettings, realtimeStatus, XAI_VOICES } from "./realtime.js";
 import { autoVoices, botVoiceFor, botVoiceRow, elevenKey, fishKey, kokoroEndpoint, omnivoiceEndpoint, piperEndpoint, pocketEndpoint, ttsFor, voiceSettings, voiceStatus } from "./providers.js";
@@ -257,10 +257,13 @@ export function registerVoiceRoutes(api: Hono<Env>) {
     if (form?.get("consent") !== "true") return err(c, 400, CLONE_CONSENT);
     const language = clip(String(form?.get("language") ?? ""), 8) || user.locale.slice(0, 2) || "fr";
     try {
-      const clone = await pocketCreateClone(e, { audio: Buffer.from(await file.arrayBuffer()), filename: file.name || "ref.wav", name, owner: omniOwnerTag(user.id), language });
+      const clone = await pocketCreateClone(e, { audio: Buffer.from(await file.arrayBuffer()), filename: file.name || "ref.wav", name, owner: omniOwnerTag(user.id), consent: form?.get("consent") === "true", language });
       audit(user.id, "account", `Pocket TTS clone created: ${clone.name}`);
       return c.json({ clone: { id: clone.id, name: clone.name }, voiceId: `clone:${clone.id}` });
-    } catch (x) { return err(c, 502, `Pocket TTS: ${clip((x as Error).message, 200)}`, "pocket"); }
+    } catch (x) {
+      if (x instanceof CloneRefused) { const m: Record<string, string> = { consent: CLONE_CONSENT, size: "Reference audio is too large (10 MB at most).", duration: "The reference must last 2–30 seconds.", format: "This audio format cannot be used for a clone.", limit: "This account already has its maximum of voice clones.", token: "Voice cloning needs a Hugging Face token set by the server operator (HF_TOKEN). Catalog voices work without it." }; return err(c, x.code === "consent" || x.code === "size" || x.code === "duration" || x.code === "format" || x.code === "limit" ? 400 : 502, m[x.code] ?? m.token, "pocket"); }
+      return err(c, 502, `Pocket TTS: ${clip((x as Error).message, 200)}`, "pocket");
+    }
   });
 
   api.delete("/voice/pocket/clones/:cloneId", async (c) => {

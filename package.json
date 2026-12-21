@@ -13,7 +13,7 @@
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "lint": "npm run lint -w server && npm run lint -w web && npm run lint -w mobile",
+    "lint": "npm run lint -w server && npm run lint -w web && npm run lint --prefix mobile",
     "test": "npm run check:size && npm run check:i18n && npm run test -w web && npm run test -w server && npm run test:intelligence",
     "check:size": "node --test scripts/file-size-ratchet.test.mjs",
     "check:docs": "node scripts/check-docs-links.mjs",

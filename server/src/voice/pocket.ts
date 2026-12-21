@@ -115,11 +115,17 @@ export async function pocketVoices(e: PocketEndpoint): Promise<(PocketVoice & { 
   }).slice(0, 500);
 }
 
-export async function pocketCreateClone(e: PocketEndpoint, o: { audio: Buffer; filename: string; name: string; owner: string; language?: string }): Promise<PocketClone> {
+export interface CloneRequest { audio: Buffer; filename: string; name: string; owner: string; consent: boolean; language?: string; transcript?: string }
+/** The audio reference a clone may use: 2–30 s, up to 10 MiB (front checks locally; the server re-validates). */
+export const CLONE_MAX_BYTES = 10 * 1024 * 1024;
+export class CloneRefused extends Error { constructor(readonly code: "consent" | "size" | "duration" | "format" | "limit" | "token") { super(code); } }
+export async function pocketCreateClone(e: PocketEndpoint, o: CloneRequest): Promise<PocketClone> {
+  if (!o.consent) throw new CloneRefused("consent");
+  if (o.audio.length > CLONE_MAX_BYTES) throw new CloneRefused("size");
   const boundary = `----sklubot${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
   const field = (name: string, value: string) => Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
   const body = Buffer.concat([
-    field("name", o.name.slice(0, 120)), field("owner", o.owner), field("language", o.language || "fr"),
+    field("name", o.name.slice(0, 120)), field("owner", o.owner), field("language", o.language || "fr"), field("consent", o.consent ? "true" : "false"), field("text", (o.transcript || "").slice(0, 2000)),
     Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="audio"; filename="${o.filename.replace(/["\r\n]/g, "")}"\r\nContent-Type: application/octet-stream\r\n\r\n`),
     o.audio, Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
