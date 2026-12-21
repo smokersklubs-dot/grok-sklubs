@@ -35,7 +35,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -378,6 +378,7 @@ export function tickRoutines(t = now()) {
     fireRoutine(r);
   }
   for (const id of hookTrust.pendingRoutines()) releaseEvents(id); // what waited for a run to end, a pause, the night…
+  settleScheduled(); // incidents whose new try was the scheduler's (agent/failures.ts)
 }
 
 /**
@@ -534,6 +535,7 @@ export function startScheduler() {
   if (config.schedulerOff) return;
   lastBeat = Date.now();
   syncSlackSockets();
+  recoverRetries(); // new tries planned before the server stopped (agent/failures.ts)
   catchUp();
   for (const id of routines.enabledIds()) schedule(id);
   const guard = (fn: () => unknown) => () => { try { void Promise.resolve(fn()).catch((e) => console.error("[scheduler]", e)); } catch (e) { console.error("[scheduler]", e); } };

@@ -5,7 +5,8 @@ import path from "node:path";
 import { after, mock, test } from "node:test";
 
 // One owner for each new try of a routine: the scheduler (routinepacing.ts) for a scheduled run, so work is never done
-// twice after a passing failure; none at all for a run its owner stopped, or one a restart left to them.
+// twice after a passing failure; none at all for a run its owner stopped, or one a restart left to them. And the new
+// tries the coordinator (agent/failures.ts) plans for everything else survive a restart.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-onetry-"));
 process.env.SESSION_SECRET = "onetry-secret-onetry-secret-onetry-secret";
 delete process.env.NO_SCHEDULER;
@@ -142,6 +143,28 @@ test("a passing failure of a scheduled routine: one new try, the scheduler's, an
   assert.equal(cardsOf(bot.id).at(-1)?.status, "resolved");
 });
 
+test("two failures then a success: one new try each time, and no incident is left announcing a try", async () => {
+  f.resetFailureState();
+  const bot = await newBot("Deux");
+  const r = daily(bot.id, "TRAVAIL-DEUX");
+  const before = done.length;
+  down = true;
+  fireRoutine(routines.byId(r.id)!);
+  await until(() => lastRun(r.id)?.status === "error", "the first failure");
+  await idle(bot.id);
+  await later(RETRY_DELAYS_MS[0] + 10_000);
+  await until(() => runs.list(r.id).filter((x) => x.status === "error").length === 2, "the second failure");
+  await idle(bot.id);
+  down = false;
+  await later(RETRY_DELAYS_MS[0] + RETRY_DELAYS_MS[1] + 60_000);
+  await until(() => done.length === before + 1, "the second try");
+  await idle(bot.id);
+  tickRoutines();
+  assert.equal(done.length, before + 1);
+  assert.equal(routines.byId(r.id)!.failures, 0);
+  assert.deepEqual(f.failures.open(bot.id), []);
+});
+
 test("the owner presses « Réessayer » before the scheduler's try: that try is dropped", async () => {
   const bot = await newBot("Bouton");
   const r = daily(bot.id, "TRAVAIL-BOUTON");
@@ -177,6 +200,7 @@ test("Stop also drops the new try set for a routine that is not running", async 
   await later(RETRY_DELAYS_MS[0] + 10_000);
   await idle(bot.id);
   assert.equal(done.length, before);
+  assert.equal(cardsOf(bot.id).at(-1)?.status, "pending", "its card no longer announces a try: it waits for the owner");
 });
 
 test("« Continuer » on a run that hit its time limit: the scheduler does not start it again", async () => {
@@ -219,4 +243,40 @@ test("a webhook's failed run, which the scheduler cannot replay, keeps the coord
   await until(() => done.length > before, "the quick try");
   await idle(bot.id);
   assert.equal(done.length, before + 1);
+});
+
+test("a new try planned for a message is kept across a restart, and made once", async () => {
+  f.resetFailureState();
+  const bot = await newBot("Memoire");
+  f.setFailureTiming({ retryBaseMs: 1500, retryMaxMs: 1500 });
+  down = true;
+  await call("POST", `/bots/${bot.id}/messages`, { text: "DEMANDE-CLIENT" });
+  await until(() => f.failures.open(bot.id).some((x) => x.status === "auto"), "the planned try");
+  await idle(bot.id);
+  assert.ok(!JSON.stringify(f.failures.list(bot.id)).includes("DEMANDE-CLIENT"), "what is kept for the try is not shown in the incidents");
+  down = false;
+  const before = done.length;
+  f.resetFailureState(); // what a stopped process loses: its timers
+  await sleep(1800);
+  assert.equal(done.length, before);
+  startScheduler(); // index.ts, at start-up
+  await until(() => done.length > before, "the try, after the restart", 200);
+  await idle(bot.id);
+  await until(() => f.failures.open(bot.id).length === 0, "the incident to be settled");
+  f.resetFailureState();
+  startScheduler();
+  await sleep(300);
+  assert.equal(done.length, before + 1, "once");
+});
+
+test("an incident left « auto » by the previous version comes back to the owner with its card", async () => {
+  const bot = await newBot("Ancien");
+  const t = Date.now() - 60_000;
+  q.run("INSERT INTO bot_failures (id, user_id, bot_id, class, tool, provider, detail, tried, status, resolved_by, count, retries, generation, seq, thread, first_at, last_at) VALUES ('fail_old', ?, ?, 'provider_down', '', 'script', 'API error 503', ?, 'auto', '', 1, 1, NULL, NULL, 0, ?, ?)",
+    bot.userId, bot.id, JSON.stringify([{ action: "provider_wait", at: t, ok: null, note: "script" }]), t, t);
+  startScheduler();
+  assert.equal(f.failures.byId("fail_old")!.status, "waiting");
+  const card = cardsOf(bot.id).at(-1);
+  assert.equal(card?.status, "pending");
+  assert.ok(card!.remedies.includes("retry"));
 });
