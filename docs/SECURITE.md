@@ -143,7 +143,7 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 
 Quand tu partages un bot avec un espace de travail, **chaque personne a sa propre conversation avec lui** (réglage « Conversations des personnes de l'espace », privées par défaut) :
 
-- un membre, un lecteur **et un administrateur de l'espace** ne voient que leur propre conversation : ni la tienne, ni celle des autres — ni dans le chat, ni en direct, ni dans l'aperçu de la liste, ni à l'écoute d'une réponse, ni dans l'export de l'espace. Pendant que le bot travaille pour quelqu'un d'autre, ils voient seulement qu'il est occupé ;
+- un membre, un lecteur **et un administrateur de l'espace** ne voient que leur propre conversation : ni la tienne, ni celle des autres — ni dans le chat, ni en direct, ni dans l'aperçu de la liste, ni à l'écoute d'une réponse, ni dans « Aujourd'hui », le Centre de commande et le récapitulatif, ni dans l'export de l'espace. Pendant que le bot travaille pour quelqu'un d'autre, ils voient seulement qu'il est occupé ;
 - les **consignes** du bot ne sont envoyées qu'aux personnes qui peuvent les modifier (toi et les administrateurs de l'espace). Le bot peut en parler dans ses réponses : n'y écris rien de confidentiel ;
 - **toi, propriétaire du bot**, tu vois toutes les conversations (chacune s'ouvre depuis « Conversation privée de … » dans ton chat) : le bot, sa mémoire, son budget et ses accords sont à toi. Les personnes de l'espace le lisent sur le bot (« … propriétaire du bot, peut le lire ») ;
 - les **fichiers** du bot restent les tiens : une personne de l'espace ne lit, dans une création, que les fichiers que le bot (ou toi) y a mis ;

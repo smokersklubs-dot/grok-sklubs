@@ -13,7 +13,7 @@ import { audit, bots, rows, users, type BotRecord, type UserRecord } from "./sto
  *    answers them stays in it. The bot's history (what its model sees) is per thread, so one member's turn never carries
  *    another's words.
  *  - Members, viewers AND workspace admins see only their own conversation: the rows route, the live events, the bot
- *    list's preview and the workspace export never hold another person's private messages. A thread number they pass is
+ *    list's preview, the team pages (Aujourd'hui, Centre de commande, recap) and the workspace export never hold another person's private messages. A thread number they pass is
  *    ignored (their own is used).
  *  - The bot's OWNER sees every conversation (each marker message in the main chat opens it): the bot, its memory, its
  *    budget and its approvals are theirs, and the members are told so on the bot.
@@ -44,6 +44,14 @@ export const memberOfThread = (bot: BotRecord, thread: number | undefined): stri
 export function privateViewOf(bot: BotRecord, userId: string, owner: boolean): number | null {
   if (owner || bot.kind !== "agent" || memberChatMode(bot.id) !== "private") return null;
   return threadOf(bot.id, bot.generation, userId) ?? 0;
+}
+/**
+ * Where a person finds something a conversation holds (a goal, a card, a message) on the pages that gather the work of
+ * several bots: its thread; 0 when it is their own private conversation (their main chat); null when it is not theirs to see.
+ */
+export function threadSeenBy(userId: string, bot: BotRecord, generation: number, thread: number): number | null {
+  if (bot.userId === userId || bot.kind !== "agent" || memberChatMode(bot.id) !== "private") return thread;
+  return thread && threadOf(bot.id, generation, userId) === thread ? 0 : null;
 }
 /** Their rows, shown as their main chat (thread 0 in the reply), the marker left out. */
 export function memberRows(bot: BotRecord, own: number, limit: number, before?: number): Row[] {

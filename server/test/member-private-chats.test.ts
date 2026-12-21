@@ -16,7 +16,10 @@ delete process.env.AUX_MODEL;
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
-const { bots, users } = await import("../src/store.js");
+const { bots, rows, users } = await import("../src/store.js");
+const { q } = await import("../src/db.js");
+const { createGoal, goals } = await import("../src/agent/goals.js");
+const { resetCommandCache } = await import("../src/command.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { clearLive, emit, setLive, subscribe } = await import("../src/bus.js");
 const { memberLiveView } = await import("../src/memberchats.js");
@@ -181,6 +184,48 @@ test("the live state: a member sees their own conversation's, and only « busy �
   assert.equal(bobEvents.some((e) => e.type === "cheer"), true);
   clearLive(aliceId, botId);
   await call("PUT", `/bots/${botId}/member-chats`, { mode: "private" });
+});
+
+test("the team pages (Centre de commande, Aujourd'hui, the recap) follow the conversations too", async () => {
+  const bot = bots.byId(botId)!, aliceId = bot.userId, bobThread = await threadOfPerson(bob.id), carlThread = await threadOfPerson(carl.id);
+  const mate = bots.create(aliceId, { name: "Mate" });
+  assert.equal((await call("PUT", `/bots/${mate.id}/share`, { workspaceId: wsId, access: "all" })).status, 200);
+  for (const [thread, word] of [[0, "SECRET-main"], [carlThread, "SECRET-carl"], [bobThread, "bobs"]] as const) {
+    goals.set(createGoal(bot, { objective: `${word} finished goal`, thread, origin: "user" }), { status: "complete", evidence: `${word} evidence` });
+    createGoal(bot, { objective: `${word} open goal`, thread, origin: "user" });
+    rows.append(bot, { kind: "card", card: { type: "files", files: [{ path: `${word}.csv` }], more: 0, status: "done" } as any }, thread);
+    rows.append(bot, { kind: "message", role: "user", text: `${word} line`, origin: { kind: "bot", id: mate.id, name: "Mate" } }, thread);
+  }
+  // A background task's card is in the owner's chat, whoever asked for it.
+  for (const [id, state] of [["bgt_run", "running"], ["bgt_done", "done"]]) q.run("INSERT INTO bg_tasks (id, bot_id, helper_id, title, goal, state, result, generation, card_seq, created_at, updated_at) VALUES (?, ?, NULL, 'SECRET-task', 'g', ?, 'SECRET-result', ?, 1, ?, ?)", id, botId, state, bot.generation, Date.now(), Date.now());
+  setLive(aliceId, botId, { running: true, thread: carlThread, startedAt: 1, steps: 3, caption: "SECRET-caption", activity: { kind: "connector", detail: "SECRET-detail", since: 1 }, awaiting: { reason: "SECRET-reason", since: 1 } });
+  const pages = async (as: string) => { resetCommandCache(); const [command, today, recap] = await Promise.all(["/command", "/today", "/recap"].map((u) => call("GET", u, undefined, as))); return { command, today, recap, all: command.text + today.text + recap.text }; };
+  const card = (p: Awaited<ReturnType<typeof pages>>) => p.command.json.cards.find((c: any) => c.botId === botId);
+  const mine = await pages(bob.cookie), admin = await pages(dave.cookie);
+  for (const [who, p] of [["a member", mine], ["an admin", admin]] as const) {
+    assert.deepEqual([p.command.status, p.today.status, p.recap.status], [200, 200, 200]);
+    for (const [page, r] of Object.entries({ command: p.command, today: p.today, recap: p.recap })) assert.equal(/SECRET-[\w-]+/.exec(r.text)?.[0], undefined, `${who}, ${page}`);
+    assert.deepEqual([card(p).state, card(p).live.running], ["working", true], "still seen at work");
+  }
+  assert.ok(!admin.all.includes("bobs "), "an admin sees only their own conversation here too");
+  // What is in their own conversation stays, and opens in their chat.
+  assert.equal(card(mine).mission.title, "bobs open goal"); assert.equal(card(mine).missions, 1);
+  assert.equal(card(mine).lastResult.title, "bobs finished goal");
+  assert.equal(card(mine).mission.link.kind, "row"); assert.equal(card(mine).mission.link.thread, undefined);
+  assert.deepEqual(mine.command.json.links.flatMap((l: any) => l.exchange.map((e: any) => [e.text, e.thread])), [["bobs line", 0]]);
+  const done = mine.today.json.done.find((g: any) => g.botId === botId).items;
+  assert.deepEqual(done.map((i: any) => [i.kind, i.title, i.link.thread]).sort(), [["fileEdit", "bobs.csv", undefined], ["goal", "bobs finished goal", undefined]]);
+  assert.deepEqual(mine.recap.json.bots.find((b: any) => b.botId === botId).openGoals, ["bobs open goal"]);
+  // The owner, and everyone in « Communes », see it all as before.
+  const everything = ["SECRET-main open goal", "SECRET-carl open goal", "SECRET-task", "SECRET-result", "SECRET-carl line", "SECRET-carl evidence", "SECRET-main.csv", "SECRET-caption"];
+  const owner = await pages(alice);
+  for (const x of everything) assert.ok(owner.all.includes(x), `the owner: ${x}`);
+  await call("PUT", `/bots/${botId}/member-chats`, { mode: "shared" });
+  await call("PUT", `/bots/${mate.id}/member-chats`, { mode: "shared" });
+  const common = await pages(bob.cookie);
+  for (const x of everything) assert.ok(common.all.includes(x), `« Communes »: ${x}`);
+  await call("PUT", `/bots/${botId}/member-chats`, { mode: "private" });
+  clearLive(aliceId, botId);
 });
 
 test("a shared bot's instructions reach only the people who may change them", async () => {

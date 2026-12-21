@@ -843,7 +843,12 @@ test("Aujourd'hui (today.ts): B sees nothing of A; V sees only the shared bot's 
   const b = await call(api, "b", "GET", "/today?date=");
   assert.equal(b.status, 200);
   assert.ok(!leakIn(b.text) && !b.text.includes(ids.bot1) && !b.text.includes(ids.bot2), `B got: ${b.text.slice(0, 200)}`);
+  // Private conversations (the default): what was finished in A's chat stays there; « Communes » shows it to V.
+  const apart = await call(api, "v", "GET", "/today");
+  assert.deepEqual([apart.status, apart.json.done, leakIn(apart.text)], [200, [], false]);
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "shared" })).status, 200);
   const v = await call(api, "v", "GET", "/today");
+  assert.equal((await A("PUT", `/bots/${ids.bot1}/member-chats`, { mode: "private" })).status, 200);
   assert.equal(v.status, 200);
   assert.deepEqual(v.json.done.map((g: any) => g.botId), [ids.bot1]);
   assert.ok(v.text.includes("ALPHASECRET goal done bot1"));
