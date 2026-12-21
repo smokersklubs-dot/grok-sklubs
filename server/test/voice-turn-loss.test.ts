@@ -9,7 +9,7 @@ process.env.SESSION_SECRET = "test-secret-test-secret-test-secret";
 process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 
-const { VoiceSession } = await import("../src/voice/session.js");
+const { VoiceSession, rememberAcks } = await import("../src/voice/session.js");
 const { callPhrases } = await import("../src/voice/callflow.js");
 const { stopCommand } = await import("../src/agent/stopcommand.js");
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -167,4 +167,22 @@ test("a long first sentence is read from its first clause; later sentences keep 
     await x.session.idle();
     assert.deepEqual(said.slice(2), ["Ensuite je compare."]);
   } finally { x.session.close(); }
+});
+
+test("the acknowledgement of a whole-file voice is synthesized once per call, then replayed", async () => {
+  const asked: string[] = [];
+  let failNext = false;
+  const tts = async (text: string) => { asked.push(text); if (failNext) { failNext = false; throw new Error("busy"); } return Buffer.from(text); };
+  const phrases = callPhrases("fr");
+  const voice = rememberAcks(tts, phrases);
+  const ack = phrases.ack(0);
+  assert.equal((await voice(ack)).toString(), ack);
+  assert.equal((await voice(ack)).toString(), ack);
+  await voice("Voici la réponse."); await voice("Voici la réponse.");
+  assert.deepEqual(asked, [ack, "Voici la réponse.", "Voici la réponse."], "only the acknowledgement is remembered");
+  failNext = true;
+  await assert.rejects(voice(phrases.ack(1)));
+  assert.equal((await voice(phrases.ack(1))).toString(), phrases.ack(1), "a failure is not remembered");
+  const streamed = Object.assign(async () => Buffer.alloc(44), { stream: async function* () { yield Buffer.alloc(44); } });
+  assert.equal(rememberAcks(streamed, phrases), streamed, "streaming voices are unchanged");
 });
