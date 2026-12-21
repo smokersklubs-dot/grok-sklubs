@@ -114,7 +114,9 @@ compte restent possibles ; tout le reste est refusé (403 clair) ; aucun bot ne 
   Images, vidéos sans prix annoncé et voix comptent aux **estimations de l'opérateur** (Réglages), qui ne sont pas des
   prix de fournisseur.
 - **Coupure nette** : quand le budget est atteint, l'appel suivant sur les clés du service n'a pas lieu (même au milieu
-  d'un tour). Le tour s'arrête avec une carte : « Recharger / changer d'offre », « Utiliser ma propre clé », ou
+  d'un tour). Les appels encore en cours sur ces clés comptent dès leur départ, à une estimation (contexte envoyé et
+  réponse ordinaire) : plusieurs bots ensemble ne dépassent pas le budget chacun de leur côté. Rien n'est retenu pour
+  la clé du client ni pour un modèle gratuit. Le tour s'arrête avec une carte : « Recharger / changer d'offre », « Utiliser ma propre clé », ou
   attendre le 1er du mois suivant (date affichée). Si la chaîne de modèles du bot contient une clé du client, elle
   prend le relais. Le travail de fond (routines, objectifs, mémoire, points quotidiens, titres) s'arrête de la même
   façon, avec une seule notice par jour.

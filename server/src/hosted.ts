@@ -4,14 +4,15 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { freeModelFamily } from "./free-model-relay.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
 } from "./shared.js";
 import { audit, bots, clip, newId, now, rows, sha256, users, type BotRecord } from "./store.js";
-import { recordEstimate, setPayerHook } from "./usage.js";
+import { costEstimate, recordEstimate, setPayerHook } from "./usage.js";
+import { requestTokens } from "./llm/estimate.js";
 import { setBotGuard } from "./store.js";
 import { setRoutineGuard } from "./routines.js";
 import { setLibraryWriteGuard } from "./computer.js";
@@ -515,6 +516,24 @@ const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id
 // The owner's own Qwen server (qwen-private.ts) costs nothing per message: never counted against a customer's budget.
 export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== QWEN_PRIVATE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
+/**
+ * What an account's model calls still running on the service's keys are likely to cost, in USD: their usage lines are
+ * written only once they end, so the next call counts them on top of what is spent. Each is counted at its request's
+ * size and an ordinary reply, not at the most the model could write, which would refuse calls the budget covers.
+ */
+const ORDINARY_REPLY_TOKENS = 1000;
+const running = new Map<string, Set<{ usd: number }>>();
+export const runningUsd = (userId: string): number => [...(running.get(userId) ?? [])].reduce((sum, c) => sum + c.usd, 0);
+/** Counts one call as running until the function returned is called. */
+function holdRunning(userId: string, req: TurnRequest): () => void {
+  const e = costEstimate(req.model, { inputTokens: requestTokens(req), outputTokens: Math.min(req.maxTokens ?? ORDINARY_REPLY_TOKENS, ORDINARY_REPLY_TOKENS), cachedTokens: 0 }, userId);
+  const call = { usd: e.cost + e.estimate }, calls = running.get(userId) ?? new Set();
+  running.set(userId, calls.add(call));
+  return () => { calls.delete(call); if (!calls.size && running.get(userId) === calls) running.delete(userId); };
+}
+/** The answers whose usage line is still to be written: their call stops being counted as running with that line. */
+const unwritten = new WeakMap<TurnUsage, () => void>();
+
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
   wrap(userId, p) {
@@ -524,9 +543,18 @@ setProviderGate({
       available: () => p.available(),
       async runTurn(req): Promise<TurnResult> {
         if (suspended(userId)) throw new HostedStopError("suspended", userId);
-        if (operatorPaid(userId, p.id)) { const why = operatorBlock(userId); if (why) throw new HostedStopError(why, userId); }
-        const res = await p.runTurn(req);
-        return { ...res, usage: { ...res.usage, via: p.id } };
+        let done: (() => void) | null = null;
+        if (operatorPaid(userId, p.id)) {
+          const why = operatorBlock(userId, runningUsd(userId));
+          if (why) throw new HostedStopError(why, userId);
+          if (!isOperator(userId) && !freeModelFamily(`${p.id}:${req.model}`, userId)) done = holdRunning(userId, req);
+        }
+        try {
+          const res = await p.runTurn(req);
+          const usage: TurnUsage = { ...res.usage, via: p.id };
+          if (done) { unwritten.set(usage, done); setImmediate(done); } // a caller that writes no line keeps nothing held
+          return { ...res, usage };
+        } catch (err) { done?.(); throw err; }
       },
     };
     return tagged;
@@ -539,6 +567,7 @@ setProviderGate({
 });
 
 setPayerHook((userId, _model, u, status) => {
+  unwritten.get(u)?.();
   if (!hostedMode()) return "";
   if (status === "subscription") return "subscription";
   if (u.via) return operatorPaid(userId, u.via) ? "operator" : "own";
