@@ -144,15 +144,27 @@ export function memoryReceipt(turn: Turn, id: string, results: ToolResultBlock[]
 
 const saved = /\b(?:j['’]ai (?:bien )?(?:m[ée]moris[ée]|gard[ée] en m[ée]moire|enregistr[ée] (?:la|cette|ta) note)|(?:la |cette )?note (?:a [ée]t[ée] |est )?(?:bien )?(?:enregistr[ée]e|m[ée]moris[ée]e)|i(?:['’]ve| have)? (?:memorized|(?:saved|stored) (?:it|this|that|the note|your note) (?:to|in) (?:my )?memory)|i(?:['’]ll| will) remember (?:that|this)|(?:note )?saved (?:in|to) (?:my )?memory|note saved)(?!\p{L})|已保存笔记/iu;
 const stated = /\b(?:j['’]ai (?:bien )?(?:retenu|not[ée]|enregistr[ée])|je l['’]ai (?:bien )?(?:enregistr[ée]e?|retenue?)|i(?:['’]ve| have)? (?:saved|stored|remembered) (?:it|this|that))(?!\p{L})/iu;
+/** "Saved in Notion", "enregistrée dans ton Google Drive": the words before what was noted name a place that is not the bot's
+ * memory. Not "sur": "ta note sur Paul" is about Paul. A connected app is recognised by its own name either way. */
+const place = /(?<!\p{L})(?:[Dd]ans|[Ii]n|[Ii]nto|[Tt]o)\s+(?:(?:le|la|les|ton|ta|votre|mon|ma|my|your|the)\s+|l['’])?(\p{Lu}[\p{L}\p{N}]*)/gu;
+const home = /^(?:m[ée]moires?|memory|projets?|projects?|team|[ée]quipe|sklubot|ollobu)$/iu;
+function savedElsewhere(turn: Turn, sentence: string): boolean {
+  const where = sentence.split(/\s(?:que|that)\s|\squ['’]|:/u)[0];
+  if ([...where.matchAll(place)].some(m => !home.test(m[1]))) return true;
+  const lower = where.toLowerCase();
+  return [...(turn.remote?.values() ?? [])].some(r => r.connectorName.trim().length > 2 && lower.includes(r.connectorName.trim().toLowerCase()));
+}
 const short = /^(?:ok(?:ay)?|done|saved|remembered|noted|got it|c['’]est (?:bien )?(?:not[ée]|fait|enregistr[ée])|not[ée]|je m['’]en souviendrai|bien re[çc]u|hecho|guardado|gespeichert|fatto|salvato|salvo|已保存|记住了)[.!\s。✅]*$/iu;
-export function checkedMemoryReply(turn: Turn, text: string): string {
-  if (!text || !turn.user) return text;
+/** The line to add under a reply that claims a save nothing confirms, or "". The reply itself is always kept.
+ * Only when the user asked to remember something: "the note is saved" in a report or about another app is not about Memory. */
+export function memoryReplyNote(turn: Turn, text: string): string {
+  if (!text || !turn.user || !turn.memoryRequest?.requested) return "";
   const words = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|«[^»]*»|"[^"\n]*"|“[^”]*”/gu, " ").trim();
-  const affirmative = words.split(/(?<=[.!?。])\s+/u).some(sentence =>
+  const claims = words.split(/(?<=[.!?。])\s+/u).filter(sentence =>
     !/[?？]/u.test(sentence) && !/\b(?:no|not|never|if|unable|aucune?|non|jamais|si|pas)\b/iu.test(sentence) &&
-    (saved.test(sentence) || (turn.memoryRequest?.requested && (short.test(sentence) || stated.test(sentence)))));
-  if (!affirmative) return text;
-  return hasSavedNote(turn, undefined, text) ? text : unconfirmed(turn.user.locale);
+    (saved.test(sentence) || short.test(sentence) || stated.test(sentence)) && !savedElsewhere(turn, sentence));
+  // The rest of the answer may hold any number: only what is said about the note is compared with it.
+  return !claims.length || hasSavedNote(turn, undefined, claims.join(" ")) ? "" : unconfirmed(turn.user.locale);
 }
 
 /** In a single response, a model cannot know what its pending reads are going to return. */

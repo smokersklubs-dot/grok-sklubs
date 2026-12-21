@@ -102,7 +102,7 @@ setActorHook(actorOf);
 interface PausedTurn {
   workshop?: WorkshopScope;
   directRequest?: { id: string; name: string };
-  memoryRequest?: MemoryRequest;
+  memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   unseenRead?: boolean;
   system: string;
   methodBrief?: string;
@@ -142,7 +142,7 @@ export interface RemoteTool { connectorId: string; connectorName: string; remote
 
 export interface Turn {
   workshop?: WorkshopScope;
-  memoryRequest?: MemoryRequest;
+  memoryRequest?: MemoryRequest; askedPeer?: boolean; // wrote to a teammate in this turn (reviewproof.ts)
   cpuCommand?: ToolUseBlock;
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
@@ -644,7 +644,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
-      turn.memoryRequest = held.memoryRequest;
+      turn.memoryRequest = held.memoryRequest; turn.askedPeer = held.askedPeer;
       if (held.workshop) scopeWorkshopTurn(turn, held.workshop);
       const outcome = await processCalls(turn, held);
       if (outcome !== "continue") return;
@@ -1472,7 +1472,7 @@ async function processCalls(turn: Turn, st: PausedTurn): Promise<"continue" | "e
       approvals.create(bot.id, user.id, st.generation, card.seq, verdict.policyKey, approvalId, hash);
       setStep(turn, st, call, "waiting");
       st.approvalId = approvalId;
-      st.memoryRequest = turn.memoryRequest;
+      st.memoryRequest = turn.memoryRequest; st.askedPeer = turn.askedPeer;
       st.tainted = turn.tainted; st.workshop = turn.workshop;
       st.hosts = [...turn.hosts];
       st.appUrls = [...turn.appUrls];
