@@ -27,6 +27,7 @@ const { routines, runs } = await import("../src/routines.js");
 const { activeTurns, botQueue, bots } = await import("../src/store.js");
 const { RETRY_DELAYS_MS, pendingTry } = await import("../src/routinepacing.js");
 const { fireRoutine, startScheduler, tickRoutines } = await import("../src/scheduler.js");
+const { setRoutineOptions } = await import("../src/routineoptions.js");
 import type { LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Card, Row } from "../src/shared.js";
 
@@ -35,14 +36,14 @@ f.setFailureTiming({ retryBaseMs: RETRY_MS, retryMaxMs: RETRY_MS * 2, breakerOpe
 f.setFailurePush(() => undefined);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** `down`: the provider answers 503; `hang`: a turn waits until it is stopped. `done`: the turns that went through. */
-let down = false, hang = false;
+/** `down`: the provider answers 503 (`downFor`: only for a request that carries these words); `hang`: a turn waits until it is stopped. `done`: the turns that went through. */
+let down = false, hang = false, downFor = "";
 const done: string[] = [];
 let hanging = 0;
 const provider = (id: string): LlmProvider => ({
   id, label: id, models: [`${id}-1`], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
-    if (down && id === "script") throw new ProviderError("Script API error 503: Service Unavailable", { status: 503, transient: true });
+    if (id === "script" && (down || (downFor && JSON.stringify(req.messages.at(-1)).includes(downFor)))) throw new ProviderError("Script API error 503: Service Unavailable", { status: 503, transient: true });
     if (hang) { hanging++; await new Promise<void>((_, no) => req.signal?.addEventListener("abort", () => no(new Error("aborted")), { once: true })); }
     done.push(`${id} ${JSON.stringify(req.messages.slice(-3))}`);
     return { content: [{ type: "text", text: "Rapport envoyé." }], stopReason: "end", model: req.model, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
@@ -243,6 +244,26 @@ test("a webhook's failed run, which the scheduler cannot replay, keeps the coord
   await until(() => done.length > before, "the quick try");
   await idle(bot.id);
   assert.equal(done.length, before + 1);
+});
+
+for (const announce of ["thread", "chat"] as const) test(`a call that failed is still tried again when the next one goes through (${announce})`, async () => {
+  f.resetFailureState();
+  f.setFailureTiming({ retryBaseMs: 900, retryMaxMs: 900 });
+  const bot = await newBot(`Suivant ${announce}`);
+  const r = routines.create(bot.id, { name: "Commandes", prompt: `SUIVANT-${announce}`, trigger: "webhook" });
+  setRoutineOptions(r.id, { announce });
+  const before = done.length, orders = () => done.slice(before);
+  downFor = "CMD-A";
+  for (const order of ["CMD-A", "CMD-B"]) fireRoutine(routines.byId(r.id)!, { order }, { outside: true });
+  await until(() => orders().length === 1, "the second order");
+  downFor = "";
+  await idle(bot.id);
+  assert.ok(f.failures.open(bot.id).some((x) => x.status === "auto"), "the first order is not taken for settled");
+  await until(() => orders().length === 2, "the first order, tried again");
+  await idle(bot.id);
+  await until(() => f.failures.open(bot.id).length === 0, "the incident to be settled by its own try");
+  assert.match(orders()[1], /This is a new try/);
+  f.setFailureTiming({ retryBaseMs: RETRY_MS, retryMaxMs: RETRY_MS * 2 });
 });
 
 test("a new try planned for a message is kept across a restart, and made once", async () => {

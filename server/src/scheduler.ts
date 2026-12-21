@@ -35,7 +35,7 @@ import { subLimitFor } from "./agent/sublimit.js";
 import { lt } from "./agent/looptext.js";
 import { conditionGate } from "./agent/routinecondition.js"; import { stateGate } from "./routinestate.js"; import { precheckGate } from "./routineprecheck.js";
 import { automationOf, runWithoutAi } from "./automations.js";
-import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
+import { fillParams } from "./clientshared/routineparams.js"; import { failingModel, onDemoModel, skipForDemoModel, skipForFailingModel } from "./routinemodelguard.js"; import { recoverRetries, settleScheduled } from "./agent/failures.js"; import { readOnlyNote } from "./routinedelivery.js";
 import { stopOrphanComputers, tickComputerHours } from "./computerhours.js";
 
 /** Next due time per routine. One timer walks this map; nothing is scheduled twice. */
@@ -110,7 +110,7 @@ export function releaseEvents(routineId: string, windowOver = false): void {
   const group = hookTrust.settings(r.id).groupSec;
   if (group > 0 && !windowOver && line.since + group * 1000 > now()) return;
   if (hostedHoldsBot(bot) || isPaused(bot) || capHolds(bot) || runs.active(r.id) || missionOutstanding(r.id)) return;
-  if (automationOf(r.id).mode === "ai" && ((routineOptions(r.id).heavy && subLimitFor(bot)) || failingModel(bot))) return;
+  if (automationOf(r.id).mode === "ai" && ((routineOptions(r.id).heavy && subLimitFor(bot)) || failingModel(bot) || onDemoModel(bot))) return;
   if (nightHold(r, bot)) return;
   const items = hookTrust.takePending(r.id, group > 0 || windowOver ? GROUP_MAX_CALLS : 1, checking);
   if (!items.length) return;

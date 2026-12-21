@@ -538,7 +538,8 @@ export function noteFallback(bot: BotRecord, err: unknown, from: string, to: str
 /**
  * A turn of the bot went through: its open brain-level incidents are settled (fixed automatically when the coordinator
  * was handling them, by the owner otherwise), and the automatic try that led here worked. Task-level ones (a step, a loop,
- * the request) stay until the owner settles them, unless they were being retried.
+ * the request) stay until the owner settles them, unless they were being retried. So does one whose new try is still to
+ * come for other work (another thread, or a routine's run in the main chat): that work is not done yet.
  */
 export function noteTurnOk(bot: Pick<BotRecord, "id">, model: string, thread: number) {
   try {
@@ -546,7 +547,7 @@ export function noteTurnOk(bot: Pick<BotRecord, "id">, model: string, thread: nu
     for (const r of failures.open(bot.id)) {
       if (TASK_LEVEL.has(r.class)) {
         if (r.status === "waiting" || r.thread !== thread) continue;
-      } else if (r.provider !== brainOf(model)) continue;
+      } else if (r.provider !== brainOf(model) || (timers.has(r.id) && (r.thread !== thread || (!thread && resumes.get(r.id)?.spendScope)))) continue;
       const tried = triedOf(r);
       for (const x of tried) if (x.ok === null) x.ok = true;
       const next: FailureRow = { ...r, tried: JSON.stringify(tried), status: "resolved", resolved_by: r.status === "auto" ? "auto" : "user", resolved_at: t };

@@ -26,6 +26,8 @@ const { setRoutineOptions } = await import("../src/routineoptions.js");
 const { fireRoutine, releaseEvents, tickRoutines, dueRoutine } = await import("../src/scheduler.js");
 const { hookTrust, WAITING_MAX } = await import("../src/hooktrust.js");
 const { handleSlackEvent } = await import("../src/native/triggers.js");
+const { registerHookRoutes } = await import("../src/hookroutes.js");
+const { Hono } = await import("hono");
 import type { TurnRequest, TurnResult } from "../src/llm/types.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -117,6 +119,35 @@ test("an item that waits survives a restart: the scheduler's next look starts it
   tickRoutines();
   await sleep(50);
   assert.equal(seen("ROUTINE-RESTART").length, 1, "once only");
+});
+
+test("items kept by a restart start one run each; the calls of a burst still run together", async () => {
+  const bot = await newBot("Redemarrage");
+  q.run("INSERT INTO native_accounts (id, user_id, app, label, status, created_at) VALUES ('acc_kept', ?, 'slack', 'Equipe', 'ready', ?)", bot.userId, Date.now());
+  const slack = routines.create(bot.id, { name: "Slack", prompt: "ROUTINE-KEPTSLACK", trigger: "slack", native: { accountId: "acc_kept", channel: "C0111111111", everyMin: 5 } });
+  const burst = routines.create(bot.id, { name: "Rafale", prompt: "ROUTINE-KEPTBURST", trigger: "webhook" });
+  hookTrust.setGroup(burst.id, 30);
+  for (const n of [1, 2, 3]) { hookTrust.hold(slack.id, { account: "Slack — Equipe", text: `KEPT-${n}` }); hookTrust.hold(burst.id, { push: n }); }
+  registerHookRoutes(new Hono<any>(), () => "192.0.2.1"); // routes.ts, at start-up
+  await until(() => seen("ROUTINE-KEPTSLACK").length >= 1 && seen("ROUTINE-KEPTBURST").length >= 1, "the kept items");
+  await until(() => hookTrust.waiting(slack.id).n === 0, "the line to be empty");
+  await idle(bot.id);
+  assert.deepEqual(seen("ROUTINE-KEPTSLACK").map((p) => p.match(/KEPT-\d/g)!.join()), ["KEPT-1", "KEPT-2", "KEPT-3"], "one message per run, in order");
+  assert.equal(seen("ROUTINE-KEPTBURST").length, 1);
+});
+
+test("an item waits while only the demo model would answer, and runs once the bot has its model back", async () => {
+  const bot = await newBot("Demo");
+  const r = routines.create(bot.id, { name: "Demo", prompt: "ROUTINE-DEMO", trigger: "webhook" });
+  hookTrust.hold(r.id, { order: "CMD-DEMO" });
+  const model = bots.byId(bot.id)!.model;
+  process.env.DEMO_MODE = "1";
+  bots.patch(bot.id, { model: "demo:demo" });
+  try { tickRoutines(); await sleep(50); assert.deepEqual([hookTrust.waiting(r.id).n, runs.list(r.id).length], [1, 0]); }
+  finally { delete process.env.DEMO_MODE; bots.patch(bot.id, { model }); }
+  tickRoutines();
+  await until(() => seen("CMD-DEMO").length === 1, "the item");
+  await idle(bot.id);
 });
 
 test("a paused bot's waiting items stay until it is resumed; « Tout arrêter » drops them", async () => {

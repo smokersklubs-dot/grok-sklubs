@@ -44,10 +44,10 @@ const m = (c: Context<Env>, en: string) => localize(c.get("user").locale, en, FR
 const windows = new Map<string, NodeJS.Timeout>();
 
 /** The window is over: its calls start one run — now, or when the run under way ends (they stay in the database until then). */
-function flush(routineId: string) { windows.delete(routineId); releaseEvents(routineId, true); }
+function flush(routineId: string, together = true) { windows.delete(routineId); releaseEvents(routineId, together); }
 function openWindow(r: RoutineRecord, sec: number) {
   if (windows.has(r.id)) return;
-  const timer = setTimeout(() => { try { flush(r.id); } catch (err) { console.error("[hooks] grouped run", err); } }, sec * 1000);
+  const timer = setTimeout(() => { try { flush(r.id, hookTrust.settings(r.id).groupSec > 0); } catch (err) { console.error("[hooks] grouped run", err); } }, sec * 1000);
   timer.unref?.();
   windows.set(r.id, timer);
 }
@@ -74,7 +74,8 @@ export async function readHookBody(req: Request, max = HOOK_MAX_BYTES): Promise<
 const parse = (raw: string): unknown => { if (!raw) return undefined; try { return JSON.parse(raw); } catch { return raw; } };
 
 export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => string) {
-  // Calls left waiting by a restart: their window closes shortly after start-up.
+  // Calls left waiting by a restart: their window closes shortly after start-up. Items of a routine that does not group
+  // its calls keep one run each (scheduler.ts releaseEvents).
   for (const id of hookTrust.pendingRoutines()) { const r = routines.byId(id); if (r) openWindow(r, 5); }
 
   /** Outside systems call this address to set a webhook routine in motion. The token is the credential. */
