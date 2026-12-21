@@ -82,8 +82,6 @@ registerWebBotAuthDirectory(app);
 app.route("/", site);
 // Companion loops not bundled in the web build come from the private R2 vault (404 = still picture).
 registerCompanionAnimRoute(app);
-import { registerStage } from "./fin03-stage.js";
-registerStage(app);
 
 // In production the server also serves the built web app; unknown paths fall back to its index page.
 if (builtIndex) {
