@@ -56,6 +56,11 @@ export function ChatView() {
     if (typingTimer.current) clearTimeout(typingTimer.current);
     setTypingScope("");
   };
+  const noteTyping = () => {
+    if (typingTimer.current) clearTimeout(typingTimer.current);
+    setTypingScope(draftScope);
+    typingTimer.current = setTimeout(clearTyping, 1200);
+  };
   useEffect(() => {
     const cancel = () => {
       if (!document.hidden) return;
@@ -91,12 +96,6 @@ export function ChatView() {
 
   return (
     <section className={`main chat ${tint?.className ?? ""}${wallpaper.value.kind !== "none" && surface === "discussion" ? " has-wallpaper" : ""}`} data-chat-bot={bot.id}
-      onInputCapture={e => {
-        if (!(e.target instanceof HTMLTextAreaElement) || !e.target.hasAttribute("data-companion-compose")) return;
-        if (typingTimer.current) clearTimeout(typingTimer.current);
-        setTypingScope(draftScope);
-        typingTimer.current = setTimeout(clearTyping, 1200);
-      }}
       onBlurCapture={e => { if (e.target instanceof HTMLTextAreaElement && e.target.hasAttribute("data-companion-compose")) clearTyping(); }}
       onSubmitCapture={clearTyping} style={{ ...accentStyle(bot.color, bot.character?.customColor), ...tint?.style }} aria-label={t("chat.with", { name: bot.name })}>
       {surface === "discussion" && <ChatWallpaperLayer key={wallpaper.value.kind} value={wallpaper.value} active />}
@@ -212,7 +211,7 @@ export function ChatView() {
       <CallBar botId={bot.id} />
       {bot.access && !bot.access.canTalk ? (
         <div className="composer-readonly" role="note"><Icon name="eye" size={15} /> {t("ws.readOnly", { owner: bot.access.ownerName })}</div>
-      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} /></>}
+      ) : <>{bot.kind === "agent" && !bot.access && <ModelHealthBanner key={bot.id + ":" + bot.model} bot={bot} />}{!bot.access && <EngineWarmupLine key={"w" + bot.id + ":" + bot.model} bot={bot} />/* L145 */}<Composer key={`${bot.id}:${bot.generation}`} bot={bot} live={live} onTextInput={noteTyping} /></>}
       {wallpaper.open && <ChatWallpaperDialog key={JSON.stringify(wallpaper.identity)} identity={wallpaper.identity} onClose={wallpaper.close} onSave={wallpaper.save} onPreview={wallpaper.preview}/>}
     </section>
   );

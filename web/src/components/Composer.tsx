@@ -138,7 +138,7 @@ function GoalPill({ bot, thread }: { bot: Bot; thread: number }) {
   );
 }
 
-export function Composer({ bot, live }: { bot: Bot; live: Live }) {
+export function Composer({ bot, live, onTextInput }: { bot: Bot; live: Live; onTextInput?: () => void }) {
   const userId = useStore((s) => s.user?.id);
   const draft = useStore((s) => s.drafts[bot.id] ?? "");
   const uploads = useStore((s) => s.uploads[bot.id]) ?? NO_UPLOADS;
@@ -590,7 +590,7 @@ export function Composer({ bot, live }: { bot: Bot; live: Live }) {
           placeholder={placeholder}
           aria-label={placeholder}
           data-companion-compose
-          onChange={(e) => { setDraft(bot.id, e.target.value); mentions.sync(e.target, true); }}
+          onChange={(e) => { setDraft(bot.id, e.target.value); mentions.sync(e.target, true); onTextInput?.(); }}
           onSelect={e => mentions.sync(e.currentTarget)}
           onPaste={(e) => {
             // Pasted images (screenshots, copied pictures) become attachments; pasted text stays text.
