@@ -2392,6 +2392,8 @@ export const it: Record<string, string> = {
   "{n} helper(s)": "Aiutanti: {n}",
   "{n} background task(s)": "Attività in background: {n}",
   "{n} teammate(s) working for me": "Compagni che lavorano per me: {n}",
+  "Heavy routine: postponed to {time}, when the night window opens.": "Routine pesante: rimandata alle {time}, quando si apre la fascia notturna.",
+  "Too many items already wait for this routine: skipped.": "Troppi elementi aspettano già questa routine: saltato.",
   " Also stopped: {list}.": " Fermati anche: {list}.",
   "Also stopped: {list}.": "Fermati anche: {list}.",
   "Everything is stopped.": "È tutto fermo.",

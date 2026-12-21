@@ -151,7 +151,7 @@ async function doAction(bot: BotRecord, mode: RoutineMode | TriggerAction, targe
       if (ctx.event) triggerStarted.set(r.id, (triggerStarted.get(r.id) ?? 0) + 1);
       // A workflow routine receives the event itself as its input; other routines get it as a note.
       const eventInput = ctx.event && automationOf(r.id).mode === "workflow" ? { event: ctx.event.type, subject: ctx.event.subjectId, label: ctx.event.label, data: ctx.event.data ?? {} } : undefined;
-      return `routine ${fireRoutine(r, eventInput, { note: ctx.event ? `[Started by a trigger: ${ctx.event.type} — ${clip(ctx.event.label, 120)}]` : "" })}`;
+      return `routine ${fireRoutine(r, eventInput, { keep: true, note: ctx.event ? `[Started by a trigger: ${ctx.event.type} — ${clip(ctx.event.label, 120)}]` : "" })}`;
     }
     case "script": {
       if (computerKind() !== "linux") throw new Error("a script runs only on a bot's own Linux computer");
@@ -181,7 +181,7 @@ onRunEnded((r, status, note, runId) => {
     if (next.after_when !== "any" && !ok) continue;
     const child = routines.owned(owner, next.routine_id);
     if (!child || !child.enabled) continue;
-    void import("./scheduler.js").then(({ fireRoutine }) => fireRoutine(child, undefined, { note: `[Chained: starts after the routine “${clip(r.name, 80)}” ${ok ? "succeeded" : "ended"}.]` }));
+    void import("./scheduler.js").then(({ fireRoutine }) => fireRoutine(child, undefined, { keep: true, note: `[Chained: starts after the routine “${clip(r.name, 80)}” ${ok ? "succeeded" : "ended"}.]` }));
   }
 });
 

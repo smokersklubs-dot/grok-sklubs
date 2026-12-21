@@ -2,6 +2,7 @@ import { q } from "../db.js";
 import { tr } from "../i18n.js";
 import type { Locale } from "../shared.js";
 import { botQueue, bots, laneKey, type BotRecord } from "../store.js";
+import { hookTrust } from "../hooktrust.js";
 import { bgTasks, stopTask } from "./bgtasks.js";
 import { stopBatchesOf } from "./batches.js";
 import { laneBusy, rowThread } from "./lanes.js";
@@ -18,7 +19,8 @@ import { dropWakes } from "./waitlater.js";
  *   stops, and so do the helpers and background tasks working for it and the teammates' threads answering a question it
  *   asked with wait (team.ts teammateLanes). The work waiting behind it is NOT dropped: the notice says how much waits.
  * - "Tout arrêter" (typed, or the button above the tasks): every turn of the bot, every helper, task and teammate thread
- *   working for it, AND its queue (messages, follow-ups and notes not started yet) are dropped. The notice gives the count.
+ *   working for it, AND its queue (messages, follow-ups, notes and routines' items not started yet) are dropped. The notice
+ *   gives the count.
  * What was already done is never undone or deleted; a stopped task can be resumed from its card.
  */
 
@@ -69,6 +71,8 @@ export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; threa
   // was already delivered) and only adds a line when it stopped more, or when work still waits.
   const interrupt = (key: string) => (opts.dropQueue ? ctl.interrupt(key, new ReportedStop()) : ctl.interrupt(key));
   const r: StopReport = { turns: 0, helpers: 0, tasks: 0, teammates: 0, dropped: 0, waiting: 0 };
+  // Before anything ends: a routine that ends starts the next item that waits for it (scheduler.ts releaseEvents).
+  const items = opts.dropQueue ? hookTrust.dropWaiting(bot.id) : opts.thread === undefined ? hookTrust.waitingOf(bot.id) : 0;
   // Clear the review lease before awaiting any helper; a late reviewer cannot revive a stopped mission.
   if (hasReviewTable()) {
     if (opts.thread === undefined || opts.dropQueue) q.run("DELETE FROM end_checks WHERE bot_id = ?", bot.id);
@@ -83,8 +87,8 @@ export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; threa
   const pending = q.all<{ id: number; trigger: string }>("SELECT id, trigger FROM bot_queue WHERE bot_id = ? AND status = 'pending' ORDER BY id", bot.id);
   if (opts.dropQueue) {
     for (const row of pending) { cancelled.add(row.id); botQueue.done(row.id); }
-    r.dropped = pending.length + discardSteering(bot.id) + dropWakes(bot.id) + cancelTaskPlans(bot.id); // L97: planned "come back later" wakes too
-  } else r.waiting = opts.thread === undefined ? pending.length : pending.filter((row) => rowThread(row) === opts.thread).length;
+    r.dropped = items + pending.length + discardSteering(bot.id) + dropWakes(bot.id) + cancelTaskPlans(bot.id); // L97: planned "come back later" wakes too
+  } else r.waiting = opts.thread === undefined ? items + pending.length : pending.filter((row) => rowThread(row) === opts.thread).length;
   return r;
 }
 

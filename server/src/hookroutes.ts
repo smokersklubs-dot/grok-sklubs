@@ -1,11 +1,11 @@
 import type { Context, Hono } from "hono"; import { localize } from "./lang/index.js"; import { tr } from "./i18n.js";
 import { isPaused } from "./agent/loop.js";
 import { hookLimits } from "./hardening.js";
-import { deliveryKeys, GROUP_CHOICES, GROUP_MAX_CALLS, hookTrust, newSecret, signSample, verifySignature, type HookSettings, type RefusalReason } from "./hooktrust.js";
+import { deliveryKeys, GROUP_CHOICES, hookTrust, newSecret, signSample, verifySignature, type HookSettings, type RefusalReason } from "./hooktrust.js";
 import { fail } from "./routeinput.js";
 import { cleanFilters, hookFilters, type HookFilterSettings } from "./hookfilters.js"; import { stripeMismatch, stripePresets, type StripePreset } from "./stripetrigger.js";
 import { routines, type RoutineRecord } from "./routines.js";
-import { fireRoutine } from "./scheduler.js";
+import { fireRoutine, releaseEvents } from "./scheduler.js";
 import { audit, bots, clip, type UserRecord } from "./store.js";
 
 /**
@@ -13,7 +13,7 @@ import { audit, bots, clip, type UserRecord } from "./store.js";
  *
  * Public (no session; the address is the credential, plus the signature when the webhook has a secret):
  *   POST /hooks/:token                      a call: checked (size, signature, rate, repeat), then runs the routine — or
- *                                           waits for the end of its burst window. Answers:
+ *                                           waits for the end of its burst window, or of the run under way. Answers:
  *                                           200 { ok } · { ok, duplicate: true } · { ok, grouped: true } ·
  *                                           { ok, skipped: "paused" | "usage_cap" } · { ok, ignored: "filter" } ·
  *                                           401 signature · 404 · 413 · 429
@@ -43,18 +43,8 @@ const m = (c: Context<Env>, en: string) => localize(c.get("user").locale, en, FR
 /** Burst windows waiting to close, per routine. */
 const windows = new Map<string, NodeJS.Timeout>();
 
-function flush(routineId: string) {
-  windows.delete(routineId);
-  const r = routines.byId(routineId);
-  const calls = hookTrust.takePending(routineId);
-  if (!r || !calls.length) return;
-  if (calls.length === 1) { fireRoutine(r, calls[0] ?? undefined, { outside: true }); return; }
-  const kept = calls.slice(0, GROUP_MAX_CALLS);
-  fireRoutine(r, { calls: calls.length, items: kept }, {
-    outside: true,
-    label: `[${calls.length} calls to this address arrived close together and are handled in this one run${calls.length > kept.length ? ` (the first ${kept.length} are shown)` : ""}; the data of each, in order]`,
-  });
-}
+/** The window is over: its calls start one run — now, or when the run under way ends (they stay in the database until then). */
+function flush(routineId: string) { windows.delete(routineId); releaseEvents(routineId, true); }
 function openWindow(r: RoutineRecord, sec: number) {
   if (windows.has(r.id)) return;
   const timer = setTimeout(() => { try { flush(r.id); } catch (err) { console.error("[hooks] grouped run", err); } }, sec * 1000);
@@ -113,6 +103,8 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
     if (hookLimits.perHook.over(r.id)) refuse("rate_limited", 429, "Too many requests. Wait a minute and try again.");
     const raw = bytes.toString("utf8");
     const payload = parse(raw);
+    // Too many calls already wait for this routine: refused before the delivery is noted, so the sender's next try counts.
+    if (hookTrust.full(r.id)) refuse("rate_limited", 429, "Too many requests. Wait a minute and try again.", "too many calls already wait");
     // The same delivery sent again (a retry after a timeout): acknowledged, never run twice.
     const keys = deliveryKeys(header, payload);
     if (!hookTrust.claimDelivery(r.id, keys)) {
@@ -126,6 +118,7 @@ export function registerHookRoutes(api: Hono<Env>, clientIp: (c: Context) => str
     // Burst grouping: the call waits for its window to close, then one run handles every call of the window.
     const group = hookTrust.settings(r.id).groupSec;
     if (group > 0) { hookTrust.hold(r.id, payload); openWindow(r, group); return c.json({ ok: true, grouped: true }); }
+    // While the routine works, the call waits for its turn (scheduler.ts releaseEvents): accepted all the same.
     // Whoever holds the hook's address can send anything: the payload is outside content for the turn it starts.
     // "Pause": a paused bot's webhook is recorded as skipped (like any routine run), and the sender is told so — with a
     // 2xx, so senders that retry on errors do not pile calls up while it is paused.

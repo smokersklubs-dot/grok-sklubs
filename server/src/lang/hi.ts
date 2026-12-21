@@ -3075,6 +3075,8 @@ export const hi: Record<string, string> = {
   "{n} helper(s)": "{n} हेल्पर",
   "{n} background task(s)": "{n} बैकग्राउंड टास्क",
   "{n} teammate(s) working for me": "{n} साथी मेरे लिए काम कर रहे हैं",
+  "Heavy routine: postponed to {time}, when the night window opens.": "भारी रूटीन: {time} तक टाला गया, जब रात की अवधि शुरू होती है।",
+  "Too many items already wait for this routine: skipped.": "इस रूटीन के लिए पहले से बहुत सारे आइटम इंतज़ार में हैं: छोड़ा गया।",
   " Also stopped: {list}.": " ये भी रोके गए: {list}।",
   "Also stopped: {list}.": "ये भी रोके गए: {list}।",
   "Everything is stopped.": "सब कुछ रोक दिया गया है।",

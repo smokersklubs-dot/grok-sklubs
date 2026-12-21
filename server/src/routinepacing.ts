@@ -12,6 +12,8 @@
  * usage limit (agent/sublimit.ts, the time the tool itself gave) does not run on the backup model nor wait in the queue:
  * it is set for the reset time; several heavy routines of one account waiting for the same window start 10 minutes apart.
  *
+ * « Travail de nuit » (nightshift.ts) uses the same table: a heavy routine due outside the window is set for its opening.
+ *
  * Pending tries live in a table, so a restart keeps them.
  */
 import { q } from "./db.js";
@@ -76,18 +78,25 @@ export function deferForQuota(routineId: string, userId: string, until: number):
   const taken = q.all<{ due_at: number }>("SELECT due_at FROM routine_pacing WHERE kind = 'quota' AND user_id = ? AND routine_id <> ? AND due_at >= ?", userId, routineId, until).map((r) => r.due_at);
   let at = until;
   while (taken.some((x) => Math.abs(x - at) < QUOTA_STAGGER_MS)) at += QUOTA_STAGGER_MS;
-  q.run("INSERT INTO routine_pacing (routine_id, attempts, due_at, kind, user_id) VALUES (?, 0, ?, 'quota', ?) ON CONFLICT(routine_id) DO UPDATE SET due_at = excluded.due_at, kind = 'quota', user_id = excluded.user_id", routineId, at, userId);
+  q.run("INSERT INTO routine_pacing (routine_id, attempts, due_at, kind, user_id) VALUES (?, 0, ?, 'quota', ?) ON CONFLICT(routine_id) DO UPDATE SET due_at = excluded.due_at, kind = 'quota', user_id = excluded.user_id, note = ''", routineId, at, userId);
   return at;
 }
 
-/** Tries and quota windows that are due now: taken (their due time cleared), with what they are. */
-export function takeDue(at = now()): { routineId: string; kind: "retry" | "quota"; attempt: number; note: string }[] {
+/** « Travail de nuit »: sets a heavy routine for the window's opening (a "quota" row marked "night": the previous version reads it too). */
+export function deferForNight(routineId: string, userId: string, opensAt: number): void {
+  q.run("INSERT INTO routine_pacing (routine_id, attempts, due_at, kind, user_id, note) VALUES (?, 0, ?, 'quota', ?, 'night') ON CONFLICT(routine_id) DO UPDATE SET due_at = excluded.due_at, kind = 'quota', user_id = excluded.user_id, note = 'night'", routineId, opensAt, userId);
+}
+
+/** Tries, quota and night windows that are due now: taken (their due time cleared), with what they are. */
+export function takeDue(at = now()): { routineId: string; kind: "retry" | "quota" | "night"; attempt: number; note: string; dueAt: number }[] {
   const due = q.all<PacingRow>("SELECT * FROM routine_pacing WHERE due_at IS NOT NULL AND due_at <= ?", at);
   for (const r of due) {
-    if (r.kind === "quota") q.run("DELETE FROM routine_pacing WHERE routine_id = ?", r.routine_id);
+    // A night window keeps the count of tries made: a failing heavy routine does not start over every night.
+    if (r.kind === "quota" && r.note === "night") q.run("UPDATE routine_pacing SET due_at = NULL, kind = 'retry', note = '' WHERE routine_id = ?", r.routine_id);
+    else if (r.kind === "quota") q.run("DELETE FROM routine_pacing WHERE routine_id = ?", r.routine_id);
     else q.run("UPDATE routine_pacing SET due_at = NULL WHERE routine_id = ?", r.routine_id);
   }
-  return due.map((r) => ({ routineId: r.routine_id, kind: r.kind === "quota" ? "quota" : "retry", attempt: r.attempts, note: r.note }));
+  return due.map((r) => ({ routineId: r.routine_id, kind: r.kind === "quota" ? (r.note === "night" ? "night" : "quota") : "retry", attempt: r.attempts, note: r.note, dueAt: r.due_at! }));
 }
 
 /** When the routine's next try or quota window is set (for the run log), or null. */

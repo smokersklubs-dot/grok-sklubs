@@ -3075,6 +3075,8 @@ export const ja: Record<string, string> = {
   "{n} helper(s)": "ヘルパー {n} 体",
   "{n} background task(s)": "バックグラウンドタスク {n} 件",
   "{n} teammate(s) working for me": "私のために作業中のチームメイト {n} 体",
+  "Heavy routine: postponed to {time}, when the night window opens.": "重いルーティン：夜間の時間帯が始まる {time} に延期しました。",
+  "Too many items already wait for this routine: skipped.": "このルーティンを待つ項目が多すぎます：スキップしました。",
   " Also stopped: {list}.": " あわせて停止：{list}。",
   "Also stopped: {list}.": "あわせて停止：{list}。",
   "Everything is stopped.": "すべて停止しました。",

@@ -3075,6 +3075,8 @@ export const ar: Record<string, string> = {
   "{n} helper(s)": "المساعدون: {n}",
   "{n} background task(s)": "المهام في الخلفية: {n}",
   "{n} teammate(s) working for me": "زملاء يعملون لصالحي: {n}",
+  "Heavy routine: postponed to {time}, when the night window opens.": "روتين ثقيل: أُجّل إلى {time}، عند بدء الفترة الليلية.",
+  "Too many items already wait for this routine: skipped.": "عناصر كثيرة تنتظر هذا الروتين بالفعل: تم التخطي.",
   " Also stopped: {list}.": " توقف أيضًا: {list}.",
   "Also stopped: {list}.": "توقف أيضًا: {list}.",
   "Everything is stopped.": "توقف كل شيء.",
