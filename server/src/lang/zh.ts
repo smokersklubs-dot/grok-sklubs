@@ -861,6 +861,7 @@ export const zh: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} 无法完成这项工作（{why}），把它交给你。请你自己完成，并在你自己的聊天里回复 {owner}——不要交回给 {from}，它的大脑现在不能用。\n\n请求：\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "有程序通过机器人 API 请求了这个：无法撤销的操作需要你亲自同意。",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "这项工作不是有人发起的（例行任务、后台任务或另一个机器人）：无法撤销的操作要等你亲自同意。",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "已于 {date} 发送给 {to}。允许 {bot} 再次发送同一条消息吗？",
   "Allow {bot} to do this while you were away?": "允许 {bot} 在你不在时执行此操作吗？",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "允许 {bot} 做这个吗？有程序通过机器人 API 请求了它。",
   "Bot API": "机器人 API",

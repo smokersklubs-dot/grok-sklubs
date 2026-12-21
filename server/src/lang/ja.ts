@@ -1300,6 +1300,7 @@ export const ja: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} はこの作業を終えられなかったので（{why}）、あなたに引き継ぎます。自分で作業し、自分のチャットで {owner} に答えてください。{from} は今頭脳が動いていないので、送り返さないでください。\n\nリクエスト：\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "あるプログラムが Bot API 経由でこれを求めました：取り消せない操作にはあなた自身の許可が必要です。",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "この作業は誰かが始めたものではありません（ルーティン、バックグラウンドタスク、または別のボット）：取り消せない操作はあなた自身の許可を待ちます。",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "{date} に {to} へ送信済みです。{bot} が同じメッセージをもう一度送ることを許可しますか？",
   "Allow {bot} to do this while you were away?": "あなたがいない間に {bot} がこれを行うのを許可しますか？",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "{bot} がこれを行うのを許可しますか？あるプログラムが Bot API 経由で求めました。",
   "Bot API": "Bot API",

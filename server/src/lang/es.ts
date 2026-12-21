@@ -861,6 +861,7 @@ export const es: Record<string, string> = {
   "{from} could not finish this work ({why}) and hands it to you. Do it yourself and answer {owner} in your own chat — do not send it back to {from}, whose brain is not working right now.\n\nThe request:\n{task}": "{from} no ha podido terminar este trabajo ({why}) y te lo pasa. Hazlo tú y responde a {owner} en tu propio chat; no se lo devuelvas a {from}, cuyo cerebro no funciona ahora mismo.\n\nLa petición:\n{task}",
   "A program asked for this through the Bot API: an action that cannot be undone needs your own yes.": "Un programa lo ha pedido a través de la API del bot: una acción que no se puede deshacer necesita tu propio sí.",
   "Nobody started this work (a routine, a background task or another bot): an action that cannot be undone waits for your own yes.": "Nadie inició este trabajo (una rutina, una tarea en segundo plano u otro bot): una acción irreversible espera tu propio sí.",
+  "Already sent to {to} on {date}. Allow {bot} to send this same message again?": "Ya se envió a {to} el {date}. ¿Permitir que {bot} vuelva a enviar este mismo mensaje?",
   "Allow {bot} to do this while you were away?": "¿Permitir que {bot} haga esto en tu ausencia?",
   "Allow {bot} to do this? A program asked for it through the Bot API.": "¿Permitir que {bot} haga esto? Un programa lo ha pedido a través de la API del bot.",
   "Bot API": "API del bot",

@@ -2,7 +2,7 @@ import { voiceNoteText } from "./telegramvoice.js";
 import { noteChannel } from "./shortreplies.js"; import { cardLinkLine, failedNotice, withRetry } from "./telegramsend.js";
 import { seal, unseal } from "./auth.js";
 import { getLive } from "./bus.js";
-import { decideApproval, interrupt, isPaused, onTurnEvent, runningThreads, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
+import { decideApproval, interrupt, isPaused, onTurnEvent, runningThreads, submitUserMessage } from "./agent/loop.js"; import { stopRetriedGoals } from "./agent/goals.js"; import { relayToHelpers } from "./agent/helperrelay.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
@@ -300,7 +300,7 @@ export function commandAnswer(bot: BotRecord, cmd: "tasks" | "status" | "stop" |
   const loc = users.localeOf(bot.userId);
   if (cmd === "help") return tr(loc, "Commands: /taches (tasks under way), /etat (what {bot} is doing), /stop (stop its work), /usage (this month's spend), /memoire (what it remembers). Anything else is a message to {bot}.", { bot: bot.name });
   if (cmd === "stop") {
-    interrupt(bot.id);
+    interrupt(bot.id); stopRetriedGoals(bot);
     let n = 0;
     for (const t of q.all<{ helper_id: string | null }>("SELECT helper_id FROM bg_tasks WHERE bot_id = ? AND state IN ('running','waiting')", bot.id)) if (t.helper_id) { interrupt(t.helper_id); n++; }
     q.run("UPDATE bg_tasks SET state = 'stopped', updated_at = ? WHERE bot_id = ? AND state IN ('running','waiting')", now(), bot.id);

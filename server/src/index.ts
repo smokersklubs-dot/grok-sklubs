@@ -41,6 +41,7 @@ import { recoverUnconfirmedAsks } from "./agent/team.js";
 setTaskRunning(isRunning); setAccountResume(continueAfterStepLimit);
 import { startMediaJobs } from "./mediajobs.js";
 import { gracefulStop } from "./agent/restartguard.js";
+import { stopEnginesForShutdown } from "./agent/engine.js";
 import { crashedTurn, TurnCrashed } from "./agent/crashguard.js";
 import { rowScope } from "./store.js";
 import { startLimitWatch } from "./agent/sublimit.js";
@@ -189,6 +190,8 @@ async function shutdown() {
   // so the restart picks them up cleanly instead of cutting an action in half (agent/restartguard.ts).
   const left = await gracefulStop().catch(() => -1);
   if (left > 0) console.log(`${left} turn(s) were still in the middle of a step when the server stopped.`);
+  // A subscription tool still at work stops too (5 s at most); one that could not be reached is stopped at the next start.
+  await Promise.race([stopEnginesForShutdown().catch(() => 0), new Promise((r) => setTimeout(r, 5000))]);
   server.close();
   telegram.stopAll(); channels.stopAll();
   closeSlackSockets();
