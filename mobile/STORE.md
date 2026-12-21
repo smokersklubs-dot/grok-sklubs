@@ -1,4 +1,4 @@
-# Publier Sklubot sur les boutiques
+# Publier ollobu sur les boutiques
 
 Ce document prépare la fiche Google Play (puis App Store) de la variante **store** (`fr.sklubot.app`, sans contrôle du
 téléphone). La variante **complet** (`fr.sklubot.app.complet`) ne va pas sur les boutiques : elle s’installe depuis un
@@ -12,16 +12,15 @@ Fichiers à envoyer sur Google Play : `dist/sklubot-store-1.3.0.aab` (version 
 description courte, description, mots-clés, texte promotionnel, nouveautés, légendes des captures). `npm run store:check`
 y vérifie les longueurs maximales d'Apple et de Google. Guide pas à pas de l'envoi : [`docs/BOUTIQUES.md`](../docs/BOUTIQUES.md).
 
-**Nom de l’appli (30 car. max)** : `Sklubot – équipe de bots IA` (27 ; l'ancien « Sklubot – ton équipe de bots IA »
-faisait 31 caractères, refusé par les deux boutiques)
+**Nom de l’appli (30 car. max)** : utiliser le nom de la locale `fr` dans `store/listing.json`.
 
 **Description courte (80 car. max)** :
 `Tes bots IA hébergés chez toi : réponses en direct, tâches et fichiers.` (71)
 
 **Description complète** (version de référence ; celle de `store/listing.json` la reprend, en plus court) :
 
-> Sklubot, c’est ta propre équipe de bots IA — chacun avec sa mémoire, ses compétences, ses routines et son ordinateur —
-> qui tourne sur **ton** serveur. Cette appli est le client mobile de ton serveur Sklubot.
+> ollobu, c’est ta propre équipe de bots IA — chacun avec sa mémoire, ses compétences, ses routines et son ordinateur —
+> qui tourne sur **ton** serveur. Cette appli est le client mobile de ton serveur ollobu.
 >
 > **Ce que tu peux faire**
 > • Voir tous tes bots et salons, avec leurs messages non lus et ce qu’ils sont en train de faire.
@@ -40,8 +39,8 @@ faisait 31 caractères, refusé par les deux boutiques)
 > L’appli ne parle qu’au serveur dont tu saisis l’adresse. Pas de publicité, pas de mesure d’audience, pas de traceur.
 > Ta session est gardée chiffrée sur le téléphone.
 >
-> **Il te faut un serveur Sklubot**
-> Sklubot est un logiciel libre que tu installes sur ton serveur (ou celui de ton organisation). Les réglages avancés
+> **Il te faut un serveur ollobu**
+> ollobu est un logiciel libre que tu installes sur ton serveur (ou celui de ton organisation). Les réglages avancés
 > (applis connectées, coffre, routines, consommation) se font sur le site web de ton serveur.
 
 **Catégorie** : Productivité. **Tags** : assistant, productivité, IA.
@@ -79,7 +78,7 @@ jeton de notification propre à chaque Live Activity, effacé à sa fin ; ce n'e
 ne part chez aucun tiers (sauf Apple, qui achemine la notification). Rien à ajouter aux réponses ; le dire dans la page
 de confidentialité du serveur.
 
-Remarque à mettre dans la fiche : « Les données sont envoyées au serveur Sklubot dont l’utilisateur saisit l’adresse et
+Remarque à mettre dans la fiche : « Les données sont envoyées au serveur ollobu dont l’utilisateur saisit l’adresse et
 qu’il (ou son organisation) gère. »
 
 **Permissions déclarées par la variante store** (vérifiées avec `aapt2`, voir README) : Internet, notifications
@@ -100,7 +99,7 @@ demande une justification, et dans les notes pour la relecture Apple.
 
 | Permission Android | Pourquoi | Quand |
 |---|---|---|
-| `INTERNET` | Parler au serveur Sklubot dont tu as tapé l'adresse (messages, fichiers, appels). | Toujours ; aucune autre adresse n'est contactée. |
+| `INTERNET` | Parler au serveur ollobu dont tu as tapé l'adresse (messages, fichiers, appels). | Toujours ; aucune autre adresse n'est contactée. |
 | `com.google.android.c2dm.permission.RECEIVE` | Recevoir les alertes distantes Firebase. | Seulement dans la version configurée pour FCM, après activation volontaire. |
 | `POST_NOTIFICATIONS` | Te prévenir qu'un bot a répondu ou attend ton accord, et afficher la notification d'un appel en cours. | Demandée la première fois que l'appli veut te prévenir ; tu peux refuser. |
 | `VIBRATE` | Faire vibrer le téléphone avec une notification. | Seulement avec une notification. |
@@ -161,8 +160,7 @@ du serveur ; pour la fiche, refaire les captures avec de vraies conversations es
 
 ## Image de présentation (feature graphic)
 
-**1024 × 500 px**, JPG ou PNG 24 bits, sans transparence. Proposition : fond `#f4f2ee`, à gauche le logo (carré orange
-`#e2552d`, « S » blanc) et « Sklubot » en gras `#1e2024`, sous-titre « Ton équipe de bots IA, sur ton serveur » ; à droite
+**1024 × 500 px**, JPG ou PNG 24 bits, sans transparence. Proposition : fond `#f4f2ee`, à gauche le logo violet ollobu et « ollobu » en gras `#1e2024`, sous-titre « Ton équipe de bots IA, sur ton serveur » ; à droite
 trois personnages de bots (formes et couleurs de l’appli) ou une capture de discussion inclinée. Garder le texte important
 dans la zone centrale (Play peut rogner les bords). À produire avec l’outil graphique de ton choix.
 
@@ -171,7 +169,7 @@ dans la zone centrale (Play peut rogner les bords). À produire avec l’outil g
 1. **Créer le compte développeur** : https://play.google.com/console/signup — compte Google, frais uniques de 25 $,
    vérification d’identité (pièce d’identité ; pour une organisation, numéro D-U-N-S). Les **comptes personnels récents**
    doivent faire un **test fermé avec au moins 12 testeurs pendant 14 jours** avant de pouvoir publier en production.
-2. **Créer l’appli** : Play Console → « Créer une application » → nom « Sklubot », langue par défaut français, type
+2. **Créer l’appli** : Play Console → « Créer une application » → nom « ollobu », langue par défaut français, type
    « Application », gratuite ; accepter les déclarations.
 3. **Play App Signing** : au premier envoi, garder l’option par défaut (Google génère et garde la clé de signature de
    l’appli) ; l’AAB que tu envoies est signé avec `sklubot-release.jks`, qui devient la **clé d’importation**.

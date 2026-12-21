@@ -350,7 +350,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
       assert.ok(stream);
       const chunks = [];
       for await (const chunk of stream) chunks.push(chunk);
-      assert.equal(Buffer.concat(chunks).toString("utf8"), "Codes de secours Sklubot (chacun ne sert qu'une fois)\n\nabcd-efgh-ijkl\n");
+      assert.equal(Buffer.concat(chunks).toString("utf8"), "Codes de secours ollobu (chacun ne sert qu'une fois)\n\nabcd-efgh-ijkl\n");
       await code.fill("222222");
       await save.click();
       await form.getByText("Adresse changée.", { exact: true }).waitFor();

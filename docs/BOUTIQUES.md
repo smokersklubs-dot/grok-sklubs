@@ -1,6 +1,6 @@
-# Mettre Sklubot sur l'App Store et Google Play
+# Mettre ollobu sur l'App Store et Google Play
 
-Ce guide explique, étape par étape et sans Mac, comment envoyer l'appli mobile Sklubot (dossier `mobile/`) sur les deux
+Ce guide explique, étape par étape et sans Mac, comment envoyer l'appli mobile ollobu (dossier `mobile/`) sur les deux
 boutiques. Tout ce qui peut être préparé à l'avance l'est déjà : il ne reste que ce qui demande **tes** comptes.
 
 Notifications, règles des boutiques (suppression de compte, achats, signalement et blocage, confidentialité) et ce
@@ -32,7 +32,7 @@ Rien de ces comptes ne va dans le dépôt : ni identifiant, ni mot de passe, ni 
 
 ## Les identifiants de l'appli
 
-L'appli s'appelle `fr.sklubot.app` sur les deux boutiques. Si ce nom est déjà pris, ou si tu veux le tien, choisis-en un
+Le nom affiché est « ollobu ». L’identifiant technique par défaut reste `fr.sklubot.app` sur les deux boutiques. Si ce nom est déjà pris, ou si tu veux le tien, choisis-en un
 autre au moment de créer l'appli chez Apple et chez Google, puis donne-le avant chaque commande :
 
 | Variable | Pour quoi | Par défaut |
@@ -213,7 +213,7 @@ Pour l'allumer :
    | `APNS_BUNDLE_ID` | l'identifiant iPhone de l'appli (`fr.sklubot.app` ou le tien) |
    | `APNS_SANDBOX` | `1` seulement pour une version de développement |
 
-4. Redémarrer le serveur. Sur l'iPhone : Réglages → Sklubot → **Activités en direct** doit être autorisé.
+4. Redémarrer le serveur. Sur l'iPhone : Réglages → ollobu → **Activités en direct** doit être autorisé.
 
 Comment ça marche : quand un bot travaille, l'appli démarre la Live Activity et envoie son jeton au serveur ; le serveur
 la met à jour par Apple (au plus toutes les 15 secondes, tout de suite quand le bot attend ton accord) et la termine à la
