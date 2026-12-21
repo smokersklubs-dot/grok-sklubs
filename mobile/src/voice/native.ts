@@ -22,9 +22,11 @@ export interface VoiceNative {
   readonly iosPreviewEnabled?: boolean;
   requestMicrophonePermission?(): Promise<"granted" | "denied" | "blocked">;
   resumeAudio?(): void;
-  begin(speaker: boolean, title: string, text: string, hangUp: string): void;
+  /** Returns whether the sound really comes out of the speaker (a connected headset is preferred). */
+  begin(speaker: boolean, title: string, text: string, hangUp: string): boolean | void;
   end(): void;
-  setSpeaker(on: boolean): void;
+  /** Returns the effective state (a tablet without earpiece stays on the speaker); older builds return nothing. */
+  setSpeaker(on: boolean): boolean | void;
   startCapture(): boolean;
   stopCapture(): void;
   play(id: number, wavBase64: string): void;

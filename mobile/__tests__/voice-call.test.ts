@@ -136,6 +136,24 @@ it("interrupts playback on focus loss and waits for explicit unmute before resum
   expect(mockServer.mute).toHaveBeenLastCalledWith(false);
 });
 
+it("starts on the headset the native side reports instead of forcing the speaker state", async () => {
+  mockNative.begin.mockReturnValueOnce(false as never);
+  await controls.startCall("bot");
+  expect(mockNative.begin.mock.calls[0][0]).toBe(true);
+  expect(controls.useCall.getState().call?.speaker).toBe(false);
+});
+
+it("shows the speaker a tablet without earpiece keeps instead of a false earpiece state", async () => {
+  await controls.startCall("bot");
+  mockNative.setSpeaker.mockReturnValueOnce(true as never);
+  controls.setSpeaker(false);
+  expect(mockNative.setSpeaker).toHaveBeenLastCalledWith(false);
+  expect(controls.useCall.getState().call?.speaker).toBe(true);
+  mockNative.setSpeaker.mockReturnValueOnce(false as never);
+  controls.setSpeaker(false);
+  expect(controls.useCall.getState().call?.speaker).toBe(false);
+});
+
 it("ends a failed iOS playback instead of inventing a played acknowledgement", async () => {
   await controls.startCall("bot");
   mockListeners.get("onError")!({ where: "playback", message: "invalid WAV" });

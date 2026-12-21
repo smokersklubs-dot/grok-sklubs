@@ -47,8 +47,9 @@ class SklubotVoiceModule : Module() {
 
         /** Call starts: focus, communication mode, speaker by default, and the foreground service with its notification. */
         Function("begin") { speaker: Boolean, title: String, text: String, hangUp: String ->
-            engine().begin(speaker)
+            val effective = engine().begin(speaker)
             CallService.start(context, title, text, hangUp)
+            effective
         }
         Function("end") {
             engine?.end(); engine = null

@@ -138,7 +138,8 @@ export async function startCall(botId: string): Promise<void> {
     if (where === "capture" || (Platform.OS === "ios" && where === "playback")) fail(t("call.ended"));
   }));
   try {
-    native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
+    const speaker = native.begin(true, t("call.title", { name: bot.name }), t("call.connecting"), t("call.hangUp"));
+    if (typeof speaker === "boolean") patch({ speaker });
   } catch (e) { if (active()) fail(errText(e)); return; }
   if (!active()) return;
   if (mode === "server") startServer(scope);
@@ -246,7 +247,10 @@ export function setMuted(muted: boolean) {
 
 export function setSpeaker(on: boolean) {
   if (!get()) return;
-  try { voiceNative?.setSpeaker(on); patch({ speaker: on }); } catch { /* routing unavailable */ }
+  try {
+    const effective = voiceNative?.setSpeaker(on);
+    patch({ speaker: typeof effective === "boolean" ? effective : on });
+  } catch { /* routing unavailable */ }
 }
 
 export function bargeIn() {

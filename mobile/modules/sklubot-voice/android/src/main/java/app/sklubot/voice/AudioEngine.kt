@@ -58,7 +58,11 @@ class AudioEngine(context: Context, private val events: Events) {
         })
     }
 
-    fun begin(speakerOn: Boolean) {
+    @Volatile private var inCall = false
+    private var scoStarted = false
+
+    /** Returns whether the sound really comes out of the speaker (a connected headset is preferred). */
+    fun begin(speakerOn: Boolean): Boolean {
         oldMode = am.mode
         if (Build.VERSION.SDK_INT >= 26) {
             val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -72,7 +76,8 @@ class AudioEngine(context: Context, private val events: Events) {
             am.requestAudioFocus(focusListener, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         }
         am.mode = AudioManager.MODE_IN_COMMUNICATION
-        setSpeaker(speakerOn)
+        inCall = true
+        return route(speakerOn, preferHeadset = true)
     }
 
     fun end() {
@@ -81,26 +86,62 @@ class AudioEngine(context: Context, private val events: Events) {
         playThread?.interrupt()
         playThread = null
         if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
-        else @Suppress("DEPRECATION") { am.isSpeakerphoneOn = false }
+        else {
+            stopSco()
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = false
+        }
+        inCall = false
         am.mode = oldMode
         if (Build.VERSION.SDK_INT >= 26) focusRequest?.let { am.abandonAudioFocusRequest(it) }
         else @Suppress("DEPRECATION") am.abandonAudioFocus(focusListener)
         focusRequest = null
     }
 
-    /** Speaker, or the earpiece (a wired or Bluetooth headset when one is connected). */
-    fun setSpeaker(on: Boolean) {
-        speaker = on
+    /**
+     * Speaker, or the earpiece (a wired or Bluetooth headset when one is connected). Outside a call (reading a reply)
+     * a connected headset is preferred to the speaker; during a call the user's choice is applied. Returns the
+     * effective state, so the button never shows "earpiece" on a tablet that has none.
+     */
+    fun setSpeaker(on: Boolean): Boolean = route(on, preferHeadset = !inCall)
+
+    @Suppress("DEPRECATION") // isSpeakerphoneOn and the SCO calls are the only routing API before Android 12.
+    private fun route(on: Boolean, preferHeadset: Boolean): Boolean {
         if (Build.VERSION.SDK_INT >= 31) {
             val devices = am.availableCommunicationDevices
-            val wanted = if (on) listOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
-            else listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)
-            val device = wanted.firstNotNullOfOrNull { t -> devices.firstOrNull { it.type == t } }
-            if (device != null) am.setCommunicationDevice(device) else am.clearCommunicationDevice()
+            val target = AudioRoute.target(on, preferHeadset, devices.map { it.type })
+            val chosen = target?.let { t -> devices.firstOrNull { it.type == t } }
+            val routed = chosen != null && am.setCommunicationDevice(chosen)
+            if (!routed) {
+                // The speaker, also when the headset or earpiece could not be taken: the state shown stays true.
+                val builtIn = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (builtIn != null) am.setCommunicationDevice(builtIn) else am.clearCommunicationDevice()
+            }
+            speaker = !routed
         } else {
-            @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = on
+            // Before Android 12 a Bluetooth headset needs its SCO link opened; a wired one is taken unless the
+            // speakerphone overrides it. https://developer.android.com/reference/android/media/AudioManager#startBluetoothSco()
+            val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+            val target = AudioRoute.target(on, preferHeadset, outputs)
+            if (target == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                am.isSpeakerphoneOn = false
+                if (!scoStarted) { am.startBluetoothSco(); scoStarted = true }
+                am.isBluetoothScoOn = true
+            } else {
+                stopSco()
+                am.isSpeakerphoneOn = target == null
+            }
+            speaker = target == null
         }
+        return speaker
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stopSco() {
+        if (!scoStarted) return
+        scoStarted = false
+        am.isBluetoothScoOn = false
+        am.stopBluetoothSco()
     }
 
     // ── Capture ──
