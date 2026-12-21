@@ -87,6 +87,28 @@ test("the hosted privacy policy: our servers, who receives the data, how long, y
   for (const name of ["Paddle", "OpenRouter", "Cloudflare", "Brave", "xAI"]) assert.ok(on.includes(name), name);
 });
 
+test("the hosted privacy policy names the web search and reading services, and says where the voice goes", async () => {
+  const { setReachRunner } = await import("../src/reach.js");
+  const { config } = await import("../src/config.js");
+  for (const p of ["/confidentialite", "/privacy"]) assert.doesNotMatch(await pageOf(p), /\bExa\b|\bJina\b/, `${p}: a tool that is not there is not named`);
+  // The bots' own computers come with Agent Reach (reach.ts), which searches with Exa and reads pages through Jina.
+  setReachRunner(async () => ({ code: 0, stdout: "", stderr: "", timedOut: false }));
+  try { for (const p of ["/confidentialite", "/privacy"]) assert.match(await pageOf(p), /\(Exa, Jina\)/, p); }
+  finally { setReachRunner(null); }
+  // An outside voice service, when it is the one chosen (voice/providers.ts, voice/realtime.ts); by default the service's own.
+  const fr = await pageOf("/confidentialite"), en = await pageOf("/privacy");
+  for (const html of [fr, en]) for (const name of ["OpenAI", "ElevenLabs", "Fish Audio"]) assert.ok(html.includes(name), name);
+  assert.match(fr, /Sinon, ta voix est traitée sur les serveurs du service/); assert.match(en, /Otherwise your voice is processed on the service's servers/);
+  const was = config.voiceSttProvider;
+  config.voiceSttProvider = "openai";
+  try {
+    assert.match(await pageOf("/confidentialite"), /choisi par défaut sur ce service/);
+    assert.doesNotMatch(await pageOf("/confidentialite"), /Sinon, ta voix est traitée/);
+    assert.match(await pageOf("/privacy"), /this service's default/);
+  } finally { config.voiceSttProvider = was; }
+  assert.match(fr, /type de navigateur/); assert.match(en, /kind of browser/);
+});
+
 test("what is missing is listed for the operator", async () => {
   const { missingLegal } = await import("../src/clientshared/legalDetails.js");
   const legal = hosted.hostedSettings.get().legal;

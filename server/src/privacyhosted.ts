@@ -12,6 +12,7 @@ import { listProviders } from "./llm/index.js";
 import { MODEL_PRESETS } from "./modelpresets.js";
 import { offerFacts } from "./publicoffer.js";
 import { turnstileKeys, unverifiedTtlMs, verificationActive } from "./publicsignup.js";
+import { reachAvailable } from "./reach.js";
 
 /**
  * The privacy policy's own part in hosted mode (privacy.ts adds what the apps do): who runs the service, what it keeps,
@@ -46,7 +47,7 @@ const TEXT = {
     who: "Qui est responsable de tes données", whoIs: (n: string, a: string) => `${n}${a ? `, ${a}` : ""}, qui édite ce service.`, whoMissing: "L'éditeur de ce service. Son nom n'est pas encore publié ici.", write: "Pour toute question ou demande sur tes données, écris à", noContact: "L'adresse où écrire à l'éditeur n'est pas encore publiée ici.",
     keeps: "Ce que le service garde, et pourquoi",
     keepsItems: [
-      "<strong>Ton compte</strong> : adresse e-mail, nom, langue, mot de passe (gardé sous forme d'empreinte, jamais en clair) et une empreinte de tes appareils, pour te connecter et te prévenir d'une connexion nouvelle.",
+      "<strong>Ton compte</strong> : adresse e-mail, nom, langue, mot de passe (gardé sous forme d'empreinte, jamais en clair), type de navigateur et empreinte de tes appareils, pour te connecter et te prévenir d'une connexion nouvelle.",
       "<strong>Ton travail</strong> : conversations, fichiers, souvenirs, routines et pages de tes bots, et ce qui se trouve sur leur ordinateur, pour que tes bots fassent ce que tu leur demandes.",
       "<strong>Tes accès</strong> : mots de passe, clés et connexions aux applis que tu ajoutes, chiffrés, pour les utiliser à ta demande.",
       "<strong>Ton usage</strong> : offre, consommation des modèles d'IA et historique des actions de ton compte, pour appliquer les limites de l'offre et te les montrer.",
@@ -58,7 +59,9 @@ const TEXT = {
     aiFree: " Certains modèles gratuits peuvent garder les messages reçus ou s'en servir pour s'améliorer : n'y mets rien de sensible.",
     apps: "<strong>Les applis et services que tu connectes</strong> (messagerie, agenda, téléphone, réseaux…) reçoivent ce que tu demandes à tes bots d'y faire, et les sites que tes bots visitent voient leurs visites.",
     media: "<strong>Le service d'images ou de vidéos</strong> reçoit ta description et les images que tu donnes, quand tu demandes une création.",
-    search: "<strong>Brave Search</strong> reçoit les mots cherchés par tes bots sur le web.", mail: "<strong>Le prestataire d'envoi d'e-mails</strong> du service reçoit ton adresse et les e-mails que le service t'envoie.",
+    search: (who: string) => `<strong>Les services de recherche et de lecture du web</strong> (${who}) reçoivent les mots que tes bots cherchent et les adresses des pages qu'ils leur font lire.`, searxng: "les moteurs que le service interroge",
+    voice: "<strong>Un service de voix extérieur</strong> (par exemple OpenAI, ElevenLabs ou Fish Audio), quand tu en choisis un dans tes réglages de voix, reçoit le son de tes appels et messages vocaux, ou le texte à lire.", voiceOwn: " Sinon, ta voix est traitée sur les serveurs du service, ou par ton navigateur ou ton téléphone.", voiceDefault: " OpenAI est choisi par défaut sur ce service.",
+    mail: "<strong>Le prestataire d'envoi d'e-mails</strong> du service reçoit ton adresse et les e-mails que le service t'envoie.",
     turnstile: "<strong>Cloudflare</strong> (Turnstile) vérifie à l'inscription ou à la connexion que tu n'es pas un robot : il reçoit ton adresse IP et des informations techniques de ton navigateur.",
     google: "<strong>Google</strong>, seulement si tu choisis « Se connecter avec Google » : il nous transmet ton adresse e-mail et ton nom.",
     paddle: "<strong>Paddle</strong>, notre revendeur, traite les paiements : il reçoit tes données de paiement et de facturation. Le service ne reçoit pas ta carte lors d'un paiement.",
@@ -78,7 +81,7 @@ const TEXT = {
     who: "Who is responsible for your data", whoIs: (n: string, a: string) => `${n}${a ? `, ${a}` : ""}, the publisher of this service.`, whoMissing: "The publisher of this service. Its name is not published here yet.", write: "For any question or request about your data, write to", noContact: "The address to write to the publisher is not published here yet.",
     keeps: "What the service keeps, and why",
     keepsItems: [
-      "<strong>Your account</strong>: e-mail address, name, language, password (kept as a hash, never in clear) and a hash of your devices, to sign you in and tell you about a new sign-in.",
+      "<strong>Your account</strong>: e-mail address, name, language, password (kept as a hash, never in clear), kind of browser and a hash of your devices, to sign you in and tell you about a new sign-in.",
       "<strong>Your work</strong>: your bots' conversations, files, memories, routines and pages, and what is on their computer, so your bots can do what you ask.",
       "<strong>Your access details</strong>: passwords, keys and sign-ins to the apps you add, encrypted, to use them when you ask.",
       "<strong>Your usage</strong>: plan, use of the AI models and history of your account's actions, to apply the plan's limits and show them to you.",
@@ -90,7 +93,9 @@ const TEXT = {
     aiFree: " Some free models may keep the messages they receive or use them to improve: do not put anything sensitive there.",
     apps: "<strong>The apps and services you connect</strong> (mail, calendar, phone, networks…) receive what you ask your bots to do there, and the websites your bots visit see their visits.",
     media: "<strong>The image or video service</strong> receives your description and the images you give, when you ask for a creation.",
-    search: "<strong>Brave Search</strong> receives the words your bots search for on the web.", mail: "<strong>The service's e-mail provider</strong> receives your address and the e-mails the service sends you.",
+    search: (who: string) => `<strong>Web search and reading services</strong> (${who}) receive the words your bots search for and the addresses of the pages they have them read.`, searxng: "the search engines this service queries",
+    voice: "<strong>An outside voice service</strong> (for example OpenAI, ElevenLabs or Fish Audio), when you choose one in your voice settings, receives the sound of your calls and voice messages, or the text to read out.", voiceOwn: " Otherwise your voice is processed on the service's servers, or by your browser or phone.", voiceDefault: " OpenAI is this service's default.",
+    mail: "<strong>The service's e-mail provider</strong> receives your address and the e-mails the service sends you.",
     turnstile: "<strong>Cloudflare</strong> (Turnstile) checks at sign-up or sign-in that you are not a robot: it receives your IP address and technical details of your browser.",
     google: "<strong>Google</strong>, only if you choose “Sign in with Google”: it gives us your e-mail address and name.",
     paddle: "<strong>Paddle</strong>, our reseller, handles payments: it receives your payment and billing details. The service does not receive your card when you pay.",
@@ -118,10 +123,12 @@ export function hostedPrivacyHead(loc: Loc): string {
   const paddle = subscriptionsOn() || paymentsOn();
   const backup = backupView();
   const free = sharedModelsOn() && process.env.FREE_DATA_COLLECTION?.trim() !== "deny" && process.env.FREE_ZDR !== "1";
+  // The searches this server can make (providers.ts, xsearch.ts); Agent Reach (reach.ts) searches with Exa and reads through Jina.
+  const web = [...(process.env.BRAVE_API_KEY ? ["Brave Search"] : []), ...(process.env.SEARXNG_URL ? [w.searxng] : []), ...(reachAvailable() ? ["Exa", "Jina"] : []), ...(process.env.X_BEARER_TOKEN ? ["X"] : [])];
   const sends = [
     w.hoster(esc(l.host.trim())),
     w.ai + (ai.names.length ? w.aiNamed(esc(ai.names.join(", ")), ai.other) : ai.other ? w.aiOther : "") + w.aiOwn + (free ? w.aiFree : ""),
-    w.apps, ...(offerFacts().media ? [w.media] : []), ...(process.env.BRAVE_API_KEY ? [w.search] : []), ...(mailConfigured() ? [w.mail] : []), ...(turnstileKeys() ? [w.turnstile] : []),
+    w.apps, ...(offerFacts().media ? [w.media] : []), ...(web.length ? [w.search(web.join(", "))] : []), w.voice + (config.voiceSttProvider === "openai" || config.voiceTtsProvider === "openai" ? w.voiceDefault : w.voiceOwn), ...(mailConfigured() ? [w.mail] : []), ...(turnstileKeys() ? [w.turnstile] : []),
     ...(googleEnabled() ? [w.google] : []), ...(paddle ? [w.paddle] : []), w.push, ...(backup.enabled ? [w.backup] : []),
   ];
   const items = (list: string[]) => `<ul>\n${list.map((t) => `<li>${t}</li>`).join("\n")}\n</ul>`;
