@@ -8937,6 +8937,9 @@ export const zh: PartialDict = {
   "doctorx.undone": "已恢复原样。",
   // Bot behaviour and media (29/11/2026)
   "call.silenceWarn": "已经有一会儿没人说话了：如果你不说话，通话将在 30 秒后结束。",
+  "call.sttFailed": "我没能听清你说的话：请再说一遍。",
+  "call.sttOverlap": "你说的部分内容无法核实：请重复你的请求。",
+  "call.ttsFailed": "语音没能读出一句话：完整回答在聊天中。",
   "call.silenceEnded": "长时间无声后，通话已结束。",
   "call.noAudio": "通话已结束：服务器没有收到你麦克风的任何声音。请确认麦克风已允许且未静音，然后重新拨打。",
   "view.source": "来源：{source}",

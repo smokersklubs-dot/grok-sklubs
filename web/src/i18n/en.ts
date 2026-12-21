@@ -10330,6 +10330,9 @@ export const en = {
   "doctorx.undone": "Put back as before.",
   // Bot behaviour and media (29/11/2026)
   "call.silenceWarn": "Nobody has spoken for a while: the call ends in 30 seconds unless you say something.",
+  "call.sttFailed": "I couldn't hear what you said: please say it again.",
+  "call.sttOverlap": "Part of what you said could not be checked: please repeat your request.",
+  "call.ttsFailed": "The voice could not read a sentence out: the full answer is in the chat.",
   "call.silenceEnded": "The call ended after a long silence.",
   "call.noAudio": "The call ended: no sound reached the server from your microphone. Check that it is allowed and not muted, then call again.",
   "view.source": "Source: {source}",

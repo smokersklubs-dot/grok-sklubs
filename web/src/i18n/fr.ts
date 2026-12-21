@@ -10332,6 +10332,9 @@ export const fr: Dict = {
   "doctorx.undone": "Remis comme avant.",
   // Bot behaviour and media (29/11/2026)
   "call.silenceWarn": "Personne n'a parlé depuis un moment : l'appel se termine dans 30 secondes si tu ne dis rien.",
+  "call.sttFailed": "Je n'ai pas pu entendre ta phrase : répète-la, s'il te plaît.",
+  "call.sttOverlap": "Une partie de ta phrase n'a pas pu être vérifiée : répète ta demande.",
+  "call.ttsFailed": "La voix n'a pas pu lire une phrase : la réponse complète est dans le chat.",
   "call.silenceEnded": "L'appel s'est terminé après un long silence.",
   "call.noAudio": "L'appel s'est terminé : aucun son de ton micro n'est arrivé au serveur. Vérifie qu'il est autorisé et pas coupé, puis rappelle.",
   "view.source": "Source : {source}",

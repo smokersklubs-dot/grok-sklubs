@@ -41,7 +41,7 @@ import { previewSpokenTarget } from "../relay-scene.js";
  *                   text  {"type":"played","id":N} · {"type":"interrupt"} · {"type":"mute","on":bool} · {"type":"bye"}
  *  server → client  text  {"type":"ready","callId","stt","tts","voice"?} · {"type":"vad","speaking":bool} · {"type":"partial","text"}
  *                         {"type":"final","text"} · {"type":"barge_in"} · {"type":"audio","id","text","mime","ms"} (followed by
- *                         one binary message: the WAV) · {"type":"error","message"}
+ *                         one binary message: the WAV) · {"type":"notice","key"} (a web i18n key: call.sttFailed, call.ttsFailed…)
  */
 
 export const VOICE_PATH = /^\/api\/voice\/([\w-]{1,80})$/;
@@ -176,7 +176,7 @@ export class VoiceSession {
         if (this.awaitingReply && epoch === this.epoch) this.timer.mark("firstAudio");
         if (!this.closed && epoch === this.epoch) this.d.send(wav);
       },
-      error: (err) => this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` }),
+      error: (err) => this.notice("call.ttsFailed", `text-to-speech: ${(err as Error).message}`),
     });
   }
 
@@ -193,6 +193,11 @@ export class VoiceSession {
   }
 
   private json(o: Record<string, unknown>) { if (!this.closed) this.d.send(JSON.stringify(o)); }
+  /** A call problem the user can act on: a translated key for the screen (web lib/voice.ts), the details in the server log. */
+  private notice(key: "call.sttFailed" | "call.sttOverlap" | "call.ttsFailed", detail: string) {
+    console.warn(`voice call: ${detail}`);
+    this.json({ type: "notice", key });
+  }
 
   onAudio(pcm: Int16Array) {
     if (this.closed || this.muted) return;
@@ -292,7 +297,7 @@ export class VoiceSession {
 
   private invalidOverlap() {
     this.stopTurn();
-    this.json({ type: "error", message: "speech-to-text: overlapping speech could not be verified" });
+    this.notice("call.sttOverlap", "speech-to-text: overlapping speech could not be verified");
   }
 
   private async transcribe(audio: Int16Array, approval: PendingApproval | null) {
@@ -310,7 +315,7 @@ export class VoiceSession {
     catch (err) {
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
       else if (!current()) return;
-      this.json({ type: "error", message: `speech-to-text: ${(err as Error).message}` });
+      this.notice("call.sttFailed", `speech-to-text: ${(err as Error).message}`);
     }
     // Mute, close and explicit Stop retire the whole group, even after unmute.
     if (owner && !this.pendingFinals.delete(utterance)) return;

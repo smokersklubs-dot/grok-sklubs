@@ -14,6 +14,10 @@ import { createOrderedAudioQueue, type OrderedAudioQueue } from "./orderedAudio"
 import { voiceMark } from "./voiceDiagnostics";
 import { micConstraints, setPreferredMic, watchMic } from "./micchoice"; // L154 choice of microphone, reconnection
 
+/** The call's own notices (server voice/callwatch.ts, voice/session.ts): a translated key, never raw server text. */
+export const CALL_NOTICES = ["call.silenceWarn", "call.sttFailed", "call.sttOverlap", "call.ttsFailed"] as const;
+type CallNotice = (typeof CALL_NOTICES)[number];
+
 interface Conn {
   botId: string;
   ws: WebSocket;
@@ -253,7 +257,7 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
       patch({ bargedAt: Date.now() });
     } else if (m.type === "error") useStore.getState().showToast(String(m.message));
-    else if (m.type === "notice" && m.key === "call.silenceWarn") useStore.getState().showToast(t("call.silenceWarn")); // server voice/callwatch.ts
+    else if (m.type === "notice" && CALL_NOTICES.includes(m.key as CallNotice)) useStore.getState().showToast(t(m.key as CallNotice)); // server voice/callwatch.ts, voice/session.ts
   };
   ws.onclose = (e) => {
     if (c.closed) return;
