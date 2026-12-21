@@ -508,8 +508,9 @@ d'abord ce qui a été mesuré, puis la correction.
    **Corrigé** : l'horaire laissé de côté est inscrit « sautée : moins de 15 minutes après l'exécution prévue
    précédente » dans l'historique (traduit dans les 7 langues), sans appel au modèle.
 9. **Connexions réutilisées coupées** : 1 requête sur ~3 000 à 200 personnes (`ECONNRESET` / `socket hang up`) quand
-   le client réutilise une connexion que le serveur ferme (délai de 5 s de Node). Sans effet derrière Caddy ou Traefik ;
-   la suite réessaie maintenant ces requêtes.
+   le client réutilise une connexion que le serveur ferme (délai de 5 s de Node). La suite réessaie ces requêtes.
+   **Corrigé (21/12/2026)** : le serveur garde une connexion inactive 100 s, plus longtemps que le relais placé devant
+   (90 s pour `cloudflared`) ; c'est donc le relais qui la ferme. Preuve : `server/test/keep-alive.test.ts`.
 
 Aucun plantage du serveur, aucune erreur « database is locked », aucune fuite de descripteurs pendant les tests
 courts ; pour la mémoire sur la durée, voir [Endurance](#endurance-soak).
