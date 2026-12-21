@@ -66,6 +66,24 @@ function subscriptionBasis(model: string): { id: string; exact: boolean } | null
   return null;
 }
 
+/**
+ * Last resort, so that every free call is priced (the owner's rule: « tout doit être chiffré »): a model with no public
+ * price of its own (a local model, a private distillation, a free router that does not say which model answered) is
+ * priced like a common low-cost model sold by an API vendor, and always shown as approximate. Basis: Qwen3.8 Flash on
+ * OpenRouter, from the reference rates (public-model-rates.ts, read on PUBLIC_MODEL_RATES_DATE).
+ */
+const FALLBACK_BASIS = "qwen/qwen3.8-flash";
+export function fallbackRate(model: string): EquivalentRate | null {
+  if (!model) return null;
+  const ref = PUBLIC_MODEL_RATES.find((r) => r.model === FALLBACK_BASIS);
+  return ref ? { basis: `${ref.model} (${ref.provider}, prix d'un modèle comparable)`, prices: [ref.input, ref.output, ref.cached ?? ref.input], source: ref.source, checkedOn: PUBLIC_MODEL_RATES_DATE, approximate: true } : null;
+}
+
+/** The rate used on the usage page: the model's own public price, else the comparable model's (approximate). */
+export function pricedRate(model: string): EquivalentRate | null {
+  return equivalentRate(model) ?? fallbackRate(model);
+}
+
 /** The public rate a call of `model` (as written on its usage line) is compared with, or null when none is known. */
 export function equivalentRate(model: string): EquivalentRate | null {
   if (!model) return null;

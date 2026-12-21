@@ -105,7 +105,8 @@ export function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array
  *  - nothing before the user has said anything, so a slow start is never cut off.
  */
 export const DICTATION_PAUSE_MS = 700;
-export const DICTATION_MIN_SEGMENT_MS = 1800;
+// 3 s: Whisper gets whole phrases (pieces of under 2 s lost words), and with 6 threads each piece is back in about 1,5 s.
+export const DICTATION_MIN_SEGMENT_MS = 3000;
 export const DICTATION_SPEECH_LEVEL = 0.02;
 export type SilenceStep = "none" | "cut" | "stop";
 export class DictationSilence {

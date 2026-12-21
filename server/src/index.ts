@@ -73,6 +73,7 @@ app.use("*", pagesHostGuard); // S2: on the pages host (PAGES_ORIGIN) only the p
 app.use("*", securityHeaders(appCsp(builtIndex ? inlineScriptHashes(builtIndex) : [], { turnstile: config.openSignup && !!turnstileKeys(), pages: pagesOrigin() })));
 app.use("*", limitBodies);
 import { scoreWorker } from "./scoreworker.js";
+import { openRouterCatalog } from "./openrouter.js";
 app.route("/api/score-worker", scoreWorker);
 app.route("/api", api);
 app.all("/api/*", (c) => c.json({ error: "No such endpoint." }, 404));
@@ -155,6 +156,9 @@ startSentinel();
 startAnnouncements();
 // M2: the disk watchdog (DISK_FREE_MIN_MB; Linux computers only).
 startDiskWatchdog();
+// « Coût équivalent » (equivcost.ts): the public OpenRouter catalog (no account, no user data sent) gives the paid price
+// of the free and open models used here; read once at start, kept in memory (openrouter.ts).
+if (!config.schedulerOff) void openRouterCatalog().catch(() => undefined);
 if (!config.schedulerOff) { recoverUnconfirmedAsks(); telegram.start(); channels.start(); startTelephony(); recoverInterruptedTurns(); startJobWatch(); startLimitWatch(); startSocial(); }
 if (!config.schedulerOff) startResearchWorker();
 const server = serve({ fetch: app.fetch, port: config.port }, () => {

@@ -83,3 +83,17 @@ Every real-life situation provided by the owner or a user is a reusable SKLUBOT 
 Codex intègre la méthode d’agent de la PR #359 sur `codex/compagnons-evolution`. Voir [les parcours de contrôle](docs/intelligence/COMPANION-EVOLUTION.md). Le profil reste réservé au propriétaire. Aucune proposition de règle ne vaut autorisation d’action. Les compteurs décrivent des événements du produit, sans mesure psychologique ou transfert de leçons privées.
 
 Codex poursuit sur `codex/compagnons-preuves` à partir de la fusion #360. Voir [les contrôles de fiabilité](docs/intelligence/COMPANION-EVOLUTION.md#fiabilité-des-réponses-et-des-actions). L’approbation du propriétaire, la lecture de la source, la sauvegarde et la relecture par un autre compagnon sont quatre événements distincts. Un passage réussi sur modèle local ne qualifie ni la passerelle distante ni la commercialisation.
+
+## Méthode de correction : leçons de la voix · 21 décembre 2026
+
+Ces leçons viennent d'une correction réelle : dictée et appel sur iPhone en préprod (PR #364, #367, puis la voix de préprod de Codex). Elles valent pour Claude, Codex et toute autre session.
+
+1. **Partir de la preuve du propriétaire.** Lire sa capture comme un indice : un texte sans ponctuation montrait que la reconnaissance du navigateur écrivait, pas Whisper. Demander une capture quand elle manque.
+2. **Trouver la cause racine avant de corriger l'écran.** Ici, la préprod n'avait aucun service de voix (`VOICE_LOCAL: "0"`). Une vérification en lecture seule par la session qui a l'accès (Coolify) passe avant une correction d'interface.
+3. **Reproduire l'appareil réel.** Utiliser un profil téléphone, un faux micro (`--use-fake-device-for-media-stream`) et des doubles fidèles des défauts connus, par exemple une reconnaissance Safari qui ne donne jamais de résultat final (`web/scripts/call-settle.test.mjs`). Le défaut entre ensuite dans les tests du projet, pas seulement dans un script à côté.
+4. **Un changement d'infrastructure par déploiement.** Whisper rapide, Kokoro et de nouveaux services déployés ensemble ont fait échouer la préprod sans journal lisible. Les mêmes changements, un par un, ont réussi. Vérifier entre chaque étape.
+5. **Vérifier ce qui tourne réellement.** Après un déploiement, comparer le commit de `/api/health` avec les changements attendus (`git merge-base --is-ancestor <merge> <commit déployé>`). Ce contrôle a révélé qu'il manquait #367.
+6. **Préprod = prod.** `scripts/intelligence/voice-parity.test.mjs` échoue si la préprod n'a pas la même voix que la prod, ou si une adresse de voix ne vise aucun service. Étendre ce type de garde-fou à toute configuration qui diverge entre environnements.
+7. **Comparer aux maquettes avant de changer un look.** Fournir des captures avant/après aux mêmes données, sur PC et sur téléphone (exemple : PR #366 face aux maquettes Higgsfield). Le propriétaire choisit ; un changement de style n'entre pas sans son accord.
+8. **Dire ce qui n'est pas prouvé.** Un essai simulé n'est pas un essai sur un vrai iPhone. Annoncer séparément ce qui est codé, ce qui est testé hors ligne et ce qui est vérifié sur l'appareil ou en préprod.
+9. **Interaction claire pour un non-développeur.** Un appui commence, un appui finit. Tout enregistrement montre un retour visible (vagues, chrono, ce qui va se passer). Ne jamais imposer de garder le doigt appuyé.

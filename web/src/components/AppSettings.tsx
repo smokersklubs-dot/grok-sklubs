@@ -34,7 +34,7 @@ import { BackupSettings } from "./BackupSettings";
 import { SurveillanceSettingsSection } from "./SurveillanceView";
 import { TeamAskPolicy } from "./TeamAskPolicy";
 import { SkillsLibrarySection } from "./SkillsLibrary";
-import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation";
+import { SettingsNavigation, KeyboardShortcuts } from "./SettingsNavigation"; import { ErrorBoundary } from "./ErrorBoundary";
 import { EvaluationCenter } from "./EvaluationCenter";
 import { PageVersions } from "./PageVersions"; import { OpenInWorkshop } from "./PageWorkshop"; import { ConversationGrantsBlock } from "./ConversationGrants"; import { SecuritySettingsBlock } from "./SecurityLot1";
 
@@ -536,6 +536,8 @@ function UsageSection() {
   const [saved, setSaved] = useState(false);
   const touched = useRef(false);
   const id = useId();
+  const [retry, setRetry] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null); // the read's own error: a later read clears it, not a budget save's
 
   useEffect(() => {
     let dead = false;
@@ -543,14 +545,15 @@ function UsageSection() {
       (u) => {
         if (dead) return;
         setUsage(u);
+        setLoadError(null);
         if (!touched.current) setBudget(u.budgetUsd === null ? "" : String(u.budgetUsd));
       },
-      (e: unknown) => !dead && setError(errText(e)),
+      (e: unknown) => !dead && setLoadError(errText(e)),
     );
     return () => {
       dead = true;
     };
-  }, [tick]);
+  }, [tick, retry]);
 
   const parsed = budget.trim() === "" ? null : Number(budget);
   const valid = parsed === null || (Number.isFinite(parsed) && parsed >= 0);
@@ -577,9 +580,9 @@ function UsageSection() {
   return (
     <>
       <h2>{t("settings.section.usage")}</h2>
-      <EvaluationCenter />
-      <ErrorNote>{error}</ErrorNote>
-      {!usage && !error && <Loading />}
+      <ErrorNote>{error ?? loadError}</ErrorNote>
+      {loadError && !usage && <button type="button" className="btn btn-small" onClick={() => { setLoadError(null); setRetry((n) => n + 1); }}>{t("common.tryAgain")}</button>}
+      {!usage && !loadError && <Loading />}
       {usage && (
         <>
           {usage.nearBudget && (
@@ -607,6 +610,7 @@ function UsageSection() {
           <p className="muted small" role="status">
             {t("usage.saved", { amount: money(usage.totals.savedUsd ?? 0) })} {t("usage.savedHint")}
             {(usage.totals.noEquivalentTokens ?? 0) > 0 && <> {t("usage.noEquivalent", { tokens: compactNumber(usage.totals.noEquivalentTokens) })}</>}
+            {(usage.totals.approxEquivalentTokens ?? 0) > 0 && <> {t("usage.approxEquivalent", { tokens: compactNumber(usage.totals.approxEquivalentTokens ?? 0) })}</>}
           </p>
           {(usage.totals.unknownTokens ?? 0) > 0 && (
             <div className="callout is-warn" role="status">
@@ -614,8 +618,13 @@ function UsageSection() {
               <span>{t("usage.unknownCost", { tokens: compactNumber(usage.totals.unknownTokens), models: (usage.unknownModels ?? []).join(", "), estimate: money(usage.totals.estimatedUsd) })}</span>
             </div>
           )}
-          <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
-          <UsageCapsBlock /><ComputerHoursBlock />
+        </>
+      )}
+      {/* These blocks load their own figures (and offer their own « Réessayer »): a failed /usage does not hide them. */}
+      <UsageChart /><UsagePerTask /><CacheReuse /><UsageMetricsPanel />{/* L184 metrics (ChatPlus.tsx). L142. The monthly budget's bar is with the caps (UsageCapsBlock): one place for every limit. */}
+      <UsageCapsBlock /><ComputerHoursBlock />
+      {usage && (
+        <>
           {((usage.subscriptions ?? []).length > 0 || (usage.subscriptionAccounts ?? []).length > 0) && <SubscriptionUsageBlock subs={usage.subscriptions ?? []} accounts={usage.subscriptionAccounts} />}
           <h3 className="pane-heading">{t("usage.byBot")}</h3>
           {usage.byBot.length === 0 ? (
@@ -641,9 +650,13 @@ function UsageSection() {
               </table>
             </div>
           )}
-          <UsageKeysBlock />{/* « Clé utilisée », model switches (UsageKeys.tsx) */}
-          <h3 className="pane-heading">{t("spend.heading")}</h3>
-          <SpendSettingsBlock />
+        </>
+      )}
+      <UsageKeysBlock />{/* « Clé utilisée », model switches (UsageKeys.tsx) */}
+      <h3 className="pane-heading">{t("spend.heading")}</h3>
+      <SpendSettingsBlock />
+      {usage && (
+        <>
           <h3 className="pane-heading">{t("usage.monthly")}</h3>
           <div className="field">
             <label className="field-label" htmlFor={id}>{t("usage.budgetLabel")}</label>
@@ -669,6 +682,11 @@ function UsageSection() {
           </div>
         </>
       )}
+      {/* Test reports and the voice call trace: tools for checking, kept below the spending and closed by default. */}
+      <details className="usage-diagnostics">
+        <summary>{t("usage.diagnostics")}</summary>
+        <EvaluationCenter />
+      </details>
     </>
   );
 }
@@ -1247,6 +1265,8 @@ export function AppSettings({ section }: { section: AppSection }) {
       <div className="app-settings-main">
         <IconButton icon="close" label={t("settings.close")} className="app-settings-close" onClick={closeAppSettings} />
         <div className={`app-settings-content settings-pane ${section === "admin" ? "is-wide" : ""}`}>
+          {/* A display error in one section stays in the pane: the header, Back, the cross and the navigation still work, and another section clears it. */}
+          <ErrorBoundary area="settings-pane" resetKey={section}>
           {section === "general" && <GeneralSection />}
           {section === "shortcuts" && <><KeyboardShortcuts /><PersonalCommandsSection /></>}{section === "doctor" && <DoctorSection />}
           {section === "today" && <TodaySettingsSection />}
@@ -1275,6 +1295,7 @@ export function AppSettings({ section }: { section: AppSection }) {
           {section === "account" && <AccountSection />}
           {section === "subscription" && hosted && <SubscriptionSection title={t(hosted.creditsForSale ? "settings.section.subscription" : "settings.section.aiAccounts")} />}
           {section === "admin" && hosted?.operator && <AdminSection title={t("settings.section.admin")} />}
+          </ErrorBoundary>
         </div>
       </div>
     </div>
