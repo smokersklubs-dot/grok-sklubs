@@ -1124,7 +1124,9 @@ async function destroyKey(key: string) {
   if (allocator.isShared(key) && (m?.busy ?? 0) > 0) throw new SharedComputerInUseError();
   tellStopping(key);
   await docker(["rm", "-f", nameOf(key)], { timeoutMs: 30_000 });
-  await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  const gone = await docker(["volume", "rm", "-f", volumeOf(key)], { timeoutMs: 30_000 });
+  // Said in the server's log, so that a home volume Docker did not delete can still be found and removed by hand.
+  if (gone.code !== 0) console.error(`[computers] the volume ${volumeOf(key)} was not deleted: ${gone.stderr.trim().slice(0, 200) || "no answer from Docker"}`);
   machines.delete(key);
   powerSeen.delete(key);
   dressedWith.delete(key);
