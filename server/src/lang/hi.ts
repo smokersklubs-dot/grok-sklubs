@@ -930,6 +930,7 @@ export const hi: Record<string, string> = {
   "That fact does not exist.": "यह तथ्य मौजूद नहीं है।",
   "Write the fact in a few words (3 characters at least).": "तथ्य कुछ शब्दों में लिखें (कम से कम 3 अक्षर)।",
   "Unknown kind of fact.": "तथ्य का अज्ञात प्रकार।",
+  "This project already has its own brand.": "इस प्रोजेक्ट का पहले से अपना ब्रांड है।",
   "The base already holds the most facts it can (500). Remove old ones first.": "संग्रह में पहले से अधिकतम तथ्य (500) हैं। पहले पुराने हटाएँ।",
   "Too many facts are already waiting for the owner. Ask them to sort the proposals first.": "मालिक के लिए पहले से बहुत सारे तथ्य इंतज़ार में हैं। उनसे पहले सुझाव छाँटने को कहें।",
   "checkClaims must be true or false.": "checkClaims को true या false होना चाहिए।",

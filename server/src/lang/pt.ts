@@ -3151,6 +3151,7 @@ export const pt: Record<string, string> = {
   "That fact does not exist.": "Esse fato não existe.",
   "Write the fact in a few words (3 characters at least).": "Escreva o fato em poucas palavras (pelo menos 3 caracteres).",
   "Unknown kind of fact.": "Tipo de fato desconhecido.",
+  "This project already has its own brand.": "Este projeto já tem a própria marca.",
   "The base already holds the most facts it can (500). Remove old ones first.": "A base já tem o máximo de fatos (500). Exclua os antigos primeiro.",
   "Too many facts are already waiting for the owner. Ask them to sort the proposals first.": "Muitos fatos já aguardam validação. Organize as propostas primeiro.",
   "checkClaims must be true or false.": "checkClaims deve ser true ou false.",

@@ -930,6 +930,7 @@ export const ja: Record<string, string> = {
   "That fact does not exist.": "その事実は存在しません。",
   "Write the fact in a few words (3 characters at least).": "事実を短く書いてください（3文字以上）。",
   "Unknown kind of fact.": "不明な種類の事実です。",
+  "This project already has its own brand.": "このプロジェクトにはすでに独自のブランドがあります。",
   "The base already holds the most facts it can (500). Remove old ones first.": "保存できる事実の上限（500）に達しています。先に古いものを削除してください。",
   "Too many facts are already waiting for the owner. Ask them to sort the proposals first.": "オーナーの確認を待つ事実が多すぎます。先に提案を整理するよう依頼してください。",
   "checkClaims must be true or false.": "checkClaims は true か false にしてください。",

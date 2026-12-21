@@ -810,6 +810,7 @@ const FR: Record<string, string> = {
   "This address gives a web page, not a team file. Use the file's raw address.": "Cette adresse donne une page web, pas un fichier d'équipe. Utilise l'adresse brute du fichier (« Raw » sur GitHub).",
   "This is not a Sklubot team file (its format is “{format}”).": "Ce n'est pas un fichier d'équipe Sklubot (son format est « {format} »).",
   "This file has no bot: each bot starts with a line “## Bot: its name”.": "Ce fichier n'a aucun bot : chaque bot commence par une ligne « ## Bot: son nom ».",
+  "This project already has its own brand.": "Ce projet a déjà sa propre marque.",
   "That section does not exist.": "Cette section n'existe pas.", "That bot does not exist.": "Ce bot n'existe pas.",
   "There is no bot to export here.": "Il n'y a aucun bot à exporter ici.", "My team": "Mon équipe", "Your file": "Ton fichier",
   "That is not a full address (it should start with https://).": "Ce n'est pas une adresse complète (elle doit commencer par https://).",

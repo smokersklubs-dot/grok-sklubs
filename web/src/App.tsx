@@ -5,6 +5,7 @@ import { DesignStudio } from "./components/design/DesignStudio";
 import { DeveloperStudio } from "./components/DeveloperStudio";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
+import { BrandCopyPrompt } from "./components/BrandCopy";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useWorkRoute } from "./lib/workRoute";
@@ -216,7 +217,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {history && <HistoryViewer key={`${history.botId}:${history.generation}:${history.seq}`} target={history} />}
 
       <ChantierOverlay /><WorkBoardOverlay />
-      <Onboarding />
+      <Onboarding /><BrandCopyPrompt />
       <ToastView toast={toast} />
       <AskDialogHost />
     </div>

@@ -3151,6 +3151,7 @@ export const zh: Record<string, string> = {
   "That fact does not exist.": "该事实不存在。",
   "Write the fact in a few words (3 characters at least).": "请用几个词写下这条事实（至少 3 个字符）。",
   "Unknown kind of fact.": "未知的事实类型。",
+  "This project already has its own brand.": "该项目已有自己的品牌。",
   "The base already holds the most facts it can (500). Remove old ones first.": "事实库已达上限（500 条）。请先删除旧的。",
   "Too many facts are already waiting for the owner. Ask them to sort the proposals first.": "已有太多事实在等待核实。请先处理这些提议。",
   "checkClaims must be true or false.": "checkClaims 必须为 true 或 false。",

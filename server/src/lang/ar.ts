@@ -930,6 +930,7 @@ export const ar: Record<string, string> = {
   "That fact does not exist.": "هذه الحقيقة غير موجودة.",
   "Write the fact in a few words (3 characters at least).": "اكتب الحقيقة في بضع كلمات (3 أحرف على الأقل).",
   "Unknown kind of fact.": "نوع حقيقة غير معروف.",
+  "This project already has its own brand.": "لهذا المشروع علامته الخاصة بالفعل.",
   "The base already holds the most facts it can (500). Remove old ones first.": "القاعدة تحتوي بالفعل أقصى عدد من الحقائق (500). احذف القديمة أولًا.",
   "Too many facts are already waiting for the owner. Ask them to sort the proposals first.": "هناك حقائق كثيرة جدًا بانتظار المالك. اطلب منه فرز الاقتراحات أولًا.",
   "checkClaims must be true or false.": "يجب أن تكون checkClaims إما true أو false.",
