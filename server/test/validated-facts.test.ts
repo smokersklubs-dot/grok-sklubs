@@ -48,6 +48,11 @@ test("setup", async () => {
   userId = users.byEmail("facts@example.com")!.id;
   assert.equal((await call("POST", "/auth/signup", { email: "facts-other@example.com", password: "password-1", locale: "fr" }, other)).status, 200);
   otherId = users.byEmail("facts-other@example.com")!.id;
+  // The claims check is OFF for a new account (owner's decision, 2026-12-21: an internal check must not reach a
+  // customer who did not ask for it). It is turned on here, as an owner would in Réglages → Pages → Faits validés.
+  const first = await call("GET", "/facts");
+  assert.equal(first.json.checkClaims, false);
+  assert.equal((await call("PUT", "/facts-settings", { checkClaims: true })).json.checkClaims, true);
 });
 
 // ── The extractor and the matcher (pure code) ──
@@ -159,8 +164,11 @@ test("the instructions: nothing for an account without facts nor brand kit; the 
   assert.equal(factsBlock(otherId), null);
   saveBrandKit(otherId, { name: "Lumen", colors: { primary: "#1f3a5f", accent: "#0f9d6b", background: "#f7f4f0", text: "#1b1b1b" } });
   assert.match(factsBlock(otherId)!, /no validated facts yet/);
+  // A new account (check never switched): the rule stays in the bots' instructions, invisibly; no card is promised.
+  assert.doesNotMatch(factsBlock(otherId)!, /shown to the owner/);
   const block = factsBlock(userId)!;
   assert.match(block, /## Validated facts/);
+  assert.match(block, /shown to the owner/, "switched on: the bot knows its claims are checked");
   assert.match(block, /- Garantie 2 ans sur les moulins \(source: CGV article 7\)/);
   assert.doesNotMatch(block, /Ecocert/, "a retracted fact is not listed");
   factSettings.setCheckClaims(userId, false);
@@ -204,6 +212,13 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   const off = flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t6", name: "artifact_create", input: { title: "Promo", html: "<p>Découvrez notre offre : la meilleure du marché</p>" } }, { content: "Created" });
   assert.equal(off.content, "Created");
   factSettings.setCheckClaims(userId, true);
+  // A new account that never switched the check on: a real marketing post gets no card and no note (2026-12-21).
+  const fresh = bots.create(otherId, { name: "Pages pub neuf", autonomy: "balanced" });
+  const freshUser = users.byId(otherId)!;
+  const freshTurn: any = { ...turn, bot: fresh, user: freshUser };
+  assert.equal(flagClaimsAfterTool(freshTurn, { type: "tool_use", id: "t7", name: "page_publish", input: { name: "accueil", html } }, { content: "Published" }).content, "Published");
+  flagClaimsInReply({ bot: fresh, user: freshUser, thread: 0, lastText: "Voici ton post :\n\nNotre café est le leader du marché ! Plus de 50 000 clients. #cafe" });
+  assert.equal(rows.all(fresh.id, fresh.generation).filter((r) => r.body.kind === "card").length, 0);
 });
 
 test("fact_propose proposes (with a notice that opens the facts), claims_check lists backed and unbacked claims", async () => {

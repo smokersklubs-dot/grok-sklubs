@@ -133,10 +133,22 @@ function count(userId: string, pending = false) {
     (SELECT COUNT(*) FROM project_facts WHERE user_id = ?${filter}) AS n`, userId, userId)!.n;
 }
 
-/** The claims check: on unless the owner turned it off. */
+/**
+ * The claims check has two parts. The visible one (cards « Allégations à vérifier » under the bots' content) is OFF
+ * until the owner turns it on in Réglages → Pages → Faits validés: on by default, its cards reached customers who never
+ * asked for it, under ordinary answers (owner's capture of 2026-12-21). The invisible one (the rule in the bots'
+ * instructions, factsBlock) stays on unless the owner switched the check off. An account that used the switch keeps its
+ * choice (fact_settings row); the column's DEFAULT 1 only applies to an insert without a value, which never happens.
+ */
+const checkSetting = (userId: string): number | undefined => q.get<{ check_claims: number }>("SELECT check_claims FROM fact_settings WHERE user_id = ?", userId)?.check_claims;
 export const factSettings = {
+  /** The visible check (cards): only when the owner turned it on. */
   checkClaims(userId: string): boolean {
-    return (q.get<{ check_claims: number }>("SELECT check_claims FROM fact_settings WHERE user_id = ?", userId)?.check_claims ?? 1) === 1;
+    return checkSetting(userId) === 1;
+  },
+  /** The rule in the bots' instructions: unless the owner turned the check off. */
+  claimsRule(userId: string): boolean {
+    return checkSetting(userId) !== 0;
   },
   setCheckClaims(userId: string, on: boolean) {
     q.run("INSERT INTO fact_settings (user_id, check_claims) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET check_claims = excluded.check_claims", userId, on ? 1 : 0);
@@ -159,12 +171,12 @@ const PROMPT_FACTS = 40;
  * kit, or at least one fact); null otherwise, so other accounts' instructions do not change.
  */
 export function factsBlock(userId: string, sectionId: BrandSection = null): string | null {
-  if (!factSettings.checkClaims(userId)) return null;
+  if (!factSettings.claimsRule(userId)) return null;
   const list = facts.validated(userId, sectionId);
   if (!list.length && !brandKit(userId, sectionId)) return null;
   const parts = [
     "## Validated facts (claims check)",
-    "In marketing and sales content (brand texts, posts, product pages, ads, emails, video scripts, slogans) state only the commercial claims these facts back: figures, certifications and labels, client names, awards, guarantees, rankings such as « n°1 » or « the best », origin, environmental claims, history. Never invent or round one up. When a claim you would like to make is not here, write without it, or propose it with fact_propose (with where the proof is) and say it waits for the owner's validation; never present a proposed fact as true. Your marketing content is checked against this list and the claims it does not back are shown to the owner.",
+    "In marketing and sales content (brand texts, posts, product pages, ads, emails, video scripts, slogans) state only the commercial claims these facts back: figures, certifications and labels, client names, awards, guarantees, rankings such as « n°1 » or « the best », origin, environmental claims, history. Never invent or round one up. When a claim you would like to make is not here, write without it, or propose it with fact_propose (with where the proof is) and say it waits for the owner's validation; never present a proposed fact as true." + (factSettings.checkClaims(userId) ? " Your marketing content is checked against this list and the claims it does not back are shown to the owner." : ""),
   ];
   if (list.length) parts.push(...list.slice(0, PROMPT_FACTS).map((f) => `- ${f.text}${f.source ? ` (source: ${f.source})` : ""}`));
   else parts.push("There are no validated facts yet: make no such claim.");
