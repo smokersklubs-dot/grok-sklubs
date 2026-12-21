@@ -42,7 +42,7 @@ import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRoom, dispatchToRoom, validMembers } from "./agent/team.js"; import { skillPlus } from "./skillplus.js";
 import { retireBot } from "./agent/tools.js";
-import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
+import { dropSession, hashPasswordAsync, originAllowed, seal, SESSION_COOKIE, setupCodeMatches, setupCodeRequired, signupOpen, streamGuard, userForToken, verifyPasswordAsync } from "./auth.js"; // load fix 5: scrypt off the main thread
 import { emit, getLive, subscribe } from "./bus.js";
 import { attachmentAt, computerKind, computerState, isInlineAudio, isInlineImage, isInlineVideo, listFiles, listTeamFiles, mimeOf, openLibraryFile, openTeamFile, readLibraryFile, resolveInTeam, resolveInWorkspace, screen, storeBytes, teamFolderState } from "./computer.js";
 import { checkDisk, deleteListed } from "./disk.js";
@@ -579,14 +579,15 @@ registerCrmMcpConnect(api);
 
 api.get("/events", (c) =>
   streamSSE(c, async (stream) => {
-    const user = c.get("user");
+    const user = c.get("user"), token = getCookie(c, SESSION_COOKIE);
+    const authorized = streamGuard(() => userForToken(token)?.id === user.id && !emailGateBlocks(user.id)); // a session closed elsewhere closes its stream
     const queue: ServerEvent[] = [{ type: "hello", now: Date.now() }];
     let wake: (() => void) | null = null;
     const off = subscribe(user.id, (e) => { queue.push(e); wake?.(); });
     stream.onAbort(() => { off(); wake?.(); });
     try {
-      while (!stream.aborted) {
-        while (queue.length) await stream.writeSSE({ data: JSON.stringify(queue.shift()) });
+      while (!stream.aborted && authorized()) {
+        if (queue.length) { await stream.writeSSE({ data: JSON.stringify(queue.shift()) }); continue; }
         const timedOut = await new Promise<boolean>((resolve) => {
           const timer = setTimeout(() => resolve(true), 20_000);
           wake = () => { clearTimeout(timer); resolve(false); };
