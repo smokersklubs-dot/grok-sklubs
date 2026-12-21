@@ -46,7 +46,7 @@ function fakeEnv() {
   return { on, target, doc, timers, tick: () => fire?.() };
 }
 
-test("after « Ouvrir l'appli Sklubot »: still focused means nothing opened", () => {
+test("after « Ouvrir l'appli ollobu »: still focused means nothing opened", () => {
   const e = fakeEnv();
   const results = [];
   watchAppOpening(e.target, e.doc, (r) => results.push(r), 2500, e.timers);
@@ -109,7 +109,7 @@ test("each state of « Relier cet ordinateur » shows one obvious action", { ski
     // A browser on Windows: open the app first, download second; nothing opened → the download comes first.
     {
       const { page, box } = await open("os=windows");
-      const openLink = box.getByRole("link", { name: "Ouvrir l’appli Sklubot" });
+      const openLink = box.getByRole("link", { name: "Ouvrir l’appli ollobu" });
       assert.equal(await openLink.getAttribute("href"), "sklubot://relier");
       assert.equal(await box.getByRole("link", { name: "Je ne l’ai pas encore : Télécharger pour Windows" }).count(), 1);
       assert.equal(await primaries(box), 1, "one big button");
