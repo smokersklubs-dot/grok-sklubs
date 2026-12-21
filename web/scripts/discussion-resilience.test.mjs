@@ -163,3 +163,21 @@ test("a request past its deadline ends in a readable error, and the send and the
   assert.match(composer, /"POST", `\/bots\/\$\{bot\.id\}\/messages`[^\n]*AbortSignal\.timeout\(SEND_TIMEOUT_MS\)/);
   assert.match(store, /"GET", `\/bots\/\$\{id\}\/rows`, undefined, AbortSignal\.timeout\(SEND_TIMEOUT_MS\)/);
 });
+
+test("a side chat loads its own thread and reloads it after a reconnection", { skip }, async () => {
+  let loads = 0, bots = null;
+  const { page, context, errors } = await open("?side=room", async (route, path) => {
+    if (path === "/bots/side_bot/rows") { loads++; await reply(route, { generation: 1, rows: [row("side_bot", `Historique à côté ${loads}`)] }); return true; }
+    if (path === "/bots" && bots) { await reply(route, bots); return true; }
+    return false;
+  });
+  try {
+    const side = page.locator(".side-chat");
+    await side.getByText("Historique à côté 1", { exact: true }).waitFor();
+    bots = await botsReply(page);
+    await page.evaluate(() => window.__store.getState().resync());
+    await side.getByText("Historique à côté 2", { exact: true }).waitFor();
+    assert.equal(loads, 2);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
