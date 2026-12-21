@@ -21,7 +21,7 @@ import { dropWakes } from "./waitlater.js";
  * - "Tout arrêter" (typed, or the button above the tasks): every turn of the bot, every helper, task and teammate thread
  *   working for it, AND its queue (messages, follow-ups, notes and routines' items not started yet) are dropped. The notice
  *   gives the count.
- * - Either way (a Stop of the whole bot, not of one conversation) a new try set for one of its routines is dropped too: what
+ * - Either way (a Stop of the whole bot, or one while nothing runs) the new tries planned for its work are dropped too: what
  *   was stopped does not start again on its own.
  * What was already done is never undone or deleted; a stopped task can be resumed from its card.
  */
@@ -71,16 +71,18 @@ function closeRun(trigger: string) {
 /**
  * Stops the bot's work: the turn of `thread` (undefined: every running turn of the bot), the helpers, background tasks and
  * teammates' threads working for it; with `dropQueue` ("Tout arrêter") its queue and notes too.
- * `ctl` is loop.ts's interrupt and running threads (passed in: this module must not import the loop).
+ * `ctl` is loop.ts's interrupt and running threads, and the planned new tries (passed in: this module must not import the loop).
  */
-export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; thread?: number }, ctl: { interrupt: (key: string, reason?: Error) => boolean; runningThreads: (botId: string) => number[] }): Promise<StopReport> {
+export async function stopWork(bot: BotRecord, opts: { dropQueue: boolean; thread?: number }, ctl: { interrupt: (key: string, reason?: Error) => boolean; runningThreads: (botId: string) => number[]; /** failures.ts */ endRetries?: (bot: BotRecord, thread?: number) => number }): Promise<StopReport> {
   // "Tout arrêter" writes the whole report itself; a plain Stop leaves the turn's own « Arrêté. » (or nothing, when the reply
   // was already delivered) and only adds a line when it stopped more, or when work still waits.
   const interrupt = (key: string) => (opts.dropQueue ? ctl.interrupt(key, new ReportedStop()) : ctl.interrupt(key));
   const r: StopReport = { turns: 0, helpers: 0, tasks: 0, teammates: 0, dropped: 0, waiting: 0, tries: 0 };
   // Before anything ends: a routine that ends starts the next item that waits for it (scheduler.ts releaseEvents).
   const items = opts.dropQueue ? hookTrust.dropWaiting(bot.id) : opts.thread === undefined ? hookTrust.waitingOf(bot.id) : 0;
-  if (opts.dropQueue || opts.thread === undefined) r.tries = endTriesOf(bot.id);
+  const planned = opts.dropQueue || opts.thread === undefined || !hasWork(bot); // nothing runs: what is stopped is what was to come
+  if (planned) r.tries = endTriesOf(bot.id);
+  r.tries += ctl.endRetries?.(bot, planned ? undefined : opts.thread) ?? 0;
   // Clear the review lease before awaiting any helper; a late reviewer cannot revive a stopped mission.
   if (hasReviewTable()) {
     if (opts.thread === undefined || opts.dropQueue) q.run("DELETE FROM end_checks WHERE bot_id = ?", bot.id);

@@ -312,6 +312,22 @@ function leaveToOwner(bot: BotRecord, r: FailureRow, recent: boolean) {
   save(next);
 }
 
+/** « Stop »: the new tries planned for a bot's work (one conversation's, or all) will not be made; each incident waits for its owner. Returns how many were a routine's. */
+export function endRetriesOf(bot: BotRecord, thread?: number): number {
+  let n = 0;
+  for (const r of failures.open(bot.id)) {
+    const timer = timers.get(r.id);
+    if (!timer || (thread !== undefined && r.thread !== thread)) continue;
+    clearTimeout(timer);
+    timers.delete(r.id);
+    if (resumes.get(r.id)?.spendScope) n++;
+    leaveToOwner(bot, r, true);
+  }
+  return n;
+}
+/** Whether a new try is planned here for this bot. */
+export const hasRetries = (botId: string): boolean => failures.open(botId).some((r) => timers.has(r.id));
+
 /**
  * The incidents whose new try was the scheduler's (a scheduled routine run), once that try is over or will not come: its
  * run went through (settled), failed again (the newer incident goes on), or was dropped — stopped, paused… (the owner's).

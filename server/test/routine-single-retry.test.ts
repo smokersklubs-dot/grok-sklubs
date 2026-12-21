@@ -28,6 +28,7 @@ const { activeTurns, botQueue, bots } = await import("../src/store.js");
 const { RETRY_DELAYS_MS, pendingTry } = await import("../src/routinepacing.js");
 const { fireRoutine, startScheduler, tickRoutines } = await import("../src/scheduler.js");
 const { setRoutineOptions } = await import("../src/routineoptions.js");
+const { commandAnswer } = await import("../src/telegram.js");
 import type { LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Card, Row } from "../src/shared.js";
 
@@ -263,6 +264,32 @@ for (const announce of ["thread", "chat"] as const) test(`a call that failed is 
   await idle(bot.id);
   await until(() => f.failures.open(bot.id).length === 0, "the incident to be settled by its own try");
   assert.match(orders()[1], /This is a new try/);
+  f.setFailureTiming({ retryBaseMs: RETRY_MS, retryMaxMs: RETRY_MS * 2 });
+});
+
+test("« stop » typed while nothing runs, « Tout arrêter » and a channel's /stop: no planned try is made", async () => {
+  f.resetFailureState();
+  const bot = await newBot("Arret");
+  const r = daily(bot.id, "TRAVAIL-TAPE");
+  const fails = async (id: string, payload?: unknown) => { down = true; fireRoutine(routines.byId(id)!, payload, { outside: payload !== undefined }); await until(() => lastRun(id)?.status === "error", "the failure"); await idle(bot.id); down = false; };
+  await fails(r.id);
+  assert.equal(pendingTry(r.id)?.kind, "retry");
+  const before = done.length;
+  await call("POST", `/bots/${bot.id}/messages`, { text: "stop" });
+  await idle(bot.id);
+  assert.equal(pendingTry(r.id), null);
+  assert.equal(done.length, before, "taken as Stop, not sent to the model");
+  // A call's run: its quick try is the coordinator's.
+  f.setFailureTiming({ retryBaseMs: 700, retryMaxMs: 700 });
+  const hook = routines.create(bot.id, { name: "Appel", prompt: "TRAVAIL-ARRET", trigger: "webhook" });
+  await fails(hook.id, { order: "CMD-1" });
+  assert.equal((await call("POST", `/bots/${bot.id}/stop-all`)).json.report.tries, 1);
+  assert.equal(cardsOf(bot.id).at(-1)?.status, "pending", "its card waits for the owner");
+  await fails(hook.id, { order: "CMD-2" });
+  commandAnswer(bots.byId(bot.id)!, "stop");
+  await sleep(1000);
+  await idle(bot.id);
+  assert.equal(done.length, before, "nothing starts again");
   f.setFailureTiming({ retryBaseMs: RETRY_MS, retryMaxMs: RETRY_MS * 2 });
 });
 

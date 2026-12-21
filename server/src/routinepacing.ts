@@ -81,6 +81,9 @@ export function endTries(routineId: string): void { q.run("UPDATE routine_pacing
 /** « Stop »: the new tries set for a bot's routines are dropped. Returns how many. */
 export const endTriesOf = (botId: string): number => Number(q.run("UPDATE routine_pacing SET attempts = 0, due_at = NULL WHERE kind = 'retry' AND due_at IS NOT NULL AND routine_id IN (SELECT id FROM routines WHERE bot_id = ?)", botId).changes);
 
+/** Whether a new try is set for one of a bot's routines. */
+export const hasTries = (botId: string): boolean => !!q.get("SELECT 1 FROM routine_pacing WHERE kind = 'retry' AND due_at IS NOT NULL AND routine_id IN (SELECT id FROM routines WHERE bot_id = ?)", botId);
+
 /** The same try, a little later (its model is known not to answer yet). */
 export function postponeTry(routineId: string): void { q.run("UPDATE routine_pacing SET due_at = ? WHERE routine_id = ? AND kind = 'retry'", now() + RETRY_DELAYS_MS[0], routineId); }
 

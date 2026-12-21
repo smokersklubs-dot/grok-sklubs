@@ -5,7 +5,7 @@ import { getLive } from "./bus.js";
 import { decideApproval, interrupt, isPaused, onTurnEvent, runningThreads, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { config } from "./config.js";
-import { q } from "./db.js";
+import { q } from "./db.js"; import { endRetriesOf } from "./agent/failures.js"; import { endTriesOf } from "./routinepacing.js";
 import { tr } from "./i18n.js";
 import type { ReactionEmoji, TelegramStatus } from "./shared.js";
 import { REACTIONS } from "./shared.js";
@@ -301,6 +301,7 @@ export function commandAnswer(bot: BotRecord, cmd: "tasks" | "status" | "stop" |
   if (cmd === "help") return tr(loc, "Commands: /taches (tasks under way), /etat (what {bot} is doing), /stop (stop its work), /usage (this month's spend), /memoire (what it remembers). Anything else is a message to {bot}.", { bot: bot.name });
   if (cmd === "stop") {
     interrupt(bot.id);
+    endTriesOf(bot.id); endRetriesOf(bot); // what was to be tried again is stopped too (stopcommand.ts)
     let n = 0;
     for (const t of q.all<{ helper_id: string | null }>("SELECT helper_id FROM bg_tasks WHERE bot_id = ? AND state IN ('running','waiting')", bot.id)) if (t.helper_id) { interrupt(t.helper_id); n++; }
     q.run("UPDATE bg_tasks SET state = 'stopped', updated_at = ? WHERE bot_id = ? AND state IN ('running','waiting')", now(), bot.id);
