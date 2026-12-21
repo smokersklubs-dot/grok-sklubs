@@ -264,7 +264,7 @@ export function SpendSettingsBlock() {
   const [loadError, setLoadError] = useState<string | null>(null); // a failed read is said, not swallowed (the field would just stay empty)
   const { busy, error, run } = useBusy();
   useEffect(() => { api<{ settings: { checkpointUsd: number } }>("GET", "/spend").then((r) => setValue(String(r.settings.checkpointUsd)), (e: unknown) => setLoadError(errText(e))); }, []);
-  const save = (e: FormEvent) => { e.preventDefault(); void run("save", async () => { const r = await api<{ settings: { checkpointUsd: number } }>("PUT", "/spend", { checkpointUsd: Number(value) }); setValue(String(r.settings.checkpointUsd)); setNote(t("common.saved")); window.setTimeout(() => setNote(null), 1800); }); };
+  const save = (e: FormEvent) => { e.preventDefault(); void run("save", async () => { const r = await api<{ settings: { checkpointUsd: number } }>("PUT", "/spend", { checkpointUsd: Number(value) }); setValue(String(r.settings.checkpointUsd)); setLoadError(null); setNote(t("common.saved")); window.setTimeout(() => setNote(null), 1800); }); };
   return (
     <form className="field" onSubmit={save}>
       <label className="field-label" htmlFor={id}>{t("spend.setting")}</label>

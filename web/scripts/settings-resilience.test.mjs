@@ -129,10 +129,14 @@ test("settings and automations survive one failing request or block", {
   });
 
   await context.test("the spend checkpoint says when its value could not be read", async () => {
-    const page = await newPage((path) => path === "/spend" ? { status: 503, json: { error: "Réglage de dépense indisponible." } } : null);
+    const page = await newPage((path, method) => path === "/spend" ? (method === "PUT" ? { json: { settings: { checkpointUsd: 7 } } } : { status: 503, json: { error: "Réglage de dépense indisponible." } }) : null);
     try {
       await page.goto(`${origin}__test_resilience?view=spend`);
       await page.getByRole("alert").filter({ hasText: "Réglage de dépense indisponible." }).waitFor();
+      // A later successful save clears the read's error.
+      await page.getByLabel("Me demander après chaque").fill("7");
+      await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "Réglage de dépense indisponible." }).waitFor({ state: "detached" });
     } finally { await page.close(); }
   });
 
