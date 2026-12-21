@@ -331,6 +331,25 @@ test("an ordinary model's answer that misses the exact list format is shown as w
   assert.equal((await wait(secret, await send(secret, text))).reply, plan, "a cut-off answer is continued, not thrown away");
 });
 
+test("a reply cut off by the length limit is continued from its own last words, the line comes once at the very end", async () => {
+  const { history } = await import("../src/store.js");
+  const parts = ["Note enregistrée. Voici la liste : pommes, poi", "res et prunes."], seen: string[] = [];
+  registerProvider({
+    id: "cutfixture", label: "Local", models: ["local"], available: () => true,
+    async runTurn(req: TurnRequest): Promise<TurnResult> {
+      const text = parts[seen.length];
+      seen.push(req.messages.filter(m => m.role === "assistant").flatMap(m => m.content.flatMap(b => b.type === "text" ? [b.text] : [])).join("|"));
+      req.onText?.(text);
+      return { model: "local", stopReason: seen.length === 1 ? "max_tokens" : "end", usage, content: [{ type: "text", text }] };
+    },
+  });
+  const bot = bots.create(owner.id, { name: "Coupure", model: "cutfixture:local" });
+  const { secret } = apiKeys.create(owner, bot, "Fixture", ["read", "write"]);
+  assert.equal((await wait(secret, await send(secret, "Mémorise ma liste de fruits et redonne-la."))).reply, parts.join("") + "\n\n" + caution);
+  assert.deepEqual(seen, ["", parts[0]]);
+  assert.equal(JSON.stringify(history.load(bot.id, bot.generation, 0)).split(caution).length - 1, 1);
+});
+
 test("the quantity in a proposed note must come from the same document, even across separate model calls", async () => {
   const { recordPeerReview } = await import("../src/agent/reviewproof.js");
   const turn = { signal: new AbortController().signal, builtin: new Map([["docs_search", {}]]) } as unknown as Turn;

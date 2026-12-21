@@ -1095,8 +1095,8 @@ async function modelLoop(turn: Turn) {
     }
     stream.acceptUnstreamedText(result.content);
     if (result.sources?.length) { turn.tainted = true; for (const src of result.sources) { const h = hostOf(src.url); if (h) turn.hosts.add(h); } }
-    const calls = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use");
-    history.append(bot.id, turn.generation, { role: "assistant", content: stream.checkedHistory(result.content) }, turn.thread);
+    const calls = result.content.filter((b): b is ToolUseBlock => b.type === "tool_use"), goesOn = result.stopReason === "max_tokens" && !requestingReport && continuations < rel.maxContinuations; // goesOn: cut off, the next piece follows these exact words
+    history.append(bot.id, turn.generation, { role: "assistant", content: goesOn ? result.content : stream.checkedHistory(result.content) }, turn.thread);
 
     if (requestingReport) {
       const said = stream.finish(result.sources);
@@ -1113,7 +1113,7 @@ async function modelLoop(turn: Turn) {
     // Cut off by the output limit: carry on automatically (up to the account's limit) and stitch the pieces together.
     if (result.stopReason === "max_tokens") {
       closeCalls(turn, calls, "The reply was cut off before this call was complete, so it did not run.");
-      if (continuations < rel.maxContinuations) {
+      if (goesOn) {
         continuations++;
         carry = stream.hold();
         history.append(bot.id, turn.generation, { role: "user", content: [text("[System: your reply was cut off by the output length limit. Continue exactly where it stopped — mid-sentence if need be — without repeating anything or starting over. If you were about to call a tool, call it now.]")] }, turn.thread);
