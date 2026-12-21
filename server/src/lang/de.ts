@@ -3138,7 +3138,7 @@ export const de: Record<string, string> = {
   "Switched off on this server (QWEN_GATEWAY_HOST=off).": "Auf diesem Server ausgeschaltet (QWEN_GATEWAY_HOST=off).",
   "The private Qwen server does not answer right now.": "Der private Qwen-Server antwortet gerade nicht.",
   "The private Qwen server is busy with another answer.": "Der private Qwen-Server ist mit einer anderen Antwort beschäftigt.",
-  "The private Qwen server refused Ollobu's key (QWEN_GATEWAY_TOKEN).": "Der private Qwen-Server hat Sklubots Schlüssel abgelehnt (QWEN_GATEWAY_TOKEN).",
+  "The private Qwen server refused Ollobu's key (QWEN_GATEWAY_TOKEN).": "Der private Qwen-Server hat Ollobus Schlüssel abgelehnt (QWEN_GATEWAY_TOKEN).",
   "The private Qwen server sent an answer Ollobu could not read.": "Der private Qwen-Server hat eine Antwort gesendet, die Ollobu nicht lesen konnte.",
   "Proposing a fact to validate": "Schlägt einen Fakt zur Bestätigung vor",
   "Checking claims": "Prüft Aussagen",
