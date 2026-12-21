@@ -30,23 +30,26 @@ const saved = page => page.evaluate(() => new Promise(res => {
   r.onsuccess = () => { const g = r.result.transaction("custom").objectStore("custom").getAll(); g.onsuccess = () => res(g.result.map(x => ({ kind: x.kind, bytes: x.media.size, w: x.width, h: x.height, duration: x.duration }))); };
   r.onerror = () => res([]);
 }));
-// A 14-second 1920×1080 noisy clip (heavy on purpose), recorded in the page itself so the test needs no fixture.
+// A 14-second 1920×1080 noisy clip (long and heavy on purpose), recorded in the page itself so the test needs no fixture.
 const makeVideo = page => page.evaluate(async () => {
   const c = Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 }); const x = c.getContext("2d");
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm;codecs=vp8", videoBitsPerSecond: 8_000_000 });
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: "video/webm;codecs=vp8", videoBitsPerSecond: 4_000_000 });
   const parts = []; rec.ondataavailable = e => parts.push(e.data); const done = new Promise(r => rec.onstop = r);
   rec.start(); const t0 = performance.now();
   await new Promise(r => { const f = () => { const t = performance.now() - t0; for (let i = 0; i < 60; i++) { x.fillStyle = `hsl(${(i * 37 + t / 10) % 360} 80% 50%)`; x.fillRect(Math.random() * 1920, Math.random() * 1080, 160, 160); } if (t < 14_000) requestAnimationFrame(f); else r(); }; f(); });
   rec.stop(); await done; const b = new Blob(parts, { type: "video/webm" });
-  return Array.from(new Uint8Array(await b.arrayBuffer()));
+  // Returned as base64 text: a list of millions of numbers can overwhelm the browser connection.
+  return await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(b); });
 });
 
 test("desktop: a long video is cut to 10 s, made lighter, loops, pauses and survives a reload", { skip, timeout: 180_000 }, async t => {
   const { page, errors } = await open(t);
-  const bytes = await makeVideo(page);
+  // Recorded on a blank page of its own: a dev-server reload of the app cannot interrupt it.
+  const blank = await page.context().newPage(); await blank.setContent("<!doctype html><title>clip</title>");
+  const bytes = Buffer.from(await makeVideo(blank), "base64"); await blank.close();
   await page.locator(".main.chat .chat-wallpaper-btn").click();
   await page.locator(".wallpaper-tile.is-add").click(); // opens the file picker
-  await page.locator(".wallpaper-settings input[type=file]").setInputFiles({ name: "clip.webm", mimeType: "video/webm", buffer: Buffer.from(bytes) });
+  await page.locator(".wallpaper-settings input[type=file]").setInputFiles({ name: "clip.webm", mimeType: "video/webm", buffer: bytes });
   await page.locator(".wallpaper-tile.is-custom").waitFor({ timeout: 60_000 });
   const [v] = await saved(page);
   assert.equal(v.kind, "video");
