@@ -1,6 +1,9 @@
 /** हिन्दी टेक्स्ट (आसान रोज़मर्रा की हिन्दी, देवनागरी में)। Keyed by the English text (server/src/lang/index.ts). Written by scripts/i18n/chunks.mjs (docs/LANGUES.md). */
 export const hi: Record<string, string> = {
   "Too many attempts. Wait a few minutes and try again.": "बहुत ज़्यादा कोशिशें। कुछ मिनट रुकें और फिर से कोशिश करें।",
+  "This account has no payment request waiting for a check.": "इस अकाउंट में जाँच के लिए कोई भुगतान अनुरोध नहीं है।",
+  "This payment request is too recent to conclude. Check again in ten minutes.": "यह भुगतान अनुरोध नतीजे के लिए बहुत नया है। दस मिनट बाद फिर से जाँचें।",
+  "The payment service did not confirm this request: nothing is closed. Check again later.": "भुगतान सेवा ने इस अनुरोध की पुष्टि नहीं की: कुछ भी बंद नहीं हुआ। बाद में फिर से जाँचें।",
   "Cross-site request refused.": "दूसरी साइट से आई रिक्वेस्ट रोक दी गई।",
   "Enter a valid email address.": "सही ईमेल पता डालें।",
   "Choose a password of at least 8 characters.": "कम से कम 8 अक्षरों का पासवर्ड चुनें।",

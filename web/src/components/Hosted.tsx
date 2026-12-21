@@ -56,6 +56,7 @@ const TEXT = {
     payments: "Paiement en ligne des crédits", payProvider: "Fournisseur : Paddle (revendeur officiel, il gère la TVA)", payEnv: "Mode : {env}", envSandbox: "test (sandbox, aucun vrai paiement)", envProduction: "réel (production)",
     paymentsOn: "Branché : les boutons « Acheter » ouvrent le paiement Paddle.", paymentsOff: "Paiement indisponible. Les clients voient ton contact. Tu peux ajouter les crédits manuellement.", payMissing: "Configuration manquante · {vars}", amount: "Montant (€)", note: "Note (facultatif)", addCredit: "Ajouter",
     aTrial: "Prolonger l'essai", days: "Jours", extend: "Prolonger",
+    aCheckout: "Paiement d'abonnement à vérifier", checkoutHint: "La réponse de Paddle à une demande de paiement de ce client n'est pas connue. La vérification cherche cette demande chez Paddle : elle la ferme si rien n'existe ou si rien n'a été payé, sinon elle la garde. Le client peut ensuite recommencer.", checkoutCheck: "Vérifier avec Paddle", checkoutClosed: "Demande fermée : rien n'a été payé. Le client peut recommencer.", checkoutKept: "Paddle a une transaction en cours ou payée pour cette demande : elle reste rattachée au compte. Dans Paddle, renvoie les notifications de cette transaction pour ouvrir l'offre.",
     aOperator: "Opérateur du serveur", operatorHint: "Un opérateur voit cette page et gère les clients. Seule la personne propriétaire peut nommer des opérateurs.",
     done: "C'est fait.",
     newPlan: "Nouvelle offre", planId: "Identifiant", kind: "Type", kFree: "Gratuit · clés du service", kIncluded: "Payant · clés du service", kByok: "Payant · clés du client",
@@ -122,6 +123,7 @@ const TEXT = {
     payments: "Online payment for credits", payProvider: "Provider: Paddle (merchant of record, handles VAT)", payEnv: "Mode: {env}", envSandbox: "test (sandbox, no real payment)", envProduction: "live (production)",
     paymentsOn: "Connected: the “Buy” buttons open the Paddle checkout.", paymentsOff: "Payments unavailable. Customers see your contact link. You can still add credits manually.", payMissing: "Missing configuration · {vars}", amount: "Amount (€)", note: "Note (optional)", addCredit: "Add",
     aTrial: "Extend the trial", days: "Days", extend: "Extend",
+    aCheckout: "Subscription payment to check", checkoutHint: "Paddle's answer to a payment request from this customer is not known. The check looks for this request at Paddle: it closes it if nothing exists or nothing was paid, otherwise it keeps it. The customer can then try again.", checkoutCheck: "Check with Paddle", checkoutClosed: "Request closed: nothing was paid. The customer can try again.", checkoutKept: "Paddle has a transaction in progress or paid for this request: it stays attached to the account. In Paddle, send this transaction's notifications again to open the plan.",
     aOperator: "Server operator", operatorHint: "An operator sees this page and manages customers. Only the owner can make operators.",
     done: "Done.",
     newPlan: "New plan", planId: "ID", kind: "Kind", kFree: "Free · the service's keys", kIncluded: "Paid · the service's keys", kByok: "Paid · the customer's keys",
@@ -524,6 +526,12 @@ function CustomerActions({ c, data, onChange, onError }: { c: AdminCustomer; dat
   const [days, setDays] = useState("7");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [checked, setChecked] = useState<"closed" | "kept" | null>(null);
+  const checkPayment = async () => {
+    setBusy(true); onError(null); setDone(false);
+    try { const r = await api<{ checkout: "closed" | "kept"; customers: AdminCustomer[]; audit: AdminAuditEntry[] }>("POST", `/admin/customers/${enc(c.id)}/reconcile-checkout`, {}); setChecked(r.checkout); onChange({ customers: r.customers, audit: r.audit }); }
+    catch (e) { onError(errText(e)); } finally { setBusy(false); }
+  };
   const run = async (method: string, path: string, body: unknown) => {
     setBusy(true); onError(null); setDone(false);
     try { const r = await api<{ customers: AdminCustomer[]; audit: AdminAuditEntry[] }>(method, `/admin/customers/${enc(c.id)}${path}`, body); onChange({ customers: r.customers, audit: r.audit }); setDone(true); }
@@ -542,6 +550,13 @@ function CustomerActions({ c, data, onChange, onError }: { c: AdminCustomer; dat
   return (
     <div className="hosted-manage">
       <div className="hosted-manage-grid">
+        {(c.checkoutToCheck || checked) && (
+          <div className="hosted-box">
+            <p className="field-label">{h("aCheckout")}</p>
+            <p className="muted small" role="status">{h(checked === "closed" ? "checkoutClosed" : checked === "kept" ? "checkoutKept" : "checkoutHint")}</p>
+            {c.checkoutToCheck && <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void checkPayment()}>{h("checkoutCheck")}</button>}
+          </div>
+        )}
         <div className="hosted-box">
           <label className="field-label" htmlFor={ids.plan}>{h("aPlan")}</label>
           <div className="row-gap">

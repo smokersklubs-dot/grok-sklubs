@@ -1212,6 +1212,8 @@ export interface AdminCustomer {
   id: string; name: string; email: string; createdAt: number; operator: boolean; owner: boolean;
   planId: string | null; status: SubscriptionStatus | null; trialEndsAt: number | null; periodEnd: number | null; graceEndsAt: number | null;
   spentEur: number; budgetEur: number; creditEur: number; prepaidEur?: number; lastActivity: number | null; bots: number; computers: number; awake: number;
+  /** An online payment request waits for a check with the payment service (billing/subscriptions.ts). */
+  checkoutToCheck?: boolean;
 }
 export interface AdminAuditEntry { id: number; at: number; actorLabel: string; targetId: string | null; targetEmail: string | null; action: string; detail: string }
 export type * from "./credittypes.js";

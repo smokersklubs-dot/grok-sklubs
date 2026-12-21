@@ -5,7 +5,7 @@ import { apiProviders } from "./apimodels.js";
 import { PLANNED_PROVIDERS, PROVIDERS } from "./billing/provider.js";
 import { config } from "./config.js";
 import { paddleKeys } from "./billing/paddle.js";
-import { isSubscriptionCheckout, registerSubscriptionPrivate } from "./billing/subscriptions.js";
+import { checkoutsToCheck, checkSubscriptionCheckout, isSubscriptionCheckout, registerSubscriptionPrivate } from "./billing/subscriptions.js";
 import { creditPacks, paddleLegacyWebhook, PAY_PATH, paymentsInfo, paymentsOn, registerCreditsPrivate, registerCreditsPublic } from "./credits.js";
 import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
@@ -108,8 +108,9 @@ export function registerHostedPrivate(api: Hono<any>) {
 
   // ── Administration (operators only) ──
   const admin = (fn: (c: Context) => Promise<Response> | Response) => handle(fn, { admin: true });
+  const customerList = () => { const check = checkoutsToCheck(); return customers().map((c) => (check.has(c.id) ? { ...c, checkoutToCheck: true } : c)); };
   const overview = (u: UserRecord) => ({
-    customers: customers(), plans: plans.list(), settings: hostedSettings.get(), invites: planInvites.list(), audit: adminLogList(100),
+    customers: customerList(), plans: plans.list(), settings: hostedSettings.get(), invites: planInvites.list(), audit: adminLogList(100),
     providers: apiProviders.list(u.id).map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => m.id), hasKey: p.hasKey, lent: !!apiProviders.lentFlags(u.id)[p.id] })),
     owner: ownerAccountId() === u.id, me: u.id, payments: paymentsOn(), paymentsInfo: paymentsInfo(),
   });
@@ -120,13 +121,18 @@ export function registerHostedPrivate(api: Hono<any>) {
     try { return c.json(commercialPricePreview(await c.req.json()), 200, { "cache-control": "no-store" }); }
     catch { return c.json({ error: "Invalid price preview." }, 400); }
   }));
-  api.get("/admin/customers", admin((c) => c.json({ customers: customers() })));
+  api.get("/admin/customers", admin((c) => c.json({ customers: customerList() })));
   api.get("/admin/customers/:uid/audit", admin((c) => c.json({ audit: adminLogList(200, c.req.param("uid")) })));
   const onCustomer = (fn: (actor: { id: string; label: string }, uid: string, b: Record<string, any>) => void) => admin(async (c) => {
     const b = await json(c);
     fn(actorOf(userOf(c)), c.req.param("uid") ?? "", b);
-    return c.json({ customers: customers(), audit: adminLogList(100) });
+    return c.json({ customers: customerList(), audit: adminLogList(100) });
   });
+  // An online payment request whose outcome is unknown: checked with Paddle, then closed or kept (billing/subscriptions.ts).
+  api.post("/admin/customers/:uid/reconcile-checkout", admin(async (c) => {
+    const checkout = await checkSubscriptionCheckout(actorOf(userOf(c)), c.req.param("uid") ?? "");
+    return c.json({ checkout, customers: customerList(), audit: adminLogList(100) }, 200, { "cache-control": "no-store" });
+  }));
   api.put("/admin/customers/:uid/plan", onCustomer((a, uid, b) => adminActions.setPlan(a, uid, String(b.planId ?? ""))));
   api.put("/admin/customers/:uid/status", onCustomer((a, uid, b) => adminActions.setStatus(a, uid, b.status, b.periodEnd)));
   api.post("/admin/customers/:uid/paid", onCustomer((a, uid, b) => adminActions.markPaid(a, uid, b.until, b.reference)));
