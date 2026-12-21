@@ -30,8 +30,9 @@ export const NOTICE_EVERY_MS = 6 * 3600_000;
 const SICK = new Set(["reconnect", "no_credit", "down"]);
 const lastNotice = new Map<string, number>();
 const lastDemoLog = new Map<string, number>();
-/** The scheduler's re-schedule callback, set once at start (breaks the import cycle scheduler → guard → scheduler). */
+/** The scheduler's re-schedule callback (set by schedule() itself; breaks scheduler → guard → scheduler). */
 export const rescheduleRef = { current: null as ((routineId: string) => void) | null };
+void rescheduleRef;
 
 /** True when the bot's turns would be answered by the demo model: chosen, or the fallback when its own model is gone. */
 export function onDemoModel(bot: BotRecord): boolean {
@@ -91,17 +92,12 @@ export function skipForFailingModel(r: RoutineRecord, bot: BotRecord, byHand: bo
   if (byHand || r.trigger !== "cron" || automationOf(r.id).mode !== "ai") return false;
   const ref = botModelRef(bot);
   const user = users.byId(bot.userId);
-  // A tooled routine never runs on a model without a fresh tool-calling verdict: the first due run waits for the
-  // background check (next due time knows), so a local 9B without reliable tools cannot run tools silently even once.
-  if (user && !backupVerdict(user.id, ref)) {
-    // No fresh tool-calling verdict: skip this due slot, check in the background and let the next slot decide.
-    void ensureToolVerdict(user, ref).then(() => { try { rescheduleRef.current?.(r.id); } catch { /* routine gone meanwhile */ } }).catch(() => undefined);
-    runs.skipped(r.id, "The model's tool-calling is being checked: skipped this slot; the next scheduled run decides.");
-    return true;
-  }
   const sick = failingModel(bot) ?? toolCallingBad(bot, ref);
   if (!sick) {
     if (r.failures > 0 && user && !cachedHealth(bot.userId, ref)) void checkModel(user, ref).catch(() => undefined);
+    // No verdict yet: this run goes ahead (unknown ≠ bad — a first run is how the verdict is learned), warm-check
+    // in the background so the NEXT due slot knows. A known-bad verdict above already skipped this one.
+    if (user && !backupVerdict(user.id, ref)) void ensureToolVerdict(user, ref).catch(() => undefined);
     return false;
   }
   runs.skipped(r.id, `The model ${sick.label} cannot run this tooled routine: skipped. ${sick.reason}`);

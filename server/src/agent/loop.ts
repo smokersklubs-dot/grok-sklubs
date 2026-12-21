@@ -1032,7 +1032,7 @@ async function modelLoop(turn: Turn) {
         }
         const quotaDelay = freeRelay ? freeQuotaDelay(err) : null;
         const outage = freeRelay && quotaDelay === null ? freeUnavailableDelay(err) : null;
-        if (freeRelay && !requestingReport && turn.tools.length) rememberToolMismatch(turn.user.id, chain[at], err);
+        if (!requestingReport && turn.tools.length) rememberToolMismatch(turn.user.id, chain[at], err);
         if (quotaDelay !== null) pauseFreeRoute(chain[at], turn.user.id, quotaDelay);
         if (outage !== null) pauseFreeRoute(chain[at], turn.user.id, outage, Date.now(), "unavailable");
         const freeIndex = freeRelay ? nextFree() : -1;
