@@ -55,3 +55,46 @@ test("call problems reach the screen as translated notices, never as raw English
     }
   }
 });
+
+test("classic owner: a slow overlap deadline drops only the unchecked group, without a barge-in or cutting the sentence in progress", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const x = call();
+  try {
+    x.speak(); x.speak(); x.talk(); // two segments wait for STT, a third sentence is being spoken
+    t.mock.timers.tick(12_001);
+    assert.ok(!x.types().includes("barge_in"), "the user did not talk over the bot");
+    assert.deepEqual(x.sent.filter(m => m.type === "notice").map(m => m.key), ["call.sttOverlap"]);
+    assert.equal(x.session.vad.isSpeaking, true, "the microphone keeps the sentence in progress");
+    x.finish[0]("Stop"); x.finish[1]("Ouvre le premier"); await settle();
+    assert.deepEqual(x.stops, []);
+    assert.deepEqual(x.calls, []);
+    x.pause(); x.finish[2]("Ouvre le dossier"); await settle();
+    assert.deepEqual(x.calls, ["Ouvre le dossier"]);
+  } finally { x.session.close(); }
+});
+
+test("classic owner: the overlap deadline covers one decode at a time, not the sum of whisper's queue", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const x = call();
+  try {
+    x.speak(); x.speak();
+    t.mock.timers.tick(10_000); x.finish[0]("Cherche le devis"); await settle();
+    t.mock.timers.tick(10_000); x.finish[1]("de Martin"); await settle();
+    assert.equal(x.calls.length, 1);
+    assert.ok(x.calls[0].endsWith("de Martin"), x.calls[0]);
+    assert.ok(!x.types().includes("notice"));
+  } finally { x.session.close(); }
+});
+
+test("classic owner: a cough before the request neither cuts it off nor shows a barge-in", async () => {
+  const x = call();
+  try {
+    x.speak(); x.talk(); // a cough, then the request starts before Whisper answers
+    x.finish[0](""); await settle();
+    assert.equal(x.session.vad.isSpeaking, true);
+    assert.ok(!x.types().includes("barge_in"));
+    assert.ok(!x.types().includes("notice"), "nothing was lost");
+    x.pause(); x.finish[1]("Ouvre le projet Martin"); await settle();
+    assert.deepEqual(x.calls, ["Ouvre le projet Martin"]);
+  } finally { x.session.close(); }
+});
