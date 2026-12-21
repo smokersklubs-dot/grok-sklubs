@@ -173,6 +173,9 @@ test("the bundled pack loads each skill with its licence and notice and marks ad
   const m = entries.find((e) => e.id === "methode-de-travail")!;
   assert.match(m.text.fr!.body, /Vérifier avant de dire « c'est fait »/);
   assert.match(m.text.en!.body, /Check before saying "done"/);
+  // Lessons of 21/12/2026 (owner's request: the swarm and the whole way of working go into the method).
+  for (const t of [/Corriger un problème signalé/, /un seul changement par mise en ligne/i, /la nuée/, /revérifié par un second agent/, /Dire la vérité sur l'état du travail/]) assert.match(m.text.fr!.body, t);
+  for (const t of [/Fixing a reported problem/, /One change per release/, /the swarm/, /checked again by a second agent/, /Telling the truth about the state of the work/]) assert.match(m.text.en!.body, t);
 });
 
 test("community skills: licence check refuses other licences, unpinned sources and missing changes; every skill has a theme and passes the safety check", async () => {

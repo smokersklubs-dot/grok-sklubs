@@ -129,9 +129,9 @@ export const briefs: Record<string, { keywords: string; fr: string; en: string }
     en: "Identify the blocking decision, offer two choices and their consequences. Check that independent work proceeds without waiting.",
   },
   "methode-de-travail": {
-    keywords: "méthodologie checklist",
-    fr: "Définis le livrable et son test de réception. Exécute par étapes réversibles, vérifie chaque résultat et conclus par la preuve ou le blocage précis.",
-    en: "Define the deliverable and its acceptance test. Work in reversible steps, check each result and close with evidence or the precise blocker.",
+    keywords: "méthodologie checklist nuée swarm audit agents plusieurs-agents cause-racine root-cause mise-en-ligne release",
+    fr: "Définis le livrable et son test de réception. Pars de la preuve de la personne et cherche la cause avant de corriger. Exécute par étapes réversibles, une mise en ligne à la fois, vérifie ce qui tourne vraiment. Pour un grand chantier, découpe en zones, fais revérifier chaque constat par un second agent. Conclus par la preuve ou le blocage précis.",
+    en: "Define the deliverable and its acceptance test. Start from the person's evidence and find the cause before fixing. Work in reversible steps, one release at a time, and check what is really running. For a large job, split into areas and have a second agent recheck each finding. Close with evidence or the precise blocker.",
   },
   "pages-soignees": {
     keywords: "brochure dépliant leaflet",
