@@ -392,7 +392,8 @@ export const restartSettled = (botId: string) => restarting.get(botId) ?? Promis
  */
 const leftovers = new Map<string, Promise<void>>();
 export function stopLeftoverEngine(bot: BotRecord | null | undefined) {
-  if (!bot || !isEngineRef(bot.model)) return;
+  // A bot moved to an API model since then still has the session of the tool it had started.
+  if (!bot || !(isEngineRef(bot.model) || q.get("SELECT 1 FROM engine_sessions WHERE bot_id = ?", bot.id))) return;
   const job = Promise.all([leftovers.get(bot.userId), (host.killLeftover ? host.killLeftover(bot) : host.kill(bot.id)).catch((err) => console.error(`[engine leftover ${bot.id}]`, err))]).then(() => {});
   leftovers.set(bot.userId, job);
   void job.then(() => { if (leftovers.get(bot.userId) === job) leftovers.delete(bot.userId); });

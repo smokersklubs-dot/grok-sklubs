@@ -217,6 +217,26 @@ test("a bot on an API model has no tool to stop after a restart", async () => {
   assert.equal(kills, 0);
 });
 
+test("the bot was moved to an API model during that turn: the tool it had started is stopped all the same", async () => {
+  let kills = 0;
+  setEngineHost({
+    ensure: async () => {}, ready: async () => {}, awake: () => true, writeFile: async () => {}, kill: async () => { kills++; },
+    async exec(_b, _args, _env, _cwd, _input, _signal, onLine) {
+      onLine(JSON.stringify({ type: "system", subtype: "init", session_id: "s-1" }));
+      onLine(JSON.stringify({ type: "result", result: "fait", session_id: "s-1", usage: {} }));
+      return { code: 0, stderr: "" };
+    },
+  });
+  const b = await engineBot("Changeant");
+  await call("POST", `/bots/${b.id}/messages`, { text: "commence" });
+  await until(() => !loop.isBusy(b.id), "a first turn");
+  const job = cutOff(b.id, "range mes fichiers");
+  assert.equal((await call("PATCH", `/bots/${b.id}`, { model: "script:script-1" })).status, 200);
+  loop.recoverInterruptedTurns();
+  await until(() => botQueue.status(job) === "done", "picked back up");
+  assert.equal(kills, 1);
+});
+
 test("a clean stop of the server stops the tool too, and leaves its turn for the restart to pick up", async () => {
   let ended: () => void = () => {}, running = false;
   setEngineHost({
