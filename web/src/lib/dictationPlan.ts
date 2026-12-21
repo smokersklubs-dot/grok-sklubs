@@ -25,8 +25,10 @@ export interface DictationAbilities {
 }
 
 export function dictationRoute(a: DictationAbilities): DictationRoute {
+  // The server's speech-to-text (Whisper) writes with punctuation and capitals; the browser's own (Safari's above all)
+  // gives a run of words without any. Whenever the server can transcribe, it writes the dictation.
   const server = a.serverDictation && a.recorder;
-  if (server && (a.serverMode || !a.browser || a.browserFailed)) return "server";
+  if (server) return "server";
   if (a.browser && !a.browserFailed) return "browser";
   return "unavailable";
 }
@@ -103,7 +105,7 @@ export function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array
  *  - nothing before the user has said anything, so a slow start is never cut off.
  */
 export const DICTATION_PAUSE_MS = 700;
-export const DICTATION_MIN_SEGMENT_MS = 2500;
+export const DICTATION_MIN_SEGMENT_MS = 1800;
 export const DICTATION_SPEECH_LEVEL = 0.02;
 export type SilenceStep = "none" | "cut" | "stop";
 export class DictationSilence {
