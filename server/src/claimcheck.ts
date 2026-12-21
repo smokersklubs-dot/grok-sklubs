@@ -270,18 +270,25 @@ export function checkClaims(text: string, facts: FactLike[], brand = ""): Claim[
 }
 
 // ── 3. Is it marketing? ──────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Everyday sales words: an assistant says them in ordinary answers too (« les meilleures offres avec 1 escale », « je
+ * peux réserver le vol », « il y a une promo »). One alone does not make a text marketing; two different ones do.
+ */
+const SALES_WORDS = new RegExp(rx("\\b(decouvre[zr]?|commande[zr]?|achete[zr]?|profite[zr]?|essaye[zr]?|testez|reserve[zr]?|try it|learn more|en savoir plus|promo|promotion|soldes|offre|offres|offer|offers|reduction|discount|nouveaute|lancement|launch|descubre|compra|entdecke|scopri|acquista|descubra|compre)\\b").source, "giu");
+/** Cues that each make a text marketing on their own. */
 const MARKETING: RegExp[] = [
-  rx("\\b(decouvre[zr]?|commande[zr]?|achete[zr]?|profite[zr]?|essaye[zr]?|testez|reserve[zr]?|abonnez-vous|inscrivez-vous|rejoignez|shop now|buy now|order now|get yours|try it|sign up|learn more|en savoir plus|ajouter au panier|add to cart|livraison (offerte|gratuite)|free shipping|code promo|promo|promotion|soldes|offre|offres|offer|reduction|discount|black friday|edition limitee|limited edition|nouveaute|nouveau produit|lancement|launch|descubre|compra|entdecke|jetzt kaufen|scopri|acquista|descubra|compre)\\b"),
+  rx("\\b(abonnez-vous|inscrivez-vous|rejoignez|shop now|buy now|order now|get yours|sign up|ajouter au panier|add to cart|livraison (offerte|gratuite)|free shipping|code promo|black friday|edition limitee|limited edition|nouveau produit|jetzt kaufen)\\b"),
   rx("\\b(notre|nos|our|unser|unsere|nuestro|nuestra|nuestros|il nostro|la nostra|nosso|nossa)\\s+(marque|produit|produits|gamme|collection|equipe|savoir-faire|service|services|solution|solutions|offre|boutique|atelier|cafe|the|brand|product|products|range|team|store|shop|marke|produkt|marca|producto|prodotto|produto)\\b"),
   rx("\\b(fiche produit|page produit|description produit|product (page|description)|landing page|page d'accueil|slogan|accroche|tagline|baseline|post (linkedin|instagram|facebook)|publication|caption|legende|newsletter|e-?mailing|publicite|annonce|pitch|plaquette|brochure|communique de presse|press release|script (video|de la video)|storyboard|ad copy|banniere)\\b"),
   /(^|\s)#[\p{L}][\p{L}\p{N}_]{2,}/u,
   /[✨🔥🚀💥🎉⭐️🌟💯✅👉🛒]/u,
 ];
 
-/** Whether a text reads as marketing or sales content (at least one cue), or names the brand. */
+/** Whether a text reads as marketing or sales content (one strong cue or two different sales words), or names the brand. */
 export function looksMarketing(text: string, brand = ""): boolean {
   const n = norm(plainText(text));
   if (MARKETING.some((re) => re.test(n))) return true;
+  if (new Set([...n.matchAll(SALES_WORDS)].map((m) => m[0].trim())).size >= 2) return true;
   const b = norm(brand).trim();
   return b.length >= 3 && new RegExp(`(?<![\\p{L}\\p{N}])${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(n);
 }

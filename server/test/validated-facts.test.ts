@@ -103,6 +103,14 @@ test("marketing or not: cues, hashtags, product-page words, the brand's name; HT
   assert.equal(looksMarketing("Le fichier fait 98 % de la taille d'origine."), false);
   assert.equal(looksMarketing("Voici la fiche produit du moulin."), true);
   assert.equal(looksMarketing("Lumen torréfie chaque semaine.", "Lumen"), true);
+  // An ordinary answer that happens to say « offres » or « réserver » (a flight search, owner's capture of 2026-12-21)
+  // is not marketing: one everyday sales word is not enough. Two different ones, or one strong cue, still are.
+  const flights = `Je peux rechercher les meilleures offres avec 1 escale. Pour te donner les meilleures options exactes, dis-moi les 3 points ci-dessus (ou confirme que tu veux les résultats "avec escale"), et j'attaque la recherche détaillée.`;
+  assert.equal(looksMarketing(flights), false);
+  assert.equal(looksMarketing("Je peux réserver le vol de 8 h si tu veux."), false);
+  assert.equal(looksMarketing("Le magasin a une promo sur les pneus, je te mets le lien."), false);
+  assert.equal(looksMarketing("Offre de lancement : commandez avant dimanche."), true);
+  assert.equal(looksMarketing("Profitez de -20 % avec le code promo HIVER."), true);
   const html = `<html><head><style>.n1{color:red}</style><script>var best = "n°1";</script></head><body><h1>Café&nbsp;Lumen</h1><p>N&deg;1 en <b>France</b></p></body></html>`;
   const text = htmlText(html);
   assert.ok(!text.includes("color") && !text.includes("var best"));
