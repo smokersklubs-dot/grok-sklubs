@@ -263,11 +263,35 @@ test("an invalid list is withheld, corrected once by a private text-only model, 
   assert.equal(calls[1].tools.length, 0);
   assert.equal(calls[1].webSearch, false);
   assert.doesNotMatch(JSON.stringify(calls[1].messages), /périmé/);
-  const retry = await wait(secret, await send(secret, text));
-  assert.equal(calls.length, 4, "a second incorrect draft is terminal");
-  assert.match(retry.reply, /format/i);
   assert.doesNotMatch(JSON.stringify(rows.recentMessages(bot.id, bot.generation, 12, 0)), /périmé/);
   assert.doesNotMatch(JSON.stringify(history.load(bot.id, bot.generation, 0)), /périmé/);
+  const retry = await wait(secret, await send(secret, text));
+  assert.equal(calls.length, 4, "a second incorrect draft is terminal");
+  assert.equal(retry.reply, first, "with no try left, the last answer is shown as the model wrote it");
+});
+
+test("an ordinary model's answer that misses the exact list format is shown as written, cut off or not", async () => {
+  const { history } = await import("../src/store.js");
+  const plan = "Voici un plan simple :\n\n1. Trier les cartons\n2. Réserver le camion\n3. Charger\n\nBon déménagement !";
+  let cut = false, calls = 0;
+  registerProvider({
+    id: "planfixture", label: "Local", models: ["local"], available: () => true,
+    async runTurn(req: TurnRequest): Promise<TurnResult> {
+      calls++;
+      const half = plan.indexOf("3.");
+      const text = !cut ? plan : calls % 2 ? plan.slice(0, half) : plan.slice(half);
+      req.onText?.(text);
+      return { model: "local", stopReason: cut && calls % 2 ? "max_tokens" : "end", usage, content: [{ type: "text", text }] };
+    },
+  });
+  const bot = bots.create(owner.id, { name: "Plan", model: "planfixture:local" });
+  const { secret } = apiKeys.create(owner, bot, "Fixture", ["read", "write"]);
+  const text = "Fais-moi un plan numéroté en 3 étapes pour déménager.";
+  assert.equal((await wait(secret, await send(secret, text))).reply, plan);
+  assert.equal(calls, 1, "one paid answer, no second try");
+  assert.match(JSON.stringify(history.load(bot.id, bot.generation, 0)), /Réserver le camion/);
+  cut = true; calls = 0;
+  assert.equal((await wait(secret, await send(secret, text))).reply, plan, "a cut-off answer is continued, not thrown away");
 });
 
 test("the quantity in a proposed note must come from the same document, even across separate model calls", async () => {
