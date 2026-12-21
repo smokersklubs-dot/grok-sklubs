@@ -322,7 +322,11 @@ async function switchMic(c: Conn, id: string, lost = false): Promise<boolean> {
   let next: MediaStream;
   try { next = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(MIC_BASE, id) }); } catch {
     if (c.closed || conn !== c) return false;
-    patch({ status: "error", error: t("call.micLost") });
+    // No microphone any more: end the call for real (socket, audio, playback), not just its screen.
+    teardown(c);
+    if (c.ws.readyState === WebSocket.OPEN) { c.ws.send(JSON.stringify({ type: "bye" })); c.ws.close(1000, "mic-lost"); }
+    else if (c.ws.readyState === WebSocket.CONNECTING) c.ws.close();
+    patch({ status: "error", error: t("call.micLost"), listening: false, speaking: false });
     return false;
   }
   if (c.closed) { next.getTracks().forEach((tr) => tr.stop()); return false; }

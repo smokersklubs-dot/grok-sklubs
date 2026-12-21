@@ -301,3 +301,25 @@ test("muting while the bot is ducked under the user's voice brings its volume ba
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
+
+test("a lost microphone with no other one ends the call for real (socket, audio), not just its screen", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "lost");
+    const r = await page.evaluate(async (s) => {
+      const t = window.__t;
+      t.mic.fail = true;
+      await t.voice.changeCallMic("gone");
+      const c = t.useStore.getState().call;
+      return { bye: t.sockets[s].sent.some((m) => m.type === "bye"), code: t.sockets[s].closedWith, active: t.voice.serverCallActive(),
+        ctx: t.contexts.at(-1).state, status: c.status, error: c.error, micLost: t.i18n.t("call.micLost") };
+    }, ws);
+    assert.equal(r.bye, true);
+    assert.equal(r.code, 1000);
+    assert.equal(r.active, false);
+    assert.equal(r.ctx, "closed");
+    assert.equal(r.status, "error");
+    assert.equal(r.error, r.micLost);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
