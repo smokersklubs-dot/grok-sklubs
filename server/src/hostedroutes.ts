@@ -207,5 +207,5 @@ export function registerHostedPrivate(api: Hono<any>) {
   }));
 }
 
-/** The text of a 403 for a suspended (read-only) account, in its language. */
-export const suspendedText = (loc: Locale) => hm(loc, "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → My subscription).");
+/** The text of a 403 for a suspended (read-only) account, in its language: word for word the key of hosted.ts (checked by languages.test.ts). */
+export const suspendedText = (loc: Locale) => hm(loc, "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).");
