@@ -52,7 +52,7 @@ test("the image makes the browser user, labels itself, and keeps the profile pat
 test("the seccomp profile is Docker's default plus three narrow rules (user, PID and network namespaces; chroot)", () => {
   const prof = JSON.parse(read("docker/desktop/seccomp-chromium.json"));
   assert.equal(prof.defaultAction, "SCMP_ACT_ERRNO");
-  const ours = prof.syscalls.filter((s: { comment?: string }) => s.comment?.startsWith("Ollobu (L48)"));
+  const ours = prof.syscalls.filter((s: { comment?: string }) => s.comment?.startsWith("Sklubot (L48)"));
   assert.deepEqual(ours.map((s: { names: string[] }) => s.names.join()), ["clone", "unshare", "chroot"]);
   for (const s of ours) assert.equal(s.action, "SCMP_ACT_ALLOW");
   const [clone, unshare] = ours;
