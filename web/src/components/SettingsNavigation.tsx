@@ -3,7 +3,7 @@ import { useStore, type AppSection } from "../store";
 import { Icon, type IconName } from "./Icon";
 import { listedInSimple, useSimpleMode } from "../lib/simplemode";
 import "./SimpleMode.css";
-import { EnterKeySetting } from "./ChatInputPrefs";
+import { DictationSetting, EnterKeySetting } from "./ChatInputPrefs";
 
 type Entry = [AppSection, IconName, string?];
 const groups: { title: Key; entries: Entry[] }[] = [
@@ -65,5 +65,5 @@ export function KeyboardShortcuts() {
   const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
   return <><h2>{t("settings.section.shortcuts")}</h2><dl className="settings-shortcuts">
     {shortcuts.map(([key, combo]) => <div key={key}><dt>{t(key)}</dt><dd><kbd>{modifier} + {combo}</kbd></dd></div>)}
-  </dl><EnterKeySetting /></>;
+  </dl><EnterKeySetting /><DictationSetting /></>;
 }

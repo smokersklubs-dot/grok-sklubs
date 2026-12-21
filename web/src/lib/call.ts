@@ -8,7 +8,8 @@ import { t } from "../i18n";
 import { useStore, type CallLine, type CallState, type Thread } from "../store";
 import type { Row } from "../types";
 import { voiceStarted, voiceStopped, voiceWord } from "./voiceLevel";
-import { canCall, createRecognition, makeUtterance, micErrorText, recognitionLang, speakable, type Recognition } from "./speech";
+import { PartialSettle, readResults } from "./callSettle";
+import { canCall, canSpeak, createRecognition, makeUtterance, micErrorText, recognitionLang, speakable, type Recognition } from "./speech";
 import { fallbackError } from "./dictationPlan";
 import { dropPrimedAudio, endServerCall, primeCallAudio, serverBargeIn, serverCallActive, serverMute, startServerCall } from "./voice";
 import type { RelayDevice, VoiceStatus } from "../types";
@@ -144,6 +145,9 @@ function shouldListen(): boolean {
   return !!c && c.status !== "error" && !c.muted && !speakingNow;
 }
 
+/** iOS Safari's words that stay « partial »: said after a silence (lib/callSettle.ts). */
+let settle: PartialSettle | null = null;
+
 function startListening(): void {
   window.clearTimeout(restartTimer);
   if (!rec || recRunning || !shouldListen()) return;
@@ -156,6 +160,7 @@ function startListening(): void {
 }
 
 function stopListening(): void {
+  settle?.stop();
   window.clearTimeout(restartTimer);
   if (rec && recRunning) {
     try {
@@ -296,6 +301,9 @@ export function startCall(botId: string): void {
   if (!current()) return;
   // Still inside the click: unlock audio now (phones refuse to start it after the network round-trips below).
   if (typeof AudioWorkletNode !== "undefined") primeCallAudio();
+  // Phones (iOS Safari) only let speech synthesis talk after it was started once inside a tap: a silent utterance now
+  // lets the bot's replies be heard later in a browser call.
+  primeSpeech();
   // The server's voice stopped answering between the check and the call: the browser's own speech, when it has one.
   const fallBack = () => {
     if (!current() || !canCall()) return false;
@@ -315,6 +323,15 @@ export function startCall(botId: string): void {
     },
     () => { if (current()) { dropPrimedAudio(); startBrowserCall(botId); } },
   );
+}
+
+function primeSpeech(): void {
+  if (!canSpeak()) return;
+  try {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+  } catch { /* no synthesis here */ }
 }
 
 /** Whether a call is possible at all: the browser's speech, or a server pipeline (checked when the call starts). */
@@ -345,16 +362,20 @@ function startBrowserCall(botId: string): void {
     const c = getCall();
     patch({ status: "live", listening: true, startedAt: c?.startedAt ?? Date.now() });
   };
+  const settler = new PartialSettle((said) => {
+    if (rec !== r || speakingNow || getCall()?.muted) return;
+    onPartial("");
+    onFinal(said);
+    // Restart the recognition: Safari would otherwise send the same words again as « final » later.
+    try { r.abort(); } catch { /* already stopped */ }
+  });
+  settle = settler;
   r.onresult = (e) => {
     if (rec !== r || speakingNow || getCall()?.muted) return;
-    let partial = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i];
-      const text = (res[0]?.transcript ?? "").trim();
-      if (res.isFinal) onFinal(text);
-      else partial = (partial + " " + text).trim();
-    }
+    const { finals, partial } = readResults(e);
+    for (const text of finals) onFinal(text);
     onPartial(partial);
+    settler.settle(partial);
   };
   r.onerror = (e) => {
     if (rec !== r) return;
@@ -419,6 +440,7 @@ export function endCall(): void {
   dropPrimedAudio();
   endTrace();
   window.clearTimeout(restartTimer);
+  settle?.stop();
   queue = [];
   speakingNow = false;
   currentUtterance = null;

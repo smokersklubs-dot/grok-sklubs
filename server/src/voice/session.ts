@@ -17,6 +17,8 @@ import { realtimeStatus } from "./realtime.js"; import { startRealtimeCall, type
 import { ACK_AFTER_MS, callPhrases, amendedAnswer, clearYesNo, voiceApprovable, shortUtterance, SPOKEN_CHARS, SPOKEN_SENTENCES, STILL_WORKING_MS, type CallPhrases } from "./callflow.js";
 import { CallWatch, CLOSE_NO_AUDIO, CLOSE_SILENCE } from "./callwatch.js";
 import { SpeechQueue } from "./speechqueue.js";
+import { CLOSE_TOO_MANY_CALLS, takeCallSlot } from "./callslots.js";
+import { latencyLine, TurnTimer, type TurnLatency } from "./latency.js";
 import { voiceBudgetBlock } from "./budget.js";
 import { cancelPendingStarts, listDevices, stopSession } from "../relay.js";
 import { stopCommand } from "../agent/stopcommand.js";
@@ -88,6 +90,8 @@ export function takeSentences(buf: string, final: boolean): { sentences: string[
 
 export interface SessionDeps {
   send(data: string | Buffer): void;
+  /** A measured turn (voice/latency.ts): logged by the transport. */
+  latency?(t: TurnLatency): void;
   stt: Stt;
   tts: Tts;
   /** Posts what the user said to the bot. */
@@ -155,8 +159,11 @@ export class VoiceSession {
   private spoken = new Map<number, { n: number; chars: number }>();
   approval: PendingApproval | null = null;
   private approvalAtStart: PendingApproval | null = null;
+  /** Latency of each turn, step by step (voice/latency.ts). */
+  readonly timer: TurnTimer;
 
   constructor(private d: SessionDeps) {
+    this.timer = new TurnTimer((t) => { this.json({ type: "latency", ...t }); d.latency?.(t); });
     this.speech = new SpeechQueue(d.tts, {
       audio: (id, wav, text) => {
         const epoch = this.epoch;
@@ -166,6 +173,7 @@ export class VoiceSession {
           if (last?.role === "assistant") last.text = `${last.text} ${text}`; else this.transcript.push({ role: "assistant", text });
         }
         this.json({ type: "audio", id, text, mime: "audio/wav", ms: wavDurationMs(wav) });
+        if (this.awaitingReply && epoch === this.epoch) this.timer.mark("firstAudio");
         if (!this.closed && epoch === this.epoch) this.d.send(wav);
       },
       error: (err) => this.json({ type: "error", message: `text-to-speech: ${(err as Error).message}` }),
@@ -208,7 +216,7 @@ export class VoiceSession {
       } else {
         this.stopPartials();
         this.json({ type: "vad", speaking: false });
-        if (e.ms >= MIN_UTTERANCE_MS) void this.transcribe(e.audio, this.approvalAtStart);
+        if (e.ms >= MIN_UTTERANCE_MS) { this.timer.speechEnded(); void this.transcribe(e.audio, this.approvalAtStart); }
         this.approvalAtStart = null;
       }
     }
@@ -223,6 +231,7 @@ export class VoiceSession {
     for (const seq of this.cursor.keys()) this.silenced.add(seq);
     this.cursor.clear(); this.buffers.clear(); this.spoken.clear();
     this.json({ type: "barge_in" });
+    this.timer.abandon();
     if (interrupt && this.d.botBusy()) this.d.interrupt();
     this.awaitingReply = false;
   }
@@ -297,7 +306,7 @@ export class VoiceSession {
       this.pendingFinals.add(utterance);
     }
     let text = "";
-    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); }
+    try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); this.timer.mark("stt"); }
     catch (err) {
       if (owner && this.pendingFinals.has(utterance)) this.failedFinal = true;
       else if (!current()) return;
@@ -423,6 +432,7 @@ export class VoiceSession {
     for (const s of sentences) {
       const say = speakableText(s);
       if (!say) continue;
+      this.timer.mark("firstText");
       this.answered = true;
       this.lastSpokeAt = Date.now();
       // L154: a long answer is read in short; the whole of it is in the chat already.
@@ -449,6 +459,7 @@ export class VoiceSession {
   idle() { return this.speech.idle(); }
 
   close() {
+    this.timer.abandon();
     this.closed = true;
     this.approvalAtStart = this.approval = null;
     this.discardFinals();
@@ -476,7 +487,10 @@ export function voiceUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer)
   if (privateViewOf(access.bot, user.id, access.owner) !== null) { refuse(socket, 403, "Forbidden"); return true; }
   if (voiceBudgetBlock(access.bot.userId, access.bot.id)) { refuse(socket, 429, "Voice Budget Reached"); return true; }
   if (voiceStatus(access.bot.userId, access.bot.id).mode !== "server") { refuse(socket, 409, "Conflict"); return true; }
-  wss.handleUpgrade(req, socket, head, (ws) => runCall(ws, access.bot, user, () => userForToken(token)?.id === user.id, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }));
+  const release = takeCallSlot(user.id);
+  socket.once("close", () => release?.()); // an upgrade that fails never opens the call: its place is freed too
+  if (!release) { wss.handleUpgrade(req, socket, head, (ws) => ws.close(CLOSE_TOO_MANY_CALLS, "too many calls")); return true; }
+  wss.handleUpgrade(req, socket, head, (ws) => { ws.once("close", release); runCall(ws, access.bot, user, () => userForToken(token)?.id === user.id, access.owner ? null : { role: access.role!, workspace: access.share!.workspaceName }); });
   return true;
 }
 
@@ -637,6 +651,7 @@ function runCall(ws: WebSocket, bot: BotRecord, user: UserRecord, authenticated:
       const current = bots.byId(bot.id)!;
       session = new VoiceSession({
         send, stt, tts, partials: settings.stt.provider === "whisper-cpp", bargeIn: settings.bargeIn,
+        latency: (t) => console.info(latencyLine(callId || "call", t)),
         submit: (said) => { post(said); }, onUserTranscript: spokenStop, onPartial: preview, steerOnSpeech: !member,
         canInterruptReply: () => !member && !!currentAccess()?.owner && plainVoiceReply(getLive(bot.id), bot.id, listDevices(user.id)),
         interrupt: () => { if (!member && currentAccess()?.owner) interrupt(laneKey(bot.id, 0)); }, // a voice call is the main chat: only its turn stops (lanes.ts)

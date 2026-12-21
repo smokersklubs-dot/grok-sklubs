@@ -41,3 +41,15 @@ export function getVoiceLevel(): number {
   const envelope = sinceWord < 900 ? 1 - sinceWord / 1400 : 0.55;
   return Math.max(0, Math.min(1, 0.15 + 0.85 * wobble * envelope));
 }
+
+/** The user's microphone level (0–1), smoothed, for the listening aura of the full-screen call. Never stored. */
+let mic = 0;
+let micAt = 0;
+export function micLevel(level: number): void {
+  const v = Number.isFinite(level) ? Math.max(0, Math.min(1, level * 6)) : 0;
+  mic = v > mic ? v : mic * 0.82 + v * 0.18;
+  micAt = performance.now();
+}
+export function getMicLevel(): number {
+  return performance.now() - micAt > 400 ? 0 : mic;
+}
