@@ -312,6 +312,7 @@ manque de mémoire. Il peut être relancé sans risque : il ne refait que ce qui
 - Le fichier `/opt/sklubot/.env` contient tes clés : il n'est lisible que par l'administrateur. Ne le partage pas.
 - Pare-feu des ordinateurs des bots : l'installation propose de couper leur accès à l'hôte, au service de métadonnées
   du fournisseur et aux réseaux privés (`deploy/bots-firewall.sh`, réversible avec `sudo bash deploy/bots-firewall.sh off`).
+  Accepte : il est obligatoire si tu ouvres les inscriptions. Réglages → Docteur dit s'il est en place.
 - `ALLOWED_EMAILS` n'est **pas** une authentification : l'adresse n'est pas vérifiée. Garde les inscriptions fermées
   et invite les gens.
 

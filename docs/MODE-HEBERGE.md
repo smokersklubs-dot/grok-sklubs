@@ -30,7 +30,10 @@ publiques), `server/src/billing/provider.ts` (paiement), `server/src/migrations/
      abonnements Claude Code / Codex des clients, estimations des services sans prix, **informations légales**.
    - **Clés prêtées** : prête un de tes fournisseurs d'API (par exemple DeepSeek, ajouté dans Réglages → Modèles) aux
      comptes « Gratuit » / « Tout inclus ».
-5. Ouvre `/tarifs`, `/cgu` et `/mentions-legales` pour relire. **Les pages légales sont des modèles** marqués
+5. Sur le serveur, pose le **pare-feu des ordinateurs des bots** (obligatoire en mode hébergé, à faire en SSH : Coolify ne
+   le pose pas) : [DEPLOIEMENT.md](DEPLOIEMENT.md), « Isoler les ordinateurs des bots du serveur ». Réglages → Docteur le
+   vérifie.
+6. Ouvre `/tarifs`, `/cgu` et `/mentions-legales` pour relire. **Les pages légales sont des modèles** marqués
    « Brouillon — à faire valider par un professionnel » : remplis les champs [À COMPLÉTER] et fais-les relire avant
    d'encaisser quoi que ce soit.
 

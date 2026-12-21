@@ -310,19 +310,34 @@ sans bac à sable (hôte qui interdit les espaces de noms utilisateur : sur Ubun
 sans bac à sable mais pas en root). Pour vérifier un ordinateur : `docker exec sklubot-<bot> cat /tmp/sklubot-browser-sandbox`
 doit répondre `on`.
 
-### Isoler encore plus les ordinateurs des bots (facultatif, sur l'hôte)
+### Isoler les ordinateurs des bots du serveur (pare-feu de l'hôte)
 
-Coolify ne laisse pas une application toucher au pare-feu de la machine. Sans règle de pare-feu, un ordinateur de
-bot peut encore joindre l'hôte (SSH, le tableau de bord de Coolify, une base qui écoute sur toutes les adresses), le
-service de métadonnées du fournisseur cloud (`169.254.169.254`) et les réseaux privés. Pour couper cela (Internet et
-le DNS restent ouverts), en SSH sur la machine, une fois :
+**Obligatoire dès que des inconnus peuvent avoir un compte** (inscriptions ouvertes ou mode hébergé), recommandé
+partout ailleurs. Les ordinateurs des bots sont séparés entre eux par Sklubot, mais leur accès au serveur lui-même et à
+son réseau privé se ferme sur la machine : ni Coolify ni Sklubot ne peuvent toucher à son pare-feu, et **un déploiement
+Coolify ne le pose donc jamais**. `deploy/install.sh` (VPS sans Coolify) le propose pendant l'installation.
+
+Les règles coupent l'hôte, les adresses internes du fournisseur (`169.254.0.0/16`) et les réseaux privés ; Internet et le
+DNS restent ouverts. En SSH sur la machine, une fois :
 
 ```bash
-cd /chemin/vers/une/copie/du/dépôt      # ou copie seulement deploy/bots-firewall.sh
-sudo bash deploy/bots-firewall.sh on       # règles iptables (chaîne DOCKER-USER et INPUT, interface sklubot-bots)
-sudo bash deploy/bots-firewall.sh persist  # les remet à chaque démarrage (service systemd)
-sudo bash deploy/bots-firewall.sh status   # vérifier ;  … off  pour les retirer
+# Un dossier qui reste : le service posé par « persist » relit le script à cet endroit à chaque démarrage.
+sudo mkdir -p /opt/sklubot-firewall/deploy      # puis copies-y deploy/bots-firewall.sh de ce dépôt
+cd /opt/sklubot-firewall
+ip link show sklubot-bots                       # l'interface visée par les règles doit exister (réseau sklubot_bots)
+sudo bash deploy/bots-firewall.sh persist       # pose les règles et les remet à chaque démarrage (service systemd)
+sudo bash deploy/bots-firewall.sh status        # les affiche ;  … off  pour les retirer
 ```
+
+**Vérifier.** Réglages → **Docteur** (propriétaire du serveur) regarde l'effet depuis un ordinateur de bot allumé :
+« Les ordinateurs des bots n'atteignent pas le serveur » si rien ne répond, « Le pare-feu des ordinateurs des bots n'est
+pas en place » sinon (critique quand les inscriptions sont ouvertes ou en mode hébergé), « pas vérifié » quand aucun
+ordinateur n'est allumé. Ce contrôle ne bloque rien. Il reste un indice : un autre pare-feu de la machine peut donner le
+même silence ; la preuve est `status`, sur le serveur.
+
+**Effet de bord** : un programme de l'ordinateur d'un bot qui joignait une machine de ton réseau privé ou de Tailscale
+(`100.64.0.0/10`) n'y arrive plus. **En attendant de pouvoir le poser** sur un serveur ouvert :
+`SKLUBOT_FREE_COMPUTERS_MAX=0` (pas d'ordinateur pour l'offre Gratuite) ou `SKLUBOT_OPEN_SIGNUP=0`, puis redéploie.
 
 ### Taille maximale des envois au niveau du proxy (tâche 13)
 
