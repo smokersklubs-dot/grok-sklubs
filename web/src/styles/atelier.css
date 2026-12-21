@@ -134,14 +134,18 @@
 :root .xf-tile { box-shadow: none; }
 :root .xf-3d { filter: none; }
 
-/* ---------- Kit: buttons, fields, pills, tabs ---------- */
+/* ---------- Kit: buttons, fields, pills, tabs ----------
+   The screens that are dark in both themes (the bot's screen, the picture viewer, the video studio) keep their own
+   colours: their rules start with « :root » too, so they stay stronger than these. */
 :root .btn { border-radius: 12px; border-color: var(--at-line); background: var(--surface); font-weight: 550; }
 :root .btn:hover:not(:disabled) { background: var(--surface-2); border-color: color-mix(in srgb, var(--text) 14%, transparent); }
 :root .btn-primary, :root .btn-accent { background: var(--ink); color: var(--ink-fg); border-color: transparent; }
 :root .btn-primary:hover:not(:disabled), :root .btn-accent:hover:not(:disabled), :root .btn-accent:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 88%, var(--surface)); border-color: transparent; box-shadow: none; }
 :root .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
 :root .btn-ghost:hover:not(:disabled) { background: var(--hover); border-color: transparent; }
-:root .btn-danger, :root .btn.is-armed { border-color: transparent; }
+/* A red button, and one that asks to be pressed a second time, stay red with light text, whatever they are made of. */
+:root .btn-danger, :root .btn.is-armed { background: var(--danger); color: var(--on-strong); border-color: transparent; }
+:root .btn-danger:is(:hover, :active):not(:disabled), :root .btn.is-armed:is(:hover, :active):not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, var(--text)); color: var(--on-strong); border-color: transparent; }
 :root .btn-ghost-danger { border-color: transparent; background: transparent; }
 :root .btn-small { border-radius: 9px; }
 @media (min-width: 721px) and (pointer: fine) {
