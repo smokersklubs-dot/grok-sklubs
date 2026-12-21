@@ -80,8 +80,7 @@ test("classic owner: the overlap deadline covers one decode at a time, not the s
     x.speak(); x.speak();
     t.mock.timers.tick(10_000); x.finish[0]("Cherche le devis"); await settle();
     t.mock.timers.tick(10_000); x.finish[1]("de Martin"); await settle();
-    assert.equal(x.calls.length, 1);
-    assert.ok(x.calls[0].endsWith("de Martin"), x.calls[0]);
+    assert.deepEqual(x.calls, ["Cherche le devis de Martin"]);
     assert.ok(!x.types().includes("notice"));
   } finally { x.session.close(); }
 });
@@ -98,3 +97,22 @@ test("classic owner: a cough before the request neither cuts it off nor shows a 
     assert.deepEqual(x.calls, ["Ouvre le projet Martin"]);
   } finally { x.session.close(); }
 });
+
+for (const owner of [true, false]) {
+  test(`classic ${owner ? "owner" : "member"}: a pause mid-sentence keeps its first half, even while the second is still being said`, async () => {
+    const x = call({ owner });
+    try {
+      x.speak(); x.talk(); // « Trouve-moi le devis… » (pause) « …de Martin pour mardi » still being spoken
+      x.finish[0]("Trouve-moi le devis"); await settle();
+      assert.deepEqual(x.calls, [], "the sentence is not finished");
+      x.pause(); x.finish[1]("de Martin pour mardi"); await settle();
+      assert.deepEqual(x.calls, ["Trouve-moi le devis de Martin pour mardi"]);
+      assert.deepEqual(x.sent.filter(m => m.type === "final").map(m => m.text), ["Trouve-moi le devis de Martin pour mardi"]);
+      // A second part that holds no words (a breath) releases the first one alone.
+      x.speak(); x.talk(); x.finish[2]("Et le suivant"); await settle();
+      assert.equal(x.calls.length, 1);
+      x.pause(); x.finish[3]("[silence]"); await settle();
+      assert.deepEqual(x.calls.at(-1), "Et le suivant");
+    } finally { x.session.close(); }
+  });
+}

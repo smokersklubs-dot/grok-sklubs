@@ -143,9 +143,10 @@ export class VoiceSession {
   private partialTimer: ReturnType<typeof setInterval> | null = null;
   private previewRequest?: AbortController;
   private utterance = 0;
-  // Owner STT can complete out of order. An earlier final may still be a Stop.
+  // STT can complete out of order. On the owner's call an earlier final may still be a Stop.
   private readonly pendingFinals = new Set<number>();
-  private heldFinal?: { text: string; approval: PendingApproval | null };
+  /** The words of each segment of the sentence being said (a pause cuts it), joined once every segment is transcribed. */
+  private readonly heldFinals = new Map<number, { text: string; approval: PendingApproval | null }>();
   private failedFinal = false;
   private finalDeadline?: ReturnType<typeof setTimeout>;
   closed = false;
@@ -208,7 +209,6 @@ export class VoiceSession {
         this.utterance++;
         // A spoken answer must refer to the same question from speech onset through final STT.
         this.approvalAtStart = this.approval?.announcement ? null : this.approval;
-        this.heldFinal = undefined;
         this.json({ type: "vad", speaking: true });
         if (this.d.bargeIn.enabled && (this.speaking || (this.awaitingReply && this.d.botBusy()))) {
           // Don't cancel work on a syllable or discard an unresolved Stop. Only a streamed answer
@@ -222,6 +222,7 @@ export class VoiceSession {
         this.stopPartials();
         this.json({ type: "vad", speaking: false });
         if (e.ms >= MIN_UTTERANCE_MS) { this.timer.speechEnded(); void this.transcribe(e.audio, this.approvalAtStart); }
+        else this.releaseFinals();
         this.approvalAtStart = null;
       }
     }
@@ -289,7 +290,7 @@ export class VoiceSession {
 
   private discardFinals() {
     this.pendingFinals.clear();
-    this.heldFinal = undefined;
+    this.heldFinals.clear();
     this.failedFinal = false;
     clearTimeout(this.finalDeadline);
     this.finalDeadline = undefined;
@@ -301,7 +302,7 @@ export class VoiceSession {
    * cut) and nothing is sent as a barge-in: the user did not talk over the bot.
    */
   private invalidOverlap() {
-    const lost = this.pendingFinals.size > 0 || !!this.heldFinal;
+    const lost = this.pendingFinals.size > 0 || this.heldFinals.size > 0;
     this.discardFinals();
     this.stopPartials();
     if (lost) this.notice("call.sttOverlap", "speech-to-text: overlapping speech could not be verified");
@@ -315,8 +316,8 @@ export class VoiceSession {
       // Match the realtime call's bound on unresolved earlier utterances.
       if (this.pendingFinals.size > 8) { this.invalidOverlap(); return; }
       if (this.pendingFinals.size) this.finalDeadline ??= setTimeout(() => this.invalidOverlap(), 12_000);
-      this.pendingFinals.add(utterance);
     }
+    this.pendingFinals.add(utterance);
     let text = "";
     try { text = (await this.d.stt(wavOf(audio, SAMPLE_RATE))).trim(); this.timer.mark("stt"); }
     catch (err) {
@@ -325,7 +326,7 @@ export class VoiceSession {
       this.notice("call.sttFailed", `speech-to-text: ${(err as Error).message}`);
     }
     // Mute, close and explicit Stop retire the whole group, even after unmute.
-    if (owner && !this.pendingFinals.delete(utterance)) return;
+    if (!this.pendingFinals.delete(utterance)) return;
     // whisper.cpp decodes one segment at a time: the deadline covers the next decode, not the whole queue.
     if (owner) {
       clearTimeout(this.finalDeadline);
@@ -334,23 +335,32 @@ export class VoiceSession {
     // Whisper's usual hallucinations on silence or noise are not words.
     if (/^\[?(blank_audio|silence|music|musique|inaudible)\]?$/i.test(text) || /^[\s.…,!?-]*$/.test(text)) text = "";
     if (!owner) {
-      if (text && current()) this.acceptFinal(text, approval);
+      if (text) this.heldFinals.set(utterance, { text, approval });
+      this.releaseFinals();
       return;
     }
     // A confirmed Stop alone may preempt newer speech. Check access again via
     // the same owner callback, without publishing any superseded transcript.
     if (stopCommand(text)) {
-      if (current()) this.acceptFinal(text, approval);
+      if (current()) { this.discardFinals(); this.acceptFinal(text, approval); }
       else if (this.d.onUserTranscript?.(text)) this.stopTurn();
       else this.discardFinals();
       return;
     }
     if (!text && !current() && !this.failedFinal) { this.invalidOverlap(); return; }
-    if (text && current()) this.heldFinal = { text, approval };
-    if (this.pendingFinals.size) return;
-    const latest = !this.failedFinal && this.heldFinal;
+    if (text) this.heldFinals.set(utterance, { text, approval });
+    this.releaseFinals();
+  }
+
+  /**
+   * A pause in the middle of a sentence cuts it into segments: once none is still being said or transcribed, their words
+   * go to the bot together, in the order spoken (the card of the latest one decides a yes / no). A failed STT drops them.
+   */
+  private releaseFinals() {
+    if (this.pendingFinals.size || this.vad.isSpeaking) return;
+    const held = this.failedFinal ? [] : [...this.heldFinals].sort((a, b) => a[0] - b[0]).map(([, h]) => h);
     this.discardFinals();
-    if (latest) this.acceptFinal(latest.text, latest.approval);
+    if (held.length) this.acceptFinal(held.map((h) => h.text).join(" "), held[held.length - 1].approval);
   }
 
   private acceptFinal(text: string, approval: PendingApproval | null) {
