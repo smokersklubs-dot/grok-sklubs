@@ -214,7 +214,9 @@ test("with SMTP: a held account — link valid until its deadline (hashed, singl
   const token2 = /\?verify_email=([A-Za-z0-9_-]+)/.exec(mail2.text)![1];
   assert.equal(q.get<{ expires_at: number }>("SELECT expires_at FROM email_verifications WHERE user_id = ?", id)!.expires_at, created + 5 * 3_600_000, "a resend does not extend the deadline");
   assert.equal((await call("POST", "/auth/verify-email", { body: { token } })).status, 400, "the replaced link");
-  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 }, cookie: "" })).status, 200);
+  // On another device the account's password goes with the link (address-proof.test.ts).
+  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 }, cookie: "" })).status, 403);
+  assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2, password: "password-123" }, cookie: "" })).status, 200);
   assert.equal((await call("POST", "/auth/verify-email", { body: { token: token2 } })).status, 400, "single use");
   assert.equal(ps.emailGateBlocks(id), false);
   const me = await call("GET", "/me", { cookie: dana.cookie });

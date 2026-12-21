@@ -30,7 +30,7 @@ import { q } from "./db.js";
 import { NO_PASSWORD_PREFIX, type GoogleDeps } from "./googlelogin.js";
 import { accountCreated, HostedError, hostedMode, planInviteOpens, signupChoice } from "./hosted.js";
 import { pickLocale, tr } from "./i18n.js";
-import { accountOpened, checkTurnstile, disposableEmail, markVerified, PublicSignupError } from "./publicsignup.js";
+import { accountOpened, checkTurnstile, claimAddress, disposableEmail, PublicSignupError } from "./publicsignup.js";
 import type { Locale } from "./shared.js";
 import { audit, bots, now, randomToken, sha256, users } from "./store.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
@@ -153,8 +153,8 @@ export function registerEmailLinkPublic(api: Hono<any>, deps: GoogleDeps) {
 }
 
 function signIn(c: Context, deps: GoogleDeps, userId: string, line: string | null): Response {
-  // The address answered: an account still waiting for its confirmation is let in.
-  markVerified(userId);
+  // The address answered: an account still waiting for its confirmation starts from that proof (publicsignup.ts).
+  claimAddress(userId, "sign-in link");
   const second = deps.startSession(c, userId, "e-mail link");
   if (second) return c.json(second);
   if (line) audit(userId, "account", line);

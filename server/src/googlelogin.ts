@@ -40,8 +40,9 @@ import type { Locale } from "./shared.js";
 import { audit, bots, now, sha256, users, type UserRecord } from "./store.js";
 import { NEW_BOT_AUTONOMY } from "./botdefaults.js";
 import { invites } from "./workspaces.js";
-import type { SecondStep } from "./twofactor.js";
-import { accountOpened, markVerified, publicSignupChecks } from "./publicsignup.js";
+import { dropAllSessions, type SecondStep } from "./twofactor.js";
+import { sendNoticeMail } from "./accountmail.js";
+import { accountOpened, claimAddress, publicSignupChecks } from "./publicsignup.js";
 import { accountCreated, HostedError, hm, hostedMode, planInviteOpens, signupChoice, type SignupChoice } from "./hosted.js";
 import { textDir } from "./clientshared/locales.js";
 
@@ -291,11 +292,18 @@ function resolveAccount(c: Context, deps: GoogleDeps, flow: Flow, claims: Google
   if (bySub) { const u = users.byId(bySub); if (u) return { user: u, created: false }; }
   const existing = users.byEmail(claims.email);
   if (existing) {
+    // Google says the address is verified (checked above): an account still waiting for its link starts from that proof.
+    const claimed = claimAddress(existing.id, "Google");
     const linked = identityOf(existing.id);
     if (linked && linked.sub !== claims.sub) throw new GoogleError(409, "Your Sklubot account with this address is linked to another Google account.");
     linkIdentity(existing.id, claims);
-    // Google says the address is verified (checked above): an account still waiting for its link is verified now.
-    markVerified(existing.id);
+    // The first link of a confirmed account, made by its address alone: other devices sign in again, and it is said by e-mail.
+    if (!linked && !claimed) {
+      dropAllSessions(existing.id);
+      q.run("DELETE FROM email_changes WHERE user_id = ?", existing.id);
+      audit(existing.id, "account", `Google account linked by its address (${claims.email}); the other devices are signed out`);
+      sendNoticeMail("googleLinked", existing);
+    }
     return { user: existing, created: false };
   }
   // A new account: the same rules as POST /auth/signup.

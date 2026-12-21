@@ -186,7 +186,7 @@ Un client qui passe d'une offre Gratuite à une offre payante retrouve son ordin
 | Route | Qui | Rôle |
 |---|---|---|
 | `GET /api/public/landing` | public, seulement avec `OPEN_SIGNUP=1` (sinon 404) | modèles (titres, descriptions, apparences), offres, présence de Turnstile et de la vérification |
-| `POST /api/auth/verify-email` | public (le jeton est le secret ; même origine exigée) | confirme l'adresse (et crée le premier bot) ; ne connecte personne |
+| `POST /api/auth/verify-email` | public (le jeton est le secret ; même origine exigée) | confirme l'adresse (et crée le premier bot) ; ne connecte personne ; hors du navigateur connecté au compte, demande son mot de passe (`code: "confirm_password"`) |
 | `POST /api/account/verify-email/resend` | compte connecté | renvoie le lien (3 par quart d'heure) |
 | `POST /api/onboarding/commit`, `POST /api/onboarding/skip` | compte connecté, une seule fois | première prise en main (`commit` accepte `label`, le rôle du premier bot) |
 | `POST /api/auth/email-link`, `POST /api/auth/email-link/use` | public (même origine ; le jeton est le secret) | lien de connexion / d'inscription par e-mail (`server/src/emaillink.ts`) |

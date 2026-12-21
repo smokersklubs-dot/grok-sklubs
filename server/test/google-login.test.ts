@@ -281,7 +281,25 @@ test("mandatory e-mail verification (publicsignup.ts), open server without SMTP:
     assert.equal(me.json.user.id, held.id);
     assert.equal(me.json.user.emailUnverified, undefined);
     assert.equal(me.json.user.onboarding, true, "the first run comes after verification");
-    assert.equal((await call("GET", "/bots", { cookie: heldCookie })).status, 200);
+    // The account starts from that proof: the session and the password set before it no longer open it.
+    assert.equal((await call("GET", "/bots", { cookie: sessionOf(r) })).status, 200);
+    assert.equal((await call("GET", "/bots", { cookie: heldCookie })).status, 401);
+    assert.equal((await call("POST", "/auth/login", { body: { email: "held@example.org", password: "held-password-1" } })).status, 401);
+    assert.equal((await call("GET", "/account/google", { cookie: sessionOf(r) })).json.hasPassword, false);
+    // An account confirmed earlier keeps its password; its first link by address signs the other devices out.
+    const known = users.create("known@example.org", "Known", hashPassword("known-password-1"));
+    const knownCookie = `sklubot_session=${createSession(known.id).token}`;
+    q.run("INSERT INTO email_changes (token_hash, user_id, new_email, created_at, expires_at) VALUES ('h-known', ?, 'x@example.org', 1, ?)", known.id, Date.now() + 60_000);
+    const linked = await viaGoogle({ sub: "sub-known", email: "known@example.org" });
+    assert.equal(linked.status, 302);
+    assert.equal((await call("GET", "/me", { cookie: sessionOf(linked) })).json.user.id, known.id);
+    assert.equal((await call("GET", "/bots", { cookie: knownCookie })).status, 401);
+    assert.equal(q.get("SELECT 1 FROM email_changes WHERE user_id = ?", known.id), undefined);
+    assert.equal((await call("POST", "/auth/login", { body: { email: "known@example.org", password: "known-password-1" } })).status, 200);
+    // Later Google sign-ins leave the other devices alone.
+    const again = await viaGoogle({ sub: "sub-known", email: "known@example.org" });
+    assert.equal(again.status, 302);
+    assert.equal((await call("GET", "/bots", { cookie: sessionOf(linked) })).status, 200);
     // A brand-new account through Google: verified from the start, with its bot.
     const fresh = await viaGoogle({ sub: "sub-fresh", email: "fresh@example.org" });
     assert.equal(fresh.status, 302);

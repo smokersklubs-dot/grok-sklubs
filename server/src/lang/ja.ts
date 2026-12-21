@@ -7,6 +7,7 @@ export const ja: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "このリンクは期限切れか、すでに使われています。新しいリンクをリクエストしてください。",
   "This server cannot send e-mails yet (no SMTP account).": "このサーバーはまだメールを送れません（SMTPアカウントがありません）。",
   "The password is wrong.": "パスワードが違います。",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "このブラウザーはこのアカウントにログインしていません。確認するには、アカウントのパスワードを入力してください。心当たりがなければ、このページを閉じてください。何も変わりません。",
   "Choose a password first (above): changing your address needs it.": "先に（上で）パスワードを設定してください。アドレスの変更に必要です。",
   "This is already your address.": "これはすでにあなたのアドレスです。",
   "This address is not allowed on this server.": "このアドレスはこのサーバーでは使えません。",

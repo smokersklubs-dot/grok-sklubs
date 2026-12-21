@@ -312,7 +312,8 @@ test("change of address with e-mail: confirmation to the new address, notice to 
 
   const token = linkIn(confirm.text, "email_change");
   assert.equal((await call("POST", "/auth/email/confirm", { origin: "https://evil.example", body: { token } })).status, 403);
-  const ok = await call("POST", "/auth/email/confirm", { body: { token } });
+  // Opened where Gina is signed in (elsewhere it asks for her password: address-proof.test.ts).
+  const ok = await call("POST", "/auth/email/confirm", { cookie: ginaSession, body: { token } });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(users.byId(gina.id)!.email, "gina.new@example.test");
   assert.equal((await call("POST", "/auth/email/confirm", { body: { token } })).status, 400, "single use");
@@ -332,7 +333,7 @@ test("change to an address that has an account: the same answer, no e-mail to it
   assert.equal(inbox.slice(before).filter((m) => m.to.includes("owner@example.test")).length, 0);
   // Even with the link, an address that has an account is never taken over.
   q.run("UPDATE email_changes SET token_hash = ? WHERE user_id = ?", sha256("known-test-token"), alice.id);
-  const taken = await call("POST", "/auth/email/confirm", { body: { token: "known-test-token", locale: "en" } });
+  const taken = await call("POST", "/auth/email/confirm", { cookie: aliceCookie, body: { token: "known-test-token", locale: "en" } });
   assert.equal(taken.status, 409);
   assert.equal(users.byId(alice.id)!.email, "alice@example.test");
   await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "alice-new-password", email: "alice2@example.test" } });

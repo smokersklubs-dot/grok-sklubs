@@ -7,6 +7,7 @@ export const ar: Record<string, string> = {
   "This link has expired or was already used. Ask for a new one.": "انتهت صلاحية هذا الرابط أو استُخدم من قبل. اطلب رابطًا جديدًا.",
   "This server cannot send e-mails yet (no SMTP account).": "لا يستطيع هذا الخادم إرسال رسائل بريد إلكتروني بعد (لا يوجد حساب SMTP).",
   "The password is wrong.": "كلمة المرور خاطئة.",
+  "This browser is not signed in to this account. Type the account's password to confirm. If you did not ask for this, close this page: nothing changes.": "هذا المتصفح غير مسجَّل الدخول إلى هذا الحساب. اكتب كلمة مرور الحساب للتأكيد. إذا لم تطلب ذلك، فأغلق هذه الصفحة: لن يتغير شيء.",
   "Choose a password first (above): changing your address needs it.": "اختر كلمة مرور أولًا (في الأعلى): تغيير عنوانك يتطلبها.",
   "This is already your address.": "هذا عنوانك بالفعل.",
   "This address is not allowed on this server.": "هذا العنوان غير مسموح به على هذا الخادم.",

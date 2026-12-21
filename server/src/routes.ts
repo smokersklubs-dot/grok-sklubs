@@ -367,8 +367,11 @@ export function firstBotIdentity(locale: Locale, name?: unknown, label?: unknown
   };
 }
 
+/** Signing in or up opens a session in this browser: only from our own pages (an app sends no Origin). */
+const ownPage = (c: Context) => { if (!originAllowed(c.req.header("origin"), c.req.header("host"))) fail(403, "Cross-site request refused."); };
+
 api.post("/auth/signup", async (c) => {
-  const b = await body(c);
+  ownPage(c); const b = await body(c);
   // Wave 6: a workspace invitation lets its addressee create an account even when new accounts are closed.
   const invite = typeof b.invite === "string" && b.invite ? invites.peek(b.invite) : null;
   const invited = !!invite && invite.email.toLowerCase() === String(b.email ?? "").trim().toLowerCase();
@@ -416,7 +419,7 @@ api.get("/invites/:token", (c) => {
 });
 
 api.post("/auth/login", async (c) => {
-  const b = await body(c);
+  ownPage(c); const b = await body(c);
   const email = String(b.email ?? "").trim().toLowerCase();
   throttle(`ip:${clientIp(c)}`, 30);
   // Per address + account: failures from one address never lock the account for its owner elsewhere.

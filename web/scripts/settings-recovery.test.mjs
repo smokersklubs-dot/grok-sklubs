@@ -53,6 +53,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         import React from "react";
         import { createRoot } from "react-dom/client";
         import { AccountEmailBlock, EmailConfirmPage, ForgotPassword, ResetPasswordPage, ServerMailSettings } from "/src/components/AccountRecovery.tsx";
+        import { VerifyEmailPage } from "/src/components/VerifyEmail.tsx";
         import { OpenRouterSignInButton } from "/src/components/OpenRouterConnect.tsx";
         import { ApiProvidersSection } from "/src/components/SecretsFilesProviders.tsx";
         import { ModelsSection } from "/src/components/Reliability.tsx";
@@ -73,6 +74,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
           forgot: [ForgotPassword, { initialEmail: "audit@example.invalid", onBack() {} }],
           reset: [ResetPasswordPage, { token: "synthetic-test-token", onDone() {} }],
           confirm: [EmailConfirmPage, { token: "synthetic-confirmation-token" }],
+          verify: [VerifyEmailPage, { token: "synthetic-confirmation-token", onDone() {} }],
           security: [AppSettings, { section: "account" }],
           oauth: [OpenRouterSignInButton, {}], providers: [ApiProvidersSection, { onChanged() {} }],
           models: [ModelsSection, {}], health: [ModelHealthLine, { botId: "audit-bot", model: "audit-model" }],
@@ -83,7 +85,7 @@ test("settings forms retain their errors, recover, and keep asynchronous control
         // Match the real parents: reset/confirmation already own their sign-in card; account settings own their padding.
         const framed = view === "forgot"
           ? React.createElement("main", { className: "signin" }, React.createElement("div", { className: "signin-card" }, content))
-          : ["reset", "confirm", "security"].includes(view) ? content
+          : ["reset", "confirm", "verify", "security"].includes(view) ? content
           : React.createElement("section", { className: "app-settings-content settings-pane", "aria-label": "Formulaire testé" }, content);
         function Ready({ children }) {
           React.useEffect(() => { document.body.dataset.settingsReady = "true"; }, []);
@@ -287,6 +289,42 @@ test("settings forms retain their errors, recover, and keep asynchronous control
     assert.equal(confirmations, 1);
     assert.equal(await page.getByRole("alert").count(), 0);
     await page.close();
+  });
+
+  await context.test("a confirmation link opened outside the account asks for its password, says when it is wrong, then confirms", async () => {
+    const why = "Ce navigateur n'est pas connecté à ce compte. Tape le mot de passe du compte pour confirmer.";
+    for (const [view, path, done] of [["verify", "/api/auth/verify-email", "ton adresse est confirmée"], ["confirm", "/api/auth/email/confirm", "Ton adresse est maintenant confirmed@example.invalid."]]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 900 }, locale: "fr-FR" });
+      page.setDefaultTimeout(15_000);
+      const sent = [];
+      await page.route("**/api/**", async (route) => {
+        const url = new URL(route.request().url()).pathname;
+        if (url === "/api/me") return route.fulfill({ json: { user: null } });
+        assert.equal(url, path);
+        const b = route.request().postDataJSON();
+        assert.equal(b.token, "synthetic-confirmation-token");
+        if (!b.password) return route.fulfill({ status: 403, json: { error: why, code: "confirm_password" } });
+        sent.push(b.password);
+        return b.password === "synthetic-right"
+          ? route.fulfill({ json: { ok: true, email: "confirmed@example.invalid" } })
+          : route.fulfill({ status: 401, json: { error: "Le mot de passe est faux.", code: "confirm_password" } });
+      });
+      await open(page, view);
+      await page.getByText(why).waitFor();
+      await photo(page, `${view}-password-390.png`);
+      const button = page.getByRole("button", { name: "Confirmer", exact: true });
+      assert.equal(await button.isDisabled(), true);
+      await page.getByLabel("Ton mot de passe").fill("synthetic-wrong");
+      await button.click();
+      await page.getByRole("alert").filter({ hasText: "Le mot de passe est faux." }).waitFor();
+      await fits(page);
+      await page.getByLabel("Ton mot de passe").fill("synthetic-right");
+      await button.click();
+      await page.getByRole("status").filter({ hasText: done }).waitFor();
+      assert.deepEqual(sent, ["synthetic-wrong", "synthetic-right"]);
+      assert.equal(await page.getByLabel("Ton mot de passe").count(), 0);
+      await page.close();
+    }
   });
 
   await context.test("StrictMode starts 2FA once and the real account page immediately updates the e-mail code requirement", async () => {
