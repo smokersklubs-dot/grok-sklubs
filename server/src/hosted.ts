@@ -51,8 +51,8 @@ const FR: Record<string, string> = {
   "Your bots join your video meetings": "Tes bots rejoignent tes réunions en visio",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
     "Ton offre ne comprend pas le partage de bots avec une équipe. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
-  "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
-    "Ton offre ne comprend pas les réunions : tes bots ne peuvent pas en rejoindre. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
+  "Your plan does not include meetings: your bots cannot join one. What each plan includes: /pricing. You can also ask the owner of this server to turn them on.":
+    "Ton offre ne comprend pas les réunions : tes bots ne peuvent pas en rejoindre. Ce que comprend chaque offre : /pricing. Tu peux aussi demander à la personne qui gère ce serveur de les activer.",
   "This month's AI budget of your plan ({budget} €) is used up on the service's AI keys. Top up your budget, switch this bot to your own API key (Settings → Models), or wait until {date}, when it starts again.":
     "Le budget IA du mois de ton offre ({budget} €) est épuisé sur les clés d'IA du service. Recharge ton budget, passe ce bot sur ta propre clé d'API (Réglages → Modèles), ou attends le {date}, quand il repart à zéro.",
   "Your account is suspended, so your bots are paused and nothing runs. You can still sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
@@ -689,7 +689,7 @@ export function planRoom(userId: string): { bots: number | null; maxBots: number
  */
 export const PLAN_FEATURE_REFUSAL = {
   sharedAgents: "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
-  meetings: "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
+  meetings: "Your plan does not include meetings: your bots cannot join one. What each plan includes: /pricing. You can also ask the owner of this server to turn them on.",
 } as const;
 export const planAllows = (userId: string, feature: "sharedAgents" | "meetings"): boolean => limited(userId)?.[feature] !== false;
 export function requirePlanFeature(userId: string, feature: "sharedAgents" | "meetings"): void {

@@ -800,7 +800,7 @@ export const zh: Record<string, string> = {
   "Bots shared with your team": "与你的团队共享的机器人",
   "Your bots join your video meetings": "你的机器人加入你的视频会议",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "你的套餐不包含与团队共享机器人。请更换套餐（套餐：/pricing），或请此服务器的管理者开启。",
-  "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.": "你的套餐不包含会议：你的机器人无法加入会议。请更换套餐（套餐：/pricing），或请此服务器的管理者开启。",
+  "Your plan does not include meetings: your bots cannot join one. What each plan includes: /pricing. You can also ask the owner of this server to turn them on.": "你的套餐不包含会议：你的机器人无法加入会议。各套餐包含的内容：/pricing。你也可以请此服务器的管理者开启。",
   "Your plan allows {n} bots. Remove one, or change plan (the plans: /pricing), to create another.": "你的套餐允许 {n} 个机器人。要创建新的，请删除一个，或更换套餐（套餐：/pricing）。",
   "Your plan allows {n} active routines. Pause or remove one, or change plan (the plans: /pricing), to add another.": "你的套餐允许 {n} 个启用的例行任务。要添加新的，请暂停或删除一个，或更换套餐（套餐：/pricing）。",
   "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Bot desktops), or change plan (the plans: /pricing).": "你的套餐允许同时唤醒 {n} 台电脑，它们都在忙。请稍等再试，让一台休眠（设置 → 机器人电脑），或更换套餐（套餐：/pricing）。",
