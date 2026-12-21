@@ -51,6 +51,25 @@ function installAppApi(o: FixtureOptions): void {
       // Developer Studio (DeveloperStudio.tsx): the hosted-service case — terminal off with its reason, no live preview.
       if (/^\/bots\/[^/]+\/developer$/.test(path)) return json({ computer: "linux", shell: true, terminal: { on: false, off: "hosted" }, livePreview: { on: false, off: "origin" }, runningJobs: 0, sshComputers: 0, export: { maxFiles: 2000, maxBytes: 52428800, maxDepth: 24 } });
       if (/^\/bots\/[^/]+\/no-memory$/.test(path)) return json({ seqs: [] }); // the messages kept out of memory (lib/messageMemory.ts): none
+      // Réglages → Compte and → Modèles: the shapes the server always sends (server/src/twofactor.ts, routes.ts reliabilityOf).
+      // Without them the shared fake server's `{}` reached TwoFactorSettings and ModelsSection, which threw.
+      if (path === "/account/2fa") return json({ twoFactor: { enabled: false, enabledAt: null, recoveryLeft: 0, hasPassword: true }, sessions: 1 });
+      if (path === "/reliability") return json({ fallbackModels: [], envFallbacks: [], freeDefaults: ["openrouter:google/gemini-2.5-flash"], maxRetries: 2, maxContinuations: 1, mutualAid: false, freeRelay: true });
+      // Léa is a member, not the server's owner: the owner-only settings answer 403 as on the server, and stay hidden.
+      if (["/settings/google-login", "/settings/smtp", "/settings/backup", "/server/update"].includes(path)) return new Response(JSON.stringify({ error: "owner only" }), { status: 403, headers: { "Content-Type": "application/json" } });
+      if (path === "/account/email") return json({ email: "lea@example.com", pending: null, mail: false, hasPassword: true, twoFactor: false });
+      if (path === "/account/google") return json({ enabled: false, linked: false, email: null, hasPassword: true });
+      if (path === "/auth/google/status") return json({ enabled: false });
+      if (path === "/auth/password/status") return json({ mail: false });
+      if (path === "/openrouter") return json({ provider: null, links: { keys: "https://openrouter.ai/settings/keys", credits: "https://openrouter.ai/settings/credits", signup: "https://openrouter.ai/" } });
+      if (path === "/connect-subscription") return json({ allowed: true, why: null, whyText: null, personalChatGPT: false, personalConnected: false, bots: Object.values(useStore.getState().bots).map((b) => ({ id: b.id, name: b.name, primary: b.id === JUNO })), mainBotId: JUNO });
+      if (path === "/freellmapi") return json({ available: false, freeRef: "", dailyLimit: 0, providers: [] });
+      if (path === "/monservice") return json({ slot: null, server: false });
+      if (path === "/model-groups") return json({ editable: true, groups: [] });
+      if (path === "/model-quota") return json({ keys: [] });
+      if (path === "/api-providers") return json({ providers: [], presets: {} });
+      if (path === "/model-prices") return json({ owner: false, unknownEstimate: { input: 0, output: 0, cached: 0 }, checkedOn: "2026-12-01", models: [] });
+      if (path === "/openrouter/status") return json({ connected: false, viaSignIn: false, own: null, shared: { eligible: true, available: true, usedToday: 3, cap: 50, poolRemaining: null }, links: { credits: "https://openrouter.ai/settings/credits", keys: "https://openrouter.ai/settings/keys", privacy: "https://openrouter.ai/settings/privacy" } });
       if (path === "/usage/caps") return json({ timezone: "Europe/Paris", account: [], bots: Object.keys(useStore.getState().bots).map((botId) => ({ botId, caps: [] })) });
       if (path === "/night-shift") return json({ enabled: true, start: "22:00", end: "07:00", summaryAt: "07:00", heavy: true, botIds: [], who: "lead", push: true, timezone: "Europe/Paris", inNight: false, nextStart: null });
       { const w = workGet(work, path, url.searchParams); if (w) return json(w); } // Missions and Créations (workFixtures.ts)
