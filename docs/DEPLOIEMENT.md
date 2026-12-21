@@ -332,8 +332,8 @@ sudo bash deploy/bots-firewall.sh status        # les affiche ;  … off  pour l
 **Vérifier.** Réglages → **Docteur** (propriétaire du serveur) regarde l'effet depuis un ordinateur de bot allumé :
 « Les ordinateurs des bots n'atteignent pas le serveur » si rien ne répond, « Le pare-feu des ordinateurs des bots n'est
 pas en place » sinon (critique quand les inscriptions sont ouvertes ou en mode hébergé), « pas vérifié » quand aucun
-ordinateur n'est allumé. Ce contrôle ne bloque rien. Il reste un indice : un autre pare-feu de la machine peut donner le
-même silence ; la preuve est `status`, sur le serveur.
+ordinateur n'est allumé, ou quand un autre pare-feu de la machine empêche de conclure. Ce contrôle ne bloque rien. Il
+reste un indice ; la preuve est `status`, sur le serveur.
 
 **Effet de bord** : un programme de l'ordinateur d'un bot qui joignait une machine de ton réseau privé ou de Tailscale
 (`100.64.0.0/10`) n'y arrive plus. **En attendant de pouvoir le poser** sur un serveur ouvert :

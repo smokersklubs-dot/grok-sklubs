@@ -65,7 +65,7 @@ test("the Docteur's line: a warning without the wall, critical once strangers ca
 
 const posix = process.platform === "win32" ? "Windows host: the fake docker script and the probe are POSIX scripts" : false;
 
-test("the probe: an answer (even a refusal) means open, silence means closed, no way to tell means unchecked", { skip: posix }, async () => {
+test("the probe: an answer (even a refusal) means open, silence but for the DNS means closed, no way to tell means unchecked", { skip: posix }, async () => {
   const { WALL_PROBE } = await import("../src/botswall.js");
   const listener = createServer((s) => s.destroy());
   await new Promise<void>((r) => listener.listen(0, "127.0.0.1", () => r()));
@@ -80,11 +80,14 @@ test("the probe: an answer (even a refusal) means open, silence means closed, no
   writeFileSync(none, `${head}eth0\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n`);
   const stub = (name: string, text: string) => { const d = path.join(root, name); mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, "timeout"), text, { mode: 0o755 }); return `${d}:${process.env.PATH}`; };
   const probe = (args: string[], PATH = process.env.PATH!) => { const r = spawnSync("bash", ["-c", WALL_PROBE, "sklubot-wall", ...args.map(String)], { encoding: "utf8", env: { PATH }, timeout: 20_000 }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
-  assert.equal(probe([routes, `gateway:${openPort}`]), "open");
-  assert.equal(probe([routes, `gateway:${refusedPort}`]), "open", "a refusal is an answer: the packets got through");
-  assert.equal(probe([routes, "gateway:22", "192.0.2.1:80"], stub("silent", "#!/bin/sh\nexit 124\n")), "closed");
-  assert.equal(probe([routes, "gateway:22"], stub("broken", "#!/bin/sh\necho 'timeout: cannot run' >&2\nexit 126\n")), "unknown", "a tool that does not work proves nothing");
-  assert.equal(probe([none, "gateway:22"]), "unknown");
+  // The second argument is the port the firewall leaves open (the DNS), then come the addresses it closes.
+  assert.equal(probe([routes, "53", `gateway:${openPort}`]), "open");
+  assert.equal(probe([routes, "53", `gateway:${refusedPort}`]), "open", "a refusal is an answer: the packets got through");
+  const only53 = stub("only53", "#!/bin/sh\nfor port; do :; done\n[ \"$port\" = 53 ] && { echo 'Connection refused' >&2; exit 1; }\nexit 124\n");
+  assert.equal(probe([routes, "53", "gateway:22", "192.0.2.1:80"], only53), "closed", "our firewall: the DNS port alone answers");
+  assert.equal(probe([routes, "53", "gateway:22", "192.0.2.1:80"], stub("silent", "#!/bin/sh\nexit 124\n")), "unknown", "silence everywhere is another firewall's: ours may be missing, other ports may answer");
+  assert.equal(probe([routes, "53", "gateway:22"], stub("broken", "#!/bin/sh\necho 'timeout: cannot run' >&2\nexit 126\n")), "unknown", "a tool that does not work proves nothing");
+  assert.equal(probe([none, "53", "gateway:22"]), "unknown");
 });
 
 test("GET /doctor asks an awake computer, for the server's owner only; none awake: not checked", { skip: posix }, async () => {
