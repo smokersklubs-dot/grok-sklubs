@@ -34,8 +34,9 @@ publiques), `server/src/billing/provider.ts` (paiement), `server/src/migrations/
    le pose pas) : [DEPLOIEMENT.md](DEPLOIEMENT.md), « Isoler les ordinateurs des bots du serveur ». Réglages → Docteur le
    vérifie.
 6. Ouvre `/tarifs`, `/cgu` et `/mentions-legales` pour relire. **Les pages légales sont des modèles** marqués
-   « Brouillon — à faire valider par un professionnel » : remplis les champs [À COMPLÉTER] et fais-les relire avant
-   d'encaisser quoi que ce soit.
+   « Brouillon — à faire valider par un professionnel » : remplis les informations légales et fais-les relire avant
+   d'encaisser quoi que ce soit. Une information manquante n'apparaît jamais comme un trou : la page dit qu'elle n'est
+   pas encore publiée, et la liste de ce qui manque s'affiche en haut de l'Administration et au démarrage du serveur.
 
 Pour ouvrir le service à tout le monde (page d'accueil publique, vérification des adresses e-mail, Turnstile, ordinateurs
 gratuits de l'offre « Gratuit », première prise en main), voir [OUVERTURE-PUBLIQUE.md](OUVERTURE-PUBLIQUE.md).
@@ -99,6 +100,15 @@ Cerveau ; mets `FREE_PLAN_COMPUTER=personal` pour que la connexion reste), **sa 
 ### Statuts (le planificateur les fait avancer toutes les 10 minutes)
 `trial` → fin de l'essai : `active` si un paiement couvre la suite, sinon `past_due` → après `graceDays` (7 par défaut)
 sans paiement : `suspended`. `active` avec une date de fin payée → `past_due` à cette date. « Gratuit » n'expire jamais.
+
+**Tant que rien ne peut être payé** (abonnement Paddle non branché) : les offres payantes restent affichées, sans essai ni
+bouton d'inscription (« Nous contacter » si l'adresse de contact est remplie, sinon « Bientôt disponible »), l'inscription
+sur ces offres est refusée, et « Gratuit » reste ouvert. Une invitation d'offre faite par un opérateur marche toujours.
+Un client en essai qui n'a aucun moyen de régler (ni paiement en ligne, ni paiement passé ; une adresse de contact seule
+n'en est pas un) n'est ni relancé ni suspendu : son essai continue, avec le budget IA de l'essai. Quand le paiement ouvre,
+il reçoit d'abord ses `graceDays` jours de délai. Une suspension faite par un opérateur n'est jamais levée toute seule.
+**Paiement à la main** (virement, facture) : passe toi-même le client en « Paiement en retard » (Administration → Clients → Gérer) pour
+lui demander de régler ; il a alors `graceDays` jours, puis il est suspendu. « Enregistrer le paiement » le remet en « Actif ».
 Chaque changement : une ligne au journal d'administration, une au journal du compte, une notice dans son chat.
 
 **Suspendu = lecture seule** : connexion, consultation, export, changement de mot de passe / adresse, suppression du
@@ -251,10 +261,16 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 ## Décisions qui restent à la propriétaire / au propriétaire
 - **Prix** et contenu des offres (les valeurs par défaut sont des exemples), taux USD → EUR, estimations.
 - **Informations légales** : raison sociale, forme, capital, adresse, SIREN/SIRET/RCS, TVA, directeur·rice de la
-  publication, hébergeur, médiateur de la consommation, conditions de résiliation, TVA (TTC/HT), et **relecture
-  juridique** des CGU / CGV et des mentions légales. La politique de confidentialité (`/confidentialite`) décrit
-  encore une installation personnelle : à compléter pour le service (sous-traitants : fournisseurs de modèles,
-  hébergeur, paiement : Paddle).
+  publication, e-mail, téléphone, hébergeur, médiateur de la consommation, et **relecture juridique** des CGU / CGV, des
+  mentions légales et de la politique de confidentialité. Les pages ne disent que ce que fait le logiciel ; un
+  professionnel doit décider s'il faut y ajouter : âge minimal et usage professionnel (CGU 3), dénomination de l'entité
+  Paddle (CGU 4), formulaire et modalités de remboursement (CGU 6), engagement et préavis (CGU 7 et 14), usages interdits
+  précis (CGU 8), limites de responsabilité et disponibilité (CGU 10), propriété des contenus (CGU 12), juridiction
+  (CGU 15) ; pour la confidentialité : bases légales, contrats de sous-traitance, transferts hors UE, durées. Le bandeau
+  « Brouillon » (`server/src/hostedpages.ts`) ne se retire qu'après cette relecture.
+- **Confidentialité** : en mode hébergé, `/confidentialite` et `/privacy` décrivent le service (`privacyhosted.ts`) : elles
+  nomment l'éditeur et l'hébergeur des informations légales, et les services réellement configurés (fournisseurs d'IA des
+  clés du service, Paddle, Turnstile, Google, e-mail, sauvegarde). Un service ajouté au code doit y être ajouté aussi.
 - **Paddle** : ouvrir les comptes (test puis réel), vérification de l'entreprise, choix de la catégorie de taxe du
   produit, montant des packs (prix TTC), prix mensuels et recette réelle des abonnements avant leur activation explicite.
 - Vérifier les **conditions d'utilisation commerciale** des fournisseurs de modèles et des outils Claude Code / Codex.

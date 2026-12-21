@@ -9,7 +9,10 @@ import { after, test } from "node:test";
 // and the calls still running count until they are written to the usage table.
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-plan-budget-"));
 Object.assign(process.env, { DATA_DIR: dir, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
-  OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", ALLOW_PRIVATE_FETCH: "1", DEFAULT_MODEL: "opscript:op-1" });
+  OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", HOSTED_MODE: "1", PUBLIC_URL: "https://bots.example.test", ALLOW_PRIVATE_FETCH: "1", DEFAULT_MODEL: "opscript:op-1",
+  // A paid plan is only offered at sign-up when it can be paid (hosted.ts): fictitious sandbox keys, nothing is ever called.
+  PADDLE_SUBSCRIPTIONS: "1", PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret",
+  PADDLE_CLIENT_TOKEN: "test_fixture", PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002" });
 for (const k of ["AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "OPENAI_API_KEY", "XAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"]) delete process.env[k];
 
 const { api } = await import("../src/routes.js");

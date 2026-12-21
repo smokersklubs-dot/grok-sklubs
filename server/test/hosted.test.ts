@@ -96,6 +96,13 @@ await new Promise<void>((r) => fake.listen(0, "127.0.0.1", () => r()));
 const BASE = `http://127.0.0.1:${(fake.address() as { port: number }).port}`;
 after(() => { fake.close(); });
 
+// A paid plan opens to sign-up, and an unpaid one is suspended, only when it can be paid (hosted.ts canSettle): these keys are made up.
+const PADDLE = { PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret", PADDLE_CLIENT_TOKEN: "test_fixture",
+  PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002", PADDLE_SUBSCRIPTIONS: "1" };
+async function withPayments<T>(fn: () => Promise<T> | T): Promise<T> {
+  Object.assign(process.env, PADDLE);
+  try { return await fn(); } finally { for (const k of Object.keys(PADDLE)) delete process.env[k]; }
+}
 const ORIGIN = process.env.PUBLIC_URL!;
 function client() {
   let cookie = "";
@@ -152,7 +159,7 @@ test("sign-up: the owner needs no plan; customers must accept the terms and star
   assert.equal(hosted.subscriptions.get(ids.free)!.status, "active");
   assert.equal(hosted.subscriptions.get(ids.free)!.planId, "free");
 
-  const t = await trial("POST", "/auth/signup", { email: "trial@example.com", password: "password123", plan: "included", acceptTerms: true });
+  const t = await withPayments(() => trial("POST", "/auth/signup", { email: "trial@example.com", password: "password123", plan: "included", acceptTerms: true }));
   ids.trial = t.json.user.id;
   const sub = hosted.subscriptions.get(ids.trial)!;
   assert.equal(sub.status, "trial");
@@ -316,7 +323,7 @@ test("plan limits: bots, routines, storage and computers awake, refused server-s
   for (let i = 0; i < 4; i++) assert.equal((await owner("POST", "/bots", { name: `Owner ${i}` })).status, 200);
 });
 
-test("statuses: the scheduler moves trial → past_due → suspended by date, with lines in both logs", () => {
+test("statuses: the scheduler moves trial → past_due → suspended by date, with lines in both logs", () => withPayments(() => {
   const T = Date.now();
   const D = 86_400_000;
   const cases: [Parameters<typeof hosted.nextState>[0], "free" | "included", number, string | null][] = [
@@ -347,7 +354,7 @@ test("statuses: the scheduler moves trial → past_due → suspended by date, wi
   assert.equal(lines[0].actor_label, "scheduler");
   assert.ok(q.get("SELECT 1 FROM audit WHERE user_id = ? AND text = 'Subscription status: past_due → suspended'", ids.trial));
   assert.throws(() => q.run("UPDATE admin_audit SET detail = 'x'"), /cannot be edited/);
-});
+}));
 
 test("suspended = read-only: sign in, look, export, change sign-in details, delete; nothing runs, routines skipped", async () => {
   const blocked = await trial("POST", "/bots", { name: "Nope" });
@@ -488,7 +495,7 @@ test("public pages: prices from the plans, legal templates marked as drafts, str
   assert.match(await (await site.request("/pricing")).text(), /All included/);
   const cgu = await (await site.request("/cgu")).text();
   assert.match(cgu, /Brouillon — à faire valider par un professionnel/);
-  assert.match(cgu, /\[À COMPLÉTER\]/);
+  assert.doesNotMatch(cgu, /COMPLÉTER/); // a missing detail is left out and listed for the operator (legal-pages-truth.test.ts)
   assert.match(cgu, /quatorze \(14\) jours/);
   assert.match(cgu, /article 50/);
   assert.match(cgu, /\/confidentialite/);

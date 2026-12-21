@@ -139,9 +139,11 @@ export class FreeQuotaError extends Error {
 // ── Who may use it ───────────────────────────────────────────────────────────────────────────────────────────────
 const ownRow = (userId: string) => q.get<{ id: string; key_enc: string | null }>("SELECT id, key_enc FROM user_providers WHERE user_id = ? AND preset = 'openrouter' AND key_enc IS NOT NULL ORDER BY created_at LIMIT 1", userId);
 const ownKey = (userId: string): string | null => { const r = ownRow(userId); return r?.key_enc ? unseal(r.key_enc) : null; };
+/** The server's own key serves free models at all: a key, and a daily share above 0. */
+export const sharedModelsOn = () => !!serverKey() && dailyCap() > 0;
 /** The server's key may serve this account: free plan (or hosted mode off), a key, a share above 0. */
 export function sharedAllowed(userId: string): boolean {
-  if (!serverKey() || dailyCap() <= 0) return false;
+  if (!sharedModelsOn()) return false;
   if (!hostedMode()) return true;
   const a = accessOf(userId);
   return a.operator || (a.plan?.kind === "free" && a.sub?.status !== "suspended");

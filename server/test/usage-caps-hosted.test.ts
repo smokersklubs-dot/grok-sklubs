@@ -74,7 +74,12 @@ const capCards = async (who: Client, botId: string) => (await rowsOf(who, botId)
 const ids: Record<string, string> = {};
 test("setup: the operator (the owner) and two customers", async () => {
   ids.operator = (await operator("POST", "/auth/signup", { email: "owner@example.com", password: "password123", locale: "en" })).json.user.id;
+  // A paid plan opens to sign-up only when it can be paid online (hosted.ts signupChoice): made-up keys, for this one request.
+  const PADDLE = { PADDLE_ENV: "sandbox", PADDLE_API_KEY: "pdl_sdbx_apikey_fixture", PADDLE_WEBHOOK_SECRET: "fixture-signing-secret", PADDLE_CLIENT_TOKEN: "test_fixture",
+    PADDLE_PRODUCT_ID: "pro_00000000000000000000000001", PADDLE_SUBSCRIPTION_PRODUCT_ID: "pro_00000000000000000000000002", PADDLE_SUBSCRIPTIONS: "1" };
+  Object.assign(process.env, PADDLE);
   ids.customer = (await customer("POST", "/auth/signup", { email: "cust@example.com", password: "password123", plan: "included", acceptTerms: true, locale: "en" })).json.user.id;
+  for (const k of Object.keys(PADDLE)) delete process.env[k];
   ids.other = (await other("POST", "/auth/signup", { email: "other@example.com", password: "password123", plan: "free", acceptTerms: true, locale: "en" })).json.user.id;
   ids.bot = (await customer("GET", "/bots")).json.bots.find((b: any) => b.primary).id;
 });

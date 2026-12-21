@@ -25,7 +25,7 @@ import { SecondStep } from "./TwoFactor";
 import { PasskeySignInButton } from "./Passkeys";
 import { TurnstileWidget } from "./Turnstile";
 import { signupOffer } from "../lib/signupPlan";
-import { HostedLinks, HostedSignupFields, type HostedSignup } from "./Hosted";
+import { HostedLinks, HostedSignupFields, PlanNotice, useLinkedPlan, type HostedSignup } from "./Hosted";
 import { useA } from "./authText";
 import "../styles/auth.css";
 
@@ -77,6 +77,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
   const hostedOn = useStore((s) => !!s.hosted);
   const [hostedForm, setHostedForm] = useState<HostedSignup>(() => signupOffer(location.search));
   const { planInvite } = hostedForm;
+  const linkedPlan = useLinkedPlan(hostedForm, setHostedForm);
   // The very first account (the owner) needs no plan and no terms: the owner writes them.
   const hostedSignup = hostedOn && !setupCodeRequired;
   const canCreate = signupOpen || !!invite || !!planInvite;
@@ -196,6 +197,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
           <p className="auth-lead">{a("lead")}</p>
         </div>
         {notices}
+        {hostedSignup && linkedPlan?.closed && <PlanNotice {...linkedPlan} />}
         <GoogleSignInButton primary divider="after" invite={invite ? inviteToken : undefined} onError={setError} onEnabled={setGoogle}
           hosted={hostedSignup ? { plan: hostedForm.plan, planInvite: hostedForm.planInvite, acceptTerms: false } : undefined} />
         <div className="field">
@@ -289,7 +291,7 @@ export function SignIn({ initialMode, onBack }: { initialMode?: "login" | "signu
         <input id={ids.newPassword} className="input auth-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         <p className="field-hint">{t("signin.passwordHint")}</p>
       </div>
-      {hostedSignup && <div ref={termsRef}><HostedSignupFields value={hostedForm} onChange={(v) => { setHostedForm(v); if (v.acceptTerms) setTermsMissing(false); }} missing={termsMissing} /></div>}
+      {hostedSignup && <div ref={termsRef}><HostedSignupFields linked={linkedPlan} value={hostedForm} onChange={(v) => { setHostedForm(v); if (v.acceptTerms) setTermsMissing(false); }} missing={termsMissing} /></div>}
       {turnstile}
       <ErrorNote>{error}</ErrorNote>
       <button type="submit" className="btn btn-primary btn-block auth-btn" disabled={busy !== null}>{busy === "create" ? a("creating") : a("create")}</button>

@@ -254,6 +254,7 @@ test("meeting_join now refuses when the plan does not include meetings", async (
   const r = await tool("meeting_join").run({ url: "https://meet.google.com/abc-defg-hij" }, ctx());
   assert.equal(r.isError, true);
   assert.match(String(r.content), /Your plan does not include meetings/);
+  assert.doesNotMatch(String(r.content), /[Cc]hange plan/, "no plan may include them: the plans say so themselves");
   setPlanCheck(null);
 });
 

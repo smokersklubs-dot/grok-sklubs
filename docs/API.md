@@ -364,7 +364,7 @@ Card `{ type: "takeover", takeoverId, reason: TakeoverReason, detail, status, ex
 
 Tools: `secret_request` (card, ends the turn), `secret_use` (HTTP request with the secret injected into its header, only
 to its bound hosts, https only, redirects not followed; asks before the first use of each secret and every time after
-outside content), `totp_code` (current code, only while the bound site is open; asks every time after outside content),
+outside content), `totp_code` (types the current code into the focused field, only while the bound site is open, never shown to the model; asks every time after outside content),
 `password_generate` (saves a new login, returns only its name). Every vault value is redacted (exact match) from tool
 results and from chat rows. Secrets are not offered to shell commands: an environment variable can be copied anywhere,
 so it cannot be bound to a host.

@@ -6,6 +6,8 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { isWorkPath } from "./clientshared/workpaths.js";
+import { missingLegal, sellsSomething } from "./clientshared/legalDetails.js";
+import { hostedMode, hostedSettings, plans } from "./hosted.js";
 import { Hono } from "hono";
 import { closeAllDesktops, computerKind, initComputer } from "./computer.js";
 import { startFreeComputers } from "./freecomputers.js";
@@ -167,6 +169,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, () => {
   console.log(`Sklubot is running at ${config.publicUrl}`);
   console.log(ready.length ? `Model providers: ${ready.join(", ")} (default ${defaultModelRef()})` : "No API key configured: bots can run on your Claude or ChatGPT subscription (bot settings → Brain), or add ANTHROPIC_API_KEY to .env.");
   console.log(computerNote);
+  if (hostedMode()) { const s = hostedSettings.get(), missing = missingLegal(s.legal, sellsSomething(plans.list(), s.creditsForSale)); if (missing.length) console.warn(`[hosted] The legal pages are incomplete (${missing.join(", ")}): fill them in at Settings → Administration → Legal details.`); }
   // From here on the server is up: one bad request or a stray failure in the background is logged, never
   // allowed to stop the whole server. Start-up failures above still stop it, as they should.
   // An error raised from inside a bot's turn (a timer or an event callback of one of its tools) stops that turn only: it
