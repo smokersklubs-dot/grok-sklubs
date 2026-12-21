@@ -539,7 +539,7 @@ export const screenVaultTools: BuiltinTool[] = guardVault([ // L41: per-item all
       return { content: `Typed the code from the email "${found.subject}" (${found.from}, ${new Date(found.at).toISOString().slice(11, 16)} UTC, ${found.account}) into the focused field. The code itself is kept from you. Submit the form if the site needs it, then check the result.`, summary: `${wanted} · ${found.account}` };
     },
   }),
-  tool("totp_code", "Get the current two-factor code from a code generator the user saved in the vault, to type into the login page of its own site. It only works while that site is open in your browser.",
+  tool("totp_code", "Type the current two-factor code of a code generator the user saved in the vault into the field that has keyboard focus. Click the code field first. It only works while the generator's own site is open in your browser, and the code itself is kept from you.",
     obj({ item: str("Name of the saved code generator") }, ["item"]), {
     activity: "computer", label: "Reading a two-factor code", audited: true, detail: (a) => String(a.item ?? ""),
     // No card in a normal turn (the site check below is the guard); after outside content it asks every time.
@@ -554,11 +554,13 @@ export const screenVaultTools: BuiltinTool[] = guardVault([ // L41: per-item all
       const wanted = siteHost(item.site);
       if (!seed || !wanted) return { content: "That code generator is incomplete (it needs its key and its site). Ask the user to fix it in Settings → Vault.", isError: true };
       const here = await screen.read(c.bot.id, c.user.id).then((p) => siteHost(p.url)).catch(() => "");
-      if (!here) return { content: `I could not tell which page is open, so no code was given. Open ${item.site} first.`, isError: true };
-      if (!sameSite(here, wanted)) return { content: `This code is for ${item.site}, but the page in front is ${here}. No code was given. Do not try to use it anywhere else.`, isError: true };
+      if (!here) return { content: `I could not tell which page is open, so no code was typed. Open ${item.site} first.`, isError: true };
+      if (!sameSite(here, wanted)) return { content: `This code is for ${item.site}, but the page in front is ${here}. No code was typed. Do not try to use it anywhere else.`, isError: true };
       let now: { code: string; remaining: number };
       try { now = totpNow({ ...parseTotp(seed), digits: item.digits === 8 ? 8 : 6, period: item.period }); } catch (err) { return { content: (err as Error).message, isError: true }; }
-      return { content: `Current code for ${item.name}: ${now.code} (valid for ${now.remaining} more seconds). Type it into the code field now.`, summary: `${item.name} · ${now.remaining}s` };
+      hideForAWhile(c.user.id, now.code); // as for email_code_type: typed by the server, hidden from anything a model reads
+      try { await codeScreen.type(c.bot.id, c.user.id, now.code, wanted); } catch (err) { return { content: `${(err as Error).message} Click the code field, then try again.`, isError: true }; }
+      return { content: `Typed the current code of ${item.name} into the focused field (valid for ${now.remaining} more seconds). The code itself is kept from you. Submit the form if the site needs it, then check the result.`, summary: item.name };
     },
   }),
 ]);
