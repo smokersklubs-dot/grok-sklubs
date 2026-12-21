@@ -135,6 +135,8 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   const clip = useRef<Clip | null>(null);
   const starting = useRef<{ stopAsked: boolean; cancelled: boolean } | null>(null);
   const finals = useRef("");
+  /** Browser way: when the last words arrived (it gives no sound level; the wave follows the words instead). */
+  const wordsAt = useRef(0);
   const cancelled = useRef(false);
   const switching = useRef(false);
   const browserStopped = useRef(false);
@@ -243,6 +245,7 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
       }
       if (interim) cb.current.onText(interim, true);
       lastResult.current = Date.now();
+      wordsAt.current = Date.now();
     };
     // The silence that ends the dictation: no new word for the chosen time, once the user has said something.
     const stopMs = useDictationPrefs.getState().silenceMs;
@@ -330,5 +333,13 @@ export function useDictation(botId: string, lang: string, onText: (text: string,
   }, []);
 
   useEffect(() => cancel, [cancel]);
-  return { state, start, stop, cancel };
+  /** The voice's level now (0 to ~0.1 for speech), for the wave under the text. */
+  const level = useCallback(() => {
+    const c = clip.current;
+    if (c) { const v = c.level(); return v >= 1 ? 0.03 + Math.random() * 0.03 : v; }
+    if (!rec.current) return 0;
+    const ago = Date.now() - wordsAt.current;
+    return ago < 700 ? 0.03 + Math.random() * 0.07 * (1 - ago / 700) : 0.004 * Math.random();
+  }, []);
+  return { state, start, stop, cancel, level };
 }
