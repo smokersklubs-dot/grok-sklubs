@@ -83,7 +83,11 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
   const [versions, setVersions] = useState<VersionInfo[]>([]), [peek, setPeek] = useState<{ version: number; doc: GraphicDoc } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null), importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => { if (el.clientWidth > 0 && el.clientHeight > 0) setBox({ w: el.clientWidth, h: el.clientHeight }); }); ro.observe(el); return () => ro.disconnect(); }, []);
+  useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => {
+    if (!(el.clientWidth > 0 && el.clientHeight > 0)) return;
+    const bar = el.querySelector<HTMLElement>(".ds-zoom"); // on a phone the zoom bar has its own place under the drawing (DesignStudio.css)
+    setBox({ w: el.clientWidth, h: el.clientHeight - (bar && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0) });
+  }); ro.observe(el); return () => ro.disconnect(); }, []);
   const fit = Math.max(0.05, Math.min((box.w - 48) / P.width, (box.h - 48) / P.height));
   const scale = fit * zoom;
 
