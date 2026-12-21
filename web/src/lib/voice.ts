@@ -312,6 +312,8 @@ export function serverBargeIn(): void {
 export function serverMute(on: boolean): void {
   const c = conn;
   if (!c || c.closed) return;
+  // Muted while the bot was ducked under the user's voice: the worklet stops counting quiet frames, so lift it here.
+  if (on && c.ducked) { c.ducked = false; c.loudFrames = 0; c.gain.gain.setTargetAtTime(1, c.ctx.currentTime, 0.05); }
   if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "mute", on }));
 }
 

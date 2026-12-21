@@ -127,7 +127,7 @@ export function callView(call: CallState, live: Live, rows: Row[], now: number, 
   // Wave 6: the user just cut the bot off (barge-in) — shown for a few seconds.
   const barged = !!call.bargedAt && now - call.bargedAt < 3000;
   if (isLive && barged) status = t("call.bargedIn", { name: name });
-  else if (isLive && call.hearing && !call.speaking) status = t("call.hearing");
+  else if (isLive && call.hearing && !call.speaking && !call.muted) status = t("call.hearing");
   const halo = call.status === "error" ? "is-error" : barged ? "is-barge" : call.speaking ? "is-speaking" : live.running ? "is-working" : call.muted ? "" : isLive ? "is-listening" : "";
   return { status, shimmer, barged, halo };
 }
