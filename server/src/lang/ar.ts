@@ -1435,7 +1435,7 @@ export const ar: Record<string, string> = {
   "Its computer's disk is {pct}% full": "قرص كمبيوتره ممتلئ بنسبة {pct}%",
   "time limit reached": "تم بلوغ الحد الزمني",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.": "أوقفت هذه الجولة بعد {min} دقيقة: هذا هو الحد الزمني لجولة واحدة في الاشتراك. ما أنجزته حتى الآن محفوظ. اضغط متابعة، أو قل لي فقط أن أتابع، لاستئنافه.",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.": "كل أجهزة كمبيوتر هذا الخادم مشغولة بأعمال أخرى الآن، لذا تعذّر تشغيل كمبيوتري. لم يُوقف شيء. قل لي أن أتابع بعد بضع دقائق.",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "كل أجهزة كمبيوتر هذا الخادم مشغولة بأعمال أخرى الآن، لذا تعذّر تشغيل كمبيوتري. لم يُوقف شيء ولم يُفقد شيء. سأتابع وحدي فور توفر أحدها. يمكنك أيضًا الضغط على متابعة لاحقًا.",
   "Searching with Agent Reach": "جارٍ البحث عبر Agent Reach",
   "Reading with Agent Reach": "جارٍ القراءة عبر Agent Reach",
   "Checking Agent Reach": "جارٍ فحص Agent Reach",

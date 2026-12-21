@@ -995,7 +995,7 @@ export const it: Record<string, string> = {
   "Its computer's disk is {pct}% full": "Il disco del suo computer è pieno al {pct}%",
   "time limit reached": "limite di tempo raggiunto",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.": "Ho fermato questo turno dopo {min} minuti: è il limite di tempo per un turno con un abbonamento. Ciò che ho fatto finora viene conservato. Premi Continua, o dimmi semplicemente di continuare, per riprendere.",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.": "Tutti i computer di questo server sono occupati con altro lavoro in questo momento, quindi il mio non è riuscito ad avviarsi. Non è stato fermato nulla. Dimmi di continuare tra qualche minuto.",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "Tutti i computer di questo server sono occupati con altro lavoro in questo momento, quindi il mio non è riuscito ad avviarsi. Non è stato fermato nulla e non si è perso nulla. Continuerò da solo appena se ne libera uno. Puoi anche premere Continua più tardi.",
   "Searching with Agent Reach": "Cerca con Agent Reach",
   "Reading with Agent Reach": "Legge con Agent Reach",
   "Checking Agent Reach": "Controlla Agent Reach",

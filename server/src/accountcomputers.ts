@@ -1,7 +1,7 @@
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js"; import { intlOf } from "./lang/index.js";
-import { accountHasRoom, claimPlace, dropClaim, serverHasRoomFor, setAccountCap, setAccountWaitNotice, setLentNotice, setOperatorCheck, type AccountWait } from "./linux.js";
+import { accountHasRoom, claimPlace, dropClaim, linuxScreen, serverPlacesFor, setAccountCap, setAccountWaitNotice, setLentNotice, setOperatorCheck, type AccountWait } from "./linux.js";
 import type { Locale } from "./shared.js";
 import { bots, rows, users, type BotRecord } from "./store.js";
 
@@ -119,6 +119,32 @@ export function resumeWhenFree(bot: BotRecord, seq: number, ready = () => accoun
 /** For tests: the cards still waiting to go on by themselves. */
 export const resumeWatches = () => watching.size;
 
+// ── Every computer of the server busy: the cards go on one at a time ─────────────────────────────────────────────
+/** The bots whose card waits for a place on the server, in the order they came. */
+const line = new Map<string, BotRecord>();
+/** The ones that just went on, by bot: a place is kept for each until its computer is awake (or `until`). */
+const goingOn = new Map<string, { userId: string; until: number }>();
+/** The card allowed to go on now: the first in line whose account has room, one per free place (never all of them for one place). */
+function nextInLine(): string | null {
+  for (const [botId, g] of goingOn) if (g.until < Date.now() || linuxScreen.isOpen(botId)) goingOn.delete(botId);
+  for (const [id, bot] of line) {
+    if ([...goingOn.values()].some((g) => g.userId === bot.userId) || !accountHasRoom(bot.userId)) continue;
+    if (serverPlacesFor(bot.userId) > goingOn.size) return id;
+  }
+  return null;
+}
+/** After the card (row `seq`) of a computer that found no place on the server: its work goes on by itself, in its turn. */
+export function resumeInLine(bot: BotRecord, seq: number, ended?: (resumed: boolean) => void): boolean {
+  const id = `${bot.id}:${seq}`;
+  if (line.has(id)) return false;
+  line.set(id, bot);
+  return resumeWhenFree(bot, seq, () => nextInLine() === id, (resumed) => {
+    line.delete(id);
+    if (resumed) goingOn.set(bot.id, { userId: bot.userId, until: Date.now() + lendTiming.graceMs });
+    ended?.(resumed);
+  });
+}
+
 // ── Owner's decision « Je garde les 4, mais si un client a besoin, je partage » (linux.ts serverRoom) ─────────────────
 /** The operator's line when one of its idle computers was put to sleep for a customer: nothing about that customer. */
 export const LENT_LINE = "One of your computers was lent to a customer who needed it: it was idle, so it went to sleep (its files are kept). It wakes again by itself when you need it.";
@@ -137,7 +163,6 @@ export const lendTiming = { graceMs: 120_000 };
 export function lendWhenFree(bot: BotRecord, seq: number) {
   const id = `lend:${bot.id}:${seq}`;
   claimPlace(id, bot.userId);
-  const started = resumeWhenFree(bot, seq, () => accountHasRoom(bot.userId) && serverHasRoomFor(bot.userId),
-    (resumed) => (resumed ? claimPlace(id, bot.userId, Date.now() + lendTiming.graceMs) : dropClaim(id)));
+  const started = resumeInLine(bot, seq, (resumed) => (resumed ? claimPlace(id, bot.userId, Date.now() + lendTiming.graceMs) : dropClaim(id)));
   if (!started) dropClaim(id);
 }

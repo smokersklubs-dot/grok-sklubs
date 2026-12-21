@@ -1435,7 +1435,7 @@ export const hi: Record<string, string> = {
   "Its computer's disk is {pct}% full": "इसके कंप्यूटर की डिस्क {pct}% भरी है",
   "time limit reached": "समय सीमा पूरी हुई",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.": "मैंने {min} मिनट बाद यह टर्न रोक दिया: सब्सक्रिप्शन पर एक टर्न की यही समय सीमा है। अब तक मैंने जो किया वह सेव है। इसे फिर से उठाने के लिए Continue दबाएं, या बस मुझे जारी रखने को कहें।",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.": "इस सर्वर के सभी कंप्यूटर अभी दूसरे कामों में बिज़ी हैं, इसलिए मेरा शुरू नहीं हो सका। कुछ भी रोका नहीं गया। कुछ मिनट बाद मुझे जारी रखने को कहें।",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "इस सर्वर के सभी कंप्यूटर अभी दूसरे कामों में बिज़ी हैं, इसलिए मेरा शुरू नहीं हो सका। कुछ भी रोका नहीं गया और कुछ भी खोया नहीं। जैसे ही कोई खाली होगा, मैं खुद आगे बढ़ जाऊँगा। आप बाद में जारी रखें भी दबा सकते हैं।",
   "Searching with Agent Reach": "Agent Reach से सर्च हो रही है",
   "Reading with Agent Reach": "Agent Reach से पढ़ा जा रहा है",
   "Checking Agent Reach": "Agent Reach जांचा जा रहा है",

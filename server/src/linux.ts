@@ -499,8 +499,12 @@ const countOf = (userId: string, list: Awake[]) => list.filter((m) => m.userId =
 const lendable = (list: Awake[]) => list
   .filter((m) => !serverBusy(m) && !(operatorPc(m) && countOf(m.userId!, list) <= 1))
   .sort((x, y) => Number(operatorPc(y)) - Number(operatorPc(x)) || x.lastUsedAt - y.lastUsedAt);
-/** Whether a computer of this customer could get a place on the server now (accountcomputers.ts: its card goes on by itself). */
-export const serverHasRoomFor = (_userId: string) => { const list = serverAwake(""); return list.length < config.maxDesktops || lendable(list).length > 0; };
+/** How many computers of this account could get a place on the server now, as serverRoom decides (accountcomputers.ts: its card goes on by itself). */
+export function serverPlacesFor(userId: string): number {
+  const list = serverAwake(""), first = !operatorOf(userId) || countOf(userId, list) === 0;
+  if (!first && (firstWaiting.size > 0 || claimed())) return 0; // an operator's extra computer: after the customers
+  return Math.max(0, config.maxDesktops - list.length) + (first ? lendable(list) : list.filter((m) => !serverBusy(m))).length;
+}
 
 /** Every computer is busy, an operator's extra one among them: it is lent to this customer as soon as its task ends. */
 export class LendPendingError extends ComputersBusyError {

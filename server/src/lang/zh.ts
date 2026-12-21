@@ -995,7 +995,7 @@ export const zh: Record<string, string> = {
   "Its computer's disk is {pct}% full": "它电脑的磁盘已用 {pct}%",
   "time limit reached": "已达时间上限",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.": "这一轮我在 {min} 分钟后停下了：这是订阅模式下一轮的时间上限。我目前做的都保留着。点“继续”，或者直接告诉我继续，就能接着做。",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.": "这台服务器的所有电脑现在都在忙别的工作，所以我的电脑没能启动。没有停止任何东西。几分钟后告诉我继续。",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "这台服务器的所有电脑现在都在忙别的工作，所以我的电脑没能启动。没有停止任何东西，也没有丢失任何东西。一有电脑空出来，我就会自动继续。你也可以稍后按「继续」。",
   "Searching with Agent Reach": "正在用 Agent Reach 搜索",
   "Reading with Agent Reach": "正在用 Agent Reach 阅读",
   "Checking Agent Reach": "正在检查 Agent Reach",

@@ -261,6 +261,10 @@ tâche ; Continuer plus tard). Le compte propriétaire et les opérateurs : `MAX
 s'applique aussi et la plus stricte l'emporte. Preuves : `server/test/account-computers.test.ts` (faux Docker, 10
 tests) et `server/test/account-computers-docker.test.ts` (vrai Docker).
 
+**Tout le serveur occupé (21/12/2026).** Passé `COMPUTER_WAIT_SEC`, la carte ne demande plus de revenir plus tard : le
+bot repart tout seul quand une place se libère, dans l'ordre d'arrivée et un bot par place. Cette attente est gardée en
+mémoire : après un redémarrage du serveur, il faut appuyer sur Continuer. Preuve : `server/test/computer-lending.test.ts`.
+
 **Les clients d'abord (30/11/2026, décisions du propriétaire « Je garde les 4, mais si un client a besoin, je partage »
 et « 1 pour tous »).** Exempté, le propriétaire peut occuper les 4 places. Quand elles sont prises et qu'un client a
 besoin d'un ordinateur : un ordinateur inactif du propriétaire s'endort tout de suite pour lui ; s'ils travaillent

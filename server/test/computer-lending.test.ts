@@ -180,4 +180,39 @@ else {
     } finally { for (const r of holds) r(); account.setAccountResume(() => false); setTaskRunning(() => false); }
     await sleepAll();
   });
+
+  test("every computer busy with other customers' work: the cards go on by themselves, in order, one for each place that frees", async () => {
+    const more = ["Eve", "Fay"].map((n) => users.create(`${n.toLowerCase()}-private@lend.test`, n, "x$not-a-password", "en"));
+    const e = bots.create(more[0].id, { name: "E" }), f = bots.create(more[1].id, { name: "F" }), f2 = bots.create(more[1].id, { name: "F2" });
+    const busy = [O[0], a, b, c];
+    for (const bot of busy) assert.equal((await sh(bot)).code, 0);
+    const holds = await Promise.all(busy.map((bot) => holdComputer(bot.id, bot.userId, ws)));
+    const resumed: string[] = [], working = new Set<string>();
+    account.setAccountResume((bot) => { resumed.push(bot.name); return true; });
+    account.resumeTiming.stepMs = 20;
+    setTaskRunning((id) => working.has(id));
+    const until = async (n: number) => { for (let i = 0; i < 100 && resumed.length < n; i++) await pauseMs(20); await pauseMs(200); };
+    try {
+      const waiting = [d, e, f, f2];
+      const errors = await Promise.all(waiting.map((bot) => sh(bot).then(() => null, (err: Error & { lendSoon?: boolean }) => err)));
+      assert.deepEqual(errors.map((x) => [x?.name, x?.lendSoon]), waiting.map(() => ["ComputersBusyError", undefined]));
+      for (const [i, bot] of waiting.entries()) postBusyNotice(bots.byId(bot.id)!, "en", errors[i]?.name === "ComputersBusyError" && !(errors[i] as { account?: boolean }).account ? errors[i] : errors[0]);
+      const card = notices(d.id).at(-1);
+      assert.equal(card.text, "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.");
+      assert.deepEqual(card.action, { kind: "continue", status: "pending", reason: "busy" });
+      await pauseMs(200);
+      assert.deepEqual(resumed, [], "no place yet");
+      holds[1]();
+      await until(1);
+      assert.deepEqual(resumed, [d.name], "one place: the first in line only");
+      working.add(d.id);
+      assert.equal((await sh(d)).code, 0, "its turn wakes its computer");
+      await pauseMs(200);
+      assert.deepEqual(resumed, [d.name], "that place is taken: nobody else goes on");
+      holds[2](); holds[3]();
+      await until(3);
+      assert.deepEqual(resumed, [d.name, "E", "F"], "two places, two bots; the second bot of the same account waits for its account's computer");
+    } finally { for (const r of holds) r(); account.setAccountResume(() => false); setTaskRunning(() => false); }
+    await sleepAll();
+  });
 }

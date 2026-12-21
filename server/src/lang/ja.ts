@@ -1435,7 +1435,7 @@ export const ja: Record<string, string> = {
   "Its computer's disk is {pct}% full": "ボットのパソコンのディスクが {pct}% 使用されています",
   "time limit reached": "時間制限に達しました",
   "I stopped this turn after {min} minutes: that is the time limit for one turn on a subscription. What I did so far is kept. Press Continue, or just tell me to continue, to pick it back up.": "{min} 分たったのでこのターンを止めました：サブスクリプションでの1ターンの制限時間です。ここまでの作業は保存されています。続けるには「続ける」を押すか、続けてと言ってください。",
-  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped. Tell me to continue in a few minutes.": "今はこのサーバーのパソコンがすべてほかの作業で使用中なので、私のパソコンを起動できませんでした。何も止まっていません。数分後に続けてと言ってください。",
+  "All the computers of this server are busy with other work right now, so mine could not start. Nothing was stopped and nothing is lost. I will go on by myself as soon as one is free. You can also press Continue later.": "今はこのサーバーのパソコンがすべてほかの作業で使用中なので、私のパソコンを起動できませんでした。何も止まっておらず、何も失われていません。1台空きしだい、自分で続けます。あとで「続ける」を押すこともできます。",
   "Searching with Agent Reach": "Agent Reach で検索中",
   "Reading with Agent Reach": "Agent Reach で読み込み中",
   "Checking Agent Reach": "Agent Reach を確認中",
