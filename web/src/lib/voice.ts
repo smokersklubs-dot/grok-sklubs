@@ -70,6 +70,20 @@ export function primeCallAudio(): void {
   if (typeof AudioContext === "undefined") return;
   try { primed = new AudioContext(); void primed.resume().catch(() => undefined); } catch { primed = null; }
 }
+/** Output boost for the bot's voice: about +8 dB, then a limiter just under full scale. */
+export const VOICE_BOOST = 2.5;
+export function loudStage(ctx: BaseAudioContext): { input: GainNode; output: DynamicsCompressorNode } {
+  const input = ctx.createGain();
+  input.gain.value = VOICE_BOOST;
+  const output = ctx.createDynamicsCompressor();
+  output.threshold.value = -6;
+  output.knee.value = 4;
+  output.ratio.value = 20;
+  output.attack.value = 0.002;
+  output.release.value = 0.2;
+  input.connect(output);
+  return { input, output };
+}
 export function dropPrimedAudio(): void {
   const p = primed;
   primed = null;
@@ -131,6 +145,14 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     primed = null;
     attempt.ctx = ctx;
     await ctx.resume().catch(() => undefined);
+    // iPhone: a context made before the microphone opened can stay stopped once it is open. While the microphone
+    // captures, Safari lets a new context play without a tap: replace it.
+    if (ctx.state !== "running" && opening === attempt) {
+      void ctx.close().catch(() => undefined);
+      ctx = new AudioContext();
+      attempt.ctx = ctx;
+      await ctx.resume().catch(() => undefined);
+    }
     // iPhone: opening the microphone or another sound interrupts the context ("interrupted"); start it again afterwards.
     ctx.onstatechange = () => { if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined); };
     if (opening !== attempt) return true;
@@ -148,11 +170,15 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
   const source = ctx.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ctx, "sklubot-capture");
   const gain = ctx.createGain();
-  gain.connect(ctx.destination);
+  // Louder voice: iPhone lowers page audio while the microphone is open (echo cancellation). A pre-gain lifts the
+  // voice and a limiter (DynamicsCompressorNode, Web Audio API) keeps the peaks from clipping.
+  const loud = loudStage(ctx);
+  gain.connect(loud.input);
+  loud.output.connect(ctx.destination);
   const outputMeter = ctx.createAnalyser();
   outputMeter.fftSize = 1024;
-  // A parallel analysis branch preserves the playback path and measures the ducked output too.
-  gain.connect(outputMeter);
+  // A parallel analysis branch preserves the playback path and measures what goes to the speaker (the mouth follows it).
+  loud.output.connect(outputMeter);
   // Anti-aliasing before the worklet brings the microphone down to 16 kHz: two 7 kHz low-pass filters (24 dB/octave),
   // so the voice reaches speech-to-text clean instead of with folded-back hiss. BiquadFilterNode: Web Audio API.
   const lp1 = ctx.createBiquadFilter();
