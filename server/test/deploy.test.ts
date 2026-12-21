@@ -99,3 +99,13 @@ test("B-11: the backup is offered first and runs before anything is removed", ()
   assert.ok(kept.some((f) => /^sklubot-sauvegarde-.*\.tar$/.test(f)), "the archive is kept outside the install folder");
   assert.ok(kept.some((f) => f.startsWith("sklubot-env-")), "with a copy of .env");
 });
+
+test("docker-compose.vps.yml gives the server longer to stop than it takes to park its turns (Compose's default is 10 s)", () => {
+  const compose = readFileSync(path.join(repo, "docker-compose.vps.yml"), "utf8").replace(/\r\n/g, "\n");
+  const service = /^  sklubot:\n([\s\S]*?)(?=^  [\w-]+:\n)/m.exec(compose)?.[1] ?? "";
+  const grace = Number(/^    stop_grace_period: (\d+)s$/m.exec(service)?.[1] ?? 10);
+  const guard = readFileSync(path.join(repo, "server", "src", "agent", "restartguard.ts"), "utf8");
+  const parking = Number(/GRACEFUL_STOP_SEC \?\? (\d+)/.exec(guard)?.[1]);
+  assert.ok(parking > 0, "restartguard.ts names its default");
+  assert.ok(grace >= parking + 5, `Docker kills the server after ${grace} s, its turns may take ${parking} s to reach a safe point`);
+});
