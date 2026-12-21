@@ -5,7 +5,7 @@
  * stopped for good when the server confirms (`barge_in`) — the server also cancels the bot's generation.
  * Protocol: server/src/voice/session.ts and docs/API.md.
  */
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { useStore, type CallLine, type CallState } from "../store";
 import { micLevel, voiceAudioStarted, voiceStopped } from "./voiceLevel";
 import { createAudioLevelSource } from "./audioLevel";
@@ -252,7 +252,11 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
       stopAll(c);
       setLines((lines) => lines.map((l, i) => (i === lines.length - 1 && l.role === "assistant" ? { ...l, cut: true } : l)));
       patch({ bargedAt: Date.now() });
-    } else if (m.type === "error") useStore.getState().showToast(String(m.message));
+    } else if (m.type === "error") {
+      // The server's message is a technical English text (server voice/session.ts): kept for diagnosis, not shown.
+      console.warn("voice server error:", String(m.message));
+      useStore.getState().showToast(t("call.serverError"));
+    }
     else if (m.type === "notice" && m.key === "call.silenceWarn") useStore.getState().showToast(t("call.silenceWarn")); // server voice/callwatch.ts
   };
   ws.onclose = (e) => {
@@ -260,9 +264,17 @@ export async function startServerCall(botId: string, lang: string, onEarlyFail?:
     teardown(c);
     if (e.code === 1000) return;
     if (!ready && onEarlyFail?.()) return;
-    patch({ status: "error", error: e.code === 4409 || e.code === 1006 ? t("call.serverUnavailable") : e.code === 4010 ? t("call.silenceEnded") : e.code === 4011 ? t("call.noAudio") : e.code === 4429 ? t("call.busy") : t("call.ended"), listening: false, speaking: false });
+    patch({ status: "error", error: t(closeReason(e.code, ready)), listening: false, speaking: false });
   };
   return true;
+}
+
+/** Why the server ended the call, in words (close codes: server/src/voice/session.ts). */
+export function closeReason(code: number, ready: boolean): Key {
+  if (code === 1006 && ready) return "call.connectionLost"; // the network dropped during the call: not a setting to change
+  const reasons: Record<number, Key> = { 4409: "call.serverUnavailable", 1006: "call.serverUnavailable", 4010: "call.silenceEnded",
+    4011: "call.noAudio", 4429: "call.busy", 4029: "call.budgetReached", 4000: "call.tooLong", 4403: "call.accessRevoked" };
+  return reasons[code] ?? "call.ended";
 }
 
 async function play(c: Conn, id: number, data: ArrayBuffer, ticket: number): Promise<void> {
