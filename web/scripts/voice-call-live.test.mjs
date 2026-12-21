@@ -338,3 +338,77 @@ test("the server's end-of-call codes are explained; a server error is shown in t
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
 });
+
+test("iPhone: a call's audio context left suspended is resumed by a touch or when the page shows again", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    await startCall(page, "wake");
+    const states = await page.evaluate(async () => {
+      const ac = window.__t.contexts.at(-1), wait = () => new Promise((r) => setTimeout(r, 100)), out = [];
+      ac.onstatechange = null; // as when Safari refuses the resume() made without a gesture
+      await ac.suspend();
+      out.push(ac.state);
+      document.dispatchEvent(new PointerEvent("pointerdown"));
+      await wait();
+      out.push(ac.state);
+      await ac.suspend();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await wait();
+      out.push(ac.state);
+      return out;
+    });
+    assert.deepEqual(states, ["suspended", "running", "running"]);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("a short gap between two chunks keeps « Parle »; the end of speech shows after it", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "gap");
+    await reply(page, ws, 1, 200);
+    await waitSpeaking(page);
+    await page.waitForFunction((s) => window.__t.sockets[s].sent.some((m) => m.type === "played"), ws);
+    assert.equal((await state(page)).speaking, true, "still speaking right after the chunk ended");
+    await page.waitForTimeout(150);
+    await reply(page, ws, 2, 200);
+    assert.equal((await state(page)).speaking, true);
+    await page.waitForFunction((s) => window.__t.sockets[s].sent.filter((m) => m.type === "played").length === 2, ws);
+    await waitSpeaking(page, false);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("a barge-in marks the bot's reply as cut even when the user's partial line already follows it", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "cut");
+    await reply(page, ws, 1, 1500);
+    await waitSpeaking(page);
+    await page.waitForFunction(() => window.__t.useStore.getState().call.lines.some((l) => l.role === "assistant"));
+    await serverSays(page, ws, { type: "partial", text: "non attends" });
+    await serverSays(page, ws, { type: "barge_in" });
+    const all = await lines(page);
+    assert.equal(all.find((l) => l.role === "assistant").cut, true);
+    await reply(page, ws, 2, 300);
+    await page.waitForFunction(() => window.__t.useStore.getState().call.lines.filter((l) => l.role === "assistant").length === 2);
+    assert.equal((await lines(page)).filter((l) => l.role === "assistant")[0].text, "Phrase 1.", "the next reply is a new line");
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
+
+test("a sentence's caption appears with its sound, not when it is received", { skip }, async () => {
+  const { page, ctx, errors } = await openCall();
+  try {
+    const ws = await startCall(page, "caption");
+    await reply(page, ws, 1, 1200);
+    await reply(page, ws, 2, 400);
+    await waitSpeaking(page);
+    await page.waitForTimeout(300);
+    const text = () => page.evaluate(() => window.__t.useStore.getState().call.lines.filter((l) => l.role === "assistant").map((l) => l.text).join(" "));
+    assert.equal(await text(), "Phrase 1.", "the second sentence is not shown while the first one plays");
+    await page.waitForFunction(() => /Phrase 2/.test(window.__t.useStore.getState().call.lines.map((l) => l.text).join(" ")), null, { timeout: 4000 });
+    assert.equal(await played(page, ws), 1, "shown when the second sentence starts, before it ends");
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});
