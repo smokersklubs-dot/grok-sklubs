@@ -17,10 +17,16 @@ const { api } = await import("../src/routes.js");
 const { apiKeys } = await import("../src/botapi.js");
 const { users, bots, memories, paused, approvals } = await import("../src/store.js");
 const { decideApproval } = await import("../src/agent/loop.js");
-const { checkedMemoryReply, recordMemoryProof, memoryBlock, hasSavedNote, quotedMemory, prepareMemory } =
+const { memoryReplyNote, recordMemoryProof, memoryBlock, hasSavedNote, quotedMemory, prepareMemory } =
   await import("../src/agent/memoryproof.js");
 const { db, q } = await import("../src/db.js");
 process.once("exit", () => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+const caution = "I couldn’t confirm that this note was saved. Check it in Memory.";
+/** What the chat and the history keep: the reply, always whole, then the caution if nothing confirms the save. */
+const checkedMemoryReply = (t: Turn, text: string) => {
+  const note = memoryReplyNote(t, text);
+  return note ? text + "\n\n" + note : text;
+};
 const owner = users.create("memory-owner@example.test", "Test", "unused");
 const other = users.create("memory-other@example.test", "Other", "unused");
 const usage = { inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
@@ -99,7 +105,7 @@ test("a write-only conversation key cannot use the model's OK as a save receipt"
   const { secret } = apiKeys.create(owner, bot, "Limited", ["read", "write"]);
   const reply = await wait(secret, await send(secret));
   assert.equal(reply.status, "done");
-  assert.match(reply.reply, /confirm/i);
+  assert.equal(reply.reply, "OK\n\n" + caution, "the model's words stay, the caution follows");
   assert.equal(memories.usable(bot.id).length, 0);
 });
 
@@ -153,10 +159,32 @@ test("receipts depend on this turn, action, content, owner, bot, generation, sta
   assert.equal(hasSavedNote(turn), false);
 });
 
+test("a save in another app, or a note nobody asked to remember, is not a claim about Memory", () => {
+  const asked = { user: owner, memoryRequest: { requested: true }, remote: new Map([["n", { connectorName: "Carnet perso" }]]) } as unknown as Turn;
+  const quiet = { user: owner, remote: new Map() } as unknown as Turn;
+  for (const text of ["La note est enregistrée dans Notion, dans la page Courses.", "C’est fait.\n\nNote saved in your Google Drive.",
+    "J’ai bien enregistré ta note dans carnet perso."]) assert.equal(memoryReplyNote({ ...asked, memoryRequest: undefined } as Turn, text), "", text);
+  for (const text of ["La note est enregistrée dans Notion, dans la page Courses.", "Note saved in your Google Drive.", "J’ai enregistré ta note dans carnet perso."])
+    assert.equal(memoryReplyNote(asked, text), "", text);
+  assert.equal(memoryReplyNote(quiet, "Compte rendu : la note est enregistrée, la réunion est close."), "");
+  // Memory, the project, or a place that is only part of the fact stay checked.
+  for (const text of ["Note enregistrée dans Mémoire.", "Note saved in Memory.", "J’ai bien retenu que Paul travaille dans Paris.", "J’ai enregistré ta note sur Paul."])
+    assert.equal(memoryReplyNote(asked, text), caution, text);
+});
+
+test("a confirmed note stays confirmed whatever numbers the rest of the reply holds", () => {
+  const bot = bots.create(owner.id, { name: "Nombres" });
+  const turn = { bot, user: owner, origin: "user", generation: bot.generation, memoryRequest: { requested: true } } as Turn;
+  memories.add(bot.id, fact, "chat");
+  recordMemoryProof(turn, save, { content: "Remembered" });
+  const reply = "C’est enregistré. Voici 3 idées pour la suite :\n1. Papier ivoire 300 g\n2. Papier kraft";
+  assert.equal(checkedMemoryReply(turn, reply), reply);
+});
+
 test("preserves unrelated replies, quoted examples and refusals, prevents false confirmations", () => {
   const turn = { user: owner, memoryRequest: { requested: true } } as Turn;
   for (const text of ["OK", "Ok !", "J’ai bien retenu la note.", "Je l’ai bien enregistré.", "Saved in memory.", "Note saved."])
-    assert.match(checkedMemoryReply(turn, text), /confirm/i, text);
+    assert.equal(checkedMemoryReply(turn, text), text + "\n\n" + caution, text);
   for (const text of ["OK, je ne peux pas sauvegarder.", "Exemple « Note enregistrée »", "No note saved.", "Voici le code `Note saved`", "La note est enregistrée ?"])
     assert.equal(checkedMemoryReply(turn, text), text);
   assert.equal(checkedMemoryReply({ user: owner } as Turn, "OK"), "OK");
@@ -182,7 +210,7 @@ test("a project receipt needs the exact project, active note and membership, nev
   const b = bots.create(owner.id, { name: "Suivi" });
   bots.patch(b.id, { sectionId: section.id });
   const bot = bots.byId(b.id)!;
-  const turn = { bot, user: owner, origin: "user", generation: bot.generation } as Turn;
+  const turn = { bot, user: owner, origin: "user", generation: bot.generation, memoryRequest: { requested: true } } as Turn;
   const project = { ...save, name: "project_memory_save" };
   const id = teamNotes.add(owner.id, { kind: "section", id: section.id }, { text: fact }).id;
   const reply = "Note enregistrée dans le projet.";
