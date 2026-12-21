@@ -10,6 +10,8 @@ import { StudioLibraryAudio } from "./StudioLibraryAudio";
 import { jobActive, useStudioJob } from "../lib/studioJobs";
 import { StudioJobProgress } from "./StudioJobProgress";
 import { StudioHome } from "./StudioHome";
+import { briefMessage, inferAspect } from "../lib/studioCompanion";
+import { askBot } from "../lib/studioAsk";
 
 type Opened = { token: string; title: string; botId?: string };
 import "./VideoStudio.css";
@@ -98,15 +100,15 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
     return r.attachment.path;
   }
   // `quick` = a card of the home was clicked: the editor opens at once on an empty film in that format (no form).
-  async function create(quick?: { aspect: Story["aspect"] }) {
-    const name = quick ? tr("studio.home.new") : title.trim();
+  async function create(quick?: { aspect: Story["aspect"]; title?: string; files?: File[]; brief?: string }) {
+    const name = quick ? quick.title || tr("studio.home.new") : title.trim();
     const shape = quick ? quick.aspect : aspect;
     if (!name || !bot || pending.current) return;
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      const picked = quick ? [] : files, sung = quick ? null : song;
+      const picked = quick ? quick.files ?? [] : files, sung = quick ? null : song;
       if (picked.length > 60 || [...picked, ...(sung ? [sung] : [])].some((f) => f.size > MAX_UPLOAD_BYTES))
         throw Error(tr("studio.upShotsGbPer"));
       const paths: string[] = [];
@@ -127,7 +129,12 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
         key: key.current,
         ...(story ? { story } : { rush: { file: paths[0], title: name, aspect: shape, rough_cut: true } }),
       });
-      if (result) open(bot, result);
+      if (result) {
+        open(bot, result);
+        // « C'est pour quoi ? »: the bot builds the first montage in the empty project while the editor is open.
+        if (quick?.brief) askBot(bot, briefMessage(tr, { title: name, name: "artifact-video-" + key.current, brief: quick.brief, files: paths.length }), { attachments: paths })
+          .catch(e => useStore.getState().showToast(errText(e)));
+      }
     } catch (e) {
       setError(errText(e));
     } finally {
@@ -140,6 +147,14 @@ export function VideoStudio({ onClose }: { onClose: () => void }) {
       <StudioHome
         busy={busy}
         error={error}
+        canAsk={!!bot && choices.some(b => b.id === bot)}
+        onBrief={(brief, picked) => {
+          const words = brief.trim().replace(/\s+/g, " ");
+          const cut = words.length > 60 ? words.slice(0, 60).replace(/\s+\S*$/, "") + "…" : words;
+          const shape = inferAspect(words);
+          setAspect(shape);
+          void create({ aspect: shape, title: cut || undefined, files: picked, brief: words || tr("studio.companion.briefFiles") });
+        }}
         onStart={start => {
           // A rush needs its file first (form); every other start opens the editor straight away.
           if (start.rush) { setStage("form"); return; }

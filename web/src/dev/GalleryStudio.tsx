@@ -7,6 +7,7 @@
 import { wordsFromCaptions } from "../../../server/src/studiowords";
 import { useEffect, useState } from "react";
 import { setMediaSource, type Story } from "../lib/studioStory";
+import { useStore } from "../store";
 import { StudioEditor } from "../components/StudioEditor";
 import { VideoStudio } from "../components/VideoStudio";
 import type { FixtureOptions } from "./fixtures";
@@ -210,6 +211,11 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
     let sharing = "private";
     const saves: unknown[] = [];
     const uploads: unknown[] = [];
+    // The bot of the studio (its companion) and the messages sent to it, for web/scripts/studio-companion-ui.test.mjs.
+    const asked: { text: string; attachments?: string[]; thread?: number }[] = [];
+    (window as unknown as { __studioAsked: unknown[] }).__studioAsked = asked;
+    (window as unknown as { __galleryStore: typeof useStore }).__galleryStore = useStore;
+    useStore.setState({ selectedId: "gallery-bot", bots: { "gallery-bot": { id: "gallery-bot", name: "Juno", kind: "agent", shape: "blob", color: "#7c6cf0", hidden: false } as never } });
     (window as unknown as { __studioUploads: unknown[] }).__studioUploads = uploads;
     (window as unknown as { __studioSaves: unknown[] }).__studioSaves = saves;
     const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
@@ -220,6 +226,12 @@ export function GalleryStudio({ o }: { o: FixtureOptions }) {
         const file = init.body.get("file") as File;
         uploads.push({ name: file.name, type: file.type, size: file.size });
         return json({ attachment: { path: "uploads/vagues.wav", name: file.name } });
+      }
+      if (url.endsWith("/api/bots/gallery-bot/messages") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        if (new URLSearchParams(location.search).get("fail") === "messages") return Promise.resolve(new Response(JSON.stringify({ error: "Message refusé" }), { status: 400, headers: { "Content-Type": "application/json" } }));
+        asked.push({ text: body.text, attachments: body.attachments, thread: body.thread });
+        return json({ row: { botId: "gallery-bot", generation: 0, seq: 100 + asked.length, rev: 1, createdAt: Date.now(), body: { kind: "message", role: "user", text: body.text } } });
       }
       if (bare && url.includes("/api/bots/gallery-bot/files?path=uploads")) return json({ entries: [] });
       // « Partager »: the sample film's page, private until shared (web/scripts/studio-library.test.mjs).

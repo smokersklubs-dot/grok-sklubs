@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { t as tr } from "../i18n";
 import { duration, type Story } from "../lib/studioStory";
-import { addCameraMoves, checkFrames, checkMontage, type QualityProblem } from "../lib/studioQuality";
+import { checkFrames, checkMontage, type QualityProblem } from "../lib/studioQuality";
+import { applyQualityFix } from "../lib/studioCompanion";
 import type { PlayerControl } from "./StudioPlayback";
 
 const format = (t: number) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
@@ -35,10 +36,7 @@ export function StudioQualityCheck({ story, player, editable, onSeek, onChange }
     } finally { setProgress(null); }
   }
   const fix = (p: QualityProblem) => {
-    if (p.fix === "cameraMoves") onChange(addCameraMoves(story));
-    if (p.fix === "animatedCaptions" && story.words?.length)
-      onChange({ ...story, wordStyle: story.wordStyle ?? { look: "highlight", perLine: 3, place: "middle", ink: "#ffffff", accent: "#ffd23f" } });
-    if (p.fix === "platform") onChange({ ...story, platform: story.aspect === "wide" ? "youtube" : story.aspect === "square" ? "square" : "tiktok" });
+    if (p.fix) onChange(applyQualityFix(story, p.fix));
     setProblems(list => list?.filter(x => x !== p) ?? null);
   };
   return <section className="studio-panel-group studio-quality" aria-label={tr("studio.quality.title")}>

@@ -4,6 +4,10 @@ import { api, errText } from "../api";
 import { relTime } from "../lib/format";
 import { mediaUrl, type Story } from "../lib/studioStory";
 import { Icon } from "./Icon";
+import "./StudioCompanion.css";
+
+const PICKS = ".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov";
+const MAX_BRIEF = 1500;
 
 /** One video project of the owner, as GET /video-studio/projects lists it (server/src/studioprojects.ts). */
 export interface StudioProjectCard {
@@ -33,7 +37,12 @@ type Tab = "all" | "drafts" | "exported";
 const duration = (s: number) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
 
 /** The Studio's home: start a film from a format, or reopen one of « Mes montages ». */
-export function StudioHome({ onStart, onOpen, busy, error: startError }: { onStart: (start: StudioStart) => void; onOpen: (project: StudioProjectCard) => void; busy?: boolean; error?: string }) {
+export function StudioHome({ onStart, onOpen, busy, error: startError, canAsk, onBrief }: {
+  onStart: (start: StudioStart) => void; onOpen: (project: StudioProjectCard) => void; busy?: boolean; error?: string;
+  /** « C'est pour quoi ? »: the bot makes a first montage from a sentence and/or files. */
+  canAsk?: boolean; onBrief?: (brief: string, files: File[]) => void;
+}) {
+  const [brief, setBrief] = useState(""), [files, setFiles] = useState<File[]>([]);
   const [projects, setProjects] = useState<StudioProjectCard[] | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all");
@@ -58,6 +67,23 @@ export function StudioHome({ onStart, onOpen, busy, error: startError }: { onSta
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onStart({})}><Icon name="plus" size={15} />{tr("studio.home.new")}</button>
     </div>
 
+    {canAsk && onBrief && <form className="studio-ask" aria-labelledby="studio-ask-title" onSubmit={e => { e.preventDefault(); if (!busy && (brief.trim() || files.length)) onBrief(brief, files); }}>
+      <h2 id="studio-ask-title">{tr("studio.ask.title")}</h2>
+      <div className="studio-ask-box">
+        <textarea className="input" value={brief} maxLength={MAX_BRIEF} disabled={busy} rows={3}
+          onChange={e => setBrief(e.target.value)} placeholder={tr("studio.ask.placeholder")} aria-label={tr("studio.ask.title")} />
+        <div className="studio-ask-row">
+          <label className="btn">
+            <input type="file" multiple className="studio-ask-input" accept={PICKS} disabled={busy} onChange={e => { setFiles(Array.from(e.target.files ?? []).slice(0, 60)); e.target.value = ""; }} />
+            <Icon name="plus" size={15} />{tr("studio.ask.files")}
+          </label>
+          <span className="studio-ask-files" role="status">{files.length ? tr("studio.ask.picked", { count: files.length }) : ""}</span>
+          <button type="submit" className="btn btn-primary" disabled={busy || (!brief.trim() && !files.length)}>
+            <Icon name="sparkle" size={15} />{busy ? tr("studio.preparing") : tr("studio.ask.go")}</button>
+        </div>
+        <p className="studio-ask-hint">{tr("studio.ask.hint")}</p>
+      </div>
+    </form>}
     {startError && <p className="studio-home-note" role="alert">{startError}</p>}
     <section className="studio-home-section" aria-labelledby="studio-home-start" aria-busy={busy || undefined}>
       <div className="studio-home-head">

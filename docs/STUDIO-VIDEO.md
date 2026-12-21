@@ -181,6 +181,17 @@ Dans le chat, **+ → Naviguer sur le web** ouvre un onglet indépendant du bure
 
 **Applis connectées** ouvre les connecteurs du compte. **Se connecter à un site** reprend l’adresse en cours et ouvre le navigateur interactif du bot pour que le propriétaire s’identifie. Les onglets Web et les versions du montage restent accessibles au retour.
 
+## Le compagnon du studio : démarrer sans formulaire, demander plutôt que chercher
+
+*Demande du propriétaire du 21 décembre 2026.* Le studio ne pose plus de questions avant de montrer quelque chose.
+
+- **Accueil** : la carte « C'est pour quoi ? » prend une phrase et/ou des photos et vidéos. Un clic crée un film vide, ouvre l'éditeur tout de suite et envoie **un message au bot** (« Prépare un premier montage… ») avec le nom du projet et les fichiers. Le format est deviné des mots (TikTok, Reels, Shorts, story → vertical ; YouTube, paysage → 16:9 ; carré, feed → 1:1 ; sinon vertical) et se change ensuite dans l'éditeur. Les cartes de format et « Nouveau montage » ouvrent aussi l'éditeur sans formulaire. Seule la carte « Rush à sous-titrer » garde le formulaire, parce qu'il lui faut son fichier.
+- **Dans l'éditeur** : la barre du compagnon (`web/src/components/StudioCompanion.tsx`) affiche le visage du bot, une zone « Dis ce que tu veux changer… » et cinq demandes rapides (raccourcir le début, sous-titres, vertical, silences, vérifier). Une demande est **un message ordinaire au bot** à propos du projet ouvert ; le bot modifie le montage avec ses outils (`video_studio_read`, `video_studio_edit`, `video_studio_plan`…), une version à la fois, et l'éditeur recharge la nouvelle version tout seul. « Annuler » la défait.
+- **Conseils** : un conseil à la fois (« N autres conseils » pour le reste), calculé sur le montage avec les mêmes contrôles que « Vérifier avant d'exporter » (`server/src/studioquality.ts`) plus les plans de plus de 8 s. Une correction que le studio sait faire seul est un clic (annulable) ; sinon le bouton « Demander à <bot> » envoie la demande au bot. Ignorer un conseil le masque pour cette séance.
+- **Attentes** : après l'envoi, la barre dit « <bot> a reçu ta demande », puis « travaille sur ton montage… » (avec la ligne de réflexion du bot quand il en donne une), puis la réponse du bot. Les exports MP4 et l'analyse d'un rush gardent leurs propres cartes d'avancement (étapes, temps estimé, annulation).
+- **Mobile** : fermé au départ, un bouton rond flotte sur l'aperçu pour ne pas prendre la place des pistes ; ouvert, tout fait 44 px. Le choix ouvert/fermé est retenu (`localStorage`).
+- **Limites honnêtes** : le compagnon n'a pas de moteur propre. Ce que le bot sait faire dépend de son modèle et de ses outils ; hors ligne, seuls le câblage et l'interface sont testés (`web/scripts/studio-companion.test.mjs`, `web/scripts/studio-companion-ui.test.mjs`), pas la qualité d'un montage fait par un vrai modèle. Il n'y a pas encore de conseil sur le volume sonore saturé, ni de présence du compagnon dans la vidéo exportée. Textes dans les dix langues de l'appli.
+
 ## Points d’entrée pour la suite
 
 - `server/src/videostudio.ts` valide la propriété des médias, les scènes et la version, puis écrit un artefact. Le point d’entrée du bot et celui de l’interface utilisent le même enregistrement.

@@ -38,6 +38,7 @@ import { StudioClipTools } from "./StudioClipTools";
 import { StudioGraphics, type GraphicsPart } from "./StudioGraphics";
 import type { PresetCategory } from "../../../server/src/studiomotionpresets";
 import { StudioPlanBoard } from "./StudioPlanBoard";
+import { StudioCompanion } from "./StudioCompanion";
 import { checkMontage } from "../lib/studioQuality";
 import "./StudioFeatures.css";
 import { StudioSplitter } from "./StudioSplitter";
@@ -669,6 +670,8 @@ export function StudioEditor({ bot, name, preview, version, editable, mp4, threa
       {editable && <input ref={picker} type="file" hidden tabIndex={-1} aria-hidden="true" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) picked(file); }} />}
       {editable && autosave.offline && <p className="studio-offline" role="status" data-offline>{tr("studio.save.offline")}</p>}
       <ErrorNote>{error || (autosave.state === "error" && !autosave.offline ? autosave.error : "")}</ErrorNote>
+      <StudioCompanion bot={bot} name={name} story={model} version={version} editable={editable && !busy} phone={phone} thread={thread}
+        onSeek={previewAt} onChange={next => update(next, "film")} />
       {phone ? <>
         {viewer}
         <div className="studio-phone-tracks">

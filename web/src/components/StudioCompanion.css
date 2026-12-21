@@ -1,0 +1,45 @@
+/* The bot's companion beside the montage (StudioCompanion.tsx) and the home's « C'est pour quoi ? » box (StudioHome.tsx). */
+.studio-companion { display: grid; gap: .35rem; padding: .4rem .75rem; border-bottom: 1px solid var(--studio-line, rgba(255, 255, 255, .1)); background: var(--studio-surface, transparent); min-width: 0; }
+.studio-companion.is-closed { padding: .3rem .75rem; }
+.studio-companion-row { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.studio-companion-face { flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
+.studio-companion-form { flex: 1; display: flex; gap: .4rem; min-width: 0; }
+.studio-companion-form .input { flex: 1; min-width: 0; min-height: 38px; font-size: .95rem; }
+.studio-companion-form .btn, .studio-companion-close, .studio-companion-quick .btn, .studio-companion-open, .studio-companion-actions .btn { min-height: 34px; }
+@media (pointer: coarse) { .studio-companion-form .input, .studio-companion-form .btn, .studio-companion-close, .studio-companion-quick .btn, .studio-companion-open, .studio-companion-actions .btn { min-height: 44px; } }
+.studio-companion-quick { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.studio-companion-quick .btn { flex: none; white-space: nowrap; }
+.studio-companion-open { display: inline-flex; align-items: center; gap: .5rem; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 .25rem; }
+.studio-companion-count { min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; border-radius: 999px; display: inline-grid; place-items: center; background: #e0a63a; color: #1a1408; font-size: .75rem; }
+.studio-companion-status { margin: 0; min-height: 1.2em; font-size: .85rem; color: var(--studio-muted, inherit); overflow-wrap: anywhere; }
+.studio-companion[data-phase="working"] .studio-companion-status, .studio-companion[data-phase="sent"] .studio-companion-status { animation: studio-companion-pulse 1.6s ease-in-out infinite; }
+@keyframes studio-companion-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .studio-companion[data-phase] .studio-companion-status { animation: none; } }
+.studio-companion-error { margin: 0; padding: .35rem .6rem; border-inline-start: 3px solid #e5484d; font-size: .85rem; overflow-wrap: anywhere; }
+.studio-companion-advice { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.studio-companion-advice li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .75rem; padding: .25rem .6rem; border-inline-start: 3px solid #e0a63a; background: rgba(224, 166, 58, .1); font-size: .88rem; }
+.studio-companion-advice li > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.studio-companion-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+@media (max-width: 700px) { .studio-companion { padding: .4rem .5rem; } .studio-companion-face { width: 30px; height: 30px; } }
+
+/* The home's brief box. */
+.studio-ask { display: grid; gap: .6rem; padding: 1rem; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .04); }
+.studio-ask h2 { margin: 0; font-size: 1.25rem; }
+.studio-ask-box { display: grid; gap: .6rem; }
+.studio-ask-box textarea { width: 100%; min-height: 5.5rem; resize: vertical; font-size: 1rem; box-sizing: border-box; }
+.studio-ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.studio-ask-row .btn { min-height: 44px; }
+.studio-ask-files { flex: 1 1 10rem; min-width: 0; font-size: .85rem; overflow-wrap: anywhere; opacity: .85; }
+.studio-ask-hint { margin: 0; font-size: .85rem; opacity: .75; }
+.studio-ask-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.studio-ask-row label.btn { position: relative; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; }
+.studio-ask-row label.btn:focus-within { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+
+/* On a phone the closed companion floats over the preview, so the tracks keep their room. */
+.studio-room.is-phone { position: relative; }
+.studio-companion.is-closed[data-phone] { position: absolute; top: 3.9rem; inset-inline-end: .5rem; z-index: 6; padding: 0; border: 0; background: transparent; }
+.studio-companion.is-closed[data-phone] .studio-companion-open { min-width: 44px; padding: 0 .35rem; border-radius: 999px; background: rgba(20, 20, 24, .72); color: #fff; backdrop-filter: blur(6px); }
+.studio-companion.is-closed[data-phone] .studio-companion-open-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.studio-companion-advice li.studio-companion-more { border: 0; background: none; padding: 0; justify-content: flex-start; }
+.studio-companion-status:empty { display: none; }
