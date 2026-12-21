@@ -307,7 +307,7 @@ site.on(["GET", "HEAD"], "/l/:token", (c) => servePublicLink(c));
 
 // ── Public routes ────────────────────────────────────────────────────────────
 // Monitoring (monitor.ts): fast and public, so it says only ok / degraded / down and the first problem's short code.
-// `ok: true` means "a Ollobu answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
+// `ok: true` means "an Ollobu answers here" (the apps and the companion check it) — also when degraded. HTTP 200 unless
 // the database cannot be written or the disk is full ("down": 503), so Docker's / Coolify's healthcheck (curl -f) only
 // fails when the server really cannot work. The detail is for the server's owner: GET /api/health/deep. Plus the build (buildinfo.ts).
 api.get("/health", async (c) => {
@@ -1468,7 +1468,7 @@ api.get("/export/team", (c) => {
 api.post("/import/team", async (c) => {
   const user = c.get("user");
   const b = await body(c);
-  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not a Ollobu team file.");
+  if (b.sklubotTeam !== 1 || !Array.isArray(b.bots)) fail(400, "This is not an Ollobu team file.");
   let created = 0;
   for (const t of b.bots.slice(0, 30)) {
     if (!t || typeof t.name !== "string" || !t.name.trim()) continue;

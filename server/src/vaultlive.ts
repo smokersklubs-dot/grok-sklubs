@@ -166,7 +166,7 @@ async function fetchSecret(userId: string, provider: LiveProvider, ref: string, 
   return s;
 }
 
-/** Links an item of the connected vault: a Ollobu vault item « en direct », value read now and before each use. */
+/** Links an item of the connected vault: an Ollobu vault item « en direct », value read now and before each use. */
 export async function linkLive(userId: string, provider: LiveProvider, ref: string, name?: string): Promise<VaultRecord> {
   const s = await fetchSecret(userId, provider, ref, "");
   const wanted = clip(String(name ?? "").trim(), 80) || s.name || "Identifiant";

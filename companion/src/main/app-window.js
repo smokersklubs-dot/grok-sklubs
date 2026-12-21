@@ -270,7 +270,7 @@ function createAppShell(o) {
   /** @param {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} ev */
   const fromWeb = (ev) => !!webWin && !webWin.isDestroyed() && ev.sender.id === webWin.webContents.id && !!ev.senderFrame && core.sameOrigin(ev.senderFrame.url, origin());
 
-  /** Is a Ollobu server answering at this origin? (GET /api/health, public). @param {string} base */
+  /** Is an Ollobu server answering at this origin? (GET /api/health, public). @param {string} base */
   async function reachable(base) {
     try {
       const ctl = new AbortController();

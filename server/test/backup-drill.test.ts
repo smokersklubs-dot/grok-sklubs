@@ -12,7 +12,7 @@ import { assertDrillCleaned } from "./drill-cleanup.js";
 // encrypted with a passphrase, manifest, rotation) then deploy/restore-drill.sh (isolated project without network,
 // /api/health, counts, one sealed value opened). Everything is made under test names and removed afterwards; the real
 // install's volumes (sklubot_data, sklubot-home-*) are never touched.
-// Needs Docker and a Ollobu server image (SKLUBOT_TEST_APP_IMAGE, else "sklubot-server"); skipped cleanly without them
+// Needs Docker and an Ollobu server image (SKLUBOT_TEST_APP_IMAGE, else "sklubot-server"); skipped cleanly without them
 // (CI builds both the bots' computer image and the server image).
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const docker = (...args: string[]) => spawnSync("docker", args, { encoding: "utf8", timeout: 120_000 });

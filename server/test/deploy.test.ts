@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-// deploy/uninstall.sh (B-11) against a fake "docker" that answers from a list of what a Ollobu install created and
+// deploy/uninstall.sh (B-11) against a fake "docker" that answers from a list of what an Ollobu install created and
 // writes down every command it receives. The real Docker of this machine is never touched.
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = path.join(repo, "deploy", "uninstall.sh");

@@ -5,5 +5,5 @@ Sources (each pinned to one commit):
 Licence: MIT AND CC-BY-4.0 — the upstream licence file of that commit is in LICENSE.txt, unchanged (it holds both).
 How to give credit (from the upstream licence): link back to the repository github.com/mjmirza/app-store-compliance and keep this notice.
 
-Modified for Ollobu (2026-11-22): the five-step audit condensed into one method for a Ollobu bot reading the client's project; the references to the repository's scripts, data files, monitors and templates removed (none is bundled); the rule "never report clear while a critical finding stands" kept as the verdict rule; sending the app kept as the owner's act; translated into French.
+Modified for Ollobu (2026-11-22): the five-step audit condensed into one method for an Ollobu bot reading the client's project; the references to the repository's scripts, data files, monitors and templates removed (none is bundled); the rule "never report clear while a critical finding stands" kept as the verdict rule; sending the app kept as the owner's act; translated into French.
 Only text is included; no script, data file, picture or other file of the original folders is bundled. Names of other products are not used as titles.

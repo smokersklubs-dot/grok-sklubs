@@ -135,6 +135,6 @@ export async function noteCraftUpdate(bot: BotRecord, thread?: number, fetcher?:
   const u = await craftUpdate(fetcher);
   if (!u?.newer) return u;
   if (q.run("INSERT OR IGNORE INTO craft_version_notices (user_id, version, at) VALUES (?, ?, ?)", bot.userId, u.latest, now()).changes)
-    rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), "A newer Craft Anything version is out ({latest}). Ollobu keeps the checked version {current} until a Ollobu update verifies the new one: nothing is installed by itself.", { latest: u.latest, current: u.current }) }, thread || undefined);
+    rows.append(bot, { kind: "notice", tone: "info", text: tr(users.localeOf(bot.userId), "A newer Craft Anything version is out ({latest}). Ollobu keeps the checked version {current} until an Ollobu update verifies the new one: nothing is installed by itself.", { latest: u.latest, current: u.current }) }, thread || undefined);
   return u;
 }

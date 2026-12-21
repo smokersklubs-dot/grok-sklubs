@@ -1,6 +1,6 @@
 ---
 name: Slide decks
-description: Build a slide deck as a Ollobu page - numbered slides on a fixed 16:9 canvas, arrows, keyboard, swipe, "#6" links to slide 6, one slide per page when printed to PDF - from a ready frame, then publish it with page_publish.
+description: Build a slide deck as an Ollobu page - numbered slides on a fixed 16:9 canvas, arrows, keyboard, swipe, "#6" links to slide 6, one slide per page when printed to PDF - from a ready frame, then publish it with page_publish.
 ---
 
 > presentations — © 2026 Open Design contributors — Apache License 2.0, from github.com/nexu-io/open-design (commit 0725880). Modified for Ollobu: the deck frame and rules (packages/contracts/src/prompts/deck-framework.ts) and the layouts, theme rhythm and checklist of design-templates/simple-deck were shortened and rewritten for Ollobu pages (page_publish, page_edit, the page sandbox); numbering is visible, slides open by number (#6), storage is not used, and the OpenDesign viewer protocol was removed.

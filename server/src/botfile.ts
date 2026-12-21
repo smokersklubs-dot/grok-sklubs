@@ -36,7 +36,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max
 /** Reads a bot file (already parsed JSON) and makes the bot. Throws BotFileError with a readable reason. */
 export function importBot(userId: string, raw: unknown): BotRecord {
   const f = raw as Partial<BotFile> | null;
-  if (!f || typeof f !== "object" || f.format !== BOT_FILE_FORMAT) throw new BotFileError("This is not a Ollobu bot file.");
+  if (!f || typeof f !== "object" || f.format !== BOT_FILE_FORMAT) throw new BotFileError("This is not an Ollobu bot file.");
   if (typeof f.version !== "number" || f.version > BOT_FILE_VERSION) throw new BotFileError("This bot file comes from a newer Ollobu: update first.");
   const b = (f.bot ?? {}) as Partial<BotFile["bot"]>;
   const name = str(b.name, 60).trim();

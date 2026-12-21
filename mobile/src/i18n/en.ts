@@ -171,7 +171,7 @@ export const en: Record<Key, string> = {
   "server.errInvalid": "This address is not valid.",
   "server.errInsecure": "The address must start with https:// (http is only accepted for a local server).",
   "server.errUnreachable": "No server answers at this address. Check it and your connection.",
-  "server.errNotSklubot": "This server answers, but it is not a Ollobu server.",
+  "server.errNotSklubot": "This server answers, but it is not an Ollobu server.",
   "server.change": "Change server",
 
   "signin.tagline": "Your own team of AI bots — each with its own memory, skills, routines and computer.",

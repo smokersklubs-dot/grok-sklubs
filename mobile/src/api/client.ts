@@ -242,7 +242,7 @@ export function serverBuildOf(data: unknown): ServerBuild | undefined {
 /** « 0.1.0 · 40b4f2a »: the server's version and short commit, for the Settings « À propos » card. */
 export const serverBuildLabel = (b: ServerBuild) => (b.commit === "unknown" ? b.version : `${b.version} · ${b.commit.slice(0, 7)}`);
 
-/** GET /api/health without a session: is there a Ollobu server at this address? (and which build, when it says) */
+/** GET /api/health without a session: is there an Ollobu server at this address? (and which build, when it says) */
 export async function checkHealth(origin: string, fetchImpl?: FetchLike, timeoutMs = 10_000): Promise<{ ok: true; build?: ServerBuild } | { ok: false; reason: "unreachable" | "notSklubot" }> {
   const f = fetchImpl ?? ((url, init) => (globalThis.fetch as unknown as FetchLike)(url, init));
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;

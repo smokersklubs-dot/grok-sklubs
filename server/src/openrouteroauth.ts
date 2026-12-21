@@ -84,7 +84,7 @@ const TEXT: LocaleTexts<Record<Msg | "back", string>> = {
     save: "No se pudo guardar la clave. Inténtalo de nuevo.",
     https: "Conectarse con OpenRouter necesita una dirección https para este servidor (PUBLIC_URL).",
     busy: "Demasiados intentos. Espera un poco y vuelve a intentarlo.",
-    back: "Volver a Ollobu",
+    back: "Volver an Ollobu",
   },
   de: {
     ok: "Fertig: Dein OpenRouter-Konto ist verbunden. Du kannst dieses Fenster schließen.",
@@ -106,7 +106,7 @@ const TEXT: LocaleTexts<Record<Msg | "back", string>> = {
     save: "Non è stato possibile salvare la chiave. Riprova.",
     https: "L'accesso con OpenRouter richiede un indirizzo https per questo server (PUBLIC_URL).",
     busy: "Troppi tentativi. Aspetta un po' e riprova.",
-    back: "Torna a Ollobu",
+    back: "Torna an Ollobu",
   },
   pt: {
     ok: "Pronto: sua conta do OpenRouter está conectada. Você pode fechar esta janela.",

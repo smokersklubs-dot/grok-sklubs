@@ -3,7 +3,7 @@ name: Does my idea hold up?
 description: Help a business owner sharpen a raw idea (a product, a service, a shop, a campaign) and test it before investing - restate it, open five to eight variations, keep two or three directions, stress-test them, and give a reasoned verdict go / needs work / stop, on a one-page summary.
 ---
 
-> Adapted from agent-skills "idea-refine" (© 2025 Addy Osmani, MIT), ECC "product-lens" (© 2026 Affaan Mustafa and ECC contributors, MIT) and Spec Kit "assess" (© GitHub, Inc., MIT). Modified for Ollobu (2026-11-22): merged into one method for small-business owners, code and repository steps removed, verdict grid kept, output as a Ollobu page or file, translated into French.
+> Adapted from agent-skills "idea-refine" (© 2025 Addy Osmani, MIT), ECC "product-lens" (© 2026 Affaan Mustafa and ECC contributors, MIT) and Spec Kit "assess" (© GitHub, Inc., MIT). Modified for Ollobu (2026-11-22): merged into one method for small-business owners, code and repository steps removed, verdict grid kept, output as an Ollobu page or file, translated into French.
 
 # Does my idea hold up?
 

@@ -3,7 +3,7 @@ name: Project brief
 description: For a project the owner hands over (a website, a shop, a campaign, a big document), write a short brief - what, for whom, scenarios by priority, success criteria, what is out of scope, open questions - have it approved, check the plan against it before starting, and at the end tick each success criterion with its proof.
 ---
 
-> Adapted from Spec Kit "specify", "analyze" and "converge" with its specification template (© GitHub, Inc., MIT). Modified for Ollobu (2026-11-22): rewritten for non-technical projects run by a Ollobu bot, files and git steps replaced by a Ollobu file and goal mode, translated into French.
+> Adapted from Spec Kit "specify", "analyze" and "converge" with its specification template (© GitHub, Inc., MIT). Modified for Ollobu (2026-11-22): rewritten for non-technical projects run by an Ollobu bot, files and git steps replaced by an Ollobu file and goal mode, translated into French.
 
 # Project brief
 

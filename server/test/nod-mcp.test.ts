@@ -100,6 +100,6 @@ test("what counts as the user's own network; public addresses and link-local are
 test("hosted mode never accepts a private address, even typed", async () => {
   process.env.HOSTED_MODE = "1";
   try {
-    assert.throws(() => checkPrivateConnectorUrl("http://192.168.1.2/mcp"), /only possible on a Ollobu you host yourself/);
+    assert.throws(() => checkPrivateConnectorUrl("http://192.168.1.2/mcp"), /only possible on an Ollobu you host yourself/);
   } finally { delete process.env.HOSTED_MODE; }
 });

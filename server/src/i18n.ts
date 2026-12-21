@@ -806,9 +806,9 @@ const FR: Record<string, string> = {
   // "Modèles d'équipe" (teamfile.ts).
   "This file is empty.": "Ce fichier est vide.",
   "This file is too large ({kb} KB; 200 KB at most).": "Ce fichier est trop gros ({kb} Ko ; 200 Ko au plus).",
-  "This is not a Ollobu team file: it should start with a “---” header and have a “## Bot: name” section per bot.": "Ce n'est pas un fichier d'équipe Ollobu : il doit commencer par un en-tête « --- » et avoir une section « ## Bot: nom » par bot.",
+  "This is not an Ollobu team file: it should start with a “---” header and have a “## Bot: name” section per bot.": "Ce n'est pas un fichier d'équipe Ollobu : il doit commencer par un en-tête « --- » et avoir une section « ## Bot: nom » par bot.",
   "This address gives a web page, not a team file. Use the file's raw address.": "Cette adresse donne une page web, pas un fichier d'équipe. Utilise l'adresse brute du fichier (« Raw » sur GitHub).",
-  "This is not a Ollobu team file (its format is “{format}”).": "Ce n'est pas un fichier d'équipe Ollobu (son format est « {format} »).",
+  "This is not an Ollobu team file (its format is “{format}”).": "Ce n'est pas un fichier d'équipe Ollobu (son format est « {format} »).",
   "This file has no bot: each bot starts with a line “## Bot: its name”.": "Ce fichier n'a aucun bot : chaque bot commence par une ligne « ## Bot: son nom ».",
   "That section does not exist.": "Cette section n'existe pas.", "That bot does not exist.": "Ce bot n'existe pas.",
   "There is no bot to export here.": "Il n'y a aucun bot à exporter ici.", "My team": "Mon équipe", "Your file": "Ton fichier",

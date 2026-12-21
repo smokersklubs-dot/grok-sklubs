@@ -35,7 +35,7 @@ flowchart TD
 
 ## Show it
 
-- **In a Ollobu page or artifact** (preferred, stays editable): include the Mermaid library that Ollobu serves itself, pinned: `<script src="/runtime/mermaid@12.3.0/mermaid.min.js"></script>` (outside libraries are blocked in pages and artifacts: never load Mermaid from another site), put the text in `<pre class="mermaid">…</pre>`, call `mermaid.initialize({ startOnLoad: true, theme: "neutral" })`, and also keep the Mermaid text under the drawing (a "Source" block) so it can be edited. Check light and dark and phone width (screen_view).
+- **In an Ollobu page or artifact** (preferred, stays editable): include the Mermaid library that Ollobu serves itself, pinned: `<script src="/runtime/mermaid@12.3.0/mermaid.min.js"></script>` (outside libraries are blocked in pages and artifacts: never load Mermaid from another site), put the text in `<pre class="mermaid">…</pre>`, call `mermaid.initialize({ startOnLoad: true, theme: "neutral" })`, and also keep the Mermaid text under the drawing (a "Source" block) so it can be edited. Check light and dark and phone width (screen_view).
 - **As an image file** (for a document, a slide or an email): render on your computer with Mermaid's own command-line renderer, `@mermaid-js/mermaid-cli`, already installed on your computer at a pinned version (it uses the computer's own Chromium, nothing goes online): `mmdc -i diagram.mmd -o diagram.svg` (or `.png -s 2` for a sharp picture) and look at the result.
 - **Never** paste the diagram into an online rendering service (it would receive the content).
 

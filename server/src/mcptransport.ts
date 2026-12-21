@@ -69,7 +69,7 @@ export function looksPrivateHost(hostname: string): boolean {
  * this). Refused in hosted mode (the server's own network belongs to the operator). Returns the origin it is bound to.
  */
 export function checkPrivateConnectorUrl(raw: string): string {
-  if (hostedMode()) throw new PrivateAddressError("A private network address is only possible on a Ollobu you host yourself.");
+  if (hostedMode()) throw new PrivateAddressError("A private network address is only possible on an Ollobu you host yourself.");
   let url: URL;
   try { url = new URL(raw); } catch { throw new PrivateAddressError("That does not look like a valid URL."); }
   if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new PrivateAddressError("Use an http:// or https:// address without a name or password in it.");

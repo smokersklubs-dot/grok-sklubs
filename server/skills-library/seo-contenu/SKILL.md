@@ -3,7 +3,7 @@ name: SEO content
 description: Plan and write content that ranks and gets cited for a small business - a strategy by stage (find, leverage, optimise, win), topic clusters from overlapping search results, a competitive brief with real information gain, first-hand quality (who, how, why), and a final clean-up - without invented figures.
 ---
 
-> Adapted from claude-seo "seo-content", "seo-content-brief", "seo-cluster" and "seo-plan" (© 2026 agricidaniel, MIT) and from "FLOW SEO" by Daniel Agrici (https://github.com/AgriciDaniel/flow), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): its Find, Leverage, Optimize, Win stages and the common structure of its prompts. Modified for Ollobu (2026-11-22): condensed, paid keyword tools removed, searches done with search_web and the bot's browser, prompts rewritten as steps for a Ollobu bot, translated into French. Changes were made.
+> Adapted from claude-seo "seo-content", "seo-content-brief", "seo-cluster" and "seo-plan" (© 2026 agricidaniel, MIT) and from "FLOW SEO" by Daniel Agrici (https://github.com/AgriciDaniel/flow), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): its Find, Leverage, Optimize, Win stages and the common structure of its prompts. Modified for Ollobu (2026-11-22): condensed, paid keyword tools removed, searches done with search_web and the bot's browser, prompts rewritten as steps for an Ollobu bot, translated into French. Changes were made.
 
 # SEO content
 

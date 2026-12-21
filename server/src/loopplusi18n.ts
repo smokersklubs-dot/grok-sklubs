@@ -23,5 +23,5 @@ export const LOOPPLUS_FR: Record<string, string> = {
   // L174 (agent/toolcode.ts)
   "Running code that calls tools": "Exécute du code qui appelle des outils",
   // L158 (agent/creationplus.ts)
-  "A newer Craft Anything version is out ({latest}). Ollobu keeps the checked version {current} until a Ollobu update verifies the new one: nothing is installed by itself.": "Une nouvelle version de Craft Anything est sortie ({latest}). Ollobu garde la version vérifiée {current} jusqu'à ce qu'une mise à jour de Ollobu vérifie la nouvelle : rien n'est installé tout seul.",
+  "A newer Craft Anything version is out ({latest}). Ollobu keeps the checked version {current} until an Ollobu update verifies the new one: nothing is installed by itself.": "Une nouvelle version de Craft Anything est sortie ({latest}). Ollobu garde la version vérifiée {current} jusqu'à ce qu'une mise à jour de Ollobu vérifie la nouvelle : rien n'est installé tout seul.",
 };

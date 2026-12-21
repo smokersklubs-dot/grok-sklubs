@@ -1,5 +1,5 @@
 /**
- * Backup checks (SK-P0-04), run inside a Ollobu container by deploy/restore-drill.sh (and usable by hand):
+ * Backup checks (SK-P0-04), run inside an Ollobu container by deploy/restore-drill.sh (and usable by hand):
  *
  *   node server/dist/backupcheck.js            → JSON: integrity_check, row counts, and whether one sealed value
  *                                                 (vault, connector token…) opens with this server's SESSION_SECRET

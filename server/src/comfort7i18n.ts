@@ -27,7 +27,7 @@ export const COMFORT7_FR: Record<string, string> = {
   "This file is protected by a password.": "Ce fichier est protégé par un mot de passe.",
   "This file is too large to preview.": "Ce fichier est trop gros pour un aperçu.",
   "This file uses a compression Ollobu cannot read.": "Ce fichier utilise une compression que Ollobu ne sait pas lire.",
-  "This is not a Ollobu bot file.": "Ce n'est pas un fichier de bot Ollobu.",
+  "This is not an Ollobu bot file.": "Ce n'est pas un fichier de bot Ollobu.",
   "Wait until the bot has finished, then open that conversation again.": "Attends que le bot ait fini, puis rouvre cette conversation.",
   "Wait until this message is finished.": "Attends que ce message soit fini.",
   "Choose an available model.": "Choisis un modèle disponible.",

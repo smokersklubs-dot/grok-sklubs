@@ -35,7 +35,7 @@ const FR: Record<string, string> = {
   "This file has no header: a team file starts with a line “---”, then “format: sklubot-team/1”.": "Ce fichier n'a pas d'en-tête : un fichier d'équipe commence par une ligne « --- », puis « format: sklubot-team/1 ».",
   "The header is not closed: add a line “---” after it.": "L'en-tête n'est pas fermé : ajoute une ligne « --- » après lui.",
   "This is an older Ollobu team file: open it with « Partir d'un modèle » → Fichier.": "C'est un ancien fichier d'équipe Ollobu : ouvre-le avec « Partir d'un modèle » → Fichier.",
-  "This is not a Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).": "Ce n'est pas un fichier d'équipe Ollobu (son format est « {format} » ; attendu : « sklubot-team/1 »).",
+  "This is not an Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).": "Ce n'est pas un fichier d'équipe Ollobu (son format est « {format} » ; attendu : « sklubot-team/1 »).",
   "This file does not say its format: add “format: sklubot-team/1” to its header.": "Ce fichier ne dit pas son format : ajoute « format: sklubot-team/1 » à son en-tête.",
   "This file has no bot: add a “bots:” list with at least one “- name: …”.": "Ce fichier n'a aucun bot : ajoute une liste « bots: » avec au moins un « - name: … ».",
   "The header cannot be read, line {line}: {detail}": "L'en-tête ne se lit pas, ligne {line} : {detail}",
@@ -185,7 +185,7 @@ export function parseTeamMd(raw: string, opts: { locale?: Locale; timezone?: str
   if (format === "sklubot-equipe") throw new TeamMdError("old_format", "This is an older Ollobu team file: open it with « Partir d'un modèle » → Fichier.");
   if (!format) throw new TeamMdError("no_format", "This file does not say its format: add “format: sklubot-team/1” to its header.");
   const fv = /^sklubot-team\/(\d+)$/.exec(format);
-  if (!fv) throw new TeamMdError("not_team_file", "This is not a Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).", { format: clip(format, 40) });
+  if (!fv) throw new TeamMdError("not_team_file", "This is not an Ollobu team file (its format is “{format}”; expected “sklubot-team/1”).", { format: clip(format, 40) });
   if (Number(fv[1]) > 1) warnings.push({ code: "newer_version", n: Number(fv[1]) });
 
   const head = L(locale, "en-tête", "header");

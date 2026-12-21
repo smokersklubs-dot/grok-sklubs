@@ -129,7 +129,7 @@ export const ERRORS_FR: Record<string, string> = {
   "This routine is already running.": "Cette routine tourne déjà.",
   "That does not look like a Telegram bot token.": "Ça ne ressemble pas à un jeton de bot Telegram.",
   "Visibility is link or private.": "La visibilité est « link » (par lien) ou « private » (privée).",
-  "This is not a Ollobu team file.": "Ce n'est pas un fichier d'équipe Ollobu.",
+  "This is not an Ollobu team file.": "Ce n'est pas un fichier d'équipe Ollobu.",
   "Too large: paste 200 KB of text at most.": "Trop long : colle 200 Ko de texte au plus.",
   "This file is too large (200 KB at most).": "Ce fichier est trop gros (200 Ko au plus).",
   "That computer is not connected.": "Cet ordinateur n'est pas connecté.",

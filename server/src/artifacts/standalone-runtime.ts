@@ -104,7 +104,7 @@ function exportData(){return run(function(){
  return out;
 })}
 /* Adds what does not exist yet (a value only where none is saved, an entry only for a new id), all or nothing.
-   Reads this format or a Ollobu records backup ({format:"sklubot-records-1",scope,collections}). */
+   Reads this format or an Ollobu records backup ({format:"sklubot-records-1",scope,collections}). */
 function importData(data){return run(function(){
  if(!data||typeof data!=="object")throw new Error("invalid");
  var cols=data.format==="sklubot-records-1"?{}:data.collections||{},writes=[],added=0,skipped=0;

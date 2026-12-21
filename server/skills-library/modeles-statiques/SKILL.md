@@ -3,7 +3,7 @@ name: Static page templates
 description: Build a dashboard, a filterable table, a multi-step form or a kanban board from a ready, tested HTML file kept with this skill - start from the template, never from scratch, reread every line and replace each example value, then check it at phone and desktop width. Also how to do the same as a small React app.
 ---
 
-> Adapted from Astryx (github.com/meta/astryx, commit fa22c93; © Meta Platforms, Inc., MIT): its page templates "dashboard-scorecard", "table-filter", "form-wizard" and "kanban-board" and its rule "start every page from a template". Modified for Ollobu (2026-11-22): rewritten as four HTML files without any library (kept with this skill), the workflow written for a Ollobu bot (skill_read with file, page_publish, screen_view), translated into French.
+> Adapted from Astryx (github.com/meta/astryx, commit fa22c93; © Meta Platforms, Inc., MIT): its page templates "dashboard-scorecard", "table-filter", "form-wizard" and "kanban-board" and its rule "start every page from a template". Modified for Ollobu (2026-11-22): rewritten as four HTML files without any library (kept with this skill), the workflow written for an Ollobu bot (skill_read with file, page_publish, screen_view), translated into French.
 
 # Static page templates
 

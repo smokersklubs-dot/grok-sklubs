@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 /**
- * ART-08 — a Ollobu creation (an artifact) installed as an application on this computer.
+ * ART-08 — an Ollobu creation (an artifact) installed as an application on this computer.
  *
  * An installed application is NOT a copy of the creation: it is a window of this same desktop app that opens the
  * creation's « app mode » page on the user's own server (`<server>/?app=<token>`, web/src/components/AppMode.tsx), in the

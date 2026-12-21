@@ -3,7 +3,7 @@ name: Site tester
 description: Test a site or a page the way a customer would before (and after) it goes live - visit every section, click, fill forms, try empty and wrong inputs, at phone and computer width - and write a report where every problem comes with its steps and a screenshot, so it can be reproduced and fixed.
 ---
 
-> Adapted from vercel-labs/agent-browser "dogfood" with its report template and issue list (© 2025 Vercel Inc., Apache License 2.0). Modified for Ollobu (2026-11-22): the command-line browser and its video recording replaced by Ollobu's browser tools (browser_open, element_snapshot, element_click, element_type, screen_view, browser_tabs) and screenshots; sign-in through the vault and the owner's takeover; report saved as a Ollobu file; translated into French.
+> Adapted from vercel-labs/agent-browser "dogfood" with its report template and issue list (© 2025 Vercel Inc., Apache License 2.0). Modified for Ollobu (2026-11-22): the command-line browser and its video recording replaced by Ollobu's browser tools (browser_open, element_snapshot, element_click, element_type, screen_view, browser_tabs) and screenshots; sign-in through the vault and the owner's takeover; report saved as an Ollobu file; translated into French.
 
 # Site tester
 

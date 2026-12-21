@@ -114,7 +114,7 @@ button,.go{display:inline-block;background:var(--accent);color:#fff;border:0;bor
   const action = signedIn
     ? `<form method="post" action="/api/bot-share/${esc(token)}/import"><button type="submit">${esc(tr(loc, "Add this bot to my account"))}</button></form>`
     : `<a class="go" href="${esc(config.publicUrl)}/">${esc(tr(loc, "Sign in to Ollobu, then open this link again to add the bot"))}</a>`;
-  return `${head(b.botName)}<h1>${esc(b.botName)}</h1><p class="sub">${esc(tr(loc, "A Ollobu bot, shared by its owner. Adding it creates your own copy: its instructions and skills, on your account's default model. No conversation, memory or key travels with it."))}</p>`
+  return `${head(b.botName)}<h1>${esc(b.botName)}</h1><p class="sub">${esc(tr(loc, "An Ollobu bot, shared by its owner. Adding it creates your own copy: its instructions and skills, on your account's default model. No conversation, memory or key travels with it."))}</p>`
     + (b.preview ? `<div class="card">${esc(b.preview)}</div>` : "")
     + `${action}</main></body></html>`;
 }
