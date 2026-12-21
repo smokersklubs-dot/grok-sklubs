@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { Shell } from "../App";
 import { useStore } from "../store";
 import type { AppSection } from "../store";
+import type { ReliabilitySettings } from "../types";
 import { chatRows, GALLERY_BOT_ID, NOW, type FixtureOptions } from "./fixtures";
 import { commandFixture, commandStoreState } from "./commandFixtures";
 import { galleryFile, workFixture, workGet } from "./workFixtures"; // lot B: sample missions and créations
@@ -44,6 +45,24 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/models") return json({ models: [{ ref: "claude-code:sonnet", provider: "claude-code", model: "sonnet", kind: "subscription", engine: "claude-code" }, { ref: "openrouter:google/gemini-2.5-flash", provider: "openrouter", model: "google/gemini-2.5-flash", kind: "api" }] });
       if (path === "/voice") return json({ status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" }, settings: {} });
       if (path === "/push") return json({ publicKey: "gallery", devices: [], settings: {} });
+      // Réglages → Compte and Modèles (&settings=account|models), as the server answers Léa, a member who does not own
+      // the server: the shared fake server's catch-all `{}` made TwoFactorSettings, ModelsSection and their neighbours
+      // throw (scripts/gallery-settings-phone.test.mjs). Owner-only routes answer 403, as the real ones do.
+      if (["/settings/smtp", "/settings/google-login", "/server/update", "/settings/backup"].includes(path)) return new Response(JSON.stringify({ error: L("Réservé au propriétaire du serveur.", "Only the owner of this server can see this.") }), { status: 403, headers: { "Content-Type": "application/json" } });
+      if (path === "/account/email") return json({ email: "lea@example.com", pending: null, mail: false, hasPassword: true, twoFactor: false }); // accountmail.ts
+      if (path === "/account/2fa") return json({ twoFactor: { enabled: false, enabledAt: null, recoveryLeft: 0, hasPassword: true }, sessions: 2 }); // twofactor.ts
+      if (path === "/account/deletion") return json({ needsPassword: true }); // accountdeletion.ts
+      if (path === "/auth/google/status") return json({ enabled: false }); // googlelogin.ts: sign-in with Google not set up
+      if (path === "/account/google") return json({ enabled: false, linked: false, email: null, hasPassword: true });
+      if (path === "/reliability") return json({ fallbackModels: [], maxRetries: 3, maxContinuations: 3, mutualAid: true, freeRelay: true, envFallbacks: [], freeDefaults: ["openrouter:google/gemini-2.5-flash"] } satisfies ReliabilitySettings); // routes.ts reliabilityOf
+      if (path === "/openrouter/status") return json({ connected: false, viaSignIn: false, own: null, shared: { eligible: true, available: true, usedToday: 4, cap: 50, poolRemaining: null }, links: { credits: "https://openrouter.ai/settings/credits", keys: "https://openrouter.ai/settings/keys", privacy: "https://openrouter.ai/settings/privacy" } }); // openrouteroauth.ts, not connected
+      if (path === "/connect-subscription") return json({ allowed: true, why: null, whyText: null, personalChatGPT: false, personalConnected: false, bots: [{ id: JUNO, name: "Juno", primary: true }], mainBotId: JUNO }); // subscriptionconnect.ts
+      if (path === "/freellmapi") return json({ available: false, freeRef: "", dailyLimit: 0, providers: [] }); // freellmapi.ts: not installed
+      if (path === "/monservice") return json({ slot: null, server: false }); // monserviceroutes.ts
+      if (path === "/model-groups") return json({ editable: true, groups: [] }); // modelgrouproutes.ts
+      if (path === "/model-quota") return json({ keys: [] });
+      if (path === "/api-providers") return json({ providers: [], presets: {} }); // routes.ts: no provider of one's own
+      if (path === "/model-prices") return json({ owner: false, unknownEstimate: { input: 3, output: 15, cached: 0.3 }, checkedOn: "2026-12-01", models: [] }); // routes.ts serverModelPrices
       // Lot C, an agent's profile: its voice, channels and the night shift (sample answers).
       if (/^\/bots\/[^/]+\/voice\/choice$/.test(path)) return json({ choice: null, account: { provider: "piper", voice: "" }, fish: { hasKey: false }, kokoro: { available: false }, piper: { available: true }, current: { auto: true, voiceName: "Siwis", gender: null }, status: { mode: "server", stt: "whisper-cpp", tts: "piper", reason: "" } });
       if (/^\/bots\/[^/]+\/channels$/.test(path)) return json({ slack: { connected: true, team: "Exemple", botUser: "juno" }, discord: { connected: false }, imap: { connected: false }, contacts: [], groups: [] });
