@@ -74,6 +74,14 @@ test("a clean stop is still a clean stop", async () => {
   assert.doesNotMatch(s.log, /\[freeze guard\]/);
 });
 
+test("a delay too short to be one (« 1 » for « on ») is the usual delay: a server that only works a second at a time is not stopped", async () => {
+  const code = `import { startFreezeGuard } from "./src/freezeguard.ts"; startFreezeGuard();
+    let n = 0; const work = () => { const end = Date.now() + 1500; while (Date.now() < end); if (++n < 4) setTimeout(work, 50); }; setTimeout(work, 1000);`;
+  const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], { cwd: path.resolve(import.meta.dirname, ".."), stdio: "ignore", env: { PATH: process.env.PATH, HOME: root, FREEZE_RESTART_SEC: "1" } });
+  children.push(child);
+  assert.deepEqual(await new Promise((r) => child.once("exit", (status, signal) => r([status, signal]))), [0, null]);
+});
+
 test("every Compose file that relaunches the server also lets the guard stop it: not the first process, and a limit wide enough for a busy server", () => {
   // From inside a container its first process cannot be stopped (pid_namespaces(7)): « init: true » puts a small one there.
   for (const [file, service] of [["docker-compose.vps.yml", "sklubot"], ["docker-compose.coolify.yml", "sklubot"], ["docker-compose.preprod.yml", "sklubot-preprod"]]) {

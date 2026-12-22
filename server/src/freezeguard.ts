@@ -26,8 +26,10 @@ setInterval(() => {
   process.kill(process.pid, "SIGKILL");
 }, tick * 1000);`;
 
-export function startFreezeGuard(limitSec = Number(process.env.FREEZE_RESTART_SEC)) {
-  if (!(limitSec > 0)) return;
+export function startFreezeGuard(asked = Number(process.env.FREEZE_RESTART_SEC)) {
+  if (!(asked > 0)) return;
+  // Under 5 s it is no delay but a switch (« 1 » for « on »), and would stop a server that is only busy: the usual one.
+  const limitSec = asked < 5 ? 180 : asked;
   // The first process of a container cannot be stopped from inside it (pid_namespaces(7)): « init: true » in Compose.
   if (process.pid === 1) { console.warn("[freeze guard] off: this server is the container's first process. Add « init: true » to its service (docker run --init)."); return; }
   const turns = new Int32Array(new SharedArrayBuffer(4));
