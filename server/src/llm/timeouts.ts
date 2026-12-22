@@ -1,5 +1,6 @@
 import { config } from "../config.js";
-import { ProviderError, type LlmProvider, type TurnRequest, type TurnResult } from "./types.js";
+import { CHARS_PER_TOKEN, requestTokens } from "./estimate.js";
+import { ProviderError, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./types.js";
 
 /**
  * Time limits on every model call made through an API provider, kept on our side (an AbortController and timers: no
@@ -68,12 +69,13 @@ export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, gi
   };
   const endSlow = () => { if (slowTimer) clearTimeout(slowTimer); if (undoSlow) { const u = undoSlow; undoSlow = undefined; u(); } };
   armSlow();
-  const lively: TurnRequest = !watchSlow ? req : {
-    ...req,
+  const received = watchReceived(provider.id, req);
+  const lively: TurnRequest = !watchSlow ? received.req : {
+    ...received.req,
     onActivity: () => { armSlow(); req.onActivity?.(); },
-    onText: (d) => { armSlow(); req.onText?.(d); },
-    onReasoning: (d) => { armSlow(); req.onReasoning?.(d); },
-    onToolStart: (id, name) => { armSlow(); req.onToolStart?.(id, name); },
+    onText: (d) => { armSlow(); received.req.onText?.(d); },
+    onReasoning: (d) => { armSlow(); received.req.onReasoning?.(d); },
+    onToolStart: (id, name) => { armSlow(); received.req.onToolStart?.(id, name); },
   };
   const started = Date.now();
   try {
@@ -81,9 +83,43 @@ export async function runTurnGuarded(provider: LlmProvider, req: TurnRequest, gi
     // The time the call took, for the usage lines (usage.ts duration_ms): kept when the provider measured it itself.
     return res?.usage && res.usage.durationMs === undefined ? { ...res, usage: { ...res.usage, durationMs: Date.now() - started } } : res;
   } catch (err) {
+    received.cut(Date.now() - started);
     try { callHooks.failed?.({ providerId: provider.id, model: req.model }, err); } catch { /* a hook never breaks the call's own error */ }
     throw err;
   } finally { endSlow(); }
+}
+
+/**
+ * What a call receives while it runs, for a caller that wants to know what a call ended before its result had used
+ * (`onCut`): the counts the provider gave, else the request's estimated size and the text, reasoning and tool calls received.
+ * Nothing is reported when no answer had started.
+ */
+function watchReceived(providerId: string, req: TurnRequest): { req: TurnRequest; cut(durationMs: number): void } {
+  const { onCut } = req;
+  if (!onCut) return { req, cut: () => {} };
+  let answered = false, chars = 0, reasoning = 0;
+  let given: Pick<TurnUsage, "inputTokens" | "outputTokens" | "cachedTokens"> | null = null;
+  return {
+    req: {
+      ...req,
+      onCut: undefined, // reported here, once, whatever the provider calls in turn
+      onText: (d) => { answered = true; chars += d.length; req.onText?.(d); },
+      onReasoning: (d) => { answered = true; chars += d.length; reasoning += d.length; req.onReasoning?.(d); },
+      onToolStart: (id, name) => { answered = true; chars += name.length; req.onToolStart?.(id, name); },
+      onToolInput: (n) => { answered = true; chars += n; req.onToolInput?.(n); },
+      onUsage: (u) => { answered = true; given = { ...u }; req.onUsage?.(u); },
+    },
+    cut(durationMs) {
+      if (!answered) return;
+      const output = Math.ceil(chars / CHARS_PER_TOKEN);
+      try {
+        onCut({ providerId, model: req.model, usage: {
+          inputTokens: given?.inputTokens ?? requestTokens(req), cachedTokens: given?.cachedTokens ?? 0,
+          outputTokens: Math.max(given?.outputTokens ?? 0, output), reasoningTokens: Math.ceil(reasoning / CHARS_PER_TOKEN), durationMs, partial: true,
+        } });
+      } catch (err) { console.error("[cut call]", err); } // counting never replaces the call's own error
+    },
+  };
 }
 
 async function guarded(provider: LlmProvider, req: TurnRequest, limits: ModelTimeouts): Promise<TurnResult> {

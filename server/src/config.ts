@@ -110,6 +110,8 @@ export const config = {
   diskFreeMinMb: Math.max(0, num("DISK_FREE_MIN_MB", 2048)),
   /** Load fix 3: free space (MB) under which no NEW bot computer (container + home volume, ~150-250 MB) is made: a card says so. 0 = off. */
   computerDiskMinMb: Math.max(0, num("COMPUTER_DISK_MIN_MB", 3072)),
+  /** Hosted mode: what each computer may keep on its own disk (MB: browser, tools, downloads) before it counts in its account's storage (computerdisk.ts). */
+  computerHomeFreeMb: Math.max(0, num("COMPUTER_HOME_FREE_MB", 2048)),
   /** Load fix 3: page checks that must start a sleeping computer run this many at a time, the others wait their turn. */
   /** Load fix 6: scheduled routines due at the same moment start this many ms apart (never twice, never lost). */
   routineStartGapMs: Math.max(0, num("ROUTINE_START_GAP_MS", 150)),

@@ -123,6 +123,12 @@ pre.version-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-discussion { display: contents; }
 .chat-discussion.is-hidden { display: none; }
 .surface-strip { display: none; }
+.surface-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+.surface-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13.5px; font-weight: 650; min-width: 0; }
+.surface-tab.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+.surface-tab .home-count { min-width: 18px; height: 18px; font-size: 11px; }
+/* On a computer the tabs keep to their own width, in line with the messages, instead of stretching over the conversation. */
+@media (min-width: 721px) { .surface-tabs { flex: none; align-self: flex-start; width: fit-content; min-width: 340px; margin: 8px var(--gutter) 0; } }
 .surface-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .surface-body > .main { flex: 1 1 auto; }
 .surface-pad { padding: 12px var(--gutter) 24px; }
@@ -144,10 +150,6 @@ pre.version-text { white-space: pre-wrap; overflow-wrap: anywhere; }
   /* The mission chip leaves its place to the tabs on a phone. */
   .chat-head .mission-chip { display: none; }
   .surface-strip { display: block; flex: none; padding: 6px 12px 4px; border-bottom: 1px solid var(--border); }
-  .surface-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
-  .surface-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: var(--r-pill); color: var(--text-2); font-size: 13.5px; font-weight: 650; min-width: 0; }
-  .surface-tab.is-active { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
-  .surface-tab .home-count { min-width: 18px; height: 18px; font-size: 11px; }
   /* Inside a conversation the conversation is the whole screen: no bottom bar; the drawer (its back arrow) holds the
      conversations and the seven destinations. */
   .shell.is-conversation { padding-bottom: 0; }

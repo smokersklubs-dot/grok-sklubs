@@ -4,18 +4,21 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
-import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnRequest, type TurnResult, type TurnUsage } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { acceptedTerms } from "./termsversion.js"; import { freeServiceOffer, noAiNotice } from "./freeservice.js"; import { freeModelFamily } from "./free-model-relay.js";
+import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js"; import { readsImages } from "./llm/imagetext.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
   HostedStopReason, Locale, PlanInviteView, PlanKind, PlanLimitKind, RowBody, SubscriptionStatus,
 } from "./shared.js";
 import { audit, bots, clip, newId, now, rows, sha256, users, type BotRecord } from "./store.js";
-import { recordEstimate, setPayerHook } from "./usage.js";
+import { costEstimate, recordEstimate, setPayerHook } from "./usage.js";
+import { requestTokens } from "./llm/estimate.js";
 import { setBotGuard } from "./store.js";
 import { setRoutineGuard } from "./routines.js";
 import { setLibraryWriteGuard } from "./computer.js";
 import { linuxMachines, setAwakeLimit } from "./linux.js";
+import { subscriptionsOn } from "./billing/paddle.js";
+import { planOpen } from "./clientshared/publicPlans.js"; import { addressHeld } from "./heldaddress.js";
 
 /**
  * The commercial "hosted mode" (docs/MODE-HEBERGE.md): plans, customer accounts and their statuses, metering of what the
@@ -49,8 +52,8 @@ const FR: Record<string, string> = {
   "Your bots join your video meetings": "Tes bots rejoignent tes réunions en visio",
   "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
     "Ton offre ne comprend pas le partage de bots avec une équipe. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
-  "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.":
-    "Ton offre ne comprend pas les réunions : tes bots ne peuvent pas en rejoindre. Change d'offre (les offres : /pricing), ou demande à la personne qui gère ce serveur de l'activer.",
+  "Your plan does not include meetings: your bots cannot join one. What each plan includes: /pricing. You can also ask the owner of this server to turn them on.":
+    "Ton offre ne comprend pas les réunions : tes bots ne peuvent pas en rejoindre. Ce que comprend chaque offre : /pricing. Tu peux aussi demander à la personne qui gère ce serveur de les activer.",
   "This month's AI budget of your plan ({budget} €) is used up on the service's AI keys. Top up your budget, switch this bot to your own API key (Settings → Models), or wait until {date}, when it starts again.":
     "Le budget IA du mois de ton offre ({budget} €) est épuisé sur les clés d'IA du service. Recharge ton budget, passe ce bot sur ta propre clé d'API (Réglages → Modèles), ou attends le {date}, quand il repart à zéro.",
   "Your account is suspended, so your bots are paused and nothing runs. You can still sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
@@ -67,14 +70,24 @@ const FR: Record<string, string> = {
     "Ton offre permet {n} routines actives. Mets-en une en pause ou supprime-la, ou change d'offre (les offres : /tarifs), pour en ajouter une.",
   "Your plan allows {n} computer(s) awake at once, and they are all busy. Wait a moment and try again, put one to sleep (Settings → Bot desktops), or change plan (the plans: /pricing).":
     "Ton offre permet {n} ordinateur(s) allumé(s) en même temps, et ils sont tous occupés. Attends un peu puis réessaie, mets-en un en veille (Réglages → Bureaux des bots), ou change d'offre (les offres : /tarifs).",
+  "Your plan's storage ({limit}) is full ({used} used, with what your computers keep on their disks), so this computer is off. Nothing was deleted. Delete files from your bots' libraries or from the list in this chat, or change plan (the plans: /pricing).":
+    "L'espace de stockage de ton offre ({limit}) est plein ({used} utilisés, avec ce que tes ordinateurs gardent sur leurs disques) : cet ordinateur est donc éteint. Rien n'a été supprimé. Supprime des fichiers des bibliothèques de tes bots ou de la liste de cette conversation, ou change d'offre (les offres : /pricing).",
+  "This computer had written {size} outside its home folder, more than your plan's storage allows: it was turned off and will be made again from the start. Its home folder and its library are kept; what was installed elsewhere is not.":
+    "Cet ordinateur avait écrit {size} en dehors de son dossier personnel, plus que l'espace de stockage de ton offre : il a été éteint et sera refait à neuf. Son dossier personnel et sa bibliothèque sont gardés ; ce qui était installé ailleurs ne l'est pas.",
   "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).":
     "Le stockage de ton offre ({limit}) est plein ({used} utilisés). Supprime des fichiers des bibliothèques de tes bots, ou change d'offre (les offres : /tarifs).",
   "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).":
     "Ton compte est suspendu : il est en lecture seule. Tu peux te connecter, consulter et exporter tes données, ou supprimer ton compte. Pour le réactiver, règle ton abonnement (Réglages → Crédits).",
   "You must accept the terms of service (CGU) to create an account.": "Tu dois accepter les conditions générales (CGU) pour créer un compte.",
   "This plan does not exist or is no longer offered.": "Cette offre n'existe pas ou n'est plus proposée.",
+  "This plan is not open yet. Choose another plan to create your account.": "Cette offre n'est pas encore ouverte. Choisis une autre offre pour créer ton compte.",
   "This invitation has expired or was already used. Ask for a new one.": "Cette invitation a expiré ou a déjà servi. Demandes-en une nouvelle.",
   "This invitation is for another e-mail address.": "Cette invitation est pour une autre adresse e-mail.",
+  "That page does not exist.": "Cette page n'existe pas.",
+  "The operator of this service took your page “{title}” down: its address no longer shows it. Its content is kept. If you think this is a mistake, contact the support of the service.":
+    "L'exploitant du service a retiré ta page « {title} » : son adresse ne la montre plus. Son contenu est gardé. Si tu penses que c'est une erreur, contacte l'assistance du service.",
+  "Your page “{title}” is back at its address.": "Ta page « {title} » est de nouveau en ligne à son adresse.",
+  "No account can be opened with this address. Contact the support of the service.": "Aucun compte ne peut être ouvert avec cette adresse. Contacte l'assistance du service.",
   "Only an operator of this server can do this.": "Seul un opérateur de ce serveur peut faire ça.",
   "Only the owner of this server can do this.": "Seule la personne propriétaire de ce serveur peut faire ça.",
   "That account does not exist.": "Ce compte n'existe pas.",
@@ -137,7 +150,7 @@ const LEGAL_KEYS: (keyof HostedLegal)[] = ["company", "legalForm", "capital", "a
  */
 export const DEFAULT_SETTINGS: HostedSettings = {
   usdToEur: 0.92, trialDays: 14, graceDays: 7, trialBudgetEur: 2, contactUrl: "", signupDefaultPlan: "free", subscriptionEngines: true, creditPacksEur: [5, 10, 20], creditsForSale: false,
-  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03 },
+  estimates: { imageUsd: 0.2, videoUsd: 2, sttUsdPerMinute: 0.02, ttsUsdPer1kChars: 0.03, xSearchUsd: 0.05, webSearchUsd: 0.005 },
   legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, ""])) as unknown as HostedLegal,
 };
 const num = (v: unknown, min: number, max: number, dflt: number) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : dflt; };
@@ -159,6 +172,7 @@ export function cleanSettings(raw: any, base: HostedSettings = DEFAULT_SETTINGS)
     estimates: {
       imageUsd: num(e.imageUsd, 0, 1000, base.estimates.imageUsd), videoUsd: num(e.videoUsd, 0, 1000, base.estimates.videoUsd),
       sttUsdPerMinute: num(e.sttUsdPerMinute, 0, 1000, base.estimates.sttUsdPerMinute), ttsUsdPer1kChars: num(e.ttsUsdPer1kChars, 0, 1000, base.estimates.ttsUsdPer1kChars),
+      xSearchUsd: num(e.xSearchUsd, 0, 1000, base.estimates.xSearchUsd), webSearchUsd: num(e.webSearchUsd, 0, 1000, base.estimates.webSearchUsd),
     } satisfies HostedEstimates,
     legal: Object.fromEntries(LEGAL_KEYS.map((k) => [k, l[k] === undefined ? base.legal[k] : text(l[k], 400)])) as unknown as HostedLegal,
     creditPacksEur: cleanPacks(r.creditPacksEur, base.creditPacksEur),
@@ -307,7 +321,8 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
   switch (sub.status) {
     case "trial":
       if (sub.trialEndsAt === null || t < sub.trialEndsAt) return null;
-      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: sub.trialEndsAt + graceDays * DAY };
+      // A trial that ran on past its date (nothing could be paid, or the server was off) still gets all its days of grace.
+      return paid ? { status: "active", graceEndsAt: null } : { status: "past_due", graceEndsAt: (t - sub.trialEndsAt > DAY ? t : sub.trialEndsAt) + graceDays * DAY };
     case "active":
       if (sub.periodEnd === null || t < sub.periodEnd) return null;
       return { status: "past_due", graceEndsAt: sub.periodEnd + graceDays * DAY };
@@ -323,20 +338,43 @@ export function nextState(sub: Pick<SubRecord, "status" | "trialEndsAt" | "perio
 /** One pass of the scheduler (every 10 minutes): moves statuses by date, with a line in both logs and a notice. */
 export const subscriptionOperatorHeld = (userId: string) => q.get<{ operator_hold: number }>("SELECT operator_hold FROM subscriptions WHERE user_id=?", userId)?.operator_hold === 1;
 
+/**
+ * Whether this customer has a way to settle a paid plan: online, or they have paid before (by hand included). A contact
+ * address alone is not one: the public pages then still say that no payment is asked for. Without a way to pay, nobody is
+ * asked for money or suspended: the trial goes on, on the trial's AI budget.
+ */
+export const canSettle = (sub: Pick<SubRecord, "periodEnd" | "provider">, plan: Pick<HostedPlan, "kind" | "priceEur"> | null) =>
+  plan?.kind === "free" || sub.periodEnd !== null || sub.provider === "paddle" || ((plan?.priceEur ?? 1) > 0 && subscriptionsOn());
+
+/** The operator put this account in « past_due » by hand, and the clock has not moved it there or back to trial since. */
+const askedByOperator = (userId: string) => !!q.get(`SELECT 1 FROM admin_audit WHERE target_id = ? AND action = 'set-status' AND detail LIKE '% → past_due%'
+  AND id > COALESCE((SELECT MAX(id) FROM admin_audit WHERE target_id = ? AND action = 'status' AND actor_id = 'system' AND (detail LIKE '% → past_due' OR detail LIKE '% → trial')), 0)`, userId, userId);
+
 export function hostedTick(t = now()): number {
   if (!hostedMode()) return 0;
   const s = hostedSettings.get();
   let changed = 0;
   for (const sub of subscriptions.all()) {
-    if (isOperator(sub.userId) || subscriptionOperatorHeld(sub.userId)) continue;
-    const next = nextState(sub, plans.get(sub.planId), t, s.graceDays);
+    if (isOperator(sub.userId)) continue;
+    stopIfSuspended(sub.userId); // again: a computer that was starting, or could not be turned off
+    if (subscriptionOperatorHeld(sub.userId)) continue;
+    const plan = plans.get(sub.planId);
+    const late = sub.status === "past_due" || sub.status === "suspended";
+    // A trial without an end date gets this one: it can then end like the others once payment opens.
+    const next = canSettle(sub, plan) || (late && askedByOperator(sub.userId)) ? nextState(sub, plan, t, s.graceDays)
+      : late ? { status: "trial" as const, graceEndsAt: null, trialEndsAt: sub.trialEndsAt ?? t } : null;
     if (!next || next.status === sub.status) continue;
-    subscriptions.update(sub.userId, { status: next.status, ...(next.graceEndsAt !== undefined ? { graceEndsAt: next.graceEndsAt } : {}) });
+    subscriptions.update(sub.userId, next);
     statusChanged(sub.userId, sub.status, next.status, null);
     changed++;
   }
   return changed;
 }
+
+let whenSuspended: (userId: string) => void = () => {};
+/** suspension.ts: what a suspension stops (this module cannot import the turns). */
+export const setWhenSuspended = (fn: typeof whenSuspended) => { whenSuspended = fn; };
+export const stopIfSuspended = (userId: string) => { if (suspended(userId)) whenSuspended(userId); };
 
 function statusChanged(userId: string, from: SubscriptionStatus, to: SubscriptionStatus, actor: { id: string; label: string } | null) {
   adminLog(actor, userId, "status", `${from} → ${to}`);
@@ -345,10 +383,13 @@ function statusChanged(userId: string, from: SubscriptionStatus, to: Subscriptio
   const main = bots.primary(userId);
   const action: HostedNoticeAction | undefined = to === "suspended" || to === "past_due" ? { kind: "plan", reason: to === "suspended" ? "suspended" : "payment", contactUrl: hostedSettings.get().contactUrl || undefined } : undefined;
   if (main) rows.append(main, { kind: "notice", tone: to === "active" || to === "trial" ? "info" : "warn", text: hm(loc, "Your account moved from {from} to {to}.", { from: hm(loc, from), to: hm(loc, to) }), ...(action ? { action } : {}) });
+  stopIfSuspended(userId);
   emit(userId, { type: "usage" });
 }
 
 // ── The administration log ───────────────────────────────────────────────────────────────────────────────────────
+/** A customer acting on their own account is written by id: the log outlives the account, the address must not (adminLogList shows it). */
+export const customerActor = (userId: string) => ({ id: userId, label: userId });
 export function adminLog(actor: { id: string; label: string } | null, targetId: string | null, action: string, detail: string, strict = false) {
   try { q.run("INSERT INTO admin_audit (at, actor_id, actor_label, target_id, action, detail) VALUES (?, ?, ?, ?, ?, ?)", now(), actor?.id ?? "system", actor?.label ?? "scheduler", targetId, action, clip(detail, 500)); }
   catch (error) { if (strict) throw error; /* legacy actions keep their best-effort log */ }
@@ -356,9 +397,9 @@ export function adminLog(actor: { id: string; label: string } | null, targetId: 
 export function adminLogList(limit = 200, targetId?: string): AdminAuditEntry[] {
   const lim = Math.min(Math.max(1, limit), 500);
   const found = targetId
-    ? q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
-    : q.all<any>("SELECT a.*, u.email FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id ORDER BY a.id DESC LIMIT ?", lim);
-  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
+    ? q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label WHERE a.target_id = ? ORDER BY a.id DESC LIMIT ?", targetId, lim)
+    : q.all<any>("SELECT a.*, u.email, w.email AS by FROM admin_audit a LEFT JOIN users u ON u.id = a.target_id LEFT JOIN users w ON w.id = a.actor_label ORDER BY a.id DESC LIMIT ?", lim);
+  return found.map((r) => ({ id: r.id, at: r.at, actorLabel: r.by ?? r.actor_label, targetId: r.target_id, targetEmail: r.email ?? null, action: r.action, detail: r.detail }));
 }
 
 // ── Money ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -373,18 +414,43 @@ export function operatorSpendUsd(userId: string, t = now()): number {
 /** The operator's top-ups for this calendar month only (they end with the month). */
 export const creditEur = (userId: string, t = now()) => q.get<{ s: number | null }>("SELECT SUM(amount_eur) AS s FROM credit_topups WHERE user_id = ? AND month = ? AND kind = 'month'", userId, monthBounds(t).label)?.s ?? 0;
 export function spentEur(userId: string, t = now()): number { return operatorSpendUsd(userId, t) * hostedSettings.get().usdToEur; }
-/** The month's AI budget on operator keys: the plan's (capped at the trial budget during a trial) plus top-ups. */
+/** The month's AI budget on operator keys: the plan's (capped at the trial budget until a first payment) plus top-ups. */
 export function budgetEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
   if (!sub) return Infinity;
   return planBaseEur(userId, t) + creditEur(userId, t) + prepaidAvailableEur(userId, t);
 }
-/** The plan's own AI budget this month (capped at the trial budget during a trial; none on "bring your own key"). */
-export function planBaseEur(userId: string, _t = now()): number {
+/**
+ * What a subscription's plan gives per month: none on "bring your own key"; at most the trial budget during a trial, and
+ * after it for as long as nothing was paid (past due without any paid period recorded). Also read by sentinel/detectors.ts.
+ */
+export function planBudgetOf(sub: Pick<SubRecord, "status" | "periodEnd">, plan: Pick<HostedPlan, "kind" | "aiBudgetEur"> | null, trialBudgetEur = hostedSettings.get().trialBudgetEur): number {
+  if (!plan || plan.kind === "byok") return 0;
+  const neverPaid = sub.status === "trial" || (sub.status === "past_due" && sub.periodEnd === null);
+  return neverPaid ? Math.min(plan.aiBudgetEur, trialBudgetEur) : plan.aiBudgetEur;
+}
+/** Where billing/subscription-refunds.ts records the periods refunded in full of an online subscription (billing_events). */
+export const refundedPeriodKey = (subscriptionId: string) => `paddle:refunded-period:${subscriptionId}`;
+/** The refund that took back the budget of the last paid period, until a later period is paid (one day apart at least: the
+ *  provider's notices about one period may round its end differently), or until the operator opens the account again by hand
+ *  once that subscription is canceled (its cancellation had suspended the account). */
+function refundOf(sub: SubRecord): { month: string; spentUsd: number } | null {
+  if (sub.provider !== "paddle" || !sub.externalRef) return null;
+  const last = q.all<{ event_id: string }>("SELECT event_id FROM billing_events WHERE provider = ?", refundedPeriodKey(sub.externalRef))
+    .map((r) => { const [end, month, micros] = r.event_id.split(":"); return { end: Number(end), month: month!, spentUsd: Number(micros) / 1e6 }; })
+    .sort((a, b) => b.end - a.end)[0];
+  if (!last || (sub.status === "active" && (sub.periodEnd ?? 0) > last.end + DAY)) return null;
+  const openedAgain = (sub.status === "active" || sub.status === "trial") && q.get("SELECT 1 FROM paddle_subscriptions WHERE id = ? AND status = 'canceled'", sub.externalRef);
+  return openedAgain ? null : last;
+}
+/** The plan's own AI budget this month (planBudgetOf). Once the period's payment is refunded in full: only what was already
+ *  spent, then nothing, until the next paid period. */
+export function planBaseEur(userId: string, t = now()): number {
   const sub = subscriptions.ensure(userId);
-  const plan = sub ? plans.get(sub.planId) : null;
-  if (!sub || !plan || plan.kind === "byok") return 0;
-  return sub.status === "trial" ? Math.min(plan.aiBudgetEur, hostedSettings.get().trialBudgetEur) : plan.aiBudgetEur;
+  if (!sub) return 0;
+  const base = planBudgetOf(sub, plans.get(sub.planId)), refund = refundOf(sub), month = monthBounds(t).label;
+  if (!refund || month < refund.month) return base;
+  return month === refund.month ? Math.min(base, refund.spentUsd * hostedSettings.get().usdToEur) : 0;
 }
 
 // ── Prepaid credits (kind 'prepaid': bought through Paddle or given by the operator; they do not end with the month) ────
@@ -407,7 +473,7 @@ export function prepaidAvailableEur(userId: string, t = now()): number {
   while (lastClosed && m.label <= lastClosed) m = monthBounds(m.end);
   for (; m.start < cur.start; m = monthBounds(m.end)) {
     const avail = Math.max(0, prepaidBought(userId, m.end) - prepaidUsedClosed(userId, m.label));
-    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId) - creditEur(userId, m.start);
+    const over = spendEurBetween(userId, m.start, m.end) - planBaseEur(userId, m.end - 1) - creditEur(userId, m.start);
     q.run("INSERT OR IGNORE INTO credit_months (user_id, month, consumed_eur, closed_at) VALUES (?, ?, ?, ?)", userId, m.label, round2(Math.min(avail, Math.max(0, over))), now());
   }
   return Math.max(0, prepaidBought(userId) - prepaidUsedClosed(userId));
@@ -481,6 +547,8 @@ export function accessOf(userId: string): Access {
   return { operator: false, sub, plan: sub ? plans.get(sub.planId) : null };
 }
 export const suspended = (userId: string) => hostedMode() && !isOperator(userId) && subscriptions.ensure(userId)?.status === "suspended";
+/** Suspended by the operator, not for a late payment: its public pages and links are down too, and its address stays taken (heldaddress.ts). */
+export const operatorHeld = (userId: string) => subscriptionOperatorHeld(userId) && suspended(userId);
 /** Whether this account's bots may use the operator's keys at all (budget aside): never on a "bring your own key" plan. */
 export function operatorKeysAllowed(userId: string): boolean {
   if (!hostedMode()) return true;
@@ -508,18 +576,46 @@ const providerOwner = (id: string) => q.get<{ user_id: string }>("SELECT user_id
 // The owner's own Qwen server (qwen-private.ts) costs nothing per message: never counted against a customer's budget.
 export const operatorPaid = (userId: string, providerId: string) => providerId !== FREE_ID && providerId !== NATIVE_FREE_LLM_ID && providerId !== QWEN_PRIVATE_ID && providerId !== "group" && (!providerId.startsWith("up-") || providerOwner(providerId) !== userId);
 
+/**
+ * What an account's model calls still running on the service's keys are likely to cost, in USD: their usage lines are
+ * written only once they end, so the next call counts them on top of what is spent. Each is counted at its request's
+ * size and an ordinary reply, not at the most the model could write, which would refuse calls the budget covers.
+ */
+const ORDINARY_REPLY_TOKENS = 1000;
+const running = new Map<string, Set<{ usd: number }>>();
+export const runningUsd = (userId: string): number => [...(running.get(userId) ?? [])].reduce((sum, c) => sum + c.usd, 0);
+/** Counts one call as running until the function returned is called. */
+function holdRunning(userId: string, req: TurnRequest): () => void {
+  const e = costEstimate(req.model, { inputTokens: requestTokens(req), outputTokens: Math.min(req.maxTokens ?? ORDINARY_REPLY_TOKENS, ORDINARY_REPLY_TOKENS), cachedTokens: 0 }, userId);
+  const call = { usd: e.cost + e.estimate }, calls = running.get(userId) ?? new Set();
+  running.set(userId, calls.add(call));
+  return () => { calls.delete(call); if (!calls.size && running.get(userId) === calls) running.delete(userId); };
+}
+/** The answers whose usage line is still to be written: their call stops being counted as running with that line. */
+const unwritten = new WeakMap<TurnUsage, () => void>();
+
 setProviderGate({
   allowed: (userId) => operatorKeysAllowed(userId),
   wrap(userId, p) {
     if (!hostedMode()) return p;
-    const tagged: LlmProvider = {
+    // `readsImages`: without it a text-only model passed for one that reads pictures, and was asked to read them for itself.
+    const tagged: LlmProvider & { readsImages(model: string): boolean } = {
       get id() { return p.id; }, get label() { return p.label; }, get models() { return p.models; },
-      available: () => p.available(),
+      available: () => p.available(), readsImages: (model) => readsImages(p, model),
       async runTurn(req): Promise<TurnResult> {
         if (suspended(userId)) throw new HostedStopError("suspended", userId);
-        if (operatorPaid(userId, p.id)) { const why = operatorBlock(userId); if (why) throw new HostedStopError(why, userId); }
-        const res = await p.runTurn(req);
-        return { ...res, usage: { ...res.usage, via: p.id } };
+        let done: (() => void) | null = null;
+        if (operatorPaid(userId, p.id)) {
+          const why = operatorBlock(userId, runningUsd(userId));
+          if (why) throw new HostedStopError(why, userId);
+          if (!isOperator(userId) && !freeModelFamily(`${p.id}:${req.model}`, userId)) done = holdRunning(userId, req);
+        }
+        try {
+          const res = await p.runTurn(req);
+          const usage: TurnUsage = { ...res.usage, via: p.id };
+          if (done) { unwritten.set(usage, done); setImmediate(done); } // a caller that writes no line keeps nothing held
+          return { ...res, usage };
+        } catch (err) { done?.(); throw err; }
       },
     };
     return tagged;
@@ -532,6 +628,7 @@ setProviderGate({
 });
 
 setPayerHook((userId, _model, u, status) => {
+  unwritten.get(u)?.();
   if (!hostedMode()) return "";
   if (status === "subscription") return "subscription";
   if (u.via) return operatorPaid(userId, u.via) ? "operator" : "own";
@@ -608,17 +705,20 @@ function stopEnglish(reason: HostedStopReason, userId: string): { text: string; 
 export function stopNotice(userId: string, reason: HostedStopReason, opts: { member?: boolean; limit?: PlanLimitError } = {}): RowBody {
   const loc = users.localeOf(userId);
   const contactUrl = hostedSettings.get().contactUrl || undefined; if (reason === "free") return freeStopNotice(userId); // the free models' share (freemodels.ts)
+  if (reason === "no_ai") return noAiNotice(userId, contactUrl);
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;
-  const creditsOnly = reason === "budget" && planBaseEur(userId) === 0;
+  // No plan budget to wait for next month: none in the plan, or its payment was refunded.
+  const creditsOnly = reason === "budget" && planBaseEur(userId, resetAt) === 0;
   const forSale = hostedSettings.get().creditsForSale;
   if (creditsOnly && !forSale) body = hm(loc, "Connect your OpenRouter, ChatGPT or Claude account so your bots can think (Settings → My AI accounts). It bills you directly; nothing is paid here.");
   else if (creditsOnly) body = hm(loc, "You have no credits left on the service's AI keys ({budget} € this month). Buy credits (Settings → Credits), connect your Claude or ChatGPT subscription, or add your own API key (Settings → Models).", { budget: eur(budgetEur(userId)) });
   else if (reason === "budget") body = hm(loc, stopEnglish("budget", userId).text, { budget: eur(budgetEur(userId)), date: dateText(loc, resetAt) });
   else if (reason === "engines" && opts.member) body = hm(loc, "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.");
   else body = hm(loc, stopEnglish(reason, userId).text);
-  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: body, action: { kind: "plan", reason, ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
+  const offer = reason === "byok" || creditsOnly ? freeServiceOffer(userId) : null; // nothing of its own to think with: both ways forward on the card
+  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: offer ? `${body} ${offer.text}` : body, action: { kind: "plan", reason, ...(offer ? { freeServices: offer.names } : {}), ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
 }
 /** Background work (routines, check-ins, goals) is told once per account, reason and day, not at every attempt. */
 const toldToday = new Set<string>();
@@ -669,7 +769,7 @@ export function planRoom(userId: string): { bots: number | null; maxBots: number
  */
 export const PLAN_FEATURE_REFUSAL = {
   sharedAgents: "Your plan does not include sharing bots with a team. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
-  meetings: "Your plan does not include meetings: your bots cannot join one. Change plan (the plans: /pricing), or ask the owner of this server to turn it on.",
+  meetings: "Your plan does not include meetings: your bots cannot join one. What each plan includes: /pricing. You can also ask the owner of this server to turn them on.",
 } as const;
 export const planAllows = (userId: string, feature: "sharedAgents" | "meetings"): boolean => limited(userId)?.[feature] !== false;
 export function requirePlanFeature(userId: string, feature: "sharedAgents" | "meetings"): void {
@@ -688,10 +788,14 @@ export function awakeLimitFor(userId: string): { max: number; error: () => PlanL
 }
 setAwakeLimit(awakeLimitFor);
 
-// Storage: the account's bot libraries and team folder on the server (what its bots keep). Measured at most every five
-// minutes per account (a walk of the folders), and kept up to date in between with what goes through the server.
+// Storage: the account's bot libraries and team folder on the server (what its bots keep), plus what its computers keep
+// on their own disks past their free share (computerdisk.ts). The folders are measured at most every five minutes per
+// account (a walk), and kept up to date in between with what goes through the server.
 const STORAGE_TTL_MS = 5 * 60_000;
-const storageCache = new Map<string, { at: number; bytes: number }>();
+/** `held`: the most the account had just before a file was deleted from the app, so that it can be put back (« Annuler »), for an hour (`until`). */
+const storageCache = new Map<string, { at: number; bytes: number; held?: number; until?: number }>();
+const HELD_MS = 3600_000;
+const heldOf = (userId: string) => { const c = storageCache.get(userId); return c?.held && (c.until ?? 0) > now() ? { held: c.held, until: c.until } : {}; };
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
 function folderBytes(dir: string, budget: { left: number }): number {
   let total = 0;
@@ -705,24 +809,50 @@ function folderBytes(dir: string, budget: { left: number }): number {
   }
   return total;
 }
-export function storageBytes(userId: string, fresh = false): number {
+/** What the account's libraries and team folder hold; `measured`: their size read outside when they are too many files to walk here. */
+function libraryBytes(userId: string, fresh = false): number {
   const c = storageCache.get(userId);
   if (c && !fresh && now() - c.at < STORAGE_TTL_MS) return c.bytes;
   const budget = { left: 500_000 };
   let bytes = 0;
-  for (const b of bots.list(userId, true)) bytes += folderBytes(path.join(config.workspaceDir, safeId(b.id)), budget);
-  bytes += folderBytes(path.join(config.dataDir, "team", safeId(userId)), budget);
-  storageCache.set(userId, { at: now(), bytes });
+  for (const dir of storageFolders(userId)) bytes += folderBytes(dir, budget);
+  if (budget.left < 0) { uncounted.add(userId); bytes = Math.max(bytes, computerStorage.libraries(userId)); } else uncounted.delete(userId);
+  storageCache.set(userId, { at: now(), bytes, ...heldOf(userId) });
   return bytes;
 }
+/** The folders of this server an account's storage is made of: each bot's library, and the team folder. */
+export const storageFolders = (userId: string): string[] => [...bots.list(userId, true).map((b) => path.join(config.workspaceDir, safeId(b.id))), path.join(config.dataDir, "team", safeId(userId))];
+/** Accounts whose folders hold more files than the walk above counts (computerdisk.ts measures them another way). */
+const uncounted = new Set<string>();
+export const storageUncounted = (userId: string) => uncounted.has(userId);
+/** Set by computerdisk.ts: what the account's computers keep on their own disks past their free share, and a library measured outside. */
+let computerStorage = { computers: (_userId: string) => 0, libraries: (_userId: string) => 0 };
+export const setComputerStorage = (s: typeof computerStorage) => { computerStorage = s; };
+export const storageBytes = (userId: string, fresh = false): number => libraryBytes(userId, fresh) + computerStorage.computers(userId);
+/** The plan's storage, in bytes (null: no limit — not hosted mode, an operator, or a plan without that limit). */
+export const storageLimitOf = (userId: string): number | null => { const gb = limited(userId)?.storageGb; return gb === null || gb === undefined ? null : gb * 1e9; };
+/** The account is over its storage because of its computers: why they are off (computerdisk.ts), or null. */
+export function computerStorageRefusal(userId: string, fresh = false): PlanLimitError | null {
+  const limit = storageLimitOf(userId);
+  if (limit === null) return null;
+  const used = storageBytes(userId, fresh);
+  return used > limit ? new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used, with what your computers keep on their disks), so this computer is off. Nothing was deleted. Delete files from your bots' libraries or from the list in this chat, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) }) : null;
+}
+export const storageFull = (limit: number, used: number) => new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
 setLibraryWriteGuard((botId, size, checkOnly) => {
   const owner = bots.byId(botId)?.userId;
-  const plan = owner ? limited(owner) : null;
-  if (!owner || plan?.storageGb === null || plan?.storageGb === undefined) return;
-  const limit = plan.storageGb * 1e9;
-  const used = storageBytes(owner);
-  if (used + size > limit) throw new PlanLimitError("storage", "Your plan's storage ({limit}) is full ({used} used). Delete files from your bots' libraries, or change plan (the plans: /pricing).", { limit: bytesText(limit), used: bytesText(used) });
-  if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: used + size });
+  const limit = owner ? storageLimitOf(owner) : null;
+  if (!owner || limit === null) return;
+  if (size < 0) {
+    const c = storageCache.get(owner), known = c && now() - c.at < STORAGE_TTL_MS ? c : null;
+    const bytes = known ? Math.max(0, known.bytes + size) : libraryBytes(owner, true);
+    const was = heldOf(owner), before = bytes - size + computerStorage.computers(owner), most = before >= (was.held ?? 0); // the hour starts again only from a new most
+    storageCache.set(owner, { at: known?.at ?? now(), bytes, ...(most ? { held: before, until: now() + HELD_MS } : was) });
+    return;
+  }
+  const library = libraryBytes(owner), used = library + computerStorage.computers(owner), c = storageCache.get(owner);
+  if (used + size > Math.max(limit, heldOf(owner).held ?? 0)) throw storageFull(limit, used);
+  if (!checkOnly) storageCache.set(owner, { ...c, at: c?.at ?? now(), bytes: library + size });
 });
 
 // ── Plan invitations ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -768,9 +898,14 @@ export function signupChoice(f: { plan?: unknown; planInvite?: unknown; acceptTe
     if (inv.email && inv.email !== f.email.trim().toLowerCase()) throw new HostedError(403, "This invitation is for another e-mail address.");
     return { planId: inv.plan.id, inviteId: inv.id };
   }
-  const wanted = typeof f.plan === "string" && f.plan ? f.plan : hostedSettings.get().signupDefaultPlan;
-  const plan = plans.offered().find((p) => p.id === wanted) ?? (typeof f.plan === "string" && f.plan ? null : plans.offered()[0] ?? null);
+  // The account that had this address was suspended by the operator, then deleted: only an invitation opens another one.
+  if (addressHeld(f.email)) throw new HostedError(403, "No account can be opened with this address. Contact the support of the service.");
+  // Only an invitation (above) opens a plan that cannot be paid yet: the operator knows how that customer will settle it.
+  const offered = plans.offered(), open = offered.filter((p) => planOpen(p, subscriptionsOn()));
+  const asked = typeof f.plan === "string" && f.plan ? f.plan : null;
+  const plan = asked ? offered.find((p) => p.id === asked) : open.find((p) => p.id === hostedSettings.get().signupDefaultPlan) ?? open[0] ?? offered[0];
   if (!plan) throw new HostedError(400, "This plan does not exist or is no longer offered.");
+  if (!open.includes(plan)) throw new HostedError(409, "This plan is not open yet. Choose another plan to create your account.", {}, "plan_closed");
   return { planId: plan.id, inviteId: null };
 }
 /** A valid plan invitation lets its addressee create an account even when sign-ups are closed (like a workspace one). */
@@ -783,9 +918,10 @@ export function accountCreated(userId: string, choice: SignupChoice | null) {
   if (!choice) return;
   if (choice.inviteId) planInvites.use(choice.inviteId, userId);
   const sub = subscriptions.start(userId, choice.planId);
-  adminLog({ id: userId, label: users.byId(userId)?.email ?? userId }, userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}`);
-  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted`);
-  if (sub.status === "trial" && sub.trialEndsAt) {
+  const terms = acceptedTerms(users.localeOf(userId)); // which text: version, language, fingerprint (termsversion.ts)
+  adminLog(customerActor(userId), userId, "signup", `plan ${sub.planId}, ${sub.status}${choice.inviteId ? " (invitation)" : ""}; terms ${terms}`);
+  audit(userId, "account", `Plan at sign-up: ${sub.planId} (${sub.status}); terms of service accepted: ${terms}`);
+  if (sub.status === "trial" && sub.trialEndsAt && canSettle(sub, plans.get(sub.planId))) {
     const main = bots.primary(userId);
     if (main) rows.append(main, { kind: "notice", tone: "info", text: hm(users.localeOf(userId), "Your free trial ends on {date}.", { date: dateText(users.localeOf(userId), sub.trialEndsAt) }), action: { kind: "plan", reason: "payment", contactUrl: hostedSettings.get().contactUrl || undefined } });
   }
@@ -805,7 +941,7 @@ export function accountView(userId: string): HostedAccountView {
   const plan = a.plan;
   return {
     operator: a.operator, plan, status: a.sub?.status ?? null,
-    trialEndsAt: a.sub?.trialEndsAt ?? null, periodEnd: a.sub?.periodEnd ?? null, graceEndsAt: a.sub?.graceEndsAt ?? null,
+    trialEndsAt: a.sub && canSettle(a.sub, plan) ? a.sub.trialEndsAt : null, periodEnd: a.sub?.periodEnd ?? null, graceEndsAt: a.sub?.graceEndsAt ?? null,
     month: label, resetAt: end, spentEur: round2(spentEur(userId)), budgetEur: a.operator ? 0 : round2(budgetEur(userId)), creditEur: round2(creditEur(userId)),
     operatorKeys: operatorKeysAllowed(userId),
     usage: {

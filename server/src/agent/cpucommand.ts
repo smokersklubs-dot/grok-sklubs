@@ -27,7 +27,7 @@ export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
       trigger.member || trigger.goal || trigger.skill || trigger.voice || trigger.attachments?.length) return;
   // Parse only the direct public request. Network policy and tool approvals still apply.
   const text = trigger.text.trim();
-  const url = /^(ouvre|lis|résume|resume|analyse|open|read|summarize)(?: (?:cette page|ce lien|ce site|this page|this link))?\s*:?\s+(https:\/\/[^\s]{1,2048})$/iu.exec(text);
+  const url = /^(ouvre|lis|résume|resume|analyse|open|read|summarize)(?: (?:cette page|ce lien|ce site|this page|this link))?(?:\s*:)?\s+(https:\/\/[^\s]{1,2048})$/iu.exec(text);
   // Recovery may re-read one public URL only before any recorded action.
   // Never replay browser interactions, searches, creation or quota continuations.
   if (trigger.continuation && (trigger.continuation !== "restart" || !url || /^(?:ouvre|open)$/i.test(url[1]))) return;
@@ -37,7 +37,7 @@ export function directCpuCommand(trigger: Trigger): ToolUseBlock | undefined {
       input: open ? { url: url[2], new_tab: true } : { url: url[2] } };
   }
   if (trigger.continuation) return;
-  const query = /^(?:(?:cherche|recherche|trouve) (?:sur (?:le web|internet)|en ligne)|search (?:the web|online)(?: for)?)\s*:?\s+(.{3,240})$/iu.exec(text)?.[1]?.trim();
+  const query = /^(?:(?:cherche|recherche|trouve) (?:sur (?:le web|internet)|en ligne)|search (?:the web|online)(?: for)?)(?:\s*:)?\s+(.{3,240})$/iu.exec(text)?.[1]?.trim();
   if (query && query.length >= 3 && !/[@:/\\<>{}\[\]\x00-\x1f]|\b[\w.-]+\.[a-z]{2,}\b/iu.test(query) && !screen(query, "fr").secrets.length)
     return { type: "tool_use", id: "search_" + randomUUID(), name: "search_web", input: { query, allow_paid: false } };
   const read = /^(?:lis (?:cette page|ces pages)|read (?:this page|these pages))[ \t]*:[ \t]*(.{1,4096})$/iu.exec(trigger.text.trim());

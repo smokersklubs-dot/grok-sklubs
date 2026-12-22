@@ -277,6 +277,33 @@ test("an account created with Google sets its first password through the link, a
   assert.equal(g.json.linked, true);
 });
 
+test("a first password asked for in Settings is chosen from a link sent to the account's address, which is told once it is set", async () => {
+  const jo = users.create("jo@example.test", "Jo", "google$not-a-password", "fr");
+  const cookie = `sklubot_session=${createSession(jo.id).token}`;
+  const before = inbox.length;
+  const mails = () => inbox.slice(before).filter((m) => m.to.includes("jo@example.test"));
+  const links = () => mails().filter((m) => linkIn(m.text, "reset")), notices = () => mails().filter((m) => /mot de passe ajouté/.test(m.subject));
+  // The open session alone sets nothing, whatever it sends.
+  const asked = await call("POST", "/account/google/password", { cookie, body: { next: "session-only-password" } });
+  assert.equal(asked.status, 200);
+  assert.equal((await call("POST", "/auth/login", { body: { email: "jo@example.test", password: "session-only-password" } })).status, 401);
+  assert.equal(asked.json.sent, true);
+  const state = (await call("GET", "/account/google", { cookie })).json;
+  assert.deepEqual([state.hasPassword, state.mail], [false, true]);
+  const mail = await until(() => links()[0], "the link");
+  const done = await call("POST", "/auth/password/reset", { body: { token: linkIn(mail.text, "reset"), password: "jo-first-password" } });
+  assert.equal(done.status, 200, done.text);
+  const notice = await until(() => notices()[0], "the notice");
+  assert.ok(!linkIn(notice.text, "reset"));
+  assert.equal((await call("POST", "/account/google/password", { cookie: sessionOf(done), body: {} })).status, 409);
+  // Choosing another one later is an ordinary reset: no such notice.
+  await call("POST", "/auth/password/forgot", { body: { email: "jo@example.test" } });
+  const second = await until(() => links()[1], "the second link");
+  assert.equal((await call("POST", "/auth/password/reset", { body: { token: linkIn(second.text, "reset"), password: "jo-second-password" } })).status, 200);
+  await settle();
+  assert.equal(notices().length, 1);
+});
+
 test("rate limits: the same refusal for a known and an unknown address", async () => {
   for (let i = 0; i < 3; i++) await call("POST", "/auth/password/forgot", { body: { email: "owner@example.test" } });
   for (let i = 0; i < 3; i++) await call("POST", "/auth/password/forgot", { body: { email: "ghost@example.test" } });
@@ -312,7 +339,8 @@ test("change of address with e-mail: confirmation to the new address, notice to 
 
   const token = linkIn(confirm.text, "email_change");
   assert.equal((await call("POST", "/auth/email/confirm", { origin: "https://evil.example", body: { token } })).status, 403);
-  const ok = await call("POST", "/auth/email/confirm", { body: { token } });
+  // Opened where Gina is signed in (elsewhere it asks for her password: address-proof.test.ts).
+  const ok = await call("POST", "/auth/email/confirm", { cookie: ginaSession, body: { token } });
   assert.equal(ok.status, 200, ok.text);
   assert.equal(users.byId(gina.id)!.email, "gina.new@example.test");
   assert.equal((await call("POST", "/auth/email/confirm", { body: { token } })).status, 400, "single use");
@@ -332,7 +360,7 @@ test("change to an address that has an account: the same answer, no e-mail to it
   assert.equal(inbox.slice(before).filter((m) => m.to.includes("owner@example.test")).length, 0);
   // Even with the link, an address that has an account is never taken over.
   q.run("UPDATE email_changes SET token_hash = ? WHERE user_id = ?", sha256("known-test-token"), alice.id);
-  const taken = await call("POST", "/auth/email/confirm", { body: { token: "known-test-token", locale: "en" } });
+  const taken = await call("POST", "/auth/email/confirm", { cookie: aliceCookie, body: { token: "known-test-token", locale: "en" } });
   assert.equal(taken.status, 409);
   assert.equal(users.byId(alice.id)!.email, "alice@example.test");
   await call("POST", "/account/email", { cookie: aliceCookie, body: { password: "alice-new-password", email: "alice2@example.test" } });

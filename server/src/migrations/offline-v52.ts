@@ -1,6 +1,7 @@
 import { constants, chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { rollback } from "../sqltx.js";
 
 type Step = (db: DatabaseSync) => void;
 const version = (db: DatabaseSync) => Number(db.prepare("PRAGMA user_version").get()?.user_version);
@@ -50,7 +51,7 @@ export function convertDetachedV52(source: string, destination: string, sourceSt
         verify(db, nativeSchema);
         if (counts(db) !== priorCounts) throw new Error("Row counts changed during conversion");
         db.exec("PRAGMA user_version = 45; COMMIT");
-      } catch (e) { db.exec("ROLLBACK"); throw e; }
+      } catch (e) { rollback(db); throw e; }
       if (version(db) !== 45) throw new Error("Native candidate stamp mismatch");
     } finally { db.close(); }
     if (sourceState(source) !== before) throw new Error("Source changed during conversion");

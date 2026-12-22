@@ -172,7 +172,7 @@ export function ChatView() {
       {bot.kind === "agent" && !bot.access && <WorkContext key={bot.id + ":" + bot.model} bot={bot} />}
       <MissionChip missions={missions} />
       {bot.kind==="agent"&&bot.primary&&!bot.access&&<PrimaryMissionBriefs key={bot.id} botId={bot.id}/>}
-      {finding && <FindBar key={bot.id} botId={bot.id} />}
+      {finding && <FindBar key={`find ${bot.id}`} botId={bot.id} />}
       <PinnedStrip rows={thread?.rows ?? []} />
       {convs && <ConversationsModal bot={bot} onClose={() => setConvs(false)} />}<SelfCheckHost />
       {missions.length > 0 && <SurfaceTabs surface={surface} onChange={setSurface} results={missions[0]?.creationCount ?? 0} />}

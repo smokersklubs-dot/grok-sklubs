@@ -330,7 +330,8 @@ function findScripts(command, platform = process.platform, depth = 0) {
  */
 const DESTRUCTIVE_COMMAND = [
   /(^|[;&|(`]|\$\()\s*(sudo\s+)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|dd|truncate|del|erase|rd|format|remove-item|srm)\b/i,
-  /\bgit\s+(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
+  /(^|[;&|(`{]|(?<!\bcommit\b[^"'\n]{0,80}[\s=]["'][^"']{0,400})\n|\$\(|[\s;&|(`{](then|do|else|xargs|-exec(dir)?|exec|command|env|time|timeout|nohup|setsid|nice|ionice|sudo|doas|busybox)\s|(?<!\b(grep|rg)(\s+-\w+){0,4})\s-l?c\s+["']|(?<!\bcommit\b[^"'\n;&|]{0,80}[\s=]["'][^"'`$]{0,400})\b(ssh|(docker|podman|kubectl)\s+(\S+\s+){0,5}?(exec|run))\s[^;&|\n]{1,200}?(?<!(?<!\b(ssh|exec|run)\s+(-\S*[^\spieuwloFJ]\s+|-\S*[pieuwloFJ]\s+([^-\s]\S*\s+)?)*(\S+@)?[\w.-]*)\b(npm|pnpm|yarn|bun|git)(?=\s+rm\s+(?!-\w*[rf])))[\s"'])[ \t]*((then|do|else|xargs|exec|command|env|time|timeout|nohup|setsid|nice|ionice|sudo|doas|busybox|\w+=\S*|-u[ \t]+[\w-]+|-\S+|\d+(\.\d+)?[smhd]?|[{}%]{1,2})[ \t]+){0,6}(([\w.~-]*\/)+|\\)?(rm|rmdir|shred|unlink|wipefs|mkfs(\.\w+)?|srm)(?=\s|$)/i,
+  /\bgit\s+(-\S+\s+(\S+\s+)?){0,4}(push\b[^;&|]*\s(--force\b|-f\b|--delete\b)|reset\s+--hard\b|clean\s+-\w*f)/i,
   /\b(drop\s+(table|database|schema)|delete\s+from|truncate\s+table)\b/i,
   /\bcurl\b[^;&|]*\s-X\s*DELETE\b/i,
   /\bfind\b[^;&|]*\s-delete\b/i,

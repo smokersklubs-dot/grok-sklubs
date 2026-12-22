@@ -60,14 +60,28 @@ export function shorten(text: string, max = LINE_MAX): string {
 
 const textOf = (messages: ChatMessage[]) => messages.flatMap((m) => m.content.map((b) => (b.type === "text" ? b.text : ""))).join("\n");
 
+/** When the owner wrote each line of this conversation (its latest time), as the model or the block below shows it. */
+export function ownerLines(bot: Pick<BotRecord, "id" | "generation">, thread = 0): (line: string) => number | undefined {
+  let at: Map<string, number> | undefined;
+  return (line) => {
+    if (!at) {
+      at = new Map();
+      for (const r of rows.recentMessages(bot.id, bot.generation, 400, thread).filter(typedByUser))
+        if (r.body.kind === "message") for (const l of r.body.text.split("\n")) if (l.trim()) at.set(l.trim(), r.createdAt);
+    }
+    return at.get(line.replace(/^(?:USER: |- )/, "").trim());
+  };
+}
+
 /**
  * The block added after a summary: the user's own messages of that conversation (thread) that the kept part does not
- * already hold, newest first within the budget, shown oldest first. "" when there are none.
+ * already hold, newest first within the budget, shown oldest first. "" when there are none. `allowed`: what the owner has
+ * not withdrawn since they wrote it (memorykeep.ts).
  */
-export function userWordsBlock(bot: Pick<BotRecord, "id" | "generation">, kept: ChatMessage[], thread = 0, budget = USER_WORDS_CHARS): string {
+export function userWordsBlock(bot: Pick<BotRecord, "id" | "generation">, kept: ChatMessage[], thread = 0, budget = USER_WORDS_CHARS, allowed: (text: string, saidAt: () => number) => string = (t) => t): string {
   const keptText = textOf(kept);
   const mine = rows.recentMessages(bot.id, bot.generation, 400, thread).filter(typedByUser)
-    .map((r) => (r.body.kind === "message" ? r.body.text.trim() : "")).filter((t) => t && !keptText.includes(t));
+    .map((r) => (r.body.kind === "message" ? allowed(r.body.text, () => r.createdAt).trim() : "")).filter((t) => t && !keptText.includes(t));
   const shown: string[] = [];
   let used = 0;
   for (let i = mine.length - 1; i >= 0; i--) {

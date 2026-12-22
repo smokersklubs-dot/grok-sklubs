@@ -10,7 +10,8 @@ import { Companion, Heading, SceneVideo, useEvery, useLive } from "./kit";
 
 const STEPS: Key[] = ["lx.bento.s1", "lx.bento.s2", "lx.bento.s3"];
 
-export function Bento() {
+/** `meetings`: a plan people can choose today includes them (or it has no plans); until then the card says they are coming. */
+export function Bento({ meetings }: { meetings: boolean }) {
   const t = useT();
   const sep = colon(useLocale());
   const ref = useRef<HTMLDivElement>(null);
@@ -57,7 +58,7 @@ export function Bento() {
             </div>
           </article>
           <article className="lx-card lx-bx ln-reveal">
-            <h3>{t("lx.bento.b5")}</h3><p>{t("lx.bento.b5p")}</p>
+            <h3>{t(meetings ? "lx.bento.b5" : "lx.bento.b5s")}</h3><p>{t(meetings ? "lx.bento.b5p" : "lx.bento.b5sp")}</p>
             <div className="lx-ui">
               <div className="lx-mtg" aria-hidden="true"><div>{t("lx.bento.you")}</div><div>Léa</div><div><Companion id={CAST.nimbus.id} mood="talk" size={64} lazy /></div><div>Marc</div><div>Inès</div><div>Paul</div></div>
               <div className="lx-mini">{t("lx.bento.b5m")}</div>

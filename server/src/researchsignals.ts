@@ -1,4 +1,5 @@
 import { tr } from "./i18n.js"; import { isLocale, LOCALE_INTL, type Locale } from "./clientshared/locales.js";
+import { tags } from "./htmlscan.js";
 /*
  * Portions adapted from mvanhorn/last30days-skill (https://github.com/mvanhorn/last30days-skill, commit
  * 64b1f006f800640022ce07f51de5ce56aad34b76), Copyright (c) 2026 Matt Van Horn, MIT License; modified for Sklubot:
@@ -100,15 +101,23 @@ export function isoDay(v: unknown): string | undefined {
 /** The publication date a page declares in its metadata (article:published_time, JSON-LD datePublished, <time>…). */
 export function publishedDate(html: string): string | undefined {
   const head = html.slice(0, 200_000);
-  const patterns = [
-    /<meta[^>]+(?:property|name|itemprop)=["'](?:article:published_time|og:published_time|datePublished|date|pubdate|publish[-_]?date|dc\.date(?:\.issued)?|dcterms\.(?:created|issued)|sailthru\.date|parsely-pub-date)["'][^>]*content=["']([^"']{6,40})["']/i,
-    /<meta[^>]+content=["']([^"']{6,40})["'][^>]*(?:property|name|itemprop)=["'](?:article:published_time|og:published_time|datePublished|date|pubdate|publish[-_]?date|dc\.date(?:\.issued)?|dcterms\.(?:created|issued))["']/i,
-    /"datePublished"\s*:\s*"([^"]{6,40})"/i,
-    /<[^>]+itemprop=["']datePublished["'][^>]*datetime=["']([^"']{6,40})["']/i,
-    /<time[^>]+datetime=["']([^"']{6,40})["']/i,
+  // Read tag by tag, and at most the last 4 000 characters of each (a tag that gives a date is short; its value may hold a ">").
+  const inTag = (open: RegExp, p: RegExp) => {
+    for (const t of tags(head, open, new RegExp(`${open.source}[^>]*>?`))) {
+      const end = t.index + t[0].length, from = Math.max(t.index, end - 4_000), m = p.exec(head.slice(from, end + 42));
+      if (m && from + m.index < end) return m;
+    }
+    return null;
+  };
+  const patterns: [RegExp | null, RegExp][] = [
+    [/<meta/, /<meta[^>]+(?:property|name|itemprop)=["'](?:article:published_time|og:published_time|datePublished|date|pubdate|publish[-_]?date|dc\.date(?:\.issued)?|dcterms\.(?:created|issued)|sailthru\.date|parsely-pub-date)["'][^>]*content=["']([^"']{6,40})["']/i],
+    [/<meta/, /<meta[^>]+content=["']([^"']{6,40})["'][^>]*(?:property|name|itemprop)=["'](?:article:published_time|og:published_time|datePublished|date|pubdate|publish[-_]?date|dc\.date(?:\.issued)?|dcterms\.(?:created|issued))["']/i],
+    [null, /"datePublished"\s*:\s*"([^"]{6,40})"/i],
+    [/</, /<[^>]+itemprop=["']datePublished["'][^>]*datetime=["']([^"']{6,40})["']/i],
+    [/<time/, /<time[^>]+datetime=["']([^"']{6,40})["']/i],
   ];
-  for (const p of patterns) {
-    const d = isoDay(p.exec(head)?.[1]);
+  for (const [open, p] of patterns) {
+    const d = isoDay((open ? inTag(open, p) : p.exec(head))?.[1]);
     if (d && d >= "1995-01-01") return d;
   }
   return undefined;

@@ -58,7 +58,7 @@ export function waitForReview(id: number, bot: BotRecord, t: Trigger, at = now()
 export function waitingItems(owner: string) {
   const approvals = q.all<{ bot: string; th: number; seq: number; at: number; id: string }>(
     `
-    WITH waits AS (SELECT bot_id, state FROM paused UNION ALL SELECT bot_id,state FROM lane_paused)
+    WITH waits AS MATERIALIZED (SELECT bot_id, state FROM paused WHERE json_valid(state) UNION ALL SELECT bot_id,state FROM lane_paused WHERE json_valid(state))
     SELECT b.id bot,COALESCE(json_extract(w.state,'$.thread'),0) th,a.seq,a.created_at at,a.id
     FROM bots b JOIN waits w ON w.bot_id=b.id JOIN approvals a ON a.bot_id=b.id AND a.id=json_extract(w.state,'$.approvalId')
     WHERE b.user_id=? AND b.hidden=0 AND a.generation=b.generation AND a.status='pending'`,

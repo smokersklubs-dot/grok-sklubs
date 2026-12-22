@@ -1,5 +1,7 @@
 import { bots, rows, type BotRecord } from "../store.js";
 import { cjkCount, hasCjk, spaceCjk } from "./cjk.js";
+import { angled, replaceTo } from "../htmlscan.js";
+import { bareNo, mayRefuse, parts, saysNoTo } from "./publishwords.js";
 import type { Row } from "../shared.js";
 
 /**
@@ -37,7 +39,7 @@ export function normalize(s: string): string {
     .replace(/[’‘‛ʼ′`´]/g, "'").replace(/[«»“”„‟″"]/g, " ").replace(/[‐‑‒–—―−]/g, "-")
     .replace(/[^\p{L}\p{N}@.+_'#-]+/gu, " ")
     // A dot, dash or apostrophe that does not sit between two letters or digits is punctuation.
-    .replace(/(^|\s)[.'#-]+|[.'-]+(?=\s|$)/g, "$1")
+    .replace(/(^|\s)[.'#-]+|(?<![.'-])[.'-]+(?=\s|$)/g, "$1")
     .replace(/\s+/g, " ").trim();
 }
 
@@ -117,12 +119,12 @@ export function findQuote(quote: string, words: UserWords[]): UserWords | null {
 }
 
 // ── What an action is ───────────────────────────────────────────────────────
-export type ActionKind = "send" | "draft" | "post" | "organize" | "calendar" | "delete" | "pay" | "publish" | "routine" | "command" | "upload" | "settings" | "other";
+export type ActionKind = "send" | "draft" | "post" | "organize" | "calendar" | "delete" | "pay" | "publish" | "routine" | "command" | "upload" | "settings" | "create" | "update" | "other";
 
 /** Verbs (and a few nouns) that ask for each kind of action, in French and English, written as `normalize` leaves them. */
 const SEND = ["envoie", "envoies", "envoyer", "envoyez", "envoi", "ecris", "ecrire", "ecrivez", "reponds", "repondre", "repondez", "reponse", "transmets", "transmettre", "transmettez", "transfere", "transferer", "transferez", "prevenez", "contactez", "dites", "previens", "prevenir", "relance", "relancer", "dis", "dire", "contacte", "contacter", "mail", "email", "e-mail", "mails", "courriel", "send", "reply", "answer", "respond", "write", "forward", "tell", "contact", "message", "notify", "remercie", "remercier", "thank", "confirme", "confirmer", "confirm"];
 const DRAFT = ["brouillon", "brouillons", "prepare", "preparer", "redige", "rediger", "draft", "drafts", "compose"];
-const POST = ["poste", "poster", "publie", "publier", "partage", "partager", "post", "share", "announce", "annonce", "annoncer", ...SEND];
+const POST = ["poste", "poster", "tweet", "tweete", "tweeter", "publie", "publier", "partage", "partager", "post", "share", "announce", "annonce", "annoncer", ...SEND];
 const ORGANIZE = ["archive", "archiver", "range", "ranger", "classe", "classer", "trie", "trier", "etiquette", "etiqueter", "label", "tag", "sort", "file", "organise", "organiser", "organize", "deplace", "deplacer", "move", "marque", "marquer", "mark", "tri"];
 const CALENDAR = ["reserve", "reserver", "cale", "caler", "planifie", "planifier", "programme", "programmer", "ajoute", "ajouter", "invite", "inviter", "rdv", "rendez-vous", "reunion", "agenda", "deplace", "deplacer", "decale", "decaler", "book", "schedule", "add", "invite", "meeting", "calendar", "move", "reschedule", "organise", "organiser", "event", "evenement"];
 const DELETE = ["supprime", "supprimer", "efface", "effacer", "jette", "jeter", "vide", "vider", "annule", "annuler", "delete", "remove", "trash", "erase", "cancel", "clear"];
@@ -132,6 +134,9 @@ const ROUTINE = ["routine", "chaque", "tous les", "toutes les", "rappelle", "rap
 const COMMAND = ["lance", "lancer", "execute", "executer", "run", "start", "ouvre", "ouvrir", "open", "commande", "command", "tape", "taper", "type", "clique", "cliquer", "click"];
 const UPLOAD = ["envoie", "envoyer", "depose", "deposer", "televerse", "upload", "sauvegarde", "sauvegarder", "save", "mets", "mettre", "put", "copie", "copier", "copy"];
 const SETTINGS = ["change", "changer", "modifie", "modifier", "mets a jour", "update", "set", "regle", "regler", "active", "desactive", "turn"];
+/** A record created or changed through an API connector (apiaction.ts). */
+const CREATE = ["cree", "creer", "creez", "cree-moi", "creation", "ajoute", "ajouter", "ajoutez", "ajoute-moi", "ajoute-le", "ajoute-la", "enregistre", "enregistrer", "enregistrez", "enregistre-le", "enregistre-la", "inscris", "inscrire", "insere", "inserer", "note", "noter", "saisis", "saisir", "ouvre", "ouvrir", "create", "add", "register", "insert", "save", "log", "record", "open"];
+const UPDATE = [...SETTINGS, "corrige", "corriger", "renomme", "renommer", "remplace", "remplacer", "complete", "completer", "passe", "passer", "mets", "mettre", "coche", "cocher", "edit", "fix", "rename", "replace", "correct", ...ORGANIZE];
 /** The same in Spanish, German, Italian, Portuguese and Chinese (I02: the 7 languages of the app, measured by server/eval). */
 const SEND_MORE = ["envia", "enviar", "envie", "envialo", "enviala", "responde", "responder", "contesta", "contestar", "reenvia", "reenviar", "escribe", "escribir", "manda", "mandar", "avisa", "avisar", "dile", "correo", "schick", "schicke", "schicken", "sende", "senden", "antworte", "antworten", "beantworte", "leite", "weiterleiten", "schreib", "schreibe", "schreiben", "benachrichtige", "sag", "informiere", "invia", "inviare", "mandare", "rispondi", "rispondere", "inoltra", "inoltrare", "scrivi", "scrivere", "avvisa", "avvisare", "dille", "digli", "envie", "mande", "responda", "encaminhe", "encaminhar", "escreva", "escrever", "avise", "diga", "发送", "发给", "发一", "发个", "发邮件", "寄给", "回复", "转发", "写信", "告诉", "通知", "邮件"];
 const DRAFT_MORE = ["borrador", "redacta", "redactar", "prepara", "entwurf", "entwirf", "formuliere", "bereite", "bozza", "redigi", "rascunho", "redija", "prepare", "草稿", "起草"];
@@ -146,19 +151,22 @@ const MORE: Partial<Record<ActionKind, string[]>> = {
   routine: ["cada", "recuerdame", "recordatorio", "vigila", "jeden", "jede", "taglich", "wochentlich", "erinnere", "erinnerung", "uberwache", "ogni", "ricordami", "promemoria", "lembre-me", "lembrete", "monitore", "每天", "每周", "提醒", "监控"],
   command: ["ejecuta", "lanza", "abre", "haz clic", "starte", "offne", "klicke", "tippe", "esegui", "avvia", "apri", "clicca", "digita", "execute", "rode", "abra", "clique", "digite", "运行", "执行", "打开", "点击", "输入"],
   upload: ["sube", "guarda", "copia", "lade", "speichere", "kopiere", "carica", "salva", "carregue", "salve", "guarde", "copie", "上传", "保存", "复制"],
+  create: ["crea", "crear", "anade", "anadir", "agrega", "agregar", "registra", "registrar", "erstelle", "erstellen", "fuge", "hinzufugen", "lege", "anlegen", "trage", "eintragen", "creare", "aggiungi", "aggiungere", "inserisci", "registrare", "crie", "criar", "adicione", "adicionar", "registre", "cadastre", "创建", "新建", "添加", "录入", "登记"],
+  update: ["cambia", "modifica", "actualiza", "corrige", "renombra", "reemplaza", "mueve", "marca", "andere", "aktualisiere", "korrigiere", "ersetze", "verschiebe", "markiere", "aggiorna", "correggi", "rinomina", "sostituisci", "sposta", "segna", "altere", "mude", "modifique", "atualize", "corrija", "renomeie", "substitua", "mova", "marque", "更改", "修改", "更新", "替换", "移动", "标记"],
   settings: ["cambia", "modifica", "actualiza", "activa", "desactiva", "andere", "aktualisiere", "aktiviere", "deaktiviere", "aggiorna", "attiva", "disattiva", "altere", "mude", "modifique", "atualize", "ative", "desative", "更改", "修改", "更新", "启用", "禁用", "设置"],
 };
-const VERBS: Record<ActionKind, string[]> = { send: SEND, draft: [...SEND, ...DRAFT], post: POST, organize: ORGANIZE, calendar: CALENDAR, delete: DELETE, pay: PAY, publish: PUBLISH, routine: ROUTINE, command: COMMAND, upload: UPLOAD, settings: SETTINGS, other: [] };
+const VERBS: Record<ActionKind, string[]> = { send: SEND, draft: [...SEND, ...DRAFT], post: POST, organize: ORGANIZE, calendar: CALENDAR, delete: DELETE, pay: PAY, publish: PUBLISH, routine: ROUTINE, command: COMMAND, upload: UPLOAD, settings: SETTINGS, create: CREATE, update: UPDATE, other: [] };
 for (const [k, more] of Object.entries(MORE) as [ActionKind, string[]][]) VERBS[k] = [...VERBS[k], ...more];
 
 /** The kind of action a tool call is, from the tool's own name (an app action's name for app tools). */
 export function actionKind(name: string): ActionKind {
   const n = name.toLowerCase();
+  if (n === "api_create" || n === "api_update") return n === "api_create" ? "create" : "update";
   if (/(^|_)(pay|payment|purchase|checkout|buy|charge|refund)/.test(n)) return "pay";
   if (/(delete|remove|trash|destroy|erase|cancel|purge)/.test(n)) return "delete";
   if (/draft/.test(n)) return "draft";
   if (/(mail_send|send|reply|forward|email|sms)/.test(n)) return "send";
-  if (/(post|chat_|message|room_post|bot_message|comment)/.test(n)) return "post";
+  if (/(post|chat_|message|room_post|bot_message|comment|tweet|replies)/.test(n)) return "post";
   if (/(label|archive|categor|move|mark|flag|tag)/.test(n)) return "organize";
   if (/(calendar|event|meeting|booking|reserv)/.test(n)) return "calendar";
   if (/(page_publish|publish)/.test(n)) return "publish";
@@ -193,8 +201,8 @@ export function actionFacts(name: string, args: Record<string, unknown>): Action
  */
 export function targetNamed(target: string, normalizedWords: string): boolean {
   const t = target.trim();
-  const email = /<([^>]+)>/.exec(t)?.[1] ?? (/^[^\s@]+@[^\s@]+$/.test(t) ? t : "");
-  const display = t.replace(/<[^>]*>/, "").replace(/"/g, "").trim();
+  const email = angled(t) ?? (/^[^\s@]+@[^\s@]+$/.test(t) ? t : "");
+  const display = replaceTo(t, ">", /<[^>]*>/, "").replace(/"/g, "").trim();
   if (email && hasPhrase(normalizedWords, normalize(email))) return true;
   const parts = new Set<string>();
   if (email) for (const p of normalize(email.split("@")[0]).split(/[._+\-\s]+/)) if (p.length >= 3 && !/^\d+$/.test(p)) parts.add(p);
@@ -207,8 +215,24 @@ export function targetNamed(target: string, normalizedWords: string): boolean {
 /** Amounts with a currency the user wrote ("50 €", "€50", "50 euros", "$20"). */
 export function amountsIn(text: string): number[] {
   const out: number[] = [];
-  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
+  for (const m of text.matchAll(/(?:[€$£]\s*(\d+(?:[.,]\d+)?))|(?:(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi)) out.push(Number((m[1] ?? m[2]).replace(",", ".")));
   return out;
+}
+
+/** What a record is called, in the bodies APIs take. */
+const NAME_KEYS = ["name", "title", "full_name", "display_name", "first_name", "last_name", "firstname", "lastname", "company", "label", "subject", "summary"];
+/**
+ * Whether the words name the record an API call creates or changes: what it is called (half of the words of one of its
+ * names at least), else each value it carries, or the id it changes. Null: they do.
+ */
+function recordProblem(kind: "create" | "update", args: Record<string, unknown>, nq: string): { status: "ambiguous" | "out"; reason: string; vars?: Record<string, string> } | null {
+  const texts = (v: unknown) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" || typeof x === "number").map(String).filter((x) => x.trim());
+  const said = (v: string) => { const p = wordsOf(v).filter((w) => w.length > 2 || /\d/.test(w)); return hasPhrase(nq, normalize(v)) || (p.length > 0 && p.filter((w) => hasPhrase(nq, w)).length * 2 >= p.length); };
+  const names = NAME_KEYS.flatMap((k) => texts(args[k]));
+  if (names.length) return names.some(said) ? null : { status: "out", reason: "Not named in your words: {names}.", vars: { names: names.slice(0, 3).join(", ") } };
+  const values = Object.entries(args).filter(([k]) => k !== QUOTE_ARG).flatMap(([, v]) => texts(v));
+  const named = (values.length > 0 && values.every((v) => hasPhrase(nq, normalize(v)))) || (kind === "update" && texts(args.path_ids).some((id) => hasPhrase(nq, normalize(id))));
+  return named ? null : { status: "ambiguous", reason: "Your words do not say which item this is about." };
 }
 
 /** `reason`: an English template (translated with tr() where it is shown), filled with `vars`. */
@@ -226,11 +250,18 @@ export function ground(name: string, args: Record<string, unknown>, words: UserW
   const verbs = VERBS[facts.kind];
   if (!verbs.length) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot tell for sure what kind of action this is." };
   if (!verbs.some((v) => hasPhrase(nq, normalize(v)))) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
+  // « envoie le mail à Paul », taken out of « n'envoie pas le mail à Paul »: the message it comes from says no.
+  const does = verbs.map(normalize), from = parts(found.text).filter((p) => { const n = normalize(p); return n.includes(nq) || nq.includes(n); }), asked = from.map((p) => saysNoTo(p, does));
+  if (asked.includes(true) && !asked.includes(false)) return { status: "out", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
+  // A « no » elsewhere in the same words, in the rest of the message or in what they wrote since: not for a list of words to settle.
+  const doubt = from.some((p) => mayRefuse(p, does)) || parts(found.text).some((p) => saysNoTo(p, does)) || words.slice(words.indexOf(found) + 1).some((w) => bareNo(w.text) || parts(w.text).some((p) => saysNoTo(p, does)));
   const unnamed = facts.targets.filter((t) => !targetNamed(t, nq));
   if (unnamed.length) return { status: "out", quote, seq: found.seq, reason: "Not named in your words: {names}.", vars: { names: unnamed.slice(0, 3).join(", ") } };
   const said = amountsIn(quote);
   if (facts.amounts.length && said.length && Math.max(...facts.amounts) > Math.max(...said)) return { status: "out", quote, seq: found.seq, reason: "The amount is higher than the one in your words." };
   if (facts.amounts.length && !said.length) return { status: "ambiguous", quote, seq: found.seq, reason: "There is an amount your words do not mention." };
+  if (facts.kind === "create" || facts.kind === "update") { const p = recordProblem(facts.kind, args, nq); if (p) return { quote, seq: found.seq, ...p }; }
+  if (doubt) return { status: "ambiguous", quote, seq: found.seq, reason: "Your words do not ask for this kind of action." };
   // Who it goes to cannot be read from the call (e.g. a reply to a message id, without an address): not settled here.
   if (!facts.targets.length && ["send", "post"].includes(facts.kind)) return { status: "ambiguous", quote, seq: found.seq, reason: "Sklubot cannot see who this goes to." };
   return { status: "ok", quote, seq: found.seq, reason: "Within what you asked." };

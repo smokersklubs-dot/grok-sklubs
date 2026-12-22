@@ -15,7 +15,7 @@ import { whatsapp, WhatsAppError } from "./whatsapp.js";
 import { imessage, ImessageError } from "./imessage.js";
 import { slack, SlackError } from "./slack.js";
 import { TelephonyError } from "./telephony/twilio.js"; import { twilioLink } from "./telephony/twiliochannel.js"; import { whatsappCloud } from "./telephony/whatsappcloud.js"; import { tr } from "./i18n.js";
-import { body } from "./routeinput.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js"; import { registerRelayRoutes } from "./channelhandoff.js";
+import { body } from "./routeinput.js"; import { checkFloorLink } from "./floorapproval.js"; import { registerChannelPlusRoutes } from "./channelplusroutes.js"; import { registerRelayRoutes } from "./channelhandoff.js";
 import type { BotRecord, UserRecord } from "./store.js";
 
 const ID_FORMAT: Record<ContactChannel, RegExp> = { telegram: /^\d{1,20}$/, slack: /^[UW][A-Z0-9]{6,20}$/, discord: /^\d{15,25}$/, matrix: /^@[^\s:]{1,255}:[A-Za-z0-9.\-[\]:]{1,255}$/, signal: /^(\+[1-9]\d{6,14}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i, whatsapp: /^(\d{5,15}(@(s\.whatsapp\.net|lid))?|[\w.+-]+@lid)$/i , imessage: /^(\+[1-9]\d{6,14}|[^\s@:;]{1,64}@[^\s@:;]{1,64}\.[^\s@:;]{1,24})$/i, sms: /^\+[1-9]\d{6,14}$/, whatsapp_cloud: /^[1-9]\d{6,14}$/ };
@@ -59,25 +59,28 @@ export function registerChannelRoutes(api: Hono<any>, ownAgent: (c: Context) => 
   };
   const all = (bot: BotRecord): BotChannels => ({ slack: slack.status(bot), discord: discord.status(bot), matrix: matrix.status(bot), signal: signal.status(bot), whatsapp: whatsapp.status(bot), imessage: imessage.status(bot), twilio: twilioLink.status(bot), whatsappCloud: whatsappCloud.status(bot), imap: imap.status(bot), contacts: access.list(bot.id).map(publicContact), groups: groups.list(bot.id).map(publicGroup) });
 
+  /** What links a messaging service: with « code before sensitive approvals » on, it carries the owner's code (floorapproval.ts). */
+  const linkBody = async (c: Context) => { const b = await body(c); checkFloorLink((c.get("user") as UserRecord).id, b.code); return b; };
+
   api.get("/bots/:id/channels", (c) => c.json(all(ownAgent(c))));
   registerChannelPlusRoutes(api, ownAgent); // « Tester la connexion » Slack, « Renvoyer »
   registerRelayRoutes(api, ownAgent); // V1-013: hand-offs between bots in a thread, named groups of people to call
-  api.put("/bots/:id/channels/slack", async (c) => { const bot = ownAgent(c); try { await slack.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/slack", async (c) => { const bot = ownAgent(c); try { await slack.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/slack", (c) => { const bot = ownAgent(c); slack.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/discord", async (c) => { const bot = ownAgent(c); try { await discord.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/discord", async (c) => { const bot = ownAgent(c); try { await discord.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/discord", (c) => { const bot = ownAgent(c); discord.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/matrix", async (c) => { const bot = ownAgent(c); try { await matrix.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/matrix", async (c) => { const bot = ownAgent(c); try { await matrix.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/matrix", (c) => { const bot = ownAgent(c); matrix.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/signal", async (c) => { const bot = ownAgent(c); try { await signal.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/signal", async (c) => { const bot = ownAgent(c); try { await signal.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/signal", (c) => { const bot = ownAgent(c); signal.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/whatsapp", async (c) => { const bot = ownAgent(c); try { await whatsapp.connect(bot); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/whatsapp", async (c) => { const bot = ownAgent(c); try { await linkBody(c); await whatsapp.connect(bot); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/whatsapp", async (c) => { const bot = ownAgent(c); await whatsapp.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/imessage", async (c) => { const bot = ownAgent(c); try { await imessage.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/imessage", async (c) => { const bot = ownAgent(c); try { await imessage.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/imessage", (c) => { const bot = ownAgent(c); imessage.disconnect(bot); return c.json(all(bot)); });
   // Telephony (telephony/): the bot's own Twilio number (SMS and/or calls), and WhatsApp Business through Meta's Cloud API.
-  api.put("/bots/:id/channels/twilio", async (c) => { const bot = ownAgent(c); try { await twilioLink.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/twilio", async (c) => { const bot = ownAgent(c); try { await twilioLink.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/twilio", (c) => { const bot = ownAgent(c); twilioLink.disconnect(bot); return c.json(all(bot)); });
-  api.put("/bots/:id/channels/whatsapp-cloud", async (c) => { const bot = ownAgent(c); try { await whatsappCloud.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
+  api.put("/bots/:id/channels/whatsapp-cloud", async (c) => { const bot = ownAgent(c); try { await whatsappCloud.connect(bot, await linkBody(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/whatsapp-cloud", (c) => { const bot = ownAgent(c); whatsappCloud.disconnect(bot); return c.json(all(bot)); });
   api.put("/bots/:id/channels/imap", async (c) => { const bot = ownAgent(c); try { await imap.connect(bot, await body(c)); return c.json(all(bot)); } catch (err) { return refuse(c, err); } });
   api.delete("/bots/:id/channels/imap", (c) => { const bot = ownAgent(c); imap.disconnect(bot); return c.json(all(bot)); });

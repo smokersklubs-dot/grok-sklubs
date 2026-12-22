@@ -100,7 +100,7 @@ const { registerProvider } = await import("../src/llm/index.js");
 const { api } = await import("../src/routes.js");
 const { initComputer } = await import("../src/computer.js");
 const { voiceUpgrade } = await import("../src/voice/session.js");
-const { users } = await import("../src/store.js");
+const { bots, rows, users } = await import("../src/store.js");
 const { createSession, hashPassword, SESSION_COOKIE } = await import("../src/auth.js");
 const { PIPER_MODELS, PIPER_VOICES, PIPER_DEFAULT_MODELS, piperBody, availablePiperVoices, validPiperVoice } = await import("../src/voice/piper.js");
 const { LOW_QUALITY_MODELS, assignVoices, genderHint, hashId } = await import("../src/voice/autovoice.js");
@@ -321,6 +321,29 @@ test("a full call turn: the user's audio is transcribed, the bot answers, and it
   assert.ok(sttHits >= 1);
   ws.send(JSON.stringify({ type: "bye" }));
   await new Promise((r) => ws.on("close", r));
+});
+
+test("a question the bot puts on a card during a call is said out loud, once; one that must be read is left to the screen", async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/api/voice/${lea.id}`, { headers: { cookie, origin: `http://127.0.0.1:${PORT}` } });
+  const msgs: any[] = [];
+  ws.on("message", (d, bin) => { if (!bin) msgs.push(JSON.parse(String(d))); });
+  await new Promise<void>((r, j) => { ws.on("open", () => r()); ws.on("unexpected-response", (_q, res) => j(new Error(`HTTP ${res.statusCode}`))); });
+  try {
+    ws.send(JSON.stringify({ type: "hello", sampleRate: 16000, lang: "fr-FR" }));
+    await until(() => msgs.find((m) => m.type === "ready"), "ready");
+    const said = () => msgs.filter((m) => m.type === "audio").map((m) => m.text as string);
+    const bot = bots.byId(lea.id)!;
+    const card = rows.append(bot, { kind: "card", card: { type: "question", question: "Quel format veux-tu ?", options: ["Court", "Détaillé"], status: "pending" } });
+    await until(() => said().length >= 1, "the question said out loud", 200);
+    assert.deepEqual(said(), ["J'ai une question : Quel format veux-tu ? Réponds-moi, ou choisis à l'écran."]);
+    rows.updateCard(bot, bot.generation, card.seq, (c) => (c.type === "question" ? { ...c, why: "Pour la mise en page" } : c));
+    rows.append(bot, { kind: "card", card: { type: "question", question: "Je supprime l'ancien dossier ?", options: ["Oui", "Non"], irreversible: true, status: "pending" } });
+    await until(() => said().length >= 2, "the second question", 200);
+    assert.deepEqual(said().slice(1), ["J'ai une question : Je supprime l'ancien dossier ? Celle-là se répond à l'écran."], "said once each, and what cannot be undone is answered on the screen");
+  } finally {
+    ws.send(JSON.stringify({ type: "bye" }));
+    await new Promise((r) => ws.on("close", r));
+  }
 });
 
 test("Fish Audio for all bots: a proposal that spends nothing, saved only on confirmation, never on someone else's bots", async () => {

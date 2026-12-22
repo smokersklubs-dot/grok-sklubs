@@ -3,6 +3,7 @@ import { CapCardView } from "./UsageCaps";
 import { useTick } from "./ui"; import { FloorCodeField, useFloorCode } from "./SecurityLot1";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
+import { cardDetail } from "../lib/carddetail";
 import { useStore } from "../store";
 import type { Card } from "../types";
 import { Icon } from "./Icon";
@@ -92,7 +93,7 @@ function Approval({ card, botId }: { card: ApprovalCard; botId: string }) {
           <p className="card-sub">{vault ? t("settings.section.vault") : source}{card.tool && card.tool !== source ? <> · <code>{card.tool}</code></> : null}</p>
         </div>
       </div>
-      {card.detail && !(card.draft && card.status === "pending" && canDecide && !access) && <pre className="card-detail">{card.detail}</pre>}
+      {card.detail && !(card.draft && card.status === "pending" && canDecide && !access) && <pre className="card-detail">{cardDetail(card.detail, card.tool, t)}</pre>}
       {card.draft && card.status === "pending" && canDecide && !access && <>{detailWithout(card.detail, Object.keys(card.draft)).trim() && <pre className="card-detail">{detailWithout(card.detail, Object.keys(card.draft))}</pre>}<DraftEditor value={draft} onChange={setDraft} disabled={busy !== null} /></>}
       {card.redaction && card.status === "pending" && canDecide && <RedactionPanel offer={card.redaction} canEdit={!!card.draft && !access} using={redacted} onUse={() => { setDraft({ ...(card.draft ?? {}), ...card.redaction!.redacted }); setRedacted(true); }} onOriginal={() => { setDraft(card.draft ?? {}); setRedacted(false); }} />}
       {card.edited && card.status !== "pending" && <p className="card-note"><Icon name="edit" size={13} /> {t("draft.edited")}</p>}

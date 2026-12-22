@@ -186,7 +186,8 @@ function page(c: Context, locale: Locale, title: string, body: string, status: 2
   const html = `<!doctype html><html lang="${locale}" dir="${textDir(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sklubot</title>
 <style>body{font-family:system-ui,sans-serif;background:#f6f6f8;color:#1d1d24;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}main{max-width:440px;background:#fff;border-radius:14px;padding:28px;box-shadow:0 6px 30px rgba(0,0,0,.08)}h1{font-size:1.25rem;margin:0 0 12px}p{line-height:1.5}button,a.btn{display:inline-block;font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:#b3261e;color:#fff;cursor:pointer;text-decoration:none}a.btn{background:#4f46e5}@media(prefers-color-scheme:dark){body{background:#15151a;color:#ececf1}main{background:#1f1f26}}</style></head>
 <body><main><h1>${esc(title)}</h1>${body}</main></body></html>`;
-  return c.html(html, status, { "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
+  // same-origin, not no-referrer: with that one a browser sends « Origin: null » with the form, which is then refused.
+  return c.html(html, status, { "cache-control": "no-store", "referrer-policy": "same-origin", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
 }
 const byLink = (token: unknown): AlertRow | null => {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,80}$/.test(token)) return null;

@@ -45,7 +45,8 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 const Stack = createNativeStackNavigator<RootStack & { Server: undefined; SignIn: undefined }>();
 const Tabs = createBottomTabNavigator<MainTabParams>();
 const navRef = createNavigationContainerRef<RootStack>();
-let initialUrlHandled = false;
+/** The link that launched the app, read once and handled once: not again after a later sign-in. */
+let launchLink: Promise<string | null> | null = null;
 let pendingWidgetRoute: WidgetShortcut | null = null;
 
 function openWidgetRoute() {
@@ -171,11 +172,19 @@ export default function App() {
   }, [boot]);
 
   useEffect(() => {
-    if (boot !== "ready") { pendingWidgetRoute = null; return; }
-    // The link that launched the app is handled once, not again after a later sign-in.
-    if (!initialUrlHandled) { initialUrlHandled = true; void Linking.getInitialURL().then(handleUrl); }
-    const sub = Linking.addEventListener("url", (e) => handleUrl(e.url));
-    return () => sub.remove();
+    if (boot === "loading") return;
+    if (boot !== "ready") pendingWidgetRoute = null;
+    // « Connecter mon téléphone » is for a phone not signed in yet (address screen, sign-in screen); the others need a session.
+    const opens = (url: string | null) => boot === "ready" || !!parseSignInLink(url);
+    let current = true;
+    launchLink ??= Linking.getInitialURL();
+    void launchLink.then((url) => {
+      if (!current || !url || !opens(url)) return;
+      launchLink = Promise.resolve(null);
+      handleUrl(url);
+    });
+    const sub = Linking.addEventListener("url", (e) => { if (opens(e.url)) handleUrl(e.url); });
+    return () => { current = false; sub.remove(); };
   }, [boot]);
 
   const navTheme = useMemo(() => {

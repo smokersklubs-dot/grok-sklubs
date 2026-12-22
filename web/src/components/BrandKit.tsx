@@ -1,6 +1,7 @@
 import { useStore } from "../store";
 import { ValidatedFactsSection } from "./ValidatedFacts";
 import { DesignJournal } from "./PageKeep";
+import { BrandCopySection } from "./BrandCopy";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, errText } from "../api";
 import { useT } from "../i18n";
@@ -38,6 +39,7 @@ export function BrandSettings() {
   });
   const selected = sections.some((p) => p.id === picked) ? picked : "";
   const scope = selected ? "?sectionId=" + encodeURIComponent(selected) : "";
+  const [copies, setCopies] = useState(0); // the account's brand was copied into projects: read the open one again
   // Remount the three editors together. A delayed response cannot refill another project's form.
   return <>
     {sections.length > 0 && <Field label={t("brand.project")} htmlFor={id} hint={t("brand.projectHint")}>
@@ -46,9 +48,10 @@ export function BrandSettings() {
         {sections.map((s) => <option key={s.id} value={s.id}>{t("sections.project", { name: s.name })}</option>)}
       </select>
     </Field>}
-    <BrandKitSection key={"brand" + scope} scope={scope} />
-    <ValidatedFactsSection key={"facts" + scope} scope={scope} />
-    <DesignJournal key={"journal" + scope} scope={scope} />
+    {sections.length > 0 && <BrandCopySection onCopied={() => setCopies((n) => n + 1)} />}
+    <BrandKitSection key={"brand" + scope + copies} scope={scope} />
+    <ValidatedFactsSection key={"facts" + scope + copies} scope={scope} />
+    <DesignJournal key={"journal" + scope + copies} scope={scope} />
   </>;
 }
 

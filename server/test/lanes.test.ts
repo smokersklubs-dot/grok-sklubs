@@ -28,7 +28,8 @@ const loop = await import("../src/agent/loop.js");
 const lanes = await import("../src/agent/lanes.js");
 const locks = await import("../src/agent/turnlocks.js");
 const { LaneMap } = await import("../src/agent/lanemap.js");
-const { activeTurns, botQueue, bots, laneKey, paused, policies, rowScope, rows } = await import("../src/store.js");
+const { waitingItems } = await import("../src/continuityqueue.js");
+const { activeTurns, approvals, botQueue, bots, laneKey, paused, policies, rowScope, rows } = await import("../src/store.js");
 const { getLive } = await import("../src/bus.js");
 const { q } = await import("../src/db.js");
 import type { Block, LlmProvider, TurnRequest, TurnResult } from "../src/llm/types.js";
@@ -237,6 +238,26 @@ test("restart with two lanes running: each is picked back up in its own thread",
   const restarted = allRows(bot.id).filter((r) => r.body.kind === "notice" && /redémarré/.test((r.body as { text: string }).text)).map((r) => r.thread);
   assert.deepEqual(restarted.sort(), [0, parent.seq].sort(), "one notice in each lane");
   assert.equal(activeTurns.leftover().filter((m) => m.bot_id.startsWith(bot.id)).length, 0);
+});
+
+test("restart: a paused turn that cannot be read does not keep the other bots from being picked up", async () => {
+  const broken = await fresh("Hugo"), bot = await fresh("Inès"), log = console.error, told: string[] = [];
+  q.run("INSERT INTO paused (bot_id, state) VALUES (?, ?)", broken.id, "{illisible");
+  const id = botQueue.add(bot.id, { kind: "user", text: "travail d'Inès" })!;
+  botQueue.start(id); activeTurns.begin(broken.id); activeTurns.begin(bot.id);
+  console.error = (...a: unknown[]) => { told.push(a.join(" ")); };
+  try { loop.recoverInterruptedTurns(); } finally { console.error = log; }
+  await until(() => botQueue.status(id) === "done", "Inès goes on");
+  assert.ok(told.some((t) => t.includes(broken.id) && /unreadable/.test(t)));
+  // The usual reason of a paused turn: an approval still open. The server starts (index.ts), and the account's lists answer.
+  const { userId, generation } = bots.byId(broken.id)!;
+  approvals.create(broken.id, userId, generation, 0, "shell_run");
+  q.run("INSERT INTO lane_paused (lane, bot_id, state) VALUES (?, ?, ?)", `${broken.id}~7`, broken.id, "{illisible");
+  console.error = () => undefined;
+  try { assert.ok(!JSON.stringify(waitingItems(userId)).includes(broken.id)); loop.expireOrphanApprovals(); loop.expireAllApprovals(broken.id); } finally { console.error = log; }
+  q.run("DELETE FROM lane_paused WHERE bot_id = ?", broken.id);
+  q.run("DELETE FROM paused WHERE bot_id = ?", broken.id);
+  await idle(bot.id); await idle(broken.id);
 });
 
 test("isolation: each lane sees only its own state; the live state lists the tasks; usage counts every lane", async () => {

@@ -7,7 +7,7 @@ import type { ToolContext, ToolOutput } from "./tools.js";
  * idea only).
  *
  * Opening an address (web_fetch, browser_open) after outside content already asks first for a host the turn did not
- * know (loop.ts taintGuard). A click on a link of a trapped page could still carry the bot to a site of the page's
+ * know (taintguard.ts). A click on a link of a trapped page could still carry the bot to a site of the page's
  * choosing without any card: the page's address before and after each click (screen_click, element_click, as the bot's
  * computer reports it) is compared; when the site changed in a turn that read outside content, the owner gets a line in
  * the bot's chat (always, whatever the alert setting: netjournal.ts `force`), the host goes to the network journal, and

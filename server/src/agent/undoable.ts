@@ -56,7 +56,7 @@ export function undoChange(bot: BotRecord, undoId: string, at = Date.now()): "do
   } else {
     const cur = routines.byId(r.ref);
     if (!cur || cur.botId !== bot.id) return "gone";
-    routines.update(r.ref, before as RoutineBefore);
+    routines.update(r.ref, before as RoutineBefore, routines.outside(r.ref));
     schedule(r.ref);
     emit(bot.userId, { type: "routines", botId: bot.id });
   }

@@ -4,18 +4,20 @@ import type { Context, Hono } from "hono";
 import { apiProviders } from "./apimodels.js";
 import { PLANNED_PROVIDERS, PROVIDERS } from "./billing/provider.js";
 import { config } from "./config.js";
-import { paddleKeys } from "./billing/paddle.js";
-import { isSubscriptionCheckout, registerSubscriptionPrivate } from "./billing/subscriptions.js";
+import { paddleKeys, subscriptionsOn } from "./billing/paddle.js";
+import { checkoutsToCheck, checkSubscriptionCheckout, isSubscriptionCheckout, registerSubscriptionPrivate } from "./billing/subscriptions.js";
 import { creditPacks, paddleLegacyWebhook, PAY_PATH, paymentsInfo, paymentsOn, registerCreditsPrivate, registerCreditsPublic } from "./credits.js";
 import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
   planInvites, plans,
 } from "./hosted.js";
-import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
+import { offerFacts } from "./publicoffer.js";
+import { registerSitemap } from "./sitemap.js"; import { setTermsText } from "./termsversion.js"; import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
 import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
 import { amountText, caps as usageCaps, cleanCapInput, operatorCapsOf } from "./usagecaps.js";
+import { registerPageModeration } from "./pagemoderation.js";
 
 /**
  * The hosted mode's routes (hosted.ts). They are always registered — so the route table, and the isolation suite that
@@ -55,7 +57,7 @@ export function registerHostedPublic(api: Hono<any>) {
   api.get("/plans", handle((c) => {
     const s = hostedSettings.get();
     const loc = pickLocale(c.req.query("locale"), c.req.header("accept-language"));
-    return c.json({ plans: plans.offered(), trialDays: s.trialDays, defaultPlan: s.signupDefaultPlan, contactUrl: s.contactUrl, links: publicLinks(loc), credits: { packs: creditPacks(), payments: paymentsOn() } });
+    return c.json({ plans: plans.offered(), trialDays: s.trialDays, defaultPlan: s.signupDefaultPlan, ...offerFacts(), links: publicLinks(loc), credits: { packs: creditPacks(), payments: paymentsOn() } });
   }));
   api.get("/plan-invites/:token", handle((c) => {
     const inv = planInvites.peek(c.req.param("token") ?? "");
@@ -76,16 +78,19 @@ export function registerHostedPublic(api: Hono<any>) {
 
 /** The public pages (no session, no script). With the mode off they fall through to the web app, like any other path. */
 export function registerHostedPages(site: Hono<any>) {
-  const headers = { "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
+  const headers = { "cache-control": "public, max-age=300, no-transform", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
+  const terms = (l: "fr" | "en") => { const s = hostedSettings.get(); return termsPage(l, s.legal, s, { plans: plans.offered(), payable: subscriptionsOn(), payments: paymentsOn() }); };
+  setTermsText(terms); // a sign-up records which text it accepted (termsversion.ts)
   const pages: [string, (loc: "fr" | "en") => string, "fr" | "en"][] = [
     ["/tarifs", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "fr"],
     ["/pricing", (l) => pricingPage(l, plans.offered(), hostedSettings.get()), "en"],
-    ["/cgu", (l) => termsPage(l, hostedSettings.get().legal, hostedSettings.get()), "fr"],
-    ["/terms", (l) => termsPage(l, hostedSettings.get().legal, hostedSettings.get()), "en"],
-    ["/mentions-legales", (l) => legalNoticePage(l, hostedSettings.get().legal), "fr"],
-    ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal), "en"],
+    ["/cgu", terms, "fr"],
+    ["/terms", terms, "en"],
+    ["/mentions-legales", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "fr"],
+    ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal, hostedSettings.get().contactUrl), "en"],
   ];
   for (const [p, render, loc] of pages) site.get(p, async (c, next) => (hostedMode() ? c.html(render(loc), 200, headers) : next()));
+  registerSitemap(site, pages.map(([p]) => p));
   // Paddle's checkout links land here (credits.ts PAY_PATH): Paddle.js opens the checkout. Only once Paddle is configured.
   site.get(PAY_PATH, async (c, next) => {
     const keys = hostedMode() ? paddleKeys() : null;
@@ -108,8 +113,9 @@ export function registerHostedPrivate(api: Hono<any>) {
 
   // ── Administration (operators only) ──
   const admin = (fn: (c: Context) => Promise<Response> | Response) => handle(fn, { admin: true });
+  const customerList = () => { const check = checkoutsToCheck(); return customers().map((c) => (check.has(c.id) ? { ...c, checkoutToCheck: true } : c)); };
   const overview = (u: UserRecord) => ({
-    customers: customers(), plans: plans.list(), settings: hostedSettings.get(), invites: planInvites.list(), audit: adminLogList(100),
+    customers: customerList(), plans: plans.list(), settings: hostedSettings.get(), invites: planInvites.list(), audit: adminLogList(100),
     providers: apiProviders.list(u.id).map((p) => ({ id: p.id, name: p.name, models: p.models.map((m) => m.id), hasKey: p.hasKey, lent: !!apiProviders.lentFlags(u.id)[p.id] })),
     owner: ownerAccountId() === u.id, me: u.id, payments: paymentsOn(), paymentsInfo: paymentsInfo(),
   });
@@ -120,13 +126,18 @@ export function registerHostedPrivate(api: Hono<any>) {
     try { return c.json(commercialPricePreview(await c.req.json()), 200, { "cache-control": "no-store" }); }
     catch { return c.json({ error: "Invalid price preview." }, 400); }
   }));
-  api.get("/admin/customers", admin((c) => c.json({ customers: customers() })));
+  api.get("/admin/customers", admin((c) => c.json({ customers: customerList() })));
   api.get("/admin/customers/:uid/audit", admin((c) => c.json({ audit: adminLogList(200, c.req.param("uid")) })));
   const onCustomer = (fn: (actor: { id: string; label: string }, uid: string, b: Record<string, any>) => void) => admin(async (c) => {
     const b = await json(c);
     fn(actorOf(userOf(c)), c.req.param("uid") ?? "", b);
-    return c.json({ customers: customers(), audit: adminLogList(100) });
+    return c.json({ customers: customerList(), audit: adminLogList(100) });
   });
+  // An online payment request whose outcome is unknown: checked with Paddle, then closed or kept (billing/subscriptions.ts).
+  api.post("/admin/customers/:uid/reconcile-checkout", admin(async (c) => {
+    const checkout = await checkSubscriptionCheckout(actorOf(userOf(c)), c.req.param("uid") ?? "");
+    return c.json({ checkout, customers: customerList(), audit: adminLogList(100) }, 200, { "cache-control": "no-store" });
+  }));
   api.put("/admin/customers/:uid/plan", onCustomer((a, uid, b) => adminActions.setPlan(a, uid, String(b.planId ?? ""))));
   api.put("/admin/customers/:uid/status", onCustomer((a, uid, b) => adminActions.setStatus(a, uid, b.status, b.periodEnd)));
   api.post("/admin/customers/:uid/paid", onCustomer((a, uid, b) => adminActions.markPaid(a, uid, b.until, b.reference)));
@@ -152,6 +163,7 @@ export function registerHostedPrivate(api: Hono<any>) {
     return c.json({ caps: operatorCapsOf(uid), audit: adminLogList(100) });
   }));
 
+  registerPageModeration(api, admin, (c) => actorOf(userOf(c))); // public pages taken down (pagemoderation.ts)
   api.get("/admin/plans", admin((c) => c.json({ plans: plans.list() })));
   api.post("/admin/plans", admin(async (c) => {
     const u = userOf(c);
@@ -207,5 +219,5 @@ export function registerHostedPrivate(api: Hono<any>) {
   }));
 }
 
-/** The text of a 403 for a suspended (read-only) account, in its language. */
-export const suspendedText = (loc: Locale) => hm(loc, "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → My subscription).");
+/** The text of a 403 for a suspended (read-only) account, in its language: word for word the key of hosted.ts (checked by languages.test.ts). */
+export const suspendedText = (loc: Locale) => hm(loc, "Your account is suspended: it is read-only. You can sign in, look at and export your data, or delete your account. To reactivate it, settle your subscription (Settings → Credits).");

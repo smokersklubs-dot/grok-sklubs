@@ -3,7 +3,7 @@ import { bots } from "./store.js";
 import { q } from "./db.js";
 import { computerKind } from "./computer.js";
 import { freeComputerPlan } from "./hosted.js";
-import { defaultModelRef, resolveModel } from "./llm/index.js";
+import { awaitsAgreement, defaultModelRef, resolveModel } from "./llm/index.js";
 import { engineOf, isEngineRef } from "./agent/engine.js";
 import { subLimitFor } from "./agent/sublimit.js";
 import { sharedView } from "./sharedcomputers.js";
@@ -23,7 +23,7 @@ export function registerWorkContext(api: Hono<any>) {
       try {
         const { provider, model } = resolveModel(ref, owner);
         label = provider.label + " · " + model;
-        state = provider.id === "demo" ? "demo" : "configured";
+        state = provider.id === "demo" ? "demo" : awaitsAgreement(`${provider.id}:${model}`, owner) ? "unavailable" : "configured";
       } catch { state = "unavailable"; }
     }
     const limited = subLimitFor(bot);

@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { assertDetachedQuotaV50, assertNativeMigrationLineage } from "./lineage-guard.js";
 import { assertCompleteCurrentCreativeSchema } from "./043-unified-creative-schema.js";
 import { paddleSubscriptions } from "./050-paddle-subscriptions.js";
+import { rollback } from "../sqltx.js";
 
 function detachedState(file: string) {
   if (["-wal", "-shm", "-journal"].some(s => existsSync(file + s))) throw new Error("Detached offline backup required; SQLite sidecar present");
@@ -43,7 +44,7 @@ export function convertDetachedQuotaV50(source: string, destination: string) {
         assertNativeMigrationLineage(db, 51); assertCompleteCurrentCreativeSchema(db); verifyIntegrity(db);
         if (JSON.stringify(counts(db, before.map(([name]) => name))) !== JSON.stringify(before)) throw new Error("Existing row counts changed during conversion");
         db.exec("PRAGMA user_version=51; COMMIT");
-      } catch (e) { db.exec("ROLLBACK"); throw e; }
+      } catch (e) { rollback(db); throw e; }
     } finally { db.close(); }
     if (detachedState(source) !== state) throw new Error("Source changed during conversion");
     if (["-wal", "-shm", "-journal"].some(s => existsSync(file + s))) throw new Error("Candidate still has SQLite sidecars");

@@ -3,6 +3,7 @@ import { api, enc } from "../api";
 import { useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import { studioAgent, studioAgents, studioTarget } from "../lib/studioNavigation";
+import { shownOffers } from "../lib/serverOffers";
 import { openBoard } from "../lib/workboard";
 import { openCreation } from "../lib/workRoute";
 import { BotAvatar } from "./Avatar";
@@ -53,6 +54,7 @@ function DeveloperRoom({account}:{account:string}){
  const open=(p:Panel)=>()=>withBot(()=>setPanel(p));
  const noComputer=!computer||computer.kind==="none";
  const needBot=(d?:string)=>bot?d:t("devStudio.noAgent");
+ const offers=shownOffers(status); // worktrees and SSH: only where this server can do them
  const terminalOff=status&&!status.terminal.on&&status.terminal.off?t(`terminal.off.${status.terminal.off}` as Key):undefined;
  const tiles:{id:string;title:string;description?:string;icon:IconName;run:()=>void;disabled?:boolean;active?:boolean}[]=[
   {id:"new",title:t("devStudio.new"),description:needBot(t("devStudio.newDesc")),icon:"sparkle",run:open("new"),disabled:!bot,active:panel==="new"},
@@ -61,8 +63,8 @@ function DeveloperRoom({account}:{account:string}){
   {id:"export",title:t("devStudio.export"),description:needBot(t("devStudio.exportDesc")),icon:"download",run:open("export"),disabled:!bot,active:panel==="export"},
   {id:"journal",title:t("devStudio.journal"),description:needBot(t("devStudio.journalDesc")),icon:"history",run:open("journal"),disabled:!bot,active:panel==="journal"},
   {id:"terminal",title:t("terminal.title"),description:needBot(terminalOff),icon:"terminal",run:open("terminal"),disabled:!bot,active:panel==="terminal"},
-  {id:"worktrees",title:t("botwt.title"),description:needBot(t("devStudio.worktreesDesc")),icon:"wrench",run:open("worktrees"),disabled:!bot,active:panel==="worktrees"},
-  {id:"ssh",title:t("botssh.title"),description:needBot(t("devStudio.sshDesc")),icon:"key",run:open("ssh"),disabled:!bot,active:panel==="ssh"},
+  ...(offers.worktrees?[{id:"worktrees",title:t("botwt.title"),description:needBot(t("devStudio.worktreesDesc")),icon:"wrench" as const,run:open("worktrees"),disabled:!bot,active:panel==="worktrees"}]:[]),
+  ...(offers.ssh!=="off"?[{id:"ssh",title:t("botssh.title"),description:needBot(t(offers.ssh==="on"?"devStudio.sshDesc":"botssh.off")),icon:"key" as const,run:open("ssh"),disabled:!bot,active:panel==="ssh"}]:[]),
   {id:"board",title:t("board.title"),description:t("board.strip"),icon:"tasks",run:()=>openBoard("board")},
   {id:"computer",title:t("finStudio.computer"),description:!bot?t("devStudio.noAgent"):noComputer?t("devStudio.noComputer"):t("finStudio.computerDesc"),icon:"monitor",run:()=>withBot(id=>useStore.getState().openViewer(id)),disabled:!bot||noComputer},
   {id:"chat",title:t("finStudio.chat"),description:needBot(t("finStudio.chatDesc")),icon:"thread",run:()=>withBot(id=>useStore.getState().selectBot(id)),disabled:!bot},
@@ -83,7 +85,7 @@ function DeveloperRoom({account}:{account:string}){
      :panel==="export"?<ExportPanel botId={bot.id} status={status}/>
      :panel==="journal"?<JournalPanel botId={bot.id}/>
      :panel==="worktrees"?<BotWorktrees bot={bot}/>
-     :<BotSshComputers bot={bot}/>}
+     :<BotSshComputers bot={bot} removeOnly={offers.ssh!=="on"}/>}
    </section>}
    <StudioLimits/>
   </div>

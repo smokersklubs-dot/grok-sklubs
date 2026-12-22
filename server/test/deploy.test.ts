@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -98,4 +98,67 @@ test("B-11: the backup is offered first and runs before anything is removed", ()
   const kept = readdirSync(path.join(t.root, "backups"));
   assert.ok(kept.some((f) => /^sklubot-sauvegarde-.*\.tar$/.test(f)), "the archive is kept outside the install folder");
   assert.ok(kept.some((f) => f.startsWith("sklubot-env-")), "with a copy of .env");
+});
+
+test("B-11: the passphrase that opens the backup is kept when its file goes with the install folder", () => {
+  // deploy/backup.sh encrypts the whole archive: without that file, the backup made just before could never be opened.
+  const opens = (t: ReturnType<typeof setup>) => {
+    const dir = path.join(t.root, "backups"), kept = readdirSync(dir);
+    const archive = kept.find((f) => /^sklubot-sauvegarde-.*\.tar\.enc$/.test(f));
+    assert.ok(archive, kept.join(" "));
+    return kept.filter((f) => f !== archive && spawnSync("bash", ["-c", 'set -o pipefail; openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$1" -in "$2" 2>/dev/null | tar tf - >/dev/null 2>&1', "sh", path.join(dir, f), path.join(dir, archive)]).status === 0);
+  };
+  const inside = setup();
+  const pass = path.join(inside.install, "phrase-de-passe");
+  writeFileSync(pass, "une phrase de passe d'essai\n");
+  const r = inside.run([], "", { SKLUBOT_BACKUP: "1", SKLUBOT_CONFIRM: "OUI", SKLUBOT_BACKUP_PASSPHRASE_FILE: pass });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(existsSync(pass), false, "the install folder is gone");
+  const kept = opens(inside);
+  assert.equal(kept.length, 1, "one file kept beside the archive opens it");
+  assert.equal(statSync(path.join(inside.root, "backups", kept[0])).mode & 0o777, 0o600);
+  assert.ok(r.stdout.includes(kept[0]), "and its name is said");
+  // Kept elsewhere by its owner: not copied beside the archive.
+  const outside = setup();
+  const own = path.join(outside.root, "phrase-ailleurs");
+  writeFileSync(own, "une phrase de passe d'essai\n");
+  assert.equal(outside.run([], "", { SKLUBOT_BACKUP: "1", SKLUBOT_CONFIRM: "OUI", SKLUBOT_BACKUP_PASSPHRASE_FILE: own }).status, 0);
+  assert.deepEqual(opens(outside), []);
+  assert.ok(existsSync(own));
+});
+
+/** Every Compose file that starts the server, and that service (the Docker proxy uses the same image, with a command of its own). */
+function serverServices(): { file: string; name: string; body: string }[] {
+  const files = [repo, path.join(repo, "deploy")].flatMap((dir) => readdirSync(dir).filter((f) => /^docker-compose\..*\.yml$/.test(f)).map((f) => path.join(dir, f)));
+  return files.flatMap((file) => {
+    const text = `${readFileSync(file, "utf8").replace(/\r\n/g, "\n").split(/^services:\n/m)[1]?.split(/^\S/m)[0] ?? ""}`;
+    return text.split(/^(?=  [\w-]+:\n)/m).flatMap((body) => {
+      const name = /^  ([\w-]+):\n/.exec(body)?.[1];
+      return name && body.includes("dockerfile: Dockerfile.production") && !body.includes("dockerproxy.js") ? [{ file: path.relative(repo, file), name, body }] : [];
+    });
+  });
+}
+
+test("every Compose file gives the server longer to stop than it takes to park its turns (Compose's default is 10 s)", () => {
+  // Cut short, the server does not give its data folder back: the next one waits for the lock to expire (datalock.ts).
+  const services = serverServices();
+  for (const file of ["docker-compose.vps.yml", "docker-compose.coolify.yml", "docker-compose.preprod.yml", "deploy/docker-compose.qwen-test.coolify.yml"])
+    assert.ok(services.some((s) => s.file === file), `${file} starts the server`);
+  const guard = readFileSync(path.join(repo, "server", "src", "agent", "restartguard.ts"), "utf8");
+  const parking = Number(/GRACEFUL_STOP_SEC \?\? (\d+)/.exec(guard)?.[1]);
+  assert.ok(parking > 0, "restartguard.ts names its default");
+  for (const s of services) {
+    const grace = Number(/^    stop_grace_period: (\d+)s$/m.exec(s.body)?.[1] ?? 10);
+    assert.ok(grace >= parking + 5, `${s.file}: Docker kills ${s.name} after ${grace} s, its turns may take ${parking} s to reach a safe point`);
+    // The lock tells two servers apart by their machine's name: a fixed one would hide a second server.
+    assert.doesNotMatch(s.body, /^    hostname:/m, `${s.file}: ${s.name} keeps the name Docker gives it`);
+  }
+});
+
+test("bots-firewall.sh persist puts the rules back even when its service is already on (the Docteur gives this one command)", () => {
+  // systemd starts nothing for a unit that is already active, and this one stays active once run (RemainAfterExit=yes).
+  const persist = /^  persist\)\n([\s\S]*?)^    ;;$/m.exec(readFileSync(path.join(repo, "deploy", "bots-firewall.sh"), "utf8").replace(/\r\n/g, "\n"))?.[1] ?? "";
+  assert.match(persist, /RemainAfterExit=yes/);
+  assert.match(persist, /^    systemctl enable (--now )?sklubot-bots-firewall\.service$/m);
+  assert.match(persist, /^    systemctl restart sklubot-bots-firewall\.service$/m);
 });

@@ -1,4 +1,4 @@
-import { q } from "./db.js";
+import { q } from "./db.js"; import { angled } from "./htmlscan.js";
 import { audit, now, users, type BotRecord } from "./store.js";
 
 /**
@@ -16,7 +16,7 @@ import { audit, now, users, type BotRecord } from "./store.js";
 q.run(`CREATE TABLE IF NOT EXISTS bot_email_recipients (bot_id TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE, list TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL)`);
 
 export const MAX_RECIPIENTS_LISTED = 100;
-const addrOf = (s: string) => (/<([^>]+)>/.exec(s)?.[1] ?? s).trim().toLowerCase();
+const addrOf = (s: string) => (angled(s) ?? s).trim().toLowerCase();
 /** Addresses and @domains, lower case, deduplicated, at most 100; anything else is dropped. */
 export function cleanRecipients(raw: unknown): string[] {
   const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[\s,;]+/) : [];

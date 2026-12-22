@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { emit } from "./bus.js";
 import { accessOf, hostedMode, suspended } from "./hosted.js";
-import { guardedFetch } from "./net.js";
+import { inRuns, replaceTo } from "./htmlscan.js"; import { guardedFetch } from "./net.js";
 import { mentionsKey, readZip } from "./projectimport.js";
 import { scanSkill } from "./skillscan.js";
 import { splitSkill } from "./skillslibrary.js"; import { COMPANION, MAX_COMPANION_FILE, keepCompanions, scanCompanions, skillFiles, splitLongSkill, type CompanionFile } from "./skillfiles.js";
@@ -129,7 +129,7 @@ export function classifyLicence(text: string): LicenceKind {
   if (/GNU LESSER GENERAL PUBLIC LICENSE|^\s*LGPL/i.test(t)) return "LGPL";
   if (/GNU GENERAL PUBLIC LICENSE|^\s*GPL-[23]/i.test(t)) return "GPL";
   if (/Mozilla Public License[,\s]+(Version|v\.?)\s*2\.0|^\s*MPL-2\.0\s*$/i.test(t)) return "MPL-2.0";
-  if (/Permission is hereby granted, free of charge|^\s*MIT\s*(License)?\s*$/i.test(t)) return "MIT";
+  if (/Permission is hereby granted, free of charge|^\s*MIT\s*(?:License\s*)?$/i.test(t)) return "MIT";
   if (/Redistribution and use in source and binary forms|^\s*BSD-[23]-Clause\s*$/i.test(t)) return "BSD";
   if (/Permission to use, copy, modify, and\/or distribute this software for any purpose|^\s*ISC\s*$/i.test(t)) return "ISC";
   if (/This is free and unencumbered software released into the public domain|^\s*Unlicense\s*$/i.test(t)) return "Unlicense";
@@ -174,9 +174,9 @@ export function citedFiles(body: string): string[] {
     if (parts.some((x) => !x || x === "." || x === "..") || !/\.[A-Za-z0-9]{1,8}$/.test(p) || /^skill\.md$/i.test(p)) return;
     if (!out.includes(p)) out.push(p);
   };
-  for (const m of body.matchAll(/\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/g)) add(m[1]);
+  for (const m of inRuns(body, /\]\(\s*/, /(?:(?!\]\(\s)[^)\s])*/, /\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/)) add(m[1]);
   const FILE = /(?<![\w./:@-])((?:\.\/)?(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.(?:md|markdown|txt|py|sh|bash|js|mjs|cjs|ts|json|ya?ml|html?|css|csv|toml|xml|svg|png|jpe?g|pdf))(?![\w/-])/g;
-  for (const m of body.replace(/\]\([^)]*\)/g, "]").replace(/https?:\/\/\S+/g, " ").matchAll(FILE)) {
+  for (const m of replaceTo(body, ")", /\]\([^)]*\)/g, "]").replace(/https?:\/\/\S+/g, " ").matchAll(FILE)) {
     add(m[1]);
   }
   return out;

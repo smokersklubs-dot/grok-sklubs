@@ -8,7 +8,8 @@ import { CAST, type CastKey } from "../landing/data";
 import { Companion, DemoTag, Heading, useToast } from "../landing/kit";
 
 const PICK: CastKey[] = ["mint", "sage", "juno", "lumo", "nimbus", "mochi", "nox", "tao"];
-const TOOLS = ["Gmail", "Google Agenda", "Search Console", "WhatsApp"];
+/** Apps that really connect in one click (server/src/catalog.ts, oauthClient "dynamic"): no key, no developer console. */
+const TOOLS = ["Notion", "Linear", "Klaviyo", "Composio Connect"];
 
 export function FirstMinutes() {
   const t = useT();

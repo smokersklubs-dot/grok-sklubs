@@ -5,6 +5,7 @@ import { computerState } from "./computer.js";
 import { isValidTimezone } from "./cron.js";
 import { q } from "./db.js";
 import { getLive } from "./bus.js";
+import { memberLiveView, threadSeenBy } from "./memberchats.js";
 import { hostedMode, hostedSettings, isOperator } from "./hosted.js";
 import { commandStateOf, type CommandCard, type CommandModel, type CommandComputer, type CommandExchange, type CommandLink, type CommandMission, type CommandResult, type CommandView } from "./commandtypes.js";
 import type { ComputerState, RowBody, TodayLink } from "./shared.js";
@@ -27,7 +28,8 @@ import { defaultModelRef } from "./llm/index.js";
  *
  * Who sees what — the same rules as « Aujourd'hui » (today.ts): an account sees its own bots (hidden helpers count with
  * the bot they work for) and their group chats. A bot someone shares with it through a workspace (if its role lets it
- * view the chat) shows only what that chat shows — live state, goals and background tasks — plus its approvals if the
+ * view the chat) shows only what that chat shows them (their own conversation in private mode, memberchats.ts) — live
+ * state, goals and background tasks — plus its approvals if the
  * role answers them; never the owner's task list, incidents, costs or computer, and no action but « Ouvrir la discussion ».
  */
 
@@ -76,6 +78,9 @@ function build(userId: string, t: number): CommandView {
   const ownIds = [...topOf.keys()];
   const sharedIds = shared.map((a) => a.bot.id);
   const chatIds = [...ownIds, ...sharedIds];
+  // The thread where the caller sees something of a bot's conversation, or null (a shared bot's private conversations).
+  const sharedBots = new Map(shared.map((a) => [a.bot.id, a.bot]));
+  const seenIn = (botId: string, generation: number, thread: number) => { const b = sharedBots.get(botId); return b ? threadSeenBy(userId, b, generation, thread) : thread; };
   const topIdOf = (botId: string) => topOf.get(botId)?.id ?? (sharedIds.includes(botId) ? botId : null);
 
   // ── Missions: active goals and running background tasks (chat-visible), the owner's tasks and long commands ──
@@ -92,12 +97,15 @@ function build(userId: string, t: number): CommandView {
   if (chatIds.length) {
     for (const g of q.all<{ bot_id: string; objective: string; evidence: string; summary: string; status: string; generation: number; thread: number; card_seq: number | null; created_at: number; updated_at: number }>(
       `SELECT bot_id, objective, evidence, summary, status, generation, thread, card_seq, created_at, updated_at FROM bot_goals WHERE bot_id IN (${marks(chatIds.length)}) AND (status = 'active' OR (status = 'complete' AND updated_at >= ?))`, ...chatIds, t - RESULT_WINDOW_MS)) {
-      const link = rowLink(g.bot_id, g.generation, g.card_seq, g.thread);
+      const thread = seenIn(g.bot_id, g.generation, g.thread);
+      if (thread === null) continue;
+      const link = rowLink(g.bot_id, g.generation, g.card_seq, thread);
       if (g.status === "active") addMission(g.bot_id, { kind: "goal", title: flat(g.objective, 200), since: g.created_at, link });
       else addResult(g.bot_id, { kind: "goal", title: flat(g.objective, 200), detail: flat(g.evidence || g.summary, 240), at: g.updated_at, link });
     }
     for (const b of q.all<{ bot_id: string; title: string; result: string; state: string; generation: number; card_seq: number | null; created_at: number; updated_at: number }>(
       `SELECT bot_id, title, result, state, generation, card_seq, created_at, updated_at FROM bg_tasks WHERE bot_id IN (${marks(chatIds.length)}) AND (state = 'running' OR (state = 'done' AND updated_at >= ?))`, ...chatIds, t - RESULT_WINDOW_MS)) {
+      if (seenIn(b.bot_id, b.generation, 0) === null) continue; // its card is in the main chat (agent/bgtasks.ts)
       const link = rowLink(b.bot_id, b.generation, b.card_seq);
       if (b.state === "running") addMission(b.bot_id, { kind: "bgTask", title: flat(b.title, 200), since: b.created_at, link });
       else addResult(b.bot_id, { kind: "bgTask", title: flat(b.title, 200), detail: flat(b.result, 240), at: b.updated_at, link });
@@ -144,7 +152,7 @@ function build(userId: string, t: number): CommandView {
   // ── The cards ──
   const cards: CommandCard[] = entries.map(({ top, access }) => {
     const isOwn = !access;
-    const live = getLive(top.id);
+    const live = isOwn ? getLive(top.id) : memberLiveView(userId, top, getLive(top.id));
     const list = (missions.get(top.id) ?? []).sort((a, b) => b.since - a.since);
     const awaiting = isOwn ? cardNeeds(top, { approveOnly: false, shared: false }).length : access.canApprove ? cardNeeds(top, { approveOnly: true, shared: true }).length : 0;
     const inc = isOwn ? incidents.get(top.id) ?? { open: 0, waiting: 0 } : null;
@@ -167,7 +175,7 @@ function build(userId: string, t: number): CommandView {
   });
 
   const visible = new Set(cards.map((c) => c.botId));
-  const links = linksOf(userId, entries, rooms, visible, topIdOf, t);
+  const links = linksOf(userId, entries, rooms, visible, topIdOf, seenIn, t);
 
   // ── Header figures ──
   const totalUsd = [...usage.values()].reduce((a, u) => a + u.usd, 0);
@@ -214,7 +222,7 @@ interface MsgRow { bot_id: string; seq: number; thread: number; created_at: numb
 interface BotMsg { row: MsgRow; from: string; text: string }
 
 /** Who worked with whom over the window: messages between bots, failures handed over, group chats both talk in. */
-function linksOf(userId: string, entries: Entry[], rooms: BotRecord[], visible: Set<string>, topIdOf: (id: string) => string | null, t: number): CommandLink[] {
+function linksOf(userId: string, entries: Entry[], rooms: BotRecord[], visible: Set<string>, topIdOf: (id: string) => string | null, seenIn: (botId: string, generation: number, thread: number) => number | null, t: number): CommandLink[] {
   const since = t - LINK_WINDOW_MS;
   const byKey = new Map<string, CommandLink>();
   const pairKey = (kind: string, a: string, b: string, room = "") => `${kind}:${room}:${a < b ? `${a}|${b}` : `${b}|${a}`}`;
@@ -230,12 +238,14 @@ function linksOf(userId: string, entries: Entry[], rooms: BotRecord[], visible: 
     const out: BotMsg[] = [];
     for (const r of q.all<MsgRow>("SELECT bot_id, seq, thread, created_at, body FROM rows WHERE bot_id = ? AND generation = ? AND kind = 'message' ORDER BY seq DESC LIMIT ?", bot.id, bot.generation, MESSAGE_SCAN)) {
       if (r.created_at < since) break;
+      const thread = seenIn(bot.id, bot.generation, r.thread);
+      if (thread === null) continue;
       let b: RowBody;
       try { b = JSON.parse(r.body) as RowBody; } catch { continue; }
       if (b.kind !== "message" || b.origin?.kind !== "bot") continue;
       const from = topIdOf(b.origin.id);
       if (!from || !visible.has(from)) continue;
-      out.push({ row: r, from, text: flat(b.text || "", 220) });
+      out.push({ row: { ...r, thread }, from, text: flat(b.text || "", 220) });
     }
     return out;
   };

@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { tr } from "../i18n.js";
+import { checkFloorLink } from "../floorapproval.js";
 import { fail } from "../routeinput.js";
 import { bots, rows, users, type UserRecord } from "../store.js";
 import { sttFor, ttsFor } from "../voice/providers.js";
@@ -7,7 +8,7 @@ import { approvalCallAnswer, approvalCallSigners, callOwnerForApproval } from ".
 import { issueTicket } from "./tickets.js";
 import { dnc, lineByNumber, lineCreds, linesOf, ownerNumberOf, phoneLog, phoneRules, savePhoneRules } from "./phonestore.js";
 import { smsInbound } from "./twiliochannel.js";
-import { streamUrl, TelephonyError, twiml, validTwilioSignature, webhookUrl, xml, type TwilioCreds } from "./twilio.js";
+import { e164, streamUrl, TelephonyError, twiml, validTwilioSignature, webhookUrl, xml, type TwilioCreds } from "./twilio.js";
 import { signedByMeta, verifyWebhook, whatsappCloudInbound } from "./whatsappcloud.js";
 
 /**
@@ -118,7 +119,13 @@ export function registerTelephonyRoutes(api: Hono<E>) {
     rules: { ...phoneRules(userId), ownerNumberShown: ownerNumberOf(userId) }, dnc: dnc.list(userId),
   });
   api.get("/telephony", (c) => c.json(view(user(c).id)));
-  api.put("/telephony/rules", (c) => run(c, async () => { savePhoneRules(user(c).id, await json(c)); return view(user(c).id); }));
+  api.put("/telephony/rules", (c) => run(c, async () => {
+    const id = user(c).id, b = await json(c);
+    // The number the approval call rings: changing it is linking it (floorapproval.ts, the option « code before sensitive approvals »).
+    const number = b.ownerNumber === "" ? "" : e164(b.ownerNumber);
+    if (b.ownerNumber !== undefined && (number || b.ownerNumber === "") && number !== phoneRules(id).ownerNumber) checkFloorLink(id, b.code);
+    savePhoneRules(id, b); return view(id);
+  }));
   api.post("/telephony/dnc", (c) => run(c, async () => { const b = await json(c); dnc.add(user(c).id, b.number, b.note); return view(user(c).id); }));
   api.delete("/telephony/dnc/:number", (c) => run(c, () => { if (!dnc.remove(user(c).id, decodeURIComponent(c.req.param("number")))) throw new TelephonyError(404, "This number is not in your list."); return view(user(c).id); }));
   api.get("/telephony/log", (c) => c.json({ log: phoneLog.list(user(c).id, Number(c.req.query("limit")) || 50) }));

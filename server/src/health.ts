@@ -5,7 +5,7 @@ import { connectors } from "./connectors.js";
 import { q } from "./db.js";
 import { tr } from "./i18n.js";
 import { accounts as nativeAccounts } from "./native/accounts.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstText } from "./textdecode.js";
 import { pushLater } from "./push.js";
 import { routines } from "./routines.js";
 import { unschedule } from "./scheduler.js";
@@ -81,7 +81,7 @@ export async function probe(url: string, header: string, value: string, extra: R
   let res: Response;
   try { res = await guardedFetch(url, { method: "GET", headers, redirect: "manual", signal: AbortSignal.timeout(15_000) }); }
   catch (err) { return { state: "uncertain", detail: clip(String((err as Error)?.message ?? err), 120) }; }
-  const body = await res.text().catch(() => "");
+  const body = await firstText(res).catch(() => "");
   if (res.status === 429) return { state: "ok", detail: "rate limited (not a failure)", rateLimited: true };
   if (res.status === 401 || res.status === 403) return { state: "broken", detail: `refused (${res.status})` };
   if (res.status >= 500) return { state: "uncertain", detail: `provider error (${res.status})` };

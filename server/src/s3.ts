@@ -26,6 +26,7 @@
  */
 import { createHash, createHmac } from "node:crypto";
 import { Writable } from "node:stream";
+import { blocks } from "./htmlscan.js";
 
 export interface S3Config {
   endpoint: string; // https://s3.gra.io.cloud.ovh.net
@@ -69,8 +70,8 @@ export function signV4(o: { method: string; host: string; path: string; query: R
 }
 
 const xmlText = (xml: string, tag: string): string | null => {
-  const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
-  return m ? decodeXml(m[1]) : null;
+  const at = xml.indexOf(`<${tag}>`), from = at + tag.length + 2, end = at < 0 ? -1 : xml.indexOf(`</${tag}>`, from);
+  return end < 0 ? null : decodeXml(xml.slice(from, end));
 };
 const decodeXml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_x, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_x, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, "&");
 const encodeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -131,9 +132,9 @@ export class S3Client {
       const query: Record<string, string> = { "list-type": "2", prefix, "max-keys": "1000" };
       if (token) query["continuation-token"] = token;
       const xml = await (await this.request("GET", null, { query, signal })).text();
-      for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
-        const key = xmlText(m[1], "Key");
-        if (key !== null) out.push({ key, size: Number(xmlText(m[1], "Size") ?? 0), lastModified: xmlText(m[1], "LastModified") ?? "" });
+      for (const entry of blocks(xml, /<(Contents)>/)) {
+        const key = xmlText(entry.body, "Key");
+        if (key !== null) out.push({ key, size: Number(xmlText(entry.body, "Size") ?? 0), lastModified: xmlText(entry.body, "LastModified") ?? "" });
       }
       token = xmlText(xml, "IsTruncated") === "true" ? xmlText(xml, "NextContinuationToken") : null;
       if (!token) break;

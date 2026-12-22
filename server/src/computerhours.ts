@@ -1,6 +1,8 @@
 import { q } from "./db.js"; import { localize } from "./lang/index.js";
 import { emit } from "./bus.js";
+import { freeHoursCap, jobMaxMsOf } from "./freeshare.js";
 import { hostedMode, isOperator } from "./hosted.js";
+import { OWNER_COLUMNS, ownerOf } from "./installowner.js";
 import type { Locale } from "./shared.js";
 import { allMachines, containerOfKey, docker, linuxScreen, setWakeGate } from "./linux.js";
 import { sharedOwners } from "./sharedcomputers.js";
@@ -13,16 +15,18 @@ import { audit, bots, rows, users } from "./store.js";
  * Hours: every minute, each computer that is awake adds the time since the last count to its account's month (UTC
  * months, like the monthly budget). An account has two possible caps, in hours per month, and the lower one counts:
  *   - its owner's own cap (Settings → Usage, « Heures d'ordinateur »), 0 or empty: none;
- *   - in hosted mode, the operator's cap for every customer account (COMPUTER_HOURS_MONTH, hours; empty or 0: none).
- *     Operators themselves are never capped by it.
+ *   - in hosted mode, the operator's cap for every customer account (COMPUTER_HOURS_MONTH, hours; empty or 0: none),
+ *     and the one for the free plan's accounts only (FREE_PLAN_HOURS_MONTH, freeshare.ts). Operators are never capped by them.
  * Once reached: a computer that is asleep is not woken (the bot gets a plain error with the way forward: raise the cap,
  * or wait for the 1st of next month), and the account's awake computers that are idle are put to sleep at the next
- * count. A busy one (a command, a click under way) is never stopped: it finishes, and the next wake is refused. One
+ * count. A busy one (a command, a click under way) is never stopped: it finishes, and the next wake is refused — except
+ * past the free plan's own cap, where it is stopped once one background job's length has gone by too. One
  * notice and one activity line per account and month, never one per refusal.
  *
  * Orphans: a computer (container labelled sklubot=desktop) that is running although no bot, shared computer or free
- * computer of this server owns it any more (its bot was deleted while the computer was on, an older install's
- * leftovers) is STOPPED, never removed: its home volume and container stay, so nothing is lost if it was a mistake.
+ * computer of this server owns it any more (its bot was deleted while the computer was on) is STOPPED, never removed: its
+ * home volume and container stay, so nothing is lost if it was a mistake. Another installation's computers, on the same
+ * Docker, are not orphans: they are left alone.
  * Done once at start-up and every hour.
  */
 q.run(`CREATE TABLE IF NOT EXISTS computer_hours (user_id TEXT NOT NULL, month TEXT NOT NULL, ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, month))`);
@@ -39,25 +43,25 @@ const t = (locale: Locale | undefined, en: string, vars: Record<string, string |
 export const monthOf = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
 const hours = (ms: number) => Math.round((ms / 3_600_000) * 10) / 10;
 
-/** The operator's cap for customer accounts in hosted mode (hours per month), or null. */
-export function operatorCap(): number | null {
+const lowest = (...caps: (number | null)[]) => { const set = caps.filter((n): n is number => n !== null && n > 0); return set.length ? Math.min(...set) : null; };
+/** The operator's cap for this customer account in hosted mode (hours per month), or null. */
+export function operatorCap(userId: string): number | null {
+  if (!hostedMode() || isOperator(userId)) return null;
   const n = Number((process.env.COMPUTER_HOURS_MONTH ?? "").trim());
-  return hostedMode() && Number.isFinite(n) && n > 0 ? n : null;
+  return lowest(Number.isFinite(n) ? n : null, freeHoursCap(userId));
 }
 /** The account's own cap (hours per month), or null. */
 export const ownCap = (userId: string): number | null => q.get<{ hours: number | null }>("SELECT hours FROM computer_hours_cap WHERE user_id = ?", userId)?.hours ?? null;
 /** The cap that counts: the lower of the owner's and the operator's (operators: their own only). */
 export function capOf(userId: string): number | null {
-  const own = ownCap(userId), op = isOperator(userId) ? null : operatorCap();
-  const both = [own, op].filter((n): n is number => n !== null && n > 0);
-  return both.length ? Math.min(...both) : null;
+  return lowest(ownCap(userId), operatorCap(userId));
 }
 export const usedMs = (userId: string, month = monthOf()) => q.get<{ ms: number }>("SELECT ms FROM computer_hours WHERE user_id = ? AND month = ?", userId, month)?.ms ?? 0;
 
 export interface ComputerHoursView { month: string; usedHours: number; capHours: number | null; ownCapHours: number | null; operatorCapHours: number | null; reached: boolean }
 export function hoursView(userId: string): ComputerHoursView {
   const used = usedMs(userId), cap = capOf(userId);
-  return { month: monthOf(), usedHours: hours(used), capHours: cap, ownCapHours: ownCap(userId), operatorCapHours: isOperator(userId) ? null : operatorCap(), reached: cap !== null && used >= cap * 3_600_000 };
+  return { month: monthOf(), usedHours: hours(used), capHours: cap, ownCapHours: ownCap(userId), operatorCapHours: operatorCap(userId), reached: cap !== null && used >= cap * 3_600_000 };
 }
 /** Sets (or clears, with null / 0) the account's own cap. Between 0.5 and 744 hours (a month of 31 days). */
 export function setOwnCap(userId: string, value: unknown): ComputerHoursView {
@@ -90,7 +94,8 @@ export async function tickComputerHours(at = Date.now(), machines = allMachines(
     if (cap !== null && usedMs(m.userId, month) >= cap * 3_600_000) reached.add(m.userId);
   }
   for (const userId of reached) {
-    for (const m of machines) if (m.userId === userId && m.power === "running" && m.busy === 0) await sleep(m.key).catch(() => undefined);
+    const free = freeHoursCap(userId), ended = free !== null && usedMs(userId, month) >= free * 3_600_000 + jobMaxMsOf(userId);
+    for (const m of machines) if (m.userId === userId && m.power === "running" && (m.busy === 0 || ended)) await sleep(m.key).catch(() => undefined);
     const row = q.get<{ warned: string }>("SELECT warned FROM computer_hours_cap WHERE user_id = ?", userId);
     if (row?.warned === month) continue;
     q.run("INSERT INTO computer_hours_cap (user_id, hours, warned) VALUES (?, NULL, ?) ON CONFLICT(user_id) DO UPDATE SET warned = excluded.warned", userId, month);
@@ -102,9 +107,10 @@ export async function tickComputerHours(at = Date.now(), machines = allMachines(
   }
 }
 
-/** Running computers (sklubot=desktop) that nothing of this server owns: their container names. */
+/** Running computers (sklubot=desktop) this installation made and that no bot of this server owns any more: their container
+ * names. Another installation's, on the same Docker, are left alone (installowner.ts). */
 export function orphansOf(listing: string, known: Set<string>): string[] {
-  return listing.split("\n").map((l) => l.split("\t")).filter(([name, state]) => name && state === "running" && !known.has(name)).map(([name]) => name);
+  return listing.split("\n").map((l) => l.split("\t")).filter(([name, state, label, mounts]) => name && state === "running" && !known.has(name) && ownerOf(label, mounts) === "here").map(([name]) => name);
 }
 /** The container names of every computer this server owns: each bot's own and free one, each shared one, each known one. */
 export function knownComputerNames(): Set<string> {
@@ -114,7 +120,7 @@ export function knownComputerNames(): Set<string> {
 /** Stops the orphans (never removes them) running for an hour at least (a computer just made by another tool is left
  * alone). `known`: the container names this server owns. Returns those stopped. */
 export async function stopOrphanComputers(known: Set<string> = knownComputerNames(), run: typeof docker = docker, at = Date.now()): Promise<string[]> {
-  const r = await run(["ps", "--filter", "label=sklubot=desktop", "--format", "{{.Names}}\t{{.State}}"], { timeoutMs: 10_000 }).catch(() => null);
+  const r = await run(["ps", "--no-trunc", "--filter", "label=sklubot=desktop", "--format", `{{.Names}}\t{{.State}}\t${OWNER_COLUMNS}`], { timeoutMs: 10_000 }).catch(() => null);
   if (!r || r.code !== 0) return [];
   const stopped: string[] = [];
   for (const name of orphansOf(r.stdout.toString("utf8"), known)) {
@@ -126,4 +132,4 @@ export async function stopOrphanComputers(known: Set<string> = knownComputerName
   return stopped;
 }
 
-setWakeGate((userId) => wakeRefusal(userId, users.byId(userId)?.locale));
+setWakeGate("hours", (userId) => wakeRefusal(userId, users.byId(userId)?.locale));

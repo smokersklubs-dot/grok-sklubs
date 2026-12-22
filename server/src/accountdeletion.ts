@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { hostedMode } from "./hosted.js";
 import type { Context, Hono } from "hono";
-import { mailConfigured, sendSystemMail } from "./accountmail.js";
+import { mailConfigured, mailedTo, sendSystemMail } from "./accountmail.js";
 import { originAllowed, verifyPasswordAsync } from "./auth.js";
 import { config } from "./config.js";
 import { hasPassword } from "./googlelogin.js";
@@ -37,7 +38,8 @@ export interface DeletionDeps { throttle(key: string, limit?: number): void; cli
 const esc = (s: string) => s.replace(/[<>&"']/g, (ch) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&#39;" }[ch]!));
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_m, k: string) => v[k] ?? "");
 const css = "body{font-family:system-ui,-apple-system,sans-serif;background:#f5f6f7;color:#1e2024;margin:0;padding:24px 16px;line-height:1.6}main{max-width:640px;margin:0 auto;background:#fff;border:1px solid #e0e3e7;border-radius:14px;padding:24px 28px}h1{font-size:1.5rem;margin-top:0}h2{font-size:1.1rem;margin-top:1.4em}input{font:inherit;padding:8px 10px;border:1px solid #c9cdd2;border-radius:8px;width:100%;box-sizing:border-box;margin:6px 0 10px}button{font:inherit;min-height:44px;padding:9px 16px;border:0;border-radius:8px;background:#1b2f5c;color:#fff;cursor:pointer}button.danger{background:#b3261e}.note{background:#eef4ff;padding:10px 12px;border-radius:8px}.muted{color:#5a5f67;font-size:.95rem}a{color:#2a5fa8}@media(prefers-color-scheme:dark){body{background:#131416;color:#eceef1}main{background:#1a1c1f;border-color:#2b2e32}input{background:#111;color:#eee;border-color:#3a3d42}.note{background:#1f2a3d}.muted{color:#a7adb5}a{color:#79b0ee}}";
-const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" };
+// same-origin, not no-referrer: with that one a browser sends « Origin: null » with the forms below, which are then refused.
+const HEADERS = { "cache-control": "no-store, no-transform", "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" };
 
 function page(l: Locale, body: string): string {
   const t = DELETION_TEXT[l];
@@ -51,7 +53,7 @@ function steps(l: Locale, path: string, note = ""): string {
   const form = mailConfigured()
     ? `<p>${esc(t.mailLead)}</p><form method="post" action="${action}"><label>${esc(t.email)}<input type="email" name="email" required autocomplete="email" maxlength="254"></label><button type="submit">${esc(t.send)}</button></form>`
     : `<p>${esc(t.noMail)}</p>`;
-  return `<h1>${esc(t.title)}</h1><p>${esc(t.lead)}</p><ol><li>${esc(t.app)}</li><li>${esc(t.web)}</li></ol>${note ? `<p class="note" role="status">${esc(note)}</p>` : ""}<h2>${esc(t.mailHead)}</h2>${form}<p class="muted">${esc(t.kept)}</p>`;
+  return `<h1>${esc(t.title)}</h1><p>${esc(t.lead)}</p><ol><li>${esc(t.app)}</li><li>${esc(t.web)}</li></ol>${note ? `<p class="note" role="status">${esc(note)}</p>` : ""}<h2>${esc(t.mailHead)}</h2>${form}<p class="muted">${esc(hostedMode() ? t.keptHosted : t.kept)}</p>`;
 }
 
 const key = () => createHmac("sha256", config.sessionSecret || "dev").update("sklubot account deletion v1").digest();
@@ -101,7 +103,7 @@ export function registerAccountDeletionPages(site: Hono, deps: DeletionDeps) {
       const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
       const email = String(form.email ?? "").trim().toLowerCase().slice(0, 254);
       if (email) {
-        deps.throttle(`deletion-mail:${email}`, 3);
+        deps.throttle(mailedTo(email), 3);
         const u = users.byEmail(email);
         const token = u ? deletionToken(u.id) : null;
         if (u && token && mailConfigured()) {

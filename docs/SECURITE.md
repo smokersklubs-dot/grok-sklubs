@@ -19,8 +19,29 @@ ligne de la liste `docs/audits/A-FAIRE.md` et au fichier qui le fait.
 - Un **clic** qui emmène le bot vers un autre site après avoir lu du contenu extérieur est **signalé** (à toi et au bot).
 - Après du contenu extérieur, fouiller **tes notes, tes conversations, ton coffre ou tes fichiers** demande ton accord,
   sauf si tes propres mots le demandaient.
-- Un **banc de tests** (`server/test/injection-bench.test.ts`) prouve à chaque modification, en CI, qu'un bot qui obéit
-  aux pièges ne peut rien faire sans ton accord : envoi, publication, mémoire, routine, sortie vers un autre site.
+- Après du contenu extérieur, **modifier une page que d'autres peuvent ouvrir** demande ton accord avant tout changement,
+  avec le texte avant et après ; « Toujours » ne vaut que pour cette page. Un test (`server/test/online-writes.test.ts`)
+  oblige à classer tout nouvel outil qui écrit. (`server/src/agent/onlinewrites.ts`)
+- La prudence **dure autant que le contenu lu reste dans la conversation** : au message suivant, avec « Continuer » et dans
+  une routine créée à ce moment-là, publier, retenir une note, créer une routine, écrire à un autre bot ou dans une appli
+  demande ton accord, sauf si tes propres mots le demandaient. Une nouvelle conversation l'efface ; un résumé automatique
+  qui remplace ce contenu aussi. À ces messages suivants, regarder dans tes notes et ouvrir un site restent libres : ils ne
+  demandent que dans le tour qui a lu ce contenu. (`server/src/agent/outsidemark.ts`)
+- **Adresses qui portent des données** : après du contenu extérieur, une adresse composée par le bot (ni un lien reçu, ni
+  tes mots) qui contient un long texte, une chaîne illisible, des coordonnées ou une ligne de tes notes demande ton accord,
+  même sur un site déjà lu. La carte montre l'adresse entière. (`server/src/agent/addressdata.ts`)
+- **Ordinateur Linux du bot** : après du contenu extérieur, une commande demande ton accord si elle lit ses fichiers, le
+  dossier de l'équipe ou des identifiants puis contacte Internet, ou si elle envoie des données vers un site que ni lui ni
+  toi n'avez cité ou ouvert. Installer, cloner, télécharger ne demandent rien. (`server/src/agent/shellsend.ts`)
+- **Ce que cela ne couvre pas.** Pour les commandes, c'est une lecture des mots de la commande : un programme écrit par le bot
+  peut encore envoyer des données sans carte, et la règle « Seulement une liste » ne s'applique pas à ces programmes (voir
+  « Accès à Internet par bot »). Les bots par abonnement (Claude Code, Codex) ont leur propre terminal, que ces cartes ne
+  voient pas. Tant qu'un vrai mur réseau n'entoure pas l'ordinateur, n'y laisse rien que tu ne voudrais pas voir sortir.
+- Des **bancs de tests** jouent, à chaque modification, un bot qui obéit à tous les pièges : `injection-bench.test.ts` (envoi,
+  publication, mémoire, routine, autre site), le même sur un ordinateur Linux avec des commandes
+  (`injection-bench-linux.test.ts`), et sur plusieurs messages ou un même site (`injection-carry.test.ts`, dans
+  `server/test/`). Ils prouvent que **ces cas-là** attendent ton accord, pas que tout piège est impossible ; ils comptent
+  aussi les cartes d'un usage courant (aucune).
 
 ## Le service lui-même (L37)
 - Changer de mot de passe déconnecte les autres appareils ; essais limités par adresse IP ; aucun fichier `.map` publié ;
@@ -46,7 +67,7 @@ ligne de la liste `docs/audits/A-FAIRE.md` et au fichier qui le fait.
 Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par défaut), **Seulement une liste** (les sites que tu écris, sous-domaines compris) ou **Nulle part**. Et « Sites interdits à tous tes bots » : une liste qui vaut pour tous tes bots, quel que soit leur réglage. La règle est vérifiée **avant tout envoi** ; le bot reçoit une phrase claire et le refus est écrit dans son journal.
 
 - Couvert : ouvrir une page (`browser_open`), lire une page (`web_fetch`), télécharger (`media_save`), photographier une page à plusieurs largeurs, envoyer une clé (`secret_use`), appeler une API connectée (`api_get` / `api_send`), le relais de clés des programmes de son ordinateur. Sur un ordinateur Linux, la même règle est écrite en règles gérées de Chromium (`URLBlocklist` / `URLAllowlist`) : le navigateur refuse aussi les clics, les redirections et les fichiers qu'une page charge, dès son prochain démarrage.
-- Pas couvert : les programmes de son ordinateur qui vont sur Internet tout seuls (curl, pip, git…) — l'ordinateur est la machine du bot et il y est administrateur ; pour un vrai mur, le pare-feu de l'hôte (`deploy/bots-firewall.sh`). Ni les applications que tu as connectées (MCP), ni les fournisseurs de modèles, ni ce que le serveur charge pour lui-même (pages de connexion, images de la discussion).
+- Pas couvert : les programmes de son ordinateur qui vont sur Internet tout seuls (curl, pip, git…) — l'ordinateur est la machine du bot et il y est administrateur ; pour un vrai mur vers le serveur et son réseau privé, le pare-feu de l'hôte (`deploy/bots-firewall.sh`), à poser à la main sous Coolify et obligatoire dès que des inconnus peuvent avoir un compte ; Réglages → Docteur dit s'il est en place (docs/DEPLOIEMENT.md). Ni les applications que tu as connectées (MCP), ni les fournisseurs de modèles, ni ce que le serveur charge pour lui-même (pages de connexion, images de la discussion).
 
 - **Sortie Internet** (même écran, « Sortie Internet ») : direct, proxy HTTP(S)/SOCKS5 (identifiant scellé, jamais réaffiché, jamais dans l'ordinateur du bot ; un proxy sur le réseau interne du serveur est refusé), sortie par la maison (Relais : accord sur l'ordinateur, réseau de la maison refusé, Stop ; ou Tailscale, serveur à soi seulement) et signature Web Bot Auth (éteinte par défaut, jamais par la maison sans accord). La politique ci-dessus s'applique par-dessus, à chaque redirection et au tunnel du navigateur. Détails : docs/ORDINATEUR.md, « Sortie Internet ».
 
@@ -69,10 +90,17 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 
 ## Accords au plus juste (L43, L44)
 - « Toujours » et « pour cette conversation » sur une commande ne couvrent **que cette commande exacte** (approuver
-  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier.
+  `npm test` n'approuve pas `npm test && rm -rf ~`) ; sur un fichier, que ce fichier ; sur une API
+  connectée, que ce point d'accès de ce connecteur.
+- **Une API connectée se comporte comme une appli** : créer ou modifier demande ton accord à un bot Prudent ou Équilibré,
+  sauf si tes mots le demandent ; un paiement ou une suppression demande toujours, même à un bot De confiance. Après du
+  contenu extérieur, tout changement demande, sauf si chaque mot envoyé vient de toi. La carte montre ce qui sera envoyé.
 - **Option (désactivée par défaut)** : « Code à double facteur avant les accords sensibles ». Activée, accepter un
   paiement, une suppression définitive, un envoi à quelqu'un de nouveau demande le code de ton appli. La désactiver
   demande aussi le code (ou la clé d'accès, voir plus bas).
+- Avec cette option, ces accords-là se donnent **dans l'appli seulement** : une messagerie (Telegram, Slack, WhatsApp…),
+  la voix ou l'appel d'accord répondent « 🔒 Celle-ci se valide dans l'appli » (refuser reste possible partout). Relier
+  une messagerie à un bot, ou changer le numéro que Sklubot appelle, demande aussi le code.
 
 ## Nouvel appareil et clés d'accès (L44, décision du 25/11/2026)
 - **Alerte « nouvel appareil »** : quand ton compte se connecte depuis un navigateur ou un appareil jamais utilisé, tu
@@ -143,9 +171,13 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 
 Quand tu partages un bot avec un espace de travail, **chaque personne a sa propre conversation avec lui** (réglage « Conversations des personnes de l'espace », privées par défaut) :
 
-- un membre, un lecteur **et un administrateur de l'espace** ne voient que leur propre conversation : ni la tienne, ni celle des autres — ni dans le chat, ni en direct, ni dans l'aperçu de la liste, ni dans l'export de l'espace ;
+- un membre, un lecteur **et un administrateur de l'espace** ne voient que leur propre conversation : ni la tienne, ni celle des autres — ni dans le chat, ni en direct, ni dans l'aperçu de la liste, ni à l'écoute d'une réponse, ni dans « Aujourd'hui », le Centre de commande et le récapitulatif, ni dans l'export de l'espace. Pendant que le bot travaille pour quelqu'un d'autre, ils voient seulement qu'il est occupé ;
+- les **consignes** du bot ne sont envoyées qu'aux personnes qui peuvent les modifier (toi et les administrateurs de l'espace). Le bot peut en parler dans ses réponses : n'y écris rien de confidentiel ;
 - **toi, propriétaire du bot**, tu vois toutes les conversations (chacune s'ouvre depuis « Conversation privée de … » dans ton chat) : le bot, sa mémoire, son budget et ses accords sont à toi. Les personnes de l'espace le lisent sur le bot (« … propriétaire du bot, peut le lire ») ;
+- les **fichiers** du bot restent les tiens : une personne de l'espace ne lit, dans une création, que les fichiers que le bot (ou toi) y a mis ;
 - « Communes » (ton choix) : tout le monde lit la même conversation, comme avant.
+
+Quand une personne quitte l'espace ou en est retirée, **ses propres bots redeviennent privés** (c'est noté au journal de l'espace) : l'équipe ne les utilise plus, et elle ne lit plus ce que l'équipe leur écrit.
 
 En mode privé, le membre peut envoyer des messages par la reconnaissance vocale du navigateur dans sa propre conversation. L’enregistrement d’appel et la voix gérée par le serveur utilisent le chat principal. Ils sont réservés au propriétaire en mode privé. Ce qu’un membre demande au bot de retenir va dans la mémoire du bot. Voir `server/src/memberchats.ts` et `server/test/member-private-chats.test.ts`.
 

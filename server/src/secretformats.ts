@@ -9,11 +9,12 @@
  * L46 (« détection de secrets collés enrichie », docs/audits/A-FAIRE.md). No import on purpose: shared.ts (which the
  * web composer also loads) spreads this list into its own, so the server and the composer warn about the same things.
  */
-export interface ExtraSecretFormat { kind: "key" | "token" | "password" | "private-key"; re: RegExp; group?: number }
+export interface ExtraSecretFormat { kind: "key" | "token" | "password" | "private-key"; re: RegExp; group?: number; /** how it begins, and the rest of the run it begins in (htmlscan.ts, inRuns) */ from?: [RegExp, RegExp] }
 
 export const EXTRA_SECRET_FORMATS: ExtraSecretFormat[] = [
-  // ECC: [A-Za-z0-9_]*(api[_-]?key|apikey|api[_-]?secret)[A-Za-z0-9_]*\s*[=:]\s*['"]?[A-Za-z0-9+/=_-]{16,}
-  { kind: "key", group: 1, re: /\b[A-Za-z0-9_]*(?:api[_-]?key|apikey|api[_-]?secret)[A-Za-z0-9_]*\s*[=:]\s*["']?([A-Za-z0-9+/=_-]{16,})/gi },
+  // ECC: [A-Za-z0-9_]*(api[_-]?key|apikey|api[_-]?secret)[A-Za-z0-9_]*\s*[=:]\s*['"]?[A-Za-z0-9+/=_-]{16,} — what comes
+  // before "api" in the word changes nothing to the value; a run stops before a last "api" ("…api-key" goes on after it).
+  { kind: "key", group: 1, from: [/api[_-]?(?:key|secret)/, /(?:(?!api(?![A-Za-z0-9_]))[A-Za-z0-9_])*/], re: /(?:api[_-]?key|apikey|api[_-]?secret)[A-Za-z0-9_]*\s*[=:]\s*["']?([A-Za-z0-9+/=_-]{16,})/gi },
   // ECC: (aws_secret_access_key|aws_secret)\s*[=:]\s*['"]?[A-Za-z0-9+/=]{20,}
   { kind: "key", group: 1, re: /\b(?:aws_secret_access_key|aws_secret)\s*[=:]\s*["']?([A-Za-z0-9+/=]{20,})/gi },
   // ECC: (postgres|mysql|mongodb|redis)://[^:]+:[^@]+@[^\s'"]+ — only the password part is the secret.

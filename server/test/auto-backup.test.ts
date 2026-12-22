@@ -64,6 +64,7 @@ const botId = bots.primary(owner.id)!.id;
 const ws = workspaceOf(botId);
 mkdirSync(ws, { recursive: true });
 writeFileSync(path.join(ws, "rapport é.txt"), "contenu de la bibliothèque");
+writeFileSync(Buffer.concat([Buffer.from(`${ws}/caf`), Buffer.from([0xe9]), Buffer.from(".txt")]), "a name from an old computer (Latin-1)"); // not valid UTF-8
 const big = randomBytes(300_000); // incompressible: several multipart parts with the small test part size
 writeFileSync(path.join(ws, "gros.bin"), big);
 mkdirSync(path.join(DATA, "team", owner.id), { recursive: true });
@@ -73,7 +74,8 @@ writeFileSync(path.join(DATA, "profiles", botId, "Default", "Cache", "data_0"), 
 writeFileSync(path.join(DATA, "profiles", botId, "Default", "Cookies"), "cookies");
 mkdirSync(path.join(DATA, "botlink", botId), { recursive: true });
 writeFileSync(path.join(DATA, "botlink", botId, "link.sock"), "");
-mkdirSync(path.join(DATA, "db-snapshots"), { recursive: true });
+for (const d of ["db-snapshots", "git-delivery", "incoming-archives"]) mkdirSync(path.join(DATA, d), { recursive: true });
+for (const d of ["git-delivery", "incoming-archives"]) writeFileSync(path.join(DATA, d, "half"), "x");
 writeFileSync(path.join(DATA, "db-snapshots", "old.db"), "x");
 
 const key = generateIdentity();
@@ -178,10 +180,13 @@ test("Tester la connexion: write, read, list and delete a tiny object; a wrong s
 
 let firstName = "";
 test("Sauvegarder maintenant: a streamed, encrypted, multipart backup; status for /api/health; history", async () => {
+  const said: string[] = [], warn = console.warn;
+  console.warn = (...a: unknown[]) => { said.push(a.join(" ")); };
   const r = await call("POST", "/settings/backup/run", ownerCookie);
   assert.equal(r.status, 202, r.text);
   assert.equal((await call("POST", "/settings/backup/run", ownerCookie)).status, 409, "one at a time");
-  const run = await ab.currentRun()!;
+  const run = await ab.currentRun()!.finally(() => { console.warn = warn; });
+  assert.match(said.join("\n"), /1 file\(s\) or folder\(s\) NOT saved.*caf/, "a file that cannot be saved is named in the log");
   assert.equal(run.ok, true, run.error ?? "");
   assert.ok(run.name && /^sklubot-auto-\d{8}-\d{6}\.tar\.gz\.age$/.test(run.name));
   firstName = run.name!;
@@ -198,7 +203,7 @@ test("Sauvegarder maintenant: a streamed, encrypted, multipart backup; status fo
   assert.equal(health.checks.backup.state, "ok");
   assert.equal(health.checks.backup.detail?.source, "app");
   const view = (await call("GET", "/settings/backup", ownerCookie)).json;
-  assert.equal(view.last.ok, true); assert.equal(view.history.length, 1); assert.equal(view.failures, 0); assert.equal(view.running, null);
+  assert.equal(view.last.ok, true); assert.equal(view.history.length, 1); assert.equal(view.last.missed, 1, "the owner sees that something was left out"); assert.equal(view.failures, 0); assert.equal(view.running, null);
   const remote = await call("GET", "/settings/backup/remote", ownerCookie);
   assert.deepEqual(remote.json.backups.map((b: any) => b.name), [firstName]);
 });
@@ -220,7 +225,7 @@ test("the archive opens with age and tar: what is in it, and what is left out", 
   assert.ok(readFileSync(path.join(d, "workspaces", path.basename(ws), "gros.bin")).equals(big));
   assert.ok(existsSync(path.join(d, "team", owner.id, "notes.md")));
   assert.ok(existsSync(path.join(d, "profiles", botId, "Default", "Cookies")));
-  for (const gone of [path.join("profiles", botId, "Default", "Cache"), "botlink", "db-snapshots", "sklubot.db", "sklubot.db-wal", "backup-status.json", ab.TMP_DIR_NAME]) assert.ok(!existsSync(path.join(d, gone)), `${gone} left out`);
+  for (const gone of [path.join("profiles", botId, "Default", "Cache"), "botlink", "db-snapshots", "git-delivery", "incoming-archives", "sklubot.db", "sklubot.db-wal", "backup-status.json", ab.TMP_DIR_NAME]) assert.ok(!existsSync(path.join(d, gone)), `${gone} left out`);
   const secrets = readFileSync(path.join(dir, "x", "secrets.env"), "utf8");
   assert.match(secrets, /^SESSION_SECRET=autobackup-secret-autobackup-secret-0123$/m);
   assert.match(secrets, /^SKLUBOT_TEST_MARKER_KEY=marker-value-in-env$/m);

@@ -21,6 +21,10 @@ export function ruleScopeOf(spendKey: string | undefined): RuleScope {
   return r ? { routineId: r.id, trigger: r.trigger } : {};
 }
 
+/** The routine run a trigger's work belongs to, as a spend scope: a run itself, or work that picks one back up. */
+export const runScopeOf = (trigger: Trigger): string | undefined =>
+  trigger.kind === "routine" && trigger.runId ? scopeKey.routine(trigger.runId) : trigger.kind === "system" && trigger.spendScope?.startsWith("routine:") ? trigger.spendScope : undefined;
+
 /** The spend scope a turn bills to: the piece of work it continues, a background task, a routine run, else its chat. */
 export function spendKeyOf(bot: BotRecord, trigger: Exclude<Trigger, { kind: "resume" }>, thread: number): string {
   if (trigger.kind === "system" && trigger.spendScope) return trigger.spendScope;

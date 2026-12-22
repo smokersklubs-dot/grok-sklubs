@@ -264,6 +264,10 @@ test("isolation: B sees nothing of A; V (viewer) sees only Ada's chat-visible re
   assert.equal(b.json.cost.usd, 0);
   assert.ok(!(await call("b", "GET", "/today/settings")).text.includes(userA));
   // V: the shared bot's completed goal and changed files; not A's task list, journal, routines, nor Bea or Cid.
+  // Those are in A's chat: V reads it only once A chose « Communes » (private conversations are the default).
+  const apart = await call("v", "GET", "/today");
+  assert.deepEqual([apart.status, apart.json.done], [200, []]);
+  assert.equal((await call("a", "PUT", `/bots/${id.ada}/member-chats`, { mode: "shared" })).status, 200);
   const v = await call("v", "GET", "/today");
   assert.equal(v.status, 200);
   const r: TodayReport = v.json;

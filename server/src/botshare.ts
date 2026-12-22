@@ -6,7 +6,7 @@ import { SHARE_DAYS } from "./convshare.js";
 import { parseTeamMd, TeamMdError } from "./teammd.js";
 import { commitTeamMd, exportTeamMd, previewTeamMd } from "./teammdimport.js";
 import { tr } from "./i18n.js";
-import { textDir } from "./clientshared/locales.js";
+import { textDir } from "./clientshared/locales.js"; import { operatorHeld } from "./hosted.js";
 
 /**
  * Partager un bot par lien (« Share a bot or a department », OpenMausBot/Rakazo — idées seulement, notre code) :
@@ -63,8 +63,10 @@ export function revokeBotShare(user: UserRecord, bot: BotRecord, id: string): bo
 const aliveRow = (token: string, at = now()): ShareRow | null => {
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return null;
   const s = q.get<ShareRow>("SELECT * FROM bot_link_shares WHERE token = ?", token);
-  return s && !s.revoked_at && s.expires_at > at ? s : null;
+  return s && !s.revoked_at && s.expires_at > at && !operatorHeld(s.user_id) ? s : null;
 };
+/** The link exists, but the operator suspended its owner's account: 410 rather than 404. */
+export const botShareHeld = (token: string) => { const s = q.get<{ user_id: string }>("SELECT user_id FROM bot_link_shares WHERE token = ?", token); return !!s && operatorHeld(s.user_id); };
 
 export interface SharedBot { botName: string; preview: string; locale: string }
 

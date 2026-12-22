@@ -19,7 +19,7 @@ export interface DeveloperStatus {
   computer: string; shell: boolean;
   terminal: { on: boolean; off: string | null };
   livePreview: { on: false; off: "origin" };
-  runningJobs: number; sshComputers: number;
+  runningJobs: number; sshComputers: number; ssh?: boolean; worktrees?: boolean;
   export: { maxFiles: number; maxBytes: number; maxDepth: number };
 }
 
@@ -102,7 +102,7 @@ export function ExportPanel({ botId, status }: { botId: string; status: Develope
         setError(res.status === 413 ? t("devStudio.exportTooLarge", words) : data?.error ?? t("api.failed", { status: res.status }));
         return;
       }
-      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "projet.zip";
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "projet.zip"); // filename* holds the accents (server/src/filenames.ts)
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();

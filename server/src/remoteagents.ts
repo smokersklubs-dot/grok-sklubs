@@ -5,7 +5,7 @@ import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
 import { emit } from "./bus.js";
 import { checkCommand, currentLauncher } from "./localtools.js";
-import { fetchProblem, guardedFetch } from "./net.js";
+import { fetchProblem, guardedFetch } from "./net.js"; import { ANSWER_BYTES, firstJson, firstText } from "./textdecode.js";
 import { audit, clip, newId, now } from "./store.js";
 
 /**
@@ -88,7 +88,7 @@ async function rpc(endpoint: string, version: string, token: string | null, meth
     body: JSON.stringify({ jsonrpc: "2.0", id: randomUUID(), method, params }),
   });
   if (res.status === 401 || res.status === 403) throw new RemoteAgentError("The agent refused Sklubot's access (a token is missing or wrong).");
-  const body = await res.text();
+  const body = await firstText(res, ANSWER_BYTES);
   if (!res.ok) throw new RemoteAgentError(`The agent answered with an error (HTTP ${res.status}).`);
   let json: any;
   try { json = JSON.parse(body); } catch { throw new RemoteAgentError("The agent's answer is not JSON-RPC."); }
@@ -235,7 +235,7 @@ export const remoteAgents = {
     try {
       const res = await guardedFetch(where, { redirect: "error", headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
       if (!res.ok) throw new RemoteAgentError(`No Agent Card at ${where} (HTTP ${res.status}).`);
-      raw = JSON.parse(await res.text());
+      raw = await firstJson(res);
     } catch (e) { if (e instanceof RemoteAgentError) throw e; throw new RemoteAgentError(`The Agent Card could not be read: ${fetchProblem(e) ?? "not JSON"}.`); }
     const card = parseCard(raw);
     const token = typeof f.token === "string" && f.token.trim() ? f.token.trim().slice(0, 4000) : null;

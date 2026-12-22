@@ -14,6 +14,7 @@
 import { q } from "../db.js"; import { tr } from "../i18n.js";
 import { clip, now, rows, users, setSummaryFilter, type BotRecord } from "../store.js";
 import { joinDigits, mentions, similar } from "./memorycompare.js";
+import { ownerLines } from "./compactlines.js";
 import { fold, tokenize } from "./recall.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS memory_skip_rows (
@@ -36,12 +37,14 @@ const phrase = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").tri
  * The history of a changed note remains visible to its owner, never authoritative.
  * `withdrawnOnly`: for the conversation itself and the owner's own rules. An archived or replaced note is out of date,
  * not withdrawn: a request that shares its words (« Fais le devis du client Dupont ») is still a request.
+ * `saidAt` (of the returned function): when the owner wrote that line, if they did. What they write after a withdrawal is
+ * a new request, even when it holds the words of the note they removed (« Livraison le mardi »).
  */
-function derivativeFilter(botId: string, withdrawnOnly = false): (text: string) => string {
+function derivativeFilter(botId: string, withdrawnOnly = false): (text: string, saidAt?: (line: string) => number | undefined) => string {
   let sources = q.all<{ text: string; quote: string | null; withdrawn?: number }>(
-    `SELECT text, NULL AS quote, 1 AS withdrawn FROM memory_tombstones WHERE bot_id = ?
+    `SELECT text, NULL AS quote, at AS withdrawn FROM memory_tombstones WHERE bot_id = ?
      UNION ALL SELECT text, quote, 0 FROM memories WHERE bot_id = ? AND (status = 'archived' OR until_day < date('now'))
-     UNION ALL SELECT json_extract(r.body, '$.text'), NULL, 1 FROM memory_skip_rows s
+     UNION ALL SELECT json_extract(r.body, '$.text'), NULL, s.at FROM memory_skip_rows s
        JOIN rows r ON r.bot_id = s.bot_id AND r.generation = s.generation AND r.seq = s.seq
        WHERE s.bot_id = ? AND r.kind = 'message'`, botId, botId, botId);
   // memorybook is optional in standalone workers.
@@ -65,10 +68,12 @@ function derivativeFilter(botId: string, withdrawnOnly = false): (text: string) 
   // phrases can be embedded in a longer sentence, including CJK without spaces.
   const index = new Map<string, Set<string>>();
   const exact = new Map<string, string>();
+  const withdrawnAt = new Map<string, number>(); // the latest one of each
   const unindexed: string[] = [];
   for (const { text, quote, withdrawn } of sources) {
     if (!withdrawn && active.has(text)) continue;
     for (const s of [text, quote].flatMap((t) => t?.split(/\r?\n/) ?? []).map(joinDigits)) {
+      if (s) withdrawnAt.set(s, Math.max(withdrawnAt.get(s) ?? 0, withdrawn || Infinity)); // an archived note has no such date
       if (!s || exact.has(s)) continue;
       const key = phrase(s);
       if (!key) continue;
@@ -81,7 +86,8 @@ function derivativeFilter(botId: string, withdrawnOnly = false): (text: string) 
       }
     }
   }
-  const visible = (line: string) => {
+  const visible = (line: string, saidAt?: (line: string) => number | undefined) => {
+    const written = line;
     if (!line.trim()) return true;
     line = joinDigits(line);
     const key = phrase(line);
@@ -89,13 +95,18 @@ function derivativeFilter(botId: string, withdrawnOnly = false): (text: string) 
     for (const word of tokenize(line)) for (const s of index.get(word) ?? []) candidates.add(s);
     for (const s of candidates) {
       const match = exact.get(s)!;
-      if ((/[\p{Script=Han}]/u.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `)) || mentions(line, s)) return false;
+      if ((/[\p{Script=Han}]/u.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `)) || mentions(line, s))
+        if (!((saidAt?.(written) ?? 0) > withdrawnAt.get(s)!)) return false;
     }
     return true;
   };
-  return (text) => text.split("\n").filter(visible).join("\n");
+  return (text, saidAt) => text.split("\n").filter((line) => visible(line, saidAt)).join("\n");
 }
-setSummaryFilter((botId) => derivativeFilter(botId, true));
+// Applied each time a condensed conversation is read: what the owner wrote after a withdrawal stays in it.
+setSummaryFilter((botId, generation, thread) => {
+  const filter = derivativeFilter(botId, true), said = ownerLines({ id: botId, generation }, thread);
+  return (text) => filter(text, said);
+});
 
 export const memoryKeep = {
   derivativeFilter,
@@ -110,6 +121,7 @@ export const memoryKeep = {
   bury(botId: string, text: string) {
     const t = clip(String(text ?? "").trim(), 500);
     if (!t) return;
+    q.run("UPDATE memory_tombstones SET at = ? WHERE bot_id = ? AND text = ?", now(), botId, t); // removed again: what was said since the first time goes too
     q.run("INSERT INTO memory_tombstones (bot_id, text, at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM memory_tombstones WHERE bot_id = ? AND text = ?)", botId, t, now(), botId, t);
   },
   /** A fact like one the owner removed: never learned again by itself. */

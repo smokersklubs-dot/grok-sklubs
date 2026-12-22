@@ -48,13 +48,13 @@ const LABEL: Record<MediaProvider, string> = { xai: "xAI", gemini: "Google Gemin
 const cleanKey = (raw: unknown) => (typeof raw === "string" ? raw.trim() : "");
 const cleanModel = (raw: unknown) => (typeof raw === "string" ? raw.trim().slice(0, 80) : "");
 function cleanUrl(raw: unknown): string {
-  const s = typeof raw === "string" ? raw.trim().replace(/\/+$/, "") : "";
+  const s = typeof raw === "string" ? raw.trim().replace(/(?<!\/)\/+$/, "") : "";
   if (!s) return "";
   let u: URL;
   try { u = new URL(s); } catch { throw new MediaKeyError(400, "Give the full address (https://…)."); }
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new MediaKeyError(400, "Give the full address (https://…).");
   if (u.username || u.password) throw new MediaKeyError(400, "The address must not contain a user name or a password.");
-  return u.toString().replace(/\/+$/, "");
+  return u.toString().replace(/(?<!\/)\/+$/, "");
 }
 
 export const mediaKeys = {

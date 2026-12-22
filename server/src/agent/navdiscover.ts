@@ -47,7 +47,7 @@ export function safePath(u: URL): boolean {
   try { path = decodeURIComponent(u.pathname); } catch { return false; }
   if (u.protocol !== "https:" || u.port || u.username || u.password || u.search || path.length > 200 ||
       /[%\\?#@;\x00-\x1f]|\/[a-zA-Z0-9_-]{32,}(?:\/|$)/.test(path) ||
-      FILE.test(path.replace(/\/+$/, "").split("/").pop() ?? "")) return false;
+      FILE.test(path.replace(/(?<!\/)\/+$/, "").split("/").pop() ?? "")) return false;
   return !BLOCKED.test(norm(path)) && !screen(u.href, "fr").secrets.length;
 }
 

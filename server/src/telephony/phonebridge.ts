@@ -29,7 +29,7 @@ export function phonePhrases(locale: Locale): CallPhrases {
   const ack = ["One moment, please.", "Very well, one moment.", "Let me check."];
   const waiting = ["I am still on it, thank you for waiting.", "Still on it, one more moment.", "Thank you for your patience."];
   const say: Record<PhraseKey, string> = {
-    rest: "I will send you the rest in writing if needed.", ask: "One moment, please.", onScreen: "One moment, please.", unclear: "Sorry, I did not catch that.",
+    rest: "I will send you the rest in writing if needed.", ask: "One moment, please.", onScreen: "One moment, please.", question: "One moment, please.", questionOnScreen: "One moment, please.", unclear: "Sorry, I did not catch that.",
     correction: "One moment, please.", giveUp: "One moment, please.", yes: "Very well.", no: "Very well.", stillThere: "Are you still there? Without an answer, I will hang up in a few seconds.",
   };
   return { ack: (n) => tr(locale, ack[Math.abs(n) % ack.length]), waiting: (n) => tr(locale, waiting[Math.abs(n) % waiting.length]), say: (key, vars = {}) => tr(locale, say[key], vars) };

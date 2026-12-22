@@ -34,7 +34,7 @@ import path from "node:path";
 import type { Context, Hono } from "hono";
 import { parseRecipient } from "./agecrypt.js";
 import { seal, unseal } from "./auth.js";
-import { nameDate, NAME_RE, objectName, retentionPlan, TMP_DIR_NAME, writeAppArchive } from "./backuparchive.js";
+import { missedText, nameDate, NAME_RE, objectName, retentionPlan, TMP_DIR_NAME, writeAppArchive } from "./backuparchive.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { ownerId } from "./googlelogin.js";
@@ -63,11 +63,12 @@ interface Row {
   access_key_enc: string; secret_key_enc: string; prefix: string; recipient: string; hour: number; timezone: string;
   keep_daily: number; keep_weekly: number; failures: number; alerted: number; last_slot: string | null;
 }
-interface RunRow { id: string; trigger: string; started_at: number; finished_at: number | null; ok: number | null; object_key: string | null; bytes: number | null; files: number | null; duration_ms: number | null; error: string | null }
-export interface RunView { id: string; trigger: "schedule" | "manual"; startedAt: number; finishedAt: number | null; ok: boolean | null; name: string | null; bytes: number | null; files: number | null; durationMs: number | null; error: string | null }
+interface RunRow { id: string; trigger: string; started_at: number; finished_at: number | null; ok: number | null; object_key: string | null; bytes: number | null; files: number | null; duration_ms: number | null; error: string | null; missed: number }
+export interface RunView { id: string; trigger: "schedule" | "manual"; startedAt: number; finishedAt: number | null; ok: boolean | null; name: string | null; bytes: number | null; files: number | null; durationMs: number | null; error: string | null; /** Files and folders it could not take (their names are in the server's log). */ missed: number }
 
+if (!q.all<{ name: string }>("PRAGMA table_info(backup_runs)").some((c) => c.name === "missed")) q.run("ALTER TABLE backup_runs ADD COLUMN missed INTEGER NOT NULL DEFAULT 0");
 const row = () => q.get<Row>("SELECT * FROM instance_backup WHERE id = 1") ?? null;
-const toRun = (r: RunRow): RunView => ({ id: r.id, trigger: r.trigger === "manual" ? "manual" : "schedule", startedAt: r.started_at, finishedAt: r.finished_at, ok: r.ok === null ? null : !!r.ok, name: r.object_key ? path.posix.basename(r.object_key) : null, bytes: r.bytes, files: r.files, durationMs: r.duration_ms, error: r.error });
+const toRun = (r: RunRow): RunView => ({ id: r.id, trigger: r.trigger === "manual" ? "manual" : "schedule", startedAt: r.started_at, finishedAt: r.finished_at, ok: r.ok === null ? null : !!r.ok, name: r.object_key ? path.posix.basename(r.object_key) : null, bytes: r.bytes, files: r.files, durationMs: r.duration_ms, error: r.error, missed: r.missed });
 
 function s3For(r: Pick<Row, "endpoint" | "region" | "bucket" | "path_style">, accessKey: string, secretKey: string): S3Client {
   const cfg: S3Config = { endpoint: r.endpoint, region: r.region || "us-east-1", bucket: r.bucket, accessKey, secretKey, pathStyle: !!r.path_style };
@@ -132,7 +133,7 @@ function writeStatus(s: { at: number; archive: string; ok: boolean; bytes?: numb
   const file = path.join(config.dataDir, BACKUP_STATUS_FILE);
   const tmp = `${file}.${process.pid}.tmp`;
   try {
-    writeFileSync(tmp, `${JSON.stringify({ ...s, secrets: "age", source: "app" })}\n`, { mode: 0o600 });
+    writeFileSync(tmp, `${JSON.stringify({ ...s, secrets: "age", encrypted: "age", source: "app" })}\n`, { mode: 0o600 });
     renameSync(tmp, file);
   } catch (err) { console.error("[backup] status not written:", (err as Error).message); }
 }
@@ -185,10 +186,11 @@ async function runBackup(r: Row, state: NonNullable<typeof running>): Promise<Ru
     if (!upload) throw new Error("The backup did not start.");
     state.bytes = upload.bytes;
     const durationMs = Date.now() - t0;
-    q.run("UPDATE backup_runs SET finished_at = ?, ok = 1, object_key = ?, bytes = ?, files = ?, duration_ms = ? WHERE id = ?", now(), key, upload.bytes, stats.files, durationMs, state.id);
+    q.run("UPDATE backup_runs SET finished_at = ?, ok = 1, object_key = ?, bytes = ?, files = ?, duration_ms = ?, missed = ? WHERE id = ?", now(), key, upload.bytes, stats.files, durationMs, stats.missed?.length ?? 0, state.id);
     q.run("UPDATE instance_backup SET failures = 0, alerted = 0 WHERE id = 1");
     writeStatus({ at: now(), archive: path.posix.basename(key), ok: true, bytes: upload.bytes, durationMs });
     if (stats.changed.length) console.log(`[backup] ${stats.changed.length} file(s) changed while they were read (kept as they were listed).`);
+    if (missedText(stats)) console.warn(`[backup] ${missedText(stats)}`);
     state.stage = "retention";
     await prune(s3, r).catch((err) => console.error("[backup] old backups not pruned:", failureText(err)));
     console.log(`[backup] ${path.posix.basename(key)} sent (${upload.bytes} bytes, ${stats.files} files, ${Math.round(durationMs / 1000)} s).`);

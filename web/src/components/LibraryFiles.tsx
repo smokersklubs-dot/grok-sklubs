@@ -2,9 +2,10 @@
  * Platform item 7 — the bot's files in the details panel: each file opens in a viewer (pictures, PDF and video shown,
  * text files editable with « Enregistrer », earlier versions listed and restorable) with « Précédent » / « Suivant »
  * across the folder (and ← / →); a row's menu renames or moves (one path field), extracts a .zip / .tar / .tgz into a
- * new folder, or deletes (asks; a copy is kept); « Nouveau dossier » above the list. Server: server/src/botfileops.ts.
+ * new folder, or deletes (asks; « Annuler » then stands where the file was, or the question says that it is final); « Nouveau dossier » above the list. Server: server/src/botfileops.ts.
  */
 import { useEffect, useRef, useState } from "react";
+import { KEPT_COPY_MAX_BYTES } from "../../../server/src/clientshared/keptfiles";
 import { api, enc, errText } from "../api";
 import { useT, type Key } from "../i18n";
 import { fileSize, relTime } from "../lib/format";
@@ -19,6 +20,9 @@ const kindOf = (n: string): "image" | "video" | "pdf" | "text" | "office" | "oth
   OFFICE_FILE.test(n) ? "office" : /\.(png|jpe?g|gif|webp|heic|heif)$/i.test(n) ? "image" : /\.(mp4|webm)$/i.test(n) ? "video" : /\.pdf$/i.test(n) ? "pdf"
     : /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|ini|log|html?|css|js|mjs|ts|tsx|jsx|py|sh|xml|svg|sql|env\.example|conf)$/i.test(n) ? "text" : "other";
 
+/** A file deleted here whose copy can be put back: its row in the list, and the copy's id. */
+interface Gone { rel: string; name: string; at: number; id: string }
+
 export function LibraryList({ bot, path, entries, onOpenDir, reload }: { bot: Bot; path: string; entries: FileEntry[]; onOpenDir: (p: string) => void; reload: () => void }) {
   const t = useT();
   const join = (name: string) => (path ? `${path}/${name}` : name);
@@ -29,13 +33,16 @@ export function LibraryList({ bot, path, entries, onOpenDir, reload }: { bot: Bo
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [gone, setGone] = useState<Gone[]>([]);
+  const rows: (FileEntry | Gone)[] = [...entries];
+  for (const g of gone) if (g.rel === join(g.name) && !entries.some((e) => e.name === g.name)) rows.splice(g.at, 0, g);
   const post = async (p: string, body: unknown) => {
     setError(null); setNote(null);
-    try { const r = await api<{ folder?: string }>("POST", `/bots/${enc(bot.id)}/files/${p}`, body); reload(); return r; } catch (e) { setError(errText(e)); return null; }
+    try { const r = await api<{ folder?: string; kept?: string | null }>("POST", `/bots/${enc(bot.id)}/files/${p}`, body); reload(); return r; } catch (e) { setError(errText(e)); return null; }
   };
   return (
     <div className="lib">
-      <div className="lib-bar">
+      {entries.length > 0 && <div className="lib-bar">
         {newFolder === null ? (
           <button type="button" className="btn btn-small" onClick={() => setNewFolder("")}><Icon name="folder" size={14} /> {t("lib.newFolder")}</button>
         ) : (
@@ -45,9 +52,15 @@ export function LibraryList({ bot, path, entries, onOpenDir, reload }: { bot: Bo
             <button type="button" className="btn btn-small" onClick={() => setNewFolder(null)}>{t("common.cancel")}</button>
           </form>
         )}
-      </div>
+      </div>}
       <ul className="list">
-        {entries.map((f) => {
+        {rows.map((f) => {
+          if ("rel" in f) return (
+            <li key={f.id} className="file-row lib-gone">
+              <span className="muted small" role="status">{t("lib.deleted", { name: f.name })}</span>
+              <button type="button" className="btn btn-small" aria-label={`${t("common.undo")} — ${f.name}`} onClick={() => void post("versions/restore", { path: f.rel, id: f.id }).then((r) => r && setGone((all) => all.filter((g) => g !== f)))}>{t("common.undo")}</button>
+            </li>
+          );
           const rel = join(f.name);
           if (renaming?.from === rel) return (
             <li key={f.name} className="file-row lib-rename">
@@ -76,7 +89,8 @@ export function LibraryList({ bot, path, entries, onOpenDir, reload }: { bot: Bo
                   {!f.dir && isArchive(f.name) && <MenuItem icon="folder" onClick={() => { setMenu(null); void post("extract", { path: rel, confirm: true }).then((r) => r?.folder && setNote(t("lib.extracted", { folder: r.folder }))); }}>{t("lib.extract")}</MenuItem>}
                 </Menu>
               </span>
-              <ConfirmButton className="btn btn-small btn-ghost-danger lib-del" icon="trash" ariaLabel={t("lib.delete", { name: f.name })} label="" confirmLabel={t(f.dir ? "lib.deleteFolderConfirm" : "lib.deleteConfirm")} onConfirm={async () => { await post("delete", { path: rel, confirm: true }); }} />
+              <ConfirmButton className="btn btn-small btn-ghost-danger lib-del" icon="trash" ariaLabel={t("lib.delete", { name: f.name })} label="" confirmLabel={t(f.dir ? "lib.deleteFolderConfirm" : f.size > KEPT_COPY_MAX_BYTES ? "lib.deleteForever" : "lib.deleteConfirm", { name: f.name })}
+                onConfirm={async () => { const id = (await post("delete", { path: rel, confirm: true }))?.kept; if (id) setGone((all) => [...all.filter((g) => g.rel !== rel), { rel, name: f.name, at: rows.indexOf(f), id }]); }} />
             </li>
           );
         })}

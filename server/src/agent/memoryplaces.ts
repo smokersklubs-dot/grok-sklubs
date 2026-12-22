@@ -163,6 +163,9 @@ export function addDoc(userId: string, s: DocScope, rawName: unknown, rawText: u
   q.run("INSERT INTO doc_base (id, user_id, scope_kind, scope_id, name, text, created_at, version, valid_from, valid_until, applies_to, market, project_anchor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, userId, s.kind, s.id, name, text, now(), meta.version, meta.validFrom, meta.validUntil, meta.appliesTo, meta.market, s.kind === "bot" ? projectId ?? "" : "");
   return { id, projectId, name, chars: text.length, createdAt: now(), ...meta };
 }
+/** « Utiliser ici »: a document that stayed with the project its bot was in is used in the bot's project of today. Only the owner's own gesture does it: moving a bot never carries one client's documents to another. */
+export const useDocHere = (userId: string, id: string): boolean => q.run(`UPDATE doc_base SET project_anchor = COALESCE((SELECT section_id FROM bots WHERE id = doc_base.scope_id AND user_id = doc_base.user_id), '')
+  WHERE id = ? AND user_id = ? AND scope_kind = 'bot'`, id, userId).changes > 0;
 export const removeDoc = (userId: string, id: string): boolean => q.run("DELETE FROM doc_base WHERE id = ? AND user_id = ?", id, userId).changes > 0;
 
 /** Passages of about PASSAGE_CHARS, cut at a paragraph or line end when one is near. */

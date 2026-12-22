@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import { guardedFetch } from "./net.js";
+import { blocks, dropTags, replaceBlocks, replaceTo } from "./htmlscan.js";
 import { RateWindow } from "./hardening.js";
 
 import { bots } from "./store.js";
@@ -95,12 +96,12 @@ export async function readPublicPage(rawUrl: string, parent: AbortSignal, allowe
     const raw = Buffer.concat(chunks).toString("utf8");
     const links: { label: string; url: string }[] = [];
     if (type.includes("html"))
-      for (const match of raw.matchAll(
-        /<a\b[^>]{0,1600}?\bhref=["']([^"']{1,3000})["'][^>]*>([\s\S]{1,800}?)<\/a>/gi,
-      )) {
+      for (const { parts: [address], body: inside } of blocks(raw, /<(a)\b/, {
+        tag: /<a\b[^>]{0,1600}?\bhref=["']([^"']{1,3000})["'][^>]*>/, min: 1, fits: (b) => b.length <= 800,
+      })) {
         try {
-          const href = new URL(match[1].replaceAll("&amp;", "&"), url),
-            label = htmlToText(match[2]).slice(0, 100);
+          const href = new URL(address.replaceAll("&amp;", "&"), url),
+            label = htmlToText(inside).slice(0, 100);
           if (
             label &&
             ["http:", "https:"].includes(href.protocol) &&
@@ -117,7 +118,7 @@ export async function readPublicPage(rawUrl: string, parent: AbortSignal, allowe
 
     return {
       url: url.href,
-      title: htmlToText(/<title[^>]*>([\s\S]{1,300}?)<\/title>/i.exec(raw)?.[1] ?? url.hostname),
+      title: htmlToText(blocks(raw, /<(title)/, { tag: true, min: 1, fits: (b) => b.length <= 300 }).next().value?.body ?? url.hostname),
       text: (type.includes("html") ? htmlToText(raw) : raw).slice(0, 45000),
       links,
       /** L87: the publication date the page declares (deep research time window), when it declares one. */
@@ -129,10 +130,8 @@ export async function readPublicPage(rawUrl: string, parent: AbortSignal, allowe
 
 /** Crude but dependable HTML → text: enough for a model to read an article or a docs page. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style|noscript|svg|template)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
+  const read = replaceBlocks(html, /<(script|style|noscript|svg|template)/, " ");
+  return dropTags(replaceTo(read, ">", /<(br|\/p|\/div|\/li|\/h[1-6]|\/tr)[^>]*>/gi, "\n"))
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

@@ -90,7 +90,7 @@ export async function browseSection(bot: BotRecord, brief: ResearchBrief, questi
   if (sources.some((s) => s.origin === "youtube" || s.origin === "reddit")) await enrichCommunity(bot, sources, AbortSignal.timeout(90_000)).catch(() => {});
   if (brief.includeX) {
     try {
-      const result = await xSearch({ query: question, max: 10 }, AbortSignal.timeout(30_000), bot.userId);
+      const result = await xSearch({ query: question, max: 10 }, AbortSignal.timeout(30_000), bot.userId, bot.id);
       const posts = result.posts.filter((p) => p.text && publicAddress(p.url));
       for (const post of posts) sources.push({ url: post.url, title: "@" + post.author, text: post.text, origin: "x" });
       states.push({ source: "x", state: posts.length ? "ok" : "empty", count: posts.length });

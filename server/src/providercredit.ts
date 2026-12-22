@@ -1,6 +1,6 @@
 import { unseal } from "./auth.js";
 import { q } from "./db.js";
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { isOpenRouterUrl, OPENROUTER_HEADERS, OPENROUTER_PRESET, openRouterBase } from "./openrouter.js";
 import { audit, bots, now, rows, users } from "./store.js";
 import { tr } from "./i18n.js";
@@ -37,7 +37,7 @@ export function creditKindOf(baseUrl: string, preset?: string): CreditKind {
   return "other";
 }
 
-const json = async (res: Response) => (await res.json().catch(() => null)) as any;
+const json = async (res: Response) => (await firstJson(res).catch(() => null)) as any;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /** OpenRouter: what is left on this key (its limit) and, with a management key, on the account. */
@@ -68,7 +68,7 @@ export async function checkKeyCredit(kind: CreditKind, baseUrl: string, key: str
       return { ok: true, remainingUsd: left, known: left !== null };
     }
     if (kind === "deepseek") {
-      const res = await guardedFetch(`${baseUrl.replace(/\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+      const res = await guardedFetch(`${baseUrl.replace(/(?<!\/)\/+$/, "")}/user/balance`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
       const j = await json(res);
       if (res.status === 401 || res.status === 403) return { ok: false, code: "refused", message: REFUSED };
       if (!res.ok || typeof j?.is_available !== "boolean") return { ok: true, remainingUsd: null, known: false };

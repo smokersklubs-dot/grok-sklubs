@@ -1,4 +1,4 @@
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstBytes } from "./textdecode.js";
 
 /**
  * kie.ai — one asynchronous "market" API for many image and video models (the media combiner's cheapest first choice,
@@ -78,7 +78,7 @@ export async function kieDownload(url: string, maxBytes: number, signal?: AbortS
   const res = await guardedFetch(url, { signal: timed(signal, 300_000) });
   if (!res.ok) throw new Error(`could not download the file from kie.ai (${res.status})`);
   if (Number(res.headers.get("content-length") ?? 0) > maxBytes) throw new Error("the file is too large to keep");
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await firstBytes(res, maxBytes + 1);
   if (bytes.length > maxBytes) throw new Error("the file is too large to keep");
   return bytes;
 }

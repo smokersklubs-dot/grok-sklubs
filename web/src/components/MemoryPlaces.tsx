@@ -49,6 +49,7 @@ export function MemoryPlaces({ bot }: { bot: Bot }) {
                     d.appliesTo,
                   ].filter(Boolean).join(" · ")}</span>
                 </span>
+                {d.projectId !== undefined && d.projectId !== bot.sectionId && <button type="button" className="btn btn-small" onClick={() => void run(() => api("POST", `/docbase/${enc(d.id)}/here`))}>{t("places.docUseHere")}</button>}
                 <button type="button" className="btn btn-ghost btn-small" onClick={() => void run(() => api("DELETE", `/docbase/${enc(d.id)}`))}>{t("places.remove")}</button>
               </li>
             ))}

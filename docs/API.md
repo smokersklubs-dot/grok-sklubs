@@ -17,7 +17,7 @@ Authentication is an HTTP-only session cookie; every route except the auth route
 | POST | `/auth/password/forgot` | `{ email, locale? }` | `{ ok: true }` — always the same answer whether the address has an account; the link (`/?reset=<token>`, 30 min, single use) is sent afterwards. 409 when no SMTP account is set up; 403 when throttled |
 | POST | `/auth/password/reset/check` | `{ token }` | `{ valid: boolean }` — does not use the link up |
 | POST | `/auth/password/reset` | `{ token, password }` | `{ user }` + session cookie — every other session of the account is deleted; 400 for a used/expired link |
-| POST | `/auth/email/confirm` | `{ token }` | `{ ok, email }` — applies a change of address (link `/?email_change=<token>` sent to the new address); 409 if the address was taken meanwhile |
+| POST | `/auth/email/confirm` | `{ token, password? }` | `{ ok, email }` — applies a change of address (link `/?email_change=<token>` sent to the new address); 403 `code: "confirm_password"` in a browser that is not signed in to the account: send its password with the token; 409 if the address was taken meanwhile |
 | GET | `/account/email` | – | `{ email, pending: { email, expiresAt } \| null, mail: boolean, hasPassword: boolean }` |
 | POST | `/account/email` | `{ email, password }` | `{ applied, pending, user? }` — with SMTP: confirmation link to the new address, notice to the old one; without: applied at once. 401 wrong password, 409 no password yet (Google account) or address taken (no SMTP only) |
 | DELETE | `/account/email/pending` | – | `{ pending: null }` |
@@ -364,7 +364,7 @@ Card `{ type: "takeover", takeoverId, reason: TakeoverReason, detail, status, ex
 
 Tools: `secret_request` (card, ends the turn), `secret_use` (HTTP request with the secret injected into its header, only
 to its bound hosts, https only, redirects not followed; asks before the first use of each secret and every time after
-outside content), `totp_code` (current code, only while the bound site is open; asks every time after outside content),
+outside content), `totp_code` (types the current code into the focused field, only while the bound site is open, never shown to the model; asks every time after outside content),
 `password_generate` (saves a new login, returns only its name). Every vault value is redacted (exact match) from tool
 results and from chat rows. Secrets are not offered to shell commands: an environment variable can be copied anywhere,
 so it cannot be bound to a host.
@@ -377,7 +377,8 @@ so it cannot be bound to a host.
 | GET | `/sections` | – | `{ sections: BotSection[] }` |
 | POST | `/sections` | `{ name }` | `{ section }` |
 | PATCH | `/sections/:id` | `{ name?, position? }` | `{ section }` |
-| DELETE | `/sections/:id` | – | `{ ok }` — its bots go back to the default list |
+| GET | `/sections/:id/contents` | – | `{ brand, facts, journal, instructions }` — booleans: what the project holds, deleted with it |
+| DELETE | `/sections/:id` | – | `{ ok }` — its bots go back to the default list, its contents are deleted |
 | POST | `/bots/:id/unread` | – | `{ bot }` — mark as unread |
 | POST | `/bots/:id/duplicate` | `{ name?, memories?: boolean, conversation?: boolean }` | `{ bot }` — copies settings, look, instructions, tools, skills; memories and the current conversation only when asked |
 
@@ -430,11 +431,11 @@ connection and lapses with it.
 ### WebSocket endpoints (same server, one upgrade listener in `vnc.ts`)
 | Path | Who | Notes |
 |---|---|---|
-| `GET /api/relay/connect` | the relay app | Refused (403) when an `Origin` header is present: browsers always send one, the relay never does. `maxPayload` 5 MiB (over it: 1009), pings every 30 s (dead peers cut), `hello` within 10 s, >200 messages/s → 4008, binary/bad JSON/missing `type`/anything before `hello` → 4400, `v` ≠ 1 → 4009, unknown or wrong token → 4001, revoked → `revoke` then 4003, a newer connection of the same device closes the older with 4010, at most 10 connections not yet authenticated per address (and 5 pairings) → 1013. Unknown types and stray answers are ignored. Works through Caddy/Coolify (`wss://`); set `TRUST_PROXY=1` there so limits apply per client. |
+| `GET /api/relay/connect` | the relay app | Refused (403) when an `Origin` header is present: browsers always send one, the relay never does. `maxPayload` 5 MiB (over it: 1009), pings every 30 s (dead peers cut), `hello` within 10 s, >200 messages/s → 4008, binary/bad JSON/missing `type`/anything before `hello` → 4400, `v` ≠ 1 → 4009, unknown or wrong token → 4001, revoked → `revoke` then 4003, a newer connection of the same device closes the older with 4010, at most 100 connections not yet linked per address (an IPv6 /64 is one address) and 500 in all, at each stage (before `hello`, showing a code): over that the oldest one waiting is closed with 1013, never a linked device. Unknown types and stray answers are ignored. Works through Caddy/Coolify (`wss://`); set `TRUST_PROXY=1` there so limits apply per client. |
 | `GET /api/relay/devices/:id/view` | the web app (session cookie, same origin) | Live view: `{type:"status", view:"idle"|"starting"|"live"|"stopped"|"offline"}` and `{type:"frame", seq, width, height, data(base64 JPEG), still?}`; the browser answers `{type:"ack", seq}`. The server sends `view.start` (as the session's bot, 3 fps, ≤ 1280 px) when the first viewer joins during a control session, acknowledges each frame to the relay once every viewer has shown it (5 s at most), and sends `view.stop` when the last viewer leaves. |
 
 Pairing: `hello` with `auth: null` → `pair.code` (8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, CSPRNG, shown
-`XXXX-XXXX`, 10 min, single use; a new code on the same connection when it expires, 3 at most, then 4004). Once typed in
+`XXXX-XXXX`, 10 min, single use; when it expires, 4004: the relay connects again by itself and gets a new one). Once typed in
 the web app: the device is created with the token's hash, `paired { deviceId, token, serverName }` is sent, then
 `welcome` on `token.ack`. A known device gets `welcome` then `token.rotate` on every connection (and every 24 h on a
 long one); the old token stays valid until `token.ack`, and a relay that saved the new token but lost its ack is let in

@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { decideApproval } from "./agent/loop.js";
+import type { FloorPass } from "./floorrule.js";
 import { allBotsControl, botDevice, isControlCard } from "./computershare.js";
 import { tr } from "./i18n.js";
 import { deviceKindOf, devices, labelOf, liveDevice } from "./relay.js";
@@ -58,12 +59,12 @@ export function registerComputerShareRoutes(api: Hono<Env>) {
  * (decideApproval, as "once"), then the account policy — only when this answer allowed it, on a control card.
  * A workspace admin answering for the owner never reaches here (routes.ts counts their answer as once).
  */
-export function decideForAllBots(user: UserRecord, approvalId: string): boolean {
+export function decideForAllBots(user: UserRecord, approvalId: string, pass?: FloorPass): boolean {
   const before = approvals.byId(approvalId);
   if (!before || before.userId !== user.id) return false;
   if (!isControlCard(before.tool)) fail(400, tr(user.locale, "Only an approval to take control of a computer can be given for all your bots."));
   const wasPending = before.status === "pending";
-  if (!decideApproval(user.id, approvalId, "allow")) return false;
+  if (!decideApproval(user.id, approvalId, "allow", undefined, pass)) return false;
   if (wasPending && approvals.byId(approvalId)?.status === "allowed") {
     allBotsControl.set(user.id, true);
     audit(user.id, "approval", tr(user.locale, "All your bots may now take control of your computers without a new card."), before.botId);

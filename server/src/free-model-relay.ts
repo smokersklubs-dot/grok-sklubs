@@ -1,9 +1,10 @@
 import { apiProviders } from "./apimodels.js";
 import { FREE_ID, FREE_ROUTER, isFreeId } from "./freemodels.js";
+import { freeServiceAccepted } from "./freeservice.js";
 import { isHostedStop } from "./hosted.js";
 import { tr } from "./i18n.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
-import { MON_SERVICE, modelAvailable, modelLabel, resolveModel } from "./llm/index.js";
+import { MON_SERVICE, QWEN_PRIVATE_ID, modelAvailable, modelLabel, resolveModel } from "./llm/index.js";
 import { ProviderError } from "./llm/types.js";
 import { monServiceView } from "./monservice.js";
 import { isOpenRouterUrl } from "./openrouter.js";
@@ -40,6 +41,9 @@ function resolvedFamily(ref: string, userId: string): FreeFamily | null {
   } catch { return null; }
 }
 
+/** The external free services this account has agreed to, each by its name (freeservice.ts): never an unasked backup before that. */
+const freeServiceRefs = (userId: string): string[] => [...(freeServiceAccepted(userId, "Kilo") ? [KILO_FREE_REF] : []), ...(freeServiceAccepted(userId, "OpenRouter") ? [`${FREE_ID}:${FREE_ROUTER}`] : [])];
+
 /** Try the connected NVIDIA trial models, then the existing free providers. NVIDIA sets limits per model. */
 export function automaticFreeBackups(ref: string, userId: string): string[] | null {
   const family = resolvedFamily(ref, userId);
@@ -56,18 +60,19 @@ export function automaticFreeBackups(ref: string, userId: string): string[] | nu
       .find((candidate) => freeModelFamily(candidate, userId) === "nvidia" && modelAvailable(candidate, userId));
     return next ? [next] : [];
   });
-  const otherBackups = [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`, cloudflare]
+  const otherBackups = [...freeServiceRefs(userId), cloudflare]
     .filter((next): next is string => !!next && freeModelFamily(next, userId) !== family && modelAvailable(next, userId));
   return [...nvidiaBackups, ...otherBackups];
 }
 
 /**
  * « Modèle de secours automatique » without any backup chosen (none on the bot, none for the account, none on the server):
- * the free models this server offers to this account, when the free relay is on (Settings → Models). Empty when there is
- * none: the turn then ends with the failure card, as before.
+ * the external free services this account has agreed to, when the free relay is on (Settings → Models). Empty when there
+ * is none, and always behind the owner's private model, which was picked for staying on the server: the turn then ends
+ * with the failure card.
  */
-export function defaultFreeBackups(userId: string): string[] {
-  return [KILO_FREE_REF, `${FREE_ID}:${FREE_ROUTER}`].filter((ref) => modelAvailable(ref, userId));
+export function defaultFreeBackups(userId: string, behind = ""): string[] {
+  return behind.startsWith(`${QWEN_PRIVATE_ID}:`) ? [] : freeServiceRefs(userId).filter((ref) => modelAvailable(ref, userId));
 }
 
 type FreeCooldown = { until: number; cause: "quota" | "unavailable" };

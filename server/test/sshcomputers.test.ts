@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -12,6 +12,14 @@ process.env.NO_SCHEDULER = "1";
 process.env.COMPUTER = "browser";
 process.env.PUBLIC_URL = "https://sklubot.example";
 for (const k of ["OPEN_SIGNUP", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "HOSTED_MODE", "DATA_KEYS", "DATA_KEY", "AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete process.env[k];
+
+// SSH computers are offered only where the ssh program exists: on a machine without it, a stand-in that fails to connect.
+if (!(await import("../src/programs.js")).programAvailable("ssh")) {
+  const bin = mkdtempSync(path.join(tmpdir(), "sklubot-sshbin-"));
+  writeFileSync(path.join(bin, "ssh"), "#!/bin/sh\necho 'ssh: connect to host: Connection refused' >&2\nexit 255\n");
+  chmodSync(path.join(bin, "ssh"), 0o755);
+  process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? ""}`;
+}
 
 const { api } = await import("../src/routes.js");
 const { bots, users } = await import("../src/store.js");

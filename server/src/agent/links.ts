@@ -53,7 +53,7 @@ function linksIn(text: string, max: number): { url: string; bare: boolean }[] {
   }
   const out: { url: string; bare: boolean }[] = [];
   for (const f of found.sort((a, b) => a.at - b.at)) {
-    const raw = f.raw.replace(/[.,;:!?…»]+$/u, "");
+    const raw = f.raw.replace(/(?<![.,;:!?…»])[.,;:!?…»]+$/u, "");
     let url: URL;
     try { url = new URL(raw); } catch { continue; }
     if (!isPublicHost(url.hostname)) continue;

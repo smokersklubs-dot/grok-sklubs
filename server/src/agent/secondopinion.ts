@@ -1,7 +1,7 @@
 import { resolveModel } from "../llm/index.js";
 import { lenientJson } from "../reviewprompt.js";
 import { bots, clip, redactSecrets, rows } from "../store.js";
-import { record } from "../usage.js";
+import { record } from "../usage.js"; import { recordCut } from "./cutcalls.js";
 import { capHolds } from "../usagecaps.js";
 import { tr } from "../i18n.js";
 import { accountModels } from "./modelmodes.js";
@@ -46,7 +46,7 @@ export const secondOpinionTools: BuiltinTool[] = [{
     const held = capHolds(c.bot); if (held) return { content: "A usage cap stops this bot right now: no second opinion.", isError: true };
     const mask = (s: unknown) => redactSecrets(c.user.id, clip(String(s ?? ""), 6000));
     const { provider, model } = resolveModel(ref, c.user.id);
-    const res = await provider.runTurn({ model, system: SYSTEM, tools: [], effort: "low", maxTokens: 2000, signal: AbortSignal.any([c.signal, AbortSignal.timeout(120_000)]),
+    const res = await provider.runTurn({ model, system: SYSTEM, tools: [], effort: "low", maxTokens: 2000, signal: AbortSignal.any([c.signal, AbortSignal.timeout(120_000)]), onCut: (cut) => recordCut(c.user.id, c.bot.id, cut),
       messages: [{ role: "user", content: [{ type: "text", text: `Question:\n${mask(a.question)}\n\nFirst answer:\n${mask(a.my_answer)}` }] }] });
     record(c.user.id, c.bot.id, res.model, res.usage);
     const text = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();

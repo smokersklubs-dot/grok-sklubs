@@ -50,11 +50,13 @@ export function crmIntent(input: string): CrmIntent | null {
   }
 
   if (text.length <= 2400) {
-    const write = combined.exec(text) ?? direct.exec(text);
-    if (write && /\bcrm\b|à\s+(?:faire\s+)?valider/iu.test(text.slice(0, -write[2].length))) {
+    // Twenty blanks in a row and more say nothing: each of them would be tried in every place a sentence may have one.
+    const said = text.replace(/(?<!\s)\s{20,}/gu, (run) => (run.includes("\n") ? "\n\n" : " "));
+    const write = combined.exec(said) ?? direct.exec(said);
+    if (write && /\bcrm\b|à\s+(?:faire\s+)?valider/iu.test(said.slice(0, -write[2].length))) {
       return writeIntent({ name: cleanName(write[1]) }, write[2], false);
     }
-    const match = findPattern.exec(text) ?? findClientPattern.exec(text);
+    const match = findPattern.exec(said) ?? findClientPattern.exec(said);
     const candidate = match?.[1] ?? match?.[2];
     // Other instructions in the same sentence need clarification instead of becoming part of the name.
     if (candidate && !/\s+et\s+(?:cr[ée]|ajoute|pr[ée]pare|enregistre|propose|fais|envoie|modifie|supprime)\p{L}*/iu.test(candidate)) {

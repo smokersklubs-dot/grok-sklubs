@@ -22,6 +22,7 @@ import { BRAND } from "../brand";
 import { useLocale, useT, type Key } from "../i18n";
 import { useStore } from "../store";
 import type { HostedPlan, TeamFileLook } from "../types";
+import { planOpen, type OfferFacts } from "../../../server/src/clientshared/publicPlans";
 import { useDownloads, visitorOs } from "./LandingApps";
 import { PublicNav, reducedMotion, useReveal } from "./PublicChrome";
 import { AppPreview } from "./landing/AppPreview";
@@ -58,7 +59,7 @@ export { BrandMark } from "./PublicChrome";
 export interface LandingTemplate { id: string; title: string; description: string; icon: string; category: string; bots: { name: string; role: string; look: TeamFileLook }[] }
 export interface LandingData {
   templates: LandingTemplate[];
-  hosted: { plans: HostedPlan[]; credits?: { packs: { id: string; amountEur: number }[]; payments: boolean; forSale?: boolean }; trialDays: number; freeComputers: "pool" | "personal" | "none"; links: { pricing: string; terms: string; legal: string; privacy: string } } | null;
+  hosted: OfferFacts & { plans: HostedPlan[]; credits?: { packs: { id: string; amountEur: number }[]; payments: boolean; forSale?: boolean }; trialDays: number; freeComputers: "pool" | "personal" | "none"; links: { pricing: string; terms: string; legal: string; privacy: string } } | null;
   verification: boolean;
   turnstile: boolean;
 }
@@ -84,6 +85,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
   const go = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" }); };
   const nav: [string, Key][] = [["app", "lx.nav.app"], ["equipe", "lx.nav.team"], ["metiers", "lx.nav.jobs"], ["securite", "ln.nav.safety"], ...(plans.length ? [["plans", "lx.nav.plans"] as [string, Key]] : []), ["download", "ln.nav.download"], ["faq", "ln.nav.faq"]];
   const anchor = ([id, key]: [string, Key]) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); go(id); }}>{t(key)}</a>;
+  const contactUrl = data?.hosted?.contactUrl;
   const signup = () => onAuth("signup");
   const online = () => onAuth("login");
 
@@ -112,7 +114,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           <VideoWall />
           <Network />
           <Models />
-          <Bento />
+          <Bento meetings={!!data && (!data.hosted || plans.some((p) => p.meetings && planOpen(p, data.hosted!.payable)))} />
           <Multichat />
           <Jobs />
           <Automations />
@@ -127,8 +129,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
           <Compare />
           <Wall />
           <Hello />
-          <Teams onContact={signup} />
-          {plans.length > 0 && <Plans plans={plans} loc={loc} pricing={links.pricing} onPick={(plan) => onAuth("signup", { plan })} />}
+          <Teams onSignup={signup} contactUrl={contactUrl} />
+          {data?.hosted && plans.length > 0 && <Plans plans={plans} offer={data.hosted} loc={loc} pricing={links.pricing} onPick={(plan) => onAuth("signup", { plan })} />}
           <Faq />
           <Downloads data={downloads} os={os} onOnline={online} />
           <Final onSignup={signup} go={go} />
@@ -140,6 +142,8 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             {links.terms && <a href={links.terms}>{t("lp.foot.terms")}</a>}
             {links.legal && <a href={links.legal}>{t("lp.foot.legal")}</a>}
             <a href={links.privacy ?? "/confidentialite"}>{t("lp.foot.privacy")}</a>
+            {contactUrl && <a href={contactUrl}>{t("lp.foot.contact")}</a>}
+            <a href="/licences">{t("lp.foot.licences")}</a>
           </>}
         />
       </div>

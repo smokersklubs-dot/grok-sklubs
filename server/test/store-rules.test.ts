@@ -63,6 +63,7 @@ test("the public deletion page: no session, no script, every language, the same 
   for (const p of ["/suppression-compte", "/account-deletion"]) {
     const r = await site.request(p);
     assert.equal(r.status, 200);
+    assert.equal(r.headers.get("referrer-policy"), "same-origin", "with no-referrer a browser sends « Origin: null » and its form is refused");
     assert.doesNotMatch(await r.text(), /<script/i);
   }
   assert.match(await (await site.request("/suppression-compte")).text(), /Supprimer ton compte Sklubot/);
@@ -86,6 +87,7 @@ test("the deletion link: forged or expired refused, opening it deletes nothing, 
   assert.equal(deletionTarget(deletionToken(id, Date.now() - 2 * 3600_000)!), null);
   const page = await site.request(`/account-deletion/confirm?t=${encodeURIComponent(token)}&l=de`);
   assert.equal(page.status, 200);
+  assert.equal(page.headers.get("referrer-policy"), "same-origin");
   assert.match(await page.text(), /Löschung bestätigen/);
   assert.ok(users.byId(id), "opening the link deletes nothing");
   assert.equal((await site.request("/account-deletion/confirm?l=de", form({ t: "nope" }))).status, 410);

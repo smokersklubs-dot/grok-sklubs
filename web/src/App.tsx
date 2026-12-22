@@ -1,10 +1,12 @@
 import { VideoStudio } from "./components/VideoStudio";
 import { WorkflowStudio } from "./components/WorkflowStudio";
 import { SocialStudio } from "./components/SocialStudio";
+import { BootScreen } from "./components/BootScreen";
 import { DesignStudio } from "./components/design/DesignStudio";
 import { DeveloperStudio } from "./components/DeveloperStudio";
 import { isAppPath, NotFound } from "./components/NotFound";
 import { AskDialogHost } from "./components/AskDialog";
+import { BrandCopyPrompt } from "./components/BrandCopy";
 import { WorkspaceDock } from "./components/WorkspaceDock";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useWorkRoute } from "./lib/workRoute";
@@ -216,7 +218,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
       {history && <HistoryViewer key={`${history.botId}:${history.generation}:${history.seq}`} target={history} />}
 
       <ChantierOverlay /><WorkBoardOverlay />
-      <Onboarding />
+      <Onboarding /><BrandCopyPrompt />
       <ToastView toast={toast} />
       <AskDialogHost />
     </div>
@@ -225,7 +227,7 @@ export function Shell() { // also the gallery's « app » page (dev/GalleryApp.t
 
 export function App() {
   // /telecharger is public (linked from the sign-in page): no session needed, no app shell.
-  if (isDownloadPath()) return <Suspense fallback={<div className="boot" aria-busy="true" />}><DownloadPage /></Suspense>;
+  if (isDownloadPath()) return <Suspense fallback={<BootScreen />}><DownloadPage /></Suspense>;
   if (!isAppPath(window.location.pathname)) return <NotFound />; // audit 14
   return <MainApp />;
 }
@@ -327,7 +329,7 @@ function MainApp() {
   useDesktopBadge();
   useDesktopRelayOffer();
 
-  if (boot === "loading") return <div className="boot" aria-busy="true" aria-label={t("common.loading")} />;
+  if (boot === "loading" || boot === "unreachable") return <BootScreen lost={boot === "unreachable"} />;
   if (link?.kind === "reset") return <ResetPasswordPage token={link.token} onDone={() => setLink(null)} />;
   if (link?.kind === "emailChange") return <EmailConfirmPage token={link.token} />;
   if (verifyToken) return <VerifyEmailPage token={verifyToken} onDone={() => setVerifyToken(null)} />;
@@ -335,7 +337,7 @@ function MainApp() {
   if (googleSignup) return <GoogleSignupPage token={googleSignup} onDone={() => setGoogleSignup(null)} />;
   if (boot === "signedOut" && landing && entry === "landing") {
     return (
-      <Suspense fallback={<div className="boot" aria-busy="true" aria-label={t("common.loading")} />}>
+      <Suspense fallback={<BootScreen />}>
         <Landing onAuth={goAuth} />
       </Suspense>
     );

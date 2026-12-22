@@ -9,7 +9,7 @@ import { startPresence } from "./lib/push";
 import { applyTheme } from "./lib/theme";
 import { playShout, startEuphoria } from "./lib/cheer"; import { withMoneyRate } from "./lib/format"; // P12: euros on a hosted server
 import type { Attachment, Bot, BotBundle, BotSection, ComputerState, PauseState, Connector, Live, Locale, NativeAccount, NativeApp, NativeVendorSetup, ReactionEmoji, Recording, RelayDevice, RelayDownloads, Routine, Row, ServerEvent, Task, TodayReport, User, VideoStatus } from "./types";
-import { deviceStore, forgetAll } from "./lib/artifactOffline";
+import { deviceStore, forgetAll } from "./lib/artifactOffline"; import { untilAnswered } from "./lib/untilAnswered";
 
 export interface NativeState { apps: NativeApp[]; vendors: NativeVendorSetup[]; accounts: NativeAccount[] }
 
@@ -76,6 +76,7 @@ export { MAX_UPLOAD_BYTES, MAX_ATTACHMENTS };
 
 export const IDLE_LIVE: Live = { running: false, activity: null, awaiting: null, startedAt: null, queued: 0 };
 const PAGE = 200;
+const ME_TIMEOUT_MS = 15_000; // the first request: past this, the server is said not to answer and is asked again
 const PREF_KEY = "sklubot.prefs";
 
 interface Prefs { selectedId: string | null; detailsOpen: boolean; sidebarCollapsed: boolean; theme: Theme }
@@ -125,7 +126,8 @@ const prefs = readPrefs();
 const narrow = typeof window !== "undefined" && window.innerWidth < 1100;
 
 interface Store {
-  boot: "loading" | "signedOut" | "ready";
+  /** "unreachable": /me got no usable answer (network, server restarting); it is asked again until it does. */
+  boot: "loading" | "unreachable" | "signedOut" | "ready";
   user: User | null;
   signupOpen: boolean;
   /** A fresh install: the first account needs the setup code printed by the installer. */
@@ -378,7 +380,7 @@ export const useStore = create<Store>((set, get) => ({
       if (get().boot === "ready") window.location.reload();
     });
     try {
-      const me = await api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; serverOwner?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
+      const me = await untilAnswered(() => api<{ user: User | null; signupOpen: boolean; setupCodeRequired?: boolean; imageGeneration?: boolean; video?: VideoStatus; firstBot?: { name: string; label: string }; hosted?: HostedInfo; sentinel?: boolean; serverOwner?: boolean; landing?: boolean; turnstileSiteKey?: string; pagesOrigin?: string }>("GET", `/me?locale=${get().locale}`, undefined, AbortSignal.timeout(ME_TIMEOUT_MS)), () => set({ boot: "unreachable" })); setPagesOrigin(me.pagesOrigin); // S2 (lib/pagesOrigin.ts)
       set({ publicSignup: { landing: me.landing === true, turnstileSiteKey: me.turnstileSiteKey ?? null }, imageGeneration: me.imageGeneration === true, video: me.video ?? { provider: null, higgsfield: false }, hosted: withMoneyRate(me.hosted ?? null), serverOwner: me.user ? me.serverOwner === true : null, sentinel: me.sentinel === true, ...(me.firstBot ? { firstBot: me.firstBot } : {}) });
       if (me.user) {
         set({ signupOpen: me.signupOpen });

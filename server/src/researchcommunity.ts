@@ -1,4 +1,4 @@
-import { guardedFetch } from "./net.js";
+import { guardedFetch } from "./net.js"; import { firstJson } from "./textdecode.js";
 import { reachRead, reachSubtitles } from "./reach.js";
 import type { ResearchSource } from "./researchevidence.js";
 import type { BotRecord } from "./store.js";
@@ -58,7 +58,7 @@ export async function officialTopComments(url: string, signal: AbortSignal): Pro
   if (!t) return null;
   const res = await guardedFetch(`${apiBase()}/comments/${idOf}?sort=top&limit=${TOP_COMMENTS * 3}&depth=1&raw_json=1`, { signal, headers: { authorization: `Bearer ${t}`, "user-agent": UA, accept: "application/json" } });
   if (!res.ok) { await res.body?.cancel(); return null; }
-  const j = (await res.json()) as any[];
+  const j = (await firstJson(res)) as any[];
   const kids = Array.isArray(j) ? j[1]?.data?.children ?? [] : [];
   return kids.filter((k: any) => k?.kind === "t1" && typeof k.data?.body === "string" && !["[deleted]", "[removed]"].includes(k.data.body))
     .map((k: any) => ({ body: String(k.data.body), score: Number(k.data.score) || 0 }));
