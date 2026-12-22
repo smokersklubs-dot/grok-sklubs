@@ -318,7 +318,10 @@ son réseau privé se ferme sur la machine : ni Coolify ni Sklubot ne peuvent to
 Coolify ne le pose donc jamais**. `deploy/install.sh` (VPS sans Coolify) le propose pendant l'installation.
 
 Les règles coupent l'hôte, les adresses internes du fournisseur (`169.254.0.0/16`) et les réseaux privés ; Internet et le
-DNS restent ouverts. En SSH sur la machine, une fois :
+DNS restent ouverts. Sur un réseau privé, le port 53 ne s'ouvre que vers les serveurs DNS de la machine (`/etc/resolv.conf`,
+ou ceux de `systemd-resolved`, et le réglage `dns` de Docker), lus quand les règles sont posées. Relance donc la commande
+`persist` si ces serveurs changent ; sur une machine déjà protégée, recopie d'abord la dernière version du script. En SSH
+sur la machine, une fois :
 
 ```bash
 # Un dossier qui reste : le service posé par « persist » relit le script à cet endroit à chaque démarrage.
