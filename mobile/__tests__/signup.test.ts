@@ -90,6 +90,20 @@ test("the terms and the privacy policy open on the server's own pages", async ()
   await act(async () => { s.root.unmount(); });
 });
 
+test("another server while the form is open (the QR code of « Connecter mon téléphone »): its terms are not ticked in advance", async () => {
+  const s = await screen();
+  await s.press(s.box());
+  expect(s.box()?.accessibilityState).toEqual({ checked: true });
+  await act(async () => { await useStore.getState().setServer("https://autre.example.test"); });
+  // The form went back to signing in when the first server went away: « Créer un compte » again.
+  if (!s.box()) await act(async () => { (s.root.container.queryAll((n) => n.props.accessibilityRole === "button")[0].props as unknown as { onClick(e: unknown): void }).onClick({ stopPropagation() {} }); });
+  expect(s.box()?.accessibilityState).toEqual({ checked: false });
+  await s.fill();
+  await s.submit(t("signin.createBtn"));
+  expect(signups).toHaveLength(0);
+  await act(async () => { s.root.unmount(); });
+});
+
 test("a server of one's own (not hosted) has no terms to accept, and nothing is sent about them", async () => {
   hosted = undefined;
   await useStore.getState().refreshMe();

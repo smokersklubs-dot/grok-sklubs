@@ -115,7 +115,9 @@ export function SignInScreen() {
   const [botLabel, setBotLabel] = useState("");
   // Hosted server: a new account accepts its terms (not the very first one: the owner writes them), as on the website.
   const terms = creating && !setupCodeRequired ? me?.hosted?.links : undefined;
-  const [accepted, setAccepted] = useState(false);
+  // The tick is for this server's terms: the QR code of another server can change `origin` while this form is open.
+  const [acceptedOn, setAcceptedOn] = useState<string | null>(null);
+  const accepted = !!origin && acceptedOn === origin;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pwRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -194,7 +196,7 @@ export function SignInScreen() {
             <Field label={t("signin.firstBotLabel")} value={botLabel} onChangeText={setBotLabel} placeholder={me?.firstBot.label} maxLength={60} />
           </View>
         ) : null}
-        {terms && origin ? <Terms accepted={accepted} onChange={setAccepted} open={{ terms: () => void openWeb(origin, terms.terms), privacy: () => void openWeb(origin, terms.privacy) }} /> : null}
+        {terms && origin ? <Terms accepted={accepted} onChange={(on) => setAcceptedOn(on ? origin : null)} open={{ terms: () => void openWeb(origin, terms.terms), privacy: () => void openWeb(origin, terms.privacy) }} /> : null}
         <ErrorNote>{error}</ErrorNote>
         <Button label={t(busy ? (creating ? "signin.creating" : "signin.signingIn") : creating ? "signin.createBtn" : "signin.signIn")} busy={busy} onPress={submit} />
         {!creating && origin ? (
