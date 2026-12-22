@@ -139,7 +139,7 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   let flushed = false;
   try { await consolidate(bot); flushed = true; } catch (err) { console.error("[compaction] learning pass:", (err as Error)?.message ?? err); }
 
-  const source = memoryKeep.derivativeFilter(bot.id)(render(older));
+  const source = memoryKeep.derivativeFilter(bot.id, true)(render(older));
   const system = "You compress a long working conversation between a user and their AI teammate into notes the teammate will rely on afterwards. Be dense and factual. Never include passwords, keys or other secrets.";
   let summary: string;
   try {
@@ -152,7 +152,7 @@ export async function compactIfNeeded(bot: BotRecord, force = false, opts: { thr
   // Only commit if nothing was appended while the summary was being written.
   if (history.count(bot.id, bot.generation, thread) !== all.length) return same;
   // Audit DS-Bot #74: the user's own messages of the condensed part travel word for word next to the summary.
-  const filter = memoryKeep.derivativeFilter(bot.id);
+  const filter = memoryKeep.derivativeFilter(bot.id, true);
   summary = filter(summary);
   const next: ChatMessage[] = [{ role: "user", content: [{ type: "text", text: `${SUMMARY_MARK}\n${summary}${filter(userWordsBlock(bot, all.slice(cut), thread))}` }] }, ...all.slice(cut)];
   history.replace(bot.id, bot.generation, next, thread);

@@ -34,9 +34,11 @@ const phrase = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, " ").tri
  * A matching bullet is dropped whole: removing just one clause can invert a rule.
  * Include the original quote while available (the note can be in another language).
  * The history of a changed note remains visible to its owner, never authoritative.
+ * `withdrawnOnly`: for the conversation itself and the owner's own rules. An archived or replaced note is out of date,
+ * not withdrawn: a request that shares its words (« Fais le devis du client Dupont ») is still a request.
  */
-function derivativeFilter(botId: string): (text: string) => string {
-  const sources = q.all<{ text: string; quote: string | null; withdrawn?: number }>(
+function derivativeFilter(botId: string, withdrawnOnly = false): (text: string) => string {
+  let sources = q.all<{ text: string; quote: string | null; withdrawn?: number }>(
     `SELECT text, NULL AS quote, 1 AS withdrawn FROM memory_tombstones WHERE bot_id = ?
      UNION ALL SELECT text, quote, 0 FROM memories WHERE bot_id = ? AND (status = 'archived' OR until_day < date('now'))
      UNION ALL SELECT json_extract(r.body, '$.text'), NULL, 1 FROM memory_skip_rows s
@@ -51,6 +53,7 @@ function derivativeFilter(botId: string): (text: string) => string {
          AND h.before NOT LIKE 'until %' AND h.before <> 'no end date'
        UNION ALL SELECT json_extract(row,'$.text'), json_extract(row,'$.quote') FROM memory_trash WHERE bot_id = ?`, botId, botId));
   }
+  if (withdrawnOnly) sources = sources.filter((s) => s.withdrawn);
   if (!sources.length) return (text) => text;
   // An old expiry, archive or bin entry must not shadow an explicit renewal.
   // A withdrawal still takes precedence until the owner actually lifts it.
@@ -92,7 +95,7 @@ function derivativeFilter(botId: string): (text: string) => string {
   };
   return (text) => text.split("\n").filter(visible).join("\n");
 }
-setSummaryFilter(derivativeFilter);
+setSummaryFilter((botId) => derivativeFilter(botId, true));
 
 export const memoryKeep = {
   derivativeFilter,

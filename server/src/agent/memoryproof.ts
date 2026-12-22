@@ -180,6 +180,9 @@ export const readsSomething = (turn: Turn, name: string): boolean => {
 };
 
 /** In a single response, a model cannot know what its pending reads are going to return. */
+/** A note's own rule (a credential, the exact words between quotes…), not the owner's refusal: told as what it is, so the note is written again. */
+export const isNoteRule = (turn: Turn, call: ToolUseBlock, reason: string) => reason === MEMORY_SECRET_REFUSAL || reason === memoryBlock(turn, call);
+
 export function memoryBlock(turn: Turn, call: ToolUseBlock, unseenRead = false): string | undefined {
   if (call.name !== "memory_save" && call.name !== "project_memory_save") return;
   if (!maySave(turn)) return "This request does not have permission to save notes.";

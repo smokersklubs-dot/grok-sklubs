@@ -9,8 +9,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 
-// The same words to the same person: once per due time of a routine (its new tries included). Everything else stays
-// refused for 30 days, and a send whose outcome is unknown stays held whatever the due time. Fictitious app, scripted model.
+// The same words to the same person: once per due time of a routine (its new tries and its continuations included), or
+// when the owner says yes on a card that tells them it already went. Everything else stays refused for 30 days, and a
+// send whose outcome is unknown stays held whatever the due time or the card. Fictitious app, scripted model.
 const dir = mkdtempSync(path.join(tmpdir(), "sklubot-send-slots-"));
 process.env.DATA_DIR = dir;
 process.env.SESSION_SECRET = "send-slots-secret-send-slots-secret";
@@ -55,7 +56,7 @@ const { setRoutineOptions } = await import("../src/routineoptions.js");
 const { bots, settings, users } = await import("../src/store.js");
 const { q } = await import("../src/db.js");
 const { actionHash, executions, markUncertain } = await import("../src/agent/executions.js");
-const { onceOnly, sendKey } = await import("../src/agent/sendguard.js");
+const { onceOnly, sendKey, sentBefore } = await import("../src/agent/sendguard.js");
 import type { Block, TurnRequest, TurnResult } from "../src/llm/types.js";
 import type { Row } from "../src/shared.js";
 
@@ -224,7 +225,160 @@ test("an unknown outcome stays held at the next due time, until the owner's own 
   assert.match(String(next.content), /outcome is unknown/);
   assert.equal(ran.n, 0);
   assert.ok(q.get("SELECT 1 FROM send_reservations WHERE user_id = ? AND fp = ?", user.id, sendKey(c)!.fp));
+  assert.equal(sentBefore(user.id, c, undefined, "chat:0"), null, "no card offers to send it again meanwhile");
   // The owner checked and pressed Retry on that very action: last week's reminder does not stand in its way.
   assert.ok(!(await onceOnly(bot(), c, undefined, leave, start("retry"))).isError);
   assert.equal(ran.n, 1);
+});
+
+test("asked for in the chat: a card says when it already went, and only that yes sends it again", async () => {
+  const text = "Votre colis est prêt.";
+  plan = { first: () => sms(text), then: () => say("Fait.") };
+  const ask = async () => { await call("POST", `/bots/${botId}/messages`, { text: `Envoie « ${text} » à ${TO}` }); await until(async () => (await cards()).some((c) => c.status === "pending") || !loop.isBusy(botId), "the turn"); await idle(); };
+  await ask();
+  assert.equal((await cards()).length, 0, "nothing to say the first time");
+  assert.deepEqual(left.splice(0), [`${TO}:${text}`]);
+  // The owner says no, then yes.
+  for (const decision of ["deny", "allow"] as const) {
+    await ask();
+    const card = (await cards()).at(-1)!;
+    assert.equal(card?.status, "pending", "a card asks before the second copy");
+    assert.match(card.title, /Déjà envoyé à \+33600000001 le /);
+    assert.equal(card.once, true, "never a standing permission");
+    assert.deepEqual(left, []);
+    assert.equal((await call("POST", `/approvals/${card.approvalId}`, { decision })).status, 200);
+    await until(async () => (await cards()).at(-1)!.status !== "pending", "the answer");
+    await idle();
+    assert.deepEqual(left.splice(0), decision === "allow" ? [`${TO}:${text}`] : []);
+  }
+  await ask();
+  assert.equal((await cards()).at(-1)!.status, "pending", "that yes was for one copy only");
+  await call("POST", `/approvals/${(await cards()).at(-1)!.approvalId}`, { decision: "deny" });
+  await idle();
+  assert.deepEqual(left, []);
+});
+
+test("a yes given on a card that did not say it, or that spoke of an earlier copy, does not send a second one", async () => {
+  const { authorize } = await import("../src/agent/authorize.js");
+  const c = words("Dernier rappel avant fermeture");
+  const hash = actionHash(c.name, c.input);
+  const turn = { bot: bot(), user, depth: 0, thread: 0, generation: bot().generation, signal: AbortSignal.timeout(10_000), repeats: new Map(), hosts: new Set(), appUrls: new Set(), tools: [], origin: "user", spendKey: "chat:0", tainted: false,
+    builtin: new Map([["sms_send", { spec: { name: "sms_send", description: "", inputSchema: { type: "object", properties: {} } }, activity: "messaging", label: "SMS", sensitive: true, run: leave }]]), remote: new Map() } as any;
+  /** The waiting card of a subscription bot (its call blocks until the answer), answered yes; `meanwhile` runs before the yes. */
+  async function yes(verdict: any, meanwhile = () => {}) {
+    const asked: { approvalId?: string } = {};
+    const wait = loop.waitForApproval(turn, c, verdict, asked);
+    meanwhile();
+    loop.decideApproval(user.id, asked.approvalId!, "allow");
+    assert.equal(await wait, "allowed");
+    ran.n = 0;
+    const out = await loop.runReserved(turn, c, { by: "approval" }, asked.approvalId!, hash, () => {});
+    return { sent: ran.n, out: String(out.content) };
+  }
+  const plain = { kind: "ask", policyKey: "sms_send", title: "Autoriser l'envoi ?", reason: "", source: "Sklubot" };
+  assert.equal((await yes(plain)).sent, 1, "nothing went before: an ordinary yes is enough");
+  const blind = await yes(plain);
+  assert.equal(blind.sent, 0, "the card did not say it already went");
+  assert.match(blind.out, /already went to/);
+  const told = await authorize(turn, c);
+  assert.equal(told.kind, "ask");
+  // Another copy leaves while the card waits: it speaks of an older one.
+  assert.equal((await yes(told, () => { q.run("UPDATE sent_guard SET at = at + 5 WHERE fp = ?", sendKey(c)!.fp); })).sent, 0);
+  assert.equal((await yes(await authorize(turn, c))).sent, 1);
+  // Work nobody started that needed no card does not ask for a second copy: it is refused, as before.
+  const alone = { ...turn, origin: "routine", repeats: new Map() };
+  assert.equal((await authorize(alone, c)).kind, "allow");
+  ran.n = 0;
+  assert.match(String((await loop.runReserved(alone, c, undefined, "", hash, () => {})).content), /already went to/);
+  assert.equal(ran.n, 0);
+});
+
+// ── A bot on a subscription (Claude Code here): its tool calls come through agent/mcp.ts ──
+/** What the subscription tool does during its turn: `send` calls the app's tool as the real one would. */
+let tool: (send: (text: string, quote?: string) => Promise<string>) => Promise<void> = async () => {};
+const answers: string[] = [];
+async function engineBot(name: string, autonomy: string) {
+  let token = "";
+  setEngineHost({
+    ensure: async () => {}, ready: async () => {}, awake: () => false, kill: async () => {},
+    writeFile: async (_id, file, content) => { if (file.endsWith("mcp.json")) token = /Bearer ([0-9a-f]+)/.exec(content)![1]; },
+    async exec(b, _args, _env, _cwd, _input, _signal, onLine) {
+      const sending = [...engineTurnOf(b.id)!.remote.keys()].find((n) => n.endsWith("sms_send"))!;
+      await tool(async (text, quote) => {
+        const res = await fetch(`http://127.0.0.1:${(web.address() as { port: number }).port}/mcp/${b.id}`, {
+          method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${token}` },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: sending, arguments: { to: TO, text, ...(quote ? { user_quote: quote } : {}) } } }),
+        });
+        const said = await res.text();
+        answers.push(said);
+        return said;
+      });
+      onLine(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "Fait." }] } }));
+      onLine(JSON.stringify({ type: "result", result: "Fait.", usage: {} }));
+      return { code: 0, stderr: "" };
+    },
+  });
+  const id = (await call("POST", "/bots", { name })).json.bot.id as string;
+  assert.equal((await call("PATCH", `/bots/${id}`, { model: "claude-code:sonnet", fallbackModels: [], autonomy })).status, 200);
+  return id;
+}
+test("a subscription bot's routine always asks before such a send: the owner's yes lets the reminder leave each week, in time or once the call stopped waiting", async () => {
+  const text = "La piscine ferme à 18 h.";
+  const id = await engineBot("Rappel abonné", "trusted");
+  const r = routines.create(id, { name: "Rappel", prompt: "Chaque lundi, envoie le rappel.", schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" }).id;
+  const cardsOf = async () => ((await call("GET", `/bots/${id}/rows?limit=500`)).json.rows as Row[]).flatMap((x) => (x.body.kind === "card" && x.body.card.type === "approval" ? [x.body.card] : []));
+  const waits = config.approvalExpireMs;
+  tool = async (send) => { await send(text); };
+  /** One due time: the call asks; the owner says yes at once, or after it stopped waiting. `meanwhile` runs before the yes. */
+  async function week(late: boolean, meanwhile = () => {}) {
+    (config as { approvalExpireMs: number }).approvalExpireMs = late ? 150 : waits;
+    const n = (await cardsOf()).length;
+    try {
+      assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+      await until(async () => (await cardsOf()).length > n && (!late || !loop.isBusy(id)), "the card");
+    } finally { (config as { approvalExpireMs: number }).approvalExpireMs = waits; }
+    const card = (await cardsOf()).at(-1)!;
+    assert.equal(card.status, "pending");
+    assert.doesNotMatch(card.title, /Déjà envoyé|Already sent/, "this due time's own reminder is not a second copy");
+    assert.deepEqual(left, []);
+    meanwhile();
+    assert.equal((await call("POST", `/approvals/${card.approvalId}`, { decision: "allow" })).status, 200);
+    await until(() => !loop.isBusy(id), "the end of the turn");
+    return left.splice(0);
+  }
+  assert.deepEqual(await week(false), [`${TO}:${text}`], answers.at(-1));
+  for (const late of [false, true]) {
+    weekLater(r);
+    assert.deepEqual(await week(late), [`${TO}:${text}`], `${late ? "late" : "in time"}: ${answers.at(-1)}`);
+  }
+  // Another copy left while the card waited: that yes was not about it.
+  weekLater(r);
+  const other = () => { q.run("INSERT INTO sent_guard (user_id, bot_id, fp, tool, recipient, at) SELECT user_id, bot_id, fp, tool, recipient, at + 1000 FROM sent_guard ORDER BY at DESC LIMIT 1"); };
+  assert.deepEqual(await week(true, other), []);
+  assert.match(answers.at(-1)!, /already went to/);
+});
+
+test("a subscription bot whose send needs no card (the owner's own words name it, in the chat) sends it at the next due time too", async () => {
+  const text = "Le portail ferme à 20 h.";
+  const id = await engineBot("Portail abonné", "trusted");
+  const asked = `Chaque lundi, envoie au ${TO} : ${text}`;
+  const r = routines.create(id, { name: "Portail", prompt: asked, schedule: "0 9 * * 1", timezone: "UTC", trigger: "cron" }).id;
+  setRoutineOptions(r, { announce: "chat" });
+  tool = async () => {};
+  assert.equal((await call("POST", `/bots/${id}/messages`, { text: asked })).status, 200);
+  await until(() => !loop.isBusy(id), "the owner's message");
+  tool = async (send) => { await send(text, asked); };
+  for (const due of ["first", "next"]) {
+    if (due === "next") weekLater(r);
+    assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+    await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), `the ${due} run`);
+    assert.deepEqual(left.splice(0), [`${TO}:${text}`], `${due}: ${answers.at(-1)}`);
+  }
+  // Set to « read and prepare only », its runs send nothing, whatever the owner's words allowed.
+  assert.equal((await call("PUT", `/routines/${r}/delivery`, { readOnly: true })).status, 200);
+  weekLater(r);
+  assert.equal(await dueRoutine(routines.byId(r)!, Date.now() - 60_000), "fired");
+  await until(() => !loop.isBusy(id) && runs.list(r).every((x) => x.status !== "running" && x.status !== "queued"), "the prepared run");
+  assert.deepEqual(left, []);
+  assert.match(answers.at(-1)!, /lire et préparer/);
 });

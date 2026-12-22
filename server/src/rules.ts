@@ -35,7 +35,7 @@ export const rules = {
   forBot: (userId: string, botId: string, scope: RuleScope = {}) => {
     const derived = q.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_lesson_proposals'")
       ? new Set(q.all<{rule_id:string}>("SELECT rule_id FROM work_lesson_proposals WHERE user_id=? AND status='accepted'",userId).map(x=>x.rule_id)) : null;
-    const allowed = derived?.size ? memoryKeep.derivativeFilter(botId) : null;
+    const allowed = derived?.size ? memoryKeep.derivativeFilter(botId, true) : null;
     return q.all("SELECT * FROM rules WHERE user_id = ? AND enabled = 1 AND (bot_id IS NULL OR bot_id = ?) ORDER BY bot_id IS NOT NULL, created_at", userId, botId).map(toRule)
       .filter(r=>!allowed || !derived?.has(r.id) || allowed(r.text) === r.text)
       .filter((r) => (!r.routineId && !r.trigger) || (!!r.routineId && r.routineId === scope.routineId) || (!r.routineId && !!r.trigger && r.trigger === scope.trigger));
