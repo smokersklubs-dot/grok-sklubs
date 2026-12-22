@@ -48,6 +48,7 @@ const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { saveMonService } = await import("../src/monservice.js");
 const { refreshFreeToolModels } = await import("../src/freemodels.js");
+const { setFreeService } = await import("../src/freeservice.js");
 import type { ChatMessage, TurnRequest, TurnResult } from "../src/llm/types.js";
 
 const signup = async (email: string) => {
@@ -76,6 +77,7 @@ test("a free text-only model answering in place of a paid one: the picture is no
   registerProvider({ id: "opx", label: "Paid", models: ["op-1"], available: () => true, async runTurn(req: TurnRequest): Promise<TurnResult> { paid++; return { content: [{ type: "text", text: "paid" }], stopReason: "end", model: req.model, usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } }; } });
   await refreshFreeToolModels();
   const userId = await signup("free@example.com");
+  setFreeService(userId, { OpenRouter: true }); // nothing leaves for an external free service before this (freeservice.ts)
   q.run("UPDATE plans SET ai_budget_eur = 0 WHERE id = 'free'");
   const { provider, model } = resolveModel("opx:op-1", userId);
   assert.equal(model, TEXT_FREE, "the paid model gives way to the free one");
