@@ -38,6 +38,9 @@ let kind: ComputerState["kind"] = "none";
 export const computerKind = () => kind;
 /** True when bots have a screen to look at and act on. */
 export const browserAvailable = () => kind !== "none";
+/** Why no computer can start for now ("": they are set up), for the health check (monitor.ts). */
+let trouble = "";
+export const computersTrouble = () => trouble;
 
 /**
  * `retryMs` (the server, index.ts): with COMPUTER=linux and Docker not answering, only the computers are missing, so the
@@ -61,14 +64,14 @@ export async function initComputer(owners: Map<string, string> = new Map(), opts
         const listed = await adoptMachines(new Map([...[...owners].filter(([id]) => bots.byId(id)), ...sharedOwners()]));
         if (!listed && opts.retryMs) throw new Error("Docker did not list the computers");
       };
-      let trouble = ready.ok ? "" : ready.reason;
+      trouble = ready.ok ? "" : ready.reason;
       if (!trouble) try { await setUp(); } catch (err) { if (!opts.retryMs) throw err; trouble = (err as Error).message; }
       const what = "Computers: a Linux desktop per bot (containers)";
       if (!trouble) return `${what}${config.botLink === "socket" ? `, on their own network ${config.botsNetwork}, reaching this server through their own socket` : ""}`;
       const later = () => void setTimeout(async () => {
         const again = await linuxReady();
         let why = again.reason;
-        if (again.ok) try { await setUp(); console.log("[computers] Docker answers: the bots' computers are available again."); return; } catch (err) { why = (err as Error).message; }
+        if (again.ok) try { await setUp(); trouble = ""; console.log("[computers] Docker answers: the bots' computers are available again."); return; } catch (err) { why = (err as Error).message; }
         if (why !== trouble) console.error(`[computers] none can start for now: ${why}`);
         trouble = why;
         later();

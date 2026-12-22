@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statfsSync } from "node:fs";
 import { request } from "node:http";
 import path from "node:path";
-import { computerKind } from "./computer.js";
+import { computerKind, computersTrouble } from "./computer.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
 import { schedulerBeat } from "./scheduler.js";
@@ -54,7 +54,9 @@ export async function checkDocker(): Promise<Check> {
   if (computerKind() !== "linux") return { state: "off", code: "not_used" };
   const target = dockerTarget();
   if (!target) return { state: "degraded", code: "docker_not_configured" };
-  return pingDocker(target);
+  const ping = await pingDocker(target);
+  // Docker answers, but the server could not set up the computers since it started (no desktop image, no network): none can start.
+  return ping.state === "ok" && computersTrouble() ? { state: "degraded", code: "docker_unhealthy", detail: { error: computersTrouble().slice(0, 200) } } : ping;
 }
 /** GET /_ping on a Docker API (or the filtering proxy in front of it): 200 "OK" is healthy. Exported for tests. */
 export function pingDocker(target: { host?: string; port?: number; socketPath?: string }, timeoutMs = 2000): Promise<Check> {

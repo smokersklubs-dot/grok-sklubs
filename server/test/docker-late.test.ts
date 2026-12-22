@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createHttp } from "node:http";
+import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -39,7 +40,7 @@ test("COMPUTER=linux and no Docker at start-up: the site opens all the same, and
 
 if (process.platform === "win32") test("docker-late: fake docker (needs a POSIX host)", { skip: "Windows host: the fake docker script cannot be run by name" }, () => {});
 else {
-  const bin = path.join(root, "bin"), state = path.join(root, "state"), volumes = path.join(root, "volumes"), down = path.join(root, "down"), network = path.join(root, "network");
+  const bin = path.join(root, "bin"), state = path.join(root, "state"), volumes = path.join(root, "volumes"), down = path.join(root, "down"), network = path.join(root, "network"), noImage = path.join(root, "no-image");
   for (const d of [bin, state, volumes]) mkdirSync(d, { recursive: true });
   writeFileSync(path.join(bin, "docker"), `#!/usr/bin/env node
 const fs = require("fs"), path = require("path");
@@ -48,7 +49,7 @@ if (fs.existsSync(${JSON.stringify(down)})) { process.stderr.write("Cannot conne
 const out = (s) => { process.stdout.write(s + "\\n"); process.exit(0); };
 switch (a[0]) {
   case "version": out("29.9.3");
-  case "image": out("sha256:0123456789abcdef0123");
+  case "image": if (fs.existsSync(${JSON.stringify(noImage)})) { process.stderr.write("No such image\\n"); process.exit(1); } out("sha256:0123456789abcdef0123");
   case "network": if (a[1] === "inspect") { if (fs.existsSync(${JSON.stringify(network)})) out('{"com.docker.network.bridge.enable_icc":"false"}'); process.exit(1); } fs.writeFileSync(${JSON.stringify(network)}, ""); out("id");
   case "ps": out(fs.readdirSync(dir).map((n) => n + "\\t" + (a[a.length - 1].includes(".State") ? "running\\t" : "") + "essai_data\\t").join("\\n"));
   case "volume": if (a[1] === "rm") fs.rmSync(path.join(vols, last), { force: true }); out("");
@@ -64,6 +65,7 @@ switch (a[0]) {
     const { bots, users } = await import("../src/store.js");
     const { computerKind, initComputer, screen } = await import("../src/computer.js");
     const { linuxMachines } = await import("../src/linux.js");
+    const { checkDocker } = await import("../src/monitor.js");
     const fc = await import("../src/freecomputers.js");
     const user = users.create("tard@example.invalid", "Tard", "x", "fr"), bot = bots.create(user.id, { name: "Tardif" });
     const old = "sklubot-fc-bot_jetable";
@@ -79,10 +81,24 @@ switch (a[0]) {
     await pause(200);
     assert.deepEqual([linuxMachines(user.id).length, readdirSync(state).length], [0, 2], "nothing found, nothing wiped while Docker is away");
 
+    // Docker is back but the computers still cannot be set up (their image is not there): the health check says that too.
+    const ping = createHttp((_req, res) => res.end("OK"));
+    await new Promise<void>((resolve) => ping.listen(0, "127.0.0.1", () => resolve()));
+    after(() => ping.close());
+    process.env.DOCKER_HOST = `tcp://127.0.0.1:${(ping.address() as AddressInfo).port}`;
+    writeFileSync(noImage, "");
     rmSync(down);
+    for (let i = 0; i < 40 && !/image/.test(String((await checkDocker()).detail?.error)); i++) await pause(50);
+    const sick = await checkDocker();
+    assert.deepEqual([sick.state, sick.code], ["degraded", "docker_unhealthy"]);
+    assert.match(String(sick.detail?.error), /the desktop image .* has not been built yet/);
+
+    rmSync(noImage);
     for (let i = 0; i < 100 && !(linuxMachines(user.id).length && !existsSync(path.join(state, old))); i++) await pause(50);
     assert.deepEqual(linuxMachines(user.id).map((m) => [m.key, m.power]), [[bot.id, "running"]], "the bot's computer is known again");
     assert.ok(existsSync(network), "the bots' network is made");
+    for (let i = 0; i < 40 && (await checkDocker()).state !== "ok"; i++) await pause(50);
+    assert.equal((await checkDocker()).state, "ok");
     assert.deepEqual([existsSync(path.join(state, old)), existsSync(path.join(volumes, "sklubot-home-fc-bot_jetable"))], [false, false], "the disposable computer left by the previous run is wiped");
     assert.ok(existsSync(path.join(state, `sklubot-${bot.id}`)) && existsSync(path.join(volumes, `sklubot-home-${bot.id}`)), "a personal one stays");
   });
