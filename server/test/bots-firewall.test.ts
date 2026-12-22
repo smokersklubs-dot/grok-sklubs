@@ -84,6 +84,9 @@ process.exit(2);
     run("on");
     assert.deepEqual(rules(), once);
     writeFileSync(resolv, "nameserver 10.30.0.2\n"); // the host's DNS server changed since
+    run("on");
+    assert.deepEqual([verdict("10.30.0.2", 53, "udp"), verdict("10.20.0.2", 53, "udp"), verdict("10.20.0.2", 53)], ["passes", "blocked", "blocked"], "the former server is a machine like any other");
+    writeFileSync(resolv, "nameserver 1.1.1.1\n");
     run("off");
     assert.deepEqual(rules(), [{ chain: "DOCKER-USER", i: "autre-reseau", p: "udp", dport: "53", j: "RETURN" }], "another network's rule is not ours");
   });

@@ -53,13 +53,14 @@ rules() {
   echo "INPUT -i $IF -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
 }
 
-# Retire de DOCKER-USER les règles du port 53 de cette interface : « wide » celles d'avant, ouvertes vers toutes les
-# adresses ; « all » aussi celles d'un serveur DNS, même s'il a changé depuis.
+# Retire de DOCKER-USER les règles du port 53 de cette interface, sauf vers les adresses données : celles d'avant, ouvertes
+# vers toutes les adresses, et celles d'un serveur DNS que la machine n'utilise plus.
 close_dns() {
-  local rule
+  local rule dest keep=" $* "
   while read -r rule; do
+    dest="$(sed -nE 's|.* -d ([0-9.]+)(/32)? .*|\1|p' <<<"$rule")"
     # shellcheck disable=SC2086
-    if [ "$1" = all ] || [[ " $rule " != *" -d "* ]]; then iptables -D $rule; fi
+    if [ -z "$dest" ] || [[ "$keep" != *" $dest "* ]]; then iptables -D $rule; fi
   done < <(iptables -S DOCKER-USER | sed -n 's/^-A //p' | grep -E -- "-i $IF .*--dport 53 -j RETURN\$" || true)
 }
 
@@ -69,7 +70,8 @@ case "${1:-on}" in
       # shellcheck disable=SC2086
       iptables -C "$chain" $spec 2>/dev/null || iptables -I "$chain" $spec
     done < <(rules)
-    close_dns wide # après les nouvelles : le DNS ne s'arrête pas entre les deux
+    # shellcheck disable=SC2046
+    close_dns $(resolvers) # après les nouvelles : le DNS ne s'arrête pas entre les deux
     echo "Pare-feu des ordinateurs des bots en place (interface $IF)."
     ;;
   off)
@@ -77,7 +79,7 @@ case "${1:-on}" in
       # shellcheck disable=SC2086
       while iptables -C "$chain" $spec 2>/dev/null; do iptables -D "$chain" $spec; done
     done < <(rules)
-    close_dns all
+    close_dns
     echo "Pare-feu des ordinateurs des bots retiré."
     ;;
   status)
