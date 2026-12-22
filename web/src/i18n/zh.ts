@@ -1353,6 +1353,7 @@ export const zh: PartialDict = {
   "freeLlm.testSave": "测试并保存密钥",
   "freeLlm.keyVerified": "密钥已验证并保存",
   "freeLlm.keyRemoved": "密钥已移除",
+  "freeLlm.off": "这台服务器不提供这些免费模型。已保存的密钥不会被使用：请移除它。",
   "freeLlm.personalCosts": "个人密钥遵循提供商的用量限制和计费规则。模型提供商会收到你的消息。",
   "teamModels.main": "主机器人",
   "teamModels.check": "检查连接",

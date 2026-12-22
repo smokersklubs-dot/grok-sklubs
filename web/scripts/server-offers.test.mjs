@@ -21,7 +21,7 @@ test("live vaults and captures: shown only where they can work", () => {
 });
 
 test("unknown or missing: hidden; saved SSH keys and connected vaults stay removable", async () => {
-  const { shownOffers, shownVaults } = await import("../src/lib/serverOffers.ts");
+  const { shownFreeKeys, shownOffers, shownVaults } = await import("../src/lib/serverOffers.ts");
   assert.deepEqual(shownOffers(null), { worktrees: false, ssh: "off" }, "nothing before the server answers");
   assert.deepEqual(shownOffers({ ssh: false, worktrees: false, sshComputers: 0 }), { worktrees: false, ssh: "off" });
   assert.deepEqual(shownOffers({ ssh: false, worktrees: false, sshComputers: 2 }), { worktrees: false, ssh: "remove" });
@@ -30,4 +30,8 @@ test("unknown or missing: hidden; saved SSH keys and connected vaults stay remov
   assert.deepEqual(shownVaults([row("1password", false, false), row("bitwarden", false, true)]).map((p) => p.provider), ["bitwarden"]);
   assert.equal(shownVaults([row("1password", false, false), row("bitwarden", false, false)]).length, 0);
   assert.equal(shownVaults([row("1password", true, false), row("bitwarden", true, true)]).length, 2);
+  // The free models card (FreeLLMAPI), off by default: a key saved while it was on can still be taken back.
+  const keys = (available, ...connected) => ({ available, providers: connected.map((c) => ({ connected: c })) });
+  assert.deepEqual([shownFreeKeys(null), shownFreeKeys(keys(false, false, false)), shownFreeKeys(keys(false, false, true)), shownFreeKeys(keys(true, false, false))], ["off", "off", "remove", "on"]);
+  assert.match(read("../src/components/FreeLlmApiCard.tsx"), /shownFreeKeys\(status\)/);
 });

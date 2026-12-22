@@ -2555,6 +2555,7 @@ export const fr: Dict = {
   "freeLlm.testSave": "Tester et enregistrer la clé",
   "freeLlm.keyVerified": "Clé vérifiée et enregistrée",
   "freeLlm.keyRemoved": "Clé retirée",
+  "freeLlm.off": "Ces modèles gratuits ne sont pas disponibles sur ce serveur. Une clé déjà enregistrée ne sert pas : retire-la.",
   "freeLlm.personalCosts": "Les clés personnelles utilisent les quotas et la tarification du fournisseur. Tes messages sont envoyés au fournisseur du modèle.",
   "teamModels.main": "bot principal",
   "teamModels.check": "Vérifier la connexion",

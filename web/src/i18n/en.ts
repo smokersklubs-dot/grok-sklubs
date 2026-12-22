@@ -2553,6 +2553,7 @@ export const en = {
   "freeLlm.testSave": "Test and save key",
   "freeLlm.keyVerified": "Key verified and saved",
   "freeLlm.keyRemoved": "Key removed",
+  "freeLlm.off": "These free models are not available on this server. A key already saved is not used: remove it.",
   "freeLlm.personalCosts": "Personal keys use the provider’s limits and billing. The model provider receives your messages.",
   "teamModels.main": "main bot",
   "teamModels.check": "Check connection",

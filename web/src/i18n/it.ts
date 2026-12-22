@@ -1368,6 +1368,7 @@ export const it: PartialDict = {
   "freeLlm.testSave": "Prova e salva la chiave",
   "freeLlm.keyVerified": "Chiave verificata e salvata",
   "freeLlm.keyRemoved": "Chiave rimossa",
+  "freeLlm.off": "Questi modelli gratuiti non sono disponibili su questo server. Una chiave già salvata non viene usata: rimuovila.",
   "freeLlm.personalCosts": "Per le chiavi personali valgono limiti e prezzi del fornitore. Il fornitore del modello riceve i tuoi messaggi.",
   "teamModels.main": "bot principale",
   "teamModels.check": "Verifica la connessione",

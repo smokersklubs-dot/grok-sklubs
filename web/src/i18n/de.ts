@@ -1368,6 +1368,7 @@ export const de: PartialDict = {
   "freeLlm.testSave": "Schlüssel testen und speichern",
   "freeLlm.keyVerified": "Schlüssel geprüft und gespeichert",
   "freeLlm.keyRemoved": "Schlüssel entfernt",
+  "freeLlm.off": "Diese kostenlosen Modelle sind auf diesem Server nicht verfügbar. Ein gespeicherter Schlüssel wird nicht genutzt: Entferne ihn.",
   "freeLlm.personalCosts": "Für eigene Schlüssel gelten die Limits und Preise des Anbieters. Der Modellanbieter erhält deine Nachrichten.",
   "teamModels.main": "Haupt-Bot",
   "teamModels.check": "Verbindung prüfen",

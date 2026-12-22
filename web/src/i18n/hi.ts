@@ -2527,6 +2527,7 @@ export const hi: PartialDict = {
   "freeLlm.testSave": "की टेस्ट करें और सेव करें",
   "freeLlm.keyVerified": "की जाँची गई और सेव हो गई",
   "freeLlm.keyRemoved": "की हटा दी गई",
+  "freeLlm.off": "ये मुफ़्त मॉडल इस सर्वर पर उपलब्ध नहीं हैं। पहले से सेव की गई की इस्तेमाल नहीं होती: उसे हटा दें।",
   "freeLlm.personalCosts": "पर्सनल की पर प्रोवाइडर की सीमाएँ और बिलिंग लागू होती हैं। मॉडल प्रोवाइडर को आपके मैसेज मिलते हैं।",
   "teamModels.main": "मुख्य बॉट",
   "teamModels.check": "कनेक्शन जाँचें",

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, enc, errText } from "../api";
 import { useT } from "../i18n";
+import { shownFreeKeys } from "../lib/serverOffers";
 import { useStore } from "../store";
 import { Icon } from "./Icon";
 import { ErrorNote } from "./ui";
@@ -27,11 +28,11 @@ export function FreeLlmApiCard({ botId, onChanged }: { botId: string; onChanged?
   }, []);
   const selected = status?.providers.find((item) => item.id === provider);
 
-  async function save(action: "connect" | "disconnect") {
-    if (!selected) return;
+  async function save(action: "connect" | "disconnect", target = selected) {
+    if (!target) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const path = `/freellmapi/${enc(selected.id)}`;
+      const path = `/freellmapi/${enc(target.id)}`;
       const next = action === "connect" ? await api<Status>("PUT", path, { key: key.trim() }) : await api<Status>("DELETE", path);
       setStatus(next); setKey(""); setEditing(false);
       setMessage(t(action === "connect" ? "freeLlm.keyVerified" : "freeLlm.keyRemoved"));
@@ -52,7 +53,21 @@ export function FreeLlmApiCard({ botId, onChanged }: { botId: string; onChanged?
     finally { setBusy(false); }
   }
 
-  if (!status?.available || !selected) return null;
+  const shown = shownFreeKeys(status);
+  if (!status || !selected || (shown === "off" && !message)) return null;
+  if (shown !== "on") return <article className="ai-account">
+    <div className="ai-account-head">
+      <span className="ai-account-icon" aria-hidden="true"><Icon name="key" size={18} /></span>
+      <h4>FreeLLMAPI</h4>
+    </div>
+    <p className="muted small">{t("freeLlm.off")}</p>
+    {status.providers.filter((item) => item.connected).map((item) => <div className="ai-actions" key={item.id}>
+      <span className="small">{item.name}</span>
+      <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void save("disconnect", item)}>{t("freeLlm.removeKey")}</button>
+    </div>)}
+    {message && <span className="small" role="status">{message}</span>}
+    {error && <ErrorNote>{error}</ErrorNote>}
+  </article>;
   return <article className="ai-account">
     <div className="ai-account-head">
       <span className="ai-account-icon" aria-hidden="true"><Icon name="key" size={18} /></span>

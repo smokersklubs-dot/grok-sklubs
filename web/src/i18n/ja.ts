@@ -2486,6 +2486,7 @@ export const ja: PartialDict = {
   "freeLlm.testSave": "キーをテストして保存",
   "freeLlm.keyVerified": "キーを確認して保存しました",
   "freeLlm.keyRemoved": "キーを削除しました",
+  "freeLlm.off": "このサーバーではこれらの無料モデルを使えません。保存済みのキーは使われないので、削除してください。",
   "freeLlm.personalCosts": "個人のキーにはプロバイダーの制限と料金が適用されます。モデルのプロバイダーにはあなたのメッセージが届きます。",
   "teamModels.main": "メインボット",
   "teamModels.check": "接続を確認",

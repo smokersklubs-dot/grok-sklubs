@@ -2650,6 +2650,7 @@ export const ar: PartialDict = {
   "freeLlm.testSave": "اختبر واحفظ المفتاح",
   "freeLlm.keyVerified": "تم التحقق من المفتاح وحفظه",
   "freeLlm.keyRemoved": "تمت إزالة المفتاح",
+  "freeLlm.off": "هذه النماذج المجانية غير متاحة على هذا الخادم. المفتاح المحفوظ غير مستخدم: أزله.",
   "freeLlm.personalCosts": "المفاتيح الشخصية تخضع لحدود المزوّد وفوترته. مزوّد النموذج يتلقى رسائلك.",
   "teamModels.main": "البوت الرئيسي",
   "teamModels.check": "تحقّق من الاتصال",
