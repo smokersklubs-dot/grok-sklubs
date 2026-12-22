@@ -116,8 +116,9 @@ export function registerChatComfortRoutes(api: Hono<E>, ownBot: (c: Context<E>) 
     const row = rows.get(bot.id, bot.generation, Number(c.req.param("seq")));
     if (!row || row.body.kind !== "message") return no(c, 404, "That message does not exist.");
     if (row.body.streaming) return no(c, 409, "Wait until this message is finished.");
-    // Hidden from the conversation (and its exports and search); what the bot already read is not rewritten.
-    return c.json({ row: rows.rewrite(bot, bot.generation, row.seq, { kind: "message", role: row.body.role, text: "", deleted: true }) });
+    // Hidden from the conversation (and its exports and search); what the bot already read is not rewritten. Whose message it
+    // was stays: a thread hanging on it is still with that person (agent/outsiders.ts).
+    return c.json({ row: rows.rewrite(bot, bot.generation, row.seq, { kind: "message", role: row.body.role, text: "", deleted: true, ...(row.body.origin ? { origin: row.body.origin } : {}) }) });
   });
 
   // ── L148: Excel / Word / PowerPoint previews (read as data, never run) ──

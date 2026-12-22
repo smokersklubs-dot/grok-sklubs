@@ -859,8 +859,8 @@ async function engineTurnOn(turn: Turn, prompt: string, attachments: Attachment[
   // L64 (owner decision n° 8): Claude Code loses WebFetch for this turn only when the browser answers (enginetools.ts).
   const noFetch = engine === "claude-code" && await browserReadyFor(browserAvailable(), host.browserAnswers ? () => host.browserAnswers!(bot) : undefined);
   const files = await desktopAttachmentNotes(bot.id, attachments, (dest, data) => host.writeFile(bot.id, dest, data, "base64"));
-  await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
-  const system = buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine: engine === "acp" ? undefined : engine }) + (noFetch ? NO_WEBFETCH_NOTE : "");
+  if (!turn.outside) await prepareMeaningRecall(bot); // recall by meaning, only when the owner switched it on (semanticrecall.ts)
+  const system = turn.outside ? turn.system : buildSystemPrompt(bot, turn.user, { methodBrief: turn.methodBrief, connectorNames: [...new Set([...turn.remote.values()].map((r) => r.connectorName))], browser: browserAvailable(), shell: true, linux: true, images: !!imageService(), engine: engine === "acp" ? undefined : engine }) + (noFetch ? NO_WEBFETCH_NOTE : ""); // someone outside: outsiders.ts wrote it
   await writeFile(bot.id, "/root/.sklubot/engine-prompt.md", system);
   const t = new Transcript(turn);
   runningTurns.set(bot.id, turn);
@@ -997,7 +997,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
     // The computer is the bot's own sandbox: tools run without per-call prompts there. Sklubot's own
     // tools still ask the user where they must (apps that change things, saved logins…).
     "--permission-mode", "bypassPermissions",
-    "--tools", exploring(turn) ? "" : tools, // Discovery uses only the native browser MCP calls.
+    "--tools", exploring(turn) || turn.outside ? "" : tools, // Discovery uses only the native browser MCP calls; with someone outside, only the turn's own (outsiders.ts).
     "--strict-mcp-config", "--mcp-config", "/root/.sklubot/mcp.json",
     "--append-system-prompt-file", "/root/.sklubot/engine-prompt.md",
     ...(model && model !== "default" ? ["--model", model] : []),
@@ -1010,7 +1010,7 @@ async function claudeTurn(turn: Turn, t: Transcript, prompt: string, token: stri
   let assistantError: string | null = null;
   const before = await claudeIdentityForTurn(bot);
   const latest: { value: SubscriptionUsage | null } = { value: null };
-  const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, "/root/files", prompt, (line) => {
+  const res = await watchedExec(turn, t, args, { IS_SANDBOX: "1", MCP_TOOL_TIMEOUT: String(TOOL_TIMEOUT_MS) }, turn.outside ? "/tmp" : "/root/files", prompt, (line) => {
     // Sklubot's tools did not join (L24): the run is being stopped and nothing more it prints is shown or counted.
     if (toolsMissing) return;
     let e: any;
@@ -1118,11 +1118,11 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
     "--json", "--skip-git-repo-check",
     ...personalArgs,
     // As above: the computer itself is the sandbox.
-    ...(exploring(turn) ? [
+    ...(exploring(turn) || turn.outside ? [
       "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
       "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
-      "-c", 'web_search="disabled"', "-c", 'mcp_servers.sklubot.tools.browser_open.approval_mode="approve"',
-      "-c", 'mcp_servers.sklubot.tools.page_read.approval_mode="approve"',
+      "-c", 'web_search="disabled"', // the only calls left are ours, which ask for themselves (mcp.ts)
+      ...(turn.outside ? turn.tools.map((x) => x.name) : ["browser_open", "page_read"]).flatMap((name) => ["-c", `mcp_servers.sklubot.tools.${name}.approval_mode="approve"`]),
     ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,
     "-c", 'mcp_servers.sklubot.bearer_token_env_var="SKLUBOT_MCP_TOKEN"',

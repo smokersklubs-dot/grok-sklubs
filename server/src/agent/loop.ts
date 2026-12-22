@@ -82,7 +82,7 @@ import { noteTurnFailure } from "../sentinel/signals.js";
 import { handleFailure, noteFallback, noteTurnOk } from "./failures.js"; import { blockedSummary, blockedToolOutput, postBusyNotice } from "./computerblock.js";
 import { attendedTrigger } from "./attended.js"; import { prepareMeaningRecall } from "./semanticrecall.js"; import { TELEPHONY_TOOLS, telephonyOffered } from "../telephony/tools.js"; // usage caps: moved out of this file; recall by meaning (option)
 export { attendedTrigger };
-import { confirmProbe } from "./quotaprobe.js";
+import { confirmProbe } from "./quotaprobe.js"; import { closedHere, openHere, outsiderHere, outsiderOf, withoutIdentity, type Outsider } from "./outsiders.js";
 import { holdForLimit, limitNote, noteLimitFallback, subLimitFor, waitForSubscription } from "./sublimit.js"; import { holdNoBrain } from "./heldfirst.js"; import { planGate, planModeOn } from "./planmode.js"; import { noteStopped } from "./stoprecap.js"; import { feedbackNote, turnNotes } from "./turnnotes.js"; import { afterEngineTimeout } from "./timeoutresume.js"; // L59 L79 L63 L72
 import { callSignal, EngineGone, endWatch, isWatchStop, takeSwitch, TurnStalled, watchKind, watchNextModel, watchOutput, watchTool, watchTurn, watchWait, type WatchHandle } from "./watch.js";
 
@@ -147,7 +147,7 @@ export interface Turn {
   cpuPages?: ToolUseBlock[];
   scheduledWork?: boolean;
   /** Subscription conversations for a Bot API key or workspace member have their own history. */
-  engineCaller?: string;
+  engineCaller?: string; /** The conversation is with someone outside (outsiders.ts), whatever started this turn. */ outside?: Outsider | null;
   bot: BotRecord;
   user: UserRecord;
   system: string;
@@ -446,8 +446,8 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     ? (await connectors.toolsFor(user.id).catch(() => [])).filter(tool => permittedRemote(scope, tool))
     : [...await connectors.toolsFor(user.id).catch(() => []), ...localTools.toolsFor(bot.id)];
   // Built-in app accounts (Gmail, Outlook, Slack…): one set of tools per signed-in account.
-  const nativeTools = appsOff || scope ? [] : nativeToolsFor(user.id).map((t) => ({ spec: t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
-  const nativeAll = appsOff || scope ? [] : nativeAccounts.list(user.id); await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
+  const nativeTools = appsOff || scope ? [] : nativeToolsFor(user.id).map((t) => ({ spec: outsiderHere(bot) ? withoutIdentity(t.spec) : t.spec, connectorId: "", connectorName: t.accountName, remoteName: t.action, readOnly: t.risk === "read", native: { accountId: t.accountId, risk: t.risk, label: t.label } }));
+  const outside = outsiderHere(bot), nativeAll = appsOff || scope ? [] : nativeAccounts.list(user.id); if (!outside) await prepareMeaningRecall(bot); // only when « Mémoire par le sens » is on
   // A subscription tool has its own shell, file and web tools; ours would only duplicate them.
   // Videos go through the user's Higgsfield app when it is connected (and apps are on for this bot), else a video API.
   const video = bot.disabledTools.includes("video") ? null : bot.disabledTools.includes("apps") ? (videoService() ? "api" : null) : videoRoute(user.id);
@@ -461,7 +461,7 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     // Proposing a local tool server: only where bots have a Linux computer to run it on.
     .filter((t) => t.spec.name !== "local_tool_server_add" || localTools.available())
     // « Bot recruteur »: only the main bot proposes a new teammate (agent/recruit.ts).
-    .filter((t) => t.spec.name !== "bot_propose" || (bot.primary && !bot.parentId)).filter(offersMemberPrefs(bot)); // V1-040
+    .filter((t) => t.spec.name !== "bot_propose" || (bot.primary && !bot.parentId)).filter(offersMemberPrefs(bot)).filter(openHere(outside)); // V1-040; someone outside: outsiders.ts
   const connectorNames = [...new Set(remoteTools.map((t) => t.connectorName))];
   const builtinMap = new Map(builtins.map((b) => [b.spec.name, b]));
   const remoteMap = new Map<string, RemoteTool>([...remoteTools.map((r) => [r.spec.name, r] as const), ...nativeTools.map(({ spec, ...r }) => [spec.name, r] as const)]);
@@ -471,8 +471,8 @@ export async function newTurn(bot: BotRecord, user: UserRecord, depth: number, s
     : spec;
   const methodBrief = builtinMap.has("skill_read") ? methodForTurn(trigger, user, bot.id) : "";
   return {
-    bot, user, depth, signal, generation: bot.generation, methodBrief,
-    system: buildSystemPrompt(bot, user, { methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
+    bot, user, depth, signal, generation: bot.generation, methodBrief, outside,
+    system: buildSystemPrompt(bot, user, { outside, methodBrief, connectorNames, nativeAccounts: nativeAll.filter((a) => a.status === "ready").map((a) => `${a.name}${a.identity ? ` (${a.identity})` : ""}`), nativeNeedsSignIn: nativeAll.filter((a) => a.status !== "ready").map((a) => a.name), browser: browserAvailable(), shell: shellAvailable(), linux: computerKind() === "linux", images: !!imageServiceFor(user.id), video, higgsfield: video === "connector" ? higgsfieldFor(user.id)?.name : undefined }),
     // Sorted so the tool list is byte-identical from call to call, which keeps provider caches warm.
     tools: [...builtins.map((b) => b.spec), ...remoteTools.map((r) => r.spec), ...nativeTools.map((r) => r.spec)].map(withQuote).sort((a, b) => a.name.localeCompare(b.name)),
     modelRef,
@@ -555,7 +555,7 @@ function threadOpening(bot: BotRecord, thread: number): string {
   const parent = rows.get(bot.id, bot.generation, thread);
   if (!parent || parent.body.kind !== "message") return "[This is a thread: a side conversation in your chat.]";
   const who = parent.body.role === "user" ? (parent.body.origin?.kind === "bot" ? parent.body.origin.name : "the user") : "you";
-  return `${branchContext(bot, thread)}[This is a thread: a side conversation on one message of your chat, written by ${who}. Keep to that subject; the main chat goes on separately. The message:]\n${clip(parent.body.text || "(a file)", 3000)}`;
+  return `${outsiderOf(bot, thread) ? "" : branchContext(bot, thread)}[This is a thread: a side conversation on one message of your chat, written by ${who}. Keep to that subject; the main chat goes on separately. The message:]\n${clip(parent.body.text || "(a file)", 3000)}`;
 }
 
 async function runScopedTurn(botId: string, trigger: Trigger, thread: number): Promise<void> {
@@ -639,8 +639,8 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
     if (trigger.kind === "resume") {
       if (!held) return;
       turn = await newTurn(bot, user, held.depth, controller.signal, false, held.workshop ? { ...trigger, workshop:held.workshop } : undefined);
-      // The paused request must be continued with exactly the prompt and tools it started with.
-      turn.methodBrief = held.methodBrief; turn.system = held.system; turn.tools = held.tools; turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
+      // The paused request must be continued with exactly the prompt and tools it started with (someone outside: with what this turn may hold).
+      if (!turn.outside) { turn.methodBrief = held.methodBrief; turn.system = held.system; turn.tools = held.tools; } turn.modelRef = held.modelRef; turn.tainted = !!held.tainted; turn.hosts = new Set(held.hosts ?? []);
       turn.appUrls = new Set(held.appUrls ?? []); turn.thread = held.thread ?? 0;
       turn.origin = held.origin ?? "resume"; turn.spendKey = held.spendKey; turn.channel = held.channel; turn.ruleScope = held.ruleScope; turn.ask = held.ask;
       if (turn.spendKey) beginScope(botId, turn.spendKey);
@@ -660,7 +660,7 @@ async function runScopedTurn(botId: string, trigger: Trigger, thread: number): P
         if (goalRound) turn.goalId = goalRound.id;
         turn.origin = originOf(trigger); turn.spendKey = spendKeyOf(bot, trigger, thread); // which routine run it is: its due time (sendguard.ts), « read and prepare only »
         if (trigger.kind === "user" && trigger.api) turn.engineCaller = "api/" + trigger.api.keyId;
-        if (trigger.kind === "user" && trigger.member) turn.engineCaller = "member/" + trigger.member.id;
+        if (trigger.kind === "user" && trigger.member) turn.engineCaller = "member/" + trigger.member.id; else if (turn.outside) turn.engineCaller ??= "member/" + turn.outside.id;
         if (trigger.kind === "bot" && trigger.ask) turn.ask = trigger.ask;
         // A subscription tool reads the web and runs commands with its own tools, out of our sight: its turn
         // is treated as having read outside content from the start.
@@ -1370,7 +1370,7 @@ function currentWorkshopVersion(bot:BotRecord,scope:WorkshopScope) {
 }
 
 export async function execute(turn: Turn, raw: ToolUseBlock, executionId = ""): Promise<ToolOutput> {
-  if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
+  const closed = closedHere(turn, raw.name); if (closed) return closed; if (turn.workshop && (!permittedRemote(turn.workshop,turn.remote.get(raw.name)) || turn.builtin.has(raw.name) ||
       !currentWorkshopVersion(turn.bot,turn.workshop) || !workshopAppsAllowed(bots.byId(turn.bot.id))))
     return {content:"The preview has no permission to use this tool. No action was performed.",isError:true};
   // The tool may have waited on a user approval since authorization. Reapply the

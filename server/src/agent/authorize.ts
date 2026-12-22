@@ -21,6 +21,7 @@ import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
 import { listsForReviewer } from "../reviewlists.js";
 import { shareGate } from "./sharegate.js";
+import { outsideGate } from "./outsiders.js";
 import { lastCopy, sentBefore } from "./sendguard.js";
 import { intlOf } from "../lang/index.js";
 import { userTimezone } from "../usagecaps.js";
@@ -47,6 +48,8 @@ import type { RedactionOffer } from "../sharechecktypes.js";
  *  7. rule_propose only proposes: its card is the confirmation, so it never needs the user's words to reach it.
  *  8. A card that would offer "Always" may be covered by a grant the owner gave "for this conversation"
  *     (conversationgrants.ts): never a floor, strict or irreversible card, and never more than "always" would allow.
+ *  9. In a conversation with someone outside (a contact, a group, a call), a built-in tool runs only when it is on the
+ *     short list, and each use of an app is a card of its own, whatever the rest decided (outsiders.ts).
  */
 
 /** Built-in tools whose effect lasts or reaches others, beyond those judge already treats as sensitive. */
@@ -103,7 +106,8 @@ export interface ReviewAnswer { decision: "allow" | "ask" | "deny"; reason: stri
 export async function authorize(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   const reason = memoryBlock(turn, call);
   if (reason) return { kind: "block", reason };
-  return resendGate(turn, call, shareGate(turn, call, await authorizeBase(turn, call))); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+  const d = shareGate(turn, call, await authorizeBase(turn, call)); // V1-063: checked before it leaves for an outside audience (sharegate.ts)
+  return resendGate(turn, call, outsideGate(turn, call, d, () => floorAsk(turn, call))); // someone outside is in this conversation (outsiders.ts)
 }
 
 /**
