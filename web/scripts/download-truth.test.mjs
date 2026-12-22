@@ -39,7 +39,16 @@ test("the Android app closed: an alert can be late, and calls need the customer'
   each((l, t) => {
     assert.match(t("dlx.phone.lead"), /Twilio/, l);
     assert.match(t("dlx.inst.m3"), /Android.*15|15.*Android/, l);
+    assert.match(t("dlx.new.p4"), /Twilio/, l);
   });
+  // No app rings when a bot wants to talk (the calls go through Twilio): the first sentence of the page does not say so.
+  const taken = { fr: /recevoir leurs appels/, en: /take their calls/, es: /recibir sus llamadas/, de: /ihre Anrufe anzunehmen/, it: /ricevere le loro chiamate/, pt: /receber as ligações/, zh: /接听/, ja: /電話にも出/, ar: /تلقي مكالماتها/, hi: /कॉल उठाएँ/ };
+  each((l, t) => assert.doesNotMatch(t("dlx.lead"), taken[l], l));
+});
+
+test("« Connecter mon téléphone »: the phone's camera reads the code, the app has no scanner of its own", () => {
+  assert.doesNotMatch(read("mobile/package.json"), /expo-camera|barcode/);
+  each((l, t) => assert.doesNotMatch(t("qr.hint"), /Sklubot/, l));
 });
 
 test("the Android app already published cannot create an account on a hosted server: the page says to do it here first", () => {
