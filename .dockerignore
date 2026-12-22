@@ -7,6 +7,6 @@ android
 docs
 *.md
 .env
-# docs_read (server/src/agent/caretools.ts): the top-level pages of docs/ go into the image (not its subfolders).
+# docs_read (server/src/agent/caretools.ts): the help pages named in Dockerfile.production are copied from docs/ (never its subfolders).
 !docs/*.md
 !docs/AMETHYST-LICENSE.txt
