@@ -28,9 +28,19 @@ mémoire), **la réponse est maintenant « oui », routines fréquentes comprise
 - Les routines sont fiables : 200 routines prévues à la même minute partent toutes, aucune deux fois ; elles partent
   maintenant **espacées de 0,15 s** (en 30 s pour 200) et la boucle du serveur reste libre (0,1 s au plus, 16,9 s avant).
 
-**Taille de serveur conseillée pour 20 personnes** : **4 processeurs (vCPU), 8 Go de mémoire, disque SSD avec au moins
-40 Go libres**, `MAX_DESKTOPS=4` (jusqu'à 6 si les bots utilisent peu leur navigateur). Avec 16 Go de mémoire, on peut
-monter à `MAX_DESKTOPS=8`. **Depuis D-23, chaque compte a un seul ordinateur éveillé à la fois**
+**Taille de serveur conseillée pour 20 personnes, sans les voix du serveur** (`SKLUBOT_VOICE_LOCAL=0`) : **4 processeurs
+(vCPU), 8 Go de mémoire, disque SSD avec au moins 40 Go libres**, `MAX_DESKTOPS=3`. Avec 16 Go de mémoire, on peut
+monter à `MAX_DESKTOPS=8`.
+
+**Avec les voix du serveur, allumées par défaut**, il faut compter en plus (estimations des fichiers Compose, pas une
+mesure de cette campagne) : 2 à 3,5 Go pour whisper, Piper et Kokoro, et 1 à 2 Go pour Pocket. 8 Go ne suffisent alors
+plus avec des ordinateurs de bots : prévoir **16 Go et `MAX_DESKTOPS=4`**, ou couper Pocket (`SKLUBOT_POCKET=0`) et
+Kokoro (`SKLUBOT_KOKORO=0`). Le modèle Qwen privé ([QWEN-PRIVE.md](intelligence/QWEN-PRIVE.md)), s'il tourne sur la même
+machine, prend 4 cœurs quand il répond et sa propre mémoire ; une préproduction sur la même machine compte aussi en
+entier. Dans les deux cas, lire d'abord la mémoire et le processeur libres dans Coolify, tout allumé. Quand le
+processeur manque, le serveur passe d'abord, puis la voix, puis les ordinateurs des bots (`cpu_shares`).
+
+**Depuis D-23, chaque compte a un seul ordinateur éveillé à la fois**
 (`MAX_DESKTOPS_PER_ACCOUNT=1`, le compte propriétaire et les opérateurs exemptés par défaut) : la recommandation est donc
 **`MAX_DESKTOPS` = le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire** (~1 Go par
 ordinateur, plus 2 à 3 Go pour le système et le serveur ; prévoir 1 ou 2 de plus si le propriétaire fait travailler
@@ -411,7 +421,7 @@ processus écrit.
 
 | Réglage | Valeur conseillée | Pourquoi |
 |---|---|---|
-| `MAX_DESKTOPS` | le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire : au plus 4 pour 8 Go, 8 pour 16 Go | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur ; depuis D-23 chaque compte n'en éveille qu'un à la fois |
+| `MAX_DESKTOPS` | le nombre de comptes qui travaillent en même temps, dans la limite de la mémoire : au plus 3 pour 8 Go et 8 pour 16 Go sans les voix du serveur, 4 pour 16 Go avec elles | compter ~1 Go par ordinateur allumé (500 Mo en usage, marge jusqu'à 2 Go) et 2 à 3 Go pour le système et le serveur ; depuis D-23 chaque compte n'en éveille qu'un à la fois |
 | `MAX_DESKTOPS_PER_ACCOUNT` | 1 (défaut, décision du propriétaire) | ordinateurs éveillés en même temps par compte ; un compte ne peut plus prendre toutes les places |
 | `MAX_DESKTOPS_PER_ACCOUNT_OPERATOR` | = `MAX_DESKTOPS` (défaut : exemptés) ou 1 | la même limite pour le compte propriétaire et les opérateurs ; leurs ordinateurs en plus du 1er sont prêtés à un client qui en a besoin (inactif : tout de suite ; occupé : à la fin de sa tâche) |
 | `DESKTOP_MEMORY` | `2g` (défaut) ; `1g` si beaucoup d'ordinateurs sur peu de mémoire | limite haute de chaque ordinateur |

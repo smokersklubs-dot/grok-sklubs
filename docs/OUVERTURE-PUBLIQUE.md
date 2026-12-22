@@ -74,7 +74,7 @@ chaque variable `SKLUBOT_…` au serveur ; sur un VPS installé avec l'installat
 | `SKLUBOT_FREE_COMPUTERS_MAX` | 1 | Ordinateurs gratuits allumés **en même temps sur tout le serveur**. `0` : l'offre Gratuite n'a aucun ordinateur (outils web seulement). |
 | `SKLUBOT_FREE_COMPUTER_IDLE_MIN` | 5 | Minutes sans usage avant qu'un ordinateur gratuit soit effacé. |
 | `SKLUBOT_FREE_COMPUTER_MEMORY` / `_CPUS` | 1g / 1 | Taille d'un ordinateur gratuit (un ordinateur payant garde `DESKTOP_MEMORY`, 2 Go par défaut). |
-| `MAX_DESKTOPS` | 4 | Ordinateurs allumés en tout (payants + gratuits). Sur 8 Go de mémoire : 3, avec 1 gratuit. |
+| `MAX_DESKTOPS` | 4 | Ordinateurs allumés en tout (payants + gratuits). Sur 8 Go de mémoire, sans les voix du serveur : 3, avec 1 gratuit ; avec elles, prévoir 16 Go ([CAPACITE.md](CAPACITE.md)). |
 
 Dans **Administration → Offres** (mode hébergé), pour l'offre « Gratuit » : 1 ou 2 bots, 3 routines, 1 Go, un petit
 budget IA (2 €). Prête-lui un fournisseur bon marché (Administration → Clés prêtées) plutôt que tes clés les plus chères.

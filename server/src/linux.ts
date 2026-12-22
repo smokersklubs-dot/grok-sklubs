@@ -617,7 +617,9 @@ export function computerRunArgs(key: string, o: { libraries: { dir: string; dst:
     ...(config.botLink === "socket" ? ["--network", config.botsNetwork] : config.desktopNetwork ? ["--network", config.desktopNetwork] : ["--add-host", "host.docker.internal:host-gateway"]),
     // L10: --memory-swap equal to --memory: no swap on top of the memory limit ("If --memory-swap is set to the same
     // value as --memory … the container does not have access to swap", docs.docker.com/engine/containers/resource_constraints/).
-    "--memory", lim.memory, "--memory-swap", lim.memory, "--cpus", String(lim.cpus), "--shm-size", "1g", "--pids-limit", "2048",
+    // --cpu-shares (same page): only when the processor is short, a computer comes after the server (1024, the default)
+    // and the voice (512 in the Compose files), so a build in a computer does not cut a call. Computers made before keep theirs.
+    "--memory", lim.memory, "--memory-swap", lim.memory, "--cpus", String(lim.cpus), "--cpu-shares", "256", "--shm-size", "1g", "--pids-limit", "2048",
     // Only the privileges a desktop, a browser and package installs need (checked one by one: Xvfb,
     // Chromium, x11vnc, apt-get, sudo, su all work with these). No device nodes, raw sockets, chroot or
     // file capabilities, and no way to gain privileges through setuid programs.
