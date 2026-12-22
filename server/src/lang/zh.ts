@@ -2967,6 +2967,7 @@ export const zh: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "地址必须是 https 地址，例如 https://api.example.com/v1。",
   "Something went wrong on the server.": "服务器出了点问题。",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "服务器磁盘快满了（剩余 {free} MB；一台电脑至少需要 {min} MB），所以机器人的电脑无法启动。什么都不会丢。请在服务器上腾出空间（监控里能看到占用情况），然后再试。",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "服务器已没有剩余空间，这次未能保存。之前已保存的内容不受影响。请在服务器上腾出空间（“监控”会显示占用情况），然后重试。",
   "unreadable answers from the AI": "AI 的回答无法读取",
   "no AI model is connected: connect one in Settings → Models": "没有连接任何 AI 模型：请在 设置 → 模型 里连接一个",
   "the AI model refused its key: check it in Settings → Models": "AI 模型拒绝了它的密钥：请在 设置 → 模型 里检查",

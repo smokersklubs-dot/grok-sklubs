@@ -779,6 +779,7 @@ export const ja: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "アドレスは https で始まる必要があります（例：https://api.example.com/v1）。",
   "Something went wrong on the server.": "サーバーで問題が起きました。",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "サーバーのディスクがほぼいっぱいです（空き {free} MB、パソコン1台に最低 {min} MB 必要）。そのためボットのパソコンを起動できません。何も失われていません。サーバーの空き容量を増やしてから（何が容量を使っているかは「監視」で確認できます）、もう一度試してください。",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "サーバーの空き容量がなくなったため、保存できませんでした。すでに保存された内容は残っています。サーバーの空き容量を増やしてから（何が使っているかは「監視」で確認できます）、もう一度お試しください。",
   "unreadable answers from the AI": "AI からの読み取れない回答",
   "no AI model is connected: connect one in Settings → Models": "AI モデルが接続されていません：設定 → モデル で接続してください",
   "the AI model refused its key: check it in Settings → Models": "AI モデルがキーを拒否しました：設定 → モデル で確認してください",

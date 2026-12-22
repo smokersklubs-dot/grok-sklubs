@@ -10,7 +10,7 @@ import { engineOf, isEngineRef } from "./engine.js";
 import { enqueue, isPaused, hostedHoldsBot, type Trigger } from "./loop.js";
 import { laneCap, lanesRunning, laneWaiting } from "./lanes.js";
 import { capHolds } from "../usagecaps.js";
-import { keywordPick } from "./roomrouting.js";
+import { keywordPick } from "./roomrouting.js"; import { sqliteFault } from "../sqltx.js";
 import { backoffDelay, type LoopStop } from "./reliability.js";
 import { failureCode } from "../sentinel/signals.js"; import { runScopeOf } from "./turnscope.js";
 import { CODEX_LIMIT_TEXT, claudeLimitFromText, subLimitFor } from "./sublimit.js";
@@ -87,7 +87,7 @@ export function classifyFailure(i: FailureInput): Classified {
   if (i.loopStop) return { cls: i.loopStop.kind === "fail" ? "tool_error" : "loop_detected", tool: i.loopStop.tool, status: null };
   const e = i.err as { name?: string; message?: string; code?: string; cause?: unknown; reason?: string } | null | undefined;
   const names: string[] = [];
-  for (let x: any = e, n = 0; x && n < 5; x = x.cause, n++) { if (x.name) names.push(String(x.name)); if (typeof x.code === "string") names.push(x.code); }
+  for (let x: any = e, n = 0; x && n < 5; x = x.cause, n++) { if (x.name) names.push(String(x.name)); if (typeof x.code === "string") names.push(x.code); const f = sqliteFault(x); if (f) names.push(f); }
   const text = [i.text ?? "", e ? String(e.message ?? e) : "", names.join(" ")].join(" ").trim();
   const pe = i.err instanceof ProviderError ? i.err : null;
   const status = i.status ?? pe?.status ?? statusIn(text);

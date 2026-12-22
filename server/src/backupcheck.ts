@@ -39,7 +39,7 @@
  *
  * It never prints a secret: only which table/column was tried and whether it opened.
  */
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
@@ -179,7 +179,7 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
     const { parseRecipient } = await import("./agecrypt.js");
     parseRecipient(recipient);
     const { config } = await import("./config.js");
-    const { objectName, writeAppArchive, TMP_DIR_NAME } = await import("./backuparchive.js");
+    const { objectName, writeAppArchive, MANUAL_STATUS_FILE, TMP_DIR_NAME } = await import("./backuparchive.js");
     const at = new Date();
     const outArg = flag(argv, "out") ?? argv[0] ?? "-";
     let file: string | null = null;
@@ -196,6 +196,12 @@ async function archiveCommand(cmd: string, argv: string[]): Promise<number> {
         at, recipient, output: () => (part ? createWriteStream(part, { mode: 0o600 }) : process.stdout),
       });
       if (part && file) renameSync(part, file);
+      // For /api/health: sent, not verified (whether it arrived, and opens, is only known where it went). Never fails a backup that is made.
+      try {
+        const status = path.join(config.dataDir, MANUAL_STATUS_FILE);
+        rmSync(status, { force: true }); // a file of another user (docker exec -u) is replaced, not written into
+        writeFileSync(status, JSON.stringify({ at: Date.now(), ok: true, verified: false, archive: file ? path.basename(file) : null }), { mode: 0o644 });
+      } catch (err) { process.stderr.write(`(the health check will not show this backup: ${(err as Error).message})\n`); }
       process.stderr.write(`${JSON.stringify({ ok: true, file: file ?? "(stdout)", stamp: r.manifest.stamp, files: r.stats.files, bytes: r.stats.bytes, db: r.manifest.db, durationMs: Date.now() - t0 })}\n`);
       return 0;
     } catch (err) { if (part) rmSync(part, { force: true }); throw err; }

@@ -20,7 +20,9 @@ pilote, en SSH) :
 
 ## Ce que contient une sauvegarde
 
-L'archive `sklubot-sauvegarde-AAAAMMJJ-HHMMSS.tar` contient :
+L'archive s'appelle `sklubot-sauvegarde-AAAAMMJJ-HHMMSS.tar.age` (chiffrée avec une clé age), `….tar.enc` (avec une
+phrase de passe) ou `….tar` (aucune clé réglée : **en clair**, voir [ci-dessous](#chiffrer-les-sauvegardes-à-faire-une-fois)).
+Elle contient :
 
 - `db.sqlite` : la base (comptes, bots, conversations, mémoires, routines, coffre chiffré…), **copiée en ligne** de façon
   cohérente avec `VACUUM INTO` ([doc SQLite](https://www.sqlite.org/lang_vacuum.html#vacuuminto)) par le Node de l'image
@@ -31,18 +33,31 @@ L'archive `sklubot-sauvegarde-AAAAMMJJ-HHMMSS.tar` contient :
   seule copie, puis repart là où il en était ;
 - les **secrets** qui déchiffrent le coffre et les connexions (`SESSION_SECRET`, la clé de données `DATA_KEYS` /
   `SKLUBOT_DATA_KEYS` si tu en as réglé une, clés d'API) : le fichier `.env` du VPS,
-  et l'environnement du conteneur Sklubot (sous Coolify, c'est là que sont les variables saisies dans Coolify) —
-  **chiffrés** dans `secrets.env.age` ou `secrets.env.enc` (voir ci-dessous) ;
+  et l'environnement du conteneur Sklubot (sous Coolify, c'est là que sont les variables saisies dans Coolify), dans
+  `secrets.env.age` ou `secrets.env.enc` (sans clé de chiffrement, ils n'y sont pas : ils sont mis à part) ;
 - `manifest.json` (date, intégrité de la base, nombre de comptes / bots / messages…, version du schéma) et
   `SHA256SUMS` (empreintes de chaque fichier, vérifiées à la restauration).
 
-Ne sont pas sauvegardés : les certificats HTTPS (`caddy_data`, réémis seuls) et les modèles de voix (retéléchargés).
+Ne sont pas sauvegardés : les certificats HTTPS (`caddy_data`, réémis seuls), les modèles de voix (retéléchargés) et
+`server.lock` (le verrou du serveur en marche ; une archive d'avant qui l'a encore se restaure sans lui).
 
-## Chiffrer les secrets (à faire une fois)
+## Chiffrer les sauvegardes (à faire une fois)
+
+Avec une clé réglée, l'archive **entière** est chiffrée avant d'être rangée. Ce que peut lire quelqu'un qui met la main
+sur le fichier (disque volé, stockage distant, copie oubliée) :
+
+| Archive | Sans la clé, on lit | Avec la clé, on lit |
+|---|---|---|
+| `….tar.age`, `….tar.enc` | seulement son nom (donc sa date) et sa taille | tout |
+| `….tar` faite sans clé | **presque tout** : comptes et adresses, conversations, mémoires, fichiers des bots et de leurs ordinateurs (connexions comprises). Le coffre et les connexions de la base restent scellés par `SESSION_SECRET`, qui est à part, en clair, dans `DOSSIER/secrets/` | — |
+| `….tar` d'avant ce changement, avec une clé réglée | la même chose ; seuls les secrets y étaient chiffrés | tout |
+
+Les anciennes archives `….tar` se restaurent toujours, avec les mêmes commandes. Elles restent lisibles : la rotation les
+retire peu à peu, et le script rappelle combien il en reste. Celles déjà copiées ailleurs sont à supprimer là-bas.
 
 Sans `SESSION_SECRET` (et sans `SKLUBOT_DATA_KEYS`, si tu as réglé une clé de données dédiée : docs/DEPLOIEMENT.md),
-une sauvegarde ne rouvre ni le coffre ni les connexions. Mais il ne doit pas traîner en clair à
-côté des archives. Deux façons, à mettre dans le `.env` de `/opt/sklubot` (ou en variables d'environnement du cron) :
+une sauvegarde ne rouvre ni le coffre ni les connexions ; il est donc dans l'archive chiffrée. Deux façons de chiffrer,
+à mettre dans le `.env` de `/opt/sklubot` (ou en variables d'environnement) :
 
 **Recommandé : une clé `age`** (`apt install age`). La clé **privée** reste hors du serveur (ton ordinateur, un
 gestionnaire de mots de passe) ; le serveur n'a que la clé publique, il peut chiffrer mais pas relire.
@@ -59,8 +74,12 @@ SKLUBOT_BACKUP_PASSPHRASE_FILE=/root/.sklubot-backup-pass
 ```
 Garde aussi une copie de cette phrase **hors du serveur** : si le serveur disparaît, le fichier aussi.
 
-Sans aucun des deux, le script écrit les secrets **à part, en clair** dans `DOSSIER/secrets/` (droits 600, jamais
-envoyés à la copie distante) et affiche un avertissement à chaque sauvegarde.
+La clé est essayée avant toute copie : si elle est fausse ou si l'outil manque, la sauvegarde s'arrête et le dit ; elle
+n'écrit jamais une archive en clair à la place. **Sans la clé privée (ou la phrase), personne ne peut restaurer** : fais
+l'[exercice](#vérifier-quune-sauvegarde-se-restaure--lexercice) une fois avec la clé que tu as gardée.
+
+Sans aucun des deux, l'archive est **en clair**, les secrets sont écrits **à part, en clair** aussi, dans
+`DOSSIER/secrets/` (droits 600), le script l'affiche à chaque sauvegarde, et la copie hors du serveur est refusée.
 
 ## Sauvegarder
 
@@ -74,22 +93,28 @@ Réglages (variables d'environnement ou `.env`) :
 | `SKLUBOT_BACKUP_DIR` | `./sauvegardes` | dossier des archives (ou 1er argument) |
 | `SKLUBOT_BACKUP_KEEP_DAILY` | 7 | les N archives les plus récentes sont gardées |
 | `SKLUBOT_BACKUP_KEEP_WEEKLY` | 4 | en plus, la plus récente de chacune des N semaines précédentes |
-| `SKLUBOT_BACKUP_REMOTE` | (vide) | copie hors du serveur : `rclone:<remote>:<chemin>` ou `rsync:<user@hôte:/chemin>` |
-| `SKLUBOT_BACKUP_AGE_RECIPIENT` / `SKLUBOT_BACKUP_PASSPHRASE_FILE` | (vide) | chiffrement des secrets (ci-dessus) |
+| `SKLUBOT_BACKUP_REMOTE` | (vide) | copie hors du serveur : `rclone:<remote>:<chemin>` ou `rsync:<user@hôte:/chemin>` (refusée sans chiffrement) |
+| `SKLUBOT_BACKUP_AGE_RECIPIENT` / `SKLUBOT_BACKUP_PASSPHRASE_FILE` | (vide) | chiffrement de l'archive entière (ci-dessus) |
 | `SKLUBOT_DATA_VOLUME` | `sklubot_data` | volume des données (le même pour `restore.sh`) |
 | `SKLUBOT_HOME_PREFIX` | `sklubot-home-` | début du nom des volumes des ordinateurs (le même pour `restore.sh`) |
 | `SKLUBOT_APP_IMAGE` | image du conteneur Sklubot | image utilisée pour la copie (contient Node) |
 
-Options : `--keep-daily N`, `--keep-weekly N`, `--remote CIBLE`, `--no-homes` (sans les ordinateurs).
+Options : `--keep-daily N`, `--keep-weekly N`, `--remote CIBLE` (`--remote ""` : pas de copie cette fois), `--no-homes`
+(sans les ordinateurs).
 
 **Copie hors du serveur (fortement conseillée, facultative).** Une sauvegarde sur le même disque ne protège pas d'une
 panne du serveur. Avec [rclone](https://rclone.org/docs/) (S3, Backblaze B2, Google Drive, SFTP…) : `rclone config` une
 fois pour créer un « remote », puis `SKLUBOT_BACKUP_REMOTE=rclone:monremote:sklubot`. Avec rsync vers une autre machine
 (clé SSH sans mot de passe) : `SKLUBOT_BACKUP_REMOTE=rsync:sauvegarde@autre-serveur:/srv/sklubot`. La rotation de la
-copie distante se règle chez elle (cycle de vie du bucket, ou un `rclone delete --min-age 60d`).
+copie distante se règle chez elle (cycle de vie du bucket, ou un `rclone delete --min-age 60d`). **Sans clé de
+chiffrement, cette copie est refusée** avant de rien lire, avec la marche à suivre : l'archive contient les conversations
+et les fichiers des bots, elle ne sort pas du serveur en clair.
 
-Chaque sauvegarde écrit aussi son résultat dans le volume (`backup-status.json`) : `/api/health` passe en
+Chaque sauvegarde écrit aussi son résultat dans le volume (`backup-status.json`, avec le chiffrement utilisé, que le
+détail de `/api/health/deep` montre) : `/api/health` passe en
 « degraded » (`backup_old`) si la dernière sauvegarde réussie a plus de 26 h, ou (`backup_failed`) si elle a échoué.
+Une sauvegarde manuelle réussie (`backupcheck.js backup`) compte aussi, notée « envoyée, non vérifiée »
+(`sent_unverified`) : le serveur ne peut pas savoir qu'elle est bien arrivée. Elle ne cache pas l'échec d'une autre.
 **Aucune sauvegarde du tout** : en production (`NODE_ENV=production`, le cas de l'image Docker), `/api/health` passe en
 « degraded » (`no_backup`) dès que l'installation a plus de 26 h (comptées depuis le premier compte) ; avant, le détail
 dit `no_backup_yet`. Si tes sauvegardes se font ailleurs (copie du disque par l'hébergeur…), mets `BACKUP_EXPECTED=0` ;
@@ -100,7 +125,10 @@ ne relance pas le conteneur, mais un moniteur qui lit le champ `status` te prév
 ```
 17 3 * * * cd /opt/sklubot && bash deploy/backup.sh /opt/sklubot-sauvegardes >> /var/log/sklubot-backup.log 2>&1
 ```
-`deploy/update.sh` fait aussi une sauvegarde **avant** chaque mise à jour (et s'arrête si elle échoue).
+`deploy/update.sh` fait aussi une sauvegarde **avant** chaque mise à jour (et s'arrête si elle échoue). La mise à jour
+automatique aussi ; avec une clé age, comme le serveur ne sait pas ouvrir sa propre archive, elle garde en plus, le temps
+de la mise à jour seulement, une copie en clair dans le même dossier (droits 600, effacée à la fin) pour pouvoir revenir
+en arrière seule.
 
 ## Vérifier qu'une sauvegarde se restaure : l'exercice
 
@@ -108,7 +136,7 @@ ne relance pas le conteneur, mais un moniteur qui lit le champ `status` te prév
 SKLUBOT_BACKUP_AGE_IDENTITY=/chemin/vers/sklubot-sauvegarde.key bash deploy/restore-drill.sh /opt/sklubot-sauvegardes
 # (avec une phrase de passe : SKLUBOT_BACKUP_PASSPHRASE_FILE=… ; sans rien, elle est demandée au clavier)
 ```
-Le script prend la dernière archive, vérifie ses empreintes, déchiffre ses secrets, la restaure dans un **projet Docker
+Le script prend la dernière archive, la déchiffre, vérifie ses empreintes, ouvre ses secrets, la restaure dans un **projet Docker
 Compose isolé** (`sklubot-drill-…`, son propre volume, **sans aucun réseau** : il ne peut joindre ni Internet, ni les
 bots, ni l'installation en service ; planificateur, Telegram, courrier et ordinateurs coupés), le démarre avec l'image
 actuelle (ce qui essaie aussi les migrations de base sur tes vraies données), attend `/api/health`, compare le nombre de
@@ -126,10 +154,13 @@ devant pas rester sur le serveur, l'exercice hebdomadaire se fait à la main, ou
 ## Restaurer pour de vrai
 
 ```bash
-bash deploy/restore.sh /opt/sklubot-sauvegardes/sklubot-sauvegarde-….tar
+SKLUBOT_BACKUP_AGE_IDENTITY=/chemin/vers/sklubot-sauvegarde.key bash deploy/restore.sh /opt/sklubot-sauvegardes/sklubot-sauvegarde-….tar.age
+SKLUBOT_BACKUP_PASSPHRASE_FILE=… bash deploy/restore.sh …/sklubot-sauvegarde-….tar.enc   # sans fichier : demandée au clavier
+bash deploy/restore.sh …/sklubot-sauvegarde-….tar                                        # une archive en clair
 ```
-Vérifie les empreintes, puis **montre la liste de ce qu'il va remplacer** et demande de taper `OUI` (sans terminal :
-`SKLUBOT_RESTORE_YES=OUI`). Il ne touche qu'aux volumes de **cette** installation : le volume de données
+Déchiffre l'archive dans un dossier de travail (effacé à la fin) et vérifie les empreintes : une mauvaise clé, une
+mauvaise phrase ou un fichier abîmé arrêtent tout là, avec le message « Rien n'a été changé ». Puis il
+**montre la liste de ce qu'il va remplacer** et demande de taper `OUI` (sans terminal : `SKLUBOT_RESTORE_YES=OUI`). Il ne touche qu'aux volumes de **cette** installation : le volume de données
 (`SKLUBOT_DATA_VOLUME`) et les ordinateurs **présents dans l'archive** (noms en `SKLUBOT_HOME_PREFIX`, sinon il refuse).
 Les autres volumes de la machine (un autre Sklubot, d'autres logiciels) ne sont ni lus ni effacés ; les ordinateurs de
 cette installation absents de l'archive sont laissés tels quels. **Rien n'est effacé** : avant de remplacer, l'ancien
@@ -138,8 +169,13 @@ remplacé). Quand tout marche, efface-les avec la commande que le script affiche
 l'ancien contenu d'un volume : `docker run --rm -v avant-restauration-<date>-<nom>:/de:ro -v <nom>:/vers <image de Sklubot>
 sh -c 'find /vers -mindepth 1 -delete && cp -a /de/. /vers/'` (Sklubot arrêté). Le script relance ensuite
 Sklubot (VPS). Remets ensuite le `SKLUBOT_SESSION_SECRET` de la sauvegarde dans `.env` (le script affiche la commande pour
-relire les secrets chiffrés : `tar xOf <archive> ./secrets.env.age | age -d -i <clé>`). Les archives de l'ancien format
-(base dans `data.tar.gz`) se restaurent aussi.
+relire les secrets chiffrés : `age -d -i <clé> <archive>.tar.age | tar xOf - ./secrets.env.age | age -d -i <clé>`). Les
+archives en clair et celles de l'ancien format (base dans `data.tar.gz`) se restaurent aussi.
+
+**Avec les scripts d'une version plus ancienne** (après un retour en arrière du code) : ils n'ouvrent pas une archive
+chiffrée en entier, et s'arrêtent sans rien changer. Déchiffre-la d'abord, donne-leur le `.tar`, puis efface-le :
+`age -d -i <clé> -o <archive>.tar <archive>.tar.age`, ou
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<phrase> -in <archive>.tar.enc -out <archive>.tar`.
 
 ## Coolify
 
@@ -194,7 +230,7 @@ entière aussi (`AUTO_BACKUP_TIMEOUT_HOURS`, 6 h). Taille des morceaux : `AUTO_B
 lignes comme celles de `backup.sh`), `secrets.env`, `db.sqlite`, `data/…` (bibliothèques des bots, dossiers d'équipe,
 profils de navigateur sans leurs caches, enregistrements…), puis `SHA256SUMS`. Laissés de côté : les fichiers vivants
 de la base (remplacés par la copie), les copies `db-snapshots/` et d'avant migration, `botlink/` (prises des bots),
-`desk-test/`, les caches des navigateurs.
+`server.lock` (verrou du serveur en marche), `desk-test/`, les caches des navigateurs.
 
 **Pas dedans : les ordinateurs des bots** (volumes `sklubot-home-*`). Le conteneur de l'application ne les voit pas, et
 ne doit pas les voir (il n'a accès à Docker qu'à travers le proxy filtrant). Après une restauration, les installations
@@ -288,14 +324,20 @@ données et écrit `manifest.json` et `secrets.env` (droits 600) dans le dossier
   a besoin de l'ancienne clé : mets-la derrière la nouvelle (`k2:<nouvelle>,k1:<ancienne>`), redémarre, puis
   `rotatekey.js` rechiffre tout sous la nouvelle (docs/DEPLOIEMENT.md, « Clé de données »).
 - Une clé absente ou fausse ne fait rien planter : la valeur concernée se lit comme vide, et le journal dit une fois
-  laquelle manque (« A secret was sealed with the data key "k1", which is no longer in DATA_KEYS… »).
+  laquelle manque (« A secret was sealed with the data key "k1", which is no longer in DATA_KEYS… »). Au démarrage, le
+  serveur essaie quelques valeurs de chaque sorte : si une clé n'en ouvre (presque) aucune, il démarre quand même, l'écrit
+  en gros dans son journal (« ATTENTION : des secrets enregistrés ne s'ouvrent pas… ») et `/api/health` passe en
+  « degraded » (`secrets_unreadable`). Remets la bonne clé **avant** de ressaisir quoi que ce soit.
 
 ## Vérifié
 
 - Automatique (`server/test/backup-drill.test.ts`, avec le Docker de la machine et une image Sklubot ; ignoré sans
   elles, par exemple dans la CI qui ne construit que l'image des ordinateurs) : base copiée pendant que l'application
-  tourne, un ordinateur, secrets chiffrés avec une phrase de passe, rotation, puis exercice : empreintes, démarrage,
-  `/api/health`, comptes identiques, valeur du coffre déchiffrée ; avec une mauvaise phrase, l'exercice échoue.
+  tourne, un ordinateur, archive entière chiffrée avec une phrase de passe, rotation, puis exercice : empreintes,
+  démarrage, `/api/health`, comptes identiques, valeur du coffre déchiffrée ; avec une mauvaise phrase, l'exercice et la
+  restauration échouent sans rien changer ; une ancienne archive en clair passe toujours l'exercice. Sans Docker
+  (`server/test/backup-encrypted.test.ts`, faux `docker`, vrais `tar`, `openssl` et `age`) : clé age, mauvaise clé,
+  archive coupée, copie distante refusée sans chiffrement, clé inutilisable refusée avant toute copie, rotation.
 - Automatique, sauvegarde de l'application (`server/test/auto-backup.test.ts`, avec un faux stockage S3 local qui
   vérifie chaque signature) : signature V4 contrôlée sur les exemples de la documentation AWS ; fichiers age ouverts
   par l'outil `age` officiel et inversement ; clé du navigateur valide pour `age-keygen` ; réglages réservés au

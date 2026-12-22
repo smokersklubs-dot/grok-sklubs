@@ -132,7 +132,7 @@ function writeStatus(s: { at: number; archive: string; ok: boolean; bytes?: numb
   const file = path.join(config.dataDir, BACKUP_STATUS_FILE);
   const tmp = `${file}.${process.pid}.tmp`;
   try {
-    writeFileSync(tmp, `${JSON.stringify({ ...s, secrets: "age", source: "app" })}\n`, { mode: 0o600 });
+    writeFileSync(tmp, `${JSON.stringify({ ...s, secrets: "age", encrypted: "age", source: "app" })}\n`, { mode: 0o600 });
     renameSync(tmp, file);
   } catch (err) { console.error("[backup] status not written:", (err as Error).message); }
 }

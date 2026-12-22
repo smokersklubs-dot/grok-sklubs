@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { q } from "../db.js";
 import { LIVE_HEALTH_SQL } from "../healthlive.js";
 import { hostedMode, hostedSettings, isOperator, monthBounds, planBudgetOf, plans } from "../hosted.js";
-import { backupStatus, checkDocker } from "../monitor.js";
+import { backupStatus, checkDocker, manualBackup } from "../monitor.js";
 import { schedulerBeat } from "../scheduler.js";
 import { mailConfigured } from "../accountmail.js";
 import { turnstileKeys, verificationWanted } from "../publicsignup.js";
@@ -183,7 +183,9 @@ const backup: Detector = {
     const failures = app?.enabled ? app.failures : 0;
     if (status?.ok === false || failures >= t.failures) out.push({ fingerprint: "backup:failed", kind: "backup", severity: "critical", count: Math.max(1, failures), params: { v: "failed", failures: Math.max(1, failures) } });
     // Age of the last success: the in-app history when there is one, else the status file (deploy/backup.sh).
-    const lastOk = q.get<{ at: number | null }>("SELECT MAX(finished_at) AS at FROM backup_runs WHERE ok = 1")?.at ?? (status?.ok ? status.at : null);
+    const scheduled = q.get<{ at: number | null }>("SELECT MAX(finished_at) AS at FROM backup_runs WHERE ok = 1")?.at ?? (status?.ok ? status.at : null);
+    // One made by hand since counts, as in /api/health; not while the automatic backup is on: that one has to run.
+    const lastOk = scheduled && !app?.enabled ? Math.max(scheduled, manualBackup()?.at ?? 0) : scheduled;
     const configured = !!app?.enabled || !!status;
     if (configured && lastOk) {
       const hours = Math.floor((now - lastOk) / H);

@@ -2967,6 +2967,7 @@ export const es: Record<string, string> = {
   "The address must be an https address, like https://api.example.com/v1.": "La dirección debe ser https, como https://api.example.com/v1.",
   "Something went wrong on the server.": "Algo ha fallado en el servidor.",
   "The server's disk is almost full ({free} MB free; a computer needs at least {min} MB), so the bot's computer cannot start. Nothing is lost. Free some space on the server (Surveillance shows what takes room), then try again.": "El disco del servidor está casi lleno ({free} MB libres; un ordenador necesita al menos {min} MB), así que el ordenador del bot no puede arrancar. No se pierde nada. Libera espacio en el servidor (Vigilancia muestra qué ocupa sitio) y vuelve a intentarlo.",
+  "The server has no space left, so this could not be saved. What was already saved is kept. Free some space on the server (Surveillance shows what takes room), then try again.": "El servidor no tiene más espacio: esto no se ha podido guardar. Lo que ya estaba guardado se conserva. Libera espacio en el servidor (Supervisión muestra qué lo ocupa) y vuelve a intentarlo.",
   "unreadable answers from the AI": "respuestas ilegibles de la IA",
   "no AI model is connected: connect one in Settings → Models": "no hay ningún modelo de IA conectado: conecta uno en Ajustes → Modelos",
   "the AI model refused its key: check it in Settings → Models": "el modelo de IA rechazó su clave: compruébala en Ajustes → Modelos",
