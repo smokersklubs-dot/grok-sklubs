@@ -93,6 +93,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
   let manifestText = "";
   let secretsText = "";
   let dbRel = "sklubot.db";
+  let sumsMax = 4 << 20; // SHA256SUMS holds one line per file (its hash, its name written out): room for every file seen so far
   const extract = opts.dest ? extractTo(opts.dest, "data/", { keepOwner: opts.keepOwner }) : null;
   const dbTmp = opts.dest ? path.join(opts.dest, ".restore-db.sqlite.part") : null;
   if (opts.metaDir) mkdirSync(opts.metaDir, { recursive: true, mode: 0o700 });
@@ -107,11 +108,11 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       if (extract && e.name.startsWith("data/")) inner = await extract.entry(e);
       else if (dbTmp && e.name === "db.sqlite") inner = fileSink(dbTmp, 0o644);
       return {
-        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= 4 << 20) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
+        async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= (e.name === "SHA256SUMS" ? sumsMax : 4 << 20)) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
           if (inner) await inner.end();
           if (e.name === "SHA256SUMS") { sums = Buffer.concat(text).toString("utf8"); return; }
-          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size);
+          hashes.set(e.name, h.digest("hex")); sizes.set(e.name, size); sumsMax += 80 + 2 * Buffer.byteLength(e.name);
           if (e.name === "manifest.json") { manifestText = Buffer.concat(text).toString("utf8"); try { const m = JSON.parse(manifestText); if (typeof m.dbPath === "string") dbRel = m.dbPath; } catch { /* reported below */ } }
           if (e.name === "secrets.env") secretsText = Buffer.concat(text).toString("utf8");
         },

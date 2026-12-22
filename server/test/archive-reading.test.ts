@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 import { createGunzip, createGzip } from "node:zlib";
 
 // The tar reader (tarstream.ts) on archives that are not well made: a refusal, always, in a bounded time and memory, and no
-// file left open.
-const { entryHeader, extractTo, tarReader, tarStream } = await import("../src/tarstream.js");
-const { readArchive } = await import("../src/backuparchive.js");
+// file left open. The same reader restores the backups: a healthy one, however big, must always come back.
+const { entryHeader, extractTo, sumLine, tarReader, tarStream } = await import("../src/tarstream.js");
+const { ARCHIVE_FORMAT, readArchive } = await import("../src/backuparchive.js");
 const { encryptStream, generateIdentity } = await import("../src/agecrypt.js");
 
 const work = mkdtempSync(path.join(tmpdir(), "sklubot-tar-"));
@@ -161,6 +161,42 @@ test("a file that cannot be written fails the restoration with its reason, witho
   const dest = path.join(work, "taken");
   mkdirSync(path.join(dest, "a"), { recursive: true });
   await assert.rejects(pipeline(Readable.from([await tar([file("data/a", randomBytes(300_000)), file("data/b", "b")])]), tarReader(extractTo(dest, "data/"))), (e: NodeJS.ErrnoException) => e.code === "EISDIR");
+});
+
+// ── A healthy backup always comes back ──
+/** A backup as writeAppArchive makes it, from entries made here (no database: the point is the archive). */
+async function backup(entries: Iterable<Entry>, recipient: string): Promise<Buffer> {
+  const sums: string[] = [];
+  function* all(): Generator<Entry> {
+    yield file("manifest.json", JSON.stringify({ format: ARCHIVE_FORMAT, dbPath: "sklubot.db" }));
+    yield file("secrets.env", "SESSION_SECRET=x\n");
+    yield file("db.sqlite", "base");
+    yield { name: "data", type: "dir", mode: 0o755, mtime: 0 };
+    yield* entries;
+    yield file("SHA256SUMS", sums.join(""));
+  }
+  const out: Buffer[] = [];
+  await pipeline(Readable.from(tarStream(all(), { files: 0, bytes: 0, changed: [] }, (name, hash) => { if (name !== "SHA256SUMS") sums.push(sumLine(hash, `./${name}`)); })), createGzip({ level: 1 }), encryptStream(recipient), async function* (s) { for await (const c of s) out.push(c as Buffer); });
+  return Buffer.concat(out);
+}
+
+test("a big healthy backup restores: a large file, long names, and tens of thousands of files", { timeout: 120_000 }, async () => {
+  const key = generateIdentity();
+  const zeros = path.join(work, "zeros.bin");
+  spawnSync("truncate", ["-s", "300M", zeros]);
+  if (!existsSync(zeros)) writeFileSync(zeros, Buffer.alloc(300 * 1024 * 1024));
+  const big = statSync(zeros).size, count = 45_000, long = `data/${"très-long-dossier/".repeat(20)}note.md`;
+  const made = await backup((function* (): Generator<Entry> {
+    yield { name: "data/gros.bin", type: "file", mode: 0o644, mtime: 0, size: big, source: zeros };
+    yield file(long, "loin");
+    for (let i = 0; i < count; i++) yield file(`data/workspaces/bot-0123456789abcdef/dossier/fichier-numero-${i}.txt`, String(i));
+  })(), key.recipient);
+  const r = await readArchive(Readable.from([made]), key.file);
+  assert.deepEqual(r.problems.slice(0, 5), []);
+  assert.equal(r.ok, true);
+  assert.equal(r.files, count + 2);
+  assert.equal(r.checked, count + 5); // and the manifest, the secrets and the database
+  assert.ok(r.bytes > big);
 });
 
 test("a file past the size an old tar header can hold keeps its exact size", async () => {
