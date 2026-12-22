@@ -102,7 +102,7 @@ export function scrubSecret(text: string, secret: string): string {
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });
 const str = (description: string) => ({ type: "string", description });
 
-async function callApi(c: ToolContext, a: Record<string, any>, method: string): Promise<{ content: string; isError?: boolean; summary?: string; structured?: ConnectorStructuredResult }> {
+async function callApi(c: ToolContext, a: Record<string, any>, method: string): Promise<{ content: string; isError?: boolean; outside?: boolean; summary?: string; structured?: ConnectorStructuredResult }> {
   const pinned=a.connector_id!==undefined||a.endpoint_hash!==undefined||a.endpoint_template!==undefined||a.path_params!==undefined;
   const conn=pinned&&typeof a.connector_id==="string"?apiConnectors.owned(c.user.id,a.connector_id):pinned?null:apiConnectors.byName(c.user.id,String(a.connector??""));
   if(pinned){
@@ -162,7 +162,7 @@ async function callApi(c: ToolContext, a: Record<string, any>, method: string): 
   const where=res.headers.get("location");
   const structured=value.length>=4?httpStructuredResult(text,type,res.status,truncated,v=>scrubSecret(v,value)):undefined;
   return {content:scrubSecret(`Status ${res.status}${where?` (redirect to ${where}, not followed)`:""}\n\n${clip(text,40000)}${truncated?"\n…[response truncated]":""}`,value),
-    summary:`${res.status} · ${conn.name}`,isError:!res.ok,...(structured?{structured}:{})};
+    summary:`${res.status} · ${conn.name}`,isError:!res.ok,outside:!res.ok,...(structured?{structured}:{})}; // an error's body is the API's words too
 }
 
 export const apiTools: BuiltinTool[] = [

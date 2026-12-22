@@ -38,7 +38,7 @@ import { turnEnded, turnStarted } from "../snapshots.js";
 import { EngineTimeout, engineOf, engineTurnOf, isEngineRef, isEngineTimeout, runEngineTurn, stopLeftoverEngine, type EngineOutcome } from "./engine.js";
 import { memberPrefsNote, offersMemberPrefs } from "../memberprefs.js"; import { buildSystemPrompt } from "./prompt.js"; import { checkHelperReport } from "./helperformat.js"; import { noteRoomTurn } from "../roomusage.js"; import { maybeProposeSkill } from "./skillpass.js"; import { stampLine } from "./turnstamp.js"; import { reportLanguageFor, takeRoutineFailure } from "./routineframe.js"; import { noteToolForReceipt, postReceipt } from "./receipt.js"; import { flagClaimsAfterTool, flagClaimsInReply } from "./facttools.js"; import { nativeRoute } from "../nativesearch.js"; import { compactAtTokensFor } from "./compactlines.js";
 import { effectiveDisabledGroups } from "./permission-presets.js"; import { capParts, overTimeBudget, shrinkImages } from "./turnbudget.js"; import { appEnvelope, coerceForApp } from "./appenvelope.js"; import { helperFinished } from "./askrules.js";
-import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
+import { hostOf, hostsIn, userLinkHint } from "./links.js"; export { hostOf, hostsIn }; import { drainSteering, recoverNotes, steer } from "./steering.js"; import { isCancelledJob, reportedStop } from "./stopcommand.js"; import { autoObservations, endAuto, ensureUnattended, markAtLimit, noteAutoObservation, takeAuto, wasAtLimit } from "./autocontinue.js"; import { maybeEndCheck } from "./endcheck.js"; import { maybeChecklist } from "./routinechecklist.js"; import { holdForBurst } from "./chatburst.js"; import { draftField } from "./draftedit.js"; import { branchContext } from "./editmessage.js"; import { linkNudge, noteOpened } from "./linknudge.js"; import { appError, markOpening, markOutside, noteSources, noteTool, OUTSIDE_NOTE, type Seen } from "./outsidemark.js"; import { noteCommand, taintVerdict } from "./taintguard.js";
 import { deliverCounted as deliverBotMessage, settleAsk, type AskRoute } from "./team.js"; // L53: a helper's report counts against the bot-to-bot breaker
 import { noteDiskTrouble } from "../disk.js";
 import { builtinTools, higgsfieldFor, videoRoute, type BuiltinTool, type ToolOutput } from "./tools.js";
@@ -1373,11 +1373,11 @@ async function dispatch(turn: Turn, call: ToolUseBlock): Promise<ToolOutput> {
   }
   if (remote?.command) {
     activity(turn, "connector", remote.connectorName); const r = await localTools.call(remote.connectorId, remote.remoteName, call.input, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
+    return { content: r.text, isError: r.isError, outside: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   if (remote) {
     activity(turn, "connector", remote.connectorName); const r = await connectors.call(remote.connectorId, remote.remoteName, call.input, turn.bot.id, turn.signal);
-    return { content: r.text, isError: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
+    return { content: r.text, isError: r.isError, outside: r.isError, summary: r.isError ? "failed" : "done", ...(r.structured ? { structured:r.structured } : {}) };
   }
   return { content: `There is no tool called "${call.name}".`, isError: true, summary: "unknown tool" };
 }
@@ -1588,6 +1588,7 @@ export async function runReserved(turn: Turn, call: ToolUseBlock, grant: Grant |
     out = unknown
       ? { content: `Tool error: ${message}. The outcome is UNKNOWN: it may or may not have gone through. Do not try it again; the user was asked to check.`, isError: true }
       : blockedToolOutput(turn, err) ?? { content: `Tool error: ${message}`, isError: true }; // load fix 7: no computer to be had → one card, translated, with Continue
+    out = appError(turn, err, out);
     onStatus("error", clip(unknown ? tr(loc, "outcome unknown") : blockedSummary(loc, err) ?? message, 200));
     addJournal({ userId: user.id, botId: bot.id, tool: call.name, label, decision, quote: grant?.quote, reason: clip(grant?.grantId ? `${grant.grantId} — ${message}` : message, 200), status: unknown ? "uncertain" : "failed", origin: turn.origin ?? "", generation: turn.generation, thread: turn.thread });
   } finally { watchTool(bot.id, call.id, false); endUnprotected(bot.id, call.id); }

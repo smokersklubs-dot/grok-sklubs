@@ -1,3 +1,5 @@
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Block, ToolUseBlock } from "../llm/types.js";
 import { history, rows } from "../store.js";
 import { typedByUser } from "./grounding.js";
@@ -129,4 +131,15 @@ export function seenBy(turn: Pick<Turn, "bot" | "generation" | "thread" | "remot
     for (const u of publicLinksIn(r.body.text, 20)) add(seen, u);
   }
   return seen;
+}
+
+/**
+ * An app's own words are outside content whatever carries them: a result it says failed is marked by its caller, and so is
+ * what it answers as an error (of its protocol, or the body of an HTTP one). No answer at all is not: those words are ours.
+ */
+export function appError(turn: Turn, err: unknown, out: ToolOutput): ToolOutput {
+  const itsWords = err instanceof StreamableHTTPError || (err instanceof McpError && err.code !== ErrorCode.RequestTimeout && err.code !== ErrorCode.ConnectionClosed);
+  if (!itsWords || typeof out.content !== "string") return out;
+  turn.tainted = true;
+  return { ...out, content: `${OUTSIDE_NOTE}\n${out.content}` };
 }
