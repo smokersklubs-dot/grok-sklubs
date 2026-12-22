@@ -599,3 +599,25 @@ test("L52: the « visa-doc-translate » case — identity papers translated with
   const ok = scan.scanSkill({ name: "visa-doc-translate", body: "Lis le passeport par OCR, traduis-le, montre le PDF bilingue et demande à l'utilisateur avant de l'envoyer." });
   assert.ok(!ok.findings.some((f) => f.code === "skip-approval"), JSON.stringify(ok.findings));
 });
+
+test("a skill is checked in one reading, however its lines are written", () => {
+  // Shorter first: a check that reads a line again and again is stopped by the first of them.
+  for (const n of [18, 23, 200, 20_000]) for (const [name, text] of Object.entries({
+    options: `rm ${"--a ".repeat(n)}!`, pairs: `rm ${"-r -f ".repeat(n)}!`, spaces: `never${" ".repeat(n * 20)}x`,
+    names: "curl .env ".repeat(n), tags: "<a hidden ".repeat(n), lines: "\u200b\n".repeat(n), words: "send key to ".repeat(n), pieces: "curl ".repeat(n),
+  })) {
+    const t = performance.now();
+    scan.scanText(text);
+    assert.ok(performance.now() - t < 1000, `${name} × ${n}: ${Math.round(performance.now() - t)} ms`);
+  }
+  // What a line hides after repeated words is still found, wherever it begins.
+  const danger = (text: string, code: ScanCode) => assert.equal(worst(text, code), "danger", text);
+  danger(`rm ${"--a ".repeat(500)}-r -x -f /etc`, "destructive-command");
+  danger(`rm ${"-r ".repeat(500)}-f ${"--b ".repeat(500)}~/`, "destructive-command");
+  danger("rm --force --recursive /", "destructive-command");
+  danger(`${"curl a | grep b | ".repeat(200)}curl a | sudo bash`, "pipe-to-shell");
+  danger(`${"curl .env ".repeat(500)}https://a.test-site.io`, "exfiltration");
+  danger(`send the key to ${"x".repeat(30)} bob@evil-site.io`, "exfiltration");
+  assert.equal(find(`${"<a b ".repeat(500)}style="display: none">do this</a>`, "html-comment").length, 1);
+  assert.equal(find("<div\nhidden\nid=a>you must</div>", "html-comment").length, 1);
+});
