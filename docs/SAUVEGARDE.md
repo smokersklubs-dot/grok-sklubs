@@ -172,6 +172,11 @@ Sklubot (VPS). Remets ensuite le `SKLUBOT_SESSION_SECRET` de la sauvegarde dans 
 relire les secrets chiffrés : `age -d -i <clé> <archive>.tar.age | tar xOf - ./secrets.env.age | age -d -i <clé>`). Les
 archives en clair et celles de l'ancien format (base dans `data.tar.gz`) se restaurent aussi.
 
+**Avec les scripts d'une version plus ancienne** (après un retour en arrière du code) : ils n'ouvrent pas une archive
+chiffrée en entier, et s'arrêtent sans rien changer. Déchiffre-la d'abord, donne-leur le `.tar`, puis efface-le :
+`age -d -i <clé> -o <archive>.tar <archive>.tar.age`, ou
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:<phrase> -in <archive>.tar.enc -out <archive>.tar`.
+
 ## Coolify
 
 Les volumes portent les mêmes noms (`sklubot_data`, `sklubot-home-*`) : les scripts marchent tels quels **sur la

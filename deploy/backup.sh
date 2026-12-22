@@ -47,7 +47,7 @@ while [ $# -gt 0 ]; do
     --remote) REMOTE="$2"; shift 2 ;;
     --no-homes) HOMES=0; shift ;;
     --copie-locale) LOCAL_COPY="$2"; shift 2 ;;
-    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) DEST_ARG="$1"; shift ;;
   esac
 done
