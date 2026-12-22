@@ -205,7 +205,7 @@ services:
       # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
       VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
       SKLUBOT_FAST_VOICE_STT: "${SKLUBOT_FAST_VOICE_STT:-1}"
-      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-3}"
       VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       # Vague 6 — adresse e-mail propre aux bots : domaine dont le MX pointe vers ce serveur. Le récepteur écoute sur 2525
       # dans le conteneur (pas de privilège pour le port 25) ; publier le port 25 : docker-compose.mail.yml.
@@ -510,7 +510,7 @@ services:
       # (voice/latency.ts, voice/callslots.ts). Latence de chaque tour dans les journaux : « [voice] latency … felt=… ».
       VOICE_END_SILENCE_MS: "${SKLUBOT_VOICE_END_SILENCE_MS:-800}"
       SKLUBOT_FAST_VOICE_STT: "${SKLUBOT_FAST_VOICE_STT:-1}"
-      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-8}"
+      VOICE_MAX_CALLS: "${SKLUBOT_VOICE_MAX_CALLS:-3}"
       VOICE_MAX_CALLS_PER_USER: "${SKLUBOT_VOICE_MAX_CALLS_PER_USER:-2}"
       HF_HOME: /data/hf-cache
       HF_TOKEN: "${POCKET_HF_TOKEN:-}"

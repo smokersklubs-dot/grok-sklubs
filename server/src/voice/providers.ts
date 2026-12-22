@@ -7,6 +7,7 @@ import { bots, users } from "../store.js";
 import { recordServiceCost } from "../usage.js";
 import { turnAttended } from "../usagecaps.js";
 import { assertVoiceBudget } from "./budget.js";
+import { inSttLine } from "./sttqueue.js";
 import { whisperFields, whisperText } from "./whisper-context.js";
 import { STT_PROVIDERS, TTS_PROVIDERS, type BotVoiceChoice, type BotVoiceRow, type SttProvider, type TtsProvider, type VoiceSettings, type VoiceStatus } from "../shared.js";
 import { assignVoices, type AutoVoice } from "./autovoice.js";
@@ -306,7 +307,8 @@ function multipart(fields: Record<string, string>, file: { name: string; field: 
   return { body: Buffer.concat(parts), type: `multipart/form-data; boundary=${boundary}` };
 }
 
-export type Stt = (wav: Buffer, signal?: AbortSignal) => Promise<string>;
+/** `preview`: words shown while the person is still talking, skipped ("") when the speech service is busy. */
+export type Stt = (wav: Buffer, signal?: AbortSignal, preview?: boolean) => Promise<string>;
 
 /** Length of a WAV recording in seconds, from its header (byte rate at offset 28); 0 when it is not a WAV. */
 function wavSeconds(wav: Buffer): number {
@@ -320,7 +322,7 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
   const e = endpoint(userId, "stt");
   if (!e) return null;
   const language = (s.stt.language !== "auto" ? s.stt.language : lang && lang !== "auto" ? lang : "").slice(0, 2);
-  return async (wav, signal) => {
+  return async (wav, signal, preview) => {
     assertVoiceBudget(userId, botId);
     if (s.stt.provider === "fish") {
       const model = fishSttModel(s.stt.model);
@@ -334,9 +336,12 @@ export function sttFor(userId: string, lang?: string, botId?: string | null, pur
     }
     if (s.stt.provider === "whisper-cpp") {
       const form = multipart(whisperFields(wav, language, e.trusted, purpose === "call"), { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
-      const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
-      return whisperText(((await res.json()) as { text?: string }).text);
+      const until = signal ?? AbortSignal.timeout(30_000);
+      return await inSttLine(e.url, preview ? "preview" : purpose === "call" ? "call" : "other", until, async () => {
+        const res = await go(e, `${e.url}/inference`, { method: "POST", headers: { "content-type": form.type }, body: new Uint8Array(form.body), signal: until });
+        if (!res.ok) throw new Error(`speech-to-text answered ${res.status}`);
+        return whisperText(((await res.json()) as { text?: string }).text);
+      }) ?? "";
     }
     const form = multipart({ model: s.stt.model || "gpt-4o-mini-transcribe", response_format: "json", ...(language ? { language } : {}) }, { field: "file", name: "audio.wav", type: "audio/wav", data: wav });
     const res = await go(e, `${e.url}/v1/audio/transcriptions`, { method: "POST", headers: { "content-type": form.type, ...(e.key ? { authorization: `Bearer ${e.key}` } : {}) }, body: new Uint8Array(form.body), signal: signal ?? AbortSignal.timeout(30_000) });
