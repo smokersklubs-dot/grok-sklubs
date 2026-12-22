@@ -4,6 +4,7 @@ import { subscriptionsOn } from "./billing/paddle.js";
 import { config } from "./config.js";
 import { paymentsOn } from "./credits.js";
 import { q } from "./db.js";
+import { freeLlmEnabled } from "./freellmapi.js";
 import { sharedModelsOn } from "./freemodels.js";
 import { googleEnabled } from "./googlelogin.js";
 import { hostedSettings, isOperator } from "./hosted.js";
@@ -32,6 +33,7 @@ function aiCompanies(): { names: string[]; other: boolean } {
   let other = false;
   const add = (name: string | undefined) => { if (name) names.add(name); else other = true; };
   if (sharedModelsOn()) names.add("OpenRouter");
+  if (freeLlmEnabled()) names.add("Kilo"); // its free model answers without a key (freellmapi.ts)
   for (const p of listProviders()) {
     if (p.id === "demo" || p.allowedFor || !p.available()) continue;
     add(p.id === "anthropic" ? "Anthropic" : p.id === "xai" ? "xAI" : p.id === "openai" ? KNOWN.get(hostOf(process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1")) : undefined);
@@ -122,7 +124,8 @@ export function hostedPrivacyHead(loc: Loc): string {
   const w = TEXT[loc], s = hostedSettings.get(), l = s.legal, ai = aiCompanies();
   const paddle = subscriptionsOn() || paymentsOn();
   const backup = backupView();
-  const free = sharedModelsOn() && process.env.FREE_DATA_COLLECTION?.trim() !== "deny" && process.env.FREE_ZDR !== "1";
+  // The two settings against data collection are OpenRouter's: they say nothing about Kilo.
+  const free = freeLlmEnabled() || (sharedModelsOn() && process.env.FREE_DATA_COLLECTION?.trim() !== "deny" && process.env.FREE_ZDR !== "1");
   // The searches this server can make (providers.ts, xsearch.ts); Agent Reach (reach.ts) searches with Exa and reads through Jina.
   const web = [...(process.env.BRAVE_API_KEY ? ["Brave Search"] : []), ...(process.env.SEARXNG_URL ? [w.searxng] : []), ...(reachAvailable() ? ["Exa", "Jina"] : []), ...(process.env.X_BEARER_TOKEN ? ["X"] : [])];
   const sends = [
