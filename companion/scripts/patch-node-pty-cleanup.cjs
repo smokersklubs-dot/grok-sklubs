@@ -26,4 +26,17 @@ if(process.argv.includes('--check')||before.includes(fixed)){
   assert.equal(before.split(original).length-1,1,'Unexpected upstream PTY implementation');
   fs.writeFileSync(target,before.replace(original,fixed));
 }
-console.log('Verified normal-exit ConPTY cleanup for node-pty 1.1.0.');
+// The real Windows runner found EPIPE in the worker's pipe when the main
+// endpoint closes after a successful CMD exit. Only that endpoint's ordinary
+// disconnect is handled; unexpected errors still fail. Don't drain or hide output.
+const worker=path.join(root,'lib','worker','conoutSocketWorker.js');
+const wire="        conoutSocket.pipe(workerSocket);";
+const safeWire="        workerSocket.on('error', function (error) {\n            if (error.code !== 'EPIPE' && error.code !== 'ECONNRESET') throw error;\n            conoutSocket.unpipe(workerSocket);\n            workerSocket.destroy();\n        });\n        conoutSocket.pipe(workerSocket);";
+const source=fs.readFileSync(worker,'utf8').replace(/\r\n/g,'\n');
+if(process.argv.includes('--check')||source.includes(safeWire)){
+  assert.equal(source.split(safeWire).length-1,1,'Missing or ambiguous ConPTY disconnect handler');
+}else{
+  assert.equal(source.split(wire).length-1,1,'Unexpected upstream output worker');
+  fs.writeFileSync(worker,source.replace(wire,safeWire));
+}
+console.log('Verified ConPTY cleanup and expected pipe disconnect handling for node-pty 1.1.0.');
