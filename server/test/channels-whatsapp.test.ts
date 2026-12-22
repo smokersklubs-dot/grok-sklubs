@@ -56,6 +56,7 @@ class FakeSock {
 const socks: FakeSock[] = [];
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -67,7 +68,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "Entendu." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "Entendu." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 _setWhatsappSocketFactoryForTest(async () => {
@@ -152,6 +153,10 @@ test("a stranger gets an access code; approved, their reply comes back on WhatsA
   await until(() => textsTo(LEA_JID).some((t) => t.includes("accepté")), "approved notice");
   socks[0].emit("messages.upsert", { type: "notify", messages: [dm(LEA_JID, "Merci !", {}, "Léa")] });
   await until(() => textsTo(LEA_JID).some((t) => t.includes("Entendu.")), "approved person's reply");
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => socks.flatMap((s) => s.sent), ask: () => socks[0].emit("messages.upsert", { type: "notify", messages: [dm(LEA_JID, ASK, {}, "Léa")] }) });
 });
 
 test("the owner's photo reaches the bot's library", async () => {

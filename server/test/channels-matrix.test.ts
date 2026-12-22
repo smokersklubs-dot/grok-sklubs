@@ -91,6 +91,7 @@ const port = (local.address() as { port: number }).port;
 process.env.MATRIX_API_URL = `http://127.0.0.1:${port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -104,7 +105,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : "Entendu.";
+    const text = JSON.stringify(req.messages.at(-1)).includes("très long") ? LONG : outsideAnswer(req) ?? "Entendu.";
     return { content: [{ type: "text", text }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
@@ -206,6 +207,10 @@ test("someone else: access code, approval by the owner, then a member's message 
   // A manual allow-list entry checks the Matrix id format.
   assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "matrix", externalId: "pas-un-id" })).status, 400);
   assert.equal((await call("POST", `/bots/${botId}/contacts`, { channel: "matrix", externalId: "@sam:hs.test", name: "Sam" })).status, 200);
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => calls, ask: () => say("!lea:hs.test", LEA, ASK) });
 });
 
 test("approvals: answered « oui » / « non » by the owner only, never by someone else", async () => {

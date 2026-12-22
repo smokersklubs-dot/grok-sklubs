@@ -19,6 +19,7 @@ import { q } from "./db.js";
 import { pushLater } from "./push.js";
 import { CHANNEL_LABEL, chText } from "./channeltext.js";
 import { PAIRING, type ChannelContact, type ContactChannel, type ContactStatus } from "./channeltypes.js";
+import type { Sink } from "./channelrelay.js";
 import { audit, bots, newId, now, rows, users, type BotRecord } from "./store.js";
 
 q.run(`CREATE TABLE IF NOT EXISTS channel_contacts (
@@ -60,6 +61,11 @@ const find = (botId: string, channel: ContactChannel, externalId: string) => {
   return r ? toContact(r) : null;
 };
 export const contactById = (botId: string, id: string) => { const r = q.get<Row>("SELECT * FROM channel_contacts WHERE bot_id = ? AND id = ?", botId, id); return r ? toContact(r) : null; };
+
+// How to reach an approved person (their DM): each channel says it, channelrelay.ts and audiencecheck.ts use it.
+const contactSinks = new Map<ContactChannel, (bot: BotRecord, c: ContactRecord) => Sink | null>();
+export const registerContactSink = (channel: ContactChannel, fn: (bot: BotRecord, c: ContactRecord) => Sink | null) => { contactSinks.set(channel, fn); };
+export const contactSinkFor = (bot: BotRecord, c: ContactRecord) => contactSinks.get(c.channel)?.(bot, c) ?? null;
 
 export type Knock =
   | { state: "allowed"; contact: ContactRecord }

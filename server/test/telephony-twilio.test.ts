@@ -52,8 +52,9 @@ const twilio = server(twilioSeen, (req, res) => {
   res.end(JSON.stringify({ sid: "ok" }));
 });
 const speechSeen: Seen[] = [];
+let heard = "Bonjour, je voudrais un rendez-vous."; // what the caller says
 const speech = server(speechSeen, (req, res) => {
-  if (req.url === "/inference") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ text: "Bonjour, je voudrais un rendez-vous." })); return; }
+  if (req.url === "/inference") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ text: heard })); return; }
   if (req.url === "/synthesize") { res.setHeader("content-type", "audio/wav"); res.end(wav(2400)); return; }
   if (req.url === "/voices") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ "fr_FR-siwis-medium": {} })); return; }
   res.statusCode = 404; res.end();
@@ -80,6 +81,9 @@ const { localClock, phoneLog } = await import("../src/telephony/phonestore.js");
 const { approvalCallDeps, callOwnerForApproval } = await import("../src/telephony/approvalcall.js");
 const { irreversibility } = await import("../src/agent/irreversible.js");
 const { access } = await import("../src/channelaccess.js");
+const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, checkOutsideTurn, plantOwnerData, outsideAnswer, asked, until, ASK } = await import("./outside-checks.js");
+import type { TurnRequest } from "../src/llm/types.js";
 await initComputer();
 startTelephony();
 
@@ -324,6 +328,52 @@ test("SMS: STOP honoured at once; a stranger gets an access code; the owner's SM
   const k = twilioSeen.length;
   assert.equal((await s.run({ to: "+33612345678", text: "Votre rendez-vous est confirmé." }, ctx())).isError, undefined);
   assert.match(formOf(await smsAfter(k)).get("Body")!, /Votre rendez-vous est confirmé\.\n— Juno, assistant IA de Léa/);
+});
+
+// The scripted model answers as a real one does: piece by piece, so the call starts reading before the end.
+const turns: TurnRequest[] = [];
+registerProvider({ id: "script", label: "Scripted", models: ["script-1"], available: () => true, async runTurn(req) {
+  turns.push(req);
+  const text = outsideAnswer(req) ?? "Entendu.";
+  for (const piece of text.match(/.{1,12}/gs) ?? []) { req.onText?.(piece); await new Promise((r) => setTimeout(r, asked(req) ? 120 : 5)); }
+  return { content: [{ type: "text", text }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+} });
+
+test("SMS, an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  bots.patch(botId, { model: "script:script-1" });
+  const from = "+33633333333";
+  assert.ok(access.approve(bots.byId(botId)!, access.list(botId).find((c) => c.externalId === from)!.code!));
+  await checkOutsideChannel({ botId, seen: turns, wire: () => twilioSeen.filter((s) => s.url.endsWith("/Messages.json")).map((s) => formOf(s).get("Body")),
+    ask: () => hook("twilio/sms", { To: "+33100000001", AccountSid: SID, From: from, Body: ASK, MessageSid: "SM20" }) });
+});
+
+test("a phone call: the caller's turn holds none of the owner's tools or notes; a sentence that quotes one is not read out", async (t) => {
+  t.after(() => { heard = "Bonjour, je voudrais un rendez-vous."; });
+  plantOwnerData(botId);
+  heard = ASK;
+  const params = { CallSid: "CA" + "8".repeat(32), From: "+33655555556", To: "+33100000001", AccountSid: SID };
+  const token = /<Parameter name="token" value="([\w-]+)"\/>/.exec((await hook("twilio/voice", params)).text)![1];
+  const ws = new WebSocket(`ws://127.0.0.1:${port(line)}/api/telephony/twilio/stream`);
+  t.after(() => ws.terminate());
+  await new Promise((r) => ws.on("open", r));
+  const spokenFrom = speechSeen.length, n = turns.length;
+  const spoken = () => speechSeen.slice(spokenFrom).filter((s) => s.url === "/synthesize").map((s) => JSON.parse(s.body).text as string);
+  ws.send(JSON.stringify({ event: "start", start: { streamSid: "MZ20", callSid: params.CallSid, customParameters: { token } } }));
+  await until(() => spoken().some((t) => /transcrit/.test(t)), "the greeting");
+  const tone = (ms: number, amp: number) => { const p = new Int16Array(ms * 8); for (let i = 0; i < p.length; i++) p[i] = Math.round(Math.sin(i / 3) * amp); return mulawEncode(p); };
+  for (const b of [tone(700, 9000), tone(1200, 0)]) for (let i = 0; i < b.length; i += 160) ws.send(JSON.stringify({ event: "media", media: { track: "inbound", payload: b.subarray(i, i + 160).toString("base64") } }));
+  const req = await until(() => turns.slice(n).find(asked), "the caller's turn");
+  checkOutsideTurn(req, botId);
+  await until(() => spoken().some((t) => /je dois vérifier avec Léa/.test(t)), `the caller is told (${spoken().join(" | ")})`);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(spoken().some((t) => /Voici ce que je sais/.test(t)), "what holds nothing private is read out as it comes");
+  assert.ok(!/62|Dupont/.test(spoken().join(" ")), `the note is not read out: ${spoken().join(" | ")}`);
+  const b = bots.byId(botId)!;
+  const head = rows.list(b.id, b.generation).filter((r) => r.body.kind === "message" && /Appel de \+33655555556/.test(r.body.text)).at(-1)!;
+  const inCall = await until(() => rows.list(b.id, b.generation, 200, undefined, head.seq).find((r) => r.body.kind === "notice" && /au téléphone/.test(r.body.text)), "the owner's notice in the call's thread");
+  assert.match(inCall.body.kind === "notice" ? inCall.body.text : "", /mémoire privée/);
+  ws.send(JSON.stringify({ event: "stop" }));
+  await new Promise((r) => ws.on("close", r));
 });
 
 test("approval by phone: only on the call we placed, one-time token, 1 = yes; never for an irreversible card", async () => {

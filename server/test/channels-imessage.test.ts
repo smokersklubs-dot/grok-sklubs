@@ -83,6 +83,7 @@ const dm = (fromAddr: string, chatGuid: string, text: string, extra: Record<stri
 const push = (msg: any) => { queue.push({ ...msg, dateCreated: ++ts }); };
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -93,7 +94,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "Entendu." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "Entendu." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 
@@ -162,6 +163,10 @@ test("a stranger gets an access code; approved, their reply comes back too", asy
   await until(() => textsTo(LEA_DM_GUID).some((t) => t.includes("accepté")), "approved notice");
   push(dm(LEA_ADDR, LEA_DM_GUID, "Merci !"));
   await until(() => textsTo(LEA_DM_GUID).some((t) => t.includes("Entendu.")), "approved person's reply");
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => sentTexts, ask: () => push(dm(LEA_ADDR, LEA_DM_GUID, ASK)) });
 });
 
 test("the owner's photo reaches the bot's library", async () => {

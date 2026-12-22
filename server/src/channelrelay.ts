@@ -8,13 +8,15 @@
  *    member's (origin "member", submitMemberMessage): never the owner's words, a careful turn, no approval for them to
  *    answer — every action asks the owner. A secret they paste is masked and dropped (the vault is the owner's), files
  *    from them are refused (the bot's library is the owner's), at most 20 messages a minute.
- *  - Every finished reply of the bot in a person's thread is sent to them, once (last_sent_seq), files included.
+ *    What the bot may know and do in that thread: agent/outsiders.ts (none of the owner's tools, files or notes).
+ *  - Every finished reply of the bot in a person's thread is sent to them, once (last_sent_seq), as text, after the same
+ *    check as a group's (audiencecheck.ts): one that quotes something private waits for the owner. A file stays in the app.
  */
 import { subscribe } from "./bus.js";
 import { decideApproval, isPaused, runningThreads, submitMemberMessage, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
-import { access, type ContactRecord } from "./channelaccess.js";
-import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js"; import { guardGroupPost } from "./audiencecheck.js"; import { noteRelayReply } from "./channelhandoff.js";
+import { access, contactSinkFor, type ContactRecord } from "./channelaccess.js"; export { registerContactSink } from "./channelaccess.js";
+import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js"; import { guardContactPost, guardGroupPost } from "./audiencecheck.js"; import { noteRelayReply } from "./channelhandoff.js";
 import { CHANNEL_LABEL, chText } from "./channeltext.js";
 import type { ContactChannel } from "./channeltypes.js";
 import { readLibraryFile } from "./computer.js";
@@ -27,10 +29,6 @@ export interface Sink {
   /** Sends one file; false when the service refuses it (too big). */
   file?(a: Attachment, bytes: Buffer): Promise<boolean>;
 }
-
-const contactSinks = new Map<ContactChannel, (bot: BotRecord, c: ContactRecord) => Sink | null>();
-/** A channel says how to reach an approved person (their DM). */
-export const registerContactSink = (channel: ContactChannel, fn: (bot: BotRecord, c: ContactRecord) => Sink | null) => { contactSinks.set(channel, fn); };
 
 const rate = new Map<string, number[]>();
 function tooFast(key: string, max = 20): boolean {
@@ -159,10 +157,10 @@ async function route(botId: string, raw: Row) {
     if (g) { if (r.seq <= g.lastSentSeq) return; const gs = groupSinkFor(bot, g); if (!gs) return; groups.markSent(g.id, r.seq); noteRelayReply(bot.id, g, r.body.text); await deliver(bot, { text: async (t) => { await guardGroupPost(bot, g, t, gs.text); } }, r); return; } // V1-062: checked for the audience first (audiencecheck.ts)
     const c = access.byThread(bot.id, r.generation, r.thread);
     if (!c || r.seq <= c.lastSentSeq) return;
-    const sink = contactSinks.get(c.channel)?.(bot, c);
+    const sink = contactSinkFor(bot, c);
     if (!sink) return;
     access.markSent(c.id, r.seq);
-    await deliver(bot, sink, r);
+    await deliver(bot, { text: async (t) => { await guardContactPost(bot, c, t, (x) => sink.text(x)); } }, r); // checked for that person first (audiencecheck.ts)
     return;
   }
   const w = windows.get(bot.id);

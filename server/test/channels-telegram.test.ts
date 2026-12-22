@@ -44,6 +44,7 @@ await new Promise<void>((r) => local.listen(0, "127.0.0.1", () => r()));
 process.env.TELEGRAM_API_URL = `http://127.0.0.1:${(local.address() as { port: number }).port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { telegram } = await import("../src/telegram.js");
@@ -57,7 +58,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "Bonjour, je transmets à mon propriétaire." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "Bonjour, je transmets à mon propriétaire." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 const cookies: Record<string, string> = {};
@@ -138,6 +139,10 @@ test("an approved person talks as a member in their own thread; the reply goes t
   push({ message: { message_id: 12, chat: { id: 77, type: "private" }, from: { id: 77 }, photo: [{ file_id: "p", file_size: 3 }] } });
   await said(77, /Seul le propriétaire peut envoyer des fichiers/);
   assert.ok(!sent.some((s) => s.method === "getFile"));
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => sent, ask: () => push({ message: { message_id: 15, text: ASK, chat: { id: 77, type: "private" }, from: { id: 77, first_name: "Camille" } } }) });
 });
 
 test("approvals stay the owner's: an approved person's button press is refused", async () => {

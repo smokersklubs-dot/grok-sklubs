@@ -46,6 +46,7 @@ const { telephonyTools, telephonyOffered } = await import("../src/telephony/tool
 const { sendWhatsAppCloud } = await import("../src/telephony/whatsappcloud.js");
 const { voiceTextDeps } = await import("../src/telegramvoice.js");
 const { access } = await import("../src/channelaccess.js");
+import type { TurnRequest } from "../src/llm/types.js";
 await initComputer();
 startTelephony();
 
@@ -179,6 +180,18 @@ test("anyone else gets an access code; STOP is honoured; a bot never starts a co
   assert.equal(wa.gate!({ to: "+33688888888", text: "x" }, { botId, tainted: false })!.strict, true);
   await inbound([{ from: "33688888888", id: "w8", type: "text", text: { body: "STOP" } }]);
   await assert.rejects(sendWhatsAppCloud(botId, "33688888888", { type: "text", text: "Encore ?" }), /STOP/);
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  const { registerProvider } = await import("../src/llm/index.js");
+  const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+  const turns: TurnRequest[] = [];
+  registerProvider({ id: "script", label: "Scripted", models: ["script-1"], available: () => true, async runTurn(req) { turns.push(req); return { content: [{ type: "text", text: outsideAnswer(req) ?? "Entendu." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } }; } });
+  bots.patch(botId, { model: "script:script-1" });
+  const from = "33677777777", contacts = [{ wa_id: from, profile: { name: "Nadia" } }];
+  await inbound([{ from, id: "w20", type: "text", text: { body: "Bonjour" } }], contacts);
+  assert.ok(access.approve(bots.byId(botId)!, access.list(botId).find((c) => c.externalId === from)!.code!));
+  await checkOutsideChannel({ botId, seen: turns, wire: () => sent().map((s) => s.body), ask: () => inbound([{ from, id: "w21", type: "text", text: { body: ASK } }], contacts) });
 });
 
 test("outside the 24-hour window: free text refused; the owner gets the approved template; nobody else does", async () => {

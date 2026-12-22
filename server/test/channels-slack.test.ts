@@ -62,6 +62,7 @@ port = (local.address() as { port: number }).port;
 process.env.SLACK_API_URL = `http://127.0.0.1:${port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
+const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -75,7 +76,7 @@ registerProvider({
   id: "script", label: "Scripted", models: ["script-1"], available: () => true,
   async runTurn(req: TurnRequest): Promise<TurnResult> {
     seen.push(req);
-    return { content: [{ type: "text", text: "C'est noté." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
+    return { content: [{ type: "text", text: outsideAnswer(req) ?? "C'est noté." }], stopReason: "end", model: "script-1", usage: { inputTokens: 1, outputTokens: 1, cachedTokens: 0 } };
   },
 });
 const cookies: Record<string, string> = {};
@@ -193,6 +194,10 @@ test("someone else gets a code, is approved, then talks as a member and gets the
   // A file from Camille is not downloaded.
   dm("UCAMILLE1", "DCAMILLE1", "", { subtype: "file_share", files: [{ name: "report.txt", size: 10, url_private_download: `http://127.0.0.1:${port}/files/report.txt` }] });
   await posted("DCAMILLE1", /Seul le propriétaire peut envoyer des fichiers/);
+});
+
+test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
+  await checkOutsideChannel({ botId, seen, wire: () => calls, ask: () => dm("UCAMILLE1", "DCAMILLE1", ASK) });
 });
 
 test("files: the owner's file reaches the bot's library; a file the bot attaches is uploaded to Slack", async () => {
