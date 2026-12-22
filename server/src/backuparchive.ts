@@ -32,7 +32,7 @@ import { decryptStream, encryptStream } from "./agecrypt.js";
 import { COUNTED_TABLES } from "./backupcheck.js";
 import { LOCK_FILE } from "./datalock.js";
 import { HeldFolder } from "./heldfolder.js";
-import { extractTo, fileSink, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
+import { extractTo, fileSink, makeFoldersTo, parseSumLine, sumLine, tarReader, tarStream, type TarEntry, type TarReadEntry, type TarSink, type TarStats } from "./tarstream.js";
 
 export const ARCHIVE_FORMAT = 3;
 export const NAME_RE = /^sklubot-auto-(\d{8})-(\d{6})\.tar\.gz\.age$/;
@@ -108,7 +108,7 @@ export async function readArchive(input: Readable, identityText: string, opts: {
       const small = e.name === "manifest.json" || e.name === "secrets.env" || e.name === "SHA256SUMS";
       let inner: TarSink | void;
       if (extract && e.name.startsWith("data/")) { if (!isLock(e.name.slice(5))) inner = await extract.entry(e); }
-      else if (dbTmp && e.name === "db.sqlite") inner = fileSink(dbTmp, 0o644);
+      else if (dbTmp && e.name === "db.sqlite") { rmSync(dbTmp, { force: true }); inner = fileSink(dbTmp, 0o644); }
       return {
         async write(c: Buffer) { h.update(c); size += c.length; if (small && size <= (e.name === "SHA256SUMS" ? sumsMax : 4 << 20)) text.push(Buffer.from(c)); if (inner) await inner.write(c); },
         async end() {
@@ -147,8 +147,8 @@ export async function readArchive(input: Readable, identityText: string, opts: {
 
   if (opts.dest && dbTmp && hashes.has("db.sqlite")) {
     const target = path.resolve(opts.dest, dbRel);
-    if (!target.startsWith(path.resolve(opts.dest) + path.sep)) problems.push("the manifest's dbPath points outside the data folder");
-    else { mkdirSync(path.dirname(target), { recursive: true }); for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
+    if (!target.startsWith(path.resolve(opts.dest) + path.sep) || !makeFoldersTo(realpathSync(opts.dest), target)) problems.push("the manifest's dbPath points outside the data folder");
+    else { for (const s of ["", "-wal", "-shm", "-journal"]) rmSync(target + s, { force: true }); renameSync(dbTmp, target); }
   }
   if (opts.metaDir) {
     if (manifestText) writeFileSync(path.join(opts.metaDir, "manifest.json"), manifestText, { mode: 0o600 });

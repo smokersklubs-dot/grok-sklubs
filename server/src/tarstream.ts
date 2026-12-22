@@ -292,6 +292,15 @@ export function fileSink(target: string, mode: number, after?: () => void): Requ
 /** Is `child` inside `root` (both real paths)? */
 const inside = (root: string, child: string) => child === root || child.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 
+/** Makes the missing folders above `target`, once the last one that exists is known to be inside `root` (a real path). False when it is not. */
+export function makeFoldersTo(root: string, target: string): boolean {
+  let there = path.dirname(target);
+  while (!lstatSync(there, { throwIfNoEntry: false })) there = path.dirname(there);
+  try { if (!inside(root, realpathSync(there))) return false; } catch { return false; } // a link that leads nowhere
+  mkdirSync(path.dirname(target), { recursive: true });
+  return true;
+}
+
 /**
  * Extracts entries under `prefix` (e.g. "data/") into `dest`, refusing anything that would land outside it (absolute
  * names, "..", or a path through a symbolic link). Returns the files written.
@@ -306,11 +315,12 @@ export function extractTo(dest: string, prefix: string, opts: { keepOwner?: bool
       const rel = e.name.slice(prefix.length);
       if (!rel || rel.startsWith("/") || rel.split("/").some((s) => s === ".." )) return;
       const target = path.join(root, rel);
-      const parent = path.dirname(target);
-      mkdirSync(parent, { recursive: true });
-      if (!inside(root, realpathSync(parent))) throw new Error(`Refused to write outside the destination: ${e.name}`);
+      if (!makeFoldersTo(root, target)) throw new Error(`Refused to write outside the destination: ${e.name}`);
       const own = () => { if (opts.keepOwner && process.getuid?.() === 0) { try { lchownSync(target, e.uid, e.gid); } catch { /* best effort */ } } };
-      if (e.type === "dir") { mkdirSync(target, { recursive: true }); chmodSync(target, e.mode & 0o7777 || 0o755); own(); return; }
+      if (e.type === "dir") {
+        if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) return; // the rights are a folder's, not those of what a link names
+        mkdirSync(target, { recursive: true }); chmodSync(target, e.mode & 0o7777 || 0o755); own(); return;
+      }
       if (e.type === "symlink") { try { if (lstatSync(target, { throwIfNoEntry: false })) return; symlinkSync(e.linkname, target); own(); } catch { /* skip */ } return; }
       if (e.type !== "file") return;
       const existing = lstatSync(target, { throwIfNoEntry: false });
