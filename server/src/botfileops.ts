@@ -8,8 +8,9 @@ import { promisify } from "node:util";
 import { createGunzip, inflateRaw, type InputType, type ZlibOptions } from "node:zlib";
 import type { Context, Hono } from "hono";
 import { CloneDeliveryQueue } from "./competitor/delivery-isolation.js";
-import { attachmentAt, checkLibraryUpload, openLibraryFile, openLibraryFolder, resolveInWorkspace } from "./computer.js";
+import { attachmentAt, checkLibraryUpload, openLibraryFile, openLibraryFolder, resolveInWorkspace, setReplacedKeeper } from "./computer.js";
 import { config } from "./config.js";
+import { zipEntryName } from "./filenames.js";
 import type { HeldFolder } from "./heldfolder.js";
 import { tr } from "./i18n.js";
 import { copyKept } from "./keptcopies.js";
@@ -20,7 +21,7 @@ import { audit, bots, type UserRecord } from "./store.js";
  * Platform item 7 — the bot's files (its library, the folder its computer sees) handled from the app:
  *  - a text editor: GET /bots/:id/files/text, PUT …/files/text { path, text, base } — `base` is the version the editor
  *    opened (SHA-256 of the content); a file changed since then is not overwritten (409). The previous content is kept.
- *  - versions: every save, restore and delete keeps the content it replaces, outside the library (DATA_DIR/file-versions,
+ *  - versions: every save (the bot's file_save too), restore and delete keeps the content it replaces, outside the library (DATA_DIR/file-versions,
  *    the bot cannot touch it), the last 10 per file, files up to 20 MB: GET …/files/versions, POST …/files/versions/restore.
  *    Hosted mode: within the plan's storage too (keptcopies.ts); what is written in the library follows it like any upload.
  *  - POST …/files/move { from, to } (rename or move), POST …/files/folder { path }, POST …/files/delete { path, confirm }
@@ -88,6 +89,11 @@ function keepVersion(botId: string, rel: string, folder: HeldFolder, name: strin
   const bot = bots.byId(botId);
   if (bot) copyKept(bot, data.length);
 }
+// What the bot saves over a file (file_save) keeps the file's earlier content too, unless it is the same.
+setReplacedKeeper((botId, rel, folder, name, data) => {
+  const st = folder.stat(name);
+  if (st?.isFile() && st.size <= LIMITS.versionBytes && !folder.read(name).equals(Buffer.from(data as string))) keepVersion(botId, rel, folder, name, "save");
+});
 /** Hosted mode: refused when what the file grows by goes past the plan's storage. */
 const checkGrowth = (botId: string, before: Stats | null, after: number) => { const more = after - (before?.size ?? 0); if (more > 0) checkLibraryUpload(botId, more); };
 export function listVersions(botId: string, rel: string): FileVersion[] {
@@ -240,7 +246,7 @@ function zipEntries(buf: Buffer): ZipEntry[] {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw damaged();
     const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
     const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), mode = buf.readUInt32LE(p + 38) >>> 16, offset = buf.readUInt32LE(p + 42);
-    const name = buf.toString(flags & 0x0800 ? "utf8" : "latin1", p + 46, p + 46 + nl);
+    const name = zipEntryName(buf.subarray(p + 46, p + 46 + nl), !!(flags & 0x0800));
     const fmt = mode & 0o170000;
     out.push({ name, method, packed, size, offset, flags, dir: name.endsWith("/") || fmt === 0o040000, link: fmt === 0o120000 || (fmt !== 0 && fmt !== 0o100000 && fmt !== 0o040000) });
     p += 46 + nl + xl + cl;

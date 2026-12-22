@@ -10,7 +10,7 @@ import { appMethodBrief } from "./agent/appmethods.js";
 import { textMethodBrief } from "./agent/methodbriefs.js";
 import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { registerContaboPilotRoutes } from "./contabo-pilot-routes.js"; import { registerContaboChatRoutes } from "./contabo-chat-routes.js"; import { registerIntelligenceRoutes } from "./intelcenter.js"; import { registerServerTemplateRoutes } from "./servertemplateroutes.js"; import { registerReviewListRoutes } from "./reviewlists.js"; import { registerTemplatePublishRoutes, teamTemplatesFor } from "./templatepublish.js"; import { registerTeamBriefRoutes } from "./teambriefroutes.js"; import { registerMemberPrefRoutes } from "./memberprefs.js"; import { registerAudienceRoutes } from "./audiencecheck.js";
 import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { askBrandCopy } from "./brand-copy.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js"; import { captureAvailable } from "./pageextras.js";
-import { createHash } from "node:crypto";
+import { createHash } from "node:crypto"; import { contentDisposition } from "./filenames.js";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
 import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js"; import { freeServiceNote, freeServicesFor, isFreeServiceChoice, setFreeService } from "./freeservice.js";
 import { refreshFreePickerModels } from "./freemodels.js";
@@ -1807,9 +1807,8 @@ api.get("/team-folder/files/download", (c) => {
   safeTeamPath(user.id, rel);
   let f: ReturnType<typeof openTeamFile>;
   try { f = openTeamFile(user.id, rel); } catch { return fail(404, "That file does not exist."); }
-  const name = path.basename(f.full).replace(/[^\w. -]/g, "_");
   return c.body(Readable.toWeb(createReadStream(f.full, { fd: f.fd })) as unknown as ReadableStream, 200, {
-    "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${name}"`, "content-length": String(f.size),
+    "content-type": "application/octet-stream", "content-disposition": contentDisposition(path.basename(f.full)), "content-length": String(f.size),
   });
 });
 
@@ -1880,9 +1879,8 @@ function libraryFileFor(botId: string, rel: string) {
 api.get("/bots/:id/files/download", (c) => {
   const bot = ownBot(c);
   const f = libraryFileFor(bot.id, c.req.query("path") ?? "");
-  const name = path.basename(f.full).replace(/[^\w. -]/g, "_");
   return c.body(Readable.toWeb(createReadStream(f.full, { fd: f.fd })) as unknown as ReadableStream, 200, {
-    "content-type": "application/octet-stream", "content-disposition": `attachment; filename="${name}"`, "content-length": String(f.size),
+    "content-type": "application/octet-stream", "content-disposition": contentDisposition(path.basename(f.full)), "content-length": String(f.size),
   });
 });
 
@@ -1902,13 +1900,13 @@ api.get("/bots/:id/files/view", (c) => {
     start = Math.max(0, start); end = Math.max(start, end);
     return c.body(Readable.toWeb(createReadStream(f.full, { fd: f.fd, start, end })) as unknown as ReadableStream, 206, {
       "content-type": mime, "content-length": String(end - start + 1), "content-range": `bytes ${start}-${end}/${f.size}`, "accept-ranges": "bytes",
-      "content-disposition": `inline; filename="${path.basename(f.full).replace(/[^\w. -]/g, "_")}"`,
+      "content-disposition": contentDisposition(path.basename(f.full), "inline"),
       "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=300",
     });
   }
   return c.body(Readable.toWeb(createReadStream(f.full, { fd: f.fd })) as unknown as ReadableStream, 200, {
     "content-type": inline ? mime : "application/octet-stream", "content-length": String(f.size), ...(isInlineVideo(mime) ? { "accept-ranges": "bytes" } : {}),
-    "content-disposition": `${inline ? "inline" : "attachment"}; filename="${path.basename(f.full).replace(/[^\w. -]/g, "_")}"`,
+    "content-disposition": contentDisposition(path.basename(f.full), inline ? "inline" : "attachment"),
     "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cache-control": "private, max-age=300",
   });
 });

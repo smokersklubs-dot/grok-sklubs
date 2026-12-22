@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { closeSync, constants as FS, mkdirSync, openSync, readFileSync, realpathSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
+import { libraryFileName, fitFileName } from "./filenames.js";
 import { HeldFolder, inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder } from "./heldfolder.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
@@ -523,12 +524,15 @@ export function readLibraryFile(botId: string, rel: string): Buffer {
 /** Hosted mode (hosted.ts): the account's plan may limit its storage. Throws before anything is written when it is full. */
 let libraryWriteGuard: (botId: string, bytes: number, checkOnly?: boolean) => void = () => {};
 export const setLibraryWriteGuard = (fn: typeof libraryWriteGuard) => { libraryWriteGuard = fn; };
+/** The app's files (botfileops.ts): keeps what a file held before the bot writes over it. */
+let keepReplaced: (botId: string, rel: string, folder: HeldFolder, name: string, data: string | Buffer) => void = () => {};
+export const setReplacedKeeper = (fn: typeof keepReplaced) => { keepReplaced = fn; };
 export const checkLibraryUpload = (botId: string, bytes: number, checkOnly = false) => libraryWriteGuard(botId, bytes, checkOnly);
 
 function writeLibraryFile(botId: string, rel: string, data: string | Buffer, exclusive = false): string {
   libraryWriteGuard(botId, typeof data === "string" ? Buffer.byteLength(data) : data.length);
   const full = resolveInWorkspace(botId, rel);
-  inLibrary(botId, rel, (folder, name) => folder.write(name, data, exclusive), true);
+  inLibrary(botId, rel, (folder, name) => { if (!exclusive) keepReplaced(botId, rel, folder, name, data); folder.write(name, data, exclusive); }, true);
   return full;
 }
 
@@ -550,7 +554,7 @@ function listUnder(root: string, rel: string): FileEntry[] {
 }
 
 export function saveFile(botId: string, name: string, content: string): string {
-  const clean = name.split(/[/\\]/).map((seg) => seg.replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 120)).filter((s) => s && s !== "." && s !== "..").join("/") || "untitled.txt";
+  const clean = name.split(/[/\\]/).map(libraryFileName).filter((s) => s && s !== "." && s !== "..").join("/") || "untitled.txt";
   writeLibraryFile(botId, clean, content);
   return clean;
 }
@@ -583,12 +587,11 @@ export function attachmentAt(botId: string, rel: string): Attachment | null {
 
 /** Stores an uploaded or generated file in the library without ever overwriting an existing one. */
 export function storeLibraryFile(botId: string, folder: string, name: string, write: (target: string) => void, isReplay?: (full: string) => boolean): Attachment {
-  const base = name.replace(/[^a-zA-Z0-9._ -]/g, "_").replace(/^\.+/, "").slice(-100) || "file";
+  const base = libraryFileName(name).replace(/^\.+/, "") || "file";
   const dir = resolveInWorkspace(botId, folder);
   const rel = path.relative(realRootOf(botId), dir).split(path.sep).join("/");
   for (let i = 1; i < 10_000; i++) {
-    const dot = base.lastIndexOf(".");
-    const candidate = i === 1 ? base : dot > 0 ? `${base.slice(0, dot)}-${i}${base.slice(dot)}` : `${base}-${i}`;
+    const candidate = fitFileName(base, i === 1 ? "" : `-${i}`);
     const target = rel ? `${rel}/${candidate}` : candidate;
     const existing = path.join(dir, candidate);
     if (lstatOrNull(existing)) {
