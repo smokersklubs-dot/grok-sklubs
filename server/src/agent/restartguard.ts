@@ -205,3 +205,20 @@ export function closeInterruptedSteps(bot: BotRecord, lane: string, thread: numb
       rows.rewrite(bot, bot.generation, seq, {...body, status:"error", summary:tr(users.localeOf(bot.userId), "did not finish")});
   }
 }
+
+/**
+ * Replies left "still writing" by a stop, of this restart or an older one: nothing is being written yet, so each is
+ * closed with the words it has (the notice of the restart follows). Without an event: half a reply is not a new message
+ * for a webhook or a phone; an open page reads it by its revision.
+ */
+export function closeCutReplies() {
+  const open = q.all<{ bot_id: string; generation: number; seq: number; body: string }>(
+    "SELECT bot_id, generation, seq, body FROM rows WHERE kind = 'message' AND body LIKE '%\"streaming\":true%'");
+  for (const r of open) {
+    const { streaming, ...body } = JSON.parse(r.body) as { streaming?: boolean };
+    if (streaming) q.tx(() => {
+      q.run("UPDATE bots SET rev = rev + 1 WHERE id = ?", r.bot_id);
+      q.run("UPDATE rows SET body = ?, rev = (SELECT rev FROM bots WHERE id = ?) WHERE bot_id = ? AND generation = ? AND seq = ?", JSON.stringify(body), r.bot_id, r.bot_id, r.generation, r.seq);
+    });
+  }
+}
