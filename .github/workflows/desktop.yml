@@ -52,6 +52,25 @@ defaults:
     working-directory: companion
 
 jobs:
+  terminal-windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: companion/package-lock.json
+      - name: Install exact lock with Windows native prebuilds
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Real Windows ConPTY (fail if unavailable)
+        env:
+          SKLUBOT_WINDOWS_TERMINAL_TEST: '1'
+        run: node --test test/windows-terminal.test.js test/unit/local-windows-pty.test.js
+
   test-linux:
     runs-on: ubuntu-24.04
     steps:
@@ -76,6 +95,11 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Chromium for owner terminal renderer
+        working-directory: .
+        run: npx --no-install playwright install --with-deps chromium --only-shell
+      - name: Local owner terminal renderer and keyboard
+        run: node --test test/owner-terminal-renderer.test.js
       - name: System packages for the end-to-end tests (virtual screen, window manager, screenshots, typing)
         run: sudo apt-get update && sudo apt-get install -y xvfb openbox wmctrl xdotool x11-utils imagemagick libxtst6 dbus
       # End-to-end under Xvfb, dev then packaged: blocking (a failure here stops the builds and the release).
@@ -89,7 +113,7 @@ jobs:
           path: companion/test/.tmp/shots
 
   build:
-    needs: test-linux
+    needs: [test-linux, terminal-windows]
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     timeout-minutes: 45
     strategy:
@@ -135,6 +159,12 @@ jobs:
       # The packaged app starts on this OS (dist/win-unpacked, dist/mac-universal, dist/linux-unpacked), blocking.
       # Linux runners have no screen: xvfb-run (package xvfb, preinstalled on ubuntu-24.04 runners:
       # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md) gives it a virtual one.
+      - name: Verify the native ConPTY payload is unpacked in Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = 'dist/win-unpacked/resources/app.asar.unpacked/node_modules/node-pty/prebuilds/win32-x64/conpty.node'
+          if (-not (Test-Path $path)) { throw 'Packaged native ConPTY module missing' }
       - name: Startup test of the packaged app
         shell: bash
         run: |

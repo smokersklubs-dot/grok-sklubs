@@ -19,6 +19,7 @@ const core = require('./desktop-core');
 const { createLinkRequests } = require('./deep-link');
 const fs = require('node:fs');
 const apps = require('./installed-apps');
+const {openOwnerTerminal} = require('./owner-terminal-window');
 
 const PARTITION = 'persist:sklubot';
 const OAUTH_FRAME = 'sklubot-oauth'; // the name web/src/lib/oauth.ts gives its sign-in popup
@@ -499,6 +500,7 @@ function createAppShell(o) {
       { type: 'separator' },
       { label: tr('desk.menu.link'), enabled: !!server, click: () => requestLink('menu') },
       { label: tr('desk.menu.relay'), click: () => o.openRelay() },
+      ...(process.platform==='win32' ? [{label:'Terminal Windows',click:()=>{openOwnerTerminal();}}] : []),
       {
         label: tr('desk.apps.menu'),
         submenu: (() => {
