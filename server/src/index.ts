@@ -17,7 +17,7 @@ import { assertConfig, config } from "./config.js";
 import { checkDataKeys } from "./datakey.js"; import { sealedCheck, sealedWarning } from "./sealedcheck.js";
 import { startSessionSweep } from "./twofactor.js";
 import { startUploadSweep } from "./uploadparts.js";
-import { sweepExtractions } from "./botfileops.js";
+import { sweepExtractions } from "./botfileops.js"; import { sweepDeliveryFolders } from "./workboardpr.js";
 import { connectors } from "./connectors.js";
 import { localTools } from "./localtools.js";
 import { defaultModelRef, listProviders } from "./llm/index.js";
@@ -153,7 +153,7 @@ sweepUnknownSpend(); // paid calls cut off by the stop: counted, outcome unknown
 startScheduler();
 // Expired sessions, pending two-factor sign-ins and one-time links are deleted (twofactor.ts), now and every hour.
 startSessionSweep();
-startUploadSweep(); sweepExtractions();
+startUploadSweep(); sweepExtractions(); sweepDeliveryFolders();
 if (process.env.NO_SCHEDULER !== "1") startGithubIssueWorker();
 if (computerKind() === "linux") startStudioExports();
 startAutoBackup();

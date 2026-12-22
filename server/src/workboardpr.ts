@@ -275,13 +275,17 @@ function git(own: string, args: string[], token = "", remote = ""): Promise<stri
 }
 const SHA = /^[0-9a-f]{40}$/;
 
-const MAX_GIT_FILES = 50_000;
+const MAX_GIT_FILES = 50_000, MAX_GIT_COPY = 200 * 1024 * 1024;
+/** Not there any more, a link, a socket: passed over, git says what is missing. */
+const NOTHING_TO_LEND = new Set(["ENOENT", "ELOOP", "ENXIO"]);
 /** Lends the clone's stored objects to `own`: plain files of the clone itself. A link lends nothing, nor does a pointer to another folder (info/alternates). */
 function lendObjects(own: string, botId: string, folder: string): void {
   let left = MAX_GIT_FILES;
+  const copies = { left: MAX_GIT_COPY };
   inLibrary(botId, `${folder}/.git/objects/pack`, (objects) => {
-    for (const name of objects.names()) {
-      const kept = name === "pack" ? /^pack-[0-9a-f]{40}\.(?:pack|idx|rev)$/ : /^[0-9a-f]{2}$/.test(name) ? /^[0-9a-f]{38}$/ : null;
+    // The packs last: a « git gc » that runs meanwhile moves the separate objects into one.
+    for (const name of objects.names().sort((a, b) => Number(a === "pack") - Number(b === "pack"))) {
+      const kept = name === "pack" ? /^(?:pack|loose)-[0-9a-f]{40}\.(?:pack|idx|rev)$/ : /^[0-9a-f]{2}$/.test(name) ? /^[0-9a-f]{38}$/ : null;
       if (!kept) continue;
       let from: HeldFolder;
       try { from = objects.enter(name); } catch { continue; }
@@ -290,7 +294,10 @@ function lendObjects(own: string, botId: string, folder: string): void {
         for (const file of from.names()) {
           if (!kept.test(file)) continue;
           if (--left < 0) throw new DeliveryError(400, "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.");
-          try { from.lend(file, path.join(own, "objects", name, file)); } catch { /* gone meanwhile, or not a plain file: git says what is missing */ }
+          try { from.lend(file, path.join(own, "objects", name, file), copies); } catch (err) {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code && !NOTHING_TO_LEND.has(code)) throw new DeliveryError(400, "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.");
+          }
         }
       } finally { from.close(); }
     }
@@ -299,7 +306,7 @@ function lendObjects(own: string, botId: string, folder: string): void {
 
 /**
  * The git folder a delivery works in: ours, bare, with our settings, emptied at each step. The clone's stored objects are
- * lent to it (lendObjects); its HEAD is read as plain files. The bot can change its clone at any moment: git here never
+ * lent to it (lendObjects; a fetch may refresh their date, nothing else); its HEAD is read as plain files. The bot can change its clone at any moment: git here never
  * takes a setting, a reference or a hook from it, and writes nothing in it. Returns the commit to deliver, "" if none.
  */
 function borrowCommits(own: string, botId: string, folder: string): string {
@@ -322,6 +329,7 @@ function borrowCommits(own: string, botId: string, folder: string): string {
   writeFileSync(path.join(own, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = true\n");
   try { lendObjects(own, botId, folder); } catch (err) { if (err instanceof DeliveryError) throw err; return ""; }
   writeFileSync(path.join(own, "refs", "sklubot", "head"), `${head}\n`); // what is already here: a fetch asks only for the rest
+  if (read("objects/info/alternates").trim()) throw new DeliveryError(400, "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.");
   const shallow = read("shallow").split("\n").filter((l) => SHA.test(l)); // a clone made without its whole history
   if (shallow.length) writeFileSync(path.join(own, "shallow"), `${shallow.join("\n")}\n`);
   return head;
@@ -617,6 +625,11 @@ export async function retryDelivery(userId: string, taskId: string): Promise<Boa
   q.run("UPDATE board_tasks SET state = 'delivering', armed = 0, ended_at = NULL, updated_at = ? WHERE id = ?", now(), taskId);
   await deliver(taskId);
   return deliveryView(taskId)!;
+}
+
+/** At start-up, before any delivery: what is there was left by a server that stopped in the middle. */
+export function sweepDeliveryFolders(): void {
+  try { rmSync(path.join(config.dataDir, "git-delivery"), { recursive: true, force: true }); } catch (err) { console.error("[delivery cleanup]", (err as Error).message); }
 }
 
 /** Every POLL_MS: open pull requests are read again; a delivery left half-way (restart) goes on. */

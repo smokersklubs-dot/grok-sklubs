@@ -107,7 +107,7 @@ else
   fi
   [ -n "$geo" ] && { convert "$tmp/a.png" -crop "$geo" +repage "png:$tmp/a.png" || exit 42; }
 fi
-OMP_THREAD_LIMIT=1 timeout -k 2 110 tesseract "$tmp/a.png" stdout -l "$lang" 2>"$tmp/err" || { tail -c 400 "$tmp/err" >&2; exit 44; }`;
+OMP_THREAD_LIMIT=1 timeout --foreground -k 2 110 tesseract "$tmp/a.png" stdout -l "$lang" 2>"$tmp/err" || { tail -c 400 "$tmp/err" >&2; exit 44; }`;
 
 export const DOWNLOAD_SCRIPT = `set -u
 url="$1"; max="$2"; mode="$3"; dir="$4"

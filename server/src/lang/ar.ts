@@ -3328,6 +3328,8 @@ export const ar: Record<string, string> = {
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "مجلد المشروع لا يشير إلى {repo} (أصله “{origin}”): لم يُرسل شيء.",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "هوية المستودع (الاسم والبريد الإلكتروني) غير مضبوطة: اضبطها في المهمة أو في النسخة المستنسخة، ثم أعد المحاولة.",
   "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "يحتوي مجلد المشروع على عدد كبير جدًا من ملفات git المنفصلة: اطلب من البوت تشغيل “git gc” فيه، ثم أعد المحاولة.",
+  "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.": "تعذّر أخذ كل ملفات git الخاصة بمجلد المشروع للتسليم (كبيرة جدًا، أو غير قابلة للقراءة، أو قرص الخادم ممتلئ): لم يُرسل أي شيء.",
+  "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.": "يستعير مجلد المشروع سجل git من مجلد آخر لا يُؤخذ: اطلب من البوت نسخة كاملة، ثم أعد المحاولة.",
   "The project folder has no commit yet.": "مجلد المشروع لا يحتوي على أي commit بعد.",
   "Git is not installed on this server: nothing was changed.": "برنامج Git غير مثبت على هذا الخادم: لم يتغير أي شيء.",
   "Worktrees are not available on this server.": "ميزة worktree غير متاحة على هذا الخادم.",

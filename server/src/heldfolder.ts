@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, constants as FS, copyFileSync, fstatSync, ftruncateSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, fstatSync, ftruncateSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { copyFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -139,8 +139,12 @@ export class HeldFolder {
     try { return readFileSync(fd); } finally { closeSync(fd); }
   }
 
-  /** Gives `dest`, a new path of this server's own, a plain file of this folder: the same file, or a copy when they are not on the same disk. */
-  lend(name: string, dest: string): void {
+  /**
+   * Gives `dest`, a new path of this server's own, a plain file of this folder: the same file, or a copy where the disk
+   * refuses that (another disk, another owner, too many links). `copies.left`: the bytes that may still be copied. It
+   * counts what the file says it holds: one can announce a terabyte and take no room at all.
+   */
+  lend(name: string, dest: string, copies: { left: number }): void {
     if (this.fd !== null) try {
       linkSync(this.at(name), dest); // of a link, the link itself: refused below
       if (lstatSync(dest).isFile()) return;
@@ -149,8 +153,11 @@ export class HeldFolder {
     } catch (err) { if (!["EXDEV", "EPERM", "EMLINK"].includes(codeOf(err) ?? "")) throw err; }
     const fd = this.openFile(name, FS.O_RDONLY);
     try {
-      if (LINUX) copyFileSync(`/proc/self/fd/${fd}`, dest, FS.COPYFILE_EXCL);
-      else writeFileSync(dest, readFileSync(fd), { flag: "wx" });
+      const { size } = fstatSync(fd);
+      if ((copies.left -= size) < 0) throw Object.assign(new Error("too much to copy"), { code: "EFBIG" });
+      const out = openSync(dest, FS.O_WRONLY | FS.O_CREAT | FS.O_EXCL, 0o600), part = Buffer.allocUnsafe(Math.min(size, 1024 * 1024));
+      try { for (let at = 0, n = 0; at < size; at += n) if (!(n = readSync(fd, part, 0, Math.min(part.length, size - at), at))) break; else writeFileSync(out, part.subarray(0, n)); }
+      finally { closeSync(out); }
     } finally { closeSync(fd); }
   }
 

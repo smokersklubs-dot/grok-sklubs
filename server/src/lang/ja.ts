@@ -3328,6 +3328,8 @@ export const ja: Record<string, string> = {
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "プロジェクトフォルダーが {repo} を指していません（origin は「{origin}」）。何も送っていません。",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "リポジトリの ID（名前とメール）が設定されていません。タスクかクローンで設定してから、もう一度試してください。",
   "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "プロジェクトフォルダーに個別の git ファイルが多すぎます。ボットにそのフォルダーで「git gc」を実行するよう頼んでから、もう一度お試しください。",
+  "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.": "プロジェクトフォルダーの git ファイルの一部を納品用に取り込めませんでした（大きすぎる、読み取れない、またはサーバーのディスクがいっぱい）。何も送信されていません。",
+  "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.": "プロジェクトフォルダーの git 履歴は別のフォルダーのものを借りていますが、そのフォルダーは取り込まれません。ボットに完全なクローンを作るよう頼んでから、もう一度お試しください。",
   "The project folder has no commit yet.": "プロジェクトフォルダーにはまだコミットがありません。",
   "Git is not installed on this server: nothing was changed.": "このサーバーには Git がインストールされていません。何も変更されていません。",
   "Worktrees are not available on this server.": "このサーバーでは worktree を使えません。",

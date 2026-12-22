@@ -2586,6 +2586,8 @@ export const pt: Record<string, string> = {
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "A pasta do projeto não aponta para {repo} (a origem dela é “{origin}”): nada foi enviado.",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "A identidade do repositório (nome e e-mail) não está definida: defina na tarefa ou no clone e tente de novo.",
   "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "A pasta do projeto guarda arquivos git separados demais: peça ao bot que execute “git gc” nela e tente de novo.",
+  "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.": "Não foi possível pegar todos os arquivos git da pasta do projeto para a entrega (grandes demais, ilegíveis ou disco do servidor cheio): nada foi enviado.",
+  "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.": "A pasta do projeto usa o histórico git de outra pasta, que não é incluída: peça ao bot um clone completo e tente de novo.",
   "The project folder has no commit yet.": "A pasta do projeto ainda não tem commit.",
   "Git is not installed on this server: nothing was changed.": "O Git não está instalado neste servidor: nada foi alterado.",
   "Worktrees are not available on this server.": "Os worktrees não estão disponíveis neste servidor.",

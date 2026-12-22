@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -333,6 +333,50 @@ test("the git objects sent are the clone's own: a link or a pointer to another f
     assert.equal(remoteHead(title.toLowerCase()), "", `${how}: nothing of another folder leaves this server`);
     assert.equal(task(t).state, "blocked", how);
   }
+});
+
+const shm = existsSync("/dev/shm") && statSync("/dev/shm").dev !== statSync(process.env.DATA_DIR!).dev;
+test("on another disk the objects are copied, within a limit: a file that says it is huge fills nothing", { skip: !shm && "no second disk here" }, async () => {
+  const there = mkdtempSync("/dev/shm/sklubot-delivery-"), place = path.join(process.env.DATA_DIR!, "git-delivery");
+  rmSync(place, { recursive: true, force: true }); symlinkSync(there, place);
+  try {
+    const dir = cloneFor("projets/site11"), huge = path.join(dir, ".git/objects/pack", `pack-${"0".repeat(40)}.pack`);
+    mkdirSync(path.dirname(huge), { recursive: true }); writeFileSync(huge, ""); truncateSync(huge, 600 * 1024 * 1024); // announced, nothing on the disk (kept small: a version without the limit copies it)
+    const t = await newTask("Bouton rond", "projets/site11");
+    await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+    await wait(() => phase(t) === "open" || task(t).state === "blocked");
+    assert.match(task(t).note, /n'ont pas pu être repris/);
+    assert.deepEqual(readdirSync(there), [], "nothing is left behind");
+    rmSync(huge);
+    await call("a", "POST", `/board/tasks/${t}/delivery/retry`);
+    assert.equal(phase(t), "open", task(t).note);
+    assert.equal(remoteHead("bouton-rond"), g(dir, "rev-parse", "HEAD"));
+  } finally { rmSync(place); rmSync(there, { recursive: true, force: true }); }
+});
+
+test("git's own packs are all taken, and a clone that borrows its history is told so", async () => {
+  const dir = cloneFor("projets/site12");
+  for (let i = 0; i < 2; i++) g(dir, "maintenance", "run", "--task=loose-objects"); // packs named loose-…
+  assert.ok(readdirSync(path.join(dir, ".git/objects/pack")).some((f) => f.startsWith("loose-")));
+  const t = await newTask("Rangement", "projets/site12");
+  await call("a", "POST", "/board/tasks/launch", { ids: [t] });
+  await wait(() => phase(t) === "open" || task(t).state === "blocked");
+  assert.equal(phase(t), "open", task(t).note);
+
+  const near = resolveInWorkspace(botA.id, "projets/site13");
+  g(WORK, "clone", "--shared", dir, near);
+  g(near, "remote", "set-url", "origin", BARE);
+  const u = await newTask("Partage", "projets/site13", { identityName: "Studio Bot", identityEmail: "studio@example.com" });
+  await call("a", "POST", "/board/tasks/launch", { ids: [u] });
+  await wait(() => phase(u) === "open" || task(u).state === "blocked");
+  assert.match(task(u).note, /emprunte son historique git à un autre dossier/);
+});
+
+test("what a stopped server left of a delivery is removed at start-up", () => {
+  const place = path.join(process.env.DATA_DIR!, "git-delivery"), left = path.join(place, "a".repeat(32), "objects", "pack");
+  mkdirSync(left, { recursive: true }); writeFileSync(path.join(left, "half.pack"), "x");
+  pr.sweepDeliveryFolders();
+  assert.equal(existsSync(place), false);
 });
 
 test("the clone's settings are read from the clone checked, even when the bot changes the folder in between", async () => {

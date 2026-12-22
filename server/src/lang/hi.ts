@@ -3328,6 +3328,8 @@ export const hi: Record<string, string> = {
   "The project folder does not point at {repo} (its origin is “{origin}”): nothing was sent.": "प्रोजेक्ट फ़ोल्डर {repo} की ओर इशारा नहीं करता (इसका origin “{origin}” है): कुछ नहीं भेजा गया।",
   "The repository identity (name and e-mail) is not set: set it on the task or in the clone, then retry.": "रिपॉज़िटरी की पहचान (नाम और ईमेल) सेट नहीं है: इसे टास्क पर या क्लोन में सेट करें, फिर दोबारा कोशिश करें।",
   "The project folder keeps too many separate git files: ask the bot to run “git gc” in it, then retry.": "प्रोजेक्ट फ़ोल्डर में बहुत ज़्यादा अलग-अलग git फ़ाइलें हैं: बॉट से उसमें “git gc” चलाने को कहें, फिर दोबारा कोशिश करें।",
+  "The project folder's git files could not all be taken for the delivery (too large, not readable, or the server's disk is full): nothing was sent.": "डिलीवरी के लिए प्रोजेक्ट फ़ोल्डर की सभी git फ़ाइलें नहीं ली जा सकीं (बहुत बड़ी, पढ़ी नहीं जा सकतीं, या सर्वर की डिस्क भरी है): कुछ भी नहीं भेजा गया।",
+  "The project folder borrows its git history from another folder, which is not taken: ask the bot for a full clone, then retry.": "प्रोजेक्ट फ़ोल्डर अपना git इतिहास किसी दूसरे फ़ोल्डर से लेता है, जो शामिल नहीं किया जाता: बॉट से पूरा क्लोन बनाने को कहें, फिर दोबारा कोशिश करें।",
   "The project folder has no commit yet.": "प्रोजेक्ट फ़ोल्डर में अभी कोई commit नहीं है।",
   "Git is not installed on this server: nothing was changed.": "इस सर्वर पर Git इंस्टॉल नहीं है: कुछ नहीं बदला गया।",
   "Worktrees are not available on this server.": "इस सर्वर पर worktree उपलब्ध नहीं हैं।",

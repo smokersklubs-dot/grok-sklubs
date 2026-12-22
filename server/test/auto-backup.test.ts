@@ -73,7 +73,8 @@ writeFileSync(path.join(DATA, "profiles", botId, "Default", "Cache", "data_0"), 
 writeFileSync(path.join(DATA, "profiles", botId, "Default", "Cookies"), "cookies");
 mkdirSync(path.join(DATA, "botlink", botId), { recursive: true });
 writeFileSync(path.join(DATA, "botlink", botId, "link.sock"), "");
-mkdirSync(path.join(DATA, "db-snapshots"), { recursive: true });
+for (const d of ["db-snapshots", "git-delivery", "incoming-archives"]) mkdirSync(path.join(DATA, d), { recursive: true });
+for (const d of ["git-delivery", "incoming-archives"]) writeFileSync(path.join(DATA, d, "half"), "x");
 writeFileSync(path.join(DATA, "db-snapshots", "old.db"), "x");
 
 const key = generateIdentity();
@@ -220,7 +221,7 @@ test("the archive opens with age and tar: what is in it, and what is left out", 
   assert.ok(readFileSync(path.join(d, "workspaces", path.basename(ws), "gros.bin")).equals(big));
   assert.ok(existsSync(path.join(d, "team", owner.id, "notes.md")));
   assert.ok(existsSync(path.join(d, "profiles", botId, "Default", "Cookies")));
-  for (const gone of [path.join("profiles", botId, "Default", "Cache"), "botlink", "db-snapshots", "sklubot.db", "sklubot.db-wal", "backup-status.json", ab.TMP_DIR_NAME]) assert.ok(!existsSync(path.join(d, gone)), `${gone} left out`);
+  for (const gone of [path.join("profiles", botId, "Default", "Cache"), "botlink", "db-snapshots", "git-delivery", "incoming-archives", "sklubot.db", "sklubot.db-wal", "backup-status.json", ab.TMP_DIR_NAME]) assert.ok(!existsSync(path.join(d, gone)), `${gone} left out`);
   const secrets = readFileSync(path.join(dir, "x", "secrets.env"), "utf8");
   assert.match(secrets, /^SESSION_SECRET=autobackup-secret-autobackup-secret-0123$/m);
   assert.match(secrets, /^SKLUBOT_TEST_MARKER_KEY=marker-value-in-env$/m);

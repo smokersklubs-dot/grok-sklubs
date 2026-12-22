@@ -32,7 +32,7 @@ command -v tesseract >/dev/null 2>&1 || exit 40
 tmp=$(mktemp -d /tmp/sklubot-read.XXXXXX); trap 'rm -rf "$tmp"' EXIT
 base64 -d > "$tmp/in" || exit 41
 convert "$tmp/in[0]" -colorspace Gray -resize 200% "png:$tmp/a.png" 2>/dev/null || exit 42
-OMP_THREAD_LIMIT=1 timeout -k 2 80 tesseract "$tmp/a.png" stdout -l fra+eng 2>/dev/null || exit 44`;
+OMP_THREAD_LIMIT=1 timeout --foreground -k 2 80 tesseract "$tmp/a.png" stdout -l fra+eng 2>/dev/null || exit 44`;
 
 setImageOcr(async (botId, userId, img, signal) => {
   if (computerKind() !== "linux") return null;
