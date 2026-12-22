@@ -128,9 +128,8 @@ export const facts = {
 // Preserve the existing account-wide limits across all partitions.
 function count(userId: string, pending = false) {
   const filter = pending ? " AND status = 'proposed'" : "";
-  return q.get<{ n: number }>(`SELECT
-    (SELECT COUNT(*) FROM validated_facts WHERE user_id = ?${filter}) +
-    (SELECT COUNT(*) FROM project_facts WHERE user_id = ?${filter}) AS n`, userId, userId)!.n;
+  // The same fact kept by several projects counts once (brand-scope.ts copies them at the update).
+  return q.get<{ n: number }>(`SELECT COUNT(*) AS n FROM (SELECT text FROM validated_facts WHERE user_id = ?${filter} UNION SELECT text FROM project_facts WHERE user_id = ?${filter})`, userId, userId)!.n;
 }
 
 /** The claims check: on unless the owner turned it off. */
