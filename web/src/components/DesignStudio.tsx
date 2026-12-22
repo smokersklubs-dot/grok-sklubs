@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stage, Layer as KLayer, Rect, Ellipse, Text, Image as KImage, Transformer } from "react-konva";
 import Konva from "konva";
 import { useT } from "../i18n";
@@ -351,7 +351,7 @@ function AccountDesignStudio({ account, onClose }: { account: string | undefined
               </Stage>
             </div>
             {!P.layers.length && (
-              <div className="ds-empty-hero">
+              <div className="ds-empty-hero" style={{ "--page-w": `${P.width * scale - 16}px` } as CSSProperties}>
                 <img src="/companions/256/boule-violet.webp" alt="" width={96} height={96} />
                 <strong>{t("cvx.aBlankPageYourMove")}</strong>
                 <span>{t("cvx.startWithATitleThen")}</span>

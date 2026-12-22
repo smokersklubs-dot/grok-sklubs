@@ -38,6 +38,10 @@
 .ds-empty-hero strong { font-family: var(--font-display); font-size: 20px; color: var(--text); text-wrap: balance; }
 .ds-empty-hero .btn { margin-top: 10px; pointer-events: auto; }
 .ds-empty-hero span { font-size: var(--fs-meta); color: var(--text-2); text-wrap: pretty; max-width: 34ch; }
+/* The page is light in both themes: on it, these words keep the light theme's inks. On a phone the title is half beside the page: there it carries its own background. */
+:root[data-theme="dark"] .ds-empty-hero strong { color: #1e1c22; } :root[data-theme="dark"] .ds-empty-hero span { color: #4c4852; }
+@media (max-width: 720px) { :root[data-theme="dark"] .ds-empty-hero strong { color: var(--text); background: var(--surface); box-shadow: 0 0 0 4px var(--surface); border-radius: 4px; } }
+@media (min-width: 721px) { :root[data-theme="dark"] .ds-empty-hero :is(strong, span) { max-width: min(34ch, var(--page-w)); } } /* a narrow page: the words wrap instead of leaving it */
 @media (prefers-reduced-motion: reduce) { .ds-tool, .ds-ico, .ds-sw button, .ds-layers li { transition: none; } }
 .ds-zoom { position: absolute; inset-inline-end: 14px; bottom: 14px; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--surface); box-shadow: var(--e-2); }
 .ds-zoom .ds-ico { width: 36px; height: 36px; }

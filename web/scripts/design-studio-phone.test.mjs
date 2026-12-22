@@ -1,6 +1,6 @@
 // Design Studio on a phone: the drawing has a real height, nothing covers the page buttons, and the finger can always
 // scroll from the drawing to the pages and the layers. On a computer nothing scrolls, as before.
-// The real component and style sheets in Chromium.
+// And in both themes, the words written on a blank page are readable. The real component and style sheets in Chromium.
 //
 //   cd web && node --experimental-strip-types --no-warnings --test scripts/design-studio-phone.test.mjs
 import { after, before, test } from "node:test";
@@ -37,14 +37,14 @@ await localeReady;
 createRoot(document.getElementById("root")).render(React.createElement(DesignStudio, { onClose() {} }));
 </script></body></html>`;
 
-async function open(width, height, phone = true) {
+async function open(width, height, phone = true, theme = "light") {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, locale: "fr-FR", hasTouch: phone, isMobile: phone });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/**", (r) => r.fulfill({ status: 404, json: { error: "test" } }));
   const url = `${base}design-phone.html`;
-  const body = await server.transformIndexHtml("/design-phone.html", HTML);
+  const body = await server.transformIndexHtml("/design-phone.html", HTML.replace('lang="fr"', `lang="fr" data-theme="${theme}"`));
   await page.route(url, (r) => r.fulfill({ contentType: "text/html", body }));
   await page.goto(url);
   await page.locator(".ds-canvas canvas").first().waitFor({ state: "attached", timeout: 45_000 });
@@ -108,3 +108,38 @@ test("the other screens still scroll on a phone, and the computer layout does no
     assert.deepEqual(pc.errors, []);
   } finally { await pc.ctx.close(); }
 });
+
+/** The contrast between the darkest and the lightest pixel of what the screen really shows there. */
+async function contrast(page, clip) {
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async (src) => {
+    const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data, lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    let lo = 1, hi = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]); lo = Math.min(lo, l); hi = Math.max(hi, l); }
+    return (hi + 0.05) / (lo + 0.05);
+  }, png);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`the words of a blank page are readable (${theme})`, { skip, timeout: 120_000 }, async () => {
+    for (const [w, h, phone, format] of [[390, 664, true, ""], [390, 844, true, ""], [1366, 820, false, ""], [1366, 820, false, "1080x1920"]]) {
+      const { page, ctx } = await open(w, h, phone, theme);
+      try {
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme);
+        if (format) { await page.locator(`.ds-format:has(option[value="${format}"])`).selectOption(format); await page.waitForTimeout(300); }
+        const paper = await box(page, ".ds-canvas canvas");
+        for (const sel of phone ? ["strong"] : ["strong", "span"]) {
+          const r = await box(page, `.ds-empty-hero ${sel}`);
+          // Only what is written on the page itself: beside it, the words have the studio's background, dark or light like them.
+          const x = Math.max(r.x, paper.x), y = Math.max(r.y, paper.y), right = Math.min(r.x + r.w, paper.x + paper.w), bottom = Math.min(r.bottom, paper.bottom);
+          const got = await contrast(page, { x, y, width: right - x, height: bottom - y });
+          assert.ok(got >= 4.5, `${sel} ${w}x${h} ${format}: ${got.toFixed(2)}`);
+          if (theme === "dark" && !phone) assert.ok(r.x >= paper.x && r.x + r.w <= paper.x + paper.w, `${sel} ${format}: dark words stay on the light page`);
+        }
+      } finally { await ctx.close(); }
+    }
+  });
+}
