@@ -53,3 +53,11 @@ test("docs_read: the image holds named help pages, none of the working notes", (
   const notes = pages.filter((p) => /\/(CM\d|FIN\d|LIVE\d|MA\d|PM\d|V\d|AUDIT|CAPACITE|CLEANROOM|COUVERTURE|DEPLOIEMENT|EVAL|FEUILLE|INSTALL|PRODUCT-MASTER|RECETTE|SAUVEGARDE)/.test(p));
   assert.deepEqual(notes, []);
 });
+
+test("the programs the server starts: git and its certificates are installed, no SSH client comes with them", () => {
+  const apt = finalStage.filter((l) => /\bapt-get\b[^&|;]*\binstall\b/.test(l));
+  assert.equal(apt.length, 1);
+  assert.match(apt[0], /--no-install-recommends/, "git recommends an SSH client: without this option it would be installed");
+  for (const p of ["git", "ca-certificates", "tesseract-ocr"]) assert.match(apt[0], new RegExp(`\\s${p}(\\s|$)`), p);
+  assert.doesNotMatch(finalStage.join("\n"), /openssh/i, "SSH from the server stays off (sshcomputers.ts)");
+});
