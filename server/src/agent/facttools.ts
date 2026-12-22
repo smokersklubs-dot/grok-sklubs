@@ -67,7 +67,14 @@ function unsupported(turn: object, bot: BotRecord, text: string): { text: string
 }
 
 const CARD_CLAIMS = 12;
+/**
+ * Off since 22/12/2026: the owner never sees an « Allégations à vérifier » card they did not ask for (AGENTS.md rule 0,
+ * docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md). The check still runs: the bot gets the note and corrects its own text,
+ * and the owner can ask for claims_check. Cards already in a conversation keep working (POST …/claims).
+ */
+export const CLAIMS_CARD = false;
 function postCard(bot: BotRecord, thread: number | undefined, where: string, claims: { text: string; kinds: FactCategory[] }[]) {
+  if (!CLAIMS_CARD) return;
   const card: ClaimsCard = { type: "claims", sectionId: brandSection(bot), where: clip(where, 120), claims: claims.slice(0, CARD_CLAIMS), total: claims.length, status: "pending" };
   rows.append(bot, { kind: "card", card }, thread);
 }

@@ -18,6 +18,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { appendCalls } from "./conversation-scan.mjs";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const server = join(web, "..", "server", "src");
@@ -54,7 +55,6 @@ const SERVER_CONFIG = {
   "usagecaps.ts:usage": { n: 2, why: "plafond de dépense atteint : le relever" },
   "providercredit.ts:models": { n: 1, why: "crédit OpenRouter bas : recharger ou changer de clé" },
   "openrouter.ts:models": { n: 1, why: "crédit OpenRouter épuisé : recharger ou changer de clé" },
-  "botcarework.ts:team": { n: 1, why: "capacité manquante notée : rien n'est installé, l'équipe décide dans Réglages → Équipe" },
 };
 
 function reachable(start) {
@@ -84,25 +84,6 @@ function webJumps() {
     if (app || bot) out[rel] = { app, bot };
   }
   return out;
-}
-
-/** The text of each `rows.append(…)` call, read to its matching parenthesis; strings, templates and comments are skipped. */
-function appendCalls(src) {
-  const calls = [];
-  for (let at = src.indexOf("rows.append("); at !== -1; at = src.indexOf("rows.append(", at + 1)) {
-    let depth = 0, i = at + "rows.append".length, quote = null;
-    for (; i < src.length; i++) {
-      const ch = src[i];
-      if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = null; continue; }
-      if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
-      if (ch === "/" && src[i + 1] === "/") { i = src.indexOf("\n", i); if (i === -1) break; continue; }
-      if (ch === "/" && src[i + 1] === "*") { i = src.indexOf("*/", i + 2) + 1; if (i === 0) break; continue; }
-      if (ch === "(") depth++;
-      else if (ch === ")" && --depth === 0) break;
-    }
-    calls.push(src.slice(at, i + 1));
-  }
-  return calls;
 }
 
 function serverJumps() {

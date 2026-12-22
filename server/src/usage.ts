@@ -256,7 +256,7 @@ export function record(userId: string, botId: string, model: string, u: TurnUsag
   if (e.status === "unknown") warnUnknown(userId, model, !!u.unavailable);
   if (budgetJustNeared(userId)) {
     const main = bots.primary(userId);
-    if (main) rows.append(main, { kind: "notice", tone: "warn", text: tr(users.localeOf(userId), "You have used 80% of this month's budget.") });
+    void main; // the budget meter (Settings → Usage) shows it; nothing in the chat until the budget actually stops the work (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)
     audit(userId, "system", "80% of this month's budget is used");
   }  told(userId, botId);
 }

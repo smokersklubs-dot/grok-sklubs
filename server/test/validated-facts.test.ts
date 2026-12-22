@@ -167,7 +167,7 @@ test("the instructions: nothing for an account without facts nor brand kit; the 
 });
 
 // ── In the bot's work ──
-test("a content tool's marketing claims are flagged (note for the bot, card for the owner), never removed; plain content is not", () => {
+test("a content tool's marketing claims are flagged for the bot (no card for the owner), never removed; plain content is not", () => {
   const bot = bots.create(userId, { name: "Pages pub", autonomy: "balanced" });
   const user = users.byId(userId)!;
   const tools = builtinTools();
@@ -178,12 +178,8 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   assert.match(out.content as string, /^Published at/, "the tool's own result is kept");
   assert.match(out.content as string, /\[Claims check\].*« Découvrez notre café » ?;? ?|\[Claims check\].*n°1 en France/s);
   assert.doesNotMatch(out.content as string, /Garantie 2 ans/, "a validated fact is not flagged");
-  const cards = rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card" && r.body.card.type === "claims");
-  assert.equal(cards.length, 1);
-  const card = (cards[0].body as any).card;
-  assert.equal(card.status, "pending");
-  assert.deepEqual(card.claims.map((c: any) => c.text), ["n°1 en France."]);
-  assert.match(card.where, /Accueil/);
+  // The bot corrects its own text from the note; the owner sees no card (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md).
+  assert.equal(rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card").length, 0);
   // The same claim again in this turn: not flagged twice.
   const again = flagClaimsAfterTool(turn, { type: "tool_use", id: "t2", name: "page_edit", input: { name: "accueil", edits: [{ find: "x", replace: "Découvrez notre café, n°1 en France." }] } }, { content: "Edited" });
   assert.equal(again.content, "Edited");
@@ -191,12 +187,9 @@ test("a content tool's marketing claims are flagged (note for the bot, card for 
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t3", name: "file_save", input: { filename: "notes/taille.md", content: "Le fichier fait 98 % de la taille d'origine." } }, { content: "Saved" }).content, "Saved");
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t4", name: "web_fetch", input: { url: "https://example.test", content: "N°1 en France, découvrez notre offre" } }, { content: "Page" }).content, "Page");
   assert.equal(flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t5", name: "page_publish", input: { html } }, { content: "Failed", isError: true }).content, "Failed");
-  // A reply that is a post: flagged under the reply.
+  // A reply that is a post: nothing is added under it either.
   flagClaimsInReply({ bot, user, thread: 0, lastText: "Voici ton post :\n\nNotre café est le leader du marché ! Plus de 50 000 clients. #cafe" });
-  const all = rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card" && r.body.card.type === "claims");
-  assert.equal(all.length, 2);
-  assert.equal((all[1].body as any).card.where, "cette réponse");
-  assert.deepEqual((all[1].body as any).card.claims.map((c: any) => c.kinds[0]), ["superlative", "figure"]);
+  assert.equal(rows.all(bot.id, bot.generation).filter((r) => r.body.kind === "card").length, 0, "no card under the reply");
   // Switched off: no card, no note.
   factSettings.setCheckClaims(userId, false);
   const off = flagClaimsAfterTool({ ...turn }, { type: "tool_use", id: "t6", name: "artifact_create", input: { title: "Promo", html: "<p>Découvrez notre offre : la meilleure du marché</p>" } }, { content: "Created" });
@@ -277,10 +270,11 @@ test("routes: list, add, validate, retract, delete, switch, check — each accou
   assert.equal((await call("GET", "/facts", undefined, other)).json.facts.length, 0);
 });
 
-test("the card: the owner validates a claim as a fact (with a source), or dismisses it", async () => {
+test("a card already in a conversation still works: the owner validates a claim as a fact (with a source), or dismisses it", async () => {
   const bot = bots.create(userId, { name: "Carte", autonomy: "balanced" });
-  flagClaimsInReply({ bot, user: users.byId(userId)!, thread: 0, lastText: "Voici ta légende Instagram : Nos tasses sont 100 % compostables. Élu café de l'année par Gourmet Mag. #cafe" });
-  const row = rows.all(bot.id, bot.generation).find((r) => r.body.kind === "card")!;
+  // Posted before 22/12/2026, when the card was still shown.
+  const row = rows.append(bot, { kind: "card", card: { type: "claims", sectionId: null, where: "cette réponse", total: 2, status: "pending",
+    claims: [{ text: "Nos tasses sont 100 % compostables.", kinds: ["certification"] }, { text: "Élu café de l'année par Gourmet Mag.", kinds: ["award"] }] } as any });
   const card = (row.body as any).card;
   assert.equal(card.claims.length, 2);
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${row.seq}/claims`, { action: "validate", index: 0 }, other)).status, 404, "not another account's bot");

@@ -169,7 +169,7 @@ export const apiTools: BuiltinTool[] = [
   {
     spec: {
       name: "api_connector_propose",
-      description: "Propose an access path to a service that has no app in the catalogue: an HTTP API with a token. Give its base address, the name of the vault secret that will hold the token, and the endpoints you need (or a small OpenAPI document in JSON). The user reviews it on a card, types the token there if needed (you never see it) and approves. This ends your turn; once approved, call it with api_get / api_send.",
+      description: "Only when the task the user asked for needs a service that has no app in the catalogue (never as a suggestion of your own): propose an access path to it: an HTTP API with a token. Give its base address, the name of the vault secret that will hold the token, and the endpoints you need (or a small OpenAPI document in JSON). The user reviews it on a card, types the token there if needed (you never see it) and approves. This ends your turn; once approved, call it with api_get / api_send.",
       inputSchema: obj({
         name: str("A short name, e.g. \"Acme CRM\""), base_url: str("The API's https base address, e.g. https://api.acme.com/v1"),
         secret: str("Name of the vault secret holding the token (existing or new), e.g. \"Acme API key\""),

@@ -2,11 +2,11 @@ import { tr } from "../i18n.js";
 import { clip, now, rows, users, type BotRecord } from "../store.js";
 
 /**
- * Learning failures shown to the owner (sweep MEM0 « Écarts n° 7 »): until now a learning pass that failed only wrote to
- * the server console. After LEARN_FAIL_NOTICE failed passes in a row for one bot (a model error, a missing key…) — or as
- * soon as the model's answers were unreadable LEARN_UNREADABLE_LIMIT times in a row (memory.ts) — one quiet line in the
- * bot's chat says so: nothing is lost, the messages are read again at the next pass. At most one line per bot per
- * NOTICE_EVERY_MS. A pass that works resets the count. Our own code.
+ * Learning failures (sweep MEM0 « Écarts n° 7 »). After LEARN_FAIL_NOTICE failed passes in a row for one bot (a model
+ * error, a missing key…) — or as soon as the model's answers were unreadable LEARN_UNREADABLE_LIMIT times in a row
+ * (memory.ts) — one line goes to the server log, at most once per bot per NOTICE_EVERY_MS. Nothing is shown in the chat
+ * since 22/12/2026: it does not block the owner's work (AGENTS.md rule 0, docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md);
+ * a missing or refused model shows anyway as a failure card on the next reply. A pass that works resets the count.
  */
 export const LEARN_FAIL_NOTICE = 3;
 export const NOTICE_EVERY_MS = 24 * 3600_000;
@@ -36,8 +36,7 @@ export function learnFailed(bot: Pick<BotRecord, "id" | "userId" | "kind" | "gen
   if (n < LEARN_FAIL_NOTICE || bot.kind !== "agent") return false;
   if ((noticed.get(bot.id) ?? 0) > at - NOTICE_EVERY_MS) return false;
   noticed.set(bot.id, at);
-  const loc = users.localeOf(bot.userId);
-  rows.append(bot as BotRecord, { kind: "notice", tone: "info", text: tr(loc, "I could not learn from our recent messages {n} times in a row ({why}). Nothing is lost: I will read them again at the next try. If it lasts, check the AI model in my settings.", { n, why: why(err, loc) }) });
+  console.warn(`[learn ${bot.id}] ${n} failed learning passes in a row: ${why(err, "en")}`); // the log only, never the chat
   return true;
 }
 

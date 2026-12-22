@@ -76,7 +76,7 @@ test("n° 5 — the user changes their mind: the note is updated in place (not d
   assert.equal(memories.owned(user.id, note.id)!.text, "The user prefers tea.");
 });
 
-test("n° 5 — a pinned note is never changed by the learning: the card asks instead; an end date the user gave is kept", async () => {
+test("n° 5 — a pinned note is never changed by the learning: it is marked contested, no card; an end date the user gave is kept", async () => {
   const b = mk("Pinned");
   const note = memories.add(b.id, "The user works at SKLUBS.", "learned");
   changeNote(user, note.id, { pinned: true });
@@ -88,7 +88,8 @@ test("n° 5 — a pinned note is never changed by the learning: the card asks in
   ] });
   await consolidate(bots.byId(b.id)!);
   assert.equal(memories.owned(user.id, note.id)!.text, "The user works at SKLUBS.");
-  assert.ok(rows.list(b.id, bots.byId(b.id)!.generation, 20).some((r) => r.body.kind === "card" && r.body.card.type === "memory"));
+  assert.equal(memories.owned(user.id, note.id)!.status, "contested", "the bot no longer relies on it");
+  assert.ok(!rows.list(b.id, bots.byId(b.id)!.generation, 20).some((r) => r.body.kind === "card"), "no card (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
   assert.equal(memories.list(b.id).find((m) => m.text === "The user is in Lisbon.")?.until, "2027-03-31");
   assert.match(prompts.at(-1) ?? "", /until/);
 });
@@ -113,7 +114,7 @@ test("n° 6 — group notes: kept under the group, only for its members, shown i
   assert.ok(builtinTools({ owner: user.id }).some((t) => t.spec.name === "group_note_save"));
 });
 
-test("n° 7 — the daily tidy merges and sets aside the bot's own notes, at most a fifth, one « Annuler » for all", async () => {
+test("n° 7 — the daily tidy merges and sets aside the bot's own notes, at most a fifth, silently (nothing in the chat)", async () => {
   const b = mk("Rangement");
   for (let i = 0; i < 10; i++) memories.add(b.id, `Fact number ${i} about the project.`, "learned");
   memories.add(b.id, "Imported fact.", "import");
@@ -123,7 +124,8 @@ test("n° 7 — the daily tidy merges and sets aside the bot's own notes, at mos
   // Notes are numbered oldest first among the open ones: 1 and 2 merged, 3 retired; 4 asked but past the budget.
   answer = JSON.stringify({ changes: [{ op: "merge", entries: [1, 2], text: "Facts 0 and 1 about the project." }, { op: "retire", entry: 3, why: "over" }, { op: "retire", entry: 4 }, { op: "retire", entry: 5 }] });
   const res = await tidyMemory(bots.byId(b.id)!);
-  assert.ok(res.undoId);
+  assert.equal(res.undoId, null);
+  assert.equal(rows.list(b.id, bots.byId(b.id)!.generation, 20).length, 0, "no notice, no card (docs/intelligence/FIN03-CARTES-NON-DEMANDEES.md)");
   const open = memories.list(b.id).filter((m) => m.status !== "archived");
   assert.ok(open.some((m) => m.text === "Facts 0 and 1 about the project."));
   // 13 notes offered? No: imported, pinned and owner-edited notes are not offered (11 offered → budget 2). Merge uses 2.
@@ -132,12 +134,11 @@ test("n° 7 — the daily tidy merges and sets aside the bot's own notes, at mos
   assert.equal(memories.list(b.id).find((m) => m.text === "Imported fact.")!.status, "active");
   assert.equal(memories.owned(user.id, pinned.id)!.status, "active");
   assert.equal(tidyDue(b.id), false, "once a day");
-  assert.equal(undoChange(bots.byId(b.id)!, res.undoId!), "done");
-  assert.equal(memories.list(b.id).filter((m) => m.status === "archived").length, 0, "everything came back in one go");
-  assert.ok(memories.list(b.id).some((m) => m.text === "Fact number 0 about the project."));
+  // Set aside, not deleted: Settings → Memory (Archived) brings them back; the merged note keeps its history.
+  assert.ok(memories.list(b.id).some((m) => m.text === "Fact number 1 about the project." && m.status === "archived"));
 });
 
-test("n° 7 — a note changed since the tidy blocks its undo (nothing half undone); sensitive notes get a card, never a change", async () => {
+test("n° 7 — sensitive notes are never merged by the tidy, and nobody is asked", async () => {
   const b = mk("Sensible");
   for (let i = 0; i < ENTRIES_MIN + 5; i++) memories.add(b.id, `Note ${i} about work.`, "learned");
   const s1 = memories.add(b.id, "The user takes medicine for asthma.", "learned", { category: "health" as any });
@@ -149,11 +150,7 @@ test("n° 7 — a note changed since the tidy blocks its undo (nothing half undo
   const res = await tidyMemory(bots.byId(b.id)!, true);
   assert.equal(memories.owned(user.id, s1.id)!.text, "The user takes medicine for asthma.", "not changed");
   assert.equal(res.asked, 1);
-  assert.ok(rows.list(b.id, bots.byId(b.id)!.generation, 20).some((r) => r.body.kind === "card" && r.body.card.type === "memory" && r.body.card.newText === "The user has asthma and takes medicine."));
+  assert.equal(memories.owned(user.id, s2.id)!.text, "The user has asthma.", "not changed either");
+  assert.equal(rows.list(b.id, bots.byId(b.id)!.generation, 20).length, 0, "no card asks the owner");
   assert.equal(memories.list(b.id).length, n, "nothing deleted");
-  // The retired note is edited again by the owner: the undo refuses rather than half-undo.
-  const retired = memories.list(b.id).find((m) => m.status === "archived")!;
-  changeNote(user, retired.id, { text: "Edited by the owner." });
-  assert.equal(undoChange(bots.byId(b.id)!, res.undoId!), "gone");
-  assert.equal(memories.owned(user.id, retired.id)!.text, "Edited by the owner.");
 });
