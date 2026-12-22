@@ -17,12 +17,14 @@ process.env.OPEN_SIGNUP = "1";
 process.env.EMAIL_VERIFICATION = "0";
 process.env.DEFAULT_MODEL = "script:script-1";
 process.env.SKLUBOT_NATIVE_TERMINAL = "1";
+process.env.SKLUBOT_TERMINAL_KEEP_AWAKE = "1";
 process.env.SKLUBOT_TERMINAL_LIFETIME_SECONDS = "600";
 delete process.env.HOSTED_MODE;
 delete process.env.SKLUBOT_SSH_PROFILES;
 
 const { api } = await import("../src/routes.js");
 const { initComputer, computerKind, screen } = await import("../src/computer.js");
+const { machineInfo } = await import("../src/linux.js");
 await initComputer();
 const skip = mustRun("docker", computerKind() !== "linux" && "Docker or prebuilt desktop image unavailable");
 
@@ -50,6 +52,7 @@ test("owner can use two live terminals via HTTP; reload finds them and another a
     const a=(await ok("POST",base)).id,b=(await ok("POST",base)).id;
     assert.notEqual(a,b);
     assert.deepEqual((await ok("GET",base)).sessions.sort(),[a,b].sort());
+    assert.equal(machineInfo(bot)?.busy,1,"one retained machine allocation for both terminals");
     assert.equal((await call(foreign,"GET",base+"/"+a)).status,404);
     assert.equal((await call(foreign,"POST",base+"/"+a+"/input",{key:"Enter"})).status,404);
     await ok("POST",base+"/"+a+"/input",{text:"printf '%s%s\\n' OLLOBU_ TERMINAL_OK"});
@@ -66,5 +69,6 @@ test("owner can use two live terminals via HTTP; reload finds them and another a
     assert.deepEqual((await ok("GET",base)).sessions,[b]);
     await ok("DELETE",base+"/"+b);
     assert.deepEqual((await ok("GET",base)).sessions,[]);
+    assert.equal(machineInfo(bot)?.busy,0,"last closed terminal releases reservation");
   }finally{await screen.reset(bot);}
 });
