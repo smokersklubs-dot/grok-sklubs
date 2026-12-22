@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
 
 // Platform item 7: the bot's files in the app — edit a text file (save keeps the previous version), rename / move /
 // new folder / delete (asks, and keeps a copy), extract a zip or tar with size and path guards.
@@ -21,6 +24,7 @@ const { api } = await import("../src/routes.js");
 const { config } = await import("../src/config.js");
 const { writeZip } = await import("../src/zipwrite.js");
 const { tarStream } = await import("../src/tarstream.js");
+const { tr } = await import("../src/i18n.js");
 const ops = await import("../src/botfileops.js");
 
 let jar = "";
@@ -145,7 +149,55 @@ test("everything that comes out of the decompression counts, even after the arch
   assert.ok(!existsSync(lib("suite")) && !leftovers().length);
 });
 
-test("ordinary archives give the same files: a project's .tar.gz, a .zip of photos", { skip: spawnSync("tar", ["--version"]).status !== 0 ? "no tar here" : false }, async () => {
+test("an archive whose names cannot exist here, or whose directory is wrong: a refusal that can be read, without a path of the server", async () => {
+  const twice = [{ name: "a.txt", data: "un" }, { name: "a.txt", data: "deux" }], under = [{ name: "a", data: "un" }, { name: "a/b.txt", data: "deux" }];
+  writeFileSync(lib("doublon.zip"), writeZip(twice));
+  writeFileSync(lib("doublon.tar"), await tarOf(twice.map((f) => tarFile(f.name, f.data))));
+  writeFileSync(lib("dessous.zip"), writeZip(under));
+  writeFileSync(lib("dessous.tar"), await tarOf(under.map((f) => tarFile(f.name, f.data))));
+  writeFileSync(lib("long.zip"), writeZip([{ name: `${"n".repeat(300)}.txt`, data: "x" }]));
+  writeFileSync(lib("long.tar"), await tarOf([tarFile(`${"n".repeat(300)}.txt`, "x")]));
+  writeFileSync(lib("chemin.zip"), writeZip([{ name: `${"d/".repeat(30_000)}x.txt`, data: "x" }]));
+  const wrong = writeZip([{ name: "a.txt", data: "un" }]), at = wrong.indexOf(Buffer.from([0x50, 0x4b, 1, 2]));
+  wrong.writeUInt32LE(0x7ffffff0, at + 42);
+  writeFileSync(lib("decalage.zip"), wrong);
+  for (const name of ["doublon.zip", "doublon.tar", "dessous.zip", "dessous.tar", "long.zip", "long.tar", "chemin.zip", "decalage.zip"]) {
+    const r = await extract(name);
+    assert.equal(r.status, 400, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
+    assert.match(r.json.error, name === "decalage.zip" ? /damaged or incomplete/ : /same name, or a name is too long/, name);
+    assert.ok(!existsSync(lib(name.replace(/\..*/, ""))), name);
+  }
+  writeFileSync(lib("coupee.tgz"), gzipSync(await tarOf([tarFile("a.txt", randomBytes(5000))])).subarray(0, 3000));
+  writeFileSync(lib("coupee.tar"), (await tarOf([tarFile("a.txt", "abc")])).subarray(0, 700));
+  for (const name of ["coupee.tgz", "coupee.tar"]) assert.equal((await extract(name)).json.error, "This archive is damaged or incomplete: nothing was extracted.", name);
+  for (const text of ["This archive is damaged or incomplete: nothing was extracted.", "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.", "Once extracted this archive would take more than {mb} MB: refused.", "This archive has more than {n} files."])
+    for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text, { mb: 200, n: 2000 }), tr("en", text, { mb: 200, n: 2000 }), `${lang}: ${text}`);
+  assert.equal(tr("fr", "Once extracted this archive would take more than {mb} MB: refused.", { mb: 200 }), "Une fois extraite, cette archive prendrait plus de 200 Mo : refusée.");
+  assert.deepEqual(leftovers(), []);
+});
+
+test("the extraction stops when the person who asked for it leaves", { timeout: 60_000 }, async () => {
+  const zeros = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+  writeFileSync(lib("longue.tgz"), Buffer.concat([gzipSync(await tarOf([tarFile("a.txt", "abc")])), ...Array.from({ length: 768 }, () => zeros)]));
+  const app = new Hono().route("/api", api as any);
+  const http = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
+  await new Promise<void>((r) => { if ((http as any).listening) r(); else http.once("listening", r); });
+  try {
+    await withLimit(64 * 1024 ** 3, async () => {
+      const leave = new AbortController();
+      const asked = fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/api/bots/${bot}/files/extract`, { method: "POST", headers: { "content-type": "application/json", cookie: jar }, body: JSON.stringify({ path: "longue.tgz", confirm: true }), signal: leave.signal });
+      for (let i = 0; i < 100 && !leftovers().length; i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(leftovers().length, 1, "the extraction is under way");
+      leave.abort();
+      await assert.rejects(asked);
+      await new Promise((r) => setTimeout(r, 1000));
+      assert.deepEqual(leftovers(), [], "its folder is gone one second later");
+      assert.ok(!existsSync(lib("longue")));
+    });
+  } finally { http.close(); (http as any).closeAllConnections?.(); }
+});
+
+test("ordinary archives give the same files: a project's .tar.gz, a .zip of photos; two at once wait for each other", { skip: spawnSync("tar", ["--version"]).status !== 0 ? "no tar here" : false }, async () => {
   const src = mkdtempSync(path.join(tmpdir(), "sklubot-projet-"));
   const files: Record<string, Buffer> = { "projet/package.json": Buffer.from('{"name":"x"}'), "projet/src/été.ts": Buffer.from("export {};\n"), "projet/vide.txt": Buffer.alloc(0), [`projet/${"dossier-au-nom-assez-long/".repeat(6)}lisez-moi.md`]: Buffer.from("# loin"), "projet/build.bin": randomBytes(2_000_000) };
   for (const [name, data] of Object.entries(files)) { mkdirSync(path.dirname(path.join(src, name)), { recursive: true }); writeFileSync(path.join(src, name), data); }
