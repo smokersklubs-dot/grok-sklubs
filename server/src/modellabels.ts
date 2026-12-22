@@ -10,7 +10,8 @@
 import { trPlain } from "./i18n.js";
 import { personalActive } from "./personalplan.js";
 import { bots } from "./store.js";
-import { defaultModelRef, resolveModel } from "./llm/index.js";
+import { freeServiceNote } from "./freeservice.js";
+import { awaitsAgreement, defaultModelRef, resolveModel } from "./llm/index.js";
 import type { Engine } from "./shared.js";
 import { isEngineRef } from "./agent/engine.js";
 
@@ -40,7 +41,7 @@ export function labelModels<T extends Choice>(models: T[], userId: string, local
 
 /** P8: what the server default really is for this account (« OpenRouter (gratuit) · openrouter/free »), never "demo:demo". */
 export function effectiveDefaultLabel(userId: string, locale: string): string | null {
-  try { const { provider, model } = resolveModel(defaultModelRef(), userId); return `${trPlain(locale, provider.label)} · ${model}`; } catch { return null; }
+  try { const { provider, model } = resolveModel(defaultModelRef(), userId); const note = awaitsAgreement(`${provider.id}:${model}`, userId) ? ` — ${freeServiceNote(locale)}` : ""; return `${trPlain(locale, provider.label)} · ${model}${note}`; } catch { return null; }
 }
 
 /**

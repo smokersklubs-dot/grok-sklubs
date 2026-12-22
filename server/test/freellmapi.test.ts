@@ -16,11 +16,12 @@ const { registerFreeLlmRoutes, freeLlmRef, freeLlmProviderFor, _setFreeLlmFetch 
 const { q } = await import("../src/db.js");
 const { unseal } = await import("../src/auth.js");
 const { users } = await import("../src/store.js");
+const { setFreeService } = await import("../src/freeservice.js");
 const { operatorPaid } = await import("../src/hosted.js");
 const { modelAvailable } = await import("../src/llm/index.js");
 await import("../src/apimodels.js");
 
-test("FreeLLMAPI is selectable without a key and personal credentials stay with the authenticated account", async () => {
+test("FreeLLMAPI is selectable without a key once agreed to, and personal credentials stay with the authenticated account", async () => {
   const first = users.create("first@example.com", "Premier", "unused", "fr");
   const second = users.create("second@example.com", "Deuxième", "unused", "fr");
   const app = new Hono<{ Variables: { user: UserRecord } }>();
@@ -38,8 +39,11 @@ test("FreeLLMAPI is selectable without a key and personal credentials stay with 
     return app.request(path, { method, headers: { "x-test-account": account, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   }
   const free = freeLlmRef("kilo-auto/free"), own = freeLlmRef("openrouter/free");
+  // The service without a key may keep and reuse messages: each account agrees to it first (free-service-consent.test.ts).
+  assert.equal(modelAvailable(free, first.id), false);
+  setFreeService(first.id, true);
   assert.ok(modelAvailable(free, first.id));
-  assert.ok(modelAvailable(free, second.id));
+  assert.equal(modelAvailable(free, second.id), false);
   assert.equal(modelAvailable(own, second.id), false);
   assert.equal(operatorPaid(first.id, "up-freellmapi"), false);
   assert.equal((await request("first", "PUT", "/freellmapi/elsewhere", { key: "fake-api-key" })).status, 400);
@@ -80,6 +84,7 @@ test("free models call each service's own API directly: Kilo without a key, Open
     app.use("*", async (c, next) => { c.set("user", owner); await next(); });
     registerFreeLlmRoutes(app, async () => new Response(null, { status: 200 }));
     await app.request("/freellmapi/openrouter", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: "sk-or-own-key" }) });
+    setFreeService(owner.id, true);
     const p = freeLlmProviderFor(owner.id)!;
     const ask = (model: string) => p.runTurn({ model, system: "s", messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }], tools: [], effort: "medium" } as any);
     const free = await ask("kilo-auto/free");

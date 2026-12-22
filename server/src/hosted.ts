@@ -4,7 +4,7 @@ import path from "node:path";
 import { emit } from "./bus.js";
 import { config } from "./config.js";
 import { q } from "./db.js";
-import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js";
+import { QWEN_PRIVATE_ID, setProviderGate, type LlmProvider, type TurnResult } from "./llm/index.js"; import { FREE_ID, freeStopNotice } from "./freemodels.js"; import { freeServiceOffer, noAiNotice } from "./freeservice.js";
 import { NATIVE_FREE_LLM_ID } from "./llm/freellmapi-models.js";
 import type {
   AdminAuditEntry, AdminCustomer, HostedAccountView, HostedEstimates, HostedLegal, HostedNoticeAction, HostedPlan, HostedSettings,
@@ -608,6 +608,7 @@ function stopEnglish(reason: HostedStopReason, userId: string): { text: string; 
 export function stopNotice(userId: string, reason: HostedStopReason, opts: { member?: boolean; limit?: PlanLimitError } = {}): RowBody {
   const loc = users.localeOf(userId);
   const contactUrl = hostedSettings.get().contactUrl || undefined; if (reason === "free") return freeStopNotice(userId); // the free models' share (freemodels.ts)
+  if (reason === "no_ai") return noAiNotice(userId, contactUrl);
   if (reason === "limit" && opts.limit) return { kind: "notice", tone: "warn", text: opts.limit.text(loc), action: { kind: "plan", reason: "limit", limit: opts.limit.kind, contactUrl } };
   const resetAt = monthBounds().end;
   let body: string;
@@ -618,7 +619,8 @@ export function stopNotice(userId: string, reason: HostedStopReason, opts: { mem
   else if (reason === "budget") body = hm(loc, stopEnglish("budget", userId).text, { budget: eur(budgetEur(userId)), date: dateText(loc, resetAt) });
   else if (reason === "engines" && opts.member) body = hm(loc, "This bot runs on its owner's personal Claude or ChatGPT subscription, which only its owner may use. Ask its owner to give it an API model to share it.");
   else body = hm(loc, stopEnglish(reason, userId).text);
-  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: body, action: { kind: "plan", reason, ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
+  const offer = reason === "byok" || creditsOnly ? freeServiceOffer(userId) : null; // nothing of its own to think with: both ways forward on the card
+  return { kind: "notice", tone: reason === "suspended" ? "error" : "warn", text: offer ? `${body} ${offer}` : body, action: { kind: "plan", reason, ...(offer ? { freeService: true } : {}), ...(reason === "budget" && !creditsOnly ? { resetAt } : {}), ...(creditsOnly ? { credits: true, forSale } : {}), contactUrl } };
 }
 /** Background work (routines, check-ins, goals) is told once per account, reason and day, not at every attempt. */
 const toldToday = new Set<string>();

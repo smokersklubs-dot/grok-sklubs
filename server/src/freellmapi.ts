@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { seal, unseal } from "./auth.js";
 import { q } from "./db.js";
+import { freeServiceAccepted, registerFreeService, requireFreeService } from "./freeservice.js";
 import { RateWindow } from "./hardening.js";
 import { localize } from "./lang/index.js";
 import { ANONYMOUS_MODEL, FREE_LLM_PROVIDERS, isFreeLlmProviderId, NATIVE_FREE_LLM_ID, type FreeLlmProviderId } from "./llm/freellmapi-models.js";
@@ -55,17 +56,23 @@ const directFetch: Fetch = (url, init) => outbound(url, { ...init, redirect: "er
  * runtime made it before. Off elsewhere (development, tests), so an account never finds a free model it did not ask for.
  */
 export const freeLlmEnabled = () => process.env.FREELLMAPI_ENABLED === "1";
+const KILO_FREE = "kilo-auto/free";
+registerFreeService({ name: "Kilo", offeredTo: freeLlmEnabled });
 
 export function freeLlmProviderFor(userId: string): (LlmProvider & { readsImages(model: string): boolean }) | null {
   if (!freeLlmEnabled()) return null;
+  const own = () => savedFor(userId).map((row) => FREE_LLM_PROVIDERS[row.provider].model);
   return {
     id: NATIVE_FREE_LLM_ID,
     label: "FreeLLMAPI",
     available: () => true,
-    models: ["kilo-auto/free", ...savedFor(userId).map((row) => FREE_LLM_PROVIDERS[row.provider].model)],
+    // The first one answers a bot without a model: the account's own keys come before a service it has not agreed to.
+    models: freeServiceAccepted(userId) ? [KILO_FREE, ...own()] : [...own(), KILO_FREE],
+    awaitsAgreement: (id: string) => id === KILO_FREE && !freeServiceAccepted(userId),
     async runTurn(req: TurnRequest) {
       const { model } = req;
-      const anonymous = model === "kilo-auto/free";
+      const anonymous = model === KILO_FREE;
+      if (anonymous) requireFreeService(userId);
       if (anonymous && req.probe) return { content: [], stopReason: "end", usage: { inputTokens: 0, outputTokens: 0, cachedTokens: 0, costUsd: 0 }, model };
       const route = routeFor(model);
       const saved = anonymous ? [] : savedFor(userId).filter((row) => FREE_LLM_PROVIDERS[row.provider] === route);
@@ -98,7 +105,7 @@ export function registerFreeLlmRoutes(api: Hono<any>, verify = guardedFetch) {
   function status(userId: string) {
     const connected = new Set(savedFor(userId).map((row) => row.provider));
     return {
-      available: freeLlmEnabled(), freeRef: freeLlmRef("kilo-auto/free"), dailyLimit: DAILY_FREE_CALLS,
+      available: freeLlmEnabled(), accepted: freeServiceAccepted(userId), freeRef: freeLlmRef(KILO_FREE), dailyLimit: DAILY_FREE_CALLS,
       providers: Object.entries(FREE_LLM_PROVIDERS).map(([id, route]) => ({ id, name: route.name, link: route.link, ref: freeLlmRef(route.model), connected: connected.has(id as FreeLlmProviderId) })),
     };
   }

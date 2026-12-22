@@ -147,7 +147,7 @@ export function resolveModel(ref: string | null | undefined, userId?: string | n
   const group = groupRoute && userId ? groupRoute.provider(userId) : null;
   if (group && isGroupRef(ref) && groupRoute!.has(userId!, ref!.slice(ref!.indexOf(":") + 1))) return { provider: group, model: ref!.slice(ref!.indexOf(":") + 1) };
   const raw = resolveRaw(ref, userId);
-  const dflt = group && freeRoute && raw.provider.id === freeRoute.id && !isFreeRef(ref) ? groupRoute!.freeDefault(userId!) : null;
+  const dflt = group && freeRoute && raw.provider.id === freeRoute.id && !isFreeRef(ref) && !raw.provider.awaitsAgreement?.(raw.model) ? groupRoute!.freeDefault(userId!) : null;
   return dflt ? { provider: group!, model: dflt } : handOut(userId, raw);
 }
 function resolveRaw(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
@@ -190,8 +190,14 @@ export function defaultModelRef(): string {
   return `${first.id}:${first.models[0]}`;
 }
 
+/** Whether a reference names an external free service this account has not agreed to yet (freeservice.ts). */
+export function awaitsAgreement(ref: string, userId?: string | null): boolean {
+  const p = isFreeRef(ref) ? freeFor(userId) : isUserProviderRef(ref) ? userProviderFor(ref, userId) : null;
+  return !!p?.awaitsAgreement?.(ref.slice(ref.indexOf(":") + 1));
+}
 /** Whether a reference names a model of a provider that is set up here (unlike resolveModel, never falls back). */
 export function modelAvailable(ref: string, userId?: string | null): boolean {
+  if (awaitsAgreement(ref, userId)) return false;
   if (isFreeRef(ref)) return !!freeFor(userId);
   if (isGroupRef(ref)) return !!userId && groupRoute!.has(userId, ref.slice(ref.indexOf(":") + 1));
   if (isUserProviderRef(ref)) {

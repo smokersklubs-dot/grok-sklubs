@@ -132,6 +132,13 @@ requête : `FREE_DATA_COLLECTION=deny` (ou `allow`) et `FREE_ZDR=1` (conservatio
 dit si ça marche. Dis-le dans ta politique de confidentialité : les messages envoyés aux modèles gratuits passent par
 OpenRouter et ses fournisseurs.
 
+Chaque compte doit d'abord **donner son accord** : tant qu'il ne l'a pas fait, rien ne part vers un service gratuit
+externe (OpenRouter avec la clé du serveur, ou Kilo quand `FREELLMAPI_ENABLED=1`), ni comme secours automatique d'un
+autre modèle, ni faute d'autre modèle. Le bot garde le message et affiche une carte : connecter une clé ou un compte,
+ou accepter le service gratuit en sachant qu'il peut garder et réutiliser les messages. L'accord est daté, écrit dans
+l'activité du compte, et se retire dans Réglages → Modèles. Les comptes créés avant ce changement doivent eux aussi le
+donner. Code : `server/src/freeservice.ts`.
+
 **5. L'essai réel (à faire une fois la clé posée).** `OPENROUTER_API_KEY=sk-or-… node scripts/release/openrouter-free-check.mjs`
 liste les modèles gratuits qui savent utiliser des outils, fait un petit tour de bot avec un outil sur `openrouter/free`
 et sur 3 modèles `:free`, et écrit PASS/FAIL, la durée et le modèle qui a répondu. Sans clé, il écrit « NO KEY — NOT

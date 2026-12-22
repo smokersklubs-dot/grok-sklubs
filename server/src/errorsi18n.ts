@@ -109,6 +109,7 @@ export const ERRORS_FR: Record<string, string> = {
   "fallbackModels must be a list.": "fallbackModels doit être une liste.",
   "mutualAid must be true or false.": "mutualAid doit valoir true ou false.",
   "freeRelay must be true or false.": "freeRelay doit valoir true ou false.",
+  "freeServiceAccepted must be true or false.": "freeServiceAccepted doit valoir true ou false.",
   "Unknown decision.": "Décision inconnue.",
   "That is not a question.": "Ce n'est pas une question.",
   "Pick or write an answer.": "Choisis ou écris une réponse.",

@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { getLive, setLive } from "./bus.js";
 import { tr } from "./i18n.js";
 import { freeModelFamily } from "./free-model-relay.js";
+import { NoAiError, noAiText } from "./freeservice.js";
 import { defaultModelRef, modelLabel, ProviderError, resolveModel } from "./llm/index.js";
 import { callHooks } from "./llm/timeouts.js";
 import { bots, rowScope, users, type BotRecord, type UserRecord } from "./store.js";
@@ -37,6 +38,7 @@ const isEngine = (ref: string) => /^(claude-code|codex):/.test(ref);
 
 /** What a failed call means for the person, in their language. */
 export function classify(err: unknown, locale: UserRecord["locale"]): Pick<ModelHealth, "status" | "reason" | "fix"> {
+  if (err instanceof NoAiError) return { status: "none", reason: noAiText(locale), fix: "models" };
   const msg = String((err as Error)?.message ?? err);
   const status = err instanceof ProviderError ? err.status : undefined;
   if (status === 401 || status === 403 || /rejected the credentials|invalid.{0,12}api.?key|unauthori[sz]ed|authentication/i.test(msg))
@@ -94,6 +96,11 @@ export async function botHealth(bot: BotRecord, user: UserRecord, fresh = false)
 
 /** Forget what is known (tests, or after the user changed a key). */
 export const resetModelHealth = () => { cache.clear(); flying.clear(); };
+/** What this account may use has just changed: its results are forgotten, and the messages kept for lack of a model go out. */
+export function modelsChanged(userId: string) {
+  for (const k of cache.keys()) if (k.startsWith(keyOf(userId, ""))) cache.delete(k);
+  replayKept(userId);
+}
 
 /** At start-up: each distinct model the bots use, per account, a few seconds apart (at most `max`). */
 export async function checkAtStartup(max = 20, gapMs = 2000): Promise<number> {

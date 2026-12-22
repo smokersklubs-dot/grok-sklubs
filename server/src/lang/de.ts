@@ -2989,6 +2989,7 @@ export const de: Record<string, string> = {
   "fallbackModels must be a list.": "fallbackModels muss eine Liste sein.",
   "mutualAid must be true or false.": "mutualAid muss true oder false sein.",
   "freeRelay must be true or false.": "freeRelay muss true oder false sein.",
+  "freeServiceAccepted must be true or false.": "freeServiceAccepted muss true oder false sein.",
   "Unknown decision.": "Unbekannte Entscheidung.",
   "That is not a question.": "Das ist keine Frage.",
   "Pick or write an answer.": "Wähle oder schreib eine Antwort.",

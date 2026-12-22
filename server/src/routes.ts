@@ -12,7 +12,7 @@ import { QWEN_PRIVATE_ID, qwenModelChoices } from "./qwen-private.js"; import { 
 import { registerGraphicDocRoutes } from "./graphicdocroutes.js"; import { registerSectionRoutes } from "./sectionroutes.js"; import { reopenThread } from "./threadmeta.js"; import { registerChatComfortRoutes } from "./chatcomfortroutes.js"; import { registerBrandKitRoutes } from "./brandkitroutes.js"; import { registerWorkflowDraftRoutes } from "./workflow-draft-routes.js"; import { registerWorkflowRunRoutes } from "./workflow-run-routes.js"; import { registerPhoneInboundRoutes } from "./phoneinbound.js"; import { registerSiteRoutes } from "./sites.js"; import { registerSocialRoutes, registerSocialSiteRoutes } from "./social-routes.js"; import { socialRemoteEnabled } from "./social-local-policy.js"; import { registerDesignRoutes } from "./design-routes.js"; import { registerFactsRoutes } from "./factsroutes.js"; import { putInTrash } from "./bottrash.js"; import { registerStopCauseRoutes } from "./stopcauseroutes.js"; import { registerPersonalCommandRoutes } from "./personalcommandroutes.js"; import { registerDoctorRoutes } from "./doctorroutes.js"; import { registerComputerHoursRoutes } from "./computerhoursroutes.js"; import { registerMailSignatureRoutes } from "./native/mailsignatureroutes.js"; import { registerCodeBoxRoutes } from "./codeboxroutes.js"; import { registerLiveActivityRoutes } from "./liveactivity.js"; import { buildInfo } from "./buildinfo.js";
 import { createHash } from "node:crypto";
 import { freeLlmProviderFor, freeLlmRef, registerFreeLlmRoutes } from "./freellmapi.js";
-import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js";
+import { defaultFreeBackups, freeModelFamily } from "./free-model-relay.js"; import { freeServiceNote, freeServicesFor, setFreeService } from "./freeservice.js";
 import { refreshFreePickerModels } from "./freemodels.js";
 import { closeSync, createReadStream } from "node:fs";
 import path from "node:path";
@@ -52,7 +52,7 @@ import { config } from "./config.js";
 import { connectors, NeedsClientIdError, oauthRedirectUri } from "./connectors.js";
 import { isValidTimezone } from "./cron.js";
 import { pickLocale, tr } from "./i18n.js";
-import { defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js";
+import { awaitsAgreement, defaultModelRef, listProviders, modelAvailable, providersFor } from "./llm/index.js";
 import { publicRoutine, routines, runs } from "./routines.js"; import { registerRoutinePlusRoutes, runNowGuard } from "./routineplusroutes.js"; import { privateOption, registerConnectorPlusRoutes } from "./connectorplusroutes.js";
 import { fireCheckin, fireRoutine, schedule, unschedule } from "./scheduler.js";
 import { REACTIONS, type CheckinSettings, type ReactionEmoji, type ServerEvent, type VideoStatus } from "./shared.js";
@@ -147,7 +147,7 @@ import { registerHostedPages, registerHostedPrivate, registerHostedPublic, suspe
 import { TodayError, todayReport, todaySettings } from "./today.js";
 import { registerBotClients, registerBotClientSettings } from "./botaccessroutes.js"; import { registerChannelRoutes } from "./channelroutes.js"; import { registerViewRoutes } from "./viewroutes.js"; import { registerChatPlusRoutes, registerMetricsRoute } from "./chatplusroutes.js"; import { registerCreationRoutes } from "./creationroutes.js";
 import { registerSentinelRoutes } from "./sentinel/routes.js"; import { registerHookRoutes, registerHookSettingsRoutes } from "./hookroutes.js"; import { registerReportRoutes } from "./reports.js"; import { hideBlocked, registerModerationRoutes } from "./moderation.js"; import { checkDeletionProof, registerAccountDeletionPages, registerAccountDeletionRoutes } from "./accountdeletion.js";
-import { registerAnnouncementRoutes } from "./announceroutes.js"; import { registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
+import { registerAnnouncementRoutes } from "./announceroutes.js"; import { modelsChanged, registerModelHealthRoutes } from "./modelhealth.js"; import { registerEngineWarmupRoutes } from "./enginewarmup.js";
 import { registerSkillsLibraryRoutes } from "./skillsroutes.js";
 import { registerOpenRouterRoutes } from "./openrouterroutes.js"; import { registerOpenRouterOAuthPublic, registerOpenRouterOAuthRoutes } from "./openrouteroauth.js"; import { refuseCreditless } from "./modelplusroutes.js"; import { registerExtensionRoutes, registerPhonePublic } from "./extroutes.js"; import { registerMeetingBotRoutes } from "./meetingbot/routes.js"; // wave 7: L172 L174 L177 L178 L179
 import { registerSubscriptionConnectRoutes } from "./subscriptionconnect.js";
@@ -603,14 +603,14 @@ api.put("/prefs", async (c) => {
 // `bot`: the bot whose settings are open; the subscription tools' real model list is read on its computer first (if on).
 const availableModels = async (userId: string, botId?: string, locale = "en") => withQwenChoice([
     // Hosted mode: the server's own models only for plans that use the operator's keys (never "bring your own key").
-    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.available() && modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId)).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
+    ...providersFor(userId).filter((p) => p.id !== QWEN_PRIVATE_ID && p.available() && (modelAvailable(`${p.id}:${p.models[0] ?? ""}`, userId) || !!p.awaitsAgreement?.(p.models[0] ?? ""))).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.label, model: m, kind: "api" as const }))),
     // The user's own providers (Settings → Models): theirs only.
     ...apiProviders.list(userId).filter((p) => p.hasKey && p.preset !== "monservice").flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m.id}`, provider: p.name, model: m.id, kind: "api" as const }))),
     ...(freeLlmProviderFor(userId)?.models ?? []).map((model) => ({ ref: freeLlmRef(model), provider: "FreeLLMAPI", model, kind: "api" as const })),
     // Hosted mode: an operator's providers lent to this account's plan (by name and models only).
     ...(lentProviderIds(userId).length ? apiProviders.lentTo(userId).flatMap((p) => p.models.map((m) => ({ ref: `${p.id}:${m}`, provider: p.name, model: m, kind: "api" as const }))) : []),
     ...(subscriptionEnginesFor(userId) ? await engineModelsFor(userId, botId) : []),
-  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId) })), userId, locale);
+  ].map((model) => ({ ...model, free: model.kind === "api" && !!freeModelFamily(model.ref, userId), ...(awaitsAgreement(model.ref, userId) ? { unavailable: true as const, note: freeServiceNote(locale) } : {}) })), userId, locale);
 /** « Qwen (serveur privé) » (qwen-private.ts): one entry per model the engine serves, for the accounts that may use it. */
 async function withQwenChoice<T extends { ref: string }>(list: T[], userId: string, locale: string): Promise<Array<T | Awaited<ReturnType<typeof qwenModelChoices>>[number]>> {
   return [...list, ...(await qwenModelChoices(userId, locale))];
@@ -1021,12 +1021,13 @@ api.post("/bots/:id/rows/:seq/undo", (c) => {
 });
 
 // ── Reliability (backup models, retries, continuations) and the shared profile ──
-const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
+const reliabilityOf = (userId: string) => ({ ...settings.reliability(userId), envFallbacks: config.fallbackModels, freeDefaults: defaultFreeBackups(userId), freeServices: freeServicesFor(userId) }); // automatic backup with nothing chosen (agent/reliability.ts)
 api.get("/reliability", (c) => c.json(reliabilityOf(c.get("user").id)));
 api.put("/reliability", async (c) => {
   const b = await body(c);
   const int = (v: unknown, max: number) => (v === undefined ? undefined : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max ? (v as number) : fail(400, `Pick a number from 0 to ${max}.`));
   if (b.fallbackModels !== undefined && !Array.isArray(b.fallbackModels)) fail(400, "fallbackModels must be a list.");
+  if (b.freeServiceAccepted !== undefined && typeof b.freeServiceAccepted !== "boolean") fail(400, "freeServiceAccepted must be true or false.");
   settings.saveReliability(c.get("user").id, {
     ...(b.fallbackModels !== undefined ? { fallbackModels: cleanModelList(b.fallbackModels) } : {}),
     ...(b.maxRetries !== undefined ? { maxRetries: int(b.maxRetries, RELIABILITY_LIMITS.maxRetries) } : {}),
@@ -1034,6 +1035,7 @@ api.put("/reliability", async (c) => {
     ...(b.mutualAid !== undefined ? { mutualAid: typeof b.mutualAid === "boolean" ? b.mutualAid : fail(400, "mutualAid must be true or false.") } : {}),
     ...(b.freeRelay !== undefined ? { freeRelay: typeof b.freeRelay === "boolean" ? b.freeRelay : fail(400, "freeRelay must be true or false.") } : {}),
   });
+  if (b.freeServiceAccepted !== undefined) { setFreeService(c.get("user").id, b.freeServiceAccepted); modelsChanged(c.get("user").id); } // external free services (freeservice.ts)
   return c.json(reliabilityOf(c.get("user").id));
 });
 api.get("/profile", (c) => c.json({ profile: settings.profile(c.get("user").id) }));
