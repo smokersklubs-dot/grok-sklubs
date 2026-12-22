@@ -169,6 +169,23 @@ test("bot documents stay in their original project on move and remain removable 
   assert.deepEqual(matches(bots.byId(bot.id)!), []);
 });
 
+test("« Utiliser ici »: the owner alone brings a moved bot's document into its project of today", async () => {
+  const bot = createBot(one);
+  const doc = addDoc(owner.id, { kind: "bot", id: bot.id }, "Sillage", "fabrication artisanale", { market: "FR" });
+  const matches = () => searchDocs(bots.byId(bot.id)!, "fabrication artisanale", 5, "FR").map((h) => h.doc);
+  for (const sectionId of [two, null]) {
+    bots.patch(bot.id, { sectionId });
+    assert.equal((await call("b", "POST", `/docbase/${doc.id}/here`)).status, 404, "never another account");
+    assert.deepEqual(matches(), []);
+    assert.equal((await call("a", "POST", `/docbase/${doc.id}/here`)).status, 200);
+    assert.deepEqual(matches(), ["Sillage"]);
+  }
+  bots.patch(bot.id, { sectionId: one });
+  assert.deepEqual(matches(), [], "it follows the owner's last choice, not the bot");
+  const shared = addDoc(owner.id, { kind: "section", id: one }, "Commun", "fabrication artisanale");
+  assert.equal((await call("a", "POST", `/docbase/${shared.id}/here`)).status, 404, "a project's own document stays the project's");
+});
+
 test("owner export keeps project provenance and excludes the other account", async () => {
   const local = (await call("a", "GET", "/export/data")).json.work;
   const remote = (await call("b", "GET", "/export/data")).json.work;

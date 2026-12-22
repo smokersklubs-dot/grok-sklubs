@@ -3655,6 +3655,7 @@ export const pt: PartialDict = {
   "places.docText": "Cole o texto aqui",
   "places.docVersion": "Versão (opcional)",
   "places.docOtherProject": "Inativo neste projeto",
+  "places.docUseHere": "Usar aqui",
   "places.docMarket": "Mercado · código do país (BR, PT…)",
   "places.docValidFrom": "Válido a partir de (opcional)",
   "places.docValidUntil": "Válido até (opcional)",

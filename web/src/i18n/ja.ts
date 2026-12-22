@@ -4770,6 +4770,7 @@ export const ja: PartialDict = {
   "places.docText": "ここにテキストを貼り付け",
   "places.docVersion": "バージョン（任意）",
   "places.docOtherProject": "このプロジェクトでは無効",
+  "places.docUseHere": "ここで使う",
   "places.docMarket": "市場 · 国コード（JP、FR など）",
   "places.docValidFrom": "有効開始日（任意）",
   "places.docValidUntil": "有効期限（任意）",

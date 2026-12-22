@@ -4877,6 +4877,7 @@ export const en = {
   "places.docText": "Paste the text here",
   "places.docVersion": "Version (optional)",
   "places.docOtherProject": "Inactive in this project",
+  "places.docUseHere": "Use here",
   "places.docMarket": "Market · country code (FR, BE…)",
   "places.docValidFrom": "Valid from (optional)",
   "places.docValidUntil": "Valid until (optional)",

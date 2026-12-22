@@ -3632,6 +3632,7 @@ export const zh: PartialDict = {
   "places.docText": "把文本粘贴到这里",
   "places.docVersion": "版本（可选）",
   "places.docOtherProject": "在此项目中未启用",
+  "places.docUseHere": "在此使用",
   "places.docMarket": "市场 · 国家代码（CN、FR 等）",
   "places.docValidFrom": "生效日期（可选）",
   "places.docValidUntil": "有效期至（可选）",

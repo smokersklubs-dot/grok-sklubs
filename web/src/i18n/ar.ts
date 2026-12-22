@@ -4966,6 +4966,7 @@ export const ar: PartialDict = {
   "places.docText": "الصق النص هنا",
   "places.docVersion": "الإصدار (اختياري)",
   "places.docOtherProject": "غير نشط في هذا المشروع",
+  "places.docUseHere": "استخدامه هنا",
   "places.docMarket": "السوق · رمز الدولة (AE، EG…)",
   "places.docValidFrom": "صالح من (اختياري)",
   "places.docValidUntil": "صالح حتى (اختياري)",

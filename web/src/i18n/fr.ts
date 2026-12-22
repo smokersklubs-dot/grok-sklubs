@@ -4879,6 +4879,7 @@ export const fr: Dict = {
   "places.docText": "Colle le texte ici",
   "places.docVersion": "Version (facultatif)",
   "places.docOtherProject": "Inactif dans ce projet",
+  "places.docUseHere": "Utiliser ici",
   "places.docMarket": "Marché · code pays (FR, BE…)",
   "places.docValidFrom": "Valable à partir du (facultatif)",
   "places.docValidUntil": "Valable jusqu’au (facultatif)",

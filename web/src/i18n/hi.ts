@@ -4819,6 +4819,7 @@ export const hi: PartialDict = {
   "places.docText": "टेक्स्ट यहाँ पेस्ट करें",
   "places.docVersion": "संस्करण (वैकल्पिक)",
   "places.docOtherProject": "इस प्रोजेक्ट में निष्क्रिय",
+  "places.docUseHere": "यहाँ इस्तेमाल करें",
   "places.docMarket": "बाज़ार · देश कोड (IN, FR…)",
   "places.docValidFrom": "इस तारीख से मान्य (वैकल्पिक)",
   "places.docValidUntil": "इस तारीख तक मान्य (वैकल्पिक)",
