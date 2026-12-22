@@ -8,8 +8,9 @@ import { test } from "node:test";
 // (FREE_PLAN_COMPUTER=personal), against a fake `docker` on the PATH: together they take part of the places only, their
 // background jobs end sooner, and they may have their own monthly hours. Paying accounts keep the server's limits.
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-freeshare-"));
+process.env.DATA_DIR = path.join(root, "data");
 Object.assign(process.env, {
-  DATA_DIR: path.join(root, "data"), SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", BOT_LINK: "socket", COMPUTER_DISK_MIN_MB: "1",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", BOT_LINK: "socket", COMPUTER_DISK_MIN_MB: "1",
   HOSTED_MODE: "1", FREE_PLAN_COMPUTER: "personal", MAX_DESKTOPS: "4", COMPUTER_WAIT_SEC: "1", DEFAULT_MODEL: "demo:demo", DEMO_MODE: "1",
 });
 for (const k of ["JOB_MAX_HOURS", "COMPUTER_HOURS_MONTH", "FREE_PLAN_DESKTOPS", "FREE_PLAN_JOB_HOURS", "FREE_PLAN_HOURS_MONTH", "MAX_DESKTOPS_PER_ACCOUNT", "MAX_DESKTOPS_PER_ACCOUNT_OPERATOR"]) delete process.env[k];

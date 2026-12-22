@@ -13,8 +13,9 @@ import { WebSocket } from "ws";
 //  - its public pages and links, only when the operator suspended it — a late payment never takes a customer's pages down;
 //  - nothing of the account is deleted; if the person deletes it, the same address cannot open a new account.
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-suspend-"));
+process.env.DATA_DIR = path.join(root, "data");
 Object.assign(process.env, {
-  DATA_DIR: path.join(root, "data"), SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", BOT_LINK: "socket",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", BOT_LINK: "socket",
   HOSTED_MODE: "1", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", FREE_PLAN_COMPUTER: "personal", PUBLIC_URL: "https://bots.example.test", DEFAULT_MODEL: "slow:slow-1", COMPUTER_WAIT_SEC: "1",
 });
 for (const k of ["PAGES_ORIGIN", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE", "AUX_MODEL", "FALLBACK_MODEL", "FALLBACK_MODELS"]) delete process.env[k];

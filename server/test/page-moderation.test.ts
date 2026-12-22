@@ -6,8 +6,9 @@ import { test } from "node:test";
 
 // The public pages of a hosted service (pagemoderation.ts, pagepublic.ts): a visitor sees whose page it is and can report
 // it, the operator reads the reports and can take a page down, and it stays down.
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-pagemod-"));
 Object.assign(process.env, {
-  DATA_DIR: mkdtempSync(path.join(tmpdir(), "sklubot-pagemod-")), SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser",
   HOSTED_MODE: "1", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", PUBLIC_URL: "https://bots.example.test", TRUST_PROXY: "1", DEFAULT_MODEL: "demo:demo",
 });
 for (const k of ["PAGES_ORIGIN", "ALLOWED_EMAILS", "SETUP_CODE", "SKLUBOT_SETUP_CODE"]) delete process.env[k];

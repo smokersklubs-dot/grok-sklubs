@@ -12,6 +12,7 @@ import { createGunzip, createGzip } from "node:zlib";
 
 // The tar reader (tarstream.ts) on archives that are not well made: a refusal, always, in a bounded time and memory, and no
 // file left open. The same reader restores the backups: a healthy one, however big, must always come back.
+process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "sklubot-arch-data-"));
 const { entryHeader, extractTo, sumLine, tarReader, tarStream } = await import("../src/tarstream.js");
 const { ARCHIVE_FORMAT, readArchive } = await import("../src/backuparchive.js");
 const { encryptStream, generateIdentity } = await import("../src/agecrypt.js");

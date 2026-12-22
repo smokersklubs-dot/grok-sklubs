@@ -34,6 +34,7 @@ chmodSync(path.join(bin, "docker"), 0o755);
 process.env.PATH = `${bin}:${process.env.PATH}`;
 process.env.BENCH_COMPUTER = "linux";
 process.env.BOT_LINK = "socket";
+process.env.DATA_DIR = path.join(bin, "..", "data"); // the bench sets its own
 await import("./injection-bench.test.js");
 
 const { api } = await import("../src/routes.js");

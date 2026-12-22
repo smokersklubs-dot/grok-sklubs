@@ -61,7 +61,8 @@ switch (a[0]) {
   chmodSync(path.join(bin, "docker"), 0o755);
 
   test("the computers are set up as soon as Docker answers: network made, computers found again, old disposable ones wiped", async () => {
-    Object.assign(process.env, { PATH: `${bin}:${process.env.PATH}`, DATA_DIR: path.join(root, "data"), DATA_VOLUME: "essai_data", SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", HOSTED_MODE: "1", EMAIL_VERIFICATION: "0" });
+    process.env.DATA_DIR = path.join(root, "data");
+    Object.assign(process.env, { PATH: `${bin}:${process.env.PATH}`, DATA_VOLUME: "essai_data", SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "linux", HOSTED_MODE: "1", EMAIL_VERIFICATION: "0" });
     const { bots, users } = await import("../src/store.js");
     const { computerKind, initComputer, screen } = await import("../src/computer.js");
     const { linuxMachines } = await import("../src/linux.js");

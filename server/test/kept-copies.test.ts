@@ -8,8 +8,9 @@ import { test } from "node:test";
 // (botfileops.ts), and the copies kept outside the library (keptcopies.ts: earlier versions, renders of a creation)
 // never take more room than the plan's storage.
 const root = mkdtempSync(path.join(tmpdir(), "sklubot-copies-"));
+process.env.DATA_DIR = root;
 Object.assign(process.env, {
-  DATA_DIR: root, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", HOSTED_MODE: "1", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", DEFAULT_MODEL: "demo:demo",
+  SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", HOSTED_MODE: "1", OPEN_SIGNUP: "1", EMAIL_VERIFICATION: "0", DEFAULT_MODEL: "demo:demo",
 });
 const { api } = await import("../src/routes.js");
 const { config } = await import("../src/config.js");
