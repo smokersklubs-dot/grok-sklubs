@@ -47,6 +47,29 @@ export async function firstBytes(res: Response, max = PAGE_BYTES): Promise<Buffe
 export const firstText = async (res: Response, max = PAGE_BYTES): Promise<string> => new TextDecoder().decode(await firstBytes(res, max));
 export const firstJson = async (res: Response, max = PAGE_BYTES): Promise<unknown> => JSON.parse(await firstText(res, max));
 
+/**
+ * The same answer for a reader that is not ours (the MCP client): past `max` bytes it breaks off with an error and its
+ * connection is closed. A stream of events may last for hours: what is counted there is the event under way.
+ */
+export function boundedAnswer(res: Response, max = ANSWER_BYTES): Response {
+  if (!res.body) return res;
+  const events = /^\s*text\/event-stream\b/i.test(res.headers.get("content-type") ?? "");
+  let size = 0, tail: Uint8Array = new Uint8Array(0);
+  const body = res.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(part, out) {
+      size += part.byteLength;
+      if (events) { // an empty line ends an event; it may be cut between two parts
+        const seen = Buffer.concat([tail, part]), end = Math.max(seen.lastIndexOf("\n\n"), seen.lastIndexOf("\n\r\n"), seen.lastIndexOf("\r\r"));
+        if (end >= 0) size = seen.length - end;
+        tail = seen.subarray(-2);
+      }
+      if (size > max) throw new Error("The answer is too long.");
+      out.enqueue(part);
+    },
+  }));
+  return Object.defineProperty(new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers }), "url", { value: res.url });
+}
+
 /** A page as text, in its own encoding; `cut` when it goes on past PAGE_BYTES. */
 export async function decodedPage(res: Response): Promise<{ text: string; cut: boolean }> {
   const bytes = await firstBytes(res, PAGE_BYTES + 1);

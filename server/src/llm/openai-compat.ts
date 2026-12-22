@@ -235,10 +235,13 @@ export class OpenAiCompatProvider implements LlmProvider {
     let hasTokenUsage = false;
     let sawChoice = false;
     const decoder = new TextDecoder();
-    let buffer = "";
+    let buffer = "", kept = 0; // what the answer already holds in memory, whatever the address the person gave sends
     for await (const chunk of answerStream as unknown as AsyncIterable<Uint8Array>) {
       req.onActivity?.();
-      buffer += decoder.decode(chunk, { stream: true });
+      const more = decoder.decode(chunk, { stream: true });
+      buffer += more;
+      if (buffer.length + kept > ANSWER_BYTES) throw new ProviderError(`${this.label}: the answer is too long.`, { transient: false });
+      if (!more.includes("\n")) continue;
       let nl: number;
       while ((nl = buffer.indexOf("\n")) >= 0) {
         const line = buffer.slice(0, nl).trim();
@@ -275,10 +278,12 @@ export class OpenAiCompatProvider implements LlmProvider {
         sawChoice = true;
         if (choice.finish_reason) finish = choice.finish_reason;
         const delta = choice.delta ?? {};
+        kept += String(delta.content ?? "").length + String(delta.reasoning_content ?? "").length;
         if (typeof delta.reasoning_content === "string" && delta.reasoning_content) { reasoning += delta.reasoning_content; req.onReasoning?.(delta.reasoning_content); }
         if (typeof delta.content === "string" && delta.content) split.push(delta.content);
         for (const tc of delta.tool_calls ?? []) {
           const idx = tc.index ?? 0;
+          kept += 100 + String(tc.function?.name ?? "").length + String(tc.function?.arguments ?? "").length;
           let cur = calls.get(idx);
           if (!cur) {
             cur = { id: tc.id ?? `call_${idx}_${Date.now()}`, name: "", args: "" };

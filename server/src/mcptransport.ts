@@ -18,6 +18,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { q } from "./db.js";
 import { hostedMode } from "./hosted.js";
 import { guardedFetch, isPrivateAddress } from "./net.js";
+import { boundedAnswer } from "./textdecode.js";
 
 type FetchFn = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
@@ -82,16 +83,19 @@ export const privateConnectors = {
   originOf: (connectorId: string): string | null => q.get<{ origin: string }>("SELECT origin FROM connector_private WHERE connector_id = ?", connectorId)?.origin ?? null,
 };
 
+/** The guarded fetch for an app and its sign-in server: an answer is read up to a limit (textdecode.ts). */
+export const appFetch: FetchFn = async (input, init) => boundedAnswer(await guardedFetch(input, init));
+
 /**
  * The fetch a connector uses: the guarded one (public addresses only), or — for a private address the user typed, on
  * a self-hosted server — one bound to that exact origin: no redirect, nothing else reachable, so its token goes there only.
  */
 export function fetchForConnector(connectorId: string): FetchFn {
   const origin = hostedMode() ? null : privateConnectors.originOf(connectorId);
-  if (!origin) return guardedFetch;
+  if (!origin) return appFetch;
   return async (input, init = {}) => {
     const request = new Request(input, init);
     if (new URL(request.url).origin !== origin) throw new PrivateAddressError("This connector may only reach the address you typed.");
-    return fetch(request, { redirect: "error" });
+    return boundedAnswer(await fetch(request, { redirect: "error" }));
   };
 }

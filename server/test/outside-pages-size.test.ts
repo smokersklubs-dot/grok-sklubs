@@ -14,20 +14,23 @@ const dir = mkdtempSync(join(tmpdir(), "sklubot-outside-size-"));
 Object.assign(process.env, { DATA_DIR: dir, DB_PATH: join(dir, "test.db"), SESSION_SECRET: "test-only-outside-size", NO_SCHEDULER: "1", COMPUTER: "browser", ALLOW_PRIVATE_FETCH: "1", ALLOW_HTTP: "1", DEFAULT_MODEL: "demo:demo" });
 
 // A small local site. /plain sends 60 MB, as fast as they are read; /packed the same, compressed (a few kB on the wire); /open
-// never ends. Nothing is announced (no content-length).
+// never ends; /long and /event send 130 MB in one piece without an end of line, or as the events of a model's answer. Nothing
+// is announced (no content-length).
 const MB = 1_000_000, TOTAL = 60 * MB, piece = Buffer.from("<p>mot </p>".repeat(6_000)), packed = gzipSync(Buffer.from("<p>mot </p>".repeat(Math.ceil(MB / 11))));
+const event = Buffer.from(`data: ${JSON.stringify({ choices: [{ delta: { content: "mot ".repeat(16_000) } }] })}\n\n`), LONG = 130 * MB;
 let sent = 0, closedEarly = 0;
 const site = createServer((req, res) => {
   const [, kind, type = "html"] = (req.url ?? "/").split("?")[0].split("/");
-  const mime = { html: "text/html; charset=utf-8", json: "application/json", md: "text/markdown" }[type.replace(/^.*\./, "")] ?? "text/html";
+  const mime = { html: "text/html; charset=utf-8", json: "application/json", md: "text/markdown", sse: "text/event-stream" }[type.replace(/^.*\./, "")] ?? "text/html";
   if (kind === "small") { res.writeHead(200, { "content-type": mime }); return void res.end("<h1>Une page</h1><p>Deux mots é.</p>"); }
   res.writeHead(200, { "content-type": mime, ...(kind === "packed" || kind === "open" ? { "content-encoding": "gzip" } : {}) });
   res.on("close", () => { if (!res.writableFinished) closedEarly++; });
   if (kind === "open") return void res.write(packed);
+  if (kind === "long" || kind === "event") return void send(res, kind === "long" ? piece : event, kind === "long" ? piece.length : event.length, LONG);
   void send(res, kind === "packed" ? packed : piece, kind === "packed" ? MB : piece.length);
 });
-async function send(res: ServerResponse, part: Buffer, worth: number) {
-  for (let done = 0; done < TOTAL && !res.destroyed; done += worth) { sent += worth; if (!res.write(part)) await new Promise<void>((go) => { res.once("drain", go); res.once("close", go); }); }
+async function send(res: ServerResponse, part: Buffer, worth: number, total = TOTAL) {
+  for (let done = 0; done < total && !res.destroyed; done += worth) { sent += worth; if (!res.write(part)) await new Promise<void>((go) => { res.once("drain", go); res.once("close", go); }); }
   res.end();
 }
 await new Promise<void>((go) => site.listen(0, "127.0.0.1", () => go()));
@@ -36,7 +39,7 @@ beforeEach(() => { sent = 0; closedEarly = 0; });
 after(() => { site.closeAllConnections(); site.close(); rmSync(dir, { recursive: true, force: true }); });
 
 const { guardedFetch } = await import("../src/net.js");
-const { ANSWER_BYTES, decodedPage, firstBytes, firstJson, firstText, PAGE_BYTES } = await import("../src/textdecode.js");
+const { ANSWER_BYTES, boundedAnswer, decodedPage, firstBytes, firstJson, firstText, PAGE_BYTES } = await import("../src/textdecode.js");
 const { builtinTools } = await import("../src/agent/tools.js");
 const { bots, users, vault } = await import("../src/store.js");
 const { seal } = await import("../src/auth.js");
@@ -47,6 +50,9 @@ const { fetchSkillMarkdown } = await import("../src/agent/tools-team.js");
 const { remoteAgents } = await import("../src/remoteagents.js");
 const { fetchModels } = await import("../src/apimodels.js");
 const { getJson } = await import("../src/researchsources.js");
+const { connectWithFallback, fetchForConnector } = await import("../src/mcptransport.js");
+const { OpenAiCompatProvider } = await import("../src/llm/openai-compat.js");
+const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
 
 const owner = users.create("taille@example.test", "Léa", "x", "fr"), bot = bots.create(owner.id, { name: "Lecteur", autonomy: "balanced" });
 const ctx = () => ({ bot: bots.byId(bot.id)!, user: owner, depth: 0, signal: new AbortController().signal }) as never;
@@ -97,6 +103,38 @@ test("an answer read with a secret: its beginning only", async () => {
   const out = await run("secret_use", { secret: "Clé du site", url: `${at}/plain/list.json` });
   assert.match(out.said, /^Status 200/);
   left(10 * MB);
+});
+
+test("an app and a model given by their address: an answer without an end is left at the limit of a service's answer", async () => {
+  const client = () => new Client({ name: "essai", version: "1" }, { capabilities: {} });
+  await assert.rejects(connectWithFallback(client, new URL(`${at}/long/json`), { fetch: fetchForConnector("aucun") }));
+  left(ANSWER_BYTES);
+  for (const kind of ["long", "event"]) {
+    sent = 0;
+    const model = new OpenAiCompatProvider({ id: "essai", label: "Essai", models: ["m"], baseUrl: `${at}/${kind}/sse`, apiKeyEnv: "", apiKey: () => "test-only-key", fetch: (url, init) => guardedFetch(url, init) });
+    await assert.rejects(model.runTurn({ model: "m", system: "", tools: [], messages: [{ role: "user", content: [{ type: "text", text: "bonjour" }] }] } as never), /too long/, kind);
+    left(ANSWER_BYTES);
+  }
+});
+
+test("an answer handed to another reader: whole up to the limit, broken off after it; the events of a lasting stream are counted one by one", async () => {
+  const of = (parts: string[], type = "application/json") => new Response(new ReadableStream({ start(c) { for (const p of parts) c.enqueue(new TextEncoder().encode(p)); c.close(); } }), { status: 201, headers: { "content-type": type, "x-a": "b" } });
+  const same = boundedAnswer(of(["12", "345"]), 5);
+  assert.deepEqual([same.status, same.headers.get("x-a"), await same.text()], [201, "b", "12345"]);
+  await assert.rejects(boundedAnswer(of(["12", "3456"]), 5).text(), /too long/);
+  for (const end of ["\n\n", "\r\n\r\n", "\r\r"]) {
+    const events = `data: 1234${end}`.repeat(50), cut = events.match(/[\s\S]{1,7}/g)!;
+    assert.equal(await boundedAnswer(of(cut, "text/event-stream; charset=utf-8"), 30).text(), events, JSON.stringify(end));
+    await assert.rejects(boundedAnswer(of([...cut, "data: ", "x".repeat(40)], "text/event-stream"), 30).text(), /too long/, JSON.stringify(end));
+  }
+  await assert.rejects(boundedAnswer(of(Array(20).fill("data: 1\n"), "text/event-stream"), 30).text(), /too long/, "an event that never ends");
+  const empty = new Response(null, { status: 204 });
+  assert.equal(boundedAnswer(empty), empty);
+  const left = boundedAnswer(await guardedFetch(`${at}/open/html`, { signal: AbortSignal.timeout(20_000) })), reader = left.body!.getReader();
+  assert.equal(left.url, `${at}/open/html`);
+  await reader.read(); await reader.cancel();
+  for (let n = 0; n < 40 && !closedEarly; n++) await new Promise((go) => setTimeout(go, 50));
+  assert.equal(closedEarly, 1, "leaving it closes the connection");
 });
 
 test("leaving a compressed answer closes its connection", async () => {
