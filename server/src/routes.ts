@@ -130,7 +130,7 @@ import { assertPublicUrl, BlockedAddressError, clientAddress } from "./net.js";
 import { apiProviders, cleanBaseUrl, cleanModels, fetchModels, PRESETS, testProvider, visiblePresets } from "./apimodels.js";
 import { botEmail, mailFor, MailError, receiving as mailReceiving, relays, releaseMail } from "./botmail.js";
 import { onTurnEvent, submitMemberMessage } from "./agent/loop.js";
-import { privacyPage } from "./privacy.js";
+import { registerLicences } from "./licences.js"; import { privacyPage } from "./privacy.js";
 import { closeBotLink } from "./botlink.js";
 import { SharedComputerInUseError, linuxScreen } from "./linux.js";
 import { sharedComputers, sharedHolder, SharedLimitError } from "./sharedcomputers.js";
@@ -260,6 +260,8 @@ registerPageSite(site);
 /** The apps' privacy policy (stores and visitors read it without a session): French and English. */
 site.get("/confidentialite", (c) => c.html(privacyPage("fr"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
 site.get("/privacy", (c) => c.html(privacyPage("en"), 200, { "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" }));
+
+registerLicences(site); // /licences: the third-party credits (licences.ts)
 
 /** Sklubot's tools for a bot running on a subscription tool; the caller proves it is that bot's computer. */
 const mcpRoute = async (c: Context) => {

@@ -6688,6 +6688,7 @@ export const fr: Dict = {
   "lp.foot.terms": "CGU",
   "lp.foot.legal": "Mentions légales",
   "lp.foot.privacy": "Confidentialité",
+  "lp.foot.licences": "Licences",
   "lp.foot.pricing": "Tarifs",
   "lp.foot.apps": "Télécharger",
   "ln.nav.safety": "Sécurité",

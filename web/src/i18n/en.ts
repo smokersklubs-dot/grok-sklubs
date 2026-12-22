@@ -6686,6 +6686,7 @@ export const en = {
   "lp.foot.terms": "Terms",
   "lp.foot.legal": "Legal notice",
   "lp.foot.privacy": "Privacy",
+  "lp.foot.licences": "Licences",
   "lp.foot.pricing": "Pricing",
   "lp.foot.apps": "Download",
   "ln.nav.safety": "Safety",

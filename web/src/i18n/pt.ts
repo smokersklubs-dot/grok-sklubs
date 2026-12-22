@@ -5434,6 +5434,7 @@ export const pt: PartialDict = {
   "lp.foot.terms": "Termos",
   "lp.foot.legal": "Aviso legal",
   "lp.foot.privacy": "Privacidade",
+  "lp.foot.licences": "Licenças",
   "lp.foot.pricing": "Preços",
   "lp.foot.apps": "Baixar",
   "ln.nav.safety": "Segurança",

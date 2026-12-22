@@ -6549,6 +6549,7 @@ export const ja: PartialDict = {
   "lp.foot.terms": "利用規約",
   "lp.foot.legal": "法的表示",
   "lp.foot.privacy": "プライバシー",
+  "lp.foot.licences": "ライセンス",
   "lp.foot.pricing": "料金",
   "lp.foot.apps": "ダウンロード",
   "ln.nav.safety": "安全性",

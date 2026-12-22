@@ -140,6 +140,7 @@ export default function Landing({ onAuth }: { onAuth: OnAuth }) {
             {links.terms && <a href={links.terms}>{t("lp.foot.terms")}</a>}
             {links.legal && <a href={links.legal}>{t("lp.foot.legal")}</a>}
             <a href={links.privacy ?? "/confidentialite"}>{t("lp.foot.privacy")}</a>
+            <a href="/licences">{t("lp.foot.licences")}</a>
           </>}
         />
       </div>

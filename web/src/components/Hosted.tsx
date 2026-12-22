@@ -189,6 +189,7 @@ export function HostedLinks({ className = "signin-links" }: { className?: string
       <a href={hosted.links.terms}>{h("terms")}</a>
       <a href={hosted.links.legal}>{h("legal")}</a>
       <a href={hosted.links.privacy}>{h("privacy")}</a>
+      <a href="/licences">{tr("lp.foot.licences")}</a>
     </p>
   );
 }

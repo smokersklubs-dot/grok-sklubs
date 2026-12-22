@@ -6813,6 +6813,7 @@ export const ar: PartialDict = {
   "lp.foot.terms": "الشروط",
   "lp.foot.legal": "الإشعار القانوني",
   "lp.foot.privacy": "الخصوصية",
+  "lp.foot.licences": "التراخيص",
   "lp.foot.pricing": "الأسعار",
   "lp.foot.apps": "تنزيل",
   "ln.nav.safety": "الأمان",

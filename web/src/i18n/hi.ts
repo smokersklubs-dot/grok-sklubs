@@ -6615,6 +6615,7 @@ export const hi: PartialDict = {
   "lp.foot.terms": "शर्तें",
   "lp.foot.legal": "कानूनी जानकारी",
   "lp.foot.privacy": "प्राइवेसी",
+  "lp.foot.licences": "लाइसेंस",
   "lp.foot.pricing": "कीमतें",
   "lp.foot.apps": "डाउनलोड करें",
   "ln.nav.safety": "सुरक्षा",

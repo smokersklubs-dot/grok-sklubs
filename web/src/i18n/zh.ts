@@ -5395,6 +5395,7 @@ export const zh: PartialDict = {
   "lp.foot.terms": "条款",
   "lp.foot.legal": "法律声明",
   "lp.foot.privacy": "隐私",
+  "lp.foot.licences": "许可证",
   "lp.foot.pricing": "价格",
   "lp.foot.apps": "下载",
   "ln.nav.safety": "安全",
