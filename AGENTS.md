@@ -102,6 +102,7 @@ Ces leçons viennent d'une correction réelle : dictée et appel sur iPhone en p
 
 Demande du propriétaire, après la carte « Allégations à vérifier » : son seul vrai bouton ouvrait Réglages au lieu de valider (PR #371). Vaut pour Claude, Codex et toute autre session.
 
+0. **Pas de carte non demandée.** Une carte ou une notice n'apparaît que si l'utilisateur l'a demandée, ou si elle débloque son travail en cours (une erreur, une limite atteinte). Un bot ne propose pas de lui-même un changement de l'application (thème, réglage, nouvelle fonction) : Grok ou Claude ne le font pas, et un utilisateur non initié s'y perd.
 1. **Une décision se prend dans le fil.** Un bouton de carte ou de notice qui demande de valider, accepter, refuser, ignorer ou choisir fait l'action là où il est, avec un retour visible. Il n'envoie ni dans Réglages ni dans les réglages d'un bot.
 2. **Réglages seulement pour une configuration impossible dans le fil** : clé API, paiement ou abonnement, mot de passe, compte à relier, plafond à relever. Le libellé dit où il mène.
 3. **L'action principale ressemble à un bouton.** Ce qui fait l'action ne doit pas être un texte gris pendant qu'un bouton visible fait autre chose.
