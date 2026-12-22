@@ -8,10 +8,12 @@
  * Interchange Format"). GNU tar, bsdtar and busybox read it; the tests extract an archive with the system's tar.
  *
  * A file is read with the size it had when it was listed: if it shrinks while it is read the rest is zero-filled, if it
- * grows the extra is left out (like GNU tar's "file changed as we read it", the archive stays well-formed).
+ * grows the extra is left out (like GNU tar's "file changed as we read it", the archive stays well-formed). The same when
+ * something else has taken its name since: a link is never followed.
  */
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, lchownSync, lstatSync, mkdirSync, realpathSync, symlinkSync, utimesSync, chmodSync } from "node:fs";
+import { constants as FS, createWriteStream, lchownSync, lstatSync, mkdirSync, realpathSync, symlinkSync, utimesSync, chmodSync } from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import { Writable } from "node:stream";
@@ -84,6 +86,18 @@ export function entryHeader(e: TarEntry): Buffer {
 
 export interface TarStats { files: number; bytes: number; changed: string[] }
 
+/** Opens a listed file; null when what has its name now is no longer a plain file (gone, a link, a folder, a pipe). */
+async function openListed(file: string): Promise<FileHandle | null> {
+  let fh: FileHandle;
+  try { fh = await open(file, FS.O_RDONLY | (FS.O_NOFOLLOW ?? 0) | (FS.O_NONBLOCK ?? 0)); } catch (err) {
+    if (["ENOENT", "ENOTDIR", "ELOOP", "ENXIO"].includes((err as NodeJS.ErrnoException).code ?? "")) return null;
+    throw err;
+  }
+  if ((await fh.stat()).isFile()) return fh;
+  await fh.close();
+  return null;
+}
+
 /**
  * The bytes of a tar archive of these entries (an async iterable of entries, so a folder walk can feed it lazily).
  * `onFile` receives each file's name and SHA-256 (hex) once its content has gone out (for a checksum list).
@@ -98,18 +112,16 @@ export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<Tar
     if (e.data) { h.update(e.data); sent = e.data.length; if (e.data.length) yield e.data; }
     else if (e.source && (e.size ?? 0) > 0) {
       const want = e.size ?? 0;
-      const rs = createReadStream(e.source, { start: 0, end: want - 1, highWaterMark: 256 * 1024 });
+      const rs = (await openListed(e.source))?.createReadStream({ start: 0, end: want - 1, highWaterMark: 256 * 1024 }); // null: zero-filled below
       try {
-        for await (const chunk of rs as AsyncIterable<Buffer>) {
+        for await (const chunk of (rs ?? []) as AsyncIterable<Buffer>) {
           signal?.throwIfAborted();
           const c = sent + chunk.length > want ? chunk.subarray(0, want - sent) : chunk;
           sent += c.length; h.update(c);
           yield c;
           if (sent >= want) break;
         }
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err; // removed while we read: zero-filled below
-      } finally { rs.destroy(); }
+      } finally { rs?.destroy(); }
       if (sent < want) {
         stats.changed.push(e.name);
         let left = want - sent;

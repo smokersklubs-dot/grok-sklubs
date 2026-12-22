@@ -1,6 +1,4 @@
-import { readdirSync, rmSync } from "node:fs";
-import path from "node:path";
-import { workspaceOf } from "./computer.js";
+import { openLibraryFolder } from "./computer.js";
 import { q } from "./db.js";
 import { config } from "./config.js";
 import { ConvError } from "./convs.js";
@@ -67,8 +65,8 @@ export function eraseHistory(bot: BotRecord, files: boolean): { messages: number
   });
   let gone = 0;
   if (files) {
-    const dir = workspaceOf(bot.id);
-    for (const name of readdirSync(dir)) { try { rmSync(path.join(dir, name), { recursive: true, force: true }); gone++; } catch { /* a file in use stays: the count says so */ } }
+    const folder = openLibraryFolder(bot.id, "");
+    try { for (const name of folder.names()) { try { folder.removeTree(name); gone++; } catch { /* a file in use stays: the count says so */ } } } finally { folder.close(); }
   }
   audit(bot.userId, "system", `${bot.name}: whole history erased by hand (${n.m} messages in ${n.c} conversations${files ? `, ${gone} files or folders` : ""})`, bot.id);
   return { messages: n.m, conversations: n.c, files: gone };

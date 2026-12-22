@@ -14,12 +14,11 @@ import type { ToolUseBlock } from "../llm/index.js";
 import type { ToolOutput } from "./tools.js";
 import { lt } from "./looptext.js";
 import { announcesWork, fileRefs, filePresenceProofs, onComputer, type Claims, type FilePresenceProofs } from "./claims.js";
-import { computerKind, workspaceOf, openLibraryFile } from "../computer.js";
+import { computerKind, workspaceOf, openLibraryFile, resolveInWorkspace } from "../computer.js";
 import { diskScript } from "../linux.js";
 import { jobs } from "../jobs.js";
 import { bgTasks } from "./bgtasks.js";
-import { statSync, closeSync, readSync } from "node:fs";
-import path from "node:path";
+import { lstatSync, closeSync, readSync } from "node:fs";
 
 export type ActKind = "sent" | "deleted" | "paid" | "published" | "scheduled" | "saved" | "created";
 
@@ -133,11 +132,10 @@ let existsOnComputer = async (bot: BotRecord, paths: string[]): Promise<(boolean
     if (lines.length !== paths.length) return paths.map(() => null);
     return paths.map((_, i) => lines[i] === "1" ? true : lines[i] === "0" ? false : null);
   }
-  const ws = workspaceOf(bot.id);
   return paths.map((p) => {
     const rel = p.startsWith("/root/") ? p.slice(6) : p === "/root" ? "" : null;
     if (rel === null) return null;
-    try { statSync(path.join(ws, rel)); return true; }
+    try { lstatSync(resolveInWorkspace(bot.id, rel)); return true; } // outside its folder, or through a link: not looked at, unknown
     catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       return code === "ENOENT" || code === "ENOTDIR" ? false : null;

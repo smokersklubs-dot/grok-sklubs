@@ -1,8 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmdirSync, rmSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { copyFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { setImmediate as breathe } from "node:timers/promises";
 
 /**
  * The files of a folder that bots' computers also write to: a bot's library (/root/files) and the team folder
@@ -81,10 +80,12 @@ export class HeldFolder {
     return held;
   }
 
-  /** Where an entry of this folder is, for one operation on the entry itself. */
-  private at(name: string): string {
+  /** Where this folder is, for one operation (good until it is closed). */
+  get here(): string { return this.fd === null ? resolveUnder(this.root, path.relative(this.root, this.dir)) : `/proc/self/fd/${this.fd}`; }
+  /** Where an entry of this folder is, for one operation on the entry itself: one that does not follow a link. */
+  at(name: string): string {
     if (!name || name === "." || name === ".." || /[/\0]/.test(name)) throw new Error("invalid path");
-    return this.fd === null ? path.join(resolveUnder(this.root, path.relative(this.root, this.dir)), name) : `/proc/self/fd/${this.fd}/${name}`;
+    return path.join(this.here, name);
   }
   close(): void { if (this.fd !== null) closeSync(this.fd); }
 
@@ -103,9 +104,7 @@ export class HeldFolder {
   }
 
   /** The names in this folder. */
-  names(): string[] {
-    return readdirSync(this.fd === null ? resolveUnder(this.root, path.relative(this.root, this.dir)) : `/proc/self/fd/${this.fd}`);
-  }
+  names(): string[] { return readdirSync(this.here); }
 
   private openFile(name: string, flags: number): number {
     const at = this.fd === null ? resolveUnder(this.root, path.relative(this.root, path.join(this.dir, name))) : this.at(name);
@@ -155,7 +154,7 @@ export class HeldFolder {
   async take(source: string, name: string): Promise<void> {
     try { renameSync(source, this.at(name)); return; } catch (err) { if (codeOf(err) !== "EXDEV") throw err; }
     const tmp = `.sklubot-extract-${randomBytes(6).toString("hex")}`;
-    try { await this.copyTree(source, tmp); this.move(tmp, this, name); } catch (err) { await this.removeTree(tmp).catch(() => {}); throw err; }
+    try { await this.copyTree(source, tmp); this.move(tmp, this, name); } catch (err) { try { this.removeTree(tmp); } catch { /* the first error is the one to say */ } throw err; }
   }
   /** Copies a folder of this server's own (files and folders only) here. */
   private async copyTree(source: string, name: string): Promise<void> {
@@ -168,13 +167,15 @@ export class HeldFolder {
       }
     } finally { copy.close(); }
   }
-  /** Removes an entry with everything in it, link by link and folder by folder: what a link names is never touched. */
-  async removeTree(name: string): Promise<void> {
+  /** Removes an entry with everything in it; of a link, the link itself, never what it names. Nothing to do when there is none. */
+  removeTree(name: string): void {
+    if (this.fd === null) return rmSync(this.at(name), { recursive: true, force: true });
     if (!this.stat(name)?.isDirectory()) return this.remove(name);
-    const inner = this.enter(name);
-    try { for (const n of inner.names()) await inner.removeTree(n); } finally { inner.close(); }
-    this.removeDir(name);
-    await breathe(); // the server answers the others between two folders
+    try {
+      const inner = this.enter(name);
+      try { for (const n of inner.names()) inner.removeTree(n); } finally { inner.close(); }
+      this.removeDir(name);
+    } catch (err) { if (codeOf(err) !== "ENOENT") throw err; } // gone meanwhile
   }
 }
 

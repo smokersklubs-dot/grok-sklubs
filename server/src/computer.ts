@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { closeSync, constants as FS, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, type Stats } from "node:fs";
+import { closeSync, constants as FS, mkdirSync, openSync, readFileSync, realpathSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
 import { HeldFolder, inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder } from "./heldfolder.js";
@@ -448,7 +448,11 @@ setTeamFolderSource((botId, userId) => {
   return teamDirOf(userId);
 });
 /** The account is deleted: its team folder goes with it. */
-export const removeTeamFolder = (userId: string) => rmSync(path.join(config.dataDir, "team", safeId(userId)), { recursive: true, force: true });
+export const removeTeamFolder = (userId: string) => removeShared(path.join(config.dataDir, "team"), safeId(userId));
+/** Removes a folder that computers may still write to: only what it holds goes, whatever they change meanwhile. */
+function removeShared(base: string, name: string) {
+  if (lstatOrNull(path.join(base, name))) inFolderOf(realpathSync(base), name, (folder, n) => folder.removeTree(n));
+}
 /** Whether this bot's computer gets the team folder (its owner switched it on). */
 export const teamEnabledFor = (bot: { userId: string }) => kind === "linux" && settings.team(bot.userId).enabled;
 
@@ -532,16 +536,17 @@ export function listFiles(botId: string, rel = ""): FileEntry[] {
   return listUnder(realRootOf(botId), rel);
 }
 function listUnder(root: string, rel: string): FileEntry[] {
-  const dir = resolveUnder(root, rel);
-  if (!lstatOrNull(dir)?.isDirectory()) return [];
-  // Only plain files and folders are listed; links and other special files are left out.
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => !e.name.startsWith(".") && (e.isFile() || e.isDirectory()))
-    .flatMap((e) => {
-      const st = lstatOrNull(path.join(dir, e.name));
-      return st && (st.isFile() || st.isDirectory()) ? [{ name: e.name, size: st.size, modifiedAt: st.mtimeMs, dir: st.isDirectory() }] : [];
-    })
-    .sort((a, b) => Number(b.dir) - Number(a.dir) || b.modifiedAt - a.modifiedAt);
+  if (!lstatOrNull(resolveUnder(root, rel))?.isDirectory()) return [];
+  const folder = HeldFolder.open(root, rel);
+  try {
+    // Only plain files and folders are listed; links and other special files are left out.
+    return folder.names().filter((name) => !name.startsWith("."))
+      .flatMap((name) => {
+        const st = folder.stat(name);
+        return st && (st.isFile() || st.isDirectory()) ? [{ name, size: st.size, modifiedAt: st.mtimeMs, dir: st.isDirectory() }] : [];
+      })
+      .sort((a, b) => Number(b.dir) - Number(a.dir) || b.modifiedAt - a.modifiedAt);
+  } finally { folder.close(); }
 }
 
 export function saveFile(botId: string, name: string, content: string): string {
@@ -567,12 +572,13 @@ export const isInlineAudio = (mime: string) => ["audio/wav", "audio/mpeg", "audi
 
 /** Describes a file in the bot's library for showing it in the chat, or null if it is not a plain file there. */
 export function attachmentAt(botId: string, rel: string): Attachment | null {
-  let full: string;
-  try { full = resolveInWorkspace(botId, rel); } catch { return null; }
-  const st = lstatOrNull(full);
-  if (!st?.isFile()) return null;
-  const clean = path.relative(realRootOf(botId), full).split(path.sep).join("/");
-  return { name: path.basename(full), path: clean, mime: mimeOf(full), size: st.size };
+  try {
+    const full = resolveInWorkspace(botId, rel);
+    const st = inLibrary(botId, rel, (folder, name) => folder.stat(name));
+    if (!st?.isFile()) return null;
+    const clean = path.relative(realRootOf(botId), full).split(path.sep).join("/");
+    return { name: path.basename(full), path: clean, mime: mimeOf(full), size: st.size };
+  } catch { return null; }
 }
 
 /** Stores an uploaded or generated file in the library without ever overwriting an existing one. */
@@ -633,7 +639,7 @@ export async function imageForModel(botId: string, a: Attachment, budget: number
 }
 
 export function removeWorkspace(botId: string) {
-  for (const base of [config.workspaceDir, config.profileDir]) rmSync(path.join(base, safeId(botId)), { recursive: true, force: true });
+  for (const base of [config.workspaceDir, config.profileDir]) removeShared(base, safeId(botId));
 }
 
 // ── Shell ────────────────────────────────────────────────────────────────────
