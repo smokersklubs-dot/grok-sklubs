@@ -1122,6 +1122,8 @@ async function codexTurn(turn: Turn, t: Transcript, prompt: string, system: stri
       "--ignore-user-config", "-c", 'sandbox_mode="read-only"', "-c", "features.shell_tool=false",
       "-c", "features.unified_exec=false", "-c", "features.apps=false", "-c", "features.plugins=false",
       "-c", 'web_search="disabled"', // the only calls left are ours, which ask for themselves (mcp.ts)
+      // Its own tool "for opening local images" is on by default (features.view_image, same configuration reference as below).
+      ...(turn.outside ? ["-c", "features.view_image=false"] : []),
       ...(turn.outside ? turn.tools.map((x) => x.name) : ["browser_open", "page_read"]).flatMap((name) => ["-c", `mcp_servers.sklubot.tools.${name}.approval_mode="approve"`]),
     ] : ["--dangerously-bypass-approvals-and-sandbox"]),
     "-c", `mcp_servers.sklubot.url="${botBaseUrl()}/mcp/${encodeURIComponent(bot.id)}"`,

@@ -261,7 +261,7 @@ test("a bot on a subscription: Claude Code and Codex get no tool of their own in
       if (args[0] === "claude") { assert.equal(flag(args, "--tools"), ""); assert.equal(cwd, "/tmp"); }
       else {
         assert.ok(!args.includes("--dangerously-bypass-approvals-and-sandbox"));
-        for (const a of ['sandbox_mode="read-only"', "features.shell_tool=false", "features.unified_exec=false", 'web_search="disabled"']) assert.ok(args.includes(a), a);
+        for (const a of ['sandbox_mode="read-only"', "features.shell_tool=false", "features.unified_exec=false", "features.view_image=false", 'web_search="disabled"']) assert.ok(args.includes(a), a);
         assert.ok(args.includes('mcp_servers.sklubot.tools.stay_quiet.approval_mode="approve"'), "the tools it is offered still run");
         assert.ok(!args.some((a) => /tools\.(file_send|memory_search)\./.test(a)));
       }
