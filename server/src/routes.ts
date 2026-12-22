@@ -1436,7 +1436,7 @@ api.delete("/account", async (c) => {
 });
 
 const download = (c: Context, name: string, type: string, content: string) =>
-  c.body(content, 200, { "content-type": type, "content-disposition": `attachment; filename="${name}"` });
+  c.body(content, 200, { "content-type": type, "content-disposition": contentDisposition(name) });
 
 api.get("/export/data", (c) => {
   const user = c.get("user");

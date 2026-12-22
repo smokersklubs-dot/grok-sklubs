@@ -204,6 +204,7 @@ export function deleteEntry(botId: string, relIn: unknown): { kept: string | nul
     }
     const kept = keepVersion(botId, rel, folder, name, "delete");
     folder.remove(name);
+    checkLibraryUpload(botId, -st.size); // its room is free at once: « Annuler » finds it again
     return { kept };
   });
 }
@@ -225,6 +226,9 @@ const tooMany = () => new OpError(413, "This archive has more than {n} files.", 
 const tooManyFolders = () => new OpError(413, "This archive has too many folders, or folders nested too deep: refused, nothing was extracted.");
 /** What a .tar may hold in all: the files, and room for the headers, the long names and the padding around them. */
 const tarBytes = () => LIMITS.maxBytes + LIMITS.maxEntries * 16 * 1024;
+const nameTrouble = () => new OpError(400, "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.");
+/** The longest path a disk takes, in bytes. */
+const PATH_BYTES = 4096;
 /** The names of the archive cannot all exist here: twice the same one, a file where a folder is needed, a name too long. */
 const NAME_ERRORS = new Set(["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL", "EILSEQ"]);
 /** What to answer when an extraction fails: never a path of this server. A failure of the server's own disk stays a server error. */
@@ -234,7 +238,7 @@ function refusal(err: unknown, signal?: AbortSignal): unknown {
   if (err instanceof TarError) return err.reason === "too_big" ? tooBig() : damaged();
   const code = String((err as NodeJS.ErrnoException)?.code ?? "");
   if (code.startsWith("Z_")) return damaged();
-  if (NAME_ERRORS.has(code)) return new OpError(400, "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.");
+  if (NAME_ERRORS.has(code)) return nameTrouble();
   return err;
 }
 interface ZipEntry { name: string; method: number; packed: number; size: number; offset: number; dir: boolean; link: boolean; flags: number }
@@ -251,6 +255,7 @@ function zipEntries(buf: Buffer): ZipEntry[] {
     if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) throw damaged();
     const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), packed = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
     const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), mode = buf.readUInt32LE(p + 38) >>> 16, offset = buf.readUInt32LE(p + 42);
+    if (nl > PATH_BYTES) throw nameTrouble();
     const name = zipEntryName(buf.subarray(p + 46, p + 46 + nl), !!(flags & 0x0800));
     const fmt = mode & 0o170000;
     out.push({ name, method, packed, size, offset, flags, dir: name.endsWith("/") || fmt === 0o040000, link: fmt === 0o120000 || (fmt !== 0 && fmt !== 0o100000 && fmt !== 0o040000) });

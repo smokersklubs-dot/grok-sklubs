@@ -76,6 +76,26 @@ test("a name sent stays as safe as before: no folder, no hidden or reversing mar
   assert.equal(saveFile(bot, "sur/../../.././x/é.md", "x"), "sur/x/é.md");
 });
 
+test("a media sent under a very long name can still be used in the video studio, and says so in its extension", async () => {
+  const { validClips } = await import("../src/studioclips.js");
+  for (const [n, letter] of [[150, "l"], [190, "l"], [240, "é"], [400, "会"]] as const) for (const twin of [false, true]) {
+    const name = storeBytes(bot, "uploads", `${letter.repeat(n)}.mp4`, Buffer.from("x")).name;
+    assert.ok(name.length <= 160 && name.endsWith(twin ? "-2.mp4" : `${letter}.mp4`), name);
+    assert.ok(validClips([{ id: "c1", name: "Plan", kind: "visual", path: `uploads/${name}`, start: 0, inPoint: 0, outPoint: 1 }]), name);
+  }
+});
+
+test("the memories of a bot are exported whatever the letters of its name", async () => {
+  for (const name of ["Léa", "Cœur de métier", "小明", "ليلى"]) {
+    const id = (await call("POST", "/bots", { name })).json.bot.id;
+    for (const format of ["md", "json"]) {
+      const res = await get(`/bots/${id}/memories/export?format=${format}`);
+      assert.equal(res.status, 200, `${name}: ${format}`);
+      assert.equal(namesIn(res).full, `${name.replace(/ /g, "-")}-memories.${format}`);
+    }
+  }
+});
+
 test("a very long name is read once, whatever it is made of", () => {
   for (const s of [" ", "-", "#", ".", "\u0301\u0316", "\u202e", "é"]) {
     const start = performance.now();

@@ -13,16 +13,18 @@ const NOT_IN_A_NAME = /[^\p{L}\p{M}\p{N}._ °’-]|\p{Default_Ignorable_Code_Poi
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 /** What a disk takes for one name, in bytes: a Chinese character is three of them. */
 const NAME_BYTES = 255;
+/** What a file sent or generated is given at most, in characters: the video studio takes a name of 180 at most, folder and "-2" aside. */
+export const STORED_NAME_CHARS = 160;
 
-/** The name, with `mark` before its extension ("-2"), cut to what a disk takes: whole characters, the extension kept. */
-export function fitFileName(name: string, mark = ""): string {
+/** The name, with `mark` before its extension ("-2"), cut to what a disk takes (and to `chars`): whole characters, the extension kept. */
+export function fitFileName(name: string, mark = "", chars = NAME_BYTES): string {
   const dot = name.lastIndexOf(".");
-  const fits = Buffer.byteLength(name) + Buffer.byteLength(mark) <= NAME_BYTES;
+  const fits = Buffer.byteLength(name) + Buffer.byteLength(mark) <= NAME_BYTES && name.length + mark.length <= chars;
   const ext = dot > 0 && (fits || Buffer.byteLength(name.slice(dot)) <= 32) ? name.slice(dot) : "";
   const stem = name.slice(0, name.length - ext.length);
   if (fits) return stem + mark + ext;
   let left = NAME_BYTES - Buffer.byteLength(mark + ext), end = 0;
-  for (const ch of stem) { left -= Buffer.byteLength(ch); if (left < 0) break; end += ch.length; }
+  for (const ch of stem) { left -= Buffer.byteLength(ch); if (left < 0 || end + ch.length + mark.length + ext.length > chars) break; end += ch.length; }
   return stem.slice(0, end) + mark + ext;
 }
 
@@ -51,5 +53,7 @@ export function zipEntryName(raw: Buffer, utf8: boolean): string {
   let name: string;
   try { name = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw); } catch { name = Array.from(raw, (b) => (b < 0x80 ? String.fromCharCode(b) : CP850[b - 0x80])).join(""); }
   // Marks that nobody sees were unreadable bytes until now; an ASCII control character still refuses the archive (safeEntryName).
-  return name.replace(HIDDEN, (ch) => (ch < " " ? ch : "_")).normalize("NFC");
+  // Accents are put in order one folder name at a time, and never in one too long to exist: a run of 60 000 of them,
+  // which an archive can hold thousands of times, would keep the whole server waiting.
+  return name.replace(HIDDEN, (ch) => (ch < " " ? ch : "_")).split("/").map((part) => (part.length > 400 ? part : part.normalize("NFC"))).join("/");
 }

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { closeSync, constants as FS, mkdirSync, openSync, readFileSync, realpathSync, type Stats } from "node:fs";
 import path from "node:path";
 import { config } from "./config.js";
-import { libraryFileName, fitFileName } from "./filenames.js";
+import { libraryFileName, fitFileName, STORED_NAME_CHARS } from "./filenames.js";
 import { HeldFolder, inFolderOf, lstatOrNull, resolveUnder, verifyOpenedUnder } from "./heldfolder.js";
 import { MAX_UPLOAD_BYTES, SINGLE_UPLOAD_BYTES } from "./uploadlimits.js";
 import { imagePreview, largeFilePreview } from "./visionpayload.js";
@@ -521,7 +521,7 @@ export function readLibraryFile(botId: string, rel: string): Buffer {
 }
 
 /** Writes a library file. `exclusive`: fail if anything already has that name. Returns the full path. */
-/** Hosted mode (hosted.ts): the account's plan may limit its storage. Throws before anything is written when it is full. */
+/** Hosted mode (hosted.ts): the account's plan may limit its storage. Throws before anything is written when it is full. Below zero: that much was just deleted. */
 let libraryWriteGuard: (botId: string, bytes: number, checkOnly?: boolean) => void = () => {};
 export const setLibraryWriteGuard = (fn: typeof libraryWriteGuard) => { libraryWriteGuard = fn; };
 /** The app's files (botfileops.ts): keeps what a file held before the bot writes over it. */
@@ -591,7 +591,7 @@ export function storeLibraryFile(botId: string, folder: string, name: string, wr
   const dir = resolveInWorkspace(botId, folder);
   const rel = path.relative(realRootOf(botId), dir).split(path.sep).join("/");
   for (let i = 1; i < 10_000; i++) {
-    const candidate = fitFileName(base, i === 1 ? "" : `-${i}`);
+    const candidate = fitFileName(base, i === 1 ? "" : `-${i}`, STORED_NAME_CHARS);
     const target = rel ? `${rel}/${candidate}` : candidate;
     const existing = path.join(dir, candidate);
     if (lstatOrNull(existing)) {

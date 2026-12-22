@@ -193,11 +193,12 @@ test("an archive whose names cannot exist here, or whose directory is wrong: a r
   writeFileSync(lib("dessous.tar"), await tarOf(under.map((f) => tarFile(f.name, f.data))));
   writeFileSync(lib("long.zip"), writeZip([{ name: `${"n".repeat(300)}.txt`, data: "x" }]));
   writeFileSync(lib("long.tar"), await tarOf([tarFile(`${"n".repeat(300)}.txt`, "x")]));
-  writeFileSync(lib("chemin.zip"), writeZip([{ name: `${"d/".repeat(30_000)}x.txt`, data: "x" }]));
+  writeFileSync(lib("chemin.zip"), writeZip([{ name: `${"d/".repeat(1_500)}x.txt`, data: "x" }]));
+  writeFileSync(lib("chemin-long.zip"), writeZip([{ name: `${"d/".repeat(30_000)}x.txt`, data: "x" }]));
   const wrong = writeZip([{ name: "a.txt", data: "un" }]), at = wrong.indexOf(Buffer.from([0x50, 0x4b, 1, 2]));
   wrong.writeUInt32LE(0x7ffffff0, at + 42);
   writeFileSync(lib("decalage.zip"), wrong);
-  for (const name of ["doublon.zip", "doublon.tar", "dessous.zip", "dessous.tar", "long.zip", "long.tar", "chemin.zip", "decalage.zip"]) {
+  for (const name of ["doublon.zip", "doublon.tar", "dessous.zip", "dessous.tar", "long.zip", "long.tar", "chemin.zip", "chemin-long.zip", "decalage.zip"]) {
     const r = await extract(name);
     assert.equal(r.status, name === "chemin.zip" ? 413 : 400, `${name}: ${r.status} ${JSON.stringify(r.json)}`);
     assert.match(r.json.error, name === "decalage.zip" ? /damaged or incomplete/ : name === "chemin.zip" ? /too many folders/ : /same name, or a name is too long/, name);
@@ -209,6 +210,25 @@ test("an archive whose names cannot exist here, or whose directory is wrong: a r
   for (const text of ["This archive is damaged or incomplete: nothing was extracted.", "Two items of this archive have the same name, or a name is too long: refused, nothing was extracted.", "Once extracted this archive would take more than {mb} MB: refused.", "This archive has more than {n} files."])
     for (const lang of ["fr", "es", "de", "it", "pt", "zh", "ja", "ar", "hi"]) assert.notEqual(tr(lang, text, { mb: 200, n: 2000 }), tr("en", text, { mb: 200, n: 2000 }), `${lang}: ${text}`);
   assert.equal(tr("fr", "Once extracted this archive would take more than {mb} MB: refused.", { mb: 200 }), "Une fois extraite, cette archive prendrait plus de 200 Mo : refusée.");
+  assert.deepEqual(leftovers(), []);
+});
+
+test("names made to be slow to read do not keep the server waiting, as long or as many as an archive can hold", async () => {
+  // A directory alone, without the flag for UTF-8: the names are read, and put in order, before anything else is checked.
+  const zip = (count: number, name: Buffer) => {
+    const head = Buffer.alloc(46), end = Buffer.alloc(22);
+    head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(name.length, 28);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(count, 8); end.writeUInt16LE(count, 10);
+    return Buffer.concat([...Array.from({ length: count }, () => [head, name]).flat(), end]);
+  };
+  const was = ops.LIMITS.maxBytes; ops.LIMITS.maxBytes = 200 * 1024 * 1024; // as in use
+  const marks = (bytes: number) => Buffer.from("\u0301\u0316".repeat(Math.floor(bytes / 4)));
+  try { for (const [file, data] of [["un-nom.zip", zip(40, marks(65_000))], ["des-noms.zip", zip(2000, marks(4_096))], ["des-dossiers.zip", zip(2000, Buffer.from(`${"\u0301\u0316".repeat(240)}/`.repeat(4)))]] as const) {
+    writeFileSync(lib(file), data);
+    const start = performance.now(), r = await extract(file), took = performance.now() - start;
+    assert.equal(r.status, 400, `${file}: ${JSON.stringify(r.json)}`);
+    assert.ok(took < 2500, `${file}: ${Math.round(took)} ms`);
+  } } finally { ops.LIMITS.maxBytes = was; }
   assert.deepEqual(leftovers(), []);
 });
 

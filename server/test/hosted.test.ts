@@ -314,6 +314,18 @@ test("plan limits: bots, routines, storage and computers awake, refused server-s
   assert.throws(() => storeBytes(ids.freeBot, "", "big.bin", Buffer.alloc(5000)), (e: Error) => e.name === "PlanLimitError" && /storage/.test(e.message));
   assert.equal((await owner("PUT", "/admin/plans/free", { storageGb: 1 })).status, 200);
   storeBytes(ids.freeBot, "", "small.bin", Buffer.alloc(100));
+  // Nearly full, or already over the plan: a file deleted by mistake can always be put back at once, never more than that.
+  storeBytes(ids.freeBot, "", "facture.bin", Buffer.alloc(5000)); storeBytes(ids.freeBot, "", "autre.bin", Buffer.alloc(4000));
+  for (const storageGb of [0.00001, 0.000001]) {
+    assert.equal((await owner("PUT", "/admin/plans/free", { storageGb })).status, 200);
+    for (const path of ["facture.bin", "autre.bin"]) {
+      const gone = await free("POST", `/bots/${ids.freeBot}/files/delete`, { path, confirm: true });
+      const back = await free("POST", `/bots/${ids.freeBot}/files/versions/restore`, { path, id: gone.json.kept });
+      assert.equal(back.status, 200, `${storageGb} ${path}: ${JSON.stringify(back.json)}`);
+    }
+    assert.throws(() => storeBytes(ids.freeBot, "", "big.bin", Buffer.alloc(5000)), (e: Error) => e.name === "PlanLimitError", "no more than what was there");
+  }
+  assert.equal((await owner("PUT", "/admin/plans/free", { storageGb: 1 })).status, 200);
   // Computers awake: 1 on the free plan (linux.ts makes room within it, then refuses with this error).
   const lim = hosted.awakeLimitFor(ids.free)!;
   assert.equal(lim.max, 1);

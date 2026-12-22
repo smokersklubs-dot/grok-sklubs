@@ -713,12 +713,15 @@ export const policies = {
 q.run("CREATE TABLE IF NOT EXISTS lane_paused (lane TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, state TEXT NOT NULL)");
 q.run("CREATE TABLE IF NOT EXISTS lane_active_turns (lane TEXT PRIMARY KEY, bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE, started_at INTEGER NOT NULL, acted INTEGER NOT NULL DEFAULT 0)");
 const laneBot = (key: string) => key.split("~")[0];
+/** What a paused turn kept. An unreadable line holds nothing to resume: that bot goes on, and the others are recovered as usual. */
+function pausedState<T>(key: string, state: string): T | null {
+  try { return JSON.parse(state) as T; } catch (err) { console.error(`[paused] ${key}: unreadable, left aside:`, (err as Error).message); return null; }
+}
 export const paused = {
   get<T>(botId: string): T | null {
     const k = laneDbKey(botId);
     const r = k.includes("~") ? q.get<{ state: string }>("SELECT state FROM lane_paused WHERE lane = ?", k) : q.get<{ state: string }>("SELECT state FROM paused WHERE bot_id = ?", k);
-    // An unreadable line holds nothing to resume: that bot goes on, and the others are recovered as usual.
-    try { return r ? (JSON.parse(r.state) as T) : null; } catch (err) { console.error(`[paused] ${k}: unreadable, left aside:`, (err as Error).message); return null; }
+    return r ? pausedState<T>(k, r.state) : null;
   },
   set: (botId: string, state: unknown) => {
     const k = laneDbKey(botId);
@@ -727,7 +730,7 @@ export const paused = {
   },
   clear: (botId: string) => { const k = laneDbKey(botId); q.run(k.includes("~") ? "DELETE FROM lane_paused WHERE lane = ?" : "DELETE FROM paused WHERE bot_id = ?", k); },
   /** Every lane of this bot that waits on an approval: its key ("bot" for the main chat, else "bot~thread") and its state. */
-  lanes: <T>(botId: string) => [...q.all<{ k: string; state: string }>("SELECT bot_id AS k, state FROM paused WHERE bot_id = ?", botId), ...q.all<{ k: string; state: string }>("SELECT lane AS k, state FROM lane_paused WHERE bot_id = ?", botId)].map((r) => ({ key: r.k, state: JSON.parse(r.state) as T })),
+  lanes: <T>(botId: string) => [...q.all<{ k: string; state: string }>("SELECT bot_id AS k, state FROM paused WHERE bot_id = ?", botId), ...q.all<{ k: string; state: string }>("SELECT lane AS k, state FROM lane_paused WHERE bot_id = ?", botId)].flatMap((r) => { const state = pausedState<T>(r.k, r.state); return state === null ? [] : [{ key: r.k, state }]; }),
   clearLanes: (botId: string) => q.run("DELETE FROM lane_paused WHERE bot_id = ?", botId),
 };
 

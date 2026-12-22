@@ -792,7 +792,8 @@ setAwakeLimit(awakeLimitFor);
 // on their own disks past their free share (computerdisk.ts). The folders are measured at most every five minutes per
 // account (a walk), and kept up to date in between with what goes through the server.
 const STORAGE_TTL_MS = 5 * 60_000;
-const storageCache = new Map<string, { at: number; bytes: number }>();
+/** `held`: the most the account had just before a file was deleted from the app, so that it can always be put back. */
+const storageCache = new Map<string, { at: number; bytes: number; held?: number }>();
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_");
 function folderBytes(dir: string, budget: { left: number }): number {
   let total = 0;
@@ -840,9 +841,15 @@ setLibraryWriteGuard((botId, size, checkOnly) => {
   const owner = bots.byId(botId)?.userId;
   const limit = owner ? storageLimitOf(owner) : null;
   if (!owner || limit === null) return;
-  const library = libraryBytes(owner), used = library + computerStorage.computers(owner);
-  if (used + size > limit) throw storageFull(limit, used);
-  if (!checkOnly) storageCache.set(owner, { at: storageCache.get(owner)?.at ?? now(), bytes: library + size });
+  if (size < 0) {
+    const c = storageCache.get(owner), known = c && now() - c.at < STORAGE_TTL_MS ? c : null;
+    const bytes = known ? Math.max(0, known.bytes + size) : libraryBytes(owner, true);
+    storageCache.set(owner, { at: known?.at ?? now(), bytes, held: Math.max(known?.held ?? 0, bytes - size + computerStorage.computers(owner)) });
+    return;
+  }
+  const library = libraryBytes(owner), used = library + computerStorage.computers(owner), c = storageCache.get(owner);
+  if (used + size > Math.max(limit, c?.held ?? 0)) throw storageFull(limit, used);
+  if (!checkOnly) storageCache.set(owner, { ...c, at: c?.at ?? now(), bytes: library + size });
 });
 
 // ── Plan invitations ─────────────────────────────────────────────────────────────────────────────────────────────
