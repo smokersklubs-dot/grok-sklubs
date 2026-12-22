@@ -22,6 +22,18 @@ describe("markdown", () => {
     expect((blocks[5] as { v: string }).v).toBe("const x = 1;");
     expect((blocks[6] as { rows: unknown[] }).rows).toHaveLength(1);
   });
+  it("reads a heading line once, however long its spaces and signs are", () => {
+    const title = (line: string) => { const [b] = parseMarkdown(line); return b.t === "h" ? [b.level, plainInline(b.c)] : b.t; };
+    expect(title("## Titre ##")).toEqual([2, "Titre"]);
+    expect(title("# a # #")).toEqual([1, "a #"]);
+    expect(title("# C#")).toEqual([1, "C"]);
+    expect(title("### ##")).toEqual([3, ""]);
+    expect(title("#titre")).toBe("p");
+    expect(title("####### trop")).toBe("p");
+    const at = Date.now();
+    title(`# a${" ".repeat(50_000)}b`); title(`# a${" #".repeat(25_000)}b`);
+    expect(Date.now() - at).toBeLessThan(500);
+  });
   it("keeps an unterminated code fence as code", () => {
     expect(parseMarkdown("```\nstreaming…")).toEqual([{ t: "code", lang: "", v: "streaming…" }]);
   });
