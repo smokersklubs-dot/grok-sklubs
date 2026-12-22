@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 
 // Platform item 7: the bot's files in the app — edit a text file (save keeps the previous version), rename / move /
 // new folder / delete (asks, and keeps a copy), extract a zip or tar with size and path guards.
@@ -110,4 +113,37 @@ test("extract a tar: files and folders only; a link or an absolute path refuses 
   writeFileSync(lib("l.tar"), await tar([{ name: "evil", type: "symlink", mode: 0o777, mtime: 0, linkname: "/etc/passwd" }]));
   assert.equal((await call("POST", `/bots/${bot}/files/extract`, { path: "l.tar", confirm: true })).status, 400);
   assert.ok(!existsSync(lib("l")));
+});
+
+// ── Archives that are not well made, and what stays behind them ──
+const extract = (p: string) => call("POST", `/bots/${bot}/files/extract`, { path: p, confirm: true });
+const tarOf = async (entries: any[]) => { const parts: Buffer[] = []; for await (const b of tarStream(entries, { files: 0, bytes: 0, changed: [] })) parts.push(b); return Buffer.concat(parts); };
+const tarFile = (name: string, data: Buffer | string) => ({ name, type: "file", mode: 0o644, mtime: 0, data: Buffer.from(data as any) });
+const leftovers = () => readdirSync(root).filter((n) => n.startsWith(".sklubot-extract-"));
+/** The limit in use, for the time of a test (the tests above work with a small one). */
+async function withLimit<T>(maxBytes: number, run: () => Promise<T>): Promise<T> { const was = ops.LIMITS.maxBytes; ops.LIMITS.maxBytes = maxBytes; try { return await run(); } finally { ops.LIMITS.maxBytes = was; } }
+
+test("everything that comes out of the decompression counts, even after the archive's end", async () => {
+  const zeros = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+  writeFileSync(lib("suite.tgz"), Buffer.concat([gzipSync(await tarOf([tarFile("a.txt", "abc")])), ...Array.from({ length: 6 }, () => zeros)]));
+  const r = await extract("suite.tgz");
+  assert.equal(r.status, 413, JSON.stringify(r.json));
+  assert.ok(!existsSync(lib("suite")) && !leftovers().length);
+});
+
+test("ordinary archives give the same files: a project's .tar.gz, a .zip of photos", { skip: spawnSync("tar", ["--version"]).status !== 0 ? "no tar here" : false }, async () => {
+  const src = mkdtempSync(path.join(tmpdir(), "sklubot-projet-"));
+  const files: Record<string, Buffer> = { "projet/package.json": Buffer.from('{"name":"x"}'), "projet/src/été.ts": Buffer.from("export {};\n"), "projet/vide.txt": Buffer.alloc(0), [`projet/${"dossier-au-nom-assez-long/".repeat(6)}lisez-moi.md`]: Buffer.from("# loin"), "projet/build.bin": randomBytes(2_000_000) };
+  for (const [name, data] of Object.entries(files)) { mkdirSync(path.dirname(path.join(src, name)), { recursive: true }); writeFileSync(path.join(src, name), data); }
+  assert.equal(spawnSync("tar", ["-czf", lib("projet.tar.gz"), "-C", src, "projet"]).status, 0);
+  const photos = Array.from({ length: 12 }, (_, i) => ({ name: `vacances/IMG_${i}.jpg`, data: randomBytes(500_000 + i) }));
+  writeFileSync(lib("photos.zip"), writeZip([...photos, { name: "vacances/liste.txt", data: "photo ".repeat(50_000) }]));
+  await withLimit(200 * 1024 * 1024, async () => {
+    const [t, z] = await Promise.all([extract("projet.tar.gz"), extract("photos.zip")]);
+    assert.deepEqual(t.json, { folder: "projet", files: 5, bytes: Object.values(files).reduce((n, b) => n + b.length, 0) });
+    assert.deepEqual(z.json, { folder: "photos", files: 13, bytes: photos.reduce((n, p) => n + p.data.length, 0) + 300_000 });
+  });
+  for (const [name, data] of Object.entries(files)) assert.ok(readFileSync(lib(`projet/${name}`)).equals(data), name);
+  for (const p of photos) assert.ok(readFileSync(lib(`photos/${p.name}`)).equals(p.data), p.name);
+  assert.deepEqual(leftovers(), []);
 });

@@ -86,6 +86,15 @@ test("an archive with an unreadable size or length is refused, never read foreve
   assert.deepEqual(wrong, []);
 });
 
+test("a name or an extended header has a size limit, and refuses the archive as soon as it is announced", async () => {
+  for (const type of ["L", "x"]) {
+    const long = Readable.from((function* () { yield header({ type, size: octal(600 * 1024 * 1024) }); const c = Buffer.alloc(1024 * 1024, "a"); for (let i = 0; i < 600; i++) yield c; yield END; })());
+    const r = await read(long, "tar", 60_000);
+    assert.match(r.error, /damaged/, `type ${type}: ${JSON.stringify(r)}`);
+    assert.ok(r.peakMb < 400, `type ${type}: ${r.peakMb} MB of memory used`);
+  }
+});
+
 test("many small extended headers one after the other are read in one pass", { timeout: 60_000 }, async () => {
   const one = (i: number) => { const body = `x${i}=1\n`; let n = body.length + 2; while (String(n).length + 1 + body.length !== n) n = String(n).length + 1 + body.length; const rec = `${n} ${body}`; return Buffer.concat([header({ type: "x", size: octal(rec.length) }), block(rec)]); };
   const r = await read(Readable.from((function* () { for (let i = 0; i < 60_000; i++) yield one(i); yield header({ size: octal(3) }); yield block("abc"); yield END; })()), "tar", 30_000);
@@ -99,6 +108,14 @@ test("a long name is read in one pass, whatever it is made of", { timeout: 60_00
     assert.equal(r.timedOut, false);
     assert.deepEqual([r.error, r.names.length, r.names[0].length], ["", 1, body.startsWith("dossier") ? 7 : body.length]);
   }
+});
+
+test("the reader stops at the limit it is given, counted on every byte it receives", async () => {
+  const buf = Buffer.concat([await tar([file("a.txt", "abc")]), Buffer.alloc(5_000_000)]);
+  const run = (maxBytes?: number) => pipeline(Readable.from((function* () { for (let i = 0; i < buf.length; i += 65_536) yield buf.subarray(i, i + 65_536); })()), tarReader({ entry() {} }, { maxBytes }));
+  await run();
+  await run(buf.length);
+  await assert.rejects(run(1_000_000), /too big/);
 });
 
 test("an archive made by the system's tar reads the same: long names, accents, folders, padding", { skip: spawnSync("tar", ["--version"]).status !== 0 ? "no tar here" : false }, async () => {

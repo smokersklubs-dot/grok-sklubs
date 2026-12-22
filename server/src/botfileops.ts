@@ -7,7 +7,7 @@ import type { Context, Hono } from "hono";
 import { resolveInWorkspace } from "./computer.js";
 import { config } from "./config.js";
 import { tr } from "./i18n.js";
-import { tarReader } from "./tarstream.js";
+import { TarError, tarReader } from "./tarstream.js";
 import { audit, bots, type UserRecord } from "./store.js";
 
 /**
@@ -22,7 +22,8 @@ import { audit, bots, type UserRecord } from "./store.js";
  *    "name (2)"…). Guards, all checked before anything lands: names relative and inside the folder (no "/", no "..",
  *    no "\" tricks, no NUL), files and folders only (a link, a device or a hard link refuses the archive), at most 2000
  *    entries, at most LIMITS.maxBytes in all (each zip entry is inflated with its declared size as the ceiling, so a
- *    lying header cannot expand further). The archive is unpacked into a hidden temporary folder and moved into place
+ *    lying header cannot expand further; for a .tar.gz, everything that comes out of the decompression counts, used or
+ *    not). The archive is unpacked into a hidden temporary folder and moved into place
  *    only when complete; any refusal removes it — nothing half-written is left.
  * Every path goes through resolveInWorkspace (inside the bot's folder, never through a link). Owner only (404 otherwise).
  */
@@ -163,6 +164,8 @@ export function safeEntryName(name: string): string | null {
   if (parts.some((p) => p === "..")) throw new OpError(400, "This archive puts files outside its folder (« .. »): refused, nothing was extracted.");
   return parts.length ? parts.join("/") : null;
 }
+/** What a .tar may hold in all: the files, and room for the headers, the long names and the padding around them. */
+const tarBytes = () => LIMITS.maxBytes + LIMITS.maxEntries * 16 * 1024;
 interface ZipEntry { name: string; method: number; packed: number; size: number; offset: number; dir: boolean; link: boolean; flags: number }
 function zipEntries(buf: Buffer): ZipEntry[] {
   let eocd = -1;
@@ -246,9 +249,9 @@ export async function extractArchive(botId: string, relIn: unknown): Promise<{ f
           files++;
           return { write(chunk: Buffer) { bytes += chunk.length; if (bytes > LIMITS.maxBytes) throw new OpError(413, "Once extracted this archive would be too big: refused."); writeSync(fd, chunk); }, end() { closeSync(fd); } };
         },
-      });
+      }, { maxBytes: tarBytes() });
       try { await (kind === "tgz" ? pipeline(createReadStream(full), createGunzip(), reader) : pipeline(createReadStream(full), reader)); }
-      catch (err) { if (err instanceof OpError) throw err; throw new OpError(400, (err as Error).message || "This archive is damaged."); }
+      catch (err) { if (err instanceof OpError) throw err; if (err instanceof TarError && err.reason === "too_big") throw new OpError(413, "Once extracted this archive would be too big: refused."); throw new OpError(400, (err as Error).message || "This archive is damaged."); }
     }
     const folder = freeName(parent, base);
     renameSync(tmp, path.join(parent, folder));

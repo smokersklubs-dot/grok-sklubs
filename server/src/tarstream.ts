@@ -126,8 +126,10 @@ export async function* tarStream(entries: AsyncIterable<TarEntry> | Iterable<Tar
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────
-/** The archive itself is at fault (damaged, cut short): not the disk it is written to. */
-export class TarError extends Error {}
+/** The archive itself is at fault (damaged, cut short, past a limit): not the disk it is written to. */
+export class TarError extends Error { constructor(message: string, public readonly reason: "damaged" | "too_big" = "damaged") { super(message); } }
+/** A long name or a pax header is held in memory, 1 MiB at most (a path is 4 KiB at most on Linux). */
+const HEADER_TEXT_MAX = 1024 * 1024;
 export interface TarReadEntry { name: string; type: "file" | "dir" | "symlink" | "other"; mode: number; mtime: number; uid: number; gid: number; size: number; linkname: string }
 /** Where the bytes of one entry go. */
 export interface TarSink { write(chunk: Buffer): void | Promise<void>; end(): void | Promise<void> }
@@ -170,12 +172,16 @@ function readPax(body: Buffer, into: Pax): void {
   }
 }
 
-/** A Writable that parses a tar stream and hands each entry to `handler`. Fails on a bad checksum, an unreadable size or a truncated archive. */
-export function tarReader(handler: TarHandler): Writable {
+/**
+ * A Writable that parses a tar stream and hands each entry to `handler`. Fails on a bad checksum, an unreadable size, a
+ * truncated archive, or once it has received more than `maxBytes` (everything counts, even what no entry uses; no limit by
+ * default: a backup can be of any size).
+ */
+export function tarReader(handler: TarHandler, o: { maxBytes?: number } = {}): Writable {
   let buf: Buffer = Buffer.alloc(0);
   let mode: "header" | "body" | "end" = "header";
   let bodyKind: "file" | "pax" | "longname" | "skip" = "skip";
-  let left = 0, padAfter = 0, skip = 0, zeroBlocks = 0;
+  let left = 0, padAfter = 0, skip = 0, zeroBlocks = 0, received = 0;
   let sink: TarSink | void;
   let pax: Pax = {};
   let meta: Buffer[] = [];
@@ -211,7 +217,12 @@ export function tarReader(handler: TarHandler): Writable {
       if (sum !== readOctal(h, 148, 8)) throw new TarError("This archive is damaged (bad tar header checksum).");
       const type = String.fromCharCode(h[156] || 0x30);
       const begin = (kind: typeof bodyKind, n: number) => { mode = "body"; bodyKind = kind; left = byteCount(n); padAfter = n % BLOCK ? BLOCK - (n % BLOCK) : 0; meta = []; };
-      if (type === "x" || type === "L") { begin(type === "x" ? "pax" : "longname", headerSize(h)); continue; }
+      if (type === "x" || type === "L") {
+        const n = headerSize(h);
+        if (n > HEADER_TEXT_MAX) throw new TarError("This archive is damaged (a header is too long).");
+        begin(type === "x" ? "pax" : "longname", n);
+        continue;
+      }
       if (type === "g") { begin("skip", headerSize(h)); continue; }
       const prefix = h.subarray(257, 262).toString("ascii") === "ustar" ? cstr(h, 345, 155) : "";
       let name = longName ?? pax.path ?? (prefix ? `${prefix}/${cstr(h, 0, 100)}` : cstr(h, 0, 100));
@@ -227,7 +238,11 @@ export function tarReader(handler: TarHandler): Writable {
   };
   return new Writable({
     async write(chunk: Buffer, _e, cb) {
-      try { buf = buf.length ? Buffer.concat([buf, chunk]) : chunk; await drive(); cb(); } catch (err) { cb(err as Error); }
+      try {
+        received += chunk.length;
+        if (o.maxBytes !== undefined && received > o.maxBytes) throw new TarError("This archive is too big.", "too_big");
+        buf = buf.length ? Buffer.concat([buf, chunk]) : chunk; await drive(); cb();
+      } catch (err) { cb(err as Error); }
     },
     async final(cb) {
       try {
