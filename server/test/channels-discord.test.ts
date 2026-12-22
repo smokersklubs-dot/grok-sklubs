@@ -63,6 +63,7 @@ process.env.DISCORD_API_URL = `http://127.0.0.1:${port}/api/v10`;
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -177,6 +178,11 @@ test("someone else: access code, approval by the owner, then a member's message 
 
 test("an outside person's thread: none of the owner's tools or notes, a reply that quotes one waits for the owner (agent/outsiders.ts)", async () => {
   await checkOutsideChannel({ botId, seen, wire: () => calls, ask: () => dm(LEA, "700000000000000077", ASK) });
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Discord", async () => {
+  let i = 100;
+  await checkFloorOnChannel({ botId, wire: () => calls, yes: (id) => dispatch("INTERACTION_CREATE", { id: `i${++i}`, token: `tok${i}`, type: 3, data: { custom_id: `ap:${id}:y` }, user: OWNER, message: { content: "?" } }) });
 });
 
 test("the owner's attachment reaches the library; disconnect forgets the token", async () => {

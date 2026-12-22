@@ -63,6 +63,7 @@ process.env.SLACK_API_URL = `http://127.0.0.1:${port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -214,6 +215,10 @@ test("files: the owner's file reaches the bot's library; a file the bot attaches
   await until(() => calls.find((c) => c.method === "files.completeUploadExternal" && c.body.channel_id === "DOWNER01"), "upload completed");
   assert.ok(calls.some((c) => c.method === "upload" && c.body === "bilan"));
   assert.equal(calls.find((c) => c.method === "files.getUploadURLExternal")!.body.filename, "bilan.txt");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Slack", async () => {
+  await checkFloorOnChannel({ botId, wire: () => calls, yes: (id) => sockets.at(-1)!.send(JSON.stringify({ type: "interactive", envelope_id: `i-${++envelope}`, payload: { type: "block_actions", user: { id: "UOWNER01" }, channel: { id: "DOWNER01" }, message: { ts: "8.8", text: "?" }, actions: [{ action_id: "sk_ap_y", value: id }] } })) });
 });
 
 test("disconnect closes the connection and forgets the tokens", async () => {

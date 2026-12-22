@@ -151,6 +151,7 @@ const FR: Record<string, string> = {
   "It is to {what}. It works once, for 10 minutes.": "Il sert à {what}. Il marche une fois, pendant 10 minutes.",
   "turn off the second factor before sensitive approvals": "couper la double vérification avant les approbations sensibles",
   "approve an action of your bot that cannot be undone": "approuver une action de ton bot qu'on ne peut pas annuler",
+  "link a messaging service or a phone number to your bots": "relier une messagerie ou un numéro de téléphone à tes bots",
   "If you did not ask for it, do not give it to anyone, and change your password.": "Si tu ne l'as pas demandé, ne le donne à personne et change ton mot de passe.",
   "E-mail codes are not on for this account (Settings → Security), or this server cannot send e-mails.": "Les codes par e-mail ne sont pas activés pour ce compte (Réglages → Sécurité), ou ce serveur ne peut pas envoyer d'e-mails.",
   "This server cannot send e-mails yet (no SMTP account).": "Ce serveur ne peut pas encore envoyer d'e-mails (pas de compte SMTP).",

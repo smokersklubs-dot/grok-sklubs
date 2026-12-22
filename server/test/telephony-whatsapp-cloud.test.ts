@@ -194,6 +194,12 @@ test("an outside person's thread: none of the owner's tools or notes, a reply th
   await checkOutsideChannel({ botId, seen: turns, wire: () => sent().map((s) => s.body), ask: () => inbound([{ from, id: "w21", type: "text", text: { body: ASK } }], contacts) });
 });
 
+test("« code before sensitive approvals »: a card it protects is not settled from WhatsApp Business", async () => {
+  const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
+  let i = 100;
+  await checkFloorOnChannel({ botId, wire: () => sent().map((s) => s.body), yes: (id) => inbound([{ from: OWNER, id: `w${++i}`, type: "interactive", interactive: { type: "button_reply", button_reply: { id: `apr:allow:${id}`, title: "Oui" } } }]) });
+});
+
 test("outside the 24-hour window: free text refused; the owner gets the approved template; nobody else does", async () => {
   await assert.rejects(sendWhatsAppCloud(botId, "33611111111", { type: "text", text: "Bonjour" }), /24 hours/);
   await assert.rejects(sendWhatsAppCloud(botId, "33611111111", { type: "template", param: "x" }), /Only your own number/);

@@ -95,6 +95,7 @@ const SERVICE = `http://127.0.0.1:${(local.address() as { port: number }).port}`
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -259,6 +260,10 @@ test("a group: an invitation waits for the owner; once turned on the bot joins, 
   const r = await sent(GROUP_ID, /Entendu/);
   assert.ok(r.body.quote_timestamp > 0 && r.body.quote_author === OWNER, "quotes the message that called it");
   assert.ok(!sends(OWNER).some((c) => c.body.quote_timestamp), "the group's answer stays in the group");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Signal", async () => {
+  await checkFloorOnChannel({ botId, wire: () => sends(OWNER), yes: () => say(owner, "oui") });
 });
 
 test("the owner's file reaches the library and leaves the service", async () => {

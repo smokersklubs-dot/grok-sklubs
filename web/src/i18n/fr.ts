@@ -7193,6 +7193,7 @@ export const fr: Dict = {
   "security.floorHint": "Désactivé par défaut. Activé, accepter un paiement, une suppression définitive, un message à quelqu'un de nouveau ou toute action irréversible demande le code de ton appli de double facteur tapé sur la carte, ou ta clé d'accès. Une session volée ne suffit alors plus pour approuver ce genre d'action.",
   "security.floorNeeds2fa": "Active d'abord la connexion à double facteur (Compte) ou ajoute une clé d'accès plus bas, puis cette option.",
   "security.floorCode": "Code de ton appli de double facteur",
+  "security.linkHint": "Tu as activé « Code à double facteur avant les accords sensibles » : relier une messagerie ou changer le numéro appelé demande aussi ce code.",
   "security.turnOff": "Désactiver",
   "security.netAlerts": "Alerte au premier site nouveau",
   "security.netAlertsHint": "Une ligne dans le chat d'un bot la première fois qu'il contacte un site jamais contacté (au plus une toutes les 15 minutes). Un site atteint par un clic après du contenu extérieur est toujours signalé.",

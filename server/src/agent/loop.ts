@@ -5,7 +5,7 @@ import { tell, pushOutcome, noteCheckinOutcome } from "./turn-events.js";
 export { onTurnEvent, tell, type TurnEvent } from "./turn-events.js";
 import { originOf, ruleScopeOf, runScopeOf, spendKeyOf } from "./turnscope.js";
 import { clearLive, emit, getLive, setLive } from "../bus.js";
-import { ownerAnswered } from "./reviewbreaker.js";
+import { ownerAnswered } from "./reviewbreaker.js"; import { floorClears, type FloorPass } from "../floorrule.js";
 import { userBlocks } from "../attachmentpreviews.js";
 import { browserAvailable, computerKind, screen, shellAvailable, shellOnHost } from "../computer.js";
 import { config } from "../config.js";
@@ -1874,13 +1874,13 @@ export async function askUser(bot: BotRecord, f: { title: string; detail: string
  * `actor` (wave 6): an admin of the workspace a bot is shared with, answering for its owner when the bot's rule lets
  * admins approve (routes.ts checks that). Their "Always" counts as once: standing permissions stay the owner's choice.
  */
-export function decideApproval(userId: string, approvalId: string, decision: "allow" | "always" | "deny", actor?: { id: string; name: string }): boolean {
+export function decideApproval(userId: string, approvalId: string, decision: "allow" | "always" | "deny", actor?: { id: string; name: string }, pass?: FloorPass): boolean {
   const approval = approvals.byId(approvalId);
   if (!approval || approval.userId !== userId) return false;
   if (actor && actor.id !== userId && decision === "always") decision = "allow";
   if (approval.status !== "pending") return true;
-  const bot = bots.byId(approval.botId);
-  if (!bot) return false;
+  const bot = bots.byId(approval.botId); // floorClears: a card of the floor, with the option on, only with its code (floorrule.ts)
+  if (!bot || (decision !== "deny" && !floorClears(approval, pass))) return false;
   // Nobody waits for this answer any more (the server restarted while a subscription turn waited): the card lapses.
   const held = paused.lanes<PausedTurn>(bot.id).find((l) => l.state.approvalId === approvalId)?.state; // the lane that waits for it (lanes.ts)
   if (!waiters.has(approvalId) && !held && !isParked(approval, bot)) { lapse(approvalId); return true; }

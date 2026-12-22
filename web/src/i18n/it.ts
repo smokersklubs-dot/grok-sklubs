@@ -5933,6 +5933,7 @@ export const it: PartialDict = {
   "security.floorHint": "Disattivato per impostazione predefinita. Quando è attivo, approvare un pagamento, un'eliminazione definitiva, un messaggio a qualcuno di nuovo o qualsiasi azione irreversibile richiede il codice della tua app a due fattori digitato sulla scheda, o la tua passkey. Una sessione rubata da sola non può più approvare nulla del genere.",
   "security.floorNeeds2fa": "Prima attiva l'accesso a due fattori (Account) o aggiungi una passkey qui sotto, poi questa opzione.",
   "security.floorCode": "Codice della tua app a due fattori",
+  "security.linkHint": "Hai attivato «Codice a due fattori prima delle approvazioni delicate»: anche collegare un servizio di messaggistica o cambiare il numero chiamato richiede questo codice.",
   "security.turnOff": "Disattiva",
   "security.netAlerts": "Avviso per un nuovo sito",
   "security.netAlertsHint": "Una riga nella chat di un bot la prima volta che raggiunge un sito mai raggiunto (al massimo una ogni 15 minuti). Un sito raggiunto con un clic dopo aver letto contenuti esterni viene sempre segnalato.",

@@ -84,6 +84,7 @@ const push = (msg: any) => { queue.push({ ...msg, dateCreated: ++ts }); };
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -186,6 +187,10 @@ test("a mention in a group that is not turned on gets the lock notice, in the gr
     attachments: [],
   });
   await until(() => textsTo(GROUP_GUID).some((t) => t.includes("ne répond pas encore")), "group lock notice");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from iMessage", async () => {
+  await checkFloorOnChannel({ botId, wire: () => textsTo(DM_GUID), yes: () => push(dm(OWNER_ADDR, DM_GUID, "oui")) });
 });
 
 test("disconnect removes the sealed service password", async () => {

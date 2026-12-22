@@ -14,7 +14,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, enc, errText } from "../api";
 import { tn, useT } from "../i18n";
 import { useStore, type BotSettingsTab } from "../store";
-import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab } from "./SecurityLot1";
+import { BotEmailTab, BotSharingTab } from "./WorkspacesMailVoice"; import { BotSecurityTab, useLinkCode } from "./SecurityLot1";
 import { BotIdentity } from "./BotIdentity"; import { BotEvolution } from "./BotEvolution"; // SOUL.md / MEMORY.md / HEARTBEAT.md over the real stores
 import { DEFAULT_CHARACTER, TOOL_GROUPS } from "../types";
 import { BotSpendField, ConfidenceBadge, RoutineExtras } from "./SpendSkillsFiles";
@@ -1099,6 +1099,7 @@ function Telegram({ bot }: { bot: Bot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, bot.id]);
 
+  const link2fa = useLinkCode();
   const connect = async (e: FormEvent) => {
     e.preventDefault();
     const value = token.trim();
@@ -1106,7 +1107,7 @@ function Telegram({ bot }: { bot: Bot }) {
     setBusy(true);
     setError(null);
     try {
-      const s = await api<TelegramStatus>("PUT", `/bots/${bot.id}/telegram`, { token: value });
+      const s = await api<TelegramStatus>("PUT", `/bots/${bot.id}/telegram`, { token: value, ...link2fa.body });
       if (!alive.current) return;
       setStatus(s);
       setToken("");
@@ -1114,7 +1115,7 @@ function Telegram({ bot }: { bot: Bot }) {
     } catch (err) {
       if (alive.current) setError(errText(err));
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) { setBusy(false); link2fa.clear(); }
     }
   };
 
@@ -1166,6 +1167,7 @@ function Telegram({ bot }: { bot: Bot }) {
             </div>
             <p className="field-hint">{t("telegram.tokenHint")}</p>
           </div>
+          {link2fa.field}
           <ErrorNote>{error}</ErrorNote>
           <div className="row-end">
             <button type="submit" className="btn btn-primary btn-small" disabled={!token.trim() || busy}>{t(busy ? "common.connecting" : "telegram.connect")}</button>

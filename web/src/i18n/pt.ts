@@ -5933,6 +5933,7 @@ export const pt: PartialDict = {
   "security.floorHint": "Desligado por padrão. Quando ligado, aprovar um pagamento, uma exclusão definitiva, uma mensagem para alguém novo ou qualquer ação que não possa ser desfeita exige o código do seu app de duas etapas digitado no cartão, ou sua passkey. Uma sessão roubada sozinha não consegue então aprovar nada desse tipo.",
   "security.floorNeeds2fa": "Ative o login em duas etapas (Conta) ou adicione uma passkey abaixo antes, e depois esta opção.",
   "security.floorCode": "Código do seu app de duas etapas",
+  "security.linkHint": "Você ativou “Código de duas etapas antes de aprovações sensíveis”: vincular um serviço de mensagens ou mudar o número chamado também pede este código.",
   "security.turnOff": "Desativar",
   "security.netAlerts": "Alertar sobre um site novo",
   "security.netAlertsHint": "Uma linha no chat de um bot na primeira vez que ele acessa um site que nunca acessou (no máximo uma a cada 15 minutos). Um site acessado por um clique depois de ler conteúdo externo é sempre informado.",

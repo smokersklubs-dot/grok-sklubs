@@ -73,6 +73,9 @@ Réglages du bot → Sécurité → « Accès à Internet » : **Partout** (par 
 - **Option (désactivée par défaut)** : « Code à double facteur avant les accords sensibles ». Activée, accepter un
   paiement, une suppression définitive, un envoi à quelqu'un de nouveau demande le code de ton appli. La désactiver
   demande aussi le code (ou la clé d'accès, voir plus bas).
+- Avec cette option, ces accords-là se donnent **dans l'appli seulement** : une messagerie (Telegram, Slack, WhatsApp…),
+  la voix ou l'appel d'accord répondent « 🔒 Celle-ci se valide dans l'appli » (refuser reste possible partout). Relier
+  une messagerie à un bot, ou changer le numéro que Sklubot appelle, demande aussi le code.
 
 ## Nouvel appareil et clés d'accès (L44, décision du 25/11/2026)
 - **Alerte « nouvel appareil »** : quand ton compte se connecte depuis un navigateur ou un appareil jamais utilisé, tu

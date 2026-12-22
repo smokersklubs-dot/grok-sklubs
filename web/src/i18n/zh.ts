@@ -5884,6 +5884,7 @@ export const zh: PartialDict = {
   "security.floorHint": "默认关闭。开启后，批准付款、永久删除、给新联系人发消息或任何无法撤销的操作，都需要在卡片上输入两步验证应用里的验证码，或使用你的通行密钥。这样，仅凭被盗的会话无法批准这类操作。",
   "security.floorNeeds2fa": "请先开启两步验证登录（账号）或在下面添加通行密钥，然后再开启这个选项。",
   "security.floorCode": "两步验证应用里的验证码",
+  "security.linkHint": "你已开启“敏感审批前需要两步验证码”：关联消息服务或更改被呼叫的号码也需要此验证码。",
   "security.turnOff": "关闭",
   "security.netAlerts": "访问新网站时提醒",
   "security.netAlertsHint": "机器人第一次访问从未访问过的网站时，在它的聊天里加一行（每 15 分钟最多一次）。读过外部内容后通过点击访问的网站总会报告。",

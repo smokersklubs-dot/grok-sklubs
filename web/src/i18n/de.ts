@@ -5933,6 +5933,7 @@ export const de: PartialDict = {
   "security.floorHint": "Standardmäßig aus. Wenn an, braucht die Freigabe einer Zahlung, eines endgültigen Löschens, einer Nachricht an jemand Neuen oder jeder unwiderruflichen Aktion den Code deiner Zwei-Faktor-App, auf der Karte eingetippt, oder deinen Passkey. Eine gestohlene Sitzung allein kann dann nichts dergleichen genehmigen.",
   "security.floorNeeds2fa": "Schalte zuerst die Zwei-Faktor-Anmeldung ein (Konto) oder füge unten einen Passkey hinzu, dann diese Option.",
   "security.floorCode": "Code deiner Zwei-Faktor-App",
+  "security.linkHint": "Du hast „Zwei-Faktor-Code vor heiklen Freigaben“ eingeschaltet: Einen Messenger zu verknüpfen oder die angerufene Nummer zu ändern braucht diesen Code ebenfalls.",
   "security.turnOff": "Ausschalten",
   "security.netAlerts": "Warnung bei einer neuen Website",
   "security.netAlertsHint": "Eine Zeile im Chat eines Bots, wenn er zum ersten Mal eine Website erreicht, die er nie erreicht hat (höchstens eine alle 15 Minuten). Eine Website, die nach dem Lesen von Inhalten von außen per Klick erreicht wird, wird immer gemeldet.",

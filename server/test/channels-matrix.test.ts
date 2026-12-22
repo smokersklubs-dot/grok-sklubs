@@ -92,6 +92,7 @@ process.env.MATRIX_API_URL = `http://127.0.0.1:${port}`;
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -258,6 +259,10 @@ test("a group room: an invitation from someone else waits for the owner; once tu
   await until(() => seen.length > n, "group turn");
   const r = await sent("!grp:hs.test", /Entendu/);
   assert.ok(r.body["m.relates_to"]?.["m.in_reply_to"]?.event_id, "answers the message that called it");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from Matrix", async () => {
+  await checkFloorOnChannel({ botId, wire: () => calls, yes: () => say("!dm:hs.test", OWNER, "oui") });
 });
 
 test("the owner's file reaches the library; disconnect forgets the token", async () => {

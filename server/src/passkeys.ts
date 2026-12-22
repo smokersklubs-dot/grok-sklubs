@@ -240,8 +240,8 @@ export function removePasskey(userId: string, id: string): void {
   audit(userId, "account", `Passkey removed (${row.name})`);
 }
 
-// ── Proofs (floor approvals, turning the floor option off) ───────────────────────────────────────────────────────
-const PURPOSE = /^(floor:[A-Za-z0-9_-]{1,80}|floor-off)$/;
+// ── Proofs (floor approvals, turning the floor option off, linking a service while it is on) ───────────────────────────────────────────────────────
+const PURPOSE = /^(floor:[A-Za-z0-9_-]{1,80}|floor-off|floor-link)$/;
 export function proofOptions(userId: string, purpose: unknown) {
   if (typeof purpose !== "string" || !PURPOSE.test(purpose)) throw new PasskeyError(400, "Unknown purpose.");
   const rp = relyingParty();

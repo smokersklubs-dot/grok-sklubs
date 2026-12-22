@@ -57,6 +57,7 @@ const socks: FakeSock[] = [];
 
 const { registerProvider } = await import("../src/llm/index.js");
 const { checkOutsideChannel, outsideAnswer, ASK } = await import("./outside-checks.js");
+const { checkFloorOnChannel } = await import("./floor-channel-checks.js");
 const { api } = await import("../src/routes.js");
 const { q } = await import("../src/db.js");
 const { channels } = await import("../src/channelroutes.js");
@@ -183,6 +184,10 @@ test("a mention in a group that is not turned on gets the lock notice, in the gr
     }],
   });
   await until(() => textsTo(GROUP_JID).some((t) => t.includes("ne répond pas encore")), "group lock notice");
+});
+
+test("« code before sensitive approvals »: a card it protects is not settled from WhatsApp", async () => {
+  await checkFloorOnChannel({ botId, wire: () => textsTo(OWNER_JID), yes: () => socks[0].emit("messages.upsert", { type: "notify", messages: [dm(OWNER_JID, "oui")] }) });
 });
 
 test("disconnect logs the device out and removes the session", async () => {

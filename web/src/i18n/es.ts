@@ -5933,6 +5933,7 @@ export const es: PartialDict = {
   "security.floorHint": "Desactivado por defecto. Cuando está activado, aprobar un pago, una eliminación definitiva, un mensaje a alguien nuevo o cualquier acción que no se pueda deshacer necesita el código de tu aplicación de verificación en dos pasos, escrito en la tarjeta. Así, una sesión robada por sí sola no puede aprobar nada de eso.",
   "security.floorNeeds2fa": "Primero activa el inicio de sesión en dos pasos (Cuenta) y luego esta opción.",
   "security.floorCode": "Código de tu aplicación de verificación en dos pasos",
+  "security.linkHint": "Activaste «Código de verificación en dos pasos antes de las aprobaciones delicadas»: vincular un servicio de mensajería o cambiar el número al que se llama también pide este código.",
   "security.turnOff": "Desactivar",
   "security.netAlerts": "Aviso de sitio nuevo",
   "security.netAlertsHint": "Una línea en el chat de un bot la primera vez que llega a un sitio en el que nunca había estado (como mucho una cada 15 minutos). Un sitio al que se llega con un clic después de leer contenido externo siempre se señala.",

@@ -12,7 +12,7 @@ import { tr } from "../i18n.js";
 import { fetchProblem, guardedFetch } from "../net.js";
 import { phonesWanted } from "../routinedelivery.js";
 import { audit, bots, clip, now, users, type BotRecord } from "../store.js";
-import { commandAnswer, privateApproval } from "../telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "../telegram.js";
 import { voiceTextDeps } from "../telegramvoice.js";
 import type { Attachment } from "../shared.js";
 import { optOuts, phoneLog, START_WORDS, STOP_WORDS } from "./phonestore.js";
@@ -279,7 +279,7 @@ export function startWhatsAppCloud() {
     if (e.type === "reply" && !phonesWanted(e.runId)) return;
     const loc = users.localeOf(e.bot.userId);
     if (e.type === "waiting") {
-      const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+      const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
       const text = `⏳ ${e.text}${e.approvalId && !answerable ? `\n${tr(loc, "🔒 Answer in the app.")}` : ""}`;
       void toOwner(e.bot.id, text, answerable ? [{ id: `apr:allow:${e.approvalId}`, title: tr(loc, "✅ Yes") }, { id: `apr:deny:${e.approvalId}`, title: tr(loc, "❌ No") }] : undefined).catch((err) => console.error("[whatsapp cloud notify]", (err as Error).message));
       return;

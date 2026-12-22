@@ -14,6 +14,7 @@
  */
 import { subscribe } from "./bus.js";
 import { decideApproval, isPaused, runningThreads, submitMemberMessage, submitUserMessage } from "./agent/loop.js"; import { relayToHelpers } from "./agent/helperrelay.js";
+import { floorHeld } from "./floorrule.js";
 import { holdAndOffer, screen as screenSecrets } from "./pastedsecrets.js";
 import { access, contactSinkFor, type ContactRecord } from "./channelaccess.js"; export { registerContactSink } from "./channelaccess.js";
 import { groupMessage, groupSinkFor, groups, type GroupMessage } from "./channelgroups.js"; import { guardContactPost, guardGroupPost } from "./audiencecheck.js"; import { noteRelayReply } from "./channelhandoff.js";
@@ -102,13 +103,14 @@ export function ownerMessage(bot: BotRecord, channel: "slack" | "discord" | "mat
 
 /**
  * ✅ / ❌ pressed under an approval question on Slack or Discord, or « oui » / « non » answered on Matrix or Signal. Only the linked owner may answer (checked by the caller
- * and again here by the account), never a payment, a vault value or the owner's own computer (telegram.ts privateApproval).
+ * and again here by the account), never a payment, a vault value or the owner's own computer (telegram.ts privateApproval), nor a yes
+ * that needs the owner's code (floorapproval.ts).
  */
 export function answerApproval(bot: BotRecord, approvalId: string, allow: boolean, channel: string, isPrivate: (tool: string) => boolean): string {
   const loc = users.localeOf(bot.userId);
   const a = approvals.byId(approvalId);
   if (!a || a.status !== "pending" || a.botId !== bot.id || a.userId !== bot.userId) return chText(loc, "This request was already answered.");
-  if (isPrivate(a.tool)) return chText(loc, "🔒 This one must be answered in the app.");
+  if (isPrivate(a.tool) || (allow && floorHeld(a))) return chText(loc, "🔒 This one must be answered in the app.");
   decideApproval(bot.userId, a.id, allow ? "allow" : "deny");
   audit(bot.userId, "channel", `${bot.name}: approval answered from ${channel} (button ${allow ? "yes" : "no"})`, bot.id);
   return chText(loc, allow ? "✅ Allowed" : "❌ Refused");

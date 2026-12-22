@@ -7191,6 +7191,7 @@ export const en = {
   "security.floorHint": "Off by default. When on, approving a payment, a deletion for good, a message to someone new or any action that cannot be undone needs the code of your two-factor app typed on the card, or your passkey. A stolen session alone can then approve nothing of the kind.",
   "security.floorNeeds2fa": "Turn on two-factor sign-in (Account) or add a passkey below first, then this option.",
   "security.floorCode": "Code of your two-factor app",
+  "security.linkHint": "You turned on “Two-factor code before sensitive approvals”: linking a messaging service or changing the number that is called needs this code too.",
   "security.turnOff": "Turn off",
   "security.netAlerts": "Alert on a new site",
   "security.netAlertsHint": "A line in a bot's chat the first time it reaches a site it never reached (at most one every 15 minutes). A site reached by a click after reading outside content is always reported.",

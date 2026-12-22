@@ -40,7 +40,7 @@ import { channelStore } from "./channelstore.js";
 import { chText } from "./channeltext.js";
 import type { DiscordChannelStatus } from "./channeltypes.js";
 import { storeBytes } from "./computer.js";
-import { commandAnswer, privateApproval } from "./telegram.js";
+import { commandAnswer, onlyInApp, privateApproval } from "./telegram.js";
 import { audit, bots, users, type BotRecord } from "./store.js";
 import type { Attachment } from "./shared.js";
 import { markdownImages } from "./chatformat.js"; import { DISCORD_SIGNS, stopAllWork, trackWork, type WorkState } from "./channelstatus.js";
@@ -380,7 +380,7 @@ export const discord = {
         if (!dm) return;
         const loc = users.localeOf(e.bot.userId);
         if (e.type === "waiting") {
-          const answerable = !!e.approvalId && !privateApproval(e.tool ?? "");
+          const answerable = !!e.approvalId && !onlyInApp(e.approvalId, e.tool ?? "");
           const components = answerable ? [{ type: 1, components: [
             { type: 2, style: 3, label: `✅ ${chText(loc, "Yes")}`, custom_id: `ap:${e.approvalId}:y`.slice(0, 100) },
             { type: 2, style: 4, label: `❌ ${chText(loc, "No")}`, custom_id: `ap:${e.approvalId}:n`.slice(0, 100) },
