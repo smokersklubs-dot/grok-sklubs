@@ -20,7 +20,7 @@ export const setTermsText = (fn: (loc: "fr" | "en") => string) => { render = fn;
 /** « version 2026-12-21, fr, sha256 … »: the text a person signing up in this language was shown. */
 export function acceptedTerms(locale: string): string {
   if (!render) return `version ${TERMS_VERSION}`;
-  const loc = locale === "fr" ? "fr" : "en"; // the pages exist in these two languages (hostedroutes.ts publicLinks)
+  const loc = (["fr", "en"] as const).find((l) => l === locale) ?? "en"; // the pages exist in these two languages (hostedroutes.ts publicLinks)
   const text = render(loc);
   const sha = createHash("sha256").update(text).digest("hex");
   try {
