@@ -155,7 +155,15 @@ function resolveRaw(ref: string | null | undefined, userId?: string | null): { p
   if (free && isFreeRef(ref)) return { provider: free, model: ref!.slice(ref!.indexOf(":") + 1) };
   let base: { provider: LlmProvider; model: string };
   try { base = resolveBase(ref, userId); } catch (err) { if (free) return { provider: free, model: free.models[0] }; throw err; }
-  return free && userId && freeRoute!.replaces(userId, base.provider) ? { provider: free, model: free.models[0] } : base;
+  if (!free || !userId || !freeRoute!.replaces(userId, base.provider)) return base;
+  // While the free service waits for the account's agreement, a model the account connected itself answers.
+  const own = free.awaitsAgreement?.(free.models[0]) ? ownFirst(userId) : undefined;
+  return own && !own.awaitsAgreement?.(own.models[0]) ? { provider: own, model: own.models[0] } : { provider: free, model: free.models[0] };
+}
+/** The account's first usable model of its own; an external free service it has not agreed to comes last (freeservice.ts). */
+function ownFirst(userId: string | null | undefined): LlmProvider | undefined {
+  const own = userProvidersOf(userId).filter((p) => p.available() && p.models.length);
+  return own.find((p) => !p.awaitsAgreement?.(p.models[0])) ?? own[0];
 }
 function resolveBase(ref: string | null | undefined, userId?: string | null): { provider: LlmProvider; model: string } {
   const usable = providers.filter((p) => p.available() && permitted(userId, p));
@@ -172,7 +180,7 @@ function resolveBase(ref: string | null | undefined, userId?: string | null): { 
     if (owner) return { provider: owner, model: ref };
   }
   // No model on the server itself: a model the user set up is better than nothing.
-  const first = implicitUsable[0] ?? userProvidersOf(userId).find((p) => p.available() && p.models.length);
+  const first = implicitUsable[0] ?? ownFirst(userId);
   if (!first && gate && userId) { const e = gate.none(userId); if (e) throw e; }
   if (!first) throw new Error("No model provider is configured. Add ANTHROPIC_API_KEY (or XAI_API_KEY / OPENAI_API_KEY) to .env.");
   return { provider: first, model: first.models[0] };

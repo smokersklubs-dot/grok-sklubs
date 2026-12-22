@@ -5,7 +5,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 // A server that offers two external free services (OpenRouter on its own key, and Kilo): agreeing to one, by its name,
-// opens no other (freeservice.ts).
+// opens no other (freeservice.ts). And an account that connected a model of its own is answered by it, instead of being
+// told to connect one while the free service still waits for an agreement (llm/index.ts).
 const DATA = mkdtempSync(path.join(tmpdir(), "sklubot-free-by-name-"));
 Object.assign(process.env, {
   DATA_DIR: DATA, SESSION_SECRET: "test-secret-test-secret-test-secret", NO_SCHEDULER: "1", COMPUTER: "browser", OPEN_SIGNUP: "1",
@@ -68,4 +69,20 @@ test("agreeing to one external free service opens no other", async () => {
   assert.ok(chain(ids.one, SHARED).includes(KILO));
   assert.equal(freeServiceOffer(ids.one), null);
   assert.deepEqual(Object.keys((await one("PUT", "/reliability", { freeServiceAccepted: { OpenRouter: false } })).json.freeServicesAccepted), ["Kilo"]);
+});
+
+test("the service agreed to answers, even when another one still waits", async () => {
+  await two("PUT", "/reliability", { freeServiceAccepted: { Kilo: true } });
+  assert.equal(answers(ids.two), KILO);
+  assert.equal(noBrain({ model: "", userId: ids.two }), false);
+});
+
+test("an account that connected its own model is answered by it, not told to connect one", async () => {
+  assert.equal(noBrain({ model: "", userId: ids.three }), true, "nothing of its own yet, nothing agreed to");
+  const own = apiProviders.create(ids.three, { name: "Own", baseUrl: "https://api.example.com/v1", key: "fake", preset: "", images: false, models: [{ id: "m", contextWindow: null, input: null, output: null, cached: null }] }).id;
+  assert.equal(answers(ids.three), `${own}:m`);
+  assert.equal(noBrain({ model: "", userId: ids.three }), false);
+  // Once the free service is agreed to, the free plan answers with it, as before.
+  await three("PUT", "/reliability", { freeServiceAccepted: { OpenRouter: true } });
+  assert.equal(answers(ids.three), SHARED);
 });
