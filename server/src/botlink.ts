@@ -1,5 +1,5 @@
 import http from "node:http";
-import { chmodSync, lstatSync, mkdirSync, unlinkSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, rmSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { getRequestListener } from "@hono/node-server";
 import { Hono } from "hono";
@@ -74,6 +74,14 @@ export function closeBotLink(key: string) {
   servers.delete(key);
   s?.close();
   try { unlinkSync(botSocketPath(key)); } catch { /* gone */ }
+}
+
+/** Closes it and removes its folder: the bot, or the shared computer, was deleted. */
+export async function forgetBotLink(key: string) {
+  if (!/^[A-Za-z0-9_-]+$/.test(key)) return; // never the folder of all the sockets
+  await opening.get(key)?.catch(() => {});
+  closeBotLink(key);
+  rmSync(botLinkDir(key), { recursive: true, force: true });
 }
 
 export const closeAllBotLinks = () => { for (const key of [...servers.keys()]) closeBotLink(key); };

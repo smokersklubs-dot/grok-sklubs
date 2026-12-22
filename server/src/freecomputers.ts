@@ -74,6 +74,14 @@ function evictable(key: string): number | null {
 
 const wipe = async (key: string) => { slots.delete(key); try { await linuxScreen.destroyKey(key); } catch (err) { console.error(`[free computers] wipe ${key}: ${(err as Error).message}`); } };
 
+/** The bot was deleted: its free computer goes now, and its slot with it. Returns its key. */
+export async function dropFreeComputer(botId: string): Promise<string> {
+  const key = keyOf(botId);
+  if (slots.has(key) || machineInfo(key)) await wipe(key);
+  botOfKey.delete(key);
+  return key;
+}
+
 /** Takes a slot of the pool for this bot's free computer (re-entrant), waiting while all are busy. */
 export async function acquireFree(botId: string, userId: string): Promise<string> {
   const key = keyOf(botId);
