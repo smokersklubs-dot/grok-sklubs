@@ -103,6 +103,12 @@ test("marketing or not: cues, hashtags, product-page words, the brand's name; HT
   assert.equal(looksMarketing("Le fichier fait 98 % de la taille d'origine."), false);
   assert.equal(looksMarketing("Voici la fiche produit du moulin."), true);
   assert.equal(looksMarketing("Lumen torréfie chaque semaine.", "Lumen"), true);
+  // One emoji is not a cue: a research answer about someone else's repository (« 111 k ⭐ sur GitHub ») is not marketing.
+  const research = "Le dépôt contient 3 565 fichiers (version 0.27.4) :\n- Quickstart avec Node 24 + pnpm 10.33\n- 111 k ⭐ sur GitHub, licence Apache-2.0\nQu'est-ce qui vous intéresse ensuite ?";
+  assert.equal(looksMarketing(research), false);
+  assert.equal(looksMarketing("Tâche terminée ✅"), false);
+  // Several different ones still read as a social post.
+  assert.equal(looksMarketing("Le moulin Lumen est arrivé 🔥 4,8/5 ⭐ sur 2 000 avis 🚀"), true);
   const html = `<html><head><style>.n1{color:red}</style><script>var best = "n°1";</script></head><body><h1>Café&nbsp;Lumen</h1><p>N&deg;1 en <b>France</b></p></body></html>`;
   const text = htmlText(html);
   assert.ok(!text.includes("color") && !text.includes("var best"));
