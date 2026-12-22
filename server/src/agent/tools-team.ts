@@ -4,7 +4,7 @@ import { config } from "../config.js";
 import { subscriptionEnginesFor } from "../hosted.js";
 import { isValidTimezone } from "../cron.js";
 import { tr } from "../i18n.js";
-import { modelAvailable, type ToolSpec } from "../llm/index.js";
+import { defaultModelRef, modelAvailable, modelLabel, type ToolSpec } from "../llm/index.js";
 import { fetchProblem, guardedFetch } from "../net.js"; import { firstText } from "../textdecode.js";
 import { ACCESSORIES, AVATAR_COLORS, AVATAR_SHAPES, CHARACTER_TYPES, COMPANION_IDS, isCompanionId, EYE_STYLES, IDLE_MOTIONS, TOOL_GROUPS, type ToolGroup } from "../shared.js";
 import { audit, bots, clip, publicBot, revisions, rows, settings, skills, type BotRecord } from "../store.js";
@@ -231,12 +231,12 @@ export const botTools: BuiltinTool[] = [
     activity: "messaging", label: "Creating a bot", group: "team", audited: true, detail: (a) => String(a.name ?? ""),
     gate: (a, ctx) => {
       const creator = bots.byId(ctx.botId);
-      const defaultModel = creator?.model;
+      const model = String(a.model ?? "").trim() || creator?.model || defaultModelRef(); // what the new bot will run on (store.ts bots.create)
       return {
         key: "bot_create", strict: ctx.tainted,
         title: ctx.tainted ? "{bot} has read outside content. Allow it to create a new bot, {name}?" : "Allow {bot} to create a new bot, {name}?",
         reason: "create a bot", source: "Team",
-        vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: String(a.model ?? "").trim() || defaultModel || "default", n: String(config.botCreatePerDay) },
+        vars: { name: clip(String(a.name ?? "").trim(), 60) || "?", role: clip(String(a.role ?? ""), 80), model: modelLabel(model, creator?.userId), n: String(config.botCreatePerDay) },
         note: "Role: {role} · Model: {model}. A bot can create at most {n} bots a day; you can delete it at any time.",
       };
     },
