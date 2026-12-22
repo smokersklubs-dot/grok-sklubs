@@ -177,6 +177,16 @@ jobs:
           else
             node test/smoke-start.js
           fi
+      - name: Install locked Playwright test harness (Windows PR)
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        working-directory: .
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Windows packaged interactive ConPTY
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          SKLUBOT_WINDOWS_PACKAGED_TERMINAL_TEST: '1'
+        run: node --test test/windows-packaged-terminal.test.js
       - name: Windows packaged Relay interaction
         if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.event_name == 'pull_request'
         timeout-minutes: 5
