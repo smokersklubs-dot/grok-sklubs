@@ -126,6 +126,16 @@ test("anyone can report a page, a few times; only the operator reads the reports
   assert.equal(await waiting(), 4);
 });
 
+test("a report goes after 12 months, without waiting for another one", async () => {
+  const { pageReports } = await import("../src/pagemoderation.js");
+  const count = () => q.get<{ n: number }>("SELECT COUNT(*) AS n FROM page_reports")!.n;
+  const before = count();
+  assert.ok(before > 0);
+  assert.equal(pageReports.sweep(Date.now() + 300 * 86_400_000), 0);
+  assert.equal(pageReports.sweep(Date.now() + 366 * 86_400_000), before);
+  assert.equal(count(), 0);
+});
+
 test("the operator takes a page down: it stays down with a new link and a new version, and can come back", async () => {
   assert.deepEqual(await statuses(), [200, 200, 200, 200]);
   for (const who of [author, stranger]) assert.equal((await call(who, "POST", "/admin/pages/block", { page: page().token })).status, 404);

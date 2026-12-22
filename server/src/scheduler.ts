@@ -9,6 +9,8 @@ import { enqueue, hostedHoldsBot, isPaused } from "./agent/loop.js";
 import { hostedTick, postStopNotice } from "./hosted.js";
 import { sweepCutCheckouts } from "./billing/subscriptions.js";
 import { sweepUnverified } from "./publicsignup.js";
+import { sweepHeldAddresses } from "./heldaddress.js";
+import { pageReports } from "./pagemoderation.js";
 import { consolidationSweep } from "./agent/memory.js";
 import { nudgeSweep } from "./agent/nudges.js";
 import { createHash } from "node:crypto";
@@ -565,6 +567,9 @@ export function startScheduler() {
   // Payment requests cut off by a stop of the server are marked for a check at the same time.
   guard(() => hostedTick())(); guard(() => sweepCutCheckouts())();
   setInterval(guard(() => { hostedTick(); sweepCutCheckouts(); }), 10 * 60_000).unref();
+  // What is kept 12 months at most: the reports about public pages, the fingerprints of addresses kept taken.
+  const sweepYear = guard(() => { pageReports.sweep(); sweepHeldAddresses(); });
+  sweepYear(); setInterval(sweepYear, 6 * 3_600_000).unref();
   // Mandatory e-mail verification: accounts unconfirmed past UNVERIFIED_ACCOUNT_TTL_HOURS are deleted (publicsignup.ts).
   guard(() => sweepUnverified())();
   setInterval(guard(() => sweepUnverified()), 10 * 60_000).unref();

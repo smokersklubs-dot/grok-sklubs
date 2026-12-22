@@ -34,8 +34,9 @@ const accountOf = (botId: string) => { const u = users.byId(bots.byId(botId)?.us
 const urlOf = (botId: string, path: string) => pages.forPath(botId, path, config.publicUrl)?.url ?? null;
 
 export const pageReports = {
+  /** Reports past their 12 months go, with what their senders wrote (scheduler.ts). */
+  sweep: (at = now()) => Number(q.run("DELETE FROM page_reports WHERE created_at < ?", at - KEEP_MS).changes),
   file(page: { botId: string; path: string; title: string }, f: { reason: PageReportReason; note: string; contact: string }) {
-    q.run("DELETE FROM page_reports WHERE created_at < ?", now() - KEEP_MS);
     if (q.get<{ n: number }>("SELECT COUNT(*) AS n FROM page_reports WHERE bot_id = ? AND path = ? AND status = 'open'", page.botId, page.path)!.n >= MAX_OPEN_PER_PAGE) return;
     q.run("INSERT INTO page_reports (id, bot_id, path, title, reason, note, contact, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       randomUUID(), page.botId, page.path, clip(page.title, 120), f.reason, clip(f.note.trim(), 1000), clip(f.contact.trim(), 200), now());
