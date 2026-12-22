@@ -157,7 +157,7 @@ Légende : **FAIT** = marche aujourd'hui et un test le prouve · **PARTIEL** = u
 - **Manque** : pas de vignettes, de recherche, d'étiquettes, de tri par genre ; on ne peut pas rouvrir le panneau depuis la liste ; pas de galerie de modèles à partir desquels partir. (`web/src/dev/Gallery*.tsx` est la galerie des composants pour les développeurs, pas une galerie d'artefacts.)
 
 ### 13. Publier et partager — PARTIEL
-- **Preuves** : privé (le propriétaire connecté) ou « lien » (toute personne qui a l'adresse) ; publier pour tous demande l'accord (`agent/irreversible.ts`, `page_publish`) ; nouvelle adresse qui coupe l'ancienne (`/pages/:token/rotate`) ; suppression ; pages `noindex`.
+- **Preuves** : privé (le propriétaire connecté) ou « lien » (toute personne qui a l'adresse) ; publier pour tous demande l'accord, sauf si le propriétaire vient de le demander (`agent/taintguard.ts` `publishVerdict`) ; nouvelle adresse qui coupe l'ancienne (`/pages/:token/rotate`) ; suppression ; pages `noindex`.
   Tests : `pages-artifacts.test.ts` (« private page with files: the owner gets a signed address, strangers get nothing », « a new address: the old link stops working at once »).
 - **Manque** : partage avec des comptes précis (« utilisateurs ») ; page « publique » listée ; date de fin ; liste de qui a accès ; révocation par personne.
 

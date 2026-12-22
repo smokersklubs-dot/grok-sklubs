@@ -19,7 +19,7 @@ import { actionHash, grants } from "./executions.js";
 import { actionFacts, floorReason, ground, QUOTE_ARG, userWordsFor, type Grounding, type UserWords } from "./grounding.js";
 import { describeArgs, judge, type Turn, type Verdict } from "./loop.js";
 import { marked } from "./outsidemark.js";
-import { carriedVerdict, CARRIES_FURTHER } from "./taintguard.js";
+import { carriedVerdict, CARRIES_FURTHER, publishVerdict } from "./taintguard.js";
 import type { BuiltinTool } from "./tools.js";
 import { readOnlyBlock } from "../routinedelivery.js";
 import { missionModeForSpend, MONITOR_TOOLS } from "../routine-missions.js";
@@ -206,7 +206,7 @@ async function authorizeBase(turn: Turn, call: ToolUseBlock): Promise<Decision> 
 
 async function decide(turn: Turn, call: ToolUseBlock): Promise<Decision> {
   const scoped = (v: Verdict) => scopeVerdict(turn, call, v); // L43: "Always" covers the exact command or file only (scopedkeys.ts)
-  let verdict = scoped(carriedVerdict(turn, call, scoped(judge(turn, call)))); // what "Always" lets through is looked at too, and the card this adds gets the exact key
+  let verdict = scoped(publishVerdict(turn, call, carriedVerdict(turn, call, scoped(judge(turn, call))))); // what "Always" lets through is looked at too, and the card this adds gets the exact key
   const loc = turn.user.locale;
   let name = actionName(turn, call.name, call.input);
   const isGroundable = groundable(turn, call.name);

@@ -19,7 +19,7 @@ import { changedPage, pageUnchanged } from "../artifacts/revision.js";
 /**
  * page_publish / page_edit: a bot publishes a web page (HTML, plus text files next to it) and changes it with exact
  * replacements. Every publish and edit keeps a version (pagefiles.ts). Publishing for anyone with the link asks the
- * user's approval (irreversible.ts); a private page does not. L56: after page_publish and page_edit the saved page is
+ * user's approval unless their words ask for it (taintguard.ts publishVerdict); a private page does not. L56: after page_publish and page_edit the saved page is
  * checked automatically (pagecheck.ts) and the short report, with a picture at phone and computer width, goes back.
  */
 const obj = (properties: Record<string, unknown>, required: string[] = []): ToolSpec["inputSchema"] => ({ type: "object", properties, required });

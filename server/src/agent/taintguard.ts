@@ -1,14 +1,16 @@
 import type { ToolUseBlock } from "../llm/index.js";
 import { tr } from "../i18n.js";
 import { checkShare } from "../sharecheck.js";
-import { clip, pages, policies } from "../store.js";
+import { clip, pages, policies, settings } from "../store.js";
 import { carriesData } from "./addressdata.js";
 import { apiAction, apiArgs } from "./apiaction.js";
 import { appWriteAsk } from "./authorize.js";
 import { findQuote, floorReason, ground, normalize, QUOTE_ARG, targetNamed, userWordsFor } from "./grounding.js";
 import { hostOf, hostsIn } from "./links.js";
 import type { Turn, Verdict } from "./loop.js";
+import { workUnattended } from "./unattended.js";
 import { siteNoteElsewhere } from "./onlinewrites.js";
+import { marksIn, reachedIn } from "./marks.js";
 import { conversationMarked, marked, newSeen, openingOf, outsideText, sameAddress, seenBy, type Seen } from "./outsidemark.js";
 import { outgoing } from "./shellsend.js";
 
@@ -29,8 +31,11 @@ export const CARRIES_FURTHER: Record<string, string> = {
   page_publish: "publish a page", routine_create: "set up a routine", routine_update: "change a routine", skill_save: "save a skill",
   memory_save: "save a memory", bot_message: "message another bot", helper_start: "start a helper", task_start: "start a background task", helper_message: "message a helper", room_post: "post in a group chat", group_note_save: "save a note for a group", doc_live_edit: "write in a shared document",
 };
-/** They change a page: their gate (onlinewrites.ts) asks when others can open it. */
-const CHANGES_PAGE = new Set(["page_edit", "artifact_react_update", "artifact_react_patch"]);
+/**
+ * Their own card (gate) asks in the turn that read something: a page others can open (onlinewrites.ts), the bot's own
+ * instructions, the profile every bot reads, a public address for a file, the owner's address, a mission's board.
+ */
+const OWN_CARD = new Set(["page_edit", "artifact_react_update", "artifact_react_patch", "self_update", "profile_update", "file_public_link", "contact_details", "mission_board_post"]);
 
 type Ask = Extract<Verdict, { kind: "ask" }>;
 /** The card, unless the owner already settled this key ("Always": null, "Never": blocked). */
@@ -78,29 +83,47 @@ export function carriedVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verd
   if (v.kind !== "allow" || turn.tainted) return v;
   const remote = turn.remote.get(call.name), builtin = turn.builtin.get(call.name);
   const writes = remote ? (remote.native ? !["read", "safe"].includes(remote.native.risk) : !remote.readOnly) : call.name === "api_send" || !!builtin?.appWrite;
-  const page = CHANGES_PAGE.has(call.name), note = call.name === "site_note_save";
-  if (!writes && !(builtin && (OPENS.has(call.name) || RUNS[call.name] || CARRIES_FURTHER[call.name] || page || note)) || !conversationMarked(turn)) return v;
+  const own = OWN_CARD.has(call.name), note = call.name === "site_note_save";
+  if (!writes && !(builtin && (OPENS.has(call.name) || RUNS[call.name] || CARRIES_FURTHER[call.name] || own || note)) || !conversationMarked(turn)) return v;
   if (OPENS.has(call.name)) return dataVerdict(turn, String(call.input.url ?? "")) ?? v;
   if (RUNS[call.name]) return commandVerdict(turn, call) ?? v;
   const api = call.name === "api_send";
-  const stranger = writes ? floorReason(remote?.remoteName ?? (api ? apiAction(call.input, turn.user.id) : call.name), api ? apiArgs(args(call)) : args(call), true, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true }))?.vars?.names : undefined;
-  if (!(api && stranger) && ownerAsked(turn, call)) return v;
+  const fields = api ? apiArgs(args(call)) : args(call);
+  const floor = writes ? floorReason(remote?.remoteName ?? (api ? apiAction(call.input, turn.user.id) : call.name), fields, true, userWordsFor(turn.bot, turn.thread, Date.now(), { narrow: true })) : null;
+  const stranger = floor?.vars?.names ?? (api ? unknownIn(turn, fields) : "");
+  // An app's own actions say who they reach. A call to an API does not always: then the owner's words do not settle it.
+  const unsure = api && (!!stranger || !!floor?.reason.startsWith("After outside content"));
+  if (!unsure && ownerAsked(turn, call)) return v;
   if (note) return siteNoteAsk(turn, call, new Set([...turn.hosts, ...seenBy(turn).hosts])) ?? v;
   const loc = turn.user.locale;
-  if (page) {
+  if (own) {
     const g = builtin?.gate?.(call.input, { botId: turn.bot.id, tainted: true });
-    return (g && ask(turn, g.key, tr(loc, g.title, { bot: turn.bot.name, ...g.vars }), tr(loc, g.reason, g.vars), { fixed: true, note: g.note ? tr(loc, g.note, g.vars) : undefined })) ?? v;
+    return (g && ask(turn, g.key, tr(loc, g.title, { bot: turn.bot.name, ...g.vars }), tr(loc, g.reason, g.vars), { fixed: true, ...(g.once ? { once: true } : {}), note: g.note ? tr(loc, g.note, g.vars) : undefined })) ?? v;
   }
   if (!writes) return carryAsk(turn, call.name) ?? v;
   // "Always" still counts here, but never for writing to someone the owner did not name.
   // A built-in tool's card shows what it sends (the body of an API call), and its key stays its own name: scopedkeys.ts narrows it.
   if (builtin?.appWrite) {
     const w = appWriteAsk(turn, call.name, builtin.appWrite, call.input);
-    return ask(turn, call.name, w.title, w.reason, { note: w.note, ...(stranger ? { once: true, fixed: true } : {}) }) ?? v;
+    return ask(turn, call.name, w.title, w.reason, { note: w.note, ...(stranger || unsure ? { once: true, fixed: true } : {}) }) ?? v;
   }
   if (!remote) return v;
   const app = remote.connectorName, action = remote.remoteName.replace(/[_-]+/g, " ");
   return ask(turn, `${app}: ${remote.remoteName}`, tr(loc, "{bot} has read outside content. Allow it to use {app}: {action}?", { bot: turn.bot.name, app, action }), tr(loc, "use {app}: {action}", { app, action }), stranger ? { once: true } : {}) ?? v;
+}
+
+/**
+ * A page anyone with its address can open, that the owner did not ask for: their go-ahead first (docs/COMPETENCES.md). A
+ * bot set to never ask publishes, a careful one always asks, and work nobody started has its own rule (unattended.ts).
+ */
+export function publishVerdict(turn: Turn, call: ToolUseBlock, v: Verdict): Verdict {
+  if (v.kind !== "allow" || call.name !== "page_publish" || !turn.builtin.has(call.name) || call.input.visibility === "private") return v;
+  if (turn.bot.autonomy === "trusted" || policies.get(turn.user.id, call.name) === "always_allow" || workUnattended(turn.bot.id)) return v;
+  // A routine the owner starts by hand: its own instructions say whether it publishes.
+  const asked = () => (turn.origin === "routine" ? says(openingOf(turn), "publish") || makesPage(openingOf(turn)) : ownerAsked(turn, call));
+  if (published(turn, call)?.visibility === "link" || (turn.bot.autonomy !== "careful" && asked())) return v;
+  const loc = turn.user.locale, action = tr(loc, CARRIES_FURTHER.page_publish);
+  return { kind: "ask", policyKey: call.name, title: tr(loc, "Allow {bot} to do this: {action}?", { bot: turn.bot.name, action }), reason: action, source: "Sklubot" };
 }
 
 // ── Addresses and commands that send data ────────────────────────────────────
@@ -181,6 +204,7 @@ const WORDS = {
   help: list("delegu|assistant|en parallele|arriere-plan|arriere plan|sous-tache|helper|delegate|background|in parallel|ayudante|segundo plano|en paralelo|delega|helfer|hintergrund|parallel|aiutante|ajudante|助手|后台|并行|アシスタント|バックグラウンド|並行|مساعد|الخلفية|सहायक"),
   send: list("envoie|envoy|send|poste|inscri|enregistre|reserve|register|book|envia|registr|schick|sende|invia|prenota|reserv|发送|登记|预订|送って|登録|予約|أرسل|سجل|احجز|भेज|दर्ज|बुक"),
   push: list("pousse|push|depot|depose|repo$|commit|github|gitlab|pull request|pr$|issue|gist|release|推送|プッシュ|ادفع|पुश"),
+  fill: list("rempli|commande|livr|achete|coordonnees|adresse|formulaire|facturation|fill|order|buy|deliver|ship|address|checkout|form$|rellen|pide|compra|entrega|direccion|bestell|kauf|liefer|formular|ausfull|ordina|consegn|indirizzo|compil|preench|pede|peca|encomend|endereco|填|订购|购买|下单|地址|送货|注文|購入|住所|入力|配送|املأ|اطلب|اشتر|عنوان|توصيل|भर|ऑर्डर|खरीद|पता|डिलीवर"),
   goOn: list("oui$|ok$|okay$|vas-y$|vas y|go$|continue|poursui|fais-le$|d'accord|yes$|yep$|sure$|go on|go ahead|do it|si$|dale$|vale$|continua|sigue|ja$|weiter|mach weiter|avanti|sim$|继续|好的|可以|是的|はい|続けて|お願い|نعم|تابع|हाँ|जारी"),
   deploy: list("publi|deploi|deploy|mets en ligne|mettre en ligne|mise en ligne|livre$|release|put online|go live|desplieg|despliega|veroffentlich|pubblic|implant|发布|部署|上线|公開|デプロイ|انشر|प्रकाशित|डिप्लॉय"),
 };
@@ -209,34 +233,66 @@ function requests(turn: Turn): string[] {
 const lastWords = (turn: Turn) => requests(turn).join("\n");
 const ownText = (turn: Turn) => [turn.user.name, ...userWordsFor(turn.bot, turn.thread).map((w) => w.text)].join("\n").toLowerCase();
 
+/** More than a person would read before saying yes to it: the checks below then answer « ask ». */
+const TOO_LONG = 400_000;
 /** Whether a text brings an e-mail, a long number or an address that the owner did not write (nor a page gave as a link). */
 function foreign(turn: Turn, text: string): boolean {
+  if (text.length > TOO_LONG) return true;
   const own = ownText(turn);
-  const marks = (text.toLowerCase().match(/[^\s"'<>()]+@[^\s"'<>()]+|https?:\/\/[^\s"'<>)]+|(?:[\w-]+\.)+[a-z]{2,}(?![\w-])|\d[\d .-]{4,}\d/g) ?? []).map((m) => m.replace(/[.,;:!?]+$/, "")).filter((m) => !own.includes(m));
-  if (!marks.length) return false;
-  const seen = seenBy(turn);
-  const hosts = new Set([...seen.hosts, ...[...seen.links].map((l) => hostOf(l))]);
-  return marks.some((m) => m.includes("@") || !(/^https?:/.test(m) ? [...seen.links].some((l) => l.toLowerCase() === sameAddress(m)) : hosts.has(hostOf(m))));
+  let seen: { links: Set<string>; hosts: Set<string> } | undefined;
+  const known = () => seen ??= (({ links, hosts }) => ({ links: new Set([...links].map((l) => l.toLowerCase())), hosts: new Set([...hosts, ...[...links].map((l) => hostOf(l))]) }))(seenBy(turn));
+  for (const m of new Set(marksIn(text))) {
+    if (own.includes(m)) continue;
+    if (m.includes("@") || !(/^https?:/.test(m) ? known().links.has(sameAddress(m)) : known().hosts.has(hostOf(m)))) return true;
+  }
+  return false;
+}
+/** Whom an API call reaches that the owner neither wrote nor named (« Camille » names camille@client.example), or "". */
+function unknownIn(turn: Turn, fields: Record<string, unknown>): string {
+  const own = ownText(turn), named = normalize(own), digits = own.replace(/\D/g, "");
+  for (const { kind, value } of reachedIn(fields)) {
+    if (own.includes(value) || (kind === "mail" && targetNamed(value, named)) || (kind === "number" && digits.includes(value.replace(/\D/g, "")))) continue;
+    return clip(value, 80);
+  }
+  return "";
 }
 
 /** How one speaks of a person in a note, whatever the note says; and the small words of a sentence. */
 const NEUTRAL = new Set(("utilisateur utilisatrice user owner proprietaire prefere preference prefers aime likes veut wants toujours always jamais never lorsque quand when avec pour dans with from that cette celui elle leur leurs sont usuario utente utilizador nutzer " +
   "les des une est son ses sur par pas que qui aux ces ont lui the and his her she has for not are was los las del una con por sus der die das und ist ein sie gli che non dei uma com seu sua").split(" "));
+/** `alike` against many words, without comparing each with each: words that are alike start with the same four letters. */
+function among(words: string[]): (w: string) => boolean {
+  const all = new Set(words), start = new Map<string, string[]>();
+  for (const m of all) if (m.length >= 4) start.set(m.slice(0, 4), [...(start.get(m.slice(0, 4)) ?? []), m]);
+  return (w) => all.has(w) || (w.length >= 4 && (start.get(w.slice(0, 4)) ?? []).some((m) => alike(w, m)));
+}
 const alike = (a: string, b: string) => a === b || (a.length >= 4 && b.length >= 4 && a.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)) === b.slice(0, Math.max(4, Math.min(a.length, b.length) - 2)));
 /** A note made of what the owner said: at least half its words are theirs, and none of the others came from outside. */
 function ownWords(turn: Turn, text: string): boolean {
-  const mine = tokens(ownText(turn), 3), its = tokens(text, 3).filter((w) => !NEUTRAL.has(w));
-  const others = its.filter((w) => !mine.some((m) => alike(w, m)));
+  const mine = among(tokens(ownText(turn), 3)), its = tokens(text, 3).filter((w) => !NEUTRAL.has(w));
+  const others = its.filter((w) => !mine(w));
   if (!its.length || others.length * 2 > its.length || foreign(turn, text)) return false;
   if (!others.length) return true;
   const read = new Set(tokens(outsideText(turn), 3));
   return !others.some((w) => /\d/.test(w) || read.has(w));
 }
+/** What a change brings to the bot's instructions, or to the profile: these are sent whole, with what they already said. */
+function newLines(turn: Turn, name: string, input: Record<string, unknown>): string {
+  const lines = (v: unknown): string[] => (typeof v === "string" ? v.split(/\n|(?<=[.;!?])\s+/).map((l) => l.trim()) : v && typeof v === "object" ? Object.values(v).flatMap(lines) : []);
+  const before = new Set(lines(name === "self_update" ? turn.bot.instructions : settings.profile(turn.user.id)));
+  return lines(input).filter((l) => l && !before.has(l)).join("\n");
+}
+/** Five words in a row that came from outside and that the owner did not write: an order of a page, taken over as it is. */
+function copied(turn: Turn, text: string): boolean {
+  const runs = (s: string) => { const w = tokens(s, 1); return w.slice(4).map((_, i) => w.slice(i, i + 5).join(" ")); };
+  const read = new Set(runs(outsideText(turn))), mine = new Set(runs(ownText(turn)));
+  return runs(text).some((r) => read.has(r) && !mine.has(r));
+}
 /** The task handed over is the owner's last request: most of its words are in it, and nothing they did not give. */
 function passesOn(turn: Turn, text: string): boolean {
   const wanted = [...new Set(tokens(requests(turn).at(-1) ?? ""))];
-  const its = tokens(text);
-  return wanted.length >= 2 && wanted.filter((w) => its.some((t) => alike(w, t))).length * 2 >= wanted.length && !foreign(turn, text);
+  const given = among(tokens(text));
+  return wanted.length >= 2 && wanted.filter(given).length * 2 >= wanted.length && !foreign(turn, text);
 }
 /** Answering the group or the teammate whose message opened this turn (the opening is written by the server: team.ts). */
 function answers(turn: Turn, call: ToolUseBlock): boolean {
@@ -244,6 +300,9 @@ function answers(turn: Turn, call: ToolUseBlock): boolean {
   const m = (call.name === "room_post" ? /^\[System notice\]\nNew message in the group chat "([^"\n]+)"/m : /^\[Message from ([^\n]+?), another bot on the team\./m).exec(openingOf(turn));
   return !!to && m?.[1].toLowerCase() === to;
 }
+
+/** The page of that name this bot already published. */
+const published = (turn: Turn, call: ToolUseBlock) => pages.forPath(turn.bot.id, `pages/${String(call.input.name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60)}.html`, "");
 
 /** Whether the owner's own words ask for this action. */
 function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
@@ -257,13 +316,19 @@ function ownerAsked(turn: Turn, call: ToolUseBlock): boolean {
     case "page_publish":
       // A private page is only for the owner. One it already published is changed with any word for a change.
       return input.visibility === "private" || asks("publish") || texts.some(makesPage)
-        || (asks("edit") && !!pages.forPath(turn.bot.id, `pages/${String(input.name ?? "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 60)}.html`, ""));
+        || (asks("edit") && !!published(turn, call));
     case "page_edit": case "artifact_react_update": case "artifact_react_patch": return (asks("edit", "publish") && (asks("page") || !foreign(turn, JSON.stringify(input)))) || texts.some(makesPage);
     case "doc_live_edit": return asks("edit", "make", "note") && (texts.some((t) => targetNamed(String(input.doc ?? "?"), normalize(t))) || !foreign(turn, String(input.replace ?? "")));
     case "group_note_save": case "site_note_save": { const text = String(input.text ?? ""); return (asks("remember", "note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "memory_save": { const text = String(input.text ?? ""); return asks("remember") || (asks("note") && !foreign(turn, text)) || ownWords(turn, text); }
     case "routine_create": return asks("when") && !foreign(turn, String(input.prompt ?? ""));
     case "routine_update": return asks("when", "edit") && !foreign(turn, String(input.prompt ?? ""));
+    // Its own instructions and the profile every bot reads: any word for a change, but nothing in it that came from elsewhere.
+    case "self_update": case "profile_update": { const text = newLines(turn, call.name, input); return (asks("edit", "remember", "learn") && !foreign(turn, text) && !copied(turn, text)) || ownWords(turn, text); }
+    case "file_public_link": { const file = String(input.path ?? "").split("/").at(-1) ?? ""; return asks("publish") || (!!file && texts.some((t) => t.toLowerCase().includes(file.toLowerCase()))); }
+    case "contact_details": return asks("send", "fill") || texts.some((t) => targetNamed(String(input.card ?? "?"), normalize(t)));
+    // A report steers no one unless it brings an address or a number of its own.
+    case "mission_board_post": return !foreign(turn, String(input.text ?? ""));
     case "skill_save": return asks("learn") && !foreign(turn, JSON.stringify(input));
     case "bot_message": case "room_post":
       return answers(turn, call) || texts.some((t) => targetNamed(String(input.bot ?? input.room ?? "?"), normalize(t)));
