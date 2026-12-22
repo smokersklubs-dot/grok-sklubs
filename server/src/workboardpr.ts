@@ -262,7 +262,7 @@ export function gitEnv(token: string, remote: string): NodeJS.ProcessEnv {
   }
   return env;
 }
-/** `own`: the server's own bare folder (ownGitFolder), never the bot's clone. */
+/** `own`: the server's own bare folder (borrowCommits), never the bot's clone. */
 function git(own: string, args: string[], token = "", remote = ""): Promise<string> {
   const hard = ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "credential.helper=", "-c", "http.followRedirects=false", "-c", "protocol.ext.allow=never", "-c", "core.askPass=/bin/false", "-c", "core.alternateRefsCommand=true", "-c", "maintenance.auto=false", "-c", "core.pager=cat"];
   return new Promise((resolve, reject) => {
