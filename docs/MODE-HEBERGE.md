@@ -162,6 +162,8 @@ Bots, routines actives, ordinateurs allumés en même temps (**1 par client quel
 tous » : le champ de l'offre est plafonné à 1, 0 = sans ordinateur ; l'ordinateur inactif du compte se met en veille d'abord) et
 stockage (bibliothèques des bots et dossier d'équipe sur le serveur). Au-delà : refus clair en français ou en anglais
 (`code: "plan_limit"`, `limit`), avec la façon d'avancer (supprimer, mettre en pause, changer d'offre).
+Les copies gardées hors des bibliothèques (versions précédentes d'un fichier, rendus d'une création) ne comptent pas dans
+ce stockage, mais ne prennent jamais plus de place que lui : au-delà, les plus anciennes partent (`keptcopies.ts`).
 
 Offre Gratuite avec un ordinateur personnel (`FREE_PLAN_COMPUTER=personal`) : ses comptes ensemble ne prennent qu'une part
 des places du serveur (`FREE_PLAN_DESKTOPS`, la moitié de `MAX_DESKTOPS` par défaut), le reste est gardé aux comptes

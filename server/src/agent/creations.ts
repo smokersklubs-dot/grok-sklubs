@@ -20,6 +20,7 @@ import { config } from "../config.js";
 import { isInlineImage, isInlineVideo, mimeOf, openLibraryFile } from "../computer.js";
 import { CREATION_STAGES, STALL_AFTER, TRAJECTORY_SHOWN, type CreationStage, type RenderKind, type TrajectoryCard, type TrajectoryRender } from "../creationtypes.js";
 import { q } from "../db.js";
+import { copyKept } from "../keptcopies.js";
 import { pageVersions } from "../pagefiles.js";
 import { PAGE_RENDER_LIMIT } from "../pagehistory.js";
 import { clip, newId, now, pages, rows, type BotRecord } from "../store.js";
@@ -139,6 +140,7 @@ export function recordRender(bot: Pick<BotRecord, "id" | "userId">, a: RenderInp
   q.run("INSERT INTO creation_renders (creation_id, n, stage, kind, name, path, page_token, page_version, copy, digest, bytes, note, unchanged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     c.id, n, a.stage, kind, clip(path.basename(rel), 120), rel, page?.token ?? null, pageVersion, copy, print.digest, print.bytes, note, unchanged ? 1 : 0, now());
   q.run("UPDATE creations SET stage = ?, title = ?, updated_at = ? WHERE id = ?", a.stage, title, now(), c.id);
+  if (copy) copyKept(bot, print.bytes);
   // Past RENDERS_KEPT, the oldest renders and their copies go.
   for (const old of creations.renders(c.id).slice(0, -RENDERS_KEPT)) {
     const p = creations.copyPath(bot.id, old);
