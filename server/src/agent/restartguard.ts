@@ -83,7 +83,7 @@ export function holdAfterRestart(bot: BotRecord | null | undefined, botId: strin
   const text = m.done
     ? gt(loc, "The server restarted during my work, after I had done “{action}”. I am not picking it up on my own, so nothing is done twice. Check where things stand, then press Continue: I will look at what is done before redoing anything.", { action: m.label })
     : m.tool === "shell_run" // a command goes on in the computer after the server is gone
-    ? gt(loc, "The server restarted while I was running “{action}”. That command may still be running on the computer. I am not starting it again on my own. Check it, then press Continue: I will look at what is done before redoing anything.", { action: m.label })
+    ? gt(loc, "The server restarted while I was doing “{action}”. That command may still be running on the computer. I am not starting it again on my own. Check it, then press Continue: I will look at what is done before redoing anything.", { action: m.label })
     : gt(loc, "The server restarted while I was doing “{action}”. I am not redoing it on my own: it may already have gone through. Check it, then press Continue: I will look at what is done before redoing anything.", { action: m.label });
   rows.append(bot, { kind: "notice", tone: "warn", text, action: { kind: "continue", status: "pending", reason: "restart" } }, m.thread);
   let trigger: Trigger | null = null;

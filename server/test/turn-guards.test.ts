@@ -260,7 +260,7 @@ async function cutOff(bot: Bot, marker: boolean, tool = "screen_click") {
   botQueue.start(id);
   activeTurns.begin(bot.id);
   activeTurns.acted(bot.id);
-  if (marker) q.run("INSERT INTO turn_unprotected (bot_id, call_id, tool, label, thread, started_at) VALUES (?, 'c1', ?, ?, 0, ?)", bot.id, tool, tool === "screen_click" ? "Cliquer à l'écran" : "npm run publier", Date.now());
+  if (marker) q.run("INSERT INTO turn_unprotected (bot_id, call_id, tool, label, thread, started_at) VALUES (?, 'c1', ?, ?, 0, ?)", bot.id, tool, tool === "screen_click" ? "Cliquer à l'écran" : "Exécute une commande", Date.now());
   return id;
 }
 
@@ -294,7 +294,7 @@ test("L18: a command cut off by a restart may still be running on the computer: 
   await idle(bot.id);
   assert.equal(requests.length, before, "nothing is replayed on its own");
   const row = (await rowsOf(bot.id)).find((r) => r.body.kind === "notice" && r.body.action?.kind === "continue")!;
-  assert.match((row.body as { text: string }).text, /« npm run publier ».* tourne peut-être encore/);
+  assert.match((row.body as { text: string }).text, /^Le serveur a redémarré pendant que je faisais « Exécute une commande »\. Cette commande tourne peut-être encore sur l'ordinateur\./);
   assert.equal((await call("POST", `/bots/${bot.id}/rows/${row.seq}/continue`)).status, 200);
   await until(() => requests.length > before, "continuation");
   await idle(bot.id);
