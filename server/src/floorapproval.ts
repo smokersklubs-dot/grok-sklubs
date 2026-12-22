@@ -29,17 +29,18 @@ export const checkFloorFactor = (userId: string, code: unknown, purpose: string)
     : String(code ?? "").startsWith("em:") ? emailFloorOn(userId) && consumeEmailCode(userId, purpose, String(code).slice(3))
     : twoFactorOn(userId) && !!checkSecondFactor(userId, String(code ?? ""));
 
+/** A missing or refused code answers 403, never 401: the apps take a 401 for a lost session. */
 export function checkFloorApproval(ownerId: string, approverId: string, approval: ApprovalRecord | null, decision: string, code: unknown): FloorPass | undefined {
   if (!approval || decision === "deny" || approval.userId !== ownerId || !floorHeld(approval)) return undefined;
   if (!hasFloorFactor(approverId)) fail(403, "This approval needs the code of your two-factor app or a passkey (Settings → Security). Turn on two-factor sign-in (Settings → Account) or add a passkey first.");
-  if (!String(code ?? "").trim()) fail(401, "Type the code of your two-factor app (or use your passkey) to approve this action.");
-  if (!checkFloorFactor(approverId, code, `floor:${approval.id}`)) fail(401, "That code is not right (or was already used). Type the current code of your two-factor app, or use your passkey again.");
+  if (!String(code ?? "").trim()) fail(403, "Type the code of your two-factor app (or use your passkey) to approve this action.");
+  if (!checkFloorFactor(approverId, code, `floor:${approval.id}`)) fail(403, "That code is not right (or was already used). Type the current code of your two-factor app, or use your passkey again.");
   return floorPass(approval.id);
 }
 
 /**
  * With the option on, linking a messaging service to a bot, or changing the number its calls ring, needs the code too: who
- * answers there speaks as the owner. 403, never 401: the web app takes a 401 for a lost session.
+ * answers there speaks as the owner. 403 here too.
  */
 export function checkFloorLink(userId: string, code: unknown): void {
   if (!securitySettings.get(userId).floorSecondFactor) return;
