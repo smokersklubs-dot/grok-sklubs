@@ -166,10 +166,10 @@ function refuse(socket: Duplex, status: number, text: string) {
   socket.destroy();
 }
 
-/** The client's address, as routes.ts reads it: behind our proxy (TRUST_PROXY=1), the last X-Forwarded-For entry. */
+/** The client's address, as routes.ts reads it: behind our proxy (TRUST_PROXY=1), the last X-Forwarded-For entry, or the visitor Cloudflare names when that entry is Cloudflare's (net.ts). */
 function ipOf(req: IncomingMessage): string {
-  const xff = req.headers["x-forwarded-for"];
-  return clientAddress(config.trustProxy, req.socket.remoteAddress, Array.isArray(xff) ? xff.join(",") : xff);
+  const header = (name: string) => { const v = req.headers[name]; return Array.isArray(v) ? v.join(",") : v; };
+  return clientAddress(config.trustProxy, req.socket.remoteAddress, header("x-forwarded-for"), header("cf-connecting-ip"));
 }
 
 /** True when the request was one of ours (handled or refused); false lets the next handler look at it. */

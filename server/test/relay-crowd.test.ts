@@ -135,6 +135,20 @@ test("the addresses of one IPv6 line count as one, and a line that opens many gi
   await until(() => got(everyone, "pair.code") <= relay.ROOM.total, "never more than the total");
 });
 
+test("behind Cloudflare and our proxy, visitors are told apart; the header counts for nothing when it does not come from there", async () => {
+  // The proxy saw Cloudflare's edge: the visitor's own address is the one Cloudflare gives.
+  const n = relay.ROOM.perAddress + 10;
+  const visitors = await Promise.all(Array.from({ length: n }, (_, i) => arrive("173.245.48.7", { "cf-connecting-ip": `203.0.113.${i + 1}` })));
+  for (const v of visitors) hello(v, null);
+  await settled(visitors);
+  assert.equal(got(visitors, "pair.code"), n);
+  // Straight to the proxy with that header: all counted under the address the proxy saw.
+  const direct = await Promise.all(Array.from({ length: n }, (_, i) => arrive("198.51.100.30", { "cf-connecting-ip": `192.0.2.${i + 1}` })));
+  for (const v of direct) hello(v, null);
+  await settled(direct);
+  await until(() => got(direct, "pair.code") === relay.ROOM.perAddress, "one address, one share");
+});
+
 test("a pairing nobody finishes gives its place back when its code expires", async () => {
   const keep = relay.ROOM.pairMs;
   assert.equal(keep, 10 * 60_000, "the code itself still lasts 10 minutes");
