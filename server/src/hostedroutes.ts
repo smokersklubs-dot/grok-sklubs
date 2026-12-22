@@ -11,7 +11,7 @@ import {
   accountView, adminActions, adminLog, adminLogList, customers, hm, HostedError, hostedMode, hostedSettings, isOperator, ownerAccountId,
   planInvites, plans,
 } from "./hosted.js";
-import { setTermsText } from "./termsversion.js"; import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
+import { registerSitemap } from "./sitemap.js"; import { setTermsText } from "./termsversion.js"; import { legalNoticePage, PAGE_CSP, payPage, payPageCsp, pricingPage, termsPage } from "./hostedpages.js";
 import { pickLocale } from "./i18n.js";
 import type { Locale } from "./shared.js";
 import { users, type UserRecord } from "./store.js";
@@ -76,7 +76,7 @@ export function registerHostedPublic(api: Hono<any>) {
 
 /** The public pages (no session, no script). With the mode off they fall through to the web app, like any other path. */
 export function registerHostedPages(site: Hono<any>) {
-  const headers = { "cache-control": "public, max-age=300", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
+  const headers = { "cache-control": "public, max-age=300, no-transform", "x-content-type-options": "nosniff", "content-security-policy": PAGE_CSP };
   const terms = (l: "fr" | "en") => termsPage(l, hostedSettings.get().legal, hostedSettings.get());
   setTermsText(terms); // a sign-up records which text it accepted (termsversion.ts)
   const pages: [string, (loc: "fr" | "en") => string, "fr" | "en"][] = [
@@ -88,6 +88,7 @@ export function registerHostedPages(site: Hono<any>) {
     ["/legal-notice", (l) => legalNoticePage(l, hostedSettings.get().legal), "en"],
   ];
   for (const [p, render, loc] of pages) site.get(p, async (c, next) => (hostedMode() ? c.html(render(loc), 200, headers) : next()));
+  registerSitemap(site, pages.map(([p]) => p));
   // Paddle's checkout links land here (credits.ts PAY_PATH): Paddle.js opens the checkout. Only once Paddle is configured.
   site.get(PAY_PATH, async (c, next) => {
     const keys = hostedMode() ? paddleKeys() : null;

@@ -260,6 +260,7 @@ Sources officielles : [création de transaction](https://developer.paddle.com/ap
 | `PUT /api/admin/providers/:pid/lend` | opérateurs | prêter un de ses fournisseurs d'API |
 | `GET`, `PUT /api/admin/customers/:uid/caps` | opérateurs | plafonds d'usage du client (journalisés) |
 | `/tarifs`, `/pricing`, `/cgu`, `/terms`, `/mentions-legales`, `/legal-notice` | public | pages sans script, CSP stricte |
+| `/sitemap.xml` (et sa ligne dans `/robots.txt`) | public | pages publiques pour les moteurs de recherche, seulement une fois les informations légales remplies |
 
 Inscription : `POST /api/auth/signup` accepte en plus `plan`, `planInvite` et `acceptTerms` (obligatoire en mode
 hébergé, sauf pour le tout premier compte) ; `POST /api/auth/google/start` les transmet de la même façon.
