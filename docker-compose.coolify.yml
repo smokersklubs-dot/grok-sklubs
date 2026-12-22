@@ -24,6 +24,8 @@ services:
         condition: service_started
     environment:
       PORT: "3000"
+      # Serveur figé (il ne répond plus du tout) : arrêté puis relancé au bout de ce délai, en secondes. 0 : jamais.
+      FREEZE_RESTART_SEC: "${SKLUBOT_FREEZE_RESTART_SEC:-180}"
       # Optional music engine on this server's loopback. Empty disables composition.
       STUDIO_ACESTEP_PORT: "${STUDIO_ACESTEP_PORT:-}"
       STUDIO_ACESTEP_KEY: "${STUDIO_ACESTEP_KEY:-}"
@@ -248,6 +250,9 @@ services:
     volumes:
       - sklubot_data:/data
       - sklubot_crm:/run/sklubot-crm:ro
+    # Le serveur n'est pas le premier processus du conteneur : s'il se fige, son gardien (server/src/freezeguard.ts) peut
+    # l'arrêter, et Docker le relance. Un conteneur seulement « unhealthy » n'est jamais relancé par Docker.
+    init: true
     # Aucun privilège Linux, système de fichiers en lecture seule (seules /data et /tmp s'écrivent).
     read_only: true
     tmpfs:

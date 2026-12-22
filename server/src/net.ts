@@ -206,6 +206,18 @@ const trustedList = (() => {
   return any ? list : null;
 })();
 const plainAddress = (ip: string) => ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, "");
+/**
+ * What a limit per address counts together: an IPv4 address is itself, an IPv6 one is its network, because one line (a
+ * home, a phone) holds a whole /64 and can use any address in it. A form that holds an IPv4 address stays whole.
+ */
+export function addressBlock(address: string, bits = 64): string {
+  const ip = plainAddress(address.split("%")[0]);
+  if (net.isIP(ip) !== 6) return ip;
+  const [head, tail = ""] = new URL(`http://[${ip}]/`).hostname.slice(1, -1).split("::");
+  const a = head ? head.split(":") : [], b = tail ? tail.split(":") : [];
+  const groups = [...a, ...Array<string>(8 - a.length - b.length).fill("0"), ...b];
+  return groups.slice(0, 4).every((g) => g === "0") ? groups.join(":") : `${groups.slice(0, bits / 16).join(":")}::/${bits}`;
+}
 /** Whether a connection comes from the reverse proxy we trust (see TRUSTED_PROXIES above). */
 export function fromTrustedProxy(remote: string | undefined): boolean {
   if (!remote) return false;

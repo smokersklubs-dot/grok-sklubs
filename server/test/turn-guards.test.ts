@@ -253,14 +253,14 @@ test("L18: an unprotected action (a message to another bot) leaves a marker for 
   assert.equal(unprotectedOf(bot.id).length, 0, "a new turn starts clean");
 });
 
-async function cutOff(bot: Bot, marker: boolean) {
+async function cutOff(bot: Bot, marker: boolean, tool = "screen_click") {
   const { activeTurns, botQueue } = await import("../src/store.js");
   const { q } = await import("../src/db.js");
   const id = botQueue.add(bot.id, { kind: "user", text: "achète le billet de train" })!;
   botQueue.start(id);
   activeTurns.begin(bot.id);
   activeTurns.acted(bot.id);
-  if (marker) q.run("INSERT INTO turn_unprotected (bot_id, call_id, tool, label, thread, started_at) VALUES (?, 'c1', 'screen_click', 'Cliquer à l''écran', 0, ?)", bot.id, Date.now());
+  if (marker) q.run("INSERT INTO turn_unprotected (bot_id, call_id, tool, label, thread, started_at) VALUES (?, 'c1', ?, ?, 0, ?)", bot.id, tool, tool === "screen_click" ? "Cliquer à l'écran" : "Exécute une commande", Date.now());
   return id;
 }
 
@@ -283,6 +283,22 @@ test("L18: after a restart, a turn cut off during an unprotected action is not r
   await until(() => requests.length > before, "continuation");
   await idle(bot.id);
   assert.ok(requests.slice(before).some((r) => r.texts.some((t) => t.includes("Before redoing anything, check the current state"))));
+});
+
+test("L18: a command cut off by a restart may still be running on the computer: the notice says so, and the bot is told to look for it", async () => {
+  const bot = await fresh("Terminal");
+  await cutOff(bot, true, "shell_run");
+  const before = requests.length;
+  loop.recoverInterruptedTurns();
+  await sleep(300);
+  await idle(bot.id);
+  assert.equal(requests.length, before, "nothing is replayed on its own");
+  const row = (await rowsOf(bot.id)).find((r) => r.body.kind === "notice" && r.body.action?.kind === "continue")!;
+  assert.match((row.body as { text: string }).text, /^Le serveur a redémarré pendant que je faisais « Exécute une commande »\. Cette commande tourne peut-être encore sur l'ordinateur\./);
+  assert.equal((await call("POST", `/bots/${bot.id}/rows/${row.seq}/continue`)).status, 200);
+  await until(() => requests.length > before, "continuation");
+  await idle(bot.id);
+  assert.ok(requests.slice(before).some((r) => r.texts.some((t) => t.includes("may still be running"))));
 });
 
 test("L18: without an unprotected action, the cut-off turn picks up on its own as before", async () => {

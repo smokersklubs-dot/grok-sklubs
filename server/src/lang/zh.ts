@@ -147,6 +147,7 @@ export const zh: Record<string, string> = {
   "already done": "已经完成",
   "{bot} said it would do it, but did not (asked {n} times to do the work). Nothing is confirmed: ask again, or tell it how to go on.": "{bot} 说会去做，但没有做（已要求做这项工作 {n} 次）。没有任何东西得到确认：请再问一次，或告诉它怎么继续。",
   "The server restarted while I was doing “{action}”. I am not redoing it on my own: it may already have gone through. Check it, then press Continue: I will look at what is done before redoing anything.": "我在做“{action}”时服务器重启了。我不会自己重做：它可能已经完成了。请检查，然后点“继续”：重做任何事之前我会先看看已经完成了什么。",
+  "The server restarted while I was doing “{action}”. That command may still be running on the computer. I am not starting it again on my own. Check it, then press Continue: I will look at what is done before redoing anything.": "我在做“{action}”时服务器重启了。这条命令可能还在电脑上运行。我不会自己重新运行它。请检查，然后点“继续”：重做任何事之前我会先看看已经完成了什么。",
   "The server restarted during my work, after I had done “{action}”. I am not picking it up on my own, so nothing is done twice. Check where things stand, then press Continue: I will look at what is done before redoing anything.": "我做完“{action}”之后，服务器在我工作期间重启了。我不会自己接着做，以免重复。请检查进展，然后点“继续”：重做任何事之前我会先看看已经完成了什么。",
   "Interrupted by a server restart during “{action}”: not replayed.": "在“{action}”期间被服务器重启中断：未重放。",
   "Question from {helper}, decided for you by {lead}: “{question}” → “{answer}”. Not what you want? Write the right answer here, or make it a rule.": "{helper} 的问题，{lead} 替你做了决定：“{question}” → “{answer}”。不是你想要的？在这里写下正确的回答，或者把它设为规则。",
