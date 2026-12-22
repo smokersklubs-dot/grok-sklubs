@@ -42,6 +42,8 @@ export default function DownloadPage() {
   const lt = useLt();
   const locale = useLocale();
   const [data, setData] = useState<AppDownloads | null | undefined>(undefined);
+  const [signupOpen, setSignupOpen] = useState(false); // the app shell, which asks the server, is not mounted here
+  useEffect(() => { api<{ signupOpen: boolean }>("GET", "/me").then((me) => setSignupOpen(me.signupOpen), () => undefined); }, []);
   const os = useMemo(visitorOs, []);
   const [chosen, setChosen] = useState<Os>(os ?? "windows");
 
@@ -67,7 +69,7 @@ export default function DownloadPage() {
           onLocale={(l) => void setLocale(l)}
           signIn={<a className="pub-link-btn" href="/?auth=login">{t("lp.signIn")}</a>}
           cta={<a className="lx-btn is-sm" href="#dl-top" onClick={toTop}>{t("ln.nav.download")}</a>}
-          drawerActions={<><a className="lx-btn is-o is-block" href="/?auth=login">{t("lp.signIn")}</a><a className="lx-btn is-block" href="/?auth=signup">{t("lp.signUpFree")}</a></>}
+          drawerActions={<><a className="lx-btn is-o is-block" href="/?auth=login">{t("lp.signIn")}</a>{signupOpen && <a className="lx-btn is-block" href="/?auth=signup">{t("lp.signUpFree")}</a>}</>}
         />
         <main id="main">
           <Hero data={data} chosen={chosen} onChoose={setChosen} releases={releases} />

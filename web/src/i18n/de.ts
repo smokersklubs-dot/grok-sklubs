@@ -12584,6 +12584,8 @@ export const side: SideTexts = {
   auth: {
     "title": "Anmelden oder registrieren",
     "lead": "Kostenlos starten. Dein Bot-Team wartet.",
+    "titleClosed": "Anmelden",
+    "leadClosed": "Dein Bot-Team wartet.",
     "or": "oder",
     "email": "E-Mail-Adresse",
     "continue": "Weiter",
@@ -12592,6 +12594,7 @@ export const side: SideTexts = {
     "passwordTitleNoMail": "Dein Passwort",
     "passwordLead": "Hast du ein Passwort? Gib es ein. Sonst bekommst du einen Link per E-Mail: Er meldet dich an oder erstellt dein Konto, wenn du neu bist.",
     "passwordLeadNoMail": "Gib das Passwort deines Kontos ein.",
+    "passwordLeadClosed": "Hast du ein Passwort? Gib es ein. Sonst bekommst du einen Link per E-Mail, um dich in deinem Konto anzumelden.",
     "signIn": "Anmelden",
     "signingIn": "Anmeldung läuft…",
     "sendLink": "Anmeldelink per E-Mail schicken",

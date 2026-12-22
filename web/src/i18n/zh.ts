@@ -12582,6 +12582,8 @@ export const side: SideTexts = {
   auth: {
     "title": "登录或注册",
     "lead": "免费开始。你的机器人团队在等你。",
+    "titleClosed": "登录",
+    "leadClosed": "你的机器人团队在等你。",
     "or": "或",
     "email": "邮箱地址",
     "continue": "继续",
@@ -12590,6 +12592,7 @@ export const side: SideTexts = {
     "passwordTitleNoMail": "你的密码",
     "passwordLead": "有密码？直接输入。没有的话，通过邮件获取一个链接：它会让你登录，如果你是新用户就创建账号。",
     "passwordLeadNoMail": "输入你账号的密码。",
+    "passwordLeadClosed": "有密码？直接输入。没有的话，通过邮件获取一个链接来登录你的账号。",
     "signIn": "登录",
     "signingIn": "正在登录…",
     "sendLink": "给我发登录链接",

@@ -4,6 +4,7 @@ import { isFreeOffer, planComputer, planOpen, trialPart, type OfferFacts } from 
 import { missingLegal } from "./clientshared/legalDetails.js";
 import { offerFacts } from "./publicoffer.js";
 import { textDir } from "./clientshared/locales.js";
+import { signupOpen } from "./auth.js";
 
 /**
  * Hosted mode's public pages (no session, no script, strict CSP like /confidentialite): the prices, generated from the
@@ -61,7 +62,7 @@ const limitLine = (n: number | null, loc: Loc, one: [string, string], many: [str
 const OFFER = {
   fr: {
     trialPart: (n: string) => `, dont ${n} € pendant l'essai`, freeModels: "Modèles d'IA gratuits via OpenRouter, avec une part chaque jour", ownAi: "Avec ta propre clé d'IA ou ton abonnement",
-    media: "Images et vidéos par IA : avec ta propre clé", soon: "Bientôt disponible", contact: "Nous contacter",
+    media: "Images et vidéos par IA : avec ta propre clé", soon: "Bientôt disponible", closed: "Inscriptions fermées", contact: "Nous contacter",
     leadFree: "Gratuit — des modèles d'IA gratuits via OpenRouter, avec une part chaque jour. Pour aller plus loin, branche ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
     leadOwn: "Gratuit — tu utilises ton propre compte OpenRouter, ChatGPT ou Claude : il te facture directement.",
     paid: `Prix TTC. Paiement en ligne par Paddle, chaque mois, avec renouvellement automatique ; tu peux résilier à tout moment dans tes Réglages. Conditions : <a href="/cgu">CGU / CGV</a>.`,
@@ -69,7 +70,7 @@ const OFFER = {
   },
   en: {
     trialPart: (n: string) => `, €${n} of it during the trial`, freeModels: "Free AI models through OpenRouter, with a share every day", ownAi: "With your own AI key or your subscription",
-    media: "AI images and videos: with your own key", soon: "Coming soon", contact: "Contact us",
+    media: "AI images and videos: with your own key", soon: "Coming soon", closed: "Sign-ups are closed", contact: "Contact us",
     leadFree: "Free — free AI models through OpenRouter, with a share every day. To go further, connect your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
     leadOwn: "Free — you use your own OpenRouter, ChatGPT or Claude account: it bills you directly.",
     paid: `Prices include VAT. Paid online through Paddle, every month, renewed automatically; you can cancel at any time in your Settings. Terms: <a href="/terms">terms of service</a>.`,
@@ -104,7 +105,7 @@ export function pricingPage(loc: Loc, plans: HostedPlan[], s: HostedSettings, o:
     const trial = p.kind !== "free" && open && s.trialDays > 0 ? `<span class="tag">${fr ? `${s.trialDays} jours d'essai` : `${s.trialDays}-day trial`}</span>` : "";
     return `<section class="plan"><h3>${esc(fr ? p.nameFr : p.nameEn)}</h3>${trial}<div class="price">${fr ? `${money(p.priceEur, loc)} €` : `€${money(p.priceEur, loc)}`} <small>${fr ? "/ mois" : "/ month"}</small></div>
 <p class="muted">${esc(fr ? p.descriptionFr : p.descriptionEn)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-${open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
+${open && !signupOpen() ? `<span class="cta is-off">${w.closed}</span>` : open ? `<a class="cta" href="/?plan=${encodeURIComponent(p.id)}">${fr ? "Créer un compte" : "Create an account"}</a>`
       : o.contactUrl ? `<a class="cta" href="${esc(o.contactUrl)}">${w.contact}</a>` : `<span class="cta is-off">${w.soon}</span>`}</section>`;
   }).join("");
   // No Sklubot credits for sale (the default): every account brings its own AI account.

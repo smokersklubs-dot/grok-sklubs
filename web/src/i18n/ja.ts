@@ -12891,6 +12891,8 @@ export const side: SideTexts = {
   auth: {
     "title": "サインインまたは登録",
     "lead": "無料で始められます。ボットのチームが待っています。",
+    "titleClosed": "サインイン",
+    "leadClosed": "ボットのチームが待っています。",
     "or": "または",
     "email": "メールアドレス",
     "continue": "続ける",
@@ -12899,6 +12901,7 @@ export const side: SideTexts = {
     "passwordTitleNoMail": "パスワード",
     "passwordLead": "パスワードがあれば入力してください。なければメールでリンクを受け取れます。リンクでサインインでき、初めての方はアカウントが作成されます。",
     "passwordLeadNoMail": "アカウントのパスワードを入力してください。",
+    "passwordLeadClosed": "パスワードがあれば入力してください。なければ、メールで届くリンクからアカウントにサインインできます。",
     "signIn": "ログイン",
     "signingIn": "ログイン中…",
     "sendLink": "サインインリンクをメールで送る",
