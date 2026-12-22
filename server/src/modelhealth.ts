@@ -57,8 +57,8 @@ function classifyStop(err: HostedStopError, locale: UserRecord["locale"]): Class
 type Classified = Pick<ModelHealth, "status" | "reason" | "fix" | "stop">;
 /** What a failed call means for the person, in their language. */
 export function classify(err: unknown, locale: UserRecord["locale"]): Classified {
+  if (err instanceof NoAiError) return { status: "none", reason: noAiText(locale), fix: "models" }; // before the next line: it carries the same name
   if (isHostedStop(err)) return classifyStop(err, locale);
-  if (err instanceof NoAiError) return { status: "none", reason: noAiText(locale), fix: "models" };
   const msg = String((err as Error)?.message ?? err);
   const status = err instanceof ProviderError ? err.status : undefined;
   if (status === 401 || status === 403 || /rejected the credentials|invalid.{0,12}api.?key|unauthori[sz]ed|authentication/i.test(msg))
