@@ -13,6 +13,12 @@
  *   &creation=demo_cre_site [&draft=1]             lot C: the Atelier (with a draft kept on v2: banner, conflict)
  *   &view=agents&agent=cmd_juno                    lot C: an agent's profile
  *   &view=apps[&app=demo_nac_gmail], &view=knowledge[&source=memory-cmd_juno]   lot D (appsKnowledgeFixtures.ts)
+ *   &view=today|social|workflows                   with sample tasks, posts and workflows (studioFixtures.ts)
+ *
+ * Two gallery sections reuse this shell on a screen that has no address of its own:
+ *   ?dev=gallery&section=agenda&embed=1            the agenda of Missions (AgendaView.tsx), a sample week
+ *   ?dev=gallery&section=bureau&embed=1            an Office file open in the file viewer (LibraryFiles.tsx FileViewer,
+ *                                                  OfficeView.tsx): a workbook, then a document and a deck (← / →)
  */
 import { useEffect, useState } from "react";
 import { Shell } from "../App";
@@ -25,6 +31,9 @@ import { setGalleryFileSource } from "../lib/missionView";
 import { seedAtelierDraft } from "./atelierFixtures"; // lot C
 import { appsKnowledgeGet } from "./appsKnowledgeFixtures"; // lot D
 import { xfieldToday } from "./xfieldFixtures"; // X-Field pages
+import { studioGet } from "./studioFixtures"; // Aujourd'hui (task follow-up), agenda, Social Studio, Automatisations
+import { openAgenda, openAgent } from "../lib/workRoute";
+import { FileViewer } from "../components/LibraryFiles";
 
 const MIN = 60_000;
 const JUNO = "cmd_juno";
@@ -58,6 +67,7 @@ function installAppApi(o: FixtureOptions): void {
       if (path === "/usage/caps") { const z = { usd: 0, tokens: 0 }; return json({ timezone: "Europe/Paris", dayKey: "2026-12-21", monthKey: "2026-12", dayResetAt: NOW + 6 * 60 * MIN, monthResetAt: NOW + 10 * 24 * 60 * MIN, owner: true, account: { today: { usd: 0.8, tokens: 41000 }, month: { usd: 12.4, tokens: 1134600 }, caps: [] }, bots: Object.values(useStore.getState().bots).map((b) => ({ botId: b.id, name: b.name, today: z, month: z, caps: [] })), budget: { usd: 30, spentUsd: 12.4, resetAt: NOW + 10 * 24 * 60 * MIN } }); }
       if (path === "/night-shift") return json({ enabled: true, start: "22:00", end: "07:00", summaryAt: "07:00", heavy: true, botIds: [], who: "lead", push: true, timezone: "Europe/Paris", inNight: false, nextStart: null });
       { const w = workGet(work, path, url.searchParams); if (w) return json(w); } // Missions and Créations (workFixtures.ts)
+      { const st = studioGet(o, path); if (st !== undefined) return json(st); } // follow-up, agenda, Social Studio, Automatisations (studioFixtures.ts)
       if (path === "/tasks") return json({ tasks: [
         { id: "t1", botId: "cmd_atlas", title: L("Article de blog : guide des tailles", "Blog post: size guide"), state: "needs_input", note: L("Attend ton accord pour publier", "Waiting for your OK to publish"), createdAt: NOW - 3 * 60 * MIN, updatedAt: NOW - 6 * MIN },
         { id: "t2", botId: JUNO, title: L("Trouver trois fournisseurs d'emballages moins chers", "Find three cheaper packaging suppliers"), state: "working", note: "", createdAt: NOW - 2 * 60 * MIN, updatedAt: NOW - MIN },
@@ -77,8 +87,13 @@ function installAppApi(o: FixtureOptions): void {
   };
 }
 
-export function GalleryApp({ o }: { o: FixtureOptions }) {
+/** The files of the « bureau » section, shown one by one in the viewer (answered by GalleryComfort7.tsx officeFixture). */
+const OFFICE_FILES = ["devis-fournisseurs.xlsm", "rapport-trimestriel.docx", "lancement-coffrets.pptx"];
+
+/** `screen`: the « agenda » and « bureau » sections (see the head of this file); none: the screen the address names. */
+export function GalleryApp({ o, screen }: { o: FixtureOptions; screen?: "agenda" | "office" }) {
   const [ready, setReady] = useState(false);
+  const [file, setFile] = useState(0);
   useEffect(() => {
     installAppApi(o);
     const p = new URLSearchParams(location.search);
@@ -103,9 +118,16 @@ export function GalleryApp({ o }: { o: FixtureOptions }) {
     if (p.get("draft") === "1") seedAtelierDraft(o); // lot C: a draft on an older version (the banner, the conflict)
     const settings = p.get("settings");
     if (settings) useStore.getState().openAppSettings(settings as AppSection);
+    if (screen === "agenda") openAgenda();
+    if (screen === "office") openAgent(null);
     setReady(true);
     if (p.get("plus") === "1") window.setTimeout(() => document.querySelector<HTMLButtonElement>('.phone-bar [data-dest="more"]')?.click(), 300);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return null;
-  return <Shell />;
+  const bot = useStore.getState().bots[JUNO];
+  return <>
+    <Shell />
+    {screen === "office" && bot && <FileViewer bot={bot} rel={OFFICE_FILES[file]} name={OFFICE_FILES[file]} index={file} count={OFFICE_FILES.length}
+      onMove={(d) => setFile((i) => (i + d + OFFICE_FILES.length) % OFFICE_FILES.length)} onClose={() => undefined} />}
+  </>;
 }
