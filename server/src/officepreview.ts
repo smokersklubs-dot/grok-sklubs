@@ -15,8 +15,9 @@ import { inflateRawSync } from "node:zlib";
  *  - PresentationML: ppt/presentation.xml (p:sldId order), ppt/_rels/presentation.xml.rels, ppt/slides/slideN.xml (a:p, a:t).
  * Limits stop archive bombs: entries, size per part, total inflated bytes and the compression ratio, all measured on what
  * really comes out of the decompression (a part whose real size is not the one the file announces is refused); then the
- * amount of text shown (`text`, in characters; one cell: Excel's own limit). Every part is read in one pass (`Finder`): the
- * time follows the size, whatever the content. officeworker.ts runs all this beside the server, with a time limit.
+ * amount of text shown (`text`, in bytes of the answer sent; one cell: Excel's own limit). Every part is read in one pass
+ * (`Finder`): the time follows the size, whatever the content. officeworker.ts runs all this beside the server, with a time
+ * limit.
  */
 export const OFFICE_LIMITS = { fileBytes: 30_000_000, entries: 5000, partBytes: 40_000_000, totalBytes: 120_000_000, ratio: 200, rows: 5000, cols: 200, sheets: 30, blocks: 4000, slides: 300, cellChars: 32_767, text: 40_000_000 };
 
@@ -151,9 +152,8 @@ const resolve = (base: string, target: string) => {
   for (const s of (target.startsWith("/") ? target.slice(1) : base + target).split("/")) if (s === "..") out.pop(); else if (s !== ".") out.push(s);
   return out.join("/");
 };
-/** How much text the preview may still hold; `take` says whether this one fits (each text also weighs its own quotes and comma). */
-class Room { private left = OFFICE_LIMITS.text; take(chars: number): boolean { this.left -= chars; return this.left >= 0; } }
-const weight = (cells: string[]) => cells.reduce((n, c) => n + c.length + 3, 3);
+/** How much the preview may still hold; `take` says whether this text (or this row of texts) fits, counted as it will be sent. */
+class Room { private left = OFFICE_LIMITS.text; take(what: string | string[]): boolean { this.left -= Buffer.byteLength(JSON.stringify(what)) + 1; return this.left >= 0; } }
 
 export interface SheetPreview { name: string; rows: string[][]; totalRows: number; truncated: boolean }
 export interface OfficePreview {
@@ -178,7 +178,7 @@ function readXlsx(z: Archive): SheetPreview[] {
   const sheets: { name: string; target: string }[] = [];
   for (const t of tags(z.text("xl/workbook.xml") ?? "", "sheet")) {
     if (sheets.length >= OFFICE_LIMITS.sheets) break;
-    sheets.push({ name: unxml(attr(t, "name") ?? "Sheet"), target: r.get(attr(t, "r:id") ?? "") ?? "" });
+    sheets.push({ name: unxml(attr(t, "name") ?? "Sheet").slice(0, OFFICE_LIMITS.cellChars), target: r.get(attr(t, "r:id") ?? "") ?? "" });
   }
   const room = new Room();
   let full = false;
@@ -206,7 +206,7 @@ function readXlsx(z: Archive): SheetPreview[] {
       }
       while (rows.length < Math.min(index, OFFICE_LIMITS.rows)) rows.push([]);
       if (rows.length >= OFFICE_LIMITS.rows) continue;
-      if (room.take(weight(line))) rows.push(line); else full = true;
+      if (room.take(line)) rows.push(line); else full = true;
     }
     return { name, rows, totalRows: total, truncated: total > rows.length };
   });
@@ -230,7 +230,7 @@ function readDocx(z: Archive): NonNullable<OfficePreview["blocks"]> {
         if (rows.length >= OFFICE_LIMITS.rows) break;
         const line: string[] = [];
         for (const tc of elements(tr.body, "w:tc")) { const lines: string[] = []; for (const q of elements(tc.body, "w:p")) if (tc.body[q.end - 2] !== "/") lines.push(para(q.body)); line.push(lines.join("\n")); } // <w:p/> gives no line
-        if (!room.take(weight(line))) break;
+        if (!room.take(line)) break;
         rows.push(line);
       }
       blocks.push({ type: "table", rows });
@@ -238,7 +238,7 @@ function readDocx(z: Archive): NonNullable<OfficePreview["blocks"]> {
     }
     const text = para(next.body);
     if (!text.trim()) continue;
-    if (!room.take(text.length)) break;
+    if (!room.take(text)) break;
     const style = /<w:pStyle w:val="([^"]+)"/.exec(next.body)?.[1] ?? "";
     const level = /^(?:Heading|Titre)(\d)$/i.exec(style)?.[1] ?? (/^Title$/i.test(style) ? "1" : null);
     blocks.push(level ? { type: "heading", level: Math.min(4, Number(level)), text } : { type: "paragraph", text });
@@ -255,9 +255,9 @@ function readPptx(z: Archive): NonNullable<OfficePreview["slides"]> {
   const paragraphs = (xml: string) => { const out: string[] = []; for (const p of elements(xml, "a:p")) if (xml[p.end - 2] !== "/") out.push(texts(p.body, "a:t")); return out; };
   return targets.slice(0, OFFICE_LIMITS.slides).map((t, i) => {
     const xml = z.text(t) ?? "";
-    const lines = paragraphs(xml).map((l) => l.trim()).filter((l) => l && room.take(l.length + 3));
+    const lines = paragraphs(xml).map((l) => l.trim()).filter((l) => l && room.take(l));
     let title = lines[0] ?? "";
-    for (const shape of elements(xml, "p:sp")) if (/<p:ph type="(?:title|ctrTitle)"/.test(shape.body)) { title = paragraphs(shape.body).join(" ").trim(); break; }
+    for (const shape of elements(xml, "p:sp")) if (/<p:ph type="(?:title|ctrTitle)"/.test(shape.body)) { const named = paragraphs(shape.body).join(" ").trim(); if (room.take(named)) title = named; break; }
     return { n: i + 1, title, lines: lines.filter((l, j) => !(j === 0 && l === title)) };
   });
 }

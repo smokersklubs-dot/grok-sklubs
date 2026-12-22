@@ -132,6 +132,20 @@ test("one long text shown in every cell does not make an answer without a limit:
   assert.ok(JSON.stringify(r.json).length < 45_000_000);
 });
 
+test("the limit is on the answer as it is sent: characters written longer than they are count for what they take", async () => {
+  const odd = (n: number) => "\u0001".repeat(n); // six bytes each in the answer
+  const sheets = xlsx(`<row><c t="s"><v>0</v></c></row>`.repeat(1300) + noise(3000), `<sst><si><t>${odd(32_000)}</t></si></sst>${noise(3000)}`);
+  const table = zip({ "word/document.xml": `<w:body>${`<w:p><w:t>${odd(3000)}</w:t></w:p>`.repeat(2700)}${noise(300_000)}</w:body>` });
+  const titles = zip({
+    "ppt/presentation.xml": '<p:sldId r:id="a"/>'.repeat(300), "ppt/_rels/presentation.xml.rels": '<Relationship Id="a" Target="s.xml"/>',
+    "ppt/s.xml": `<p:sp><p:ph type="title"/><a:p><a:t>${odd(90_000)}</a:t></a:p></p:sp>${noise(3000)}`,
+  });
+  for (const [ext, buf] of [["xlsx", sheets], ["docx", table], ["pptx", titles]] as const) {
+    const sent = Buffer.byteLength(await officePreviewJson(buf, ext));
+    assert.ok(sent > 10_000_000 && sent < 41_000_000, `${ext}: ${sent} bytes sent for a file of ${buf.length} bytes`);
+  }
+});
+
 test("the reading stops at its time limit and when the person leaves; the previews that wait then go on", async () => {
   const slow = zip({ "xl/workbook.xml": "<sheet/>", "xl/sharedStrings.xml": Array.from({ length: 1_500_000 }, (_, i) => `<si><t>${(i * 7919 % 99991).toString(36)}</t></si>`).join("") });
   const small = () => officePreviewJson(readFileSync(path.join(fixtures, "ventes.xlsx")), "xlsx").then(JSON.parse);
