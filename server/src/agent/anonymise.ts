@@ -13,7 +13,8 @@ export function anonymise(text: string, knownNames: string[] = []): string {
   s = s.replace(/\b(https?:\/\/[^\s/?#]+)([^\s)]*)/gi, (_m, origin: string, rest: string) => (rest && rest !== "/" ? `${origin}/{path}` : origin));
   s = s.replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g, "{iban}");
   s = s.replace(/\b(?:\d[ -]?){13,19}\b/g, "{card_number}");
-  s = s.replace(/(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}\b/g, (m) => (m.replace(/\D/g, "").length >= 9 ? "{phone}" : m));
+  // No phone number begins inside 25 digits in a row: it would end between two digits.
+  s = s.replace(/(?!\d{25})(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}\b/g, (m) => (m.replace(/\D/g, "").length >= 9 ? "{phone}" : m));
   s = s.replace(/(?:[€$£]\s?\d+(?:[.,]\d+)*|(?<!\d[.,]?)\d+(?:[.,]\d+)*\s?(?:€|\$|£|eur\b|euros?\b|usd\b|dollars?\b))/gi, "{amount}");
   s = s.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b/g, "{date}");
   s = s.replace(/\b(?:[A-Z]{1,4}[-#]?)?\d{4,}(?:[-/]\d+)*\b/g, "{number}");

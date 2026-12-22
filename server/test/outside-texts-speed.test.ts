@@ -18,6 +18,9 @@ const { checkShare } = await import("../src/sharecheck.js");
 const { citedFiles, classifyLicence } = await import("../src/skillsgithub.js");
 const { spamScore } = await import("../src/botmail.js");
 const { amountsIn } = await import("../src/agent/grounding.js");
+const { looksSecret } = await import("../src/agent/sensitive.js");
+const { anonymise } = await import("../src/agent/anonymise.js");
+const { maskForReport } = await import("../src/reports.js");
 
 const letter = (from: Partial<Parameters<typeof spamScore>[0]>) => spamScore({ subject: "", text: "", html: false, fromAddr: "a@b.fr", fromName: "", replyTo: "", auth: { spf: "pass", dkim: "pass", dmarc: "pass" }, links: 0, ...from });
 const READERS: Record<string, (text: string) => unknown> = {
@@ -28,6 +31,9 @@ const READERS: Record<string, (text: string) => unknown> = {
   "the sender's name": (s) => letter({ fromName: s }),
   "the words of a letter": (s) => letter({ text: s }),
   "the amounts of a sentence": amountsIn,
+  "what memory refuses to keep": looksSecret,
+  "a procedure without its names": (s) => anonymise(s, ["Camille"]),
+  "the copy sent with a report": (s) => maskForReport(s),
 };
 for (const [who, read] of Object.entries(READERS)) test(`${who}: 200 000 characters are read in well under a second`, () => {
   for (const unit of ["a", "1", "1 ", "1,1", " ", "\n", "a.", "-", "a@", "eyJ-", "password= ", "password=", "apikey", "apikey-", "](", "](a ", "urgent ", "crypto ", "MIT "]) for (const [start, end] of [["", ""], ["password=", ""], ["MIT", "x"], ["", "\n"]]) {
@@ -36,6 +42,12 @@ for (const [who, read] of Object.entries(READERS)) test(`${who}: 200 000 charact
     const ms = performance.now() - from;
     assert.ok(ms < 1_000, `${JSON.stringify([start, unit, end])} : ${Math.round(ms)} ms`);
   }
+});
+
+test("a long key and a phone number are still seen, wherever they begin", () => {
+  for (const s of ["aB3-aB3-aB3-aB3-aB3-aB3-aB3", "--aB3-aB3-aB3-aB3-aB3-aB3-aB3", "x-! aB3_aB3_aB3_aB3_aB3_aB3_aB3.", "(abcdefghijklmnopqrstuvwX1)"]) assert.equal(looksSecret(s), true, s);
+  for (const s of ["aB3-aB3-aB3", "abcdefghijklmnopqrstuvwxyzabcd", "un-mot-compose-tres-long-sans-chiffre-ni-majuscule"]) assert.equal(looksSecret(s), false, s);
+  for (const s of ["06 12 34 56 78", "+33 6 12 34 56 78", "0612345678"]) assert.match(anonymise(`appelle le ${s} demain`), /^appelle le \{(?:phone|number)\} demain$/, s);
 });
 
 test("the same addresses, secrets, files and spam words as with the former expressions", () => {

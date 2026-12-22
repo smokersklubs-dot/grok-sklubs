@@ -53,7 +53,8 @@ export function maskForReport(text: string, locale: Locale = "fr"): string {
   s = s.replace(/\b(https?:\/\/[^\s/?#)]+)([^\s)]*)/gi, (_m, origin: string, rest: string) => (rest && rest !== "/" ? `${origin}/…` : origin));
   s = s.replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g, "[IBAN]");
   s = s.replace(/\b(?:\d[ -]?){13,19}\b/g, (m) => (m.replace(/\D/g, "").length >= 13 ? tr(locale, "[card number]") : m));
-  s = s.replace(/(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}\b/g, (m) => (m.replace(/\D/g, "").length >= 9 ? tr(locale, "[phone]") : m));
+  // No phone number begins inside 25 digits in a row: it would end between two digits.
+  s = s.replace(/(?!\d{25})(?:\+\d{1,3}[\s.-]?)?(?:\(?\d{1,4}\)?[\s.-]?){2,5}\d{2,4}\b/g, (m) => (m.replace(/\D/g, "").length >= 9 ? tr(locale, "[phone]") : m));
   return s;
 }
 

@@ -67,8 +67,8 @@ export function looksSecret(text: string): boolean {
   if (/(?:密码|口令|密钥|秘钥|令牌|验证码)[^\n:=：]{0,10}[:=：]\s*\S+/u.test(text)) return true;
   for (const m of text.matchAll(/\b(?:\d[ -]?){13,19}\b/g)) { const d = m[0].replace(/\D/g, ""); if (d.length >= 13 && d.length <= 19 && luhn(d)) return true; }
   if (/\b(sk|pk|rk|ghp|gho|xox[abp]|AKIA)[-_A-Za-z0-9]{12,}\b/.test(text)) return true;
-  // A long random-looking token (letters and digits mixed, 24+ characters, no spaces).
-  return /\b(?=[A-Za-z0-9_\-]{24,}\b)(?=[^\s]*\d)(?=[^\s]*[a-z])(?=[^\s]*[A-Z])[A-Za-z0-9_\-]{24,}\b/.test(text);
+  // A long random-looking token (letters and digits mixed, 24+ characters, no spaces), looked for from its first word only.
+  return /\b(?<![A-Za-z0-9_]-*)(?=[A-Za-z0-9_\-]{24,}\b)(?=[^\s]*\d)(?=[^\s]*[a-z])(?=[^\s]*[A-Z])[A-Za-z0-9_\-]{24,}\b/.test(text);
 }
 
 // A negated request is never consent. Match the verb itself, not negatives in
