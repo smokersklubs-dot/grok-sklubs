@@ -18,10 +18,16 @@ const path = require('node:path');
 const h = require('./helpers');
 const { execFileSync } = require('node:child_process');
 const key = (k) => execFileSync('xdotool', ['key', k]);
-/** Waits for the app's native question (a window titled « Sklubot »), brings it to the front, then presses a key. */
+/** Waits for the app's native question (a dialog titled « Ollobu »), brings it to the front, then presses a key. */
 async function answer(k) {
   const found = await until(() => {
-    try { return execFileSync('xdotool', ['search', '--name', '^Sklubot$']).toString().trim().split('\n').filter(Boolean).pop(); } catch { return null; }
+    try {
+      const windows = execFileSync('xdotool', ['search', '--onlyvisible', '--name', '^Ollobu$']).toString().trim().split('\n').filter(Boolean);
+      return windows.find(id => {
+        try { return execFileSync('xprop', ['-id', id, '_NET_WM_WINDOW_TYPE', 'WM_TRANSIENT_FOR']).toString().includes('_NET_WM_WINDOW_TYPE_DIALOG'); }
+        catch { return false; }
+      });
+    } catch { return null; }
   }, 20000, 'the native question');
   try { execFileSync('xdotool', ['windowactivate', '--sync', found]); } catch { /* no window manager: it already has the focus */ }
   await h.sleep(300);

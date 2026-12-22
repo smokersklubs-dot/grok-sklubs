@@ -257,3 +257,16 @@ test("in a pass: what was read in the owner's sources is not repeated; owner-onl
   team.finish();
   assert.match(JSON.parse(lastRow("Veille d'équipe", "notice")!.body).text, /Bob Durand — « La refonte change d'ampleur » \(détails privés retirés\)/);
 });
+
+
+test("a prepared team alert is discarded when the owner switches the watch off", async () => {
+  const pass = teamWatchPass(bots.byId(bot.id)!, t0 + 50 * DAY)!;
+  await call("dan", "PUT", `/workspaces/${ws.id}/watch`, { enabled: false });
+  try {
+    let ownerAlert = false;
+    const result = pass.alert({ matter_key: "stale", state: "new", title: "Payer la facture", body: "Échéance", next_action: "payer" }, () => { ownerAlert = true; return { ok: true }; });
+    assert.match(result, /team context changed/);
+    assert.equal(ownerAlert, false);
+    assert.equal(pass.firstTitle, null);
+  } finally { await call("dan", "PUT", `/workspaces/${ws.id}/watch`, { enabled: true, perDay: 3 }); }
+});
