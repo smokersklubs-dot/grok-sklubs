@@ -1,5 +1,6 @@
 import { readLibraryFile, storeBytes } from "../computer.js";
 import { q } from "../db.js";
+import { dropTags, replaceBlocks } from "../htmlscan.js";
 import { tr } from "../i18n.js";
 import type { ToolUseBlock } from "../llm/index.js";
 import { checkShare, findingsText, isHigh, prefLinesOf } from "../sharecheck.js";
@@ -69,7 +70,7 @@ function planOf(turn: Pick<Turn, "user" | "remote">, call: ToolUseBlock): Plan |
     return { fields: { subject: str("subject"), body: str("body") }, editable: true, known: [...recipients, users.byId(turn.user.id)?.email ?? ""], outside, files };
   }
   if (name === "slack_post") return { fields: { text: str("text") }, editable: true, known: [], outside: [], files: [] };
-  if (call.name === "page_publish" && a.visibility !== "private") return { fields: { html: str("html").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
+  if (call.name === "page_publish" && a.visibility !== "private") return { fields: { html: dropTags(replaceBlocks(str("html"), /<(script|style)/, " ")).replace(/&nbsp;/g, " ") }, editable: false, known: [], outside: [], files: [] };
   return null;
 }
 

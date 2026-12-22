@@ -6,7 +6,7 @@ import { simpleParser, type AddressObject } from "mailparser";
 import { authenticate } from "mailauth";
 import nodemailer from "nodemailer";
 import { q } from "./db.js";
-import { config } from "./config.js";
+import { config } from "./config.js"; import { angled } from "./htmlscan.js";
 import { emit } from "./bus.js";
 import { seal, unseal } from "./auth.js";
 import { tr } from "./i18n.js";
@@ -348,7 +348,7 @@ export async function sendBotMail(bot: BotRecord, input: SendInput): Promise<{ m
   if (!r) throw new MailError("No mail relay is set up (Settings → Email): the bot cannot send yet.");
   const to = [...new Set(input.to.map((s) => s.trim()).filter(Boolean))];
   if (!to.length || to.length > MAX_RECIPIENTS) throw new MailError(`Between 1 and ${MAX_RECIPIENTS} recipients.`);
-  for (const t of to) if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(/<([^>]+)>/.exec(t)?.[1] ?? t)) throw new MailError(`Not an email address: ${t}`);
+  for (const t of to) if (!/^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(angled(t) ?? t)) throw new MailError(`Not an email address: ${t}`);
   const sent = q.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit WHERE bot_id = ? AND kind = 'apps' AND text LIKE '%: email sent to %' AND at > ?", bot.id, now() - 24 * 3600_000)!.n;
   if (sent >= SENDS_PER_DAY) throw new MailError(`This bot already sent ${SENDS_PER_DAY} emails today.`);
   const replied = input.replyToId ? mailById(input.replyToId) : null;

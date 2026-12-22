@@ -2,6 +2,7 @@ import { connectors } from "./connectors.js";
 import { computerKind, workspaceOf } from "./computer.js";
 import { q } from "./db.js";
 import { meterOperatorUse, operatorBlock, operatorKeysAllowed, runningUsd, unitEstimate } from "./hosted.js";
+import { dropTags } from "./htmlscan.js";
 import { tr } from "./i18n.js";
 import { linuxExec } from "./linux.js";
 import { nativeRoute, nativeSearch } from "./nativesearch.js";
@@ -144,7 +145,7 @@ async function brave(query: string, token: string, signal?: AbortSignal): Promis
   if (res.status === 422 || res.status === 400) throw new ProviderFailure(`Brave refused the query (${res.status})`, true);
   if (!res.ok) throw new ProviderFailure(`Brave answered ${res.status}`);
   const data = (await res.json()) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
-  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: (r.description ?? "").replace(/<[^>]+>/g, "") }));
+  return (data.web?.results ?? []).filter((r) => r.url).map((r) => ({ title: r.title ?? r.url!, url: r.url!, snippet: dropTags(r.description ?? "", "") }));
 }
 /** The user's own Brave key, saved in the vault and bound to the Brave API host. */
 function braveVaultKey(userId: string): string | null {

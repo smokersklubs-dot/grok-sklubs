@@ -8,7 +8,7 @@
  */
 
 /** Where `re` is found at or after a place: the last answer serves for every place between the one asked for and it. */
-function finder(text: string, re: RegExp) {
+export function finder(text: string, re: RegExp) {
   let asked = 0, at = -1, to = -1, none = Infinity;
   return (from: number): { at: number; to: number } | null => {
     if (from < none && (from < asked || from > at)) {
@@ -30,6 +30,8 @@ export function replaceTo(text: string, end: string, re: RegExp, by: string | ((
 }
 /** text.replace(/<[^>]+>/g, by) */
 export const dropTags = (text: string, by = " "): string => replaceTo(text, ">", /<[^>]+>/g, by);
+/** /<([^>]+)>/.exec(text)?.[1] : the address of "Name <address>". */
+export const angled = (text: string): string | undefined => /<([^>]+)>/.exec(upToLast(text, ">"))?.[1];
 /** text.replace(/<!--[\s\S]*?-->/g, by) */
 export const dropComments = (text: string, by = " "): string => replaceTo(text, "-->", /<!--[\s\S]*?-->/g, by);
 
@@ -106,9 +108,17 @@ export function* tags(text: string, open: RegExp, whole: RegExp): Generator<RegE
     if (m) { yield m; opening.lastIndex = here.lastIndex; } else if (end) opening.lastIndex = end.to; else return;
   }
 }
+/** Whether one of these tags is there: whole.test(text). */
+export const hasTag = (text: string, open: RegExp, whole: RegExp): boolean => !tags(text, open, whole).next().done;
 /** The same tags replaced, like text.replace(whole, by). */
 export function replaceTags(text: string, open: RegExp, whole: RegExp, by: (m: RegExpExecArray) => string): string {
   let out = "", done = 0;
   for (const m of tags(text, open, whole)) { out += text.slice(done, m.index) + by(m); done = m.index + m[0].length; }
   return done ? out + text.slice(done) : text;
+}
+/** `add` before the last </body> of the page, or at its end when it has none. */
+export function beforeBodyEnd(html: string, add: string): string {
+  let at = -1;
+  for (const m of html.matchAll(/<\/body>/gi)) at = m.index;
+  return at < 0 ? html + add : `${html.slice(0, at)}${add}</body>${html.slice(at + 7)}`;
 }

@@ -1,4 +1,5 @@
 import { tr } from "../i18n.js";
+import { dropTags } from "../htmlscan.js";
 import type { Locale } from "../shared.js";
 import { accounts, callApi, type AccountRecord } from "./accounts.js";
 import { vendorUrl } from "./vendors.js";
@@ -58,7 +59,7 @@ function gmailText(part: any): string {
     for (const c of p.parts ?? []) { const t = walk(c, type); if (t) return t; }
     return null;
   };
-  return walk(part, "text/plain") ?? (walk(part, "text/html") ?? (part?.body?.data ? decode(part.body.data) : "")).replace(/<[^>]+>/g, " ");
+  return walk(part, "text/plain") ?? dropTags(walk(part, "text/html") ?? (part?.body?.data ? decode(part.body.data) : ""));
 }
 
 export interface FoundCode { code: string; from: string; subject: string; at: number; account: string }
