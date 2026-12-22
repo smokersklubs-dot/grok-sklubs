@@ -135,7 +135,8 @@ test("an older, clear archive still passes the drill", { skip: mustRun("docker",
   mkdirSync(path.join(old, "data"), { recursive: true });
   const sh = spawnSync("bash", ["-euc", `cd "${old}"; mkdir x; tar xf "${clear}" -C x; tar xzf x/data.tar.gz -C data
     printf '{"pid":1,"host":"0a1b2c3d4e5f","startedAt":1,"heartbeatAt":%s000,"token":"abc","procStart":null}' "$(($(date +%s) + 40))" > data/server.lock
-    tar czf x/data.tar.gz -C data .; cd x; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; tar cf "${clear}" .`], { encoding: "utf8" });
+    # As the real archive is made, in a container as root: whoever runs this test must not become the owner of the restored files.
+    tar czf x/data.tar.gz -C data --owner=0 --group=0 --numeric-owner .; cd x; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS; tar cf "${clear}" --owner=0 --group=0 --numeric-owner .`], { encoding: "utf8" });
   assert.equal(sh.status, 0, sh.stderr);
   const o = run("restore-drill.sh", [clear]);
   assert.equal(o.status, 0, o.stdout + o.stderr);

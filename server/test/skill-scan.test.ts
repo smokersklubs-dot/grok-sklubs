@@ -608,7 +608,9 @@ test("a skill is checked in one reading, however its lines are written", () => {
   })) {
     const t = performance.now();
     scan.scanText(text);
-    assert.ok(performance.now() - t < 1000, `${name} × ${n}: ${Math.round(performance.now() - t)} ms`);
+    // What it must catch is a line read again and again: that takes minutes at 20,000, not seconds. Reading is linear (about 0.5 s
+    // here for the slowest, 1.2 s on a loaded CI machine), so the ceiling leaves room for a slow machine.
+    assert.ok(performance.now() - t < 4000, `${name} × ${n}: ${Math.round(performance.now() - t)} ms`);
   }
   // What a line hides after repeated words is still found, wherever it begins.
   const danger = (text: string, code: ScanCode) => assert.equal(worst(text, code), "danger", text);
